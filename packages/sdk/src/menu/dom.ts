@@ -25,7 +25,11 @@ function hide(element: HTMLElement): void {
   element.removeAttribute(FOCUS_ATTR);
 }
 
-export function createDomRenderer(root: HTMLElement, coveredByCanvas: () => boolean): MenuRenderer<HTMLElement> {
+export function createDomRenderer(
+  root: HTMLElement,
+  coveredByCanvas: () => boolean,
+  onTap?: (element: HTMLElement) => void,
+): MenuRenderer<HTMLElement> {
   const blockCoveredControl = (event: MouseEvent | KeyboardEvent) => {
     if (!coveredByCanvas() || !(event.target instanceof Element)) return;
     if (event instanceof KeyboardEvent && (event.code === 'Tab' || event.code === 'Escape')) return;
@@ -36,6 +40,11 @@ export function createDomRenderer(root: HTMLElement, coveredByCanvas: () => bool
   };
   root.addEventListener('click', blockCoveredControl, true);
   root.addEventListener('keydown', blockCoveredControl, true);
+  const tap = (event: MouseEvent) => {
+    const item = event.target instanceof Element ? event.target.closest<HTMLElement>(ITEMS) : null;
+    if (item && item !== root && root.contains(item)) onTap?.(item);
+  };
+  root.addEventListener('click', tap, true);
   return {
     dom: true,
     items: () => [...root.querySelectorAll<HTMLElement>(ITEMS)].filter(visible),
@@ -47,6 +56,7 @@ export function createDomRenderer(root: HTMLElement, coveredByCanvas: () => bool
     dispose() {
       root.removeEventListener('click', blockCoveredControl, true);
       root.removeEventListener('keydown', blockCoveredControl, true);
+      root.removeEventListener('click', tap, true);
     },
   };
 }

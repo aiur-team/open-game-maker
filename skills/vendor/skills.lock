@@ -76,6 +76,11 @@
       "sha": "03373dd465b7729483ff54cac8ddfde0b6ec28ba",
       "license": "MIT",
       "path": "everdred"
+    },
+    "ndragun92/gamedev-craft": {
+      "sha": "3657dd668099efae6ab61447f7cbbc8040020cee",
+      "license": "MIT",
+      "path": "gamedev-craft"
     }
   }
 }

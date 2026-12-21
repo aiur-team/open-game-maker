@@ -99,7 +99,7 @@ async function joinedRoom(page: Page, game: Game, roomId: string, members: numbe
   await players.nth(members - 1).waitFor();
   if ((await players.count()) !== members) throw new Error('wrong room roster');
   await room.getByRole('button', { name: 'Ready', exact: true }).waitFor();
-  await room.getByRole('button', { name: 'Leave room', exact: true }).waitFor();
+  await room.getByRole('button', { name: 'Exit', exact: true }).waitFor();
 }
 
 async function ready(page: Page, game: Game): Promise<void> {
@@ -137,7 +137,7 @@ async function create(page: Page, app: string, game: Game): Promise<{ code: stri
 }
 
 async function leave(page: Page, game: Game): Promise<void> {
-  const lobbyLeave = lobby(page, game).getByRole('button', { name: 'Leave room', exact: true });
+  const lobbyLeave = lobby(page, game).getByRole('button', { name: 'Exit', exact: true });
   if (await lobbyLeave.isVisible()) {
     await lobbyLeave.click();
   } else {

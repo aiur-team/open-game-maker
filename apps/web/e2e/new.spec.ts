@@ -128,14 +128,14 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
   await activate(page, 'Skip');
   await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
+  // Kevin, 2026-12-20: a chat: nothing is made until a message is sent with the standard send arrow.
   await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Draw chunky gold lettering.');
-  await activate(page, 'Send');
-  const replies = page.getByRole('group', { name: 'Generated logos' });
-  await expect(replies).toHaveCount(2);
-  await replies.last().getByRole('button', { name: 'Logo option 2' }).click();
-  await expect(page.getByRole('img', { name: 'Adventure logo' })).toHaveAttribute('src', '/e2e/logo-2-1.svg');
+  await page.locator('[data-part="logo-chat"] aiur-composer [part="send"]').click();
+  await expect(page.getByRole('button', { name: 'Logo 1', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('img', { name: 'Adventure logo' })).toHaveAttribute('src', '/e2e/logo-1-0.svg');
   await activate(page, 'Next');
+  await expect(page.getByRole('button', { name: 'Background', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await activate(page, 'Skip');
 
   await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();
   await expect(page.getByText('“Moonlit”')).toBeVisible();
@@ -168,7 +168,7 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   expect(routes.gameCreations).toBe(1);
   expect(routes.gameRequests[0]).toMatchObject({
     title: 'Adventure',
-    logo: { requestId: 'logo-batch-2', index: 1 },
+    logo: { requestId: 'logo-batch-1', index: 0 },
   });
   expect(routes.allowlistChanges).toEqual([{ method: 'POST', ids: ['e2e:smallscaleint-knight'] }]);
   await activate(page, 'Queue for the reset');
@@ -202,7 +202,7 @@ test('style detail fits its media and navigation into phone and desktop viewport
       await page.goto('/new?test&step=family', { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
       if (index === 0) {
-        const familyIcons = page.locator('[data-style-family] .ogm-option-icon');
+        const familyIcons = page.locator('[data-style-family] .im');
         await expect(familyIcons).toHaveCount(5);
         expect(
           await familyIcons.evaluateAll((icons) => icons.every((icon) => icon.getBoundingClientRect().width > 0)),
@@ -454,7 +454,7 @@ test('wizard headers follow the viewport layout and clear Back', async ({ page }
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
-  const header = page.locator('.new-game-screen > header, .new-logo-step > header');
+  const header = page.locator('.new-game-screen > header, .new-logo-step > header, .ngf > .top');
   const title = header.getByRole('heading', { level: 1 });
   const back = header.getByRole('button', { name: 'Back', exact: true });
   for (const step of [

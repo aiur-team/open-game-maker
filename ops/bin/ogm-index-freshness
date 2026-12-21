@@ -47,6 +47,9 @@ publication_checker=$repo/packages/asset-cards/dist/check-index-publication.js
 
 # index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
 card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/library.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
+# Browser category summaries depend on these classification inputs even when the library itself has not changed.
+card_builders+=' :(glob)packages/asset-cards/src/catalog-*.ts packages/asset-cards/src/search.ts packages/asset-cards/src/resolve.ts packages/asset-cards/src/families.ts packages/asset-cards/src/taxonomy.ts packages/asset-cards/src/taxonomy-card.ts packages/asset-cards/src/smallscaleint-content.ts packages/asset-cards/src/limezu-modern-view.ts'
+card_builders+=' packages/asset-cards/data/style-families.json packages/asset-cards/data/taxonomy.v1.json packages/asset-cards/data/smallscaleint-content.v1.json packages/asset-cards/data/limezu-modern-views.v1.json'
 specs=(
   'catalog.json|catalog|scripts/assets/build_catalog.py'
   "index/cards.index.json|cards|$card_builders"

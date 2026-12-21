@@ -1,0 +1,33 @@
+/* The review window shows the asset in full, or a row of previews for a selection. */
+.asset-browser-review-previews {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+.asset-browser-review-previews > span {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-review-previews[data-count='one'] > span {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-height: 40vh;
+  border-radius: var(--ogm-radius-md);
+}
+.asset-browser-review-previews img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-browser-review-previews img:is(.asset-browser-image-contain, .asset-browser-image-pixel) {
+  object-fit: contain;
+}
+.asset-browser-review-previews img.asset-browser-image-pixel {
+  image-rendering: pixelated;
+}

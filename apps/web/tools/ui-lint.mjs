@@ -32,7 +32,12 @@ export const SURFACES = [
 ];
 
 /* The library and the token files are the only places these styles may live. */
-export const ALLOWED = [...LIBRARY_DIRECTORIES, 'apps/web/src/glass-tokens.css', 'apps/web/src/tokens.css'];
+export const ALLOWED = [
+  ...LIBRARY_DIRECTORIES,
+  'apps/web/src/glass-tokens.css',
+  'apps/web/src/glass-board-tokens.css',
+  'apps/web/src/tokens.css',
+];
 
 const RULES = [
   ['raw-colour', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(\s*[\d.]/g],

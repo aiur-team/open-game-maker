@@ -29,7 +29,6 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: var(--ogm-card-surface-gloss, var(--ogm-glass-gloss));
   content: '';
 }
 
@@ -47,7 +46,7 @@
 }
 
 .ogm-work-card-game.ogm-work-card-illustrated::before {
-  background: var(--ogm-glass-gloss), var(--ogm-component-work-card-game-shade);
+  background: var(--ogm-component-work-card-game-shade);
 }
 
 .ogm-work-card-timeline {
@@ -466,7 +465,6 @@
 
 .ogm-work-table-group tr:nth-child(2) td {
   border-block-start: 1px solid var(--ogm-ink-rule);
-  background-image: var(--ogm-card-surface-gloss);
 }
 
 .ogm-work-table-group td:first-child {

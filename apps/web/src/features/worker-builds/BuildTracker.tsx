@@ -32,6 +32,9 @@ export type WorkerBuild = {
   phase?: string;
   /** One plain line on where the ticket stands (aiur's live activity or summary). */
   last?: string;
+  /** Derived from the ticket's blockers and hold labels; shown beside its state, never as a state of its own. */
+  blocked?: boolean;
+  held?: boolean;
 };
 
 export function combinedPercent(workers: readonly WorkerBuild[]): number | null {
@@ -84,12 +87,7 @@ export function BuildPanel({
       <div className="worker-tracker-heading">
         <h2>Activity</h2>
         {activityHref && (
-          <Link
-            className="ogm-glass-orb ogm-tone-glass ogm-size-sm"
-            aria-label="Open activity views"
-            to={activityHref}
-            state={{ activityBack: 'games' }}
-          >
+          <Link className="ogm-glass-orb ogm-tone-glass ogm-size-sm" aria-label="Open activity views" to={activityHref}>
             <Icon name="activityList" />
           </Link>
         )}
@@ -146,46 +144,38 @@ export function BuildPanel({
         </ul>
       )}
       <ul className="worker-tracker-list">
-        {workers
-          .filter((worker) => worker.state !== 'human-review')
-          .map((worker) => (
-            <li key={worker.ticket}>
-              <WorkerRow
-                worker={worker}
-                expanded={expandedWorker === worker.ticket}
-                onToggle={() => setExpandedWorker(expandedWorker === worker.ticket ? undefined : worker.ticket)}
-              />
-              {expandedWorker === worker.ticket && splitTicket(worker.ticket) && (
-                <GlassButton
-                  size="sm"
-                  onClick={() => setDetail({ ...splitTicket(worker.ticket)!, title: worker.title })}
-                >
-                  Details
-                </GlassButton>
+        {workers.map((worker) => (
+          <li key={worker.ticket}>
+            <WorkerRow
+              worker={worker}
+              expanded={expandedWorker === worker.ticket}
+              onToggle={() => setExpandedWorker(expandedWorker === worker.ticket ? undefined : worker.ticket)}
+            />
+            {expandedWorker === worker.ticket && splitTicket(worker.ticket) && (
+              <GlassButton size="sm" onClick={() => setDetail({ ...splitTicket(worker.ticket)!, title: worker.title })}>
+                Details
+              </GlassButton>
+            )}
+            {expandedWorker === worker.ticket && !splitTicket(worker.ticket) && (
+              <small>{worker.percent == null ? 'Progress unavailable' : `${worker.percent}% complete`}</small>
+            )}
+            <ProgressBar worker={worker} label={rowLabel(worker)} />
+            {expandedWorker === worker.ticket &&
+              (worker.phase || worker.elapsedSeconds != null) &&
+              !waitingLabel(worker.state) && (
+                <small>
+                  {[
+                    worker.phase,
+                    worker.elapsedSeconds == null
+                      ? undefined
+                      : `${Math.floor(worker.elapsedSeconds / 60)}m ${worker.elapsedSeconds % 60}s elapsed`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
               )}
-              {expandedWorker === worker.ticket && !splitTicket(worker.ticket) && (
-                <small>{worker.percent == null ? 'Progress unavailable' : `${worker.percent}% complete`}</small>
-              )}
-              <ProgressBar
-                worker={worker}
-                label={waitingLabel(worker.state) ?? (worker.percent == null ? 'In progress' : `${worker.percent}%`)}
-              />
-              {expandedWorker === worker.ticket &&
-                (worker.phase || worker.elapsedSeconds != null) &&
-                !waitingLabel(worker.state) && (
-                  <small>
-                    {[
-                      worker.phase,
-                      worker.elapsedSeconds == null
-                        ? undefined
-                        : `${Math.floor(worker.elapsedSeconds / 60)}m ${worker.elapsedSeconds % 60}s elapsed`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                )}
-            </li>
-          ))}
+          </li>
+        ))}
         <li>
           <GlassMenuItem onClick={() => setModal('completed')}>Completed</GlassMenuItem>
         </li>
@@ -291,8 +281,18 @@ export function missingReviewTargets(
 
 function waitingLabel(state?: string): string | undefined {
   return (
-    { 'human-review': 'Needs review', 'ci-wait': 'Waiting for checks', merging: 'Merging' } as Record<string, string>
+    {
+      queued: 'Queued',
+      'human-review': 'Needs review',
+      'ci-wait': 'Waiting for checks',
+      merging: 'Merging',
+    } as Record<string, string>
   )[state ?? ''];
+}
+
+function rowLabel(worker: WorkerBuild): string {
+  const state = waitingLabel(worker.state) ?? (worker.percent == null ? 'In progress' : `${worker.percent}%`);
+  return [state, worker.blocked && 'Blocked', worker.held && 'Held'].filter(Boolean).join(' · ');
 }
 
 function ProgressBar({ worker, label }: { worker?: WorkerBuild; label: string }) {

@@ -2,18 +2,18 @@ import { randomUUID } from 'node:crypto';
 
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins';
 
 import { schema, type Db } from '@ogm/db';
 
 import { normalizeEmail } from './access.js';
-import type { AuthEnv } from './env.js';
+import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { databaseHooks, signInNotAllowed } from './ownership-hooks.js';
-import { appPasskey } from './app-passkey.js';
+import { databaseHooks } from './ownership-hooks.js';
+import { appPasskey, guardPasskeyManagement, previewPasskeyRouter } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 
 export { MAGIC_LINK_TTL_SEC };
@@ -31,12 +31,6 @@ export function createAuthLogger(log: (line: Record<string, unknown>) => void) {
     },
   };
 }
-
-const PASSKEY_SIGN_IN_PATHS = new Set([
-  '/passkey/generate-authenticate-options',
-  '/passkey/verify-authentication',
-  '/passkey/authenticate',
-]);
 
 // The two surfaces the API uses; the full inferred type drags in WebAuthn types this package cannot name.
 export interface Auth {
@@ -61,19 +55,6 @@ export interface Auth {
   }>;
 }
 
-/** Preview origins from a space-separated list, like OGM_APP_ORIGIN on the games host; anything that is not a bare HTTP(S) origin is refused at boot. */
-export function parsePreviewOrigins(list: string | undefined): string[] {
-  return (list ?? '')
-    .split(/\s+/u)
-    .filter(Boolean)
-    .map((item) => {
-      const url = URL.canParse(item) ? new URL(item) : undefined;
-      if (!url || !['http:', 'https:'].includes(url.protocol) || url.origin !== item.replace(/\/$/u, ''))
-        throw new Error('OGM_PREVIEW_ORIGINS must list HTTP(S) origins');
-      return url.origin;
-    });
-}
-
 type AuthDeps = {
   db: Db;
   env: AuthEnv;
@@ -93,14 +74,17 @@ export function createAuth(deps: AuthDeps): Auth {
     codeTry: createRateLimiter(10),
   };
   const proxy = createAuthInstance(deps, limits);
+  const previewFor = previewPasskeyRouter(parsePreviewOrigins(deps.env.OGM_PREVIEW_ORIGINS), (origin) =>
+    createAuthInstance(deps, limits, undefined, origin),
+  );
   const publicApi = deps.env.publicApi;
-  if (!publicApi) return proxy;
-  const direct = createAuthInstance(deps, limits, publicApi);
-  const publicHost = new URL(publicApi.origin).host;
+  const direct = publicApi && createAuthInstance(deps, limits, publicApi);
+  const publicHost = publicApi && new URL(publicApi.origin).host;
   return {
     ...proxy,
     // The public reverse proxy preserves Host; the preview proxy uses the loopback API host.
-    handler: (request) => (new URL(request.url).host === publicHost ? direct : proxy).handler(request),
+    handler: (request) =>
+      (direct && new URL(request.url).host === publicHost ? direct : (previewFor(request) ?? proxy)).handler(request),
   };
 }
 
@@ -108,6 +92,7 @@ function createAuthInstance(
   deps: AuthDeps,
   { magicLinkPerIp, magicLinkPerEmail, codeTry }: AuthLimits,
   publicApi?: NonNullable<AuthEnv['publicApi']>,
+  passkeyOrigin?: string,
 ): Auth {
   const { db, env, mail, isAllowed, log } = deps;
   const appOrigin = new URL(env.OGM_APP_ORIGIN).origin;
@@ -141,7 +126,7 @@ function createAuthInstance(
     socialProviders: google,
     plugins: [
       ...emailSignInPlugins({ db, mail, previewOrigins: publicApi ? [] : previewOrigins, log, codeTry }),
-      appPasskey(appOrigin, previewOrigins),
+      passkeyOrigin ? appPasskey(passkeyOrigin, []) : appPasskey(appOrigin, previewOrigins),
       bearer(),
     ],
     hooks: {
@@ -167,12 +152,7 @@ function createAuthInstance(
               throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
           }
         }
-        // Signing in with a passkey has no session yet: only registration and passkey management need one.
-        // The session-create hook below still refuses a passkey sign-in for an address off the allow-list.
-        if (ctx.path.startsWith('/passkey/') && !PASSKEY_SIGN_IN_PATHS.has(ctx.path)) {
-          const session = await getSessionFromCtx(ctx, { disableCookieCache: true, disableRefresh: true });
-          if (!session || !isAllowed(session.user.email)) throw signInNotAllowed();
-        }
+        if (ctx.path.startsWith('/passkey/')) await guardPasskeyManagement(ctx, isAllowed);
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path === '/sign-in/magic-link' && !(ctx.context.returned instanceof APIError)) {

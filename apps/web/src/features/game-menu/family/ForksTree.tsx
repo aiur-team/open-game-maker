@@ -1,20 +1,37 @@
-import { GlassButton, GlassMenuItem, GlassPane, GlassStatus } from '../../../components/glass';
-import { Icon } from '../../../components/Icon';
-import type { ForkHistory, ForkNode } from './forks-types';
+import { GlassButton, GlassMenuItem } from '../../../components/glass';
+import { forkLine, STATUS, type ForkHistory, type ForkNode } from './forks-types';
 import './forks-tool.css';
+
+// The board's branch curves (ForksTree.dc.html lines 69-71) bend a little differently per status.
+const BEND = { offered: [19, 14, 34], merged: [19, 14, 32], open: [18, 13, 32] } as const;
+const branch = (base: number, y: number, status: ForkNode['status']) => {
+  const [a, b, c] = BEND[status];
+  return `M40 ${base}C40 ${base - a} 82 ${base - b} 82 ${base - c}V${y}`;
+};
 
 type Row = { type: 'release'; release: ForkHistory } | { type: 'fork'; fork: ForkNode };
 const rowY = (index: number) => index * 64 + 32;
 
 function treeRows(history: ForkHistory[], forks: ForkNode[]): Row[] {
   const rows: Row[] = [];
-  const releaseIds = new Set(history.map((release) => release.id));
-  for (const release of history) {
-    for (const fork of forks.filter((item) => item.baseReleaseId === release.id)) rows.push({ type: 'fork', fork });
-    rows.push({ type: 'release', release });
+  const above = new Map<number, ForkNode[]>();
+  const loose: ForkNode[] = [];
+  for (const fork of forks) {
+    const base = history.findIndex((release) => release.id === fork.baseReleaseId);
+    if (base < 0) {
+      loose.push(fork);
+      continue;
+    }
+    // Board: an unmerged fork n versions ahead sits n - 1 releases above its base (Night Mode, v8 + 2, above v9).
+    const ahead = fork.status === 'merged' ? 1 : Math.max(1, fork.versionsAhead ?? 1);
+    const index = Math.max(0, base - (ahead - 1));
+    above.set(index, [...(above.get(index) ?? []), fork]);
   }
-  for (const fork of forks.filter((item) => !item.baseReleaseId || !releaseIds.has(item.baseReleaseId)))
-    rows.push({ type: 'fork', fork });
+  history.forEach((release, index) => {
+    for (const fork of above.get(index) ?? []) rows.push({ type: 'fork', fork });
+    rows.push({ type: 'release', release });
+  });
+  for (const fork of loose) rows.push({ type: 'fork', fork });
   return rows;
 }
 
@@ -24,8 +41,16 @@ function ForkLines({ rows }: { rows: Row[] }) {
   );
   const main = [...releases.values()];
   return (
-    <svg className="fork-tree-lines" width="100" height={rows.length * 64} aria-hidden="true">
-      {main.length > 1 && <path d={`M40 ${main[0]} V${main[main.length - 1]}`} stroke="var(--m-ink-2)" />}
+    <svg
+      className="ft-lines"
+      viewBox={`0 0 100 ${rows.length * 64}`}
+      style={{ height: rows.length * 64 }}
+      fill="none"
+      strokeWidth="4"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {main.length > 1 && <path d={`M40 ${main[0]}V${main[main.length - 1]}`} stroke="var(--forks-line)" />}
       {rows.map((row, index) => {
         const y = rowY(index);
         if (row.type === 'release')
@@ -35,17 +60,12 @@ function ForkLines({ rows }: { rows: Row[] }) {
               cx="40"
               cy={y}
               r={row.release.live ? 8 : 6}
-              fill={row.release.live ? 'var(--ogm-role-go)' : 'var(--m-ink)'}
+              fill={row.release.live ? 'var(--green)' : 'var(--ink)'}
             />
           );
         const base = row.fork.baseReleaseId ? releases.get(row.fork.baseReleaseId) : undefined;
         const merged = row.fork.mergedIntoReleaseId ? releases.get(row.fork.mergedIntoReleaseId) : undefined;
-        const color =
-          row.fork.status === 'merged'
-            ? 'var(--ogm-role-agents)'
-            : row.fork.status === 'offered'
-              ? 'var(--ogm-role-needs-you)'
-              : 'var(--ogm-role-working)';
+        const color = `var(--${{ merged: 'purple', offered: 'orange', open: 'blue' }[row.fork.status]})`;
         return (
           <g
             key={row.fork.id}
@@ -53,10 +73,8 @@ function ForkLines({ rows }: { rows: Row[] }) {
             data-base-release-id={row.fork.baseReleaseId ?? undefined}
             data-merged-release-id={row.fork.mergedIntoReleaseId ?? undefined}
           >
-            {base !== undefined && <path d={`M40 ${base} C40 ${base - 20} 82 ${y + 20} 82 ${y}`} stroke={color} />}
-            {merged !== undefined && (
-              <path d={`M82 ${y} C82 ${y - 20} 40 ${merged + 20} 40 ${merged}`} stroke={color} />
-            )}
+            {base !== undefined && <path d={branch(base, y, row.fork.status)} stroke={color} />}
+            {merged !== undefined && <path d={`M82 ${y}C82 ${y - 18} 40 ${merged + 52} 40 ${merged}`} stroke={color} />}
             <circle cx="82" cy={y} r="7" fill={color} />
           </g>
         );
@@ -80,51 +98,67 @@ export function ForksTree({
 }) {
   if (!forks.length)
     return (
-      <GlassPane strong className="fork-empty">
-        <Icon name="fork" />
-        <h3>No forks yet</h3>
+      <section className="fd-state">
+        <div className="ogm-glass-orb ogm-tone-glass ogm-size-md orb" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            width="22"
+            height="22"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <circle cx="6" cy="5" r="2" />
+            <circle cx="18" cy="5" r="2" />
+            <circle cx="12" cy="19" r="2" />
+            <path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4" />
+          </svg>
+        </div>
+        <h2>No forks yet</h2>
         <p>{onFork ? 'Fork this game to make your own version.' : 'No forks have been shared yet.'}</p>
         {onFork && (
-          <GlassButton tone="create" block disabled={forking} onClick={onFork}>
+          <GlassButton tone="create" className="btn new" block disabled={forking} onClick={onFork}>
             {forking ? 'Creating fork…' : 'Fork this game'}
           </GlassButton>
         )}
-      </GlassPane>
+      </section>
     );
   const rows = treeRows(history, forks);
+  const version = new Map(history.map((release) => [release.id, release.version]));
   return (
-    <div className="fork-tree" role="list" aria-label="Fork version history">
-      <ForkLines rows={rows} />
-      {rows.map((row) =>
-        row.type === 'release' ? (
-          <div className="fork-tree-row" role="listitem" key={row.release.id} data-release-id={row.release.id}>
-            <div>
-              <strong>v{row.release.version}</strong> {row.release.live && <GlassStatus tone="done">Live</GlassStatus>}
-              {row.release.summary && <small>{row.release.summary}</small>}
+    <div className="ft-inner">
+      <div className="ft-flow" role="list" aria-label="Fork version history">
+        <ForkLines rows={rows} />
+        {rows.map((row) =>
+          row.type === 'release' ? (
+            <div className="ft-row" role="listitem" key={row.release.id} data-release-id={row.release.id}>
+              <div className="ft-copy">
+                <div className="ft-version">
+                  <strong>v{row.release.version}</strong>
+                  {row.release.live && <span className="ft-pill live">Live</span>}
+                </div>
+                {row.release.summary && <div className="ft-sub">{row.release.summary}</div>}
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="fork-tree-row" role="listitem" key={row.fork.id}>
-            <GlassMenuItem card={{}} onClick={() => onSelect(row.fork)}>
-              <span className="mf-grow">
-                <strong>{row.fork.title}</strong>{' '}
-                <GlassStatus
-                  tone={row.fork.status === 'merged' ? 'done' : row.fork.status === 'offered' ? 'you' : 'work'}
-                >
-                  {row.fork.status === 'merged' ? 'Merged' : row.fork.status === 'offered' ? 'Offered' : 'Open'}
-                </GlassStatus>
-                <small>
-                  {row.fork.creatorName} ·{' '}
-                  {row.fork.baseVersion ? `from v${row.fork.baseVersion}` : 'base version unavailable'}
-                  {row.fork.versionsAhead === null
-                    ? ''
-                    : ` · ${row.fork.versionsAhead} ${row.fork.versionsAhead === 1 ? 'version' : 'versions'} ahead`}
-                </small>
-              </span>
-            </GlassMenuItem>
-          </div>
-        ),
-      )}
+          ) : (
+            <div className="ft-row" role="listitem" key={row.fork.id}>
+              <GlassMenuItem
+                className="ft-link"
+                aria-label={`${row.fork.title} fork`}
+                onClick={() => onSelect(row.fork)}
+              >
+                <span className="ft-line">
+                  <span className="ft-title">{row.fork.title}</span>
+                  <span className={`ft-pill ${row.fork.status}`}>{STATUS[row.fork.status]}</span>
+                </span>
+                <span className="ft-sub">{forkLine(row.fork, version)}</span>
+              </GlassMenuItem>
+            </div>
+          ),
+        )}
+      </div>
     </div>
   );
 }

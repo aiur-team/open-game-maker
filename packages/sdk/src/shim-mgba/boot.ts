@@ -4,6 +4,7 @@ import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from '../shim-core/web/first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
+import { gbaKeyboardInput } from './manifest.js';
 import { createMgbaModule, type MgbaGameConfig } from './module.js';
 import { createPlaybackGate } from './playback-gate.js';
 import { createSramStore } from './sram.js';
@@ -109,10 +110,11 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
     }),
     { hostOrigin: window.parent === window ? location.origin : undefined, build: options.build, headless: true },
   );
+  const hostMenu = runtime.host.capabilities.has('host.menuResume') && runtime.host.capabilities.has('host.pause');
   input = createHostInput(
     (player, button, value) => ejs.EJS_emulator?.gameManager?.simulateInput(player, button, value),
     () => runtime.host.requestPause?.(),
-    runtime.host.capabilities.has('host.menuResume') && runtime.host.capabilities.has('host.pause'),
+    hostMenu,
   );
   const menuResume = () => input?.menuResume();
   window.addEventListener('gm-menu-resume', menuResume);
@@ -195,10 +197,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
       resize();
       const canvas = document.querySelector<HTMLCanvasElement>('.ejs_canvas');
       if (canvas) {
-        runtime.attachInput({
-          canvas,
-          mapping: { keyboard: options.manifest.controlBindings ?? {}, touch: 'tap', gamepad: {}, pointerLock: false },
-        });
+        runtime.attachInput({ canvas, ...gbaKeyboardInput(options.manifest.controlBindings, hostMenu) });
         canvas.addEventListener('pointerdown', () => canvas.focus());
         canvas.focus();
       }

@@ -4,7 +4,7 @@
   display: block;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
   font-weight: 700;
 }
 

@@ -1,7 +1,11 @@
 import { publicApiNames } from './public-api-names.js';
+import { OGM_API_ENV_NAMES } from './names-api.js';
+import { OGM_AIUR_ENV_NAMES } from './names-aiur.js';
+import { OGM_AUTH_ENV_NAMES } from './names-auth.js';
 import type { EnvKind } from './kinds.js';
 import { OGM_ASSET_ENV_NAMES } from './names-assets.js';
 import { OGM_QA_ENV_NAMES } from './names-qa.js';
+import { OGM_WEB_ORIGIN_ENV_NAMES } from './names-web-origins.js';
 export const OGM_ENV_UNITS = [
   'api',
   'rooms',
@@ -24,18 +28,12 @@ export type EnvName = {
   readonly kind: EnvKind;
   readonly doc: string;
   readonly initial?: string;
+  // Pushed to Railway by ops/bin/ogm-railway-env. Not set on ports, paths or NUC URLs: the container sets those.
+  readonly prod?: true;
 };
 
 export const OGM_ENV_NAMES: readonly EnvName[] = [
-  { name: 'OGM_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port of the API' },
-  { name: 'OGM_PUBLIC_API_PORT', unit: 'api', kind: 'port', doc: 'loopback port for public API ingress' },
-  { name: 'OGM_CREATOR_JOB_LIMIT', unit: 'api', kind: 'int', doc: 'maximum in-flight jobs per creator (default 1)' },
-  {
-    name: 'OGM_TESTER_NEW_GAMES_PER_DAY',
-    unit: 'api',
-    kind: 'int',
-    doc: 'maximum new games per tester per local day (default 1)',
-  },
+  ...OGM_API_ENV_NAMES,
   {
     name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT',
     unit: 'api',
@@ -58,12 +56,14 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD',
     unit: 'api',
     kind: 'int',
+    prod: true,
     doc: 'default per-member daily build allowance in integer micro-USD',
   },
   {
     name: 'OGM_RESET_ZONE_DEFAULT',
     unit: 'api',
     kind: 'string',
+    prod: true,
     doc: 'default IANA time zone for account budget resets',
   },
   {
@@ -84,12 +84,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'largest blob a game daemon may put in bytes (default 67108864)',
   },
-  {
-    name: 'OGM_NARRATION_CONCURRENCY',
-    unit: 'api',
-    kind: 'int',
-    doc: 'parallel narration renders (default 2)',
-  },
+  { name: 'OGM_NARRATION_CONCURRENCY', unit: 'api', kind: 'int', doc: 'parallel narration renders (default 2)' },
   { name: 'OGM_ROOMS_PORT', unit: 'rooms', kind: 'port', doc: 'loopback port of the Colyseus relay' },
   { name: 'OGM_GAMES_PORT', unit: 'games', kind: 'port', doc: 'loopback port of the games origin host' },
   { name: 'OGM_GAMES_SW', unit: 'games', kind: 'path', doc: 'compiled game cache worker script' },
@@ -103,32 +98,15 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_VOICE_PORT', unit: 'voice-host', kind: 'port', doc: 'loopback port of the voice host' },
   { name: 'OGM_PUBLIC_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:8443' },
   ...publicApiNames,
-  { name: 'OGM_GAMES_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://<tailnet-host>:10000' },
-  { name: 'OGM_APP_ORIGIN', unit: 'shared', kind: 'url', doc: 'https://makeopen.games (frame-ancestors, CORS)' },
+  { name: 'OGM_GAMES_ORIGIN', unit: 'shared', kind: 'url', prod: true, doc: 'https://<tailnet-host>:10000' },
   {
-    name: 'OGM_PUBLIC_APP_ORIGIN',
-    unit: 'web',
+    name: 'OGM_APP_ORIGIN',
+    unit: 'shared',
     kind: 'url',
-    doc: 'the one app origin; every OGM_APP_ORIGIN must list it',
+    prod: true,
+    doc: 'https://makeopen.games (frame-ancestors, CORS)',
   },
-  {
-    name: 'OGM_APP_ALIAS_ORIGINS',
-    unit: 'web',
-    kind: 'string',
-    doc: 'other app domains (space-separated); deploy.sh 301s each to OGM_PUBLIC_APP_ORIGIN',
-  },
-  {
-    name: 'OGM_WEB_PREVIEW_PORT',
-    unit: 'web',
-    kind: 'int',
-    doc: 'local port of the internal app preview (optional; ops/bin/ogm-web-preview, mounted on 8444)',
-  },
-  {
-    name: 'OGM_WEB_PREVIEW_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'https://<tailnet-host>:8444, the internal app preview (optional)',
-  },
+  ...OGM_WEB_ORIGIN_ENV_NAMES,
   {
     name: 'OGM_INSTANCE_ALL_ASSETS',
     unit: 'web',
@@ -142,12 +120,9 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'games origin deploy.sh bakes into the app build (same as OGM_GAMES_ORIGIN)',
   },
-  {
-    name: 'VITE_API_ORIGIN',
-    unit: 'web',
-    kind: 'url',
-    doc: 'direct API origin baked into the public app (same as OGM_PUBLIC_API_ORIGIN)',
-  },
+  { name: 'VITE_API_ORIGIN', unit: 'web', kind: 'url', doc: 'leave empty: the app reaches the API via its /api proxy' },
+  { name: 'OGM_API_PROXY_ORIGIN', unit: 'web', kind: 'url', doc: 'API origin the /api and /auth proxy forwards to' },
+  { name: 'VITE_ASSET_ORIGIN', unit: 'web', kind: 'url', doc: 'non-Netlify origin for game bytes, media and blobs' },
   {
     name: 'VITE_ICE_URLS',
     unit: 'web',
@@ -163,7 +138,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   { name: 'OGM_DATA_DIR', unit: 'shared', kind: 'path', doc: '~/.local/share/ogm/data (SQLite, state)' },
   { name: 'OGM_BLOB_ROOT', unit: 'shared', kind: 'path', doc: '~/.local/share/ogm/blobs' },
   { name: 'OGM_GAMES_ROOT', unit: 'shared', kind: 'path', doc: '~/.local/share/ogm/games (release directories)' },
-  { name: 'OGM_BLOB_SIGNING_KEY', unit: 'api', kind: 'secret', doc: 'HMAC key for signed blob URLs' },
+  { name: 'OGM_BLOB_SIGNING_KEY', unit: 'api', kind: 'secret', prod: true, doc: 'HMAC key for signed blob URLs' },
   {
     name: 'OGM_VAPID_KEY_FILE',
     unit: 'api',
@@ -188,10 +163,28 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: '~/.config/ogm/env/voice-host.env (Energy reads its ElevenLabs quota)',
   },
-  { name: 'OGM_VAPID_SUBJECT', unit: 'api', kind: 'string', doc: 'contact email for Web Push (without mailto:)' },
-  { name: 'OGM_SESSION_SECRET', unit: 'api', kind: 'secret', doc: 'Better Auth secret' },
-  { name: 'OGM_WS_TOKEN_SECRET', unit: 'shared', kind: 'secret', doc: 'HS256 key for room/chat grants (api, rooms)' },
-  { name: 'OGM_ROOMS_INTERNAL_SECRET', unit: 'shared', kind: 'secret', doc: 'backend -> rooms internal bearer' },
+  {
+    name: 'OGM_VAPID_SUBJECT',
+    unit: 'api',
+    kind: 'string',
+    prod: true,
+    doc: 'contact email for Web Push (without mailto:)',
+  },
+  { name: 'OGM_SESSION_SECRET', unit: 'api', kind: 'secret', prod: true, doc: 'Better Auth secret' },
+  {
+    name: 'OGM_WS_TOKEN_SECRET',
+    unit: 'shared',
+    kind: 'secret',
+    prod: true,
+    doc: 'HS256 key for room/chat grants (api, rooms)',
+  },
+  {
+    name: 'OGM_ROOMS_INTERNAL_SECRET',
+    unit: 'shared',
+    kind: 'secret',
+    prod: true,
+    doc: 'backend -> rooms internal bearer',
+  },
   { name: 'OGM_ROOMS_INTERNAL_URL', unit: 'api', kind: 'url', doc: 'http://127.0.0.1:4302 (loopback rooms service)' },
   {
     name: 'OGM_VOICE_TOKEN_SECRET',
@@ -218,17 +211,19 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'url',
     doc: 'http://127.0.0.1:4301 (loopback commit service)',
   },
-  { name: 'OGM_GAME_TEMPLATE_REF', unit: 'api', kind: 'string', doc: 'game repository template ref' },
+  { name: 'OGM_GAME_TEMPLATE_REF', unit: 'api', kind: 'string', prod: true, doc: 'game repository template ref' },
   {
     name: 'OGM_INSTANCE_REPO',
     unit: 'shared',
     kind: 'string',
+    prod: true,
     doc: 'owner/repository of the instance repository that holds every game under games/<slug>',
   },
   {
     name: 'OGM_INSTANCE_OWNER_ID',
     unit: 'api',
     kind: 'string',
+    prod: true,
     doc: 'instance owner user ID for operator game registration',
   },
   ...OGM_QA_ENV_NAMES,
@@ -247,8 +242,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     kind: 'int',
     doc: 'admitted-job recovery sweep period (default 60)',
   },
-  { name: 'AIUR_API_URL', unit: 'api', kind: 'url', doc: 'http://127.0.0.1:4001 (platform) or the daemon in question' },
-  { name: 'AIUR_API_TOKEN', unit: 'api', kind: 'secret', doc: 'one write token per daemon; never in the sandbox' },
+  ...OGM_AIUR_ENV_NAMES,
   { name: 'OGM_CORE_PC_AIUR_URL', unit: 'api', kind: 'url', doc: 'loopback URL for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_AIUR_TOKEN', unit: 'api', kind: 'secret', doc: 'write token for the optional PC core daemon' },
   { name: 'OGM_CORE_PC_REPO', unit: 'api', kind: 'string', doc: 'owner/repository for PC core review tickets' },
@@ -270,58 +264,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'App OAuth client secret; proves which account controls an installation',
   },
   { name: 'OGM_BACKUP_TARGET', unit: 'backup', kind: 'string', doc: 'ssh:<host>:<path> or local:<path>' },
-  {
-    name: 'OGM_INTERNAL_TOKEN',
-    unit: 'shared',
-    kind: 'secret',
-    doc: 'service -> API bearer (X-Ogm-Service names the caller)',
-  },
-  {
-    name: 'OGM_ARTIFACT_PROOF_SECRET',
-    unit: 'api',
-    kind: 'secret',
-    doc: 'shared API and games-host key for authenticated asset requests',
-  },
-  { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
-  { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', doc: 'HMAC key for gmj1 job tokens' },
-  {
-    name: 'OGM_ALLOWED_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    doc: 'first-start seed of the allow list; makers (optional)',
-  },
-  {
-    name: 'OGM_MAINTAINER_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    doc: 'first-start seed of the allow list as admins, and the break-glass role (optional)',
-  },
-  {
-    name: 'GOOGLE_CLIENT_ID',
-    unit: 'api',
-    kind: 'string',
-    doc: 'Google OAuth client id (optional; Google off when unset)',
-  },
-  { name: 'GOOGLE_CLIENT_SECRET', unit: 'api', kind: 'string', doc: 'Google OAuth client secret (optional)' },
-  {
-    name: 'SMTP_URL',
-    unit: 'api',
-    kind: 'string',
-    doc: 'smtp(s)://user:pass@host:port (optional; admin inbox when unset)',
-  },
-  { name: 'SMTP_FROM', unit: 'api', kind: 'string', doc: 'From address for SMTP mail (optional)' },
-  {
-    name: 'OGM_QA_EMAILS',
-    unit: 'api',
-    kind: 'string',
-    doc: 'Addresses whose mail stays in the admin inbox and whose wins never unblock tickets (optional)',
-  },
-  {
-    name: 'OGM_PREVIEW_ORIGINS',
-    unit: 'api',
-    kind: 'string',
-    doc: 'internal app preview origins (space-separated) that may sign in (optional)',
-  },
+  ...OGM_AUTH_ENV_NAMES,
   ...OGM_ASSET_ENV_NAMES,
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
@@ -507,6 +450,7 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_ROOMS_SEAT_RECONNECT_SEC',
     unit: 'rooms',
     kind: 'int',
+    prod: true,
     doc: 'seat rejoin window in seconds (default 30)',
   },
 ];

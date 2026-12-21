@@ -87,3 +87,8 @@ export * from './game-import.js';
 export * from './profile-terms.js';
 export * from './tasks.js';
 export * from './review-proof.js';
+export * from './resource-contexts.js';
+export * from './agent-defaults.js';
+export * from './asset-provenance.js';
+export * from './work.js';
+export * from './controller.js';

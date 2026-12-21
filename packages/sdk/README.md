@@ -266,11 +266,15 @@ A game declares who simulates in its manifest:
 
 - `'host'` (default, and what a manifest without `net` means) keeps the v1 path: the primary seat's browser runs the
   only simulation, sends a snapshot every third step (20 Hz), and peers draw 100 ms behind and interpolate.
-- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. A seat applies its own input in the
-  tick it is sampled (no round trip), reconstructs the others from tick-stamped redundant inputs (a three-tick window
-  at 30 Hz), publishes `capture({ seat })` at `net.seatStateHz` (10 Hz), and folds `digest()` into a shared checksum
-  at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
-  trip a breaker and report the seat `desynced` instead of looping.
+- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input, its
+  own included, at least `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip. A tick runs
+  only once every seat's input for it has arrived, and no tick is ever skipped, so a slow link or machine slows the
+  match for everyone instead of splitting it in two. The seats tell each other how early their
+  input arrives, and each lengthens or shortens its own delay to just what the others need (up to 30 ticks,
+  `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
+  is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
+  disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
+  seat `desynced` and stop the repairs until the minute has passed.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
@@ -281,6 +285,13 @@ per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
 authority before it broadcasts `onStart`; these calls do not create or join a room.
+
+When a match is over, call `gm.net.requestEnd()` on every seat. The room closes the match and keeps the seats, and only
+then accepts the next `requestStart()`. Every seat's readiness starts over, so call `setReady(true)` again. Only the
+primary seat's call counts, repeated calls are harmless, and outside a running room match it does nothing. If the call
+can come late, keep the match's `gm.net.epoch` and pass it, `gm.net.requestEnd(epoch)`: a late call then never ends
+the next match.
+
 Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `role` can belong to a different session.
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.

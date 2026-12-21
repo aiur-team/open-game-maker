@@ -133,9 +133,40 @@ it('does not request a font from outside the catalogue media path', () => {
   vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal('FontFace', class {});
   Object.defineProperty(document, 'fonts', { configurable: true, value: { add: vi.fn(), delete: vi.fn() } });
-  const { rerender } = renderHook(({ url }) => useFontPreview(url), {
+  const { result, rerender } = renderHook(({ url }) => useFontPreview(url), {
     initialProps: { url: 'https://example.invalid/font.ttf' },
   });
+  expect(result.current).toBeNull();
   rerender({ url: '/api/catalog/../../outside.ttf' });
+  expect(result.current).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('reports failed previews and clears the failure while a different face loads', async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    'FontFace',
+    class {
+      load() {
+        return Promise.resolve(this);
+      }
+    },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve))),
+  );
+  Object.defineProperty(document, 'fonts', { configurable: true, value: { add: vi.fn(), delete: vi.fn() } });
+  const { result, rerender, unmount } = renderHook(({ url }) => useFontPreview(url), {
+    initialProps: { url: '/api/catalog/assets/one/media/source' },
+  });
+  await waitFor(() => expect(result.current).toBeNull());
+  rerender({ url: '/api/catalog/assets/two/media/source' });
+  expect(result.current).toBeUndefined();
+  await act(async () => finish(new Response(new Uint8Array([1]))));
+  await waitFor(() => expect(result.current).toMatch(/^ogm-preview-/));
+  unmount();
 });

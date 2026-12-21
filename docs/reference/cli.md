@@ -60,7 +60,9 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 ## Live workspace prototype
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
-the live pointer only after the build succeeds. A signed-in reviewer can open
+the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
+instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
+staging); standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build
@@ -132,6 +134,14 @@ the target and work side by side.
 separation from 0 to 10. It exits successfully only when all three scores are at least 7 and stores local results under
 `.gm-mock/readability/`.
 
+## Build a bake-off card
+
+`gm bakeoff table <folder> [--card <card.json>]` reads `<folder>/bakeoff.json` (`title`, `budget_usd`) and every
+`<folder>/<arm>/arm.json` ([arm record](../../skills/gm-bake-off/references/arm-record.md)), then prints one metrics row
+per arm (model, labelled tools, time, tokens, USD, trade-off) and the total-spend line. It exits 1 when an arm folder
+has no record, a record misses a required field, or real spend passed the budget. `--card` writes the review card with
+each arm's `card` outputs labelled by its metrics row; `--json` prints the records and the spend.
+
 ## Publish a game
 
 ```text
@@ -163,6 +173,21 @@ The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `
 file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
 reports its deadline directly.
 
+## Promote a game version to prod
+
+```text
+gm promote <slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]
+```
+
+On the studio host, `gm promote` makes prod serve a release that `gm publish` made. The command refuses a release whose
+build did not upload and HEAD-verify its objects on the asset CDN. It sends the release's CDN manifest to prod's
+`POST /internal/promotions`. Prod fetches the manifest, checks its hash, and HEAD-checks a sample of its objects. If
+an object is missing, prod answers `409` and keeps the previous version live. The key `<gameId>:<version>:<manifestSha>`
+makes a retry a no-op. `--rollback` promotes again the version prod served before the live one; its objects are still on
+the CDN. `--ticket <n>` records the `promoted` stage for `gm qa edit-turnaround`. The command reads `OGM_API_PORT`,
+`OGM_INTERNAL_TOKEN`, `OGM_PROD_API_URL`, `OGM_PROMOTION_TOKEN` and `OGM_ASSET_CDN_ROOT` from `api.env`. Prod needs the
+same `OGM_PROMOTION_TOKEN` and `OGM_ASSET_CDN_ROOT`.
+
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
 On the API host, `ops/bin/ogm-qa-signin --role qa --out <qa-state>` creates the platform QA session for review reads.
@@ -178,11 +203,24 @@ For a review relay, add `--require-session` to verify that the private storage s
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
+`gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
+jobs or tickets with the isolated QA configuration. `game` opens Ask for a change from a published QA game's play menu.
+See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
+`gm qa edit-turnaround [--since 24h]` times creator edits on the API host from the ask to prod. It prints the p50, p90
+and worst ticket of each stage gap (asked, ticketed, dispatched, first_commit, live_ready, card_visible, verdict,
+next_live_ready, merged, cdn_verified, promoted). Each stage is timed from the latest earlier stage the ticket reached.
+It also checks the budgets: first preview within 5 minutes of the ask, each round within 3 minutes of its verdict and
+approval to prod within 8 minutes. Every span over budget prints as `OVER BUDGET`, and every span still open past
+its budget prints as `OVERDUE`; a killed round opens no span.
+`--ticket owner/repo#n` prints one ticket's stage times. first_commit has no source yet, and merged, cdn_verified and
+promoted fill in when the promotion work records them.
+
 `gm qa new-game-e2e --preflight --sha <deployed sha>` checks readiness for the tailnet preview's New Game smoke.
-Run it without `--preflight` to create and clean up two QA games and capture the phone orientations.
+Run it without `--preflight` to create two QA games at phone portrait and landscape sizes, verify their parked plan
+tickets without dispatching builds, and clean up only the games recorded by the run. It saves stills, clips and ticket receipts.
 See the [New Game QA runbook](../ops/runbook.md#check-new-game-on-the-tailnet-preview).
 
 `gm qa voice-e2e --target build|executor` checks voice on the tailnet preview. The default `build` target exercises New
@@ -267,7 +305,7 @@ manifest or `index.html` changes. Restricted artifacts use `no-store`, so repeat
 needs `OGM_GAMES_ORIGIN`, `OGM_API_PORT` and `OGM_INTERNAL_TOKEN` in the QA host's `api.env`.
 
 ```text
-gm qa games-cache [--origin <app origin>] [--game <slug>] [--after-publish <buildId>] [--json]
+gm qa games-cache [--origin <app origin>] [--game <id, slug or title>] [--browser webkit] [--after-publish <buildId>] [--json]
 ```
 
 ```text
@@ -294,6 +332,8 @@ gm design app-build
 gm design parity --game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]
 gm design parity --app --screen <id> [--dist <dir>] [--sizes 390x844,844x390] [--out <dir>]
 gm design gate <ticket> [--repo <owner/name>] [--issue <issue.json>]
+gm design port <board.dc.html> [--check <file>...]
+gm design compare (--sheet <png> | --board <png> --build <png>) --differences <file> --out <dir>
 gm design changed <base> [--app]
 gm look sheet <screen> --still <png> [--target <png>]
 gm look check [--changed [<base>] | --all] [--screen <id> ...] [--phase mock|prototype|build|polish] [--json]
@@ -313,6 +353,8 @@ gm decisions answer <id> [<option label>] --quote <text> --source <link> [--at <
 gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
+gm work ingest --state <file> [--repo <kind>=<owner/name>]... [--json]
+gm work messages <owner/name>#<issue> [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -344,6 +386,13 @@ it reads the current body from GitHub, so re-run that job after editing the body
 changes and body edits; existing game repositories need their CI template updated to enable it.
 Labels may omit imported or also-affects memberships, and a review note may arrive after CI starts; the check is not
 proof that the registry and reviewer found no other overlap.
+`gm work ingest` is the fleet tick's intake for app-filed work. It prints one queue line (`<kind> <issue>`) for each
+open issue labelled `source:app` and `agent:todo` (no `hold:*`, no paused or later `agent:` state), oldest first, and
+`<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
+it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
+The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
+them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.
@@ -541,6 +590,8 @@ output directory (default `design-spec`) must not exist.
 checks, pixel-art QA and the SmallScaleInt crispness metric. It writes the sheet-QC report and image, pixel-QA report
 and review sheet under the output directory. A failing check returns exit 1; inspect the review sheet before accepting
 the animation because the metrics do not assess readability or motion quality. The output directory must not exist.
+
+`gm design port <board>` prints the line ranges of a Claude Design board's CSS and screen markup, the stylesheets it links, the boards it imports and the classes on its screen markup; `--check <file>` (repeatable) returns 1 when a ported file set lacks any of those classes. `gm design compare` checks a board render against a build capture at the same viewport, shell included: every 32 px tile must meet the parity limits below, so a matching background cannot average a differing control away. `--sheet` reads a board | build | diff sheet of three equal panels (`--gutter`, default 20 px). `--differences` is the worker's list of each visible difference, one per line; a missing list fails, and "none" fails unless every tile passes. It writes `compare.json` and `compare-sheet.png` (failing regions outlined) under `--out` and returns 1 on any failure. Rule: `skills/gm-core/references/design-port.md`.
 
 `gm design parity` compares a screen's approved mock, HTML design source, and game at matching WebKit viewport sizes. Record `target`, `source`, and an optional `scenario` under the screen in `review/decisions.json`, mark the design's parts with unique `data-part` names, and expose matching game-frame CSS bounds with `reportParts` from the SDK. The live page runs on a paused clock that the command advances until the game's first frame, then by the screen's optional `settleMs` (whole milliseconds, at most 60000), so a screen designed after a countdown records how long the countdown takes; a slow renderer cannot hold the game's clock back. The design renders on the same paused clock, advanced by the same `settleMs`, and both sides freeze their CSS and Web Animations there (looping ones at `settleMs` of their own time, finite ones at their end), so sprites show the same frame. An artboard drawn at a fixed width names it in its viewport meta (`<meta name="viewport" content="width=390">`), one file per orientation; requested sizes of another width are listed under `notDesigned` in `parity.json`, printed as `skipped, not-designed` and are never captured or failed, and a run where no requested size matches fails. A failed comparison prints each off-design size with its failing parts (`off design: 390x844 next, board-p2`; `frame` is the whole-image score). A source without a fixed width is compared at every size. Design sources must mark their drawing of the OGM host layer (menu button, back button, touch pads) with `data-host` on each element or on a wrapper around them: image scores compare the design with those elements and everything inside them hidden against the live game frame with everything the host draws outside it hidden, `data-part` names inside the host layer are not asked of the game, and the sheets show both whole. Host-owned screens (pause, settings, save, bug report, leave) are never game screens: a `review/decisions.json` that lists one fails here, in the `gm look` commands and in `gm decisions check`. The command writes labelled sheets and `parity.json` under `look/parity/<screen>/`; `--out` also copies them to the requested directory. A part may differ by at most 2 CSS pixels; image scores require SSIM of at least 0.99 and mean per-channel colour difference at most 3. `gm look check` warns, without failing, on a screen with a source that has no passing report for the current clean Git head and unchanged design assets. Artboards can load workspace files and `assets-local`; external requests are blocked. Published capture checks the build's source revision using the configured app origin and signed-in QA storage, through `GET /api/v1/games/<gameId>/builds/<buildId>/provenance`, which answers anyone who can play that build, not only its owner. For a local dist, the command rebuilds from an isolated source archive using offline dependencies and requires matching build bytes; unverifiable evidence fails.
 
@@ -1143,6 +1194,7 @@ gm assets unused [--json]
 gm assets used-in [<id>] [--games-dir <dir>] [--write] [--json]
 gm assets vendor <id...>
 gm assets register <path> --made-by-agent [--from <id>...] --game <id>
+gm assets register <path> --receipt <file> [--vendored] [--license <id>] [--dry-run] --game <id>
 ```
 
 `gm assets use` normally records library references in `assets.lock.json` without copying bytes into the game repo.
@@ -1192,16 +1244,76 @@ with the same id are rejected.
 Use `gm assets vendor` to materialise an already-locked game-owned asset under `assets/`; the command verifies every pinned hash
 and updates the lock source to `vendored`. [The asset policy](game-assets-in-repo.md) keeps library pack assets on the host;
 neither `gm assets vendor` nor `gm assets use --vendor` may copy them. Repo files must permit free
-redistribution, be at most 25 MiB each and total at most 64 MiB per game. Run `gm assets inventory` on the host to
-write `assets.inventory.json`, then commit it with the game. It records the library inventory and source rights with a
-checksum so an offline build or vendor operation can check for copies and derivative rights. When a host library is
-available, the checks also compare it with the snapshot and report a mismatch. Refresh and commit the inventory after
-the library or source rights change. Publishing always checks against the complete host library and refuses a missing,
-invalid, or mismatched snapshot.
+redistribution, be at most 25 MiB each and total at most 64 MiB per game. On the host, a game without a snapshot is
+checked directly: vendored files against every library file, derivative rights against current cards, and complete
+extractions only for the packs the game ships. `gm assets inventory` writes an optional `assets.inventory.json` that
+records the library inventory and source rights with a checksum so an offline build or vendor operation can check for
+copies and derivative rights. Once committed, every check with a host library compares it with the snapshot and reports
+a mismatch, so refresh and commit it after the library or source rights change; publishing refuses an invalid or
+mismatched snapshot.
 
 `gm assets register` moves an agent-made file into the instance blob store and records a tier-3 reference. Use
 `--from` for every locked source the new file derives from so its effective rights cannot become broader and its
 licence sources and attribution remain in the generated credits.
+
+`--receipt` registers an output from its `ogm.asset-provenance/1` receipt (schema in
+`packages/contracts/schemas/asset-provenance.receipt.v1.json`): kind, producer, AI status, prompt receipt status and
+opaque reference, output path and SHA-256, and each input's role, card or lock id, pin and card member path. The output
+path and bytes must match the receipt and every pin must match its card or lock entry; any mismatch fails before
+anything is written. Contributing inputs set the licence (`inherited`), rights, `derived_from` and credits. An original
+with no inputs declares `MIT` (`default`) unless the receipt or `--license` names a supported licence (`explicit`), and
+its rights stay `private` until a trusted verifier grants more. A missing pin, an unknown material input or a receipt
+with `lineage: unresolved` registers as `NOASSERTION` with placeholder-only, private rights and `status: unresolved`:
+draft play works and publishing refuses it. The lock entry keeps the receipt and its canonical digest under
+`provenance`. `--vendored` keeps a freely redistributable file of at most 25 MiB in the repo instead of the blob store,
+and `--dry-run` prints the entry without writing. Registering an identical receipt again changes nothing.
+
+`gm assets audio-receipt <path> --origin <origin>` writes that receipt for one audio file from its final bytes.
+`generated` names the model (`--provider`, `--model`) and an opaque `--prompt-ref`; `--voice-record` reads them, and the
+voice id, from the record `request-mock.py` keeps beside a broker voice line, without copying the line's text.
+`synthesis` is a `hand-built` render by a committed `--script` at `--revision`, with no model. `recorded` is a
+`hand-built` performance. `imported` (`derivative`) and `assembled` (`composition`) list each library sample with
+`--from <id>=<pin>[=<member>]`. A generated or recorded file without `--rights` evidence, or a sample without a pin,
+registers as unresolved.
+
+A registered record is still only the game's assertion. `gm check assets`, the commit check, `gm publish` (and
+`--check`) and the hosted release gate verify every lock entry with a `provenance` record against the host asset
+library. The record digest must match its receipt, and the output SHA-256 and path must match the entry. Each input
+must resolve with a current pin: a card through the library, including every ancestor and a Sprite Forge render's
+recipe lineage, and a `t3:` input through its own lock record. Contributing inputs must allow derivatives and in-game
+use for the audience, and keep their required credit; so must every library ancestor behind them. Reference inputs
+need `style-reference`; on a model route other than the `mock-broker` exception they also need `vision-input`, and a
+local-only licence passes only when the receipt names the `local` provider. A rights
+grant must then name this game folder, the asset id, its output SHA-256, the record digest, the operation (`embed`,
+`export` or `catalogue`) and an audience covering the actual one (`public` covers both). An instance rights reviewer
+writes it on the host, never in the game, to `<assets-root>/provenance-grants/<game-folder>.json`:
+
+```json
+{
+  "schema": "ogm.asset-rights-grants/1",
+  "grants": [
+    {
+      "game": "<game-folder>",
+      "asset": "t3:<game>/<path>",
+      "output_sha256": "<64 hex>",
+      "record_digest": "<provenance.digest>",
+      "operations": ["embed"],
+      "audience": "private",
+      "evidence": "rights-review:<id>"
+    }
+  ]
+}
+```
+
+An empty input list, a blob SHA or a declared licence never clears a record by itself. A grant from another game,
+another record or other bytes fails. So do a changed destination without a grant covering it, unknown, stale or cyclic
+lineage, and a lock `derived_from` id the receipt does not record. Without the host library every record fails. Each
+failure prints the entry, its path, the reason and the recovery step. For example, a hand-edited digest prints
+`t3:<game>/art/token  provenance  provenance record digest <recorded> does not match its receipt (<actual>). Try: ...`.
+To recover, re-register a changed file and ask the reviewer for a grant covering the new scope. `gm build assets` skips
+this check so a draft still builds, and a draft pull request may carry a placeholder-only record. While Blobs and
+RestoreBound migrate, compatibility CI reports these findings against their migration issue; `gm publish` and the
+hosted gate still refuse them.
 
 ## Export and import asset libraries
 

@@ -2,7 +2,8 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { createGameRow, findVisibleGame } from '../src/games/games.js';
+import { createGameRow, findVisibleGame, requireGameVisibility } from '../src/games/games.js';
+import { NullRepoProvisioner } from '../src/games/repo-provisioner.js';
 import { asUser, installUsers, seedAccounts, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const user = (name: string, platformRole: TestUser['platformRole']): TestUser => ({
@@ -49,6 +50,29 @@ describe('test games', () => {
     expect([games.qa.test, games.review.test, games.real.test]).toEqual([true, true, false]);
   });
 
+  it('lets the QA maker create both viewport games despite a daily cap of one', async () => {
+    const { app, deps } = await setup();
+    deps.config.testerNewGamesPerDay = 1;
+    const provisioner = new NullRepoProvisioner();
+    deps.registry.repoProvisioner = provisioner;
+    const create = (owner: TestUser, title: string) =>
+      app.request('/api/v1/games', {
+        method: 'POST',
+        headers: { ...asUser(owner.userId), 'content-type': 'application/json' },
+        body: JSON.stringify({ title, repoVisibility: 'private' }),
+      });
+    try {
+      expect((await create(qaCreator, 'Portrait')).status).toBe(201);
+      expect((await create(qaCreator, 'Landscape')).status).toBe(201);
+      expect((await create(person, 'Second real game')).status).toBe(402);
+      const games = deps.db.select().from(schema.games).where(eq(schema.games.ownerId, qaCreator.userId)).all();
+      expect(games.map((game) => game.test)).toEqual([true, true, true]);
+      expect(provisioner.calls).toHaveLength(2);
+    } finally {
+      deps.sqlite.close();
+    }
+  });
+
   it('keeps them out of every list an admin or maintainer reads', async () => {
     const { titles } = await setup();
     for (const viewer of [admin, maintainer]) expect(await titles(viewer, '/games')).toEqual(['Real']);
@@ -81,6 +105,26 @@ describe('test games', () => {
     const { titles } = await setup();
     expect(await titles(qa, '/games')).toEqual(['Marked', 'QA Review', 'Real']);
     expect(await titles(qaCreator, '/games')).toEqual(['QA Review']);
+  });
+
+  it('refuses direct id and play links for non-admins even with a grant or a listed test game', async () => {
+    const { app, deps, games } = await setup();
+    deps.db.insert(schema.gameEarlyAccess).values({ gameId: games.review.id, userId: person.userId }).run();
+    const actor = { userId: person.userId, platformRole: 'none', capability: 'creator' } as const;
+    expect(() => findVisibleGame(deps.db, games.review.id, actor)).toThrow('game_not_found');
+    deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.gameId, games.review.id)).run();
+    deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, games.review.id)).run();
+    const game = { ...games.review, visibility: 'listed' } as const;
+    expect(() => findVisibleGame(deps.db, game.id, actor)).toThrow('game_not_found');
+    expect(() => requireGameVisibility(game, actor)).toThrow('game_not_found');
+    const headers = asUser(person.userId);
+    for (const path of [`/games/${game.id}`, `/games/resolve/${game.id}`, `/games/resolve/${game.slug}`]) {
+      const response = await app.request(`/api/v1${path}`, { headers });
+      expect(response.status).toBe(404);
+    }
+    expect((await app.request(`/api/v1/games/${game.id}/play`, { method: 'POST', headers })).status).toBe(404);
+    deps.db.update(schema.games).set({ releaseState: 'coming_soon' }).where(eq(schema.games.id, game.id)).run();
+    expect((await app.request(`/api/v1/games/resolve/${game.slug}`)).status).toBe(404);
   });
 
   it('still opens one by id for an admin debugging it', async () => {

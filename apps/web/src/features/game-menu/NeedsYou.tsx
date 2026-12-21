@@ -2,19 +2,18 @@ import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import {
-  GlassButton,
   GlassMenuItem,
-  GlassLoadingRows,
-  GlassMenuProgressOrb,
-  GlassOrb,
-  GlassPane,
   GlassPinnedNav,
-  GlassSegmented,
   GlassStatus,
-  GlassToast,
+  GlassTaskBack,
+  GlassTaskLoading,
+  GlassTaskMenu,
+  GlassTaskMessage,
+  GlassTaskScope,
+  GlassTaskToast,
 } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
+import { openTaskDecision, taskCardMatches, taskDecisionMatches } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
@@ -55,7 +54,6 @@ export function NeedsYou({
   gameTitles,
   gameCovers = new Map(),
   creatorId,
-  executor,
   initialOpen = false,
   initialCard,
   onOpenChange,
@@ -91,8 +89,6 @@ export function NeedsYou({
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers?: ReadonlyMap<string, string | null | undefined>;
   creatorId?: string;
-  /** The instance owner's Executor chat, folded to one bar under the list (core #2197); absent for everyone else. */
-  executor?: { last?: string; onOpen(): void };
   onDecision(command: CreatorCommand, scopedKeys?: readonly string[]): void;
   onQuestions(session: QuestionSession): void;
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
@@ -158,10 +154,10 @@ export function NeedsYou({
     if (document.activeElement === undoButton.current) back.current?.focus();
   });
   const cards = reviewCards(reviews, commands, targets).filter((card) => {
+    const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
     if (
       dismissal.hidden.has(card.key) ||
-      ('command' in card &&
-        dismissal.hidden.has(`${commandSource(card.command)}:${card.command.decision_id}:${card.command.version}`))
+      (command && dismissal.hidden.has(`${commandSource(command)}:${command.decision_id}:${command.version}`))
     )
       return false;
     if (!('review' in card) || card.review.kind === 'standalone-preview') return true;
@@ -214,6 +210,7 @@ export function NeedsYou({
     0,
   );
   const earlier = scope === 'chat' ? history : [];
+  const gameName = scopeContext ? gameTitles.get(scopeContext.gameId) || 'This game' : 'This game';
   const dismissCommand = (command: ReviewCommand, key: string, title: string) => {
     if (selected?.key === key) setSelected(undefined);
     const hiddenKey = `${commandSource(command)}:${command.decision_id}:${command.version}`;
@@ -269,15 +266,8 @@ export function NeedsYou({
       setSelected(card);
     }
   };
-  const openDecision = (command: CreatorCommand) => {
-    onContextChange?.({
-      gameId: command.game_id,
-      ...(command.ticket ? { ticket: command.ticket } : {}),
-      ...(command.job_id ? { jobId: command.job_id } : {}),
-      title: command.title,
-    });
-    onDecision(command, scopedKeys);
-  };
+  const openDecision = (command: CreatorCommand) =>
+    openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
   // A link followed while the list is already mounted opens it too.
   useEffect(() => {
     if (initialOpen) setOpenState(true);
@@ -289,9 +279,8 @@ export function NeedsYou({
   useEffect(() => {
     if (!open || !initialCard || incomplete || cardLinked.current) return;
     cardLinked.current = true;
-    const named = (key: string) => key === initialCard || key.endsWith(`:${initialCard}`);
-    const card = cards.find((item) => named(item.key));
-    const decision = card ? undefined : visibleDecisions.find((item) => named(`${item.game_id}:${item.decision_id}`));
+    const card = cards.find((item) => taskCardMatches(item, initialCard));
+    const decision = card ? undefined : visibleDecisions.find((item) => taskDecisionMatches(item, initialCard));
     onCardLinked?.();
     if (card) openCard(card);
     else if (decision) openDecision(decision);
@@ -330,7 +319,8 @@ export function NeedsYou({
   const dismissCard = (card: ReviewCard) => {
     if (selected?.key === card.key) setSelected(undefined);
     back.current?.focus();
-    if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
+    if ('review' in card && card.review.taskCommand) dismissCommand(card.review.taskCommand, card.key, card.title);
+    else if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
     else if ('command' in card) dismissCommand(card.command, card.key, card.title);
   };
   const dismissDecision = (command: CreatorCommand) => {
@@ -395,11 +385,10 @@ export function NeedsYou({
         createPortal(
           <div
             ref={page}
-            className="studio-reviews-page"
+            className="studio-reviews-page g task-screen"
             role="dialog"
             aria-modal="true"
             aria-label="Tasks"
-            data-executor={executor ? '' : undefined}
             data-task-scope={scope}
             data-studio-menu-boundary
             data-gm-overlay-allowed
@@ -428,9 +417,14 @@ export function NeedsYou({
               }
             }}
           >
-            <GlowBackdrop />
-            <GlassPinnedNav>
-              <GlassOrb
+            <div className="glows" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <GlassPinnedNav className="top ogm-pinned-nav-column">
+              <GlassTaskBack
                 ref={back}
                 aria-label="Back to menu"
                 disabled={busy}
@@ -439,25 +433,16 @@ export function NeedsYou({
                   setOpen(false);
                   entry.current?.focus();
                 }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M15 5l-7 7 7 7" />
-                </svg>
-              </GlassOrb>
-              <h2>Tasks</h2>
-              <span>{count}</span>
-              <GlassMenuProgressOrb
-                className="studio-tasks-menu"
+              />
+              <div className="sp task-head">
+                <h1 className="h2">Tasks</h1>
+                {!error && !incomplete ? (
+                  <span className="cnt" aria-label={`${count} open`}>
+                    {count}
+                  </span>
+                ) : null}
+              </div>
+              <GlassTaskMenu
                 aria-label="Menu"
                 badge={menuBadge || undefined}
                 percent={menuProgress}
@@ -469,153 +454,132 @@ export function NeedsYou({
                 }}
               />
             </GlassPinnedNav>
-            <GlassSegmented
-              label="Tasks scope"
-              value={scope}
-              block
-              options={[
-                { value: 'chat', label: 'This chat', disabled: !scopeContext?.ticket && !scopeContext?.jobId },
-                {
-                  value: 'game',
-                  label: scopeContext ? gameTitles.get(scopeContext.gameId) || 'This game' : 'This game',
-                  disabled: !scopeContext,
-                },
-                { value: 'all', label: 'All games' },
-              ]}
-              onValueChange={(value) => setScope(value as TaskScope)}
-            />
-            {error ? (
-              <GlassPane>
-                <p role="alert">Could not load all tasks.</p>
-                {onRetry && <GlassButton onClick={onRetry}>Try again</GlassButton>}
-              </GlassPane>
-            ) : incomplete ? (
-              <GlassLoadingRows label="Loading tasks…" />
-            ) : null}
-            {groups.map((items) => (
-              <section key={items.title} aria-label={items.title}>
-                <h3>
-                  {items.title} <span>{items.cards.length + items.decisions.length + items.sessions.length}</span>
-                </h3>
-                {groupReviews(items.cards).map(({ card, position }) => (
-                  <TaskReviewRow
-                    key={card.key}
-                    {...rowShared}
-                    card={card}
-                    position={position}
-                    selected={selected?.key === card.key}
-                    onOpen={openCard}
-                    onDismiss={dismissCard}
+            <main className="task-content">
+              <GlassTaskScope
+                label="Tasks scope"
+                value={scope}
+                options={[
+                  { value: 'chat', label: 'This chat', disabled: !scopeContext?.ticket && !scopeContext?.jobId },
+                  { value: 'game', label: gameName, disabled: !scopeContext },
+                  { value: 'all', label: 'All games' },
+                ]}
+                onValueChange={(value) => setScope(value)}
+              />
+              <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
+                {error ? (
+                  <GlassTaskMessage
+                    alert
+                    title="Could not load tasks"
+                    detail="Check your connection and try again."
+                    onRetry={onRetry}
                   />
+                ) : incomplete ? (
+                  <GlassTaskLoading label="Loading tasks…" />
+                ) : null}
+                {groups.map((items) => (
+                  <section key={items.title} className="task-section" aria-label={items.title}>
+                    <h2 className="cap">
+                      {items.title}{' '}
+                      {scope === 'chat' ? null : (
+                        <span className="cnt">
+                          {items.cards.length + items.decisions.length + items.sessions.length}
+                        </span>
+                      )}
+                    </h2>
+                    {groupReviews(items.cards).map(({ card, position }) => (
+                      <TaskReviewRow
+                        key={card.key}
+                        {...rowShared}
+                        card={card}
+                        position={position}
+                        selected={selected?.key === card.key}
+                        onOpen={openCard}
+                        onDismiss={dismissCard}
+                      />
+                    ))}
+                    {items.decisions.map((command) => (
+                      <TaskDecisionRow
+                        key={`${command.game_id}:${command.decision_id}`}
+                        {...rowShared}
+                        command={command}
+                        onOpen={openDecision}
+                        onDismiss={dismissDecision}
+                      />
+                    ))}
+                    {items.sessions.map((session) => (
+                      <TaskSessionRow
+                        key={session.game_id}
+                        {...rowShared}
+                        session={session}
+                        onOpen={onQuestions}
+                        onDismiss={dismissSession}
+                      />
+                    ))}
+                  </section>
                 ))}
-                {items.decisions.map((command) => (
-                  <TaskDecisionRow
-                    key={`${command.game_id}:${command.decision_id}`}
-                    {...rowShared}
-                    command={command}
-                    onOpen={openDecision}
-                    onDismiss={dismissDecision}
+                {scope === 'chat' && historyLoading && (
+                  <p className="sub" role="status">
+                    Loading earlier rounds…
+                  </p>
+                )}
+                {scope === 'chat' && historyError && (
+                  <GlassTaskMessage
+                    alert
+                    title="Could not load earlier rounds"
+                    detail="Check your connection and try again."
+                    onRetry={onRetryHistory}
                   />
-                ))}
-                {items.sessions.map((session) => (
-                  <TaskSessionRow
-                    key={session.game_id}
-                    {...rowShared}
-                    session={session}
-                    onOpen={onQuestions}
-                    onDismiss={dismissSession}
-                  />
-                ))}
-              </section>
-            ))}
-            {scope === 'chat' && historyLoading && <p role="status">Loading earlier rounds…</p>}
-            {scope === 'chat' && historyError && (
-              <GlassPane>
-                <p role="alert">Could not load earlier rounds.</p>
-                {onRetryHistory && <GlassButton onClick={onRetryHistory}>Try again</GlassButton>}
-              </GlassPane>
-            )}
-            {earlier.length > 0 && (
-              <section aria-label="Earlier rounds">
-                <h3>
-                  Earlier rounds <span>{earlier.length}</span>
-                </h3>
-                {earlier.map((item) => (
-                  <TaskHistoryRow
-                    key={item.id}
-                    item={item}
-                    image={
-                      scopeContext?.ticket ? taskImages.get(`${scopeContext.gameId}:${scopeContext.ticket}`) : undefined
-                    }
-                    cover={scopeContext ? gameCovers.get(scopeContext.gameId) : undefined}
-                  />
-                ))}
-              </section>
-            )}
-            {!error && !incomplete && count === 0 && earlier.length === 0 && (scope !== 'chat' || !historyLoading) && (
-              <GlassPane>
-                <h3>
-                  {scope === 'chat'
-                    ? 'No tasks in this chat'
-                    : scope === 'game'
-                      ? 'No tasks for this game'
-                      : 'No tasks across your games'}
-                </h3>
-                <p>Reviews will appear here.</p>
-              </GlassPane>
-            )}
-            {dismissal.error && (
-              <p role="alert">
-                {dismissal.error === 'undo'
-                  ? 'Could not undo dismissal.'
-                  : 'Could not dismiss review. Please try again.'}
-              </p>
-            )}
-            {executor && !selected ? (
-              <button
-                type="button"
-                className="ogm-glass-pane ogm-strong studio-tasks-executor"
-                aria-label="Open the Executor chat"
-                onClick={executor.onOpen}
-              >
-                <span className="studio-tasks-executor-orb">
-                  <Icon name="chat" />
-                </span>
-                <span className="studio-tasks-executor-text">
-                  <strong>Executor</strong>
-                  {executor.last ? <span>{executor.last}</span> : null}
-                </span>
-                <Icon name="caretUp" />
-              </button>
-            ) : null}
-            {dismissal.toast && (
-              <GlassToast className="studio-review-toast">
-                <span className="studio-review-toast-thumb">
-                  {dismissal.toast.image ? (
-                    dismissal.toast.clip ? (
-                      <video src={dismissal.toast.image} muted playsInline preload="metadata" />
-                    ) : (
-                      <img src={dismissal.toast.image} alt="" />
-                    )
-                  ) : (
-                    <Icon name="chat" />
+                )}
+                {earlier.length > 0 && (
+                  <section className="task-section" aria-label="Earlier rounds">
+                    <h2 className="cap">
+                      Earlier rounds <span className="cnt">{earlier.length}</span>
+                    </h2>
+                    {earlier.map((item) => (
+                      <TaskHistoryRow key={item.id} item={item} now={now} />
+                    ))}
+                  </section>
+                )}
+                {!error &&
+                  !incomplete &&
+                  count === 0 &&
+                  earlier.length === 0 &&
+                  (scope !== 'chat' || !historyLoading) && (
+                    <GlassTaskMessage
+                      title={
+                        scope === 'chat'
+                          ? 'No tasks in this chat'
+                          : scope === 'game'
+                            ? `No tasks for ${gameName}`
+                            : 'No tasks across your games'
+                      }
+                      detail={
+                        scope === 'chat'
+                          ? 'Reviews for this conversation will appear here.'
+                          : scope === 'game'
+                            ? 'Reviews for this game will appear here.'
+                            : 'Reviews across your games will appear here.'
+                      }
+                    />
                   )}
-                </span>
-                <span>Dismissed</span>
-                <GlassButton
-                  ref={undoButton}
-                  size="sm"
-                  onClick={() => {
-                    back.current?.focus();
-                    dismissal.undo();
-                  }}
-                >
-                  Undo
-                </GlassButton>
-                <span className="studio-review-toast-progress" aria-hidden="true">
-                  <span style={{ animationDuration: `${dismissal.toast.remaining}ms` }} />
-                </span>
-              </GlassToast>
+                {dismissal.error && (
+                  <p role="alert">
+                    {dismissal.error === 'undo'
+                      ? 'Could not undo dismissal.'
+                      : 'Could not dismiss review. Please try again.'}
+                  </p>
+                )}
+              </div>
+            </main>
+            {dismissal.toast && (
+              <GlassTaskToast
+                ref={undoButton}
+                label="Task dismissed"
+                onUndo={() => {
+                  back.current?.focus();
+                  dismissal.undo();
+                }}
+              />
             )}
             {selected && (
               <ReviewInbox

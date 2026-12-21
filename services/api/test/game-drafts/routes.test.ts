@@ -10,8 +10,7 @@ import { insertChatRow } from '../../src/build-chat/store.js';
 import { sweepExpiredDrafts } from '../../src/game-drafts/cleanup.js';
 import { createGameRow } from '../../src/games/games.js';
 import { gameDrafts } from '../../src/new-game/drafts.js';
-import { DraftDispatchUnknown, DraftScopeNotDispatched } from '../../src/new-game/draft-assistant.js';
-import { markPendingDispatch, pendingDispatches } from '../../src/game-drafts/pending-dispatch.js';
+import { pendingDispatches } from '../../src/game-drafts/pending-dispatch.js';
 
 const user = {
   kind: 'user' as const,
@@ -36,10 +35,8 @@ async function setup() {
   const deps = makeDeps();
   installUsers(deps, [user]);
   let latestDraftId = '';
-  const create = vi.fn(async ({ draftId }: { draftId: string }) => {
-    latestDraftId = draftId;
-    return { repo: 'owner/instance', ticket: '42' };
-  });
+  const answer = vi.fn(async () => ({ reply: 'Tell me about the game.' }));
+  deps.draftConversation = { answer };
   const close = vi.fn().mockResolvedValue(undefined);
   const transcript = vi.fn(async () => [
     {
@@ -48,8 +45,19 @@ async function setup() {
       role: 'assistant',
     },
   ]);
-  deps.registry.draftScopeAssistant = { create, close, transcript };
-  return { deps, create, close, ...(await makeApp(deps)) };
+  deps.registry.draftScopeAssistant = { close, transcript };
+  // A draft started before #3435, still talking to its worker ticket on the shared daemon.
+  const legacy = (ticket = 42) => {
+    const draft = gameDrafts.create(deps.db, { creatorId: user.userId, choices });
+    deps.db
+      .insert(schema.draftBudget)
+      .values({ draftId: draft.id, userId: user.userId, capMicroUsd: 1_000_000, startedAt: new Date().toISOString() })
+      .run();
+    gameDrafts.attachTicket(deps.db, draft.id, 'owner/instance', ticket);
+    latestDraftId = draft.id;
+    return draft.id;
+  };
+  return { deps, answer, close, legacy, ...(await makeApp(deps)) };
 }
 
 describe('temporary game drafts', () => {
@@ -69,7 +77,14 @@ describe('temporary game drafts', () => {
       })
       .run();
     gameDrafts.attachTicket(deps.db, draft.id, 'instance/games', null);
-    markPendingDispatch(deps.db, draft.id, 'instance/games');
+    // A dispatch the pre-#3435 create route recorded before it crashed.
+    deps.db
+      .insert(schema.appMeta)
+      .values({
+        key: `draft-dispatch:${draft.id}`,
+        value: JSON.stringify({ repo: 'instance/games', dispatching: false }),
+      })
+      .run();
     close.mockRejectedValueOnce(new Error('no matching issue'));
     await sweepExpiredDrafts(deps);
     expect(pendingDispatches(deps.db)).toEqual([]);
@@ -77,13 +92,8 @@ describe('temporary game drafts', () => {
     expect(gameDrafts.get(deps.db, draft.id)).toBeNull();
   }, 120_000);
   it('returns not found if a draft is removed while its transcript loads', async () => {
-    const { app, deps } = await setup();
-    const created = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const { draftId } = (await created.json()) as { draftId: string };
+    const { app, deps, legacy } = await setup();
+    const draftId = legacy();
     let release!: () => void;
     let started!: () => void;
     const waiting = new Promise<void>((resolve) => {
@@ -103,41 +113,10 @@ describe('temporary game drafts', () => {
     release();
     expect((await response).status).toBe(404);
   }, 120_000);
-  it('persists an indeterminate dispatch and retries cancellation before releasing its reservation', async () => {
-    const { app, deps, create, close } = await setup();
-    create.mockRejectedValueOnce(new DraftDispatchUnknown('42', new Error('ack lost')));
-    close.mockRejectedValueOnce(new Error('daemon unavailable'));
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(response.status).toBe(503);
-    const [pending] = pendingDispatches(deps.db);
-    expect(pending).toMatchObject({ repo: 'instance/games', ticket: '42' });
-    expect(deps.db.select().from(schema.draftBudget).get()?.settledAt).toBeNull();
-    await sweepExpiredDrafts(deps);
-    expect(close).toHaveBeenLastCalledWith({ repo: 'instance/games', ticket: '42', draftId: pending!.draftId });
-    expect(pendingDispatches(deps.db)).toEqual([]);
-    expect(deps.db.select().from(schema.draftBudget).get()?.settledAt).not.toBeNull();
-  }, 120_000);
   it('checks another draft while a cancellation is stalled', async () => {
-    const { app, deps, create, close } = await setup();
-    create.mockImplementation(async ({ draftId }) => ({
-      repo: 'owner/instance',
-      ticket: draftId.endsWith('a') ? '41' : '42',
-    }));
-    for (let i = 0; i < 2; i++) {
-      expect(
-        (
-          await app.request('/api/v1/game-drafts', {
-            method: 'POST',
-            headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-            body: JSON.stringify({ choices }),
-          })
-        ).status,
-      ).toBe(201);
-    }
+    const { deps, close, legacy } = await setup();
+    legacy(41);
+    legacy(42);
     const checked: string[] = [];
     let unblock!: () => void;
     const stalled = new Promise<void>((resolve) => {
@@ -154,14 +133,8 @@ describe('temporary game drafts', () => {
     await sweep;
   }, 120_000);
   it('stops a reserved draft if usage coverage becomes unavailable', async () => {
-    const { app, deps, close } = await setup();
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(response.status).toBe(201);
-    const { draftId } = (await response.json()) as { draftId: string };
+    const { deps, close, legacy } = await setup();
+    const draftId = legacy();
     deps.registry.draftScopeAssistant!.usageAvailable = vi.fn().mockResolvedValue(false);
     close.mockRejectedValueOnce(new Error('cancel unavailable'));
     await sweepExpiredDrafts(deps);
@@ -185,101 +158,8 @@ describe('temporary game drafts', () => {
     expect(close).toHaveBeenCalledWith({ repo: 'owner/instance', draftId: draft.id });
     expect((await app.request(`/api/v1/game-drafts/${draft.id}`, { headers: asUser(user.userId) })).status).toBe(404);
   }, 120_000);
-  it('does not release a draft reservation while dispatch is still in flight', async () => {
-    const { app, deps, create, close } = await setup();
-    let release!: () => void;
-    let started!: (id: string) => void;
-    const seen = new Promise<string>((resolve) => {
-      started = resolve;
-    });
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    create.mockImplementationOnce(async ({ draftId }) => {
-      started(draftId);
-      await pending;
-      return { repo: 'owner/instance', ticket: '42' };
-    });
-    const creation = app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const draftId = await seen;
-    const abandon = app.request(`/api/v1/game-drafts/${draftId}/abandon`, {
-      method: 'POST',
-      headers: asUser(user.userId),
-    });
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(close).not.toHaveBeenCalled();
-    expect(deps.db.select().from(schema.draftBudget).get()).toMatchObject({ settledAt: null });
-    release();
-    expect((await creation).status).toBe(201);
-    expect((await abandon).status).toBe(204);
-    expect(close).toHaveBeenCalledWith({ repo: 'owner/instance', ticket: '42', draftId });
-    expect(deps.db.select().from(schema.draftBudget).get()?.settledAt).not.toBeNull();
-  }, 60_000);
-  it('releases the reservation when the agent was definitely not dispatched', async () => {
-    const { app, deps, create, close } = await setup();
-    create.mockRejectedValueOnce(new DraftScopeNotDispatched('cap unavailable'));
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(response.status).toBe(503);
-    expect(deps.db.select().from(schema.draftBudget).all()).toEqual([]);
-    expect(close).not.toHaveBeenCalled();
-  }, 60_000);
-  it('atomically reserves the per-user budget before starting concurrent draft agents', async () => {
-    const { app, deps, create } = await setup();
-    const start = () =>
-      app.request('/api/v1/game-drafts', {
-        method: 'POST',
-        headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-        body: JSON.stringify({ choices }),
-      });
-    const responses = await Promise.all([start(), start(), start(), start()]);
-    expect(responses.map((response) => response.status).sort()).toEqual([201, 201, 201, 402]);
-    expect(create).toHaveBeenCalledTimes(3);
-    expect(deps.db.select().from(schema.draftBudget).all()).toHaveLength(3);
-  }, 60_000);
-  it('starts scope chat without creating a games row or per-game daemon', async () => {
-    const { deps, app, create } = await setup();
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-
-    expect(response.status).toBe(201);
-    const result = (await response.json()) as { draftId: string; jobId: string };
-    expect(result.jobId).toBe(`draft:${result.draftId}`);
-    expect(deps.db.select().from(schema.games).all()).toEqual([]);
-    expect(deps.db.select().from(schema.gameDaemons).all()).toEqual([]);
-    expect(create).toHaveBeenCalledWith({
-      draftId: result.draftId,
-      choices,
-      hardCapMicroUsd: expect.any(Number),
-      beforeDispatch: expect.any(Function),
-    });
-  });
-
-  it('enables draft quick replies for the command owner', async () => {
-    const { deps, app, create } = await setup();
-    deps.config.instanceOwnerId = user.userId;
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-
-    expect(response.status).toBe(201);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ offerQuickReplies: true }));
-  });
-
   it('does not spend a new-game unit when scope drafts are abandoned', async () => {
-    const { app, create } = await setup();
+    const { app } = await setup();
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const started = await app.request('/api/v1/game-drafts', {
         method: 'POST',
@@ -293,17 +173,11 @@ describe('temporary game drafts', () => {
           .status,
       ).toBe(204);
     }
-    expect(create).toHaveBeenCalledTimes(3);
   }, 120_000);
 
   it('deletes a draft and closes its shared scope ticket when the creator leaves', async () => {
-    const { deps, app, close } = await setup();
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const { draftId } = (await started.json()) as { draftId: string };
+    const { deps, app, close, legacy } = await setup();
+    const draftId = legacy();
 
     const response = await app.request(`/api/v1/game-drafts/${draftId}/abandon`, {
       method: 'POST',
@@ -313,24 +187,6 @@ describe('temporary game drafts', () => {
     expect(response.status).toBe(204);
     expect(deps.db.select().from(schema.gameDrafts).all()).toEqual([]);
     expect(close).toHaveBeenCalledWith({ repo: 'owner/instance', ticket: '42', draftId });
-  });
-
-  it('keeps a cleanup handle when assistant creation and immediate close both fail', async () => {
-    const { deps, app, create, close } = await setup();
-    create.mockRejectedValueOnce(new Error('dispatch failed'));
-    close.mockRejectedValueOnce(new Error('close failed'));
-
-    const response = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-
-    expect(response.status).toBe(503);
-    const [draft] = deps.db.select().from(schema.gameDrafts).all();
-    expect(draft).toMatchObject({ ticketRepo: 'instance/games', ticketNumber: null });
-    expect(deps.db.select().from(schema.draftBudget).get()).toMatchObject({ settledAt: null });
-    expect(close).toHaveBeenCalledWith({ repo: 'instance/games', draftId: draft!.id });
   });
 
   it('sweeps expired drafts after closing their shared assistant ticket', async () => {
@@ -445,13 +301,8 @@ describe('temporary game drafts', () => {
   });
 
   it('stores an agreed scope from the shared assistant before any game exists', async () => {
-    const { deps, app } = await setup();
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const { draftId } = (await started.json()) as { draftId: string };
+    const { deps, app, legacy } = await setup();
+    const draftId = legacy();
 
     const response = await app.request(`/api/v1/game-drafts/${draftId}`, { headers: asUser(user.userId) });
 
@@ -465,15 +316,9 @@ describe('temporary game drafts', () => {
   });
 
   it('accepts a corrected scope from the newest assistant reply', async () => {
-    const { deps, app } = await setup();
+    const { deps, app, legacy } = await setup();
     const headers = asUser(user.userId);
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(started.status).toBe(201);
-    const { draftId } = (await started.json()) as { draftId: string };
+    const draftId = legacy();
     const malformed = { body: '```ogm-scope\n{\n```', turn_id: 'turn-1', role: 'assistant' };
     const corrected = {
       body: `\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId })}\n\`\`\``,
@@ -489,7 +334,7 @@ describe('temporary game drafts', () => {
   });
 
   it('delivers new assistant transcript rows once through the draft chat', async () => {
-    const { app, deps } = await setup();
+    const { app, deps, legacy } = await setup();
     deps.registry.chatJobs = createChatJobDirectory(deps.db);
     const greetingAt = '2026-11-27T00:00:00Z';
     const initial = [
@@ -505,13 +350,8 @@ describe('temporary game drafts', () => {
       .mockResolvedValueOnce(initial)
       .mockResolvedValue([followUp, ...initial]);
     const headers = asUser(user.userId);
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    expect(started.status).toBe(201);
-    const { draftId, jobId } = (await started.json()) as { draftId: string; jobId: string };
+    const draftId = legacy();
+    const jobId = `draft:${draftId}`;
     insertChatRow(deps.sqlite, {
       id: `m_${'a'.repeat(32)}`,
       jobId,
@@ -542,13 +382,8 @@ describe('temporary game drafts', () => {
   });
 
   it('promotes a finished draft idempotently and refuses to abandon it', async () => {
-    const { deps, app, close } = await setup();
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const { draftId } = (await started.json()) as { draftId: string };
+    const { deps, app, close, legacy } = await setup();
+    const draftId = legacy();
     expect((await app.request(`/api/v1/game-drafts/${draftId}`, { headers: asUser(user.userId) })).status).toBe(200);
     const game = createGameRow(deps.db, {
       ownerId: user.userId,
@@ -582,13 +417,8 @@ describe('temporary game drafts', () => {
   });
 
   it('preserves draft context when Finish attaches a game during abandonment cleanup', async () => {
-    const { deps, app, close } = await setup();
-    const started = await app.request('/api/v1/game-drafts', {
-      method: 'POST',
-      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
-      body: JSON.stringify({ choices }),
-    });
-    const { draftId } = (await started.json()) as { draftId: string };
+    const { deps, app, close, legacy } = await setup();
+    const draftId = legacy();
     gameDrafts.agree(deps.db, draftId, { ...agreed, session_id: draftId });
     insertChatRow(deps.sqlite, {
       id: 'm_racing_finish',

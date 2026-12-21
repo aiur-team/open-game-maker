@@ -76,7 +76,7 @@ function setup(state: 'queued' | 'filed' | 'running' | 'paused_budget' = 'runnin
     },
   ];
   installUsers(deps, accounts);
-  // Sign-up and allow-list rows: the account type comes from the allow list (core#2272: no family rows).
+  // Sign-up and allow-list rows: the account type comes from the allow list (core#2272).
   seedAccounts(deps, accounts);
   return deps;
 }

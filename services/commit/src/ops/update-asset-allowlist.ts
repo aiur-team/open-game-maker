@@ -244,7 +244,7 @@ export async function updateAssetAllowlist(
       repository,
       sha: base,
       files,
-      gamePath: folder,
+      gamePath: repository.path,
     });
     if (!verdict.allowed) return { ok: false, verdict };
     try {

@@ -181,17 +181,24 @@ it('omits the moment sharing action for binary save builds', async () => {
   mockPublishedBuild();
   editorApi.getOptionalSaves.mockResolvedValueOnce({ available: true, value: { slots: [] } });
   renderGame();
-  await readyPlayFrame(undefined, true, [], true, {
-    importedSave: {
-      upstream: 'upstream',
-      engine: 'engine',
-      game: 'game',
-      mods: [],
-      shim: 'shim',
-      format: 'format',
-      namespace: 'main',
+  await readyPlayFrame(
+    undefined,
+    true,
+    [],
+    true,
+    {
+      importedSave: {
+        upstream: 'upstream',
+        engine: 'engine',
+        game: 'game',
+        mods: [],
+        shim: 'shim',
+        format: 'format',
+        namespace: 'main',
+      },
     },
-  });
+    'published',
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   expect(screen.queryByRole('button', { name: 'Share this moment' })).not.toBeInTheDocument();
 });
@@ -213,6 +220,8 @@ it('restores imported saves on a fresh play frame when entering from the editor'
   const editorMounts = host.mountGameFrame.mock.calls.length;
   expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).not.toHaveProperty('startupRestore');
 
+  // The editor opens with Edit pressed: the first Play resumes the preview, the second opens Play.
+  fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
 
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(editorMounts + 1));

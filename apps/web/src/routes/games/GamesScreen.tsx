@@ -20,7 +20,7 @@ import {
   type CoverRect,
   type TileRects,
 } from './flip';
-import { GameDetail, gameAccent } from './GameDetail';
+import { GameDetail } from './GameDetail';
 import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
@@ -429,23 +429,21 @@ export function GamesScreen({
                     playTrailer={!autoSpotlight}
                     openId={selected?.id}
                     eager={index < FIRST_SCREEN}
-                    accent={game.id === selected?.id ? gameAccent(game) : undefined}
                     tile={
-                      <>
-                        <Tile
-                          game={game}
-                          sharedCover={!(landscape && game.id === selected?.id)}
-                          eager={index < FIRST_SCREEN}
-                          canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
-                          selected={false}
-                          tabIndex={nav.tabIndexFor(index)}
-                          onFocus={() => nav.focusAt(index)}
-                          onClick={() => {
-                            nav.focusAt(index);
-                            select(index);
-                          }}
-                        />
-                      </>
+                      <Tile
+                        game={game}
+                        sharedCover={!(landscape && game.id === selected?.id)}
+                        eager={index < FIRST_SCREEN}
+                        canModerate={Boolean(moderation) && !game.id.startsWith('showcase:')}
+                        owned={game.ownerId === userId}
+                        selected={false}
+                        tabIndex={nav.tabIndexFor(index)}
+                        onFocus={() => nav.focusAt(index)}
+                        onClick={() => {
+                          nav.focusAt(index);
+                          select(index);
+                        }}
+                      />
                     }
                     spotlight={
                       game.id === selected?.id && selected ? (

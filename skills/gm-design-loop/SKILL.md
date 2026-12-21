@@ -72,6 +72,8 @@ For core UI, the [source size gate](https://github.com/its-everdred/open-game-ma
    structure (how the shape is built), not the parameters (Kevin, 2026-11-10).
    Run the [approved-state check](../gm-design-review/references/approved-rounds.md#compare-with-the-approved-round).
 6. **Show how you answered** [Kevin's latest notes](../gm-design-review/references/approved-rounds.md). Carry unresolved requests forward.
+   A `Repeat ask:` note, or a note about one member of a family, starts with a check across every member
+   (`gm-design-review`, "A repeat ask or one set member becomes a check first").
 7. **Show the thing itself:** about ten options (at most three in a mock round), each with its own media and caption,
    one option set per screen (`gm-design-review`, "What a round shows").
 8. **Verify by looking** (`gm-verify`) before anything is sent: stills at 390x844, 844x390, 820x1180 and 1180x820, a
@@ -94,9 +96,9 @@ Kevin 2026-12-05: "prototype is still often far uglier than mocks" (Blobs versus
 - No source for the screen? Don't improvise one: say so in the workpad and hand back for the Executor's design pass (`role:design`).
 - Every round's first media is one sheet at 390x844: approved mock (if any) | design render | live WebKit capture of the
   published build, scored live vs design by `gm design parity --game <slug> --screen <id> --build <id>`. Fix every visible
-  difference before the round; a round without the sheet is incomplete. Raise it with
-  `gm command request --parity <parity.json>`: parity advises and never blocks a merge or a round; the card shows any
-  measured differences.
+  difference before the round; a round without the sheet is incomplete. Every board port also passes the full-screen
+  `gm design compare` gate and lists each visible difference ([design-port.md](../gm-core/references/design-port.md); Kevin 12-17 supersedes "parity
+  advises" for ports). Raise it with `gm command request --parity <parity.json>`.
 
 ## Building motion (any step)
 - Attacks, hits and reactions: `gm-combat` ("Animation and timing").

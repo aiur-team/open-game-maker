@@ -33,7 +33,7 @@ import {
 } from '../saves/thumbnail.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
-import { onThreeRender } from '../three/render-events.js';
+import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
 import { startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
@@ -340,12 +340,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         }
         callback();
       };
-      const stopRuntime = runtime.onFrame(sampleFrame);
-      const stopRenderer = onThreeRender(sampleFrame);
-      return () => {
-        stopRuntime();
-        stopRenderer();
-      };
+      return onDrawnFrame(runtime, sampleFrame);
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
@@ -872,6 +867,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'net.state':
         case 'net.inputs':
         case 'net.checksum':
+        case 'net.timing':
         case 'net.recovery.request':
         case 'net.seat':
         case 'net.transport':
@@ -880,12 +876,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             if (liveEdit.rejectRoomAttach()) return;
             roomAttached = true;
             if (arena.active || arena.inputHeld) {
-              dispatchRuntime({
-                v: 1,
-                id: envelope.id,
-                t: 'editor.arena',
-                payload: { phase: 'close', layout: [] },
-              });
+              dispatchRuntime({ v: 1, id: envelope.id, t: 'editor.arena', payload: { phase: 'close', layout: [] } });
               send('editor.arenaInterrupted', { recovered: !arena.active });
               if (arena.active) {
                 deferredRoomMessages.push(envelope);
@@ -894,6 +885,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             }
           }
           active.handleNet(envelope.t, envelope.payload);
+          /* Tells the room this build answers pause probes, so a starved CPU's slow answer is waited for (#3352). */
+          if (envelope.t === 'net.start')
+            send('net.pause.position', { epoch: envelope.payload.epoch, tick: active.clock.tick });
           return;
         case 'net.recovery':
           if (active.clock.paused) {
@@ -938,6 +932,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           cancelPausePreparation?.();
           cancelPausePreparation = undefined;
           const { epoch, tick } = envelope.payload;
+          active.handleNet(envelope.t, envelope.payload);
           const stop = () => {
             cancelPausePreparation?.();
             cancelPausePreparation = undefined;
@@ -954,9 +949,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             stop();
             return;
           }
-          cancelPausePreparation = active.clock.onStep(() => {
-            if (active.clock.tick >= tick) stop();
-          });
+          cancelPausePreparation = active.clock.onReach(tick, stop);
           if (lifecyclePaused && !networkPaused && active.clock.paused) {
             active.instance.resume();
             active.clock.resume();

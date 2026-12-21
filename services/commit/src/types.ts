@@ -38,7 +38,7 @@ export type AuthenticatedGitHub = {
 };
 
 export type GitHubApp = {
-  forOwner(owner: string): Promise<AuthenticatedGitHub>;
+  forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub>;
   identity(): Promise<GitHubIdentity>;
 };
 

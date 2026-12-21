@@ -42,7 +42,7 @@ export function registerOperatorGame(deps: AppDeps, body: Input) {
     if (owners.length !== 1) throw new HttpError(409, 'owner_ambiguous');
     ownerId = owners[0]!;
   }
-  // The owner must be able to edit the game: an allow-list maker or admin who has signed up (core#2272: no families).
+  // The owner must be able to edit the game: an allow-list maker or admin who has signed up (core#2272).
   const owner = db
     .select({ role: schema.allowedUsers.role })
     .from(schema.user)

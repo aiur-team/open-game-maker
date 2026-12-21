@@ -1,6 +1,6 @@
 import type { AssetsLock, BoundaryVerdict } from '@ogm/contracts';
 import type { DerivativeSource } from '@ogm/game-repo-template';
-import type { LibraryVerification } from '@ogm/asset-cards';
+import type { LibraryVerification, PinnedSource, ProvenanceGrant } from '@ogm/asset-cards';
 
 export type BoundaryReason = BoundaryVerdict['reasons'][number];
 export type BoundaryMode = 'diff' | 'tree';
@@ -50,6 +50,12 @@ export type BoundaryInput = {
   inventoryHashPayload?: string;
   /** Host entry points require catalogue evidence; isolated rule tests can evaluate individual rules without it. */
   requireLibraryVerification?: true;
+  /** Host evidence for agent-made asset records: verified card sources and this game's grants (#3215). */
+  provenance?: {
+    game: string | undefined;
+    sources: ReadonlyMap<string, PinnedSource>;
+    grants: readonly ProvenanceGrant[] | undefined;
+  };
   /** Publish checks return every finding so one run can diagnose the whole game. */
   reportAllFindings?: boolean;
 };

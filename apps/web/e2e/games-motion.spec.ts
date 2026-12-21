@@ -94,7 +94,10 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
   await page.route('**/api/v1/me/commands', (route) => route.fulfill({ json: { commands: [] } }));
   // A dismissed entry keeps any game from opening by itself: this is an opening from the grid, not a switch.
   await page.addInitScript(() => history.replaceState({ usr: { spotlightDismissed: true }, key: 'grid', idx: 0 }, ''));
-  await page.goto('/all?test', { waitUntil: 'domcontentloaded' });
+  // Enough games for the desktop page to scroll: its scroll checks below need room to move.
+  await page.goto(testInfo.project.name === 'desktop' ? '/all?test&games=12' : '/all?test', {
+    waitUntil: 'domcontentloaded',
+  });
   const tile = page.locator('[data-game-id="g_2"] .game-tile');
   await expect(tile).toBeVisible();
   const gridScroll = await page.evaluate(() => window.scrollY);
@@ -132,7 +135,7 @@ test('keeps the cover moving through selection and browser Back', async ({ page 
     window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) =>
       original(callback, delay === 300 ? 10_000 : delay, ...args)) as typeof window.setTimeout;
   });
-  // The in-flow Supported games entry can leave the fixed landscape panel open while the page is scrolled.
+  // The fixed landscape panel stays open while the page is scrolled.
   if (testInfo.project.name === 'desktop') {
     await page.evaluate(() => window.scrollTo({ top: 128, behavior: 'instant' }));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

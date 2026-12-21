@@ -41,10 +41,13 @@ what OGM puts in it.
 
 ## What a round shows
 
+- **A board port** shows board | build | diff heat map per state and its difference list ([design-port.md](../gm-core/references/design-port.md)).
 - **The thing itself on every option:** a still, clip, audio file or playable slice, never words alone. Motion is a
   short seamless MP4 or GIF that plays muted; sound is a playable audio file; a screen option is a rendered mock of the
   real screen in the game's look, never a bare layout sketch. Phone first; each item readable (at least 150 px); the
   pack original or approved target beside a recreation, with its metadata (kind, model, cost, skill).
+- **A trailer's first card is the finished cut, with sound**; audio questions wait until he has seen it
+  (preference `trailer-audio-after-cut`, `gm-trailer` step 8).
 - **About ten options** (at least eight) for a look or an inventory decision, except a mockup round: at most three
   (preference `mockup-options-max-3`; `--phase mock`), each a visible step toward the concept,
   never a near-copy of the current screen. For a look he dislikes, about ten options rendered in the real game.
@@ -65,8 +68,8 @@ what OGM puts in it.
 - Quote and answer Kevin's latest asks, then show the [approved baseline](references/approved-rounds.md) beside the new still.
 - **Plain words, linked sources:** say what a ticket is, never a bare number (at most in parentheses); link every pack,
   tool or vendor you name to its store or source page and a preview (Kevin, 2026-11-24, 2026-11-25).
-- **Experiments get one card:** bake-off arms post no creator cards between rounds; one final side-by-side card shows
-  one option per arm with its parity score, skills and US dollar cost (subscription arms: API-equivalent est. plus the weekly window used; preference `image-model-and-bakeoff-cost`).
+- **Experiments get one card:** a bake-off posts one final side-by-side card built by `gm bakeoff table`, every arm
+  with its metrics row ([gm-bake-off](../gm-bake-off/SKILL.md)).
 - **WebKit is the Play gate:** run `gm qa review-play <exact-play-url> --storage-state <qa-state> --json` for 60 seconds at 390×844, 3× and touch; it fails a link that did not boot into its scenario. A missing or failing WebKit result is not a Play pass; Chromium is supplemental.
 - **No gameplay question without a working Play link** straight into the slice (Kevin, 2026-12-02: "'playable once
   prototype lands' means i can't weigh in on this"). Declare the slice in the game's `scenarios` (named start state,
@@ -114,7 +117,8 @@ what OGM puts in it.
 - **Needs changes with Re-review ticked:** another round on the same step.
 - **Needs changes without Re-review:** apply clear notes, record it with
   `gm review changed <ticket> <round-id> <sha> <pr>`, keep the PR limited to those notes and add
-  `Changed per notes: <round-id>` to its body. Ambiguous notes get another round instead.
+  `Changed per notes: <round-id>` to its body. Ambiguous notes get another round instead. A mixed card (approvals
+  plus a small note) is the same: fix the note and ship, no new card (preference `mixed-card-no-rereview`).
 - **An answer** arrives as a `gm-decision-answer` (use its exact `option_label`); record it with
   `gm decisions answer <id> <label> [--note <text>]` before changing the build, plus `--reuse <path>
   --generator <script>` when the approved work is something later tickets should extend.
@@ -122,6 +126,13 @@ what OGM puts in it.
   the same turn with `gm decisions answer <id> [<label>] --quote "<his words>" --source <link>`, verbatim, so no later
   worker asks it again (gm-core `references/decision-inventory.md`).
 - Carry every earlier note forward; never close one while it is unmet.
+- **A repeat ask or one set member becomes a check first** (Kevin, 2026-12-17: "ive asked for these walls to use the
+  same height and thickness as cut stone like 10 times ... this is clearly a deeper problem"). When a note restates an
+  earlier ask (review-page picks arrive tagged `Repeat ask:`; compare notes from chat and comments with the ticket's
+  earlier notes yourself) or names one member of a family (wall sets, tiles, buttons,
+  characters, enemies), write a test or `gm check` that measures every member against the approved reference before
+  changing art, watch it fail on the members that are off, then fix all of them. Name the check in the PR. A test that
+  pins today's wrong value is a bug to fix, not a constraint (og #1910). Preference `repeat-ask-family-check`.
 - Keep [answered decisions](references/approved-rounds.md#keep-answered-decisions) until Kevin requests Re-review.
 - Require a [real-path recording](references/approved-rounds.md#closing-a-proof-of-works-ticket) before closing a proof-of-works ticket.
 

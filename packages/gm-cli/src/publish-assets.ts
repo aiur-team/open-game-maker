@@ -14,7 +14,7 @@ import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
 import { writePublishCard } from './publish-asset-card.js';
 import { loadPublishIndex } from './publish-index-cache.js';
-import { readPublishInventory } from './publish-inventory.js';
+import { readCheckedPublishInventory, readPublishInventory } from './publish-inventory.js';
 
 /** The error `gm publish` reports when staging fails; shared so CI checks print the same text. */
 export function stagingError(error: unknown): string {
@@ -62,8 +62,8 @@ export async function stagePublishAssets(
   cacheRoot: string | null = null,
   inventoryRoot = game,
 ): Promise<void> {
-  const { lock } = await readPublishInventory(inventoryRoot);
-  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? []);
+  const { lock } = await readCheckedPublishInventory(inventoryRoot, assetsRoot, visibility, game);
+  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game);
   if (destination !== null) await mkdir(join(destination, 'packs'), { recursive: true });
   if (destination !== null && inventoryDigest)
     await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);

@@ -36,7 +36,7 @@ it.each([false, true])('opens the report card from Tasks with screenshot %s', as
     opened_at: '2026-12-14T12:00:00.000Z',
     options: [
       { id: 'approve', label: 'Approve', ...(screenshot ? { media } : {}) },
-      { id: 'needs_info', label: 'Needs info', ...(screenshot ? { media } : {}) },
+      { id: 'archive', label: 'Archive', ...(screenshot ? { media } : {}) },
     ],
     report: {
       reporter: { role: 'player' },
@@ -56,9 +56,9 @@ it.each([false, true])('opens the report card from Tasks with screenshot %s', as
   expect(within(view.container).getByRole('dialog', { name: 'Bug report' })).toHaveAttribute('aria-modal', 'false');
   expect(screen.getAllByRole('heading', { name: 'Bug report' })).toHaveLength(1);
   expect(screen.getByText(/The door is stuck/)).toBeVisible();
-  expect(Boolean(screen.queryByRole('img', { name: 'Player screenshot' }))).toBe(screenshot);
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  expect(await screen.findByText('Needs info sent')).toBeVisible();
+  expect(Boolean(screen.queryByRole('button', { name: 'Open screenshot from now' }))).toBe(screenshot);
+  fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
+  expect(await screen.findByText('Archived')).toBeVisible();
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox embedded commands={[]} reviews={[]} error initialCommand={command} onClose={() => {}} />

@@ -11,5 +11,6 @@
     "kind": "review-only",
     "reason": "The logo API tests cover generated-only options, transparency and provenance. Review the real broker output and verify the logo chat in the signed-in New Game flow."
   },
-  "status": "active"
+  "status": "superseded",
+  "superseded_by": "new-game-logo-prompt-inputs"
 }

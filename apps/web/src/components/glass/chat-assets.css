@@ -44,3 +44,31 @@
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-component-border-light-tb);
 }
+.ogm-glass-asset-chip > .ogm-glass-asset-chip-vote {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-dark);
+}
+.ogm-glass-asset-chip[data-vote='want'] > .ogm-glass-asset-chip-vote {
+  background: var(--ogm-role-go);
+}
+.ogm-glass-asset-chip[data-vote='avoid'] > .ogm-glass-asset-chip-vote {
+  background: var(--ogm-role-danger);
+}
+.ogm-glass-asset-chip-vote .icon svg {
+  width: 12px;
+  height: 12px;
+}
+.ogm-glass-asset-chip > .ogm-glass-asset-chip-note {
+  max-width: 14ch;
+  overflow: hidden;
+  color: var(--ogm-ink-muted);
+  font-size: 0.85em;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -101,6 +101,7 @@ function button(label: string): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>('button', { name: label });
 }
 
+const skipLogoThenBackgroundTab = () => ['Logo', 'Background'].forEach(() => fireEvent.click(button('Skip')));
 describe('NewGameScreen', () => {
   it('unsubscribes from the real session atom', () => {
     const atom = authClient.$store.atoms.session;
@@ -119,12 +120,12 @@ describe('NewGameScreen', () => {
     expect(container.querySelector('.new-game-head > .new-head-back')).toContainElement(
       screen.getByRole('button', { name: 'Back' }),
     );
-    expect(button('Back')).toHaveClass('ogm-glass-orb');
-    expect(button('Skip')).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
-    expect(button('Next')).toHaveClass('ogm-glass-button', 'ogm-tone-info');
+    expect(button('Back')).toHaveClass('gb', 'round');
+    expect(button('Skip')).toHaveClass('gb');
+    expect(button('Next')).toHaveClass('gb', 'acc');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
+    expect(container.querySelector('.new-game-head > .dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));
@@ -134,11 +135,11 @@ describe('NewGameScreen', () => {
     expect(button('Adventure')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('uses the shared blue Glass options for genre choices', () => {
+  it('draws genre choices as the board option tiles', () => {
     renderScreen();
-    expect(button('Shooter')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
-    expect(button('Adventure')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
-    expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 256 256');
+    expect(button('Shooter')).toHaveClass('qt');
+    expect(button('Adventure')).toHaveClass('qt');
+    expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 24 24');
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
   });
 
@@ -160,7 +161,7 @@ describe('NewGameScreen', () => {
     renderScreen();
 
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
-    expect(button('RPG').querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
+    expect(button('RPG').querySelector('svg')?.outerHTML).toBe(pencil);
   });
 
   it('reports an unavailable shared asset catalogue and retries it', async () => {
@@ -282,7 +283,7 @@ describe('NewGameScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
-    fireEvent.click(button('Skip'));
+    skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
   });
 
@@ -373,7 +374,7 @@ describe('NewGameScreen', () => {
     await screen.findByRole('heading', { name: 'Sound' });
     fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Logo' });
-    fireEvent.click(button('Skip')); // Logo
+    skipLogoThenBackgroundTab();
 
     await waitFor(() => expect(draftChoices).toBeDefined());
     const parsed = ScopeChoices.safeParse(draftChoices);
@@ -485,7 +486,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next')); // Fonts
     fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Logo' });
-    fireEvent.click(button('Skip')); // Logo
+    skipLogoThenBackgroundTab();
 
     const picks = await screen.findByRole('group', { name: 'Your picks' });
     expect(within(picks).getByText('Pixel art')).toBeVisible();
@@ -691,11 +692,9 @@ describe('NewGameScreen', () => {
     expect(button('Skip')).toBeVisible();
     fireEvent.click(button('Select Wilder'));
     expect(button('Select Wilder')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(button('Allow the selection'));
-    expect(button('Review Wilder, thumbs up')).toBeVisible();
-    fireEvent.click(button('Select Wilder, Allowed'));
     fireEvent.click(button('Add a note to the selection'));
     const review = screen.getByRole('dialog', { name: '1 selected' });
+    fireEvent.click(within(review).getByRole('button', { name: 'Thumbs up' }));
     fireEvent.change(within(review).getByRole('textbox', { name: 'Note' }), { target: { value: 'Use for the hub.' } });
     fireEvent.click(within(review).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 selected' })).toBeNull());
@@ -725,8 +724,7 @@ describe('NewGameScreen', () => {
     );
     fireEvent.click(button('Next'));
     expect(await screen.findByRole('heading', { name: 'Logo' })).toBeVisible();
-    expect(await screen.findByText('Generating logos…')).toBeVisible();
-    fireEvent.click(button('Skip'));
+    skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
     await waitFor(() =>
       expect(draftChoices).toContainEqual(

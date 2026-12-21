@@ -302,7 +302,7 @@ describe('registering a game whose repository already exists', () => {
     }
   });
 
-  it('registers for a maker from another family', async () => {
+  it('registers for another maker', async () => {
     const { deps, call } = await seededApp();
     const response = await call(X.admin, 'POST', '/games/import', { ...blobs, ownerId: Y.admin.userId });
     expect(response.status).toBe(201);

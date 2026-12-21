@@ -57,11 +57,17 @@ export const CHAT_COLLECTION: Collection = {
       id: 'glass-asset-chip',
       name: 'GlassAssetChip',
       status: 'use',
-      rule: 'A removable asset tag in a chat draft. The thumbnail stays local to the composer.',
+      rule: 'A removable asset tag in a chat draft, with its thumb and note when reviewed. The thumbnail stays local to the composer.',
       importLine: lib('GlassAssetChip'),
       exports: ['GlassAssetChip'],
       material: 'glass',
-      demo: () => <GlassAssetChip label="Pine tree" onRemove={() => undefined} />,
+      demo: () => (
+        <>
+          <GlassAssetChip label="Pine tree" onRemove={() => undefined} />
+          <GlassAssetChip label="Oak" review="want" onRemove={() => undefined} />
+          <GlassAssetChip label="Birch" review="avoid" note="Too pale" onRemove={() => undefined} />
+        </>
+      ),
     },
   ],
 };

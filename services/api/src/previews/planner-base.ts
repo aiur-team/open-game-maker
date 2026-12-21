@@ -14,11 +14,12 @@ export type PlannerBaseVerifier = (
   slug: string,
   base: PlannerBase,
   decisions: unknown,
+  retainCheckpoint?: boolean,
 ) => Promise<boolean>;
 
 /** The grant binds the workspace to the planner; check its live HEAD and the corresponding pushed ref. */
 export function plannerBaseVerifier(token: string, fetcher: typeof fetch = fetch): PlannerBaseVerifier {
-  return async (repo, workspace, slug, base, decisions) => {
+  return async (repo, workspace, slug, base, decisions, retainCheckpoint = true) => {
     if (
       !token ||
       !SHA.test(base.sha) ||
@@ -93,6 +94,7 @@ export function plannerBaseVerifier(token: string, fetcher: typeof fetch = fetch
         return false;
       if (duplicateDecisionQuestions(parsed.data).length) return false;
       if (!decisions.every((id) => parsed.data.some((entry) => entry.id === id))) return false;
+      if (!retainCheckpoint) return true;
       // Keep an immutable ref reachable even after the planner's working branch is deleted.
       const retained = plannerCheckpointBranch(base.sha);
       const refUrl = `${prefix}/git/ref/heads/${encodeURIComponent(retained)}`;

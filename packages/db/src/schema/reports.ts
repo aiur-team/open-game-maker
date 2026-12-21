@@ -32,7 +32,7 @@ export const reports = sqliteTable(
     diagnosticsKey: text('diagnostics_key'),
     reporterId: text('reporter_id').notNull(),
     // Null when the reporter can edit the game; otherwise no agent sees the report until its owner approves it (#1530).
-    approval: text('approval', { enum: ['pending', 'approved', 'declined', 'needs_info'] }),
+    approval: text('approval', { enum: ['pending', 'approved', 'archived'] }),
     reporterType: text('reporter_type', { enum: ['player', 'creator'] }),
     createdAt: text('created_at').notNull(),
   },

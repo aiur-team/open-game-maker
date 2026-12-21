@@ -5,6 +5,8 @@ import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
+import { useResumeCreation } from './useResumeCreation';
+import './game-imported-pill.css';
 import { gameGenres, genreIcon, isGameSetupIncomplete, tagArtwork, type GameSummary, type JobView } from './types';
 
 const playerTags = new Set(['solo', 'multiplayer', 'coop', 'co-op 2', 'versus', 'versus 2', 'online']);
@@ -15,16 +17,35 @@ type TileProps = {
   /** On the first screen: its art loads first. */
   eager?: boolean;
   canModerate?: boolean;
+  /** The viewer owns the game: a tap on its failed setup continues creating it. */
+  owned?: boolean;
   selected: boolean;
   tabIndex: number;
   onClick(): void;
   onFocus(): void;
 };
 
-export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, eager, canModerate }: TileProps) {
+export function Tile({
+  game: listed,
+  selected,
+  tabIndex,
+  onClick,
+  onFocus,
+  sharedCover,
+  eager,
+  canModerate,
+  owned,
+}: TileProps) {
+  const { resuming, resume } = useResumeCreation(listed.id);
+  const game: GameSummary = resuming ? { ...listed, creationStatus: 'creating' } : listed;
+  const resumable = Boolean(owned) && game.creationStatus === 'failed';
+  const tap = () => {
+    onClick();
+    if (resumable) resume();
+  };
   const unavailable = !game.delistedAt && isGameSetupIncomplete(game);
   const comingSoon = game.releaseState === 'coming_soon';
-  const disabled = unavailable && !comingSoon && !canModerate;
+  const disabled = unavailable && !comingSoon && !canModerate && !resumable;
   const badge = game.delistedAt ? 'Delisted' : comingSoon ? 'Coming soon' : undefined;
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
   const accessibleName = badge
@@ -41,16 +62,17 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         type="button"
         data-parallax-card
         className="game-tile showcase-tile"
-        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
+        aria-label={`${unavailable || badge ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}${game.imported ? ', Imported' : ''}`}
         aria-pressed={selected}
         disabled={disabled}
         tabIndex={tabIndex}
-        onClick={onClick}
+        onClick={tap}
         onFocus={onFocus}
         {...tiltHandlers}
       >
         <span className="game-cover" data-coming-soon={comingSoon || undefined}>
           {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
+          {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
           {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
           {unavailable && (
             <span className="game-building-chip">
@@ -110,17 +132,18 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       type="button"
       data-parallax-card
       className="game-tile"
-      aria-label={`${label}${game.demo ? ', Demo' : ''}`}
+      aria-label={`${label}${game.demo ? ', Demo' : ''}${game.imported ? ', Imported' : ''}`}
       aria-description={badge ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
       aria-pressed={selected}
       disabled={disabled}
       tabIndex={tabIndex}
-      onClick={onClick}
+      onClick={tap}
       onFocus={onFocus}
       {...tiltHandlers}
     >
       <span className="game-cover" data-coming-soon={comingSoon || undefined}>
         {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
+        {game.imported && <GlassTag className="game-imported-pill">Imported</GlassTag>}
         {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
         {unavailable && (
           <span className="game-building-chip">

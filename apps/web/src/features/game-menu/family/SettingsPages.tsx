@@ -16,15 +16,10 @@ import {
 import { Icon } from '../../../components/Icon';
 import { TextSizeSlider } from '../../settings/TextSizeSlider';
 import { mappableActions } from '../../../routes/game/control-bindings';
-import { assignableKey } from '../../../routes/game/control-keys';
+import { assignableKey, keyName } from '../../../routes/game/control-keys';
 import { snapOptionNumber } from '../../../routes/game/option-number';
 
 type Options = Record<string, boolean | string | number>;
-
-function keyName(code: string): string {
-  const arrows: Record<string, string> = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' };
-  return arrows[code] ?? code.replace(/^(Key|Digit)/u, '').replace(/^(Shift|Control|Alt)(Left|Right)$/u, '$1');
-}
 
 /** One row per action with its main and second key; tap a key, press the new one. */
 export function ControlsPage({
@@ -43,10 +38,7 @@ export function ControlsPage({
   onReset(): void;
 }) {
   const [capturing, setCapturing] = useState<string>();
-  if (!bindings || !Object.keys(bindings).length)
-    return (
-      <p className="mf-note">{Object.keys(actions).length ? 'Controls are set by this game.' : 'No controls listed'}</p>
-    );
+  if (!bindings || !Object.keys(bindings).length) return null;
   const byAction = new Map<string, string[]>();
   for (const [code, action] of Object.entries(bindings))
     if (code !== 'Escape') byAction.set(action, [...(byAction.get(action) ?? []), code]);

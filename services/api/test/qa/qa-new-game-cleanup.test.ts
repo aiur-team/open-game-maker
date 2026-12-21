@@ -1,9 +1,9 @@
 import { eq } from 'drizzle-orm';
 import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import { createGameRow, provisionGame } from '../../src/games/games.js';
 import { readQaState } from '../../src/qa/state.js';
+import { qaVoiceJobId } from '../../src/qa/voice.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
 describe('QA New Game cleanup', () => {
@@ -67,15 +67,16 @@ describe('QA New Game cleanup', () => {
       });
     const remove = (jobs: string[] = [], tickets: Ticket[] = [], sessions: Session[] = []) =>
       app.request(path, { method: 'DELETE', headers, body: body(jobs, tickets, sessions) });
-    const reportPath = `/internal/qa/new-games/${game.id}`;
     expect((await app.request('/internal/qa/new-games')).status).toBe(401);
     expect(await (await app.request('/internal/qa/new-games', { headers })).json()).toEqual({
       games: [{ id: game.id }],
-      repo: null,
       instanceRepo: 'instance/games',
+      plannerChildrenParked: true,
     });
-    expect((await app.request(reportPath)).status).toBe(401);
-    expect(await (await app.request(reportPath, { headers })).json()).toMatchObject({ game: { id: game.id } });
+    expect((await app.request(path)).status).toBe(401);
+    expect(await (await app.request(path, { headers })).json()).toMatchObject({
+      game: { id: game.id, test: true },
+    });
     expect((await app.request(path, { method: 'DELETE' })).status).toBe(401);
     expect(
       (await app.request(`/internal/qa/new-games/${qa.gameId}`, { method: 'DELETE', headers, body: body() })).status,
@@ -104,10 +105,11 @@ describe('QA New Game cleanup', () => {
         })
       ).status,
     ).toBe(409);
-    deps.db.update(schema.games).set({ ownerId: 'another-user' }).where(eq(schema.games.id, game.id)).run();
-    expect((await app.request(reportPath, { headers })).status).toBe(404);
-    expect((await remove()).status).toBe(404);
-    deps.db.update(schema.games).set({ ownerId: qa.userId }).where(eq(schema.games.id, game.id)).run();
+    deps.db
+      .update(schema.games)
+      .set({ repoUrl: 'https://github.com/instance/games' })
+      .where(eq(schema.games.id, game.id))
+      .run();
     await app.request('/internal/qa/voice-fixtures', {
       method: 'POST',
       headers,
@@ -117,7 +119,7 @@ describe('QA New Game cleanup', () => {
     expect((await remove()).status).toBe(409);
     deps.db.update(schema.jobs).set({ state: 'cancelled' }).where(eq(schema.jobs.gameId, game.id)).run();
     expect((await remove()).status).toBe(409);
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db.update(schema.jobs).set({ kind: 'scope' }).where(eq(schema.jobs.gameId, game.id)).run();
     deps.db
       .insert(schema.gameDaemons)
@@ -132,20 +134,20 @@ describe('QA New Game cleanup', () => {
         createdAt: new Date().toISOString(),
       })
       .run();
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db.update(schema.gameDaemons).set({ status: 'stopped' }).where(eq(schema.gameDaemons.slug, game.slug!)).run();
     deps.db
       .update(schema.gameDaemons)
       .set({ repo: 'other/games' })
       .where(eq(schema.gameDaemons.slug, game.slug!))
       .run();
-    expect((await remove(['j_qa-voice-cleanup-test'])).status).toBe(409);
+    expect((await remove([qaVoiceJobId('cleanup-test')])).status).toBe(409);
     deps.db
       .update(schema.gameDaemons)
       .set({ repo: 'instance/games' })
       .where(eq(schema.gameDaemons.slug, game.slug!))
       .run();
-    const ticket = { jobId: 'j_qa-voice-cleanup-test', key: 'scope', repo: 'instance/games', issue: 42 };
+    const ticket = { jobId: qaVoiceJobId('cleanup-test'), key: 'scope', repo: 'instance/games', issue: 42 };
     deps.db
       .insert(schema.jobTickets)
       .values({ jobId: ticket.jobId, key: ticket.key, repo: ticket.repo, issueNumber: ticket.issue, sig: 'qa' })
@@ -162,10 +164,7 @@ describe('QA New Game cleanup', () => {
         throw new Error('failed');
       },
     };
-    deps.config.qaInstanceRepo = { owner: 'instance', name: 'qa-games' };
-    const provisioning = provisionGame(deps, { ...game, githubOwner: 'instance', githubRepo: 'qa-games' }).catch(
-      () => undefined,
-    );
+    const provisioning = provisionGame(deps, game).catch(() => undefined);
     expect((await remove([ticket.jobId], [ticket])).status).toBe(409);
     finish();
     await provisioning;
@@ -191,7 +190,7 @@ describe('QA New Game cleanup', () => {
         updatedAt: new Date().toISOString(),
       })
       .run();
-    expect(await (await app.request(reportPath, { headers })).json()).toMatchObject({ sessions: [session] });
+    expect(await (await app.request(path, { headers })).json()).toMatchObject({ sessions: [session] });
     expect((await remove([ticket.jobId], [ticket])).status).toBe(409);
     expect((await remove([ticket.jobId], [ticket], [session])).status).toBe(200);
     expect(
@@ -238,9 +237,7 @@ describe('QA New Game cleanup', () => {
       .where(eq(schema.games.id, isolated.id))
       .run();
     const isolatedPath = `/internal/qa/new-games/${isolated.id}`;
-    expect(await (await app.request(isolatedPath, { headers })).json()).toMatchObject({
-      game: { repository: 'instance/qa-games' },
-    });
+    expect((await app.request(isolatedPath, { headers })).status).toBe(409);
     const isolatedBody = JSON.stringify({
       folder: isolated.githubPath,
       repo: 'instance/QA-GAMES',
@@ -260,6 +257,7 @@ describe('QA New Game cleanup', () => {
         })
       ).status,
     ).toBe(409);
-    expect((await app.request(isolatedPath, { method: 'DELETE', headers, body: isolatedBody })).status).toBe(200);
+    expect((await app.request(isolatedPath, { method: 'DELETE', headers, body: isolatedBody })).status).toBe(409);
+    expect(deps.db.select().from(schema.games).where(eq(schema.games.id, isolated.id)).get()).toBeDefined();
   });
 });

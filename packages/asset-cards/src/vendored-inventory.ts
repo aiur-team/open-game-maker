@@ -6,8 +6,8 @@ import { createInterface } from 'node:readline';
 
 import { validateCard, type LockEntry } from '@ogm/contracts';
 
-import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasRenderedPath } from './atlas-identity.js';
-import { buildIndex } from './build.js';
+import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasDatabasePath, isAtlasRenderedPath } from './atlas-identity.js';
+import { loadIndex } from './build.js';
 
 const LINE = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/;
 
@@ -128,7 +128,11 @@ async function manifestMatches(
   }
 }
 
-export async function validateCatalogue(root: string): Promise<void> {
+/**
+ * Validate the catalogue's shape for every collection, and file completeness only for the packs in `packs` when given:
+ * a game's check covers the packs it ships, so an unrelated pack with a stale count never blocks it.
+ */
+export async function validateCatalogue(root: string, packs?: ReadonlySet<string>): Promise<void> {
   const value: unknown = JSON.parse(await readFile(join(root, 'catalog.json'), 'utf8'));
   if (
     !value ||
@@ -152,9 +156,9 @@ export async function validateCatalogue(root: string): Promise<void> {
       throw new Error('invalid library pack version');
     }
     if (!Number.isSafeInteger(pack.files) || pack.files < 0) throw new Error('library pack has no file inventory');
-    await validateVersions(root, pack.id, version, pack.files);
+    if (!packs || packs.has(pack.id)) await validateVersions(root, pack.id, version, pack.files);
   }
-  await requireDeclared(root, 'packs', 'pack.json', declared);
+  await requireDeclared(root, 'packs', 'pack.json', declared, packs);
   const inspirationIds = new Set<string>();
   for (const item of value.inspiration) {
     if (!item || typeof item.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(item.id)) {
@@ -162,14 +166,21 @@ export async function validateCatalogue(root: string): Promise<void> {
     }
     if (inspirationIds.has(item.id)) throw new Error('duplicate inspiration collection');
     inspirationIds.add(item.id);
-    await validateInspiration(root, item.id);
+    if (!packs || packs.has(item.id)) await validateInspiration(root, item.id);
   }
-  await requireDeclared(root, 'inspiration', 'collection.card.json', inspirationIds);
+  await requireDeclared(root, 'inspiration', 'collection.card.json', inspirationIds, packs);
 }
 
-async function requireDeclared(root: string, top: string, metadata: string, declared: Set<string>): Promise<void> {
+async function requireDeclared(
+  root: string,
+  top: string,
+  metadata: string,
+  declared: Set<string>,
+  packs?: ReadonlySet<string>,
+): Promise<void> {
   const parent = join(root, top);
   for (const name of await directories(parent)) {
+    if (packs && !packs.has(name)) continue;
     if (!declared.has(name)) throw new Error('library catalogue omits a collection');
     const info = await lstat(join(parent, name, metadata));
     if (!info.isFile()) throw new Error('library collection metadata is missing');
@@ -270,7 +281,7 @@ async function countFiles(root: string, atlas: boolean, prefix = ''): Promise<nu
     const path = prefix ? `${prefix}/${item.name}` : item.name;
     if (item.isDirectory()) count += await countFiles(join(root, item.name), atlas, path);
     else if (item.isFile()) {
-      if (!(atlas && isAtlasRenderedPath(path))) count++;
+      if (!(atlas && (isAtlasRenderedPath(path) || isAtlasDatabasePath(path)))) count++;
     } else throw new Error('library contains an unsupported file');
   }
   return count;
@@ -314,6 +325,7 @@ export async function libraryMatches(
   hashes: ReadonlySet<string>,
   sizes?: ReadonlySet<number>,
   atlasEntries: readonly LockEntry[] = [],
+  packs?: ReadonlySet<string>,
 ): Promise<Set<string>> {
   await readdir(root);
   const matches = new Set<string>();
@@ -325,9 +337,10 @@ export async function libraryMatches(
     await scanFiles(join(root, top), hashes, matches, allowed, sizes);
   }
   if (matches.size === hashes.size) return matches;
-  await validateCatalogue(root);
+  await validateCatalogue(root, packs);
   if (matches.size < hashes.size) {
-    const index = await buildIndex(root);
+    // loadIndex re-stats every card and re-reads only changed packs, so a warm index skips reading 300k+ cards.
+    const index = await loadIndex(root);
     for (const collection of Object.values(index.collections)) {
       const key = collection.collection_info?.hash_manifest;
       if (!key) continue;
@@ -376,8 +389,9 @@ export async function verifyLibraryHashes(
   hashes: ReadonlySet<string>,
   sizes?: ReadonlySet<number>,
   atlasEntries: readonly LockEntry[] = [],
+  packs?: ReadonlySet<string>,
 ): Promise<LibraryVerification> {
-  const matches = await libraryMatches(root, hashes, sizes, atlasEntries);
+  const matches = await libraryMatches(root, hashes, sizes, atlasEntries, packs);
   return issueLibraryVerification(hashes, sizes, atlasEntries, matches);
 }
 

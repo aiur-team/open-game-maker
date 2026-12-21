@@ -32,6 +32,16 @@ afterEach(async () => {
   testServer = undefined;
 });
 
+const timings = {
+  ownerReconnectSec: 0.2,
+  playerReconnectSec: 0.2,
+  seatReconnectSec: 0.2,
+  seatSilentSec: 10,
+  idleDisposeSec: 1,
+  callbackTimeoutMs: 50,
+  callbackRetryMs: [1, 2, 3],
+};
+
 describe('RoomClient with GameRoom', () => {
   it('starts an epoch after two SDK seats mark themselves ready', async () => {
     const port = await availablePort();
@@ -42,14 +52,7 @@ describe('RoomClient with GameRoom', () => {
       apiInternalUrl: 'http://127.0.0.1:1',
       gamesOrigin: 'https://games.example.test',
       version: 'test',
-      timings: {
-        ownerReconnectSec: 0.2,
-        playerReconnectSec: 0.2,
-        seatReconnectSec: 0.2,
-        idleDisposeSec: 1,
-        callbackTimeoutMs: 50,
-        callbackRetryMs: [1, 2, 3],
-      },
+      timings,
       endedFetch: async () => new Response(null, { status: 204 }),
     });
     await bundle.gameServer.listen(port, '127.0.0.1');
@@ -145,14 +148,7 @@ describe('RoomClient with GameRoom', () => {
       apiInternalUrl: 'http://127.0.0.1:1',
       gamesOrigin: 'https://games.example.test',
       version: 'test',
-      timings: {
-        ownerReconnectSec: 0.2,
-        playerReconnectSec: 0.2,
-        seatReconnectSec: 0.2,
-        idleDisposeSec: 1,
-        callbackTimeoutMs: 50,
-        callbackRetryMs: [1, 2, 3],
-      },
+      timings,
       endedFetch: async () => new Response(null, { status: 204 }),
     });
     await bundle.gameServer.listen(port, '127.0.0.1');

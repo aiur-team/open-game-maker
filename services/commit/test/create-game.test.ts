@@ -103,36 +103,6 @@ describe('create_game', () => {
     expect(calls.some((call) => call.route.endsWith('/git/trees'))).toBe(false);
   });
 
-  it('reports the merge already on main when a retried create finds its own folder', async () => {
-    const { request, calls } = fakeRequest((call) => {
-      if (call.route.endsWith('/git/ref/{ref}')) return { object: { sha: 'main-1' } };
-      if (call.route.endsWith('/git/commits/{commit_sha}')) return { tree: { sha: 'base-tree' } };
-      if (call.route.endsWith('/git/trees/{tree_sha}')) return folderTree([{ path: 'README.md' }]);
-      // The merge commit this operation made before its response was lost carries the folder marker.
-      if (call.route === 'GET /repos/{owner}/{repo}/commits') {
-        return [{ sha: 'merge-9', commit: { message: 'Add game castle-game (#7)\n\nGame-Folder: games/castle-game' } }];
-      }
-      throw new Error(`unexpected route ${call.route}`);
-    });
-    await expect(
-      createGame(
-        { kind: 'create_game', gameId: 'game-1', slug: 'castle-game', templateRef: 'default', visibility: 'private' },
-        contextWith(request),
-      ),
-    ).resolves.toEqual({ ok: true, sha: 'merge-9' });
-    // Nothing was written a second time: no new commit, branch, pull request or merge.
-    expect(calls.map((call) => call.route)).toEqual([
-      'GET /repos/{owner}/{repo}/git/ref/{ref}',
-      'GET /repos/{owner}/{repo}/git/commits/{commit_sha}',
-      'GET /repos/{owner}/{repo}/git/commits/{commit_sha}',
-      'GET /repos/{owner}/{repo}/git/trees/{tree_sha}',
-      'GET /repos/{owner}/{repo}/commits',
-    ]);
-    expect(calls.find((call) => call.route === 'GET /repos/{owner}/{repo}/commits')?.parameters).toMatchObject({
-      path: 'games/castle-game',
-    });
-  });
-
   it("moves a branch a refused attempt left behind and reuses that attempt's open pull request", async () => {
     const { request, calls } = fakeRequest((call) => {
       if (call.route.endsWith('/git/ref/{ref}')) return { object: { sha: 'main-1' } };

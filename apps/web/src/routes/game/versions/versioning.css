@@ -30,7 +30,7 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font: 700 clamp(1.5rem, 4vw, 2.5rem) / 1 var(--display);
+  font: 700 calc(clamp(1.5rem, 4vw, 2.5rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -152,7 +152,7 @@
 
 .version-publish h2 {
   margin: 0;
-  font: 700 1.4rem/1 var(--display);
+  font: 700 calc(1.4rem * var(--ogm-text-scale, 1))/1 var(--display);
 }
 
 .version-publish-rows {

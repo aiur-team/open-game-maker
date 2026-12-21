@@ -20,10 +20,7 @@
 }
 .new-game-head h1 {
   margin: 0 0 10px;
-  font: 700 clamp(25px, 4vw, 38px) var(--display);
-}
-.new-back {
-  grid-column: 1;
+  font: 700 calc(clamp(25px, 4vw, 38px) * var(--ogm-text-scale, 1)) var(--display);
 }
 
 .new-game-body {
@@ -55,7 +52,7 @@
 .new-ask {
   margin: 0;
   text-align: center;
-  font: 700 clamp(20px, 2.6vw, 26px) var(--display);
+  font: 700 calc(clamp(20px, 2.6vw, 26px) * var(--ogm-text-scale, 1)) var(--display);
 }
 .new-hint {
   margin: 6px 0 24px;
@@ -323,7 +320,7 @@
 }
 .new-audio-label {
   color: var(--ink);
-  font: 700 20px/1.2 var(--body);
+  font: 700 calc(20px * var(--ogm-text-scale, 1))/1.2 var(--body);
   text-align: center;
 }
 
@@ -470,13 +467,13 @@
   }
   .new-game-screen:has(.new-style-detail) .new-game-head h1 {
     margin-bottom: 4px;
-    font-size: 20px;
+    font-size: calc(20px * var(--ogm-text-scale, 1));
   }
   .new-game-screen:has(.new-style-detail) .new-dots {
     --ogm-step-dot-size: 7px;
   }
   .new-game-screen:has(.new-style-detail) .new-ask {
-    font-size: 18px;
+    font-size: calc(18px * var(--ogm-text-scale, 1));
   }
   .new-game-screen:has(.new-style-detail) .new-hint {
     margin: 2px 0 6px;

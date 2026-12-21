@@ -21,7 +21,7 @@ import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
 import { PUBLISH_ACTOR, publishArchive } from './publish.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
-import { reconcileStale } from '../review-rounds/heartbeat.js';
+import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
 import { operatorReviewCloseRoutes } from './review-close.js';
 import { latestPublishedPrototypeRound } from '../review-rounds/store.js';
 import {
@@ -162,7 +162,7 @@ const routes = new Hono<ApiBindings>()
   .get('/review-health', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
-    return c.json({ stale: reconcileStale(deps.db, Date.now(), deps.config.commandPollMs ?? 5000) });
+    return c.json({ stale: reviewReconcileStale(deps, Date.now(), deps.config.commandPollMs ?? 5000) });
   })
   .get('/review-stalls', (c) => {
     requireOperator(c);
@@ -172,7 +172,7 @@ const routes = new Hono<ApiBindings>()
     requireOperator(c);
     const result = registerOperatorGame(c.get('deps'), await parseBody(c, OperatorRegisterBody));
     return c.json(
-      { ...gameResponse(result.game), descriptionCheck: result.descriptionCheck },
+      { ...gameResponse(result.game, c.get('deps').db), descriptionCheck: result.descriptionCheck },
       result.created ? 201 : 200,
     );
   })

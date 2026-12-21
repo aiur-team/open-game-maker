@@ -17,6 +17,8 @@ export const games = sqliteTable(
       awaitingRequest?: LogoReservation;
       awaitingFallback?: LogoReservation;
       fallbacks?: { requestId: string; awaiting?: LogoReservation }[];
+      /** The Background tab's pick, a separate layer under the logo. */
+      background?: string;
     }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
@@ -63,11 +65,20 @@ export const newGameLogoRequests = sqliteTable(
     title: text('title').notNull(),
     lookId: text('look_id'),
     vibe: text('vibe'),
+    // Kevin, 2026-12-20: the step's Logo and Background tabs each have their own conversation. A chosen background
+    // gets a vertical variant made from it in the background, with no second approval.
+    kind: text('kind', { enum: ['logo', 'background', 'background-portrait'] })
+      .notNull()
+      .default('logo'),
+    // A background whose middle is too busy is rendered once more (core #3049).
+    attempt: integer('attempt').notNull().default(0),
     createdAt: createdAt(),
     status: text('status', { enum: ['pending', 'ready', 'failed', 'fallback'] }).notNull(),
     generated: text('generated', { mode: 'json' }).$type<{
       hashes: Array<`sha256:${string}`>;
       source: string;
+      /** Parallel to `hashes`: each option's asset-provenance receipt and the broker's (core #3218). */
+      provenance?: Array<{ receipt: Record<string, unknown>; candidate: Record<string, unknown> | null } | undefined>;
     }>(),
   },
   (table) => [index('new_game_logo_requests_owner_created').on(table.ownerId, table.createdAt)],
@@ -94,7 +105,7 @@ export const githubConnections = sqliteTable('github_connections', {
   connectedAt: text('connected_at').notNull(),
 });
 
-// Play and room invitations only: accounts come from the allow list, with no family (core#2272).
+// Play and room invitations only: accounts come from the allow list (core#2272).
 export const invitations = sqliteTable(
   'invitations',
   {

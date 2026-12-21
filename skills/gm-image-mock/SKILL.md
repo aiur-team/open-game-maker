@@ -12,6 +12,7 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
 
 ## Rules that never bend
 
+- **A UI screen is never an image mock:** its rungs run on its board ([design-port.md](../gm-core/references/design-port.md)).
 - **Only the broker generates** (see "Generation" below for every generator).
 - **Real pack references on every image** (creator, 2026-11-21: "the agent did not upload any pack assets so the images
   don't look anything like the actual in game assets"): 2+ `--ref` files under `assets-local/packs/` or
@@ -21,7 +22,8 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
   they can be useful for copying in prototype phase with real engine assets"): exactly the camera the player sees in
   the game (never off-camera or wide shots); characters are the pack's high-res sprites, never small or invented ones.
   Logo-derived screens (title, loading, end, thumbnail) continue the logo's own style, viewpoint and motifs with the
-  logo attached, with no dark vignette behind the logo; show the composite early. A game's own camera and logo facts
+  logo attached, with no dark vignette behind the logo; show the composite early. A thumbnail background follows the
+  Thumbnail rule in `../gm-new-game/references/game-media.md` (calm middle, checked in code; logo as its own layer). A game's own camera and logo facts
   live in its `docs/<slug>/` decisions, not here.
 - **Every image is an aspect set** (creator, 2026-11-20: "make all images work for all device sizes and aspect ratios
   include phones"): phone portrait first, then phone landscape, tablet and desktop. Never desktop alone, never crop
@@ -33,6 +35,8 @@ round is posted: `gm-design-mock` and `gm-design-review`. This skill is how each
   Compare the masters and skip paid comparisons on their derivatives (preference `mock-bakeoff-size`). The Executor broker defaults to four paid comparisons per ticket per UTC day and skips derivative names in `--bakeoff auto`. See [the broker contract](references/broker.md) for `on`, `off` and receipt fields.
   When the comparison succeeds, show `<id>-nb3.png` beside the primary on the review card. Label each by model and US dollar cost (receipt `cost_usd`). A Codex image uses the API-equivalent estimate and its weekly window before/after (`codex_week_pct`, preference `image-model-and-bakeoff-cost`).
   A round that recreates or varies an existing asset shows the original beside every candidate.
+- **A selected image enters a game with its provenance receipt** (`<out>/<id>.receipt.json`, core #3218): register it
+  with `gm assets register --receipt`, or a derivative receipt after re-encoding ([broker contract](references/broker.md#provenance-receipts-adopting-a-mock-into-a-game)).
 - Functional controls stay where they are (preference `preserve-functional-controls`).
 
 ## Generation

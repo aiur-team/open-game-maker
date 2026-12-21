@@ -37,8 +37,8 @@ describe('player access to an owned game', () => {
     expect(list.games[0]).toMatchObject({ canManageAccess: false, canManageRelease: false, canEdit: false });
   });
 
-  // Kevin 2026-12-09 (core#2270): no families. Blobs was hidden from his maker account because it sat in a family he
-  // was in but was only reachable through the player catalogue (core#2269).
+  // Kevin 2026-12-09 (core#2270): access is per game. Blobs was hidden from his maker account because it was only
+  // reachable through the player catalogue (core#2269).
   it('lists every listed game to every account, private games only to owner, admin and access holders', async () => {
     const deps = makeDeps();
     const player: TestUser = {

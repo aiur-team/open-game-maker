@@ -93,7 +93,7 @@ describe('EditorChrome', () => {
       >
         <EditorChrome
           gameId="game"
-          gameName="Sample"
+          game={{ id: 'game', title: 'Sample' }}
           manifest={withAssetSlot}
           session={session}
           agentEditDisabledReason={agentEditDisabledReason}

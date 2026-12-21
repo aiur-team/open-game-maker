@@ -53,6 +53,14 @@ export type StyleChoice = {
 
 export type PickerFamily = Pick<CatalogFamily, 'id' | 'label'> & { suggested: boolean };
 
+export function initialVisualPath(familyId?: string): string[] {
+  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
+  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
+  if (familyId === 'photoreal') return ['visual', 'hd'];
+  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
+  return ['visual'];
+}
+
 export function useCatalog() {
   return useQuery({
     queryKey: ['catalog', 'style-families'],
@@ -60,6 +68,11 @@ export function useCatalog() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+/** The board always shows an asset still: the chosen look's, else the first look that has one. */
+export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
+  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
 }
 
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {

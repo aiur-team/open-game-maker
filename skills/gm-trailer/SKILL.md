@@ -6,7 +6,7 @@ description: Load for any game trailer ticket or refresh. Turns a game's own con
 # Game trailer
 
 The format is fixed elsewhere: one `public/media/trailer-landscape.mp4`, 16:9 at 1280×720, 15–30 s, gameplay only
-(no menus, title or end cards), H.264 Main 4.1, AAC, faststart, with its frame record
+(no menus, title or end cards; the arc's premise scenes and text overlays below are the exception), H.264 Main 4.1, AAC, faststart, with its frame record
 ([gm-new-game/references/game-media.md](../gm-new-game/references/game-media.md); `gm trailer --check`
 enforces it). This skill is what makes it worth watching. A trailer that passes the format gate can still be flat:
 four long snippets, no hook, menus-length pauses, cuts that ignore the music and half the game missing (one rejected
@@ -19,15 +19,29 @@ new explicit request. Record the existing trailer's path, full head and SHA-256 
 its original bytes retrievable. Record the replacement separately with Kevin's request and approval. The same rule
 applies to his logos and images. See [approved state and media](../gm-core/references/decision-inventory.md#approved-state-and-media).
 
+## The arc
+
+Kevin's standard for every trailer (2026-12-17: "as a standard, i think trailers should have an arc"; preference
+`trailer-arc`):
+
+1. **Premise.** Read the game's intro story and retell it in a few very short lines of text over the intro's own
+   scenes.
+2. **Key moment.** The game's signature action (House of Loki: the dice roll).
+3. **Rising stages.** Progression, not one run: from a calm first stage to the hardest bosses, each step more
+   intense, covering the full range of gameplay.
+4. **Death and closing line.** End on the player dying in the chaos, with a short closing line (his example: "How
+   long will you survive?").
+5. **Feature overlays.** Short 1–2 word overlays naming features as they appear (his example: "Power ups").
+
+Game-specific lines and camera rules live on the game's trailer ticket, not here.
+
 ## Steps
 
 1. **Inventory first.** Read the game's design doc, flow diagram and source and list everything a player can see:
    every location or biome, how the player moves through them, each encounter or battle type, the abilities and
    attack animations (several, not one), bosses, characters and party members, and the signature moments (a
    transformation, a big clear, a reveal). This list is the `inventory` in the cut list, and every item must be shown.
-2. **Shot list on an arc.** Hook (the most striking two seconds, first), world (traversal through each location,
-   in the order a player meets them), action (encounters and abilities, escalating), climax (bosses), button (the
-   biggest hit as the last frame). One idea per shot; never two shots of the same thing in a row.
+2. **Shot list on the arc** (next section). One idea per shot; never two shots of the same thing in a row.
 3. **Music sets the cuts.** Pick one track from the game's soundtrack and start it on a downbeat. Let it play
    continuously under the whole cut. An authored cut list can change tracks once on a phrase boundary with a
    crossfade of at least one beat. Time shots to the bed (2–4 beats while exploring, 1–2 in action, 4 at a reveal).
@@ -57,8 +71,11 @@ applies to his logos and images. See [approved state and media](../gm-core/refer
    sampled frames across the whole video; confirm each location and battle appears, nothing is stretched or
    covered, the hits land on the beat and the mix is clean. Use `selfcheck.py` for an authored review cut.
    Use `gm trailer --check` for a delivery with a matching gameplay frame record. The authored assembler
-   writes the music record, so a shipped cut also needs verified gameplay frame provenance. Post it phone-first
-   (`gm trailer --portrait` captures a 9:16 phone review cut to a review directory).
+   writes the music record, so a shipped cut also needs verified gameplay frame provenance. Post it phone-first,
+   as step 8 says (`gm trailer --portrait` captures a 9:16 phone review cut to a review directory).
+8. **The first card is the finished cut, with sound** (preference `trailer-audio-after-cut`). Never ask about music
+   or mix before he has watched it. Ask about audio only after that, and only when he raises it or the music check
+   in step 6 fails.
 
 ## Other skills and tools
 This skill's tools, preferred first: [external-resources.md § Video and trailers](../gm-core/references/external-resources.md#video-and-trailers).

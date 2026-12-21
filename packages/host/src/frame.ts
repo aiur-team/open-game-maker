@@ -39,7 +39,7 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-export type GameFrameOptions = GameFrameSource & {
+export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;
@@ -630,9 +630,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     setSettings: (value) => {
       haptics.setSettings(value);
-      overlay.setTouchSide(value.touchSide ?? 'right');
-      overlay.setOnScreenControls(value.onScreenControls ?? 'auto');
-      settings.set(value);
+      settings.set(overlay.applySettings(value));
     },
     releaseAudio: () => audioOutput?.release(),
     dispose,

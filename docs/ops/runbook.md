@@ -134,8 +134,35 @@ to 1; set it to 0 to disable the limit. Queued jobs start when the creator has r
 `OGM_TESTER_NEW_GAMES_PER_DAY` limits each non-admin creator's game creations and New Game requests per day in the instance's
 reset zone; it defaults to 1. A provisioning retry uses its existing game record and does not consume another slot.
 Set it to a positive integer in `api.env` and restart the API to change it. Admins and maintainers are exempt.
+Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
+`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
+admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
+message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
+`claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
+hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
+at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
+~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
+and `ms`) and a fallback's answer (`conversation_backend_answered`). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps each user's answered turns per 24
+hours. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
+as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
+work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
+The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
+plan stores the scope. The API checks the daily allowance, platform cap and Energy limits before every turn, reserving
+$0.10 while it runs. It records the turn's reported cost (or the successful CLI's estimate when unavailable), and charges
+$0.10 for an unknown failed turn. Charges remain on the day the turn started, even after a draft is abandoned. The
+per-draft maximum turn count still uses $0.10 per turn. A budget refusal leaves the existing conversation available.
+With the switch off, starting a New Game draft returns 503 `draft_scope_unavailable`.
+
+While aiur is off, the owner's Executor thread (the pinned chat bar and the Executor conversation) is the app's own:
+each message is stored and answered on the same backends when `OGM_GAME_CONVERSATION=on` (capped by the same
+`OGM_GAME_CONVERSATION_DAILY_TURNS` value, counted separately). A message a restart left unanswered is handed over at
+the next start. A pointed-element comment, an ask the answer marks for the Executor, a failed answer, or any message when
+the chats are off is appended to `OGM_EXECUTOR_INBOX` (such as `<home>/.local/state/ogm/scratch/exec-attention.txt`)
+as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha256:…]`; attachments are blob-store hashes.
+The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
+`x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
 
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
@@ -179,7 +206,7 @@ fallback when it is blank.
 
 | Unit file        | Fill                                                                                                                                                                                                                                                                                                                                                                     | Optional                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` ([public app API](api-own-origin.md)), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_CHAT_POLL_MS`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_INSTANCE_REPO`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
+| `api.env`        | `OGM_API_PORT`, `OGM_PUBLIC_ORIGIN`, `OGM_APP_ORIGIN`, `OGM_GAMES_ORIGIN`, `OGM_DATA_DIR`, `OGM_BLOB_ROOT`, `OGM_ROOMS_INTERNAL_URL`, `OGM_COMMIT_INTERNAL_URL`, `OGM_INSTANCE_REPO` (`owner/repository` for creator games), `OGM_BUILDER_BOT_LOGIN`, `OGM_INTAKE_BOT_LOGIN`, `OGM_VAPID_SUBJECT`; tokens you obtain: `OGM_BUILDER_BOT_TOKEN`, `OGM_INTAKE_GITHUB_TOKEN` | `OGM_PUBLIC_ASSET_ORIGIN` ([public app origins](api-own-origin.md)), `OGM_PUBLIC_API_ORIGIN` and `OGM_AUTH_COOKIE_DOMAIN` (left empty), `OGM_INSTANCE_OWNER_ID`, `OGM_GAMES_ROOT`, `OGM_ASSETS_ROOT`, `OGM_INTAKE_DIR`, `OGM_VOICE_HOST_INTERNAL_URL`, `OGM_VOICE_WS_URL`, `OGM_BUILDER_WORKSPACES_ROOT`, `OGM_VAPID_KEY_FILE`, `OGM_GAME_TEMPLATE_REF`, `OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD`, `OGM_CREATOR_JOB_LIMIT`, `OGM_RESET_ZONE_DEFAULT`, `OGM_ANALYTICS_RETENTION_DAYS`, `OGM_REPORT_BUNDLE_MAX_BYTES`, `OGM_NARRATION_CONCURRENCY`, `OGM_INTAKE_SWEEP_SECONDS`, `OGM_WORK_RUNNER` (`github` default, or `aiur`), `OGM_RUN_LOGS_DIR` (the worker launcher's per-ticket state folder; the owner's task chats read each run's history from it), `OGM_CHAT_POLL_MS`, `OGM_GAME_CONVERSATION`, `OGM_GAME_CONVERSATION_BACKENDS`, `OGM_GAME_CONVERSATION_DAILY_TURNS`, `OGM_EXECUTOR_INBOX`, `OGM_COMMAND_POLL_MS`, `OGM_DESIGN_DEFAULT_MS`, `OGM_VOICE_QUESTIONS_AT`, `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `OGM_QA_AIUR_RELEASE_DIR`, `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, `SMTP_URL`/`SMTP_FROM`, `OGM_QA_EMAILS` |
 | `rooms.env`      | `OGM_ROOMS_PORT`, `OGM_GAMES_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `games.env`      | `OGM_GAMES_PORT`, `OGM_GAMES_ROOT`, `OGM_APP_ORIGIN`, `OGM_API_INTERNAL_URL`                                                                                                                                                                                                                                                                                                                     | `OGM_GAMES_SW` (defaults to the workspace's built `packages/host/dist/game-cache.js`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `voice-host.env` | `OGM_VOICE_PORT`, `OGM_VOICE_INTERNAL_PORT`, `OGM_API_INTERNAL_URL`, `OGM_VOICE_PROVIDER` (`fake`)                                                                                                                                                                                                                                                                       | Live ElevenLabs only: `ELEVENLABS_API_KEY`, `ELEVENLABS_AGENT_ID`, `OGM_VOICE_LLM`, `OGM_VOICE_CLEANUP_ROOT`; tuning: `OGM_VOICE_MAX_SESSIONS`, `OGM_VOICE_RENDER_DIR`, `OGM_VOICE_NARRATION_ENABLED`                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -369,6 +396,31 @@ the restored `data` and `blobs` to the paths in the env files, start the units. 
 recreate the ones the manifest lists with `ogm-env-init`.
 
 `bash ops/test/backup-restore.sh` runs the same drill against a `local:` target in temp directories (CI runs it).
+
+## Prod database: snapshot, replica and cutover
+
+`ops/bin/ogm-db` works on `$OGM_DATA_DIR/ogm.sqlite3` (`OGM_DATA_DIR` from the environment or `api.env`):
+
+```
+ogm-db snapshot --out <file>                 # online backup, integrity_check, foreign_key_check, <file>.manifest.json
+ogm-db restore <file> --data-dir <empty dir> # checks the manifest sha256, copies, runs the migrations
+ogm-db maintenance on|off|status             # API writes answer 503 while on; reads are served
+ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
+ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
+ogm-db replica-restore --data-dir <empty dir>
+ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+```
+
+The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
+`s3://<bucket>/<path>?endpoint=<host>` for an S3-compatible store), `LITESTREAM_ACCESS_KEY_ID` and
+`LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
+refuses a file whose counts differ.
+
+`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
+stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
+snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
+volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
+drills (CI runs both).
 
 ## Core bump
 
@@ -653,7 +705,7 @@ Four fixed accounts cover QA: `qa-health-maker@<app host>`, `qa-health-player@<a
 passkey or Google sign-in: the API's internal endpoint on loopback, with the internal token, is the only way in. A
 session ends 24 hours after it was minted, and every mint and refusal is logged (`qa-sign-in`,
 `qa-sign-in-refused`). QA accounts appear in no other account's people lists, and their bug reports on a person's game
-are stored already declined. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
+are stored already archived. A QA account can use Better Auth's `get-session` and `sign-out` only, and cannot add,
 change or invite anyone.
 
 Headless capture of the app shell (`gm run --frame app`, the Executor's `executor/shell-shots.mjs` with `STORAGE=…`)
@@ -667,37 +719,83 @@ session carries agent proof for preview listing and design reads. See [Review Pl
 
 To remove older QA accounts, run `ops/bin/ogm-qa-accounts-purge` on the host and read its plan, then run it again with
 `--apply`. It backs the database up beside itself, ends every QA session, deletes all but the four fixed accounts with their
-games, and declines the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
+games, and archives the pending bug reports QA filed. It keeps maintainers, the instance owner, and any account the
 operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 `ops/bin/ogm-qa-health-sessions`.
 
+## MVP check after each preview deploy
+
+Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
+`ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
+session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
+Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
+online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+for the ticket chat item.
+
+It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
+take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
+`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
+
+## Deploy main to Railway prod
+
+Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
+passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings:
+
+- `ops/bin/ogm-railway-env sync [--dry-run]` pushes the names with `prod: true` in `packages/config/src/names.ts`
+  (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
+  Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
+- `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
+  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
+  volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
+  `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
+  the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
+  goes to `~/.local/state/ogm/railway/failed` and is not retried until its line is deleted. It refuses a SHA older than the
+  live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides), a deploy with no earlier deployment to roll back to (except the
+  first), and a report that a running MVP check still holds. The snapshot needs `OGM_DATA_DIR` set in the api container. The last line is
+  `exit=<n> railway-deploy`.
+- `ops/patches/ogm-auto-update-railway-deploy.patch` makes `executor/auto-update.sh` queue the deploy for the
+  deployed main SHA after each preview pass, in the unit `ogm-railway-deploy-<sha12>`. It does nothing until
+  `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
+  updater patches.
+- `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
+
+Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
+`OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
+(`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
+`ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
+
 ## Check New Game on the tailnet preview
 
-For the launch run, use an Executor-approved preview setup with a private QA repository. The preview can share the live API.
-Confirm which backend serves it before changing host configuration. Set `OGM_QA_INSTANCE_REPO` in that API's `api.env` to
-the approved `owner/repository`, distinct from `OGM_INSTANCE_REPO`. The existing commit service GitHub App and builder
-and intake credentials need access there. After the API loads the setting, sign in with `ops/bin/ogm-qa-session` and
-run `gm qa new-game-e2e --preflight --sha <sha>` on the host. Preflight checks the served SHA, the loopback API's
-repository configuration, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
+For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
+Confirm which backend serves it before changing host configuration. QA games use its `OGM_INSTANCE_REPO` under
+`games/<slug>`, with the test flag and the fixed QA account as owner. Sign in with `ops/bin/ogm-qa-session`, which also
+provisions the persistent QA Review game's folder if needed. Run `gm qa new-game-e2e --preflight --sha <sha>` on the host.
+Preflight checks the served SHA, the loopback API's
+instance repository configuration, parked-plan support, the fixed QA maker session, private repository write access, ffmpeg and the user service manager.
 
-Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host when
-scope planning and the automatic Logo request can run. It creates one game at 390 × 844 and one at 844 × 390, chooses
-Sound, visits Logo, sends two text turns, finishes creation, checks the private context and privacy-safe parent issue,
-and opens the starter in Edit. It records the status shown during the flow, stills, MP4s, the verified preview SHA and
-private recovery state under `assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json`
-to locate the current run's media under `runs/`.
+Read the full SHA from the preview's `/ogm-build.json`. Run `gm qa new-game-e2e --sha <sha>` on the host after
+parked-plan support, scope planning and the automatic Logo request are deployed. The smoke creates one game at 390 × 844
+and one at 844 × 390, visits each wizard step, selects Sound and a generated Logo, and completes Talk and Finish. It checks
+the private context and privacy-safe parent issue, then waits for the planner's implementation tickets. Each test-game child
+must be open with `agent:parked`, the correct game, role, parent and job labels, a filed checkpoint without a dispatch
+checkpoint, and no previous dispatch label in GitHub history. The planner may run to file the plan. The implementation
+children must stay parked. The smoke stops at the filed plan, without starting a game build.
 
-For the launch acceptance, check generated Logo options and a voice turn in Talk on that deployed SHA. The existing
-`gm qa voice-e2e` exercises New Game dictation. Check delivery of the media-backed choices in the instance owner's
-Requests. Use the creator's phone to confirm the full launch path, including the
-first agent build's notification. Reserve a QA game for the first-agent-build check separately from this smoke, whose
-cleanup is limited to New Game and scope jobs. In Development Activity, open the game's first build ticket and check
-its progress. Once the tested agent build lands, confirm the app announces that the game is ready to try and the updated
-game opens. A phone notification also requires a subscribed device.
+The run records stills, MP4s, parked-ticket receipts, verified preview SHA and private recovery state under
+`assets-local/review/app/new-game-e2e/<12-character preview sha>/`. Use `result.json` to locate both orientations' media
+and `parkedPlan` receipts under `runs/`. Review both recordings and the receipts before sending the creator the phone
+walkthrough. The existing `gm qa voice-e2e` also exercises New Game dictation in Chromium and WebKit. Physical phone
+acceptance awaits the creator's run.
 
-It removes the QA games and their associated repository, scope and issue artifacts, including earlier QA leftovers. Cleanup
-can wait up to 40 minutes for a game daemon or create operation to stop. The commit service fences each QA game while
-cleanup runs; a failed or interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
+Cleanup removes only the games recorded in this run's recovery manifest and their own verified artifacts. It completes
+portrait cleanup before admitting the landscape game, leaving earlier QA games alone. Cleanup requires verified fixed QA
+ownership, the test flag, and the exact `games/<slug>` folder before deleting anything. Cleanup can wait up to 40 minutes
+for a game daemon or create operation to stop. The commit service fences each QA game while cleanup runs. A failed or
+interrupted create leaves a marker for inspection rather than assuming GitHub did nothing.
 If a run fails, preserve its recovery state and retry with the same evidence directory. An ambiguous game or unexpected
 repository change stops cleanup for inspection. `--out` selects another evidence directory. `--origin` verifies the
 configured QA app origin and `--api` selects the loopback API. The internal QA routes accept only the internal token.
@@ -808,7 +906,8 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 
    Changes to the games host, games/build API or games route also run `gm qa games-cache --game blobs --json` after a
    fresh QA session; its log is `~/.local/state/ogm/qa/games-cache/<sha>.log`, and a failed cache check appends an
-   attention line. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
+   attention line. Add `--browser webkit` to run the same check in WebKit (the iPhone engine) with an on-disk profile;
+   app API JSON such as `/api/v1/games` is reported beside the second-load budget, not counted in it. After publishing a build, compare it with its predecessor using `gm qa games-cache --game blobs
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 
@@ -881,7 +980,8 @@ starts a call with Voice and Talk live, delivers a spoken turn to the Executor t
 speech synthesis completes the matching journal reply. It ends the call with Close voice.
 Run it only on an isolated QA instance because it writes real messages and uses voice credits. Sign in as that
 instance's owner and set `OGM_QA_SESSION_COOKIE_NAME` and `OGM_QA_SESSION_COOKIE` in its separate `qa.env`. The
-standard QA-role session is limited to build fixtures. The result and screenshots are saved as
+standard QA-role session is limited to build fixtures: when the API refuses that session the Executor thread (403), the
+command exits 3 before opening a browser and `ogm-qa-mvp` reports `voice-executor` as unchecked. The result and screenshots are saved as
 `executor-voice-e2e.json` and `executor-*.png`.
 
 On the physical iPhone, sign in to the tailnet preview in Safari. On Games (`/all`), open the pinned Executor chat at the bottom.
@@ -926,12 +1026,14 @@ read access to those trackers through `gh`, WebKit, and ffmpeg. Keep other work 
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
 ```
 
-The checks open the editor's Chat drawer, the pinned Executor chat on Games, and the ticket conversation permalink
-in Activity. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
+The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
+the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
+main-branch conversation as the editor. Each sends one question, waits up to 60 seconds for the unique answer in its thread, and refreshes the
 page to check that the question and answer persist. They compare all SQLite job IDs and open and closed tracker
 issue IDs before opening the chat and after recording it. An unexpected browser write, failed read, changed deployment, or new job
 or issue fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
@@ -1265,6 +1367,29 @@ ogm-retention-low-space.timer`. The units run dry: the creator allows no deletio
 `--apply` to both `ExecStart` lines only when he says so. The nightly timer runs at 03:30 Pacific. The hourly timer runs
 only when free space on the repo's filesystem is below 150 GB. Both run in `ogm-heavy.slice` at idle IO priority. Host
 setup renders the units but does not enable them.
+
+### Daily purge
+
+`ops/bin/ogm-purge [dry|run]` (default `dry`) frees disk space every night: aiur trash older than a day, workspaces of
+tickets closed 3+ days ago (`keep` label skips one), idle agent tmp, our `/tmp` scratch older than 3 days, old `~/.cache`
+logs, and, on Sundays, the npm and pnpm caches. Old release copies and executor logs are archived to
+`~/.local/share/ogm/archive`. Each run writes `~/.local/state/ogm/purge/<date>.<mode>.log`, last lines `TOTAL` and `DF`.
+
+A closed workspace is deleted only after `ops/purge/cli.ts` clears it. Every file git does not vouch for (untracked,
+ignored, changed, or hidden from git) must have its content in pushed git (a blob reachable from a remote-tracking ref),
+in the asset library (a hard link, or the same sha256 for files of 1 MiB and up), or in a copy listed as verified in a
+`manifest.tsv` under the saved-files folder that still matches when re-read. A changed tracked file is always judged. Media is judged everywhere; other files are skipped in build output, `node_modules`, agent scratch
+and `logs/`. The rest is copied to `<saved>/purge-<UTC stamp>/<repo>-<ticket>/files/`, and commits that no remote ref
+reaches (branches, stashes, reflog) are written as patches to `commits/`. Each copy is re-read and its sha256 checked.
+The folder is kept, with the reason on a `KEEP` line, when its `logs/` cannot be archived, git cannot read it, it holds another git repository outside
+agent scratch, a mount is under it, more than `OGM_PURGE_MAX_SAVE_GB` (default 5) would be saved, or any copy fails.
+The log lists `SAVE <bytes> <file>`, `PATCH <workspace> <commit>`, then `OK` or `KEEP` per workspace.
+
+Settings (in `~/.config/ogm/env/purge.env`): `OGM_PURGE_SAVED` (default `~/.local/state/ogm/cleanup-saved`),
+`OGM_ASSET_LIBRARY` (default the repo's resolved `assets-local`; set it when the library moves), `OGM_PURGE_MAX_SAVE_GB`.
+
+Install on the NUC only: run `ops/bin/ogm-purge dry`, read the log, then run `ops/bin/ogm-host-setup.sh` (it replaces the
+hand-made `ogm-purge.service`) and `systemctl --user enable --now ogm-purge.timer`. Tests: `ops/test/purge.sh`.
 
 ### Set the initial creator names
 

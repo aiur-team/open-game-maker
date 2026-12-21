@@ -160,7 +160,7 @@ it('keeps a report and its confirmation visible when the command leaves the inbo
       pick: 'one',
       options: [
         { id: 'approve', label: 'Approve' },
-        { id: 'needs_info', label: 'Needs info' },
+        { id: 'archive', label: 'Archive' },
       ],
       report: {
         reporter: { role: 'player' },
@@ -179,13 +179,13 @@ it('keeps a report and its confirmation visible when the command leaves the inbo
       }),
   );
   const view = renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
   state.commands = [];
   view.rerender(screenRoute());
   expect(screen.getByText(/The door is stuck/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Needs info' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Archive, no fix' })).toBeDisabled();
   await act(async () => finish('sent'));
-  expect(screen.getByText('Needs info sent')).toBeVisible();
+  expect(screen.getByText('Archived')).toBeVisible();
 });
 
 it('hides an already-seen report if the current account loses access', () => {
@@ -231,8 +231,8 @@ it('continues to the next numbered review after answering a report', async () =>
   ];
   vi.mocked(answerCommand).mockResolvedValueOnce('sent');
   renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  await screen.findByText('Needs info sent');
+  fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
+  await screen.findByText('Archived');
   fireEvent.click(screen.getByRole('button', { name: 'Next decision' }));
   expect(await screen.findByRole('button', { name: 'Choose' })).toBeVisible();
 });
@@ -255,8 +255,8 @@ it.each(['sending', 'saved'])('hides the previous session’s report while %s', 
   if (phase === 'sending') vi.mocked(answerCommand).mockImplementationOnce(() => new Promise(() => {}));
   else vi.mocked(answerCommand).mockResolvedValueOnce('sent');
   const view = renderScreen();
-  fireEvent.click(screen.getByRole('button', { name: 'Needs info' }));
-  if (phase === 'saved') await screen.findByText('Needs info sent');
+  fireEvent.click(screen.getByRole('button', { name: 'Archive, no fix' }));
+  if (phase === 'saved') await screen.findByText('Archived');
   state.commands = [];
   state.isFetching = true;
   state.session = { user: { id: 'u_2' }, session: { id: 's_2' } };

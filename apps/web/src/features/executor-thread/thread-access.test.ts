@@ -1,0 +1,21 @@
+import { renderHook, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { useThreadAccess } from './thread';
+
+afterEach(() => vi.unstubAllGlobals());
+
+// While aiur is switched off (#3427) the owner's thread answers `source: "off"`: the pinned chat bar must not offer a
+// thread whose every message would be refused, or poll a daemon that is not there.
+it.each([
+  ['an available thread is offered', 'u_on', {}, true],
+  ['an aiur-off thread is not', 'u_off', { source: 'off' }, false],
+])('%s', async (_name, creatorId, body, offered) => {
+  const fetcher = vi.fn(async () => Response.json(body));
+  vi.stubGlobal('fetch', fetcher);
+  const { result } = renderHook(() => useThreadAccess(creatorId, `s_${creatorId}`));
+  await waitFor(() => expect(fetcher).toHaveBeenCalled());
+  // Let the access check settle: an "off" answer must stay not offered, not flip to offered.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await waitFor(() => expect(result.current).toBe(offered));
+});

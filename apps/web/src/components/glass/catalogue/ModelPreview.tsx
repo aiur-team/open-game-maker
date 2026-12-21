@@ -49,12 +49,10 @@ export function ModelPreview({
     view.setZoom(zoomRef.current);
     let live = true;
     setError(false);
-    const model = () =>
-      !live
-        ? Promise.resolve()
-        : resources?.length
-          ? view.load(source, undefined, undefined, resources)
-          : view.load(source);
+    const model = async () => {
+      if (!live) return;
+      return resources?.length ? view.load(source, undefined, undefined, resources) : view.load(source);
+    };
     const ready = (idle ? view.load(idle.source, idle.name, source).catch(model) : model()).catch(() => {
       if (live) setError(true);
     });

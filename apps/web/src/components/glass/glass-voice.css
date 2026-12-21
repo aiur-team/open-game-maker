@@ -16,6 +16,12 @@
   backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
 }
 
+/* The call's transcript is the only chat on screen: the chat dock or sheet under it stays mounted but unseen. */
+body:has(> .ogm-voice-scrim)
+  :is(.build-chat-dock, .talk-chat, .external-chat, .ogm-glass-scrim:not(.ogm-voice-scrim):has(aiur-composer)) {
+  visibility: hidden;
+}
+
 .ogm-voice-dialog {
   position: absolute;
   inset: 0;
@@ -143,12 +149,13 @@
   mask-image: var(--ogm-component-voice-transcript-mask);
 }
 
+/* Kevin 2026-12-18: "make sure transcript isn't transparent". Mixed from theme tokens, so it is opaque in every theme. */
 .ogm-voice-dialog .ogm-message-agent {
-  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
+  background: color-mix(in srgb, var(--ogm-ground-night) 75%, var(--ogm-ink-ink));
 }
 
 .ogm-voice-dialog .ogm-message-self {
-  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+  background: var(--ogm-role-chat);
 }
 
 .ogm-voice-interim {
