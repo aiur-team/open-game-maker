@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { stringify } from 'yaml';
+import { toolchainEnvironment } from '@ogm/config';
 
 import {
   instanceLockSettings,
@@ -49,6 +50,7 @@ export async function resolveInstanceLockImporter(
       await mkdir(dirname(destination), { recursive: true });
       await writeFile(destination, file.content);
     }
+    const toolchain = toolchainEnvironment();
     try {
       await run(
         'pnpm',
@@ -65,7 +67,7 @@ export async function resolveInstanceLockImporter(
         {
           cwd: work,
           env: {
-            PATH: process.env.PATH,
+            PATH: toolchain.PATH,
             HOME: work,
             TMPDIR: work,
             CI: 'true',
@@ -74,8 +76,7 @@ export async function resolveInstanceLockImporter(
             // The service's pinned pnpm is already provisioned. Reuse Corepack's tool cache while keeping
             // the package-manager configuration and npm store isolated from the service user's home.
             COREPACK_HOME:
-              process.env.COREPACK_HOME ??
-              join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node/corepack'),
+              toolchain.COREPACK_HOME ?? join(toolchain.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node/corepack'),
             COREPACK_ENABLE_NETWORK: '0',
           },
           timeout: TIMEOUT_MS,

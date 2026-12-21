@@ -6,6 +6,7 @@ export type { EnvKind } from './kinds.js';
 export type { EnvName, EnvUnit } from './names.js';
 export { OGM_ENV_NAMES, OGM_ENV_UNITS } from './names.js';
 export { systemdSocketFd } from './systemd.js';
+export { toolchainEnvironment } from './toolchain.js';
 
 export type EnvSpec = Record<
   string,
