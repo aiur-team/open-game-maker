@@ -8,7 +8,7 @@
 #   2. a clean detached checkout of <sha>;
 #   3. a DB snapshot on the api volume when the diff since the last prod SHA adds a migration (#3319);
 #   4. `railway up` for api, then rooms, after noting each service's current deployment;
-#   5. a prod smoke check: both /healthz, the QA session, the games list and a room grant;
+#   5. a prod smoke check: both /healthz, the QA session, the games list and a room grant that names the rooms origin;
 #   6. a red smoke check rolls each deployed service back to the deployment noted in step 4.
 # --dry-run runs the read-only checks and prints the rest. `usage` prints this month's Railway usage and the prod SHA.
 #
@@ -103,7 +103,7 @@ http() {
 }
 
 smoke() {
-  local api_origin rooms_origin room cookie_name cookie start ok uptime
+  local api_origin rooms_origin room cookie_name cookie start ok uptime grant rooms_url
   api_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_API_ORIGIN)
   rooms_origin=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_ORIGIN)
   room=$(value "$env_dir/railway.env" OGM_RAILWAY_SMOKE_ROOM_ID)
@@ -127,9 +127,14 @@ smoke() {
   say 'smoke: PASS QA sign-in'
   http games "${api_origin%/}/api/v1/games" "$cookie_name=$cookie" > /dev/null || { say 'smoke: FAIL games list'; return 1; }
   say 'smoke: PASS games list'
-  http grant "${api_origin%/}/api/v1/rooms/$room/grant" "$cookie_name=$cookie" | grep -q '"grant":"' ||
-    { say 'smoke: FAIL room grant'; return 1; }
+  grant=$(http grant "${api_origin%/}/api/v1/rooms/$room/grant" "$cookie_name=$cookie")
+  grep -q '"grant":"' <<< "$grant" || { say 'smoke: FAIL room grant'; return 1; }
   say 'smoke: PASS room grant'
+  # Clients must reach the Railway rooms service, not the NUC's Funnel /ws/rooms route (#3309).
+  rooms_url=$(sed -n 's/.*"roomsUrl":"\([^"]*\)".*/\1/p' <<< "$grant")
+  [[ $rooms_url == "${rooms_origin%/}" || $rooms_url == "${rooms_origin%/}"/* ]] ||
+    { say 'smoke: FAIL grant roomsUrl is not the Railway rooms origin (set OGM_ROOMS_PUBLIC_URL on api)'; return 1; }
+  say 'smoke: PASS grant roomsUrl'
 }
 
 # staged <sha>: the preview's MVP report for this SHA has no failure and no unchecked item that has a check.

@@ -35,6 +35,8 @@ export interface AppDeps {
     assetOrigin?: string;
     publicOrigin: string;
     roomsInternalUrl: string;
+    /** Where clients open rooms WebSockets, e.g. the Railway rooms domain; unset means the Funnel /ws/rooms route. */
+    roomsPublicUrl?: string;
     roomsInternalSecret: string;
     roomGrantSecret: string;
     gamesOrigin: string;
