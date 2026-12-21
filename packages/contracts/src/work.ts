@@ -50,6 +50,33 @@ export type WorkReceipt = { ref: WorkRef; key: string; generation: number; appli
  */
 export type WorkLogEntry = { id: string; at: string; kind: 'message' | 'step'; text: string };
 
+/** The runner's current attempt for a defined workflow stage. A returned gate can invalidate prior work. */
+export type WorkStageStatus =
+  'pending' | 'ready' | 'running' | 'waiting' | 'completed' | 'returned' | 'superseded' | 'skipped';
+
+export type WorkWorkflowStage = {
+  id: string;
+  lane: string;
+  needs: string[];
+  kind: 'work' | 'gate';
+  status: WorkStageStatus;
+  round: number | null;
+  /** The creator-visible shared review card and verdict for this gate's current attempt, never an internal command ID. */
+  review?: { id: string; verdict: 'approved' | 'needs_work' | 'kill' | null };
+};
+
+/** An authoritative workflow instance, scoped to one tracker issue. ETA is remaining seconds, when available. */
+export type WorkWorkflow = {
+  ref: WorkRef;
+  title: string;
+  interpretation: string | null;
+  stages: WorkWorkflowStage[];
+  etaSeconds?: number | null;
+};
+
+/** Shared ticket lifecycle events. The private run log and private message text are separate reads. */
+export type WorkTimelineEntry = { at: string; kind: string; label: string | null; quote: string | null };
+
 /**
  * The one seam between OGM and whatever runs agent workers. The MVP implementation is the GitHub label queue that
  * the NUC fleet tick launches from; aiur V1 replaces it behind this same interface. Every write is idempotent: a
@@ -63,6 +90,9 @@ export type WorkLogEntry = { id: string; at: string; kind: 'message' | 'step'; t
  * - `cancel`  → Ticket Handling: authorized cancellation closes the ticket from either live state.
  * - `read`    → Ticket Handling: the lifecycle read (wire state, derived blocked/held, closure outcome, PR).
  * - `history` → Agent Runner: the worker's run history, oldest first, across every run (absent when unavailable).
+ * - `workflow` → Workflows: the selected definition and current attempts (null or absent when unavailable).
+ *   Never infer a definition or gate from tracker phase or worker state labels alone.
+ * - `timeline` → Ticket Handling: shared lifecycle events, oldest first (absent when unavailable).
  */
 export interface WorkRunner {
   file(input: { repo: string; title: string; body: string; labels: string[]; key: string }): Promise<WorkRef>;
@@ -71,4 +101,6 @@ export interface WorkRunner {
   cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
   read(ref: WorkRef): Promise<WorkFacts>;
   history?(ref: WorkRef): Promise<WorkLogEntry[]>;
+  workflow?(ref: WorkRef): Promise<WorkWorkflow | null>;
+  timeline?(ref: WorkRef): Promise<WorkTimelineEntry[]>;
 }

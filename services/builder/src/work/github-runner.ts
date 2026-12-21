@@ -28,6 +28,8 @@ export type GitHubWorkRunnerDeps = {
   events?: WorkEventLog;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
+  /** Only a workflow engine can supply a definition and attempts; GitHub's queue labels don't describe them (#2159). */
+  workflow?: WorkRunner['workflow'];
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -143,6 +145,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
 
   return {
     ...(deps.history ? { history: deps.history } : {}),
+    ...(deps.workflow ? { workflow: deps.workflow } : {}),
+    ...(deps.events ? { timeline: async (ref: WorkRef) => deps.events!.timeline(ref) } : {}),
     file: (input) => fileOnce(deps, input),
 
     start: (ref, key) =>
