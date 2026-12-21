@@ -208,7 +208,9 @@ it('confirms the current account inline and never signs in another account with 
   expect((await requestMagicLink(app, 'sam@example.com', headers)).status).toBe(409);
   expect(mails(deps)).toHaveLength(2);
   expect((await requestMagicLink(app, 'kim@example.com', headers)).status).toBe(200);
-  const code = codeIn(mails(deps).at(-1)!.text);
+  const confirmationMail = mails(deps).at(-1)!.text;
+  expect(confirmationMail).not.toMatch(/https?:\/\//);
+  const code = /confirm your sign-in: (\d{6})\b/.exec(confirmationMail)![1];
   const switched = await enterCode(app, 'kim@example.com', code, APP_ORIGIN, { ...headers, cookie: sam.session });
   expect(switched.status).toBe(409);
   expect(cookiePair(switched, SESSION_COOKIE)).toBeUndefined();
@@ -216,10 +218,14 @@ it('confirms the current account inline and never signs in another account with 
 
   const confirmed = await enterCode(app, 'kim@example.com', code, APP_ORIGIN, headers);
   expect(confirmed.status).toBe(200);
-  const cookie = cookiePair(confirmed, SESSION_COOKIE)!;
-  const fresh = await (await app.request('/auth/get-session', { headers: { cookie } })).json();
+  expect(await confirmed.json()).toEqual({ user: expect.objectContaining({ id: current.user.id }), confirmed: true });
+  expect(confirmed.headers.get('set-cookie')).toBeNull();
+  expect(confirmed.headers.get('set-auth-token')).toBeNull();
+  const fresh = await (await app.request('/auth/get-session', { headers })).json();
   expect(fresh.user.id).toBe(current.user.id);
-  expect(fresh.session.id).not.toBe(current.session.id);
-  expect(hasAgentProof(deps.db, fresh.session.id, current.user.id)).toBe(true);
-  expect(hasAgentProof(deps.db, current.session.id, current.user.id)).toBe(false);
+  expect(fresh.session.id).toBe(current.session.id);
+  expect(hasAgentProof(deps.db, current.session.id, current.user.id)).toBe(true);
+  expect(deps.sqlite.prepare('SELECT id FROM session WHERE user_id = ?').all(current.user.id)).toEqual([
+    { id: current.session.id },
+  ]);
 });

@@ -17,9 +17,13 @@ export function recordAgentProof(db: Db, sessionId: string, userId: string, now 
   const session = db
     .select({ expiresAt: schema.session.expiresAt })
     .from(schema.session)
-    .where(and(eq(schema.session.id, sessionId), eq(schema.session.userId, userId)))
+    .where(and(eq(schema.session.id, sessionId), eq(schema.session.userId, userId), gt(schema.session.expiresAt, now)))
     .get();
   if (!session) return;
+  if (hasAgentProof(db, sessionId, userId, now)) {
+    renewAgentProof(db, sessionId, userId, session.expiresAt);
+    return;
+  }
   db.insert(schema.verification)
     .values({
       id: randomUUID(),
@@ -30,6 +34,18 @@ export function recordAgentProof(db: Db, sessionId: string, userId: string, now 
       expiresAt: session.expiresAt,
     })
     .run();
+}
+
+/** Complete a credential check against the original live session and discard the never-delivered sign-in session. */
+export function confirmAgentProof(db: Db, originalId: string, temporaryId: string, userId: string): boolean {
+  if (originalId === temporaryId) return false;
+  return db.transaction(() => {
+    db.delete(schema.session)
+      .where(and(eq(schema.session.id, temporaryId), eq(schema.session.userId, userId)))
+      .run();
+    recordAgentProof(db, originalId, userId);
+    return hasAgentProof(db, originalId, userId);
+  });
 }
 
 // Better Auth purges expired verification rows, so keep the marker's cleanup time aligned with each session renewal.

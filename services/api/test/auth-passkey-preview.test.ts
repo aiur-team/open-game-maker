@@ -114,6 +114,24 @@ async function setup() {
   return { ...made, session, userId: me.user.id };
 }
 
+async function registerPreviewKey() {
+  const { app, deps, session, userId } = await setup();
+  const key = softwarePasskey();
+
+  const reg = await options(app, `generate-register-options?context=${userId}`, { ...fromPreview, cookie: session });
+  expect(reg.rpId).toBe(PREVIEW_HOST);
+  const added = await verify(
+    app,
+    'verify-registration',
+    PREVIEW,
+    `${session}; ${reg.cookie}`,
+    key.register(reg.rpId, reg.challenge, PREVIEW),
+    { 'x-ogm-expected-user-id': userId },
+  );
+  expect(added.status).toBe(200);
+  return { app, deps, session, userId, key };
+}
+
 describe('passkeys on a preview', () => {
   it('names the preview as the relying party on the preview and the app everywhere else', async () => {
     const { app } = await setup();
@@ -128,20 +146,7 @@ describe('passkeys on a preview', () => {
   });
 
   it('adds a passkey on the preview and signs in with it there, but not on the app', async () => {
-    const { app, deps, session, userId } = await setup();
-    const key = softwarePasskey();
-
-    const reg = await options(app, `generate-register-options?context=${userId}`, { ...fromPreview, cookie: session });
-    expect(reg.rpId).toBe(PREVIEW_HOST);
-    const added = await verify(
-      app,
-      'verify-registration',
-      PREVIEW,
-      `${session}; ${reg.cookie}`,
-      key.register(reg.rpId, reg.challenge, PREVIEW),
-      { 'x-ogm-expected-user-id': userId },
-    );
-    expect(added.status).toBe(200);
+    const { app, deps, userId, key } = await registerPreviewKey();
 
     const auth = await options(app, 'generate-authenticate-options', fromPreview);
     const signedIn = await verify(
@@ -156,45 +161,6 @@ describe('passkeys on a preview', () => {
     const proven = await signedIn.json();
     expect(hasAgentProof(deps.db, proven.session.id, userId)).toBe(true);
 
-    // A chat confirmation also accepts a passkey for the currently signed-in account.
-    const expected = { 'x-ogm-expected-user-id': userId };
-    const inline = await options(app, 'generate-authenticate-options', {
-      ...fromPreview,
-      ...expected,
-      cookie: session,
-    });
-    const confirmed = await verify(
-      app,
-      'verify-authentication',
-      PREVIEW,
-      `${session}; ${inline.cookie}`,
-      key.authenticate(inline.rpId, inline.challenge, PREVIEW),
-      expected,
-    );
-    expect(confirmed.status).toBe(200);
-    expect(hasAgentProof(deps.db, (await confirmed.json()).session.id, userId)).toBe(true);
-
-    // Even a valid passkey cannot complete a different account's pending confirmation.
-    const mail = () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY rowid').all() as { text: string }[];
-    const sam = await signIn(app, mail, 'sam@example.com');
-    const samUser = await (await app.request('/auth/get-session', { headers: { cookie: sam.session } })).json();
-    const samExpected = { 'x-ogm-expected-user-id': samUser.user.id };
-    const mismatch = await options(app, 'generate-authenticate-options', {
-      ...fromPreview,
-      ...samExpected,
-      cookie: sam.session,
-    });
-    const denied = await verify(
-      app,
-      'verify-authentication',
-      PREVIEW,
-      `${sam.session}; ${mismatch.cookie}`,
-      key.authenticate(mismatch.rpId, mismatch.challenge, PREVIEW),
-      samExpected,
-    );
-    expect(denied.status).toBe(409);
-    expect(cookiePair(denied, '__Secure-better-auth.session_token')).toBeUndefined();
-
     // Prod keeps its own relying party: the preview's passkey is no way in there.
     const prod = await options(app, 'generate-authenticate-options', {});
     const refused = await verify(
@@ -206,4 +172,55 @@ describe('passkeys on a preview', () => {
     );
     expect(refused.status).not.toBe(200);
   });
+});
+
+it('confirms a passkey in place only for the account in the active session', async () => {
+  const { app, deps, session, userId, key } = await registerPreviewKey();
+  // A chat confirmation also accepts a passkey for the currently signed-in account.
+  const expected = { 'x-ogm-expected-user-id': userId };
+  const original = await (await app.request('/auth/get-session', { headers: { cookie: session } })).json();
+  deps.sqlite.prepare('DELETE FROM verification WHERE identifier = ?').run(`ogm-agent-session:${original.session.id}`);
+  const inline = await options(app, 'generate-authenticate-options', {
+    ...fromPreview,
+    ...expected,
+    cookie: session,
+  });
+  const confirmed = await verify(
+    app,
+    'verify-authentication',
+    PREVIEW,
+    `${session}; ${inline.cookie}`,
+    key.authenticate(inline.rpId, inline.challenge, PREVIEW),
+    expected,
+  );
+  expect(confirmed.status).toBe(200);
+  expect(await confirmed.json()).toEqual({ user: expect.objectContaining({ id: userId }), confirmed: true });
+  expect(confirmed.headers.get('set-cookie')).toBeNull();
+  expect(confirmed.headers.get('set-auth-token')).toBeNull();
+  expect(hasAgentProof(deps.db, original.session.id, userId)).toBe(true);
+  expect((await (await app.request('/auth/get-session', { headers: { cookie: session } })).json()).session.id).toBe(
+    original.session.id,
+  );
+  expect(deps.sqlite.prepare('SELECT count(*) FROM session WHERE user_id = ?').pluck().get(userId)).toBe(1);
+
+  // Even a valid passkey cannot complete a different account's pending confirmation.
+  const mail = () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY rowid').all() as { text: string }[];
+  const sam = await signIn(app, mail, 'sam@example.com');
+  const samUser = await (await app.request('/auth/get-session', { headers: { cookie: sam.session } })).json();
+  const samExpected = { 'x-ogm-expected-user-id': samUser.user.id };
+  const mismatch = await options(app, 'generate-authenticate-options', {
+    ...fromPreview,
+    ...samExpected,
+    cookie: sam.session,
+  });
+  const denied = await verify(
+    app,
+    'verify-authentication',
+    PREVIEW,
+    `${sam.session}; ${mismatch.cookie}`,
+    key.authenticate(mismatch.rpId, mismatch.challenge, PREVIEW),
+    samExpected,
+  );
+  expect(denied.status).toBe(409);
+  expect(cookiePair(denied, '__Secure-better-auth.session_token')).toBeUndefined();
 });

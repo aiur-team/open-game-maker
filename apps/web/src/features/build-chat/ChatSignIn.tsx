@@ -92,7 +92,7 @@ export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(
   return (
     <div className="g rim chat-signin" role="group" aria-labelledby={heading}>
       {/* SignIn.dc.html:31–38, reusing the board controls and stack inside the existing composer. */}
-      <form className="si chat-signin-form" ref={form} onSubmit={submit}>
+      <form className="si pane strong si-card chat-signin-form" ref={form} onSubmit={submit}>
         <h3 id={heading}>Confirm your sign-in</h3>
         <div className="si-stack">
           {email && (

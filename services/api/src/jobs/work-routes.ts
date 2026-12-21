@@ -9,7 +9,8 @@ import { HttpError } from '../app/errors.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
-import { active, loadAuthorized, messageBody } from './controls.js';
+import { loadAuthorized } from './authorize.js';
+import { active, messageBody } from './controls.js';
 import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
 

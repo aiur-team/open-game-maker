@@ -30,7 +30,7 @@ function draftInput() {
   return document.querySelector('aiur-composer')!.shadowRoot!.querySelector('textarea');
 }
 
-async function openChat(file?: File) {
+async function openChat(file?: File, requireProofForUpload = false) {
   const posts: Post[] = [];
   const uploads: File[] = [];
   let turn: GameConversationTurn | undefined;
@@ -39,6 +39,7 @@ async function openChat(file?: File) {
     const url = new URL(String(input), location.origin);
     if (url.pathname === '/api/v1/games/g_1/conversation/uploads') {
       uploads.push(init?.body as File);
+      if (requireProofForUpload && !confirmed) return response({ error: 'fresh_sign_in_required' }, 401);
       return response({ id: 'a_1', kind: 'image', mime: 'image/webp', name: file?.name, bytes: 10 });
     }
     if (url.pathname !== '/api/v1/games/g_1/conversation/messages') throw new Error(`Unexpected ${url.pathname}`);
@@ -66,7 +67,7 @@ async function openChat(file?: File) {
   vi.stubGlobal('fetch', fetchChat);
   auth.signIn.emailOtp.mockImplementation(async () => {
     confirmed = true;
-    return { data: { user: owner }, error: null };
+    return { data: { user: owner, confirmed: true }, error: null };
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -111,7 +112,13 @@ it('confirms in chat, preserves the draft and automatically sends the original r
   fireEvent.click(await askForCode());
   expect(await screen.findByText('Hello, owner!')).toBeVisible();
   expect(auth.signIn.magicLink).toHaveBeenCalledWith(expect.objectContaining({ email }));
-  expect(auth.signIn.emailOtp).toHaveBeenCalledWith(expect.objectContaining({ email, otp: '123456' }));
+  expect(auth.signIn.emailOtp).toHaveBeenCalledWith(
+    expect.objectContaining({
+      email,
+      otp: '123456',
+      fetchOptions: { headers: { 'x-ogm-expected-user-id': owner.id } },
+    }),
+  );
   expect(posts).toEqual([posts[0], posts[0]]);
   expect(composerControls().input).toHaveValue('');
   expect(screen.queryByRole('heading', { name: 'Confirm your sign-in' })).toBeNull();
@@ -139,30 +146,34 @@ it('does not send the draft when the confirmation belongs to another user', asyn
   expect(posts).toHaveLength(1);
 });
 
-it('preserves the attached image during confirmation and reuses its uploaded ID', async () => {
-  vi.stubGlobal(
-    'DataTransfer',
-    class {
-      files: File[] = [];
-      items = { add: (file: File) => this.files.push(file) };
-    },
-  );
-  const originalObjectUrl = URL.createObjectURL;
-  URL.createObjectURL = vi.fn(() => 'blob:local-preview');
-  try {
-    const file = new File(['png'], 'shot.png', { type: 'image/png' });
-    const { posts, uploads } = await openChat(file);
-    expect(await screen.findByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
-    const composer = document.querySelector<ComposerElement>('aiur-composer')!;
-    await waitFor(() => expect(composer.attachments).toEqual([{ name: file.name, file }]));
-    expect(draftInput()).toHaveValue(draft);
-    fireEvent.click(await askForCode());
-    expect(await screen.findByText('Hello, owner!')).toBeVisible();
-    expect(uploads).toEqual([file]);
-    expect(posts).toEqual([posts[0], posts[0]]);
-    expect(posts[0]).toMatchObject({ message: draft, attachments: ['a_1'] });
-    expect(composer.attachments).toHaveLength(0);
-  } finally {
-    URL.createObjectURL = originalObjectUrl;
-  }
-});
+it.each([false, true])(
+  'preserves an attached image during confirmation (proof needed for upload: %s)',
+  async (requireProofForUpload) => {
+    vi.stubGlobal(
+      'DataTransfer',
+      class {
+        files: File[] = [];
+        items = { add: (file: File) => this.files.push(file) };
+      },
+    );
+    const originalObjectUrl = URL.createObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:local-preview');
+    try {
+      const file = new File(['png'], 'shot.png', { type: 'image/png' });
+      const { posts, uploads } = await openChat(file, requireProofForUpload);
+      expect(await screen.findByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
+      const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+      await waitFor(() => expect(composer.attachments).toEqual([{ name: file.name, file }]));
+      expect(draftInput()).toHaveValue(draft);
+      expect(posts).toHaveLength(requireProofForUpload ? 0 : 1);
+      fireEvent.click(await askForCode());
+      expect(await screen.findByText('Hello, owner!')).toBeVisible();
+      expect(uploads).toEqual(requireProofForUpload ? [file, file] : [file]);
+      expect(posts).toEqual(requireProofForUpload ? [posts[0]] : [posts[0], posts[0]]);
+      expect(posts[0]).toMatchObject({ message: draft, attachments: ['a_1'] });
+      expect(composer.attachments).toHaveLength(0);
+    } finally {
+      URL.createObjectURL = originalObjectUrl;
+    }
+  },
+);

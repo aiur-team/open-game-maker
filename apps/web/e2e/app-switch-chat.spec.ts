@@ -165,10 +165,24 @@ test('a missing agent proof keeps the private chat draft in place and sends it a
   const posts: Array<{ requestId: string; message: string }> = [];
   let confirmed = false;
   let stored: Record<string, unknown> | undefined;
+  const user = { id: 'u1', email: 'kim@example.com', name: 'Kim' };
+  await page.route('**/auth/get-session*', (route) =>
+    route.fulfill({
+      json: {
+        user,
+        session: {
+          id: 's1',
+          userId: user.id,
+          expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        },
+      },
+    }),
+  );
   await page.route('**/auth/sign-in/email-otp', async (route) => {
-    expect(route.request().postDataJSON()).toMatchObject({ email: 'kim@example.com', otp: '123456' });
+    expect(route.request().postDataJSON()).toMatchObject({ email: user.email, otp: '123456' });
+    expect(await route.request().headerValue('x-ogm-expected-user-id')).toBe(user.id);
     confirmed = true;
-    return route.fulfill({ json: { user: { id: 'u1', email: 'kim@example.com', name: 'Kim' }, token: 'fixture' } });
+    return route.fulfill({ json: { user, confirmed: true } });
   });
   await page.route('**/api/v1/games/game/conversation/messages*', async (route) => {
     const headers = { 'x-ogm-user-id': 'u1' };
@@ -202,6 +216,7 @@ test('a missing agent proof keeps the private chat draft in place and sends it a
   const typed = thread.locator('aiur-composer textarea');
   const url = page.url();
   await typed.fill(draft);
+  const originalComposer = await typed.elementHandle();
   await thread.locator('aiur-composer').getByRole('button', { name: 'Send', exact: true }).tap();
   await expect(thread.getByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
   await expect(typed).toHaveValue(draft);
@@ -214,6 +229,7 @@ test('a missing agent proof keeps the private chat draft in place and sends it a
   await expect(thread.getByRole('log').getByText(reply, { exact: true })).toBeVisible();
   await expect(typed).toHaveValue('');
   await expect(page).toHaveURL(url);
+  expect(await originalComposer!.evaluate((input) => input.isConnected)).toBe(true);
   expect(posts).toEqual([posts[0], posts[0]]);
   expect(posts[0]).toMatchObject({ message: draft });
   await artifactShot(page, { path: testInfo.outputPath('reply.png'), scale: 'css' });

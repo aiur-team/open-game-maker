@@ -12,7 +12,12 @@ import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
 import { DISABLED_EMAIL_OTP_PATHS, emailSignInPlugins, MAGIC_LINK_TTL_SEC } from './magic-link.js';
-import { databaseHooks, guardAccountSession } from './ownership-hooks.js';
+import {
+  databaseHooks,
+  finishInlineConfirmation,
+  guardAccountSession,
+  verifiedGoogleProvider,
+} from './ownership-hooks.js';
 import { appPasskey, guardPasskeyManagement, previewPasskeyRouter } from './app-passkey.js';
 import { guardQaSessions, refusedQaSignIn } from './qa-guard.js';
 import { alignAgentProofs } from './agent-proof.js';
@@ -99,10 +104,6 @@ function createAuthInstance(
   const { db, env, mail, isAllowed, log } = deps;
   const appOrigin = new URL(env.OGM_APP_ORIGIN).origin;
   const previewOrigins = parsePreviewOrigins(env.OGM_PREVIEW_ORIGINS);
-  const google =
-    env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
-      ? { google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET } }
-      : {};
   const auth = betterAuth({
     appName: 'Open Game Maker',
     baseURL: publicApi?.origin ?? appOrigin,
@@ -123,16 +124,9 @@ function createAuthInstance(
     disabledPaths: DISABLED_EMAIL_OTP_PATHS,
     user: {
       additionalFields: { nameSetupRequired: { type: 'boolean', required: false, input: false, defaultValue: true } },
-      // Google's verified identity is also eligible for agent proof. A provider profile with an
-      // unverified mailbox cannot open an allow-listed account's session.
-      validateUserInfo: ({ source, user }) => {
-        if (source.method === 'oauth' && source.oauth?.providerId === 'google' && user.emailVerified !== true) {
-          return { error: 'EMAIL_NOT_VERIFIED' };
-        }
-      },
     },
     session: { expiresIn: 7 * 24 * 60 * 60, updateAge: 24 * 60 * 60 },
-    socialProviders: google,
+    socialProviders: verifiedGoogleProvider(env),
     plugins: [
       ...emailSignInPlugins({ db, mail, previewOrigins: publicApi ? [] : previewOrigins, log, codeTry }),
       passkeyOrigin ? appPasskey(passkeyOrigin, []) : appPasskey(appOrigin, previewOrigins),
@@ -155,6 +149,8 @@ function createAuthInstance(
         if (ctx.path.startsWith('/passkey/')) await guardPasskeyManagement(ctx, isAllowed);
       }),
       after: createAuthMiddleware(async (ctx) => {
+        const confirmed = finishInlineConfirmation(db, ctx);
+        if (confirmed) return confirmed;
         if (ctx.path === '/sign-in/magic-link' && !(ctx.context.returned instanceof APIError)) {
           return ctx.json(MAGIC_LINK_RESPONSE);
         }
