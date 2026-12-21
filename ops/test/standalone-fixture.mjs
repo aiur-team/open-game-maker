@@ -224,6 +224,8 @@ function createHostRegistry(data, unrelated) {
 
 function makeDirectories() {
   const dir = mkdtempSync(join(tmpdir(), 'ogm-standalone-proof-'));
+  // The extensionless Node tool stubs use CommonJS even when TMPDIR is inside an ES module workspace.
+  writeFileSync(join(dir, 'package.json'), '{"type":"commonjs"}');
   const home = join(dir, 'home');
   const bin = join(dir, 'bin');
   const source = join(dir, 'source');
