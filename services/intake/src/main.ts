@@ -83,8 +83,31 @@ async function markDuplicate(entry: OpenEntry, collection: string | null, now: D
   });
 }
 
+async function importPack(entry: OpenEntry, options: PollOptions): Promise<ImportResult> {
+  const license = await knownLicense(entry, options.assetsRoot);
+  const prefix = license === 'CC0-1.0' ? 'kenney' : 'drive';
+  const id = `${prefix}-${slug(entry.entry.name)}-${slug(entry.entry.drop_id).replaceAll('-', '').slice(0, 8) || 'drop'}`;
+  const args = ['packs', 'import', '--from-queue', entry.entry.drop_id, '--id', id, '--json'];
+  if (license) args.push('--license', license);
+  return (options.run ?? runImport)({
+    gmBin: options.gmBin ?? 'gm',
+    nice: ['-n', '10'],
+    args,
+    id,
+    dropId: entry.entry.drop_id,
+  });
+}
+
+function orderedEntries(entries: OpenEntry[]): OpenEntry[] {
+  // Revisions contain a cumulative file manifest. Tag the newest first and mark
+  // an older revision covered only when all its original files were included.
+  return [
+    ...entries.filter((entry) => !entry.maps),
+    ...entries.filter((entry) => entry.maps).sort((a, b) => (b.manifest.revision ?? 0) - (a.manifest.revision ?? 0)),
+  ];
+}
+
 export async function pollIntake(options: PollOptions): Promise<{ hadError: boolean }> {
-  const runner = options.run ?? runImport;
   const emit =
     options.emit ?? ((name, payload) => process.stdout.write(`${JSON.stringify({ event: name, ...payload })}\n`));
   const now = options.now ?? (() => new Date());
@@ -129,13 +152,7 @@ export async function pollIntake(options: PollOptions): Promise<{ hadError: bool
     });
   };
 
-  // Revisions contain a cumulative file manifest. Tag the newest first and mark
-  // an older revision covered only when all its original files were included.
-  const ordered = [
-    ...entries.filter((entry) => !entry.maps),
-    ...entries.filter((entry) => entry.maps).sort((a, b) => (b.manifest.revision ?? 0) - (a.manifest.revision ?? 0)),
-  ];
-  for (const entry of ordered) {
+  for (const entry of orderedEntries(entries)) {
     if (!entry.manifest.integrity_ok) {
       const reason = (entry.manifest.problems ?? ['integrity check failed']).join('; ');
       if (!(await writeReceipt(entry, { status: 'blocked', reason }))) continue;
@@ -166,18 +183,7 @@ export async function pollIntake(options: PollOptions): Promise<{ hadError: bool
         taggedMaps.push({ entry, collection: result.collection });
         continue;
       }
-      const license = await knownLicense(entry, options.assetsRoot);
-      const prefix = license === 'CC0-1.0' ? 'kenney' : 'drive';
-      const id = `${prefix}-${slug(entry.entry.name)}-${slug(entry.entry.drop_id).replaceAll('-', '').slice(0, 8) || 'drop'}`;
-      const args = ['packs', 'import', '--from-queue', entry.entry.drop_id, '--id', id, '--json'];
-      if (license) args.push('--license', license);
-      const result = await runner({
-        gmBin: options.gmBin ?? 'gm',
-        nice: ['-n', '10'],
-        args,
-        id,
-        dropId: entry.entry.drop_id,
-      });
+      const result = await importPack(entry, options);
       await writeOnce(entry.intakePath, canonicalIntake(entry, result, result.confirmed_by ?? null));
       record(entry, result.status, result.collection, result);
     } catch (error) {
