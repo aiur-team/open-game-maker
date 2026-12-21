@@ -3,7 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
 import { isTerminal } from './jobs';
-import type { GameConversationTurn } from './useGameConversation';
+import { lostGameConversationAccess, type GameConversationTurn } from './useGameConversation';
 
 const POLL_MS = 5_000;
 
@@ -16,14 +16,19 @@ export function useChatWork(turns: readonly GameConversationTurn[], viewerId: st
     queries: ids.map((id) => ({
       queryKey: chatWorkQueryKey(id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api<MemberJob>(`/jobs/${encodeURIComponent(id)}`, { expectedUserId: viewerId, signal }),
+        api<MemberJob>(`/jobs/${encodeURIComponent(id)}`, { expectedUserId: viewerId, signal }).catch(
+          (error: unknown) => {
+            if (lostGameConversationAccess(error)) return null;
+            throw error;
+          },
+        ),
       retry: false,
-      // An unreadable job (gone, no longer this account's) stops polling; it shows no working line.
-      refetchInterval: (query: { state: { data?: MemberJob; status: string } }) =>
-        query.state.status === 'error' || (query.state.data && isTerminal(query.state.data.state)) ? false : POLL_MS,
+      // Lost access stops polling. A transient error should keep checking for the job's real state.
+      refetchInterval: (query: { state: { data?: MemberJob | null } }) =>
+        query.state.data === null || (query.state.data && isTerminal(query.state.data.state)) ? false : POLL_MS,
     })),
   });
-  return new Map(ids.map((id, index) => [id, results[index]?.isError ? null : results[index]?.data]));
+  return new Map(ids.map((id, index) => [id, results[index]?.data]));
 }
 
 // A refusal said in the chat, in the agent's voice.
@@ -34,7 +39,6 @@ export function refusalLine(code: string): string {
     return "I couldn't start that: today's allowance is used up.";
   if (code === 'platform_cap_reached') return "I couldn't start that: the studio is at its limit for now.";
   if (code === 'rate_limited') return "I couldn't start that: too many changes at once. Ask again in a minute.";
-  if (code === 'start_failed') return "I couldn't start that change. Try asking for the change again.";
   return "I couldn't start that change.";
 }
 

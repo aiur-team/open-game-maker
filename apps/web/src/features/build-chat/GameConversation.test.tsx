@@ -1,4 +1,4 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render as renderUi, screen, waitFor } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -145,30 +145,65 @@ it('explains a failed start check without exposing internal details or promising
   expect(screen.queryByText(/private\/internal/u)).toBeNull();
 });
 
-it('waits for a saved proposal to settle before saying work started', async () => {
+it('waits for a saved proposal to settle, then retries the same request if the start is unconfirmed', async () => {
   const proposal = { ...started, jobId: null };
   let active = true;
-  api.mockReset().mockImplementation(async (path) => ({
-    messages: path.endsWith('after=0') ? [proposal] : [],
-    nextAfter: 1,
-    answering: active ? [proposal.id] : [],
-  }));
+  let finish!: (value: GameConversationTurn) => void;
+  api.mockReset().mockImplementation(async (path, init) => {
+    if (init?.method === 'POST') return new Promise((resolve) => (finish = resolve));
+    return {
+      messages: path.endsWith('after=0') ? [proposal] : [],
+      nextAfter: 1,
+      answering: active ? [proposal.id] : [],
+    };
+  });
   render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
   expect(await screen.findByRole('status', { name: 'Starting…' })).toBeVisible();
   expect(screen.queryByText(started.reply!)).toBeNull();
   active = false;
   fireEvent(window, new Event('online'));
-  expect(await screen.findByText("I couldn't start that change. Try asking for the change again.")).toBeVisible();
+  expect(await screen.findByText("I couldn't confirm that change started.")).toBeVisible();
   expect(screen.queryByRole('status', { name: 'Starting…' })).toBeNull();
   expect(screen.queryByText(started.reply!)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry message' }));
+  expect(await screen.findByRole('status', { name: 'Starting…' })).toBeVisible();
+  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST')).toEqual([
+    [
+      `${messages}?branch=main`,
+      expect.objectContaining({ json: { requestId: proposal.requestId, message: proposal.message } }),
+    ],
+  ]);
+  finish({ ...proposal, ticket: { state: 'working', number: 12, url: null } });
+  expect(await screen.findByText(started.reply!)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
 });
 
-it('shows the reply for a proposal that filed work directly as a ticket', async () => {
-  const filed = { ...started, jobId: null, ticket: { state: 'working', number: 12, url: null } };
-  api.mockReset().mockResolvedValue({ messages: [filed], nextAfter: 1, answering: [] });
-  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
-  expect(await screen.findByText(started.reply!)).toBeVisible();
-  expect(screen.queryByText(/couldn't start/u)).toBeNull();
+it('keeps checking after a transient job read failure without promising work', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  focusManager.setFocused(true);
+  let reads = 0;
+  try {
+    api.mockReset().mockImplementation(async (path) => {
+      if (path.startsWith(`${messages}?branch=main&after=`)) return { messages: [started], nextAfter: 1 };
+      if (path === '/jobs/j_1') {
+        if (++reads === 1) throw new ApiError(503, { error: 'unavailable' });
+        return { ...job('failed'), failureReasons: ['preflight_game_not_ready'] };
+      }
+      throw new Error(`Unexpected request ${path}`);
+    });
+    render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(queryClient.getQueryState(chatWorkQueryKey('j_1'))?.status).toBe('error');
+    expect(screen.getByRole('status', { name: /Starting/u })).toBeVisible();
+    expect(screen.queryByText(started.reply!)).toBeNull();
+    await act(async () => vi.advanceTimersByTimeAsync(5_100));
+    expect(screen.getByText(/this game isn't ready for editing yet/u)).toBeVisible();
+    expect(screen.queryByText(started.reply!)).toBeNull();
+    expect(reads).toBe(2);
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
 });
 
 it('stops the started work through the job stop path when the agent took the message as "stop"', async () => {
@@ -365,19 +400,19 @@ it('keeps a stored turn visible when its retry is refused after the server saved
   expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
 });
 
-it.each([true, false])('shows the correct status of a stored unanswered turn (answering: %s)', async (answering) => {
+it('shows Thinking for a stored unanswered turn, then Retry if the server stops answering', async () => {
   const stored = { ...answer, reply: null, repliedAt: null };
+  let answering = true;
   api.mockReset().mockImplementation(async (path) => ({
     messages: path.endsWith('after=0') ? [stored] : [],
     nextAfter: 1,
     answering: answering ? [stored.id] : [],
   }));
   render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Forest" />);
-  if (answering) {
-    expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
-  } else {
-    expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
-    expect(screen.queryByRole('status', { name: 'Thinking…' })).toBeNull();
-  }
+  expect(await screen.findByRole('status', { name: 'Thinking…' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
+  answering = false;
+  fireEvent(window, new Event('online'));
+  expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+  expect(screen.queryByRole('status', { name: 'Thinking…' })).toBeNull();
 });

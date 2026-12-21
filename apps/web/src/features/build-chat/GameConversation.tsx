@@ -159,19 +159,19 @@ export function GameConversation({
           const job = turn.jobId ? work.get(turn.jobId) : null;
           const result = resultLine(job, title);
           // An admitted request may still fail its start checks. Wait for dispatch before promising work.
-          const starting = turn.jobId && (job === undefined || job?.state === 'queued' || job?.state === 'admitted');
+          const starting = turn.jobId && (!job || job.state === 'queued' || job.state === 'admitted');
           const unsettled = awaitingWork(turn);
-          const refusal = turn.admissionError ?? (unsettled && !turn.starting ? 'start_failed' : null);
-          const showReply = turn.reply && !refusal && !unsettled && !starting && !preflightFailureLine(job);
+          const retryStart = unsettled && !turn.starting;
+          const showReply = turn.reply && !turn.admissionError && !unsettled && !starting && !preflightFailureLine(job);
           return (
             <Fragment key={turn.requestId}>
               <GlassChatMessage tone="self" className="build-chat-row text creator">
                 {turn.message.trim() && <p>{turn.message}</p>}
                 {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
               </GlassChatMessage>
-              {turn.delivery === 'failed' && (
+              {(turn.delivery === 'failed' || retryStart) && (
                 <GlassChatMessage tone="agent" role="alert">
-                  No reply yet.{' '}
+                  {retryStart ? "I couldn't confirm that change started." : 'No reply yet.'}{' '}
                   <GlassButton size="sm" onClick={() => void send(turn.message, turn.requestId).catch(() => {})}>
                     Retry message
                   </GlassButton>
@@ -182,9 +182,9 @@ export function GameConversation({
                   <p>{turn.reply}</p>
                 </GlassChatMessage>
               )}
-              {refusal && (
+              {turn.admissionError && (
                 <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
-                  <p>{refusalLine(refusal)}</p>
+                  <p>{refusalLine(turn.admissionError)}</p>
                 </GlassChatMessage>
               )}
               {result && (

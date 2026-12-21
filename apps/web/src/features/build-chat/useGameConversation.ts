@@ -245,6 +245,11 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
       throw error;
     } finally {
       pending.delete(requestId);
+      store.setState(({ turns }) => ({
+        turns: turns.map((turn) =>
+          turn.requestId === requestId && turn.starting ? withDelivery(turn, pending) : turn,
+        ),
+      }));
       void reload();
     }
   }
@@ -256,7 +261,7 @@ function gameThread({ gameId, branchId, viewerId }: ThreadScope) {
     const existing = pending.get(requestId);
     if ((current && current.message !== message) || (existing && existing.message !== message))
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
-    if (current?.reply) return Promise.resolve();
+    if (current?.reply && !awaitingWork(current)) return Promise.resolve();
     if (existing) return existing.promise;
     const promise = deliver(message, requestId, current?.attachments ?? attachments, !current);
     pending.set(requestId, { message, promise });
