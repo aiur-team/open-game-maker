@@ -15,7 +15,7 @@ import {
   unsupportedFonts,
   unsupportedGoogleFonts,
 } from './parity-design.js';
-import { appMocks, openTicketChat } from './parity-app-fixtures.js';
+import { appMocks, arriveAt, fixtureHead, mockJson } from './parity-app-fixtures.js';
 import type { Rect } from './score.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -74,7 +74,7 @@ export function trackAppRequests(page: Page, errors: Set<string>): () => void {
   };
 }
 
-/** Serve the actual built app and only its registered SPA route, plus the local parity fonts. */
+/** Serve the actual built app and only its registered SPA route, plus the local parity fonts and fixture images. */
 export async function serveApp(
   root: string,
   dist: string,
@@ -86,7 +86,7 @@ export async function serveApp(
     try {
       const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
       let file: string;
-      if (pathname.startsWith('/apps/web/design-parity/fonts/')) file = designFile(root, pathname);
+      if (/^\/apps\/web\/design-parity\/(fonts|new-game-logo)\//.test(pathname)) file = designFile(root, pathname);
       else {
         const requested = pathname === routePath || pathname === '/' ? '/index.html' : pathname;
         file = realpathSync(join(base, requested));
@@ -164,7 +164,7 @@ export async function captureApp(
         } else if (Object.hasOwn(mocks, target.pathname) && route.request().method() === 'GET') {
           await route.fulfill({ status: 200, json: mocks[target.pathname] });
         } else if (Object.hasOwn(mocks, `POST ${target.pathname}`) && route.request().method() === 'POST') {
-          await route.fulfill({ status: 200, json: mocks[`POST ${target.pathname}`] });
+          await route.fulfill({ status: 200, json: mockJson(mocks[`POST ${target.pathname}`], route.request()) });
         } else {
           errors.add(`unmocked app request: ${target.pathname}`);
           await route.fulfill({ status: 404, json: { error: 'unmocked' } });
@@ -208,12 +208,10 @@ export async function captureApp(
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       if (!response?.ok()) throw new Error(`app navigation failed (${response?.status() ?? 'no response'})`);
-      await page
-        .locator(fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]')
-        .waitFor({ state: 'visible', timeout: 30_000 });
+      await page.locator(fixtureHead(fixture)).waitFor({ state: 'visible', timeout: 30_000 });
       if (new URL(page.url()).pathname !== new URL(url).pathname)
         throw new Error('app navigated away from the requested route');
-      if (fixture === 'ticket-chat') await openTicketChat(page);
+      await arriveAt(fixture, page);
       for (const name of fixture === 'new-game' ? ['Adventure', 'RPG'] : []) {
         const button = page.getByRole('button', { name, exact: true });
         await button.waitFor({ state: 'visible', timeout: 10_000 });

@@ -1,3 +1,5 @@
+import { LOGO_FIXTURES } from './parity-app-logo.js';
+
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
 
@@ -32,6 +34,11 @@ const BASE_MOCKS: Record<string, unknown> = {
 
 export function appMocks(fixture: string): Record<string, unknown> {
   if (fixture === 'new-game') return BASE_MOCKS;
+  const logo = Object.hasOwn(LOGO_FIXTURES, fixture) ? LOGO_FIXTURES[fixture]! : undefined;
+  if (logo) {
+    const posts = Object.entries(logo.post).map(([path, mock]) => [`POST ${path}`, mock]);
+    return { ...BASE_MOCKS, ...logo.get, ...Object.fromEntries(posts) };
+  }
   if (fixture === 'ticket-chat') return { ...BASE_MOCKS, ...TICKET_CHAT_MOCKS };
   throw new Error(`unknown app capture fixture: ${fixture}`);
 }
@@ -117,4 +124,21 @@ export async function openTicketChat(page: Page): Promise<void> {
   await row.locator('..').getByRole('button', { name: 'Details', exact: true }).click(timeout);
   await page.getByRole('dialog', { name: 'Forest road' }).getByRole('button', { name: 'Conversation' }).click(timeout);
   await page.getByText(messages[2]!.text).waitFor(timeout);
+}
+
+/** A POST mock may answer from the request's JSON body. */
+export function mockJson(mock: unknown, request: { postDataJSON(): unknown }): unknown {
+  return typeof mock === 'function' ? (mock as (body: unknown) => unknown)(request.postDataJSON()) : mock;
+}
+
+/** The element that shows the fixture's route has rendered. */
+export function fixtureHead(fixture: string): string {
+  if (Object.hasOwn(LOGO_FIXTURES, fixture)) return LOGO_FIXTURES[fixture]!.head;
+  return fixture === 'new-game' ? '.new-game-head' : 'button[aria-label="Menu"]';
+}
+
+/** The steps from the loaded route to the board's state. */
+export async function arriveAt(fixture: string, page: Page): Promise<void> {
+  if (fixture === 'ticket-chat') await openTicketChat(page);
+  if (Object.hasOwn(LOGO_FIXTURES, fixture)) await LOGO_FIXTURES[fixture]!.arrive(page);
 }

@@ -16,12 +16,15 @@ const HELP = 'gm help qa chat-e2e';
 
 function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget {
   const [surface] = args;
-  if (args.length !== 1 || (surface !== 'editor' && surface !== 'executor' && surface !== 'ticket'))
-    throw new UsageError('choose one surface: editor, executor or ticket', HELP);
+  if (
+    args.length !== 1 ||
+    (surface !== 'editor' && surface !== 'game' && surface !== 'executor' && surface !== 'ticket')
+  )
+    throw new UsageError('choose one surface: editor, game, executor or ticket', HELP);
   if (surface === 'executor') return { surface };
   const gameId = flags.game;
   if (typeof gameId !== 'string' || !gameId.trim()) throw new UsageError('--game is required', HELP);
-  if (surface === 'editor') return { surface, gameId };
+  if (surface === 'editor' || surface === 'game') return { surface, gameId };
   const ticket = flags.ticket;
   if (typeof ticket !== 'string' || !/^[1-9]\d*$/u.test(ticket))
     throw new UsageError('--ticket must be an existing positive issue number', HELP);
@@ -31,11 +34,11 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatTarget 
 export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work on an isolated QA instance',
-  usage: 'editor|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--out <dir>]',
+  usage: 'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number>] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
     sha: { type: 'string', help: 'the 40-character SHA served by the preview' },
-    game: { type: 'string', help: 'editable QA game ID for editor or ticket chat' },
+    game: { type: 'string', help: 'editable QA game ID (with a published build for game chat)' },
     ticket: { type: 'string', help: 'existing worker-backed QA issue number for ticket chat' },
     out: { type: 'string', help: 'private evidence directory (default: assets-local/review/app/chat-e2e/<sha>/<run>)' },
   },

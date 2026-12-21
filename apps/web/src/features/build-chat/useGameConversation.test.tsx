@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { buildChatJob } from './test-fixtures';
 import { useGameConversation, type GameConversationTurn } from './useGameConversation';
 
 const scope = { gameId: 'game', branchId: 'main', viewerId: 'creator' };
@@ -39,7 +40,121 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+function mockPreviewUrls() {
+  const revoke = vi.fn();
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = () => 'blob:local-preview';
+      static revokeObjectURL = revoke;
+    },
+  );
+  return revoke;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it.each(['reply', 'failure'] as const)('restores an in-flight turn on reload and polls for its %s', async (outcome) => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const pending = turn({ reply: null, repliedAt: null });
+  const answered = turn();
+  const finished = outcome === 'reply';
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response({ messages: [pending], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(response({ messages: [], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(
+      response({ messages: finished ? [answered] : [], nextAfter: finished ? 43 : 42, answering: [] }),
+    )
+    .mockImplementation(async () => response({ messages: [], nextAfter: finished ? 43 : 42, answering: [] }));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await act(async () => {});
+  expect(result.current.turns).toEqual([{ ...pending, delivery: 'sending' }]);
+
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current.turns).toEqual([finished ? answered : { ...pending, delivery: 'failed' }]);
+  const reads = fetchChat.mock.calls.length;
+  expect(String(fetchChat.mock.calls[2]?.[0])).toMatch(/after=42$/u);
+  expect(fetchChat.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
+
+  // Once the reply arrives or fails, leave the idle conversation on the ordinary history cadence.
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(fetchChat).toHaveBeenCalledTimes(reads);
+});
+
+it('polls a saved proposal only while the server is starting its work', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const pending = turn({ proposal: { kind: 'feature', complexity: 2, plan: buildChatJob().plan } });
+  const fetchChat = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response({ messages: [pending], nextAfter: 42, answering: [pending.id] }))
+    .mockResolvedValueOnce(response({ messages: [], nextAfter: 42, answering: [pending.id] }))
+    .mockImplementation(async () => response({ messages: [], nextAfter: 42, answering: [] }));
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await act(async () => {});
+  expect(result.current.turns).toEqual([{ ...pending, starting: true }]);
+
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(result.current.turns).toEqual([pending]);
+  expect(fetchChat).toHaveBeenCalledTimes(3);
+  await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  expect(fetchChat).toHaveBeenCalledTimes(3);
+});
+
+it('retries an unconfirmed image-backed proposal with its stored request and attachment IDs', async () => {
+  const image = { id: 'image-1', kind: 'image', mime: 'image/webp', name: 'shot.png', bytes: 3 } as const;
+  const proposed = turn({
+    proposal: { kind: 'feature', complexity: 2, plan: buildChatJob().plan },
+    attachments: [{ ...image, url: 'blob:stored-preview' }],
+  });
+  const admitted = { ...proposed, ticket: { state: 'working', number: 12, url: null } };
+  const start = deferred<Response>();
+  const revoke = mockPreviewUrls();
+  let uploads = 0;
+  const posts: unknown[] = [];
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/uploads?')) {
+      uploads += 1;
+      return response(image);
+    }
+    if (init?.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)));
+      return posts.length === 1 ? response(proposed) : start.promise;
+    }
+    return history([]);
+  });
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+
+  await act(() => result.current.sendDraft('hi', 'message-1', [new File(['png'], image.name, { type: 'image/png' })]));
+  expect(result.current.turns).toEqual([proposed]);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:local-preview');
+
+  let retry!: Promise<void>;
+  act(() => {
+    retry = result.current.send(proposed.message, proposed.requestId);
+  });
+  expect(result.current.turns).toEqual([{ ...proposed, starting: true }]);
+  await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts).toEqual([
+    { requestId: 'message-1', message: 'hi', attachments: [image.id] },
+    { requestId: 'message-1', message: 'hi', attachments: [image.id] },
+  ]);
+  expect(uploads).toBe(1);
+
+  await act(async () => {
+    start.resolve(response(admitted));
+    await retry;
+  });
+  expect(result.current.turns).toEqual([admitted]);
+});
 
 it('echoes a message immediately and retries the original bytes and request id through conversation alone', async () => {
   const firstSend = deferred<Response>();
@@ -156,6 +271,131 @@ it('isolates account and branch changes, and clears history when current access 
   expect(result.current.turns).toEqual([]);
   await expect(result.current.send('Keep this draft', 'blocked-id')).rejects.toMatchObject({ status: 403 });
   expect(fetchChat).toHaveBeenCalledTimes(5);
+});
+
+it('releases a pending image preview when the conversation changes scope and finishes with the original upload ID', async () => {
+  const upload = deferred<Response>();
+  const image = { id: 'image-1', kind: 'image', mime: 'image/webp', name: 'shot.png', bytes: 3 } as const;
+  const revoke = mockPreviewUrls();
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/uploads?')) return upload.promise;
+    if (init?.method === 'POST') return response(turn({ attachments: [{ ...image, url: 'blob:stored-preview' }] }));
+    return history([], 0, url.includes('branch=other') ? 'other' : scope.viewerId);
+  });
+  vi.stubGlobal('fetch', fetchChat);
+  const { result, rerender } = renderHook(useGameConversation, { initialProps: scope });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+
+  let sending!: Promise<void>;
+  act(() => {
+    sending = result.current.sendDraft('hi', 'message-1', [new File(['png'], image.name, { type: 'image/png' })]);
+  });
+  expect(result.current.turns[0]?.attachments[0]?.url).toBe('blob:local-preview');
+  rerender({ ...scope, branchId: 'other', viewerId: 'other' });
+  expect(result.current.turns).toEqual([]);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:local-preview');
+
+  await act(async () => {
+    upload.resolve(response(image));
+    await sending;
+  });
+  expect(result.current.turns).toEqual([]);
+  const post = fetchChat.mock.calls.find(
+    ([url, init]) => String(url).includes('/messages?') && init?.method === 'POST',
+  );
+  expect(String(post?.[0])).toMatch(/\?branch=main$/u);
+  expect(new Headers(post?.[1]?.headers).get('x-ogm-expected-user-id')).toBe(scope.viewerId);
+  expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+    requestId: 'message-1',
+    message: 'hi',
+    attachments: [image.id],
+  });
+});
+
+it('returns the draft if its upload outlives access revocation, even if access has since recovered', async () => {
+  const upload = deferred<Response>();
+  const image = { id: 'image-1', kind: 'image', mime: 'image/webp', name: 'shot.png', bytes: 3 } as const;
+  const revoke = mockPreviewUrls();
+  let access = true;
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    if (String(input).includes('/uploads?')) return upload.promise;
+    if (init?.method === 'POST') throw new Error('A removed local draft must not post');
+    return access ? history([]) : Response.json({ error: 'forbidden' }, { status: 403 });
+  });
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+
+  let sending!: Promise<void>;
+  act(() => {
+    sending = result.current.sendDraft('hi', 'message-1', [new File(['png'], image.name, { type: 'image/png' })]);
+  });
+  expect(result.current.turns[0]?.attachments[0]?.url).toBe('blob:local-preview');
+  access = false;
+  await act(result.current.reload);
+  expect(result.current.accessDenied).toBe(true);
+  expect(result.current.turns).toEqual([]);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:local-preview');
+  access = true;
+  await act(result.current.reload);
+  expect(result.current.accessDenied).toBe(false);
+
+  await act(async () => {
+    upload.resolve(response(image));
+    await expect(sending).rejects.toMatchObject({ status: 403 });
+  });
+  expect(result.current.turns).toEqual([]);
+  expect(
+    fetchChat.mock.calls.filter(([url, init]) => String(url).includes('/messages?') && init?.method === 'POST'),
+  ).toEqual([]);
+});
+
+it('retries the stored attachment IDs if a history poll recovers the turn during its re-upload', async () => {
+  const retryUpload = deferred<Response>();
+  const image = { id: 'image-1', kind: 'image', mime: 'image/webp', name: 'shot.png', bytes: 3 } as const;
+  const stored = turn({ reply: null, repliedAt: null, attachments: [{ ...image, url: 'blob:stored-preview' }] });
+  const answered = { ...stored, reply: 'Hello.', repliedAt: '2026-12-16T12:00:01.000Z' };
+  const revoke = mockPreviewUrls();
+  let uploads = 0;
+  let recover = false;
+  const posts: unknown[] = [];
+  const fetchChat = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.includes('/uploads?')) return ++uploads === 1 ? response(image) : retryUpload.promise;
+    if (init?.method === 'POST') {
+      posts.push(JSON.parse(String(init.body)));
+      return posts.length === 1
+        ? Response.json({ error: 'attachment_not_found' }, { status: 422 })
+        : response(answered);
+    }
+    if (recover) return history(url.endsWith('after=0') ? [stored] : [], stored.seq);
+    return history([]);
+  });
+  vi.stubGlobal('fetch', fetchChat);
+  const { result } = renderHook(() => useGameConversation(scope));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  await act(() => result.current.sendDraft('hi', 'message-1', [new File(['png'], image.name, { type: 'image/png' })]));
+  expect(result.current.turns[0]?.delivery).toBe('failed');
+
+  let retry!: Promise<void>;
+  act(() => {
+    retry = result.current.send('hi', 'message-1');
+  });
+  await waitFor(() => expect(uploads).toBe(2));
+  recover = true;
+  await act(result.current.reload);
+  expect(result.current.turns[0]?.attachments).toEqual(stored.attachments);
+  expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:local-preview');
+  await act(async () => {
+    retryUpload.resolve(response({ ...image, id: 'image-2' }));
+    await retry;
+  });
+  expect(posts).toEqual([
+    { requestId: 'message-1', message: 'hi', attachments: [image.id] },
+    { requestId: 'message-1', message: 'hi', attachments: [image.id] },
+  ]);
+  expect(result.current.turns).toEqual([answered]);
 });
 
 it('asks the job stop path once for a "stop" message, and again only after a failure other than finished', async () => {

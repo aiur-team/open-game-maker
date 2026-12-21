@@ -1,0 +1,24 @@
+# Build context for services/*/Dockerfile (repo root). Keep it to what pnpm and tsc need.
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+.git
+assets-local
+docs
+prototypes
+evals
+**/.env
+*.local
+**/*.local
+**/.netlify
+**/.venv
+**/coverage
+**/test-results
+**/playwright-report
+**/.turbo
+.claude
+.aiur
+**/.env.*
+!.env.example
+# pnpm deploy honours .gitignore, which lists dist/; dropping them keeps built output in the deployed package.
+**/.gitignore

@@ -1,100 +1,162 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { QaDecisionInventoryPendingError } from '../src/qa-new-game-decisions.js';
+import type { QaGameReport } from '../src/qa-new-game-api.js';
 import { QA_TURNS } from '../src/qa-new-game-steps.js';
 import { verifyNewGame } from '../src/qa-new-game-verify.js';
 
 afterEach(() => vi.useRealTimers());
 
-describe('New Game verification', () => {
-  it('records the game’s Activity and first editor frame before verifying its private context and decisions', async () => {
-    const still = vi.fn<(name: string) => Promise<void>>().mockResolvedValue(undefined);
-    const status = { waitFor: vi.fn(), scrollIntoViewIfNeeded: vi.fn(), innerText: vi.fn(async () => 'Building') };
-    const job = { locator: vi.fn(() => status) };
-    const group = { locator: vi.fn(() => ({ filter: vi.fn(() => job) })) };
-    const dialog = {
-      getByRole: vi.fn((role: string, options: { name: string }) => {
-        if (role === 'group') return group;
-        return { click: vi.fn(), name: options.name };
-      }),
-    };
-    const edit = { click: vi.fn(async () => expect(still).toHaveBeenLastCalledWith('progress')) };
-    const heading = { waitFor: vi.fn(), getAttribute: vi.fn(async () => 'QA adventure') };
-    const cell = { waitFor: vi.fn(), getByRole: vi.fn((role: string) => (role === 'heading' ? heading : edit)) };
-    const canvas = { waitFor: vi.fn() };
-    const loading = { waitFor: vi.fn() };
-    const stage = {
-      frameLocator: vi.fn(() => ({ locator: vi.fn(() => ({ first: vi.fn(() => canvas) })) })),
-      locator: vi.fn(() => loading),
-    };
-    const screenError = { isVisible: vi.fn(async () => false) };
-    const page = {
-      locator: vi.fn((selector: string) => {
-        if (selector === '[data-edit-frame]') return stage;
-        return selector.startsWith('.screen-error') ? screenError : cell;
-      }),
-      getByRole: vi.fn((role: string) => (role === 'dialog' ? dialog : { click: vi.fn() })),
-      getByText: vi.fn(),
-      waitForURL: vi.fn(),
-    } as never;
-    const inventory = vi.fn(async () => undefined);
-    const api = {
-      report: vi.fn(async () => ({
-        game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: null, repository: 'example/games', test: true },
-        daemon: null,
-        tickets: [],
-        sessions: [],
-        jobs: [{ id: 'j_123', kind: 'new_game', state: 'filed', releasedAt: null, repo: 'example/games', issue: 7 }],
-      })),
-      context: vi.fn(async () => ({
-        request: 'j_123',
-        game: { id: 'g_123' },
-        parent: { repo: 'example/games', number: 7 },
-        messages: QA_TURNS.map((text) => ({ actor: 'creator', text })),
-      })),
-    };
-    const parents = vi.fn(async () => [
+const repo = 'example/games';
+const sig = 'a'.repeat(64);
+function fixture() {
+  const report: QaGameReport = {
+    game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: null, repository: repo, test: true },
+    daemon: null,
+    sessions: [],
+    tickets: [
+      { jobId: 'j_child', key: 'build', repo, issue: 8, filedAt: '2026-12-21T00:00:00Z', sig, todoAt: null },
+      { jobId: 'j_123', key: 'new-game-plan', repo, issue: 9, sig },
+    ],
+    jobs: [
+      { id: 'j_123', kind: 'new_game', state: 'done', releasedAt: null, repo, issue: 9, idempotencyKey: null },
       {
-        number: 7,
-        repo: 'example/games',
-        title: 'QA',
-        labels: ['request:new-game'],
-        body: '## Creation choices\nBrief: QA game\n- Game: g_123\n- Private context reference: j_123',
+        id: 'j_child',
+        kind: 'feature',
+        state: 'queued',
+        releasedAt: null,
+        repo,
+        issue: 8,
+        idempotencyKey: 'planner:j_123:starter',
+        aiurRunId: null,
+        plannerRole: 'role:gameplay',
+        complexity: 2,
       },
-    ]);
-    const verify = (finishedAt = Date.now()) =>
-      verifyNewGame(page, 'g_123', 'j_123', 'Example/Games', api, parents, inventory, finishedAt, still);
-    await expect(verify()).resolves.toBeUndefined();
-    expect(dialog.getByRole).toHaveBeenCalledWith('group', { name: 'QA adventure builds', exact: true });
-    expect(group.locator).toHaveBeenCalledWith('.studio-menu-job[data-status]');
-    expect(status.waitFor).toHaveBeenCalledWith({ state: 'visible', timeout: 60_000 });
-    expect(status.scrollIntoViewIfNeeded).toHaveBeenCalledWith({ timeout: 60_000 });
-    expect(canvas.waitFor).toHaveBeenCalledWith({ state: 'visible', timeout: 60_000 });
-    expect(loading.waitFor).toHaveBeenCalledWith({ state: 'hidden', timeout: 60_000 });
-    expect(still.mock.calls).toEqual([['progress'], ['editor']]);
-    expect(inventory).toHaveBeenCalledWith('Example/Games', 'qa');
-    loading.waitFor.mockRejectedValueOnce(new Error('editor never showed its first frame'));
-    await expect(verify()).rejects.toThrow('editor never showed its first frame');
-    parents.mockResolvedValueOnce([{ ...(await parents())[0]!, body: QA_TURNS[0] }]);
-    await expect(verify()).rejects.toThrow();
+    ],
+  };
+  const labels = [
+    'agent:parked',
+    'game:qa',
+    'ogm:planner-child',
+    'priority:1',
+    'slot:creator',
+    'phase:mock',
+    'model:low',
+    'complexity:2',
+    'feature:gm-j_child',
+    'role:gameplay',
+  ];
+  const issue = {
+    number: 8,
+    state: 'open',
+    labels: labels.map((name) => ({ name })),
+    body: `Refs #7\n<!-- gm-job:j_child gm-ticket:build gm-sig:${sig} -->`,
+  };
+  const events: unknown[] = [{ event: 'labeled', label: { name: 'agent:parked' } }];
+  const planner = {
+    number: 9,
+    state: 'closed',
+    state_reason: 'completed',
+    body: `<!-- gm-job:j_123 gm-ticket:new-game-plan gm-sig:${sig} -->`,
+  };
+  const request = vi.fn(async (_method: string, path: string) => {
+    if (path.endsWith('/events?per_page=100')) return events;
+    if (path.endsWith('/issues/9')) return planner;
+    return [issue];
+  });
+  const api = {
+    report: vi.fn(async () => report),
+    context: vi.fn(async () => ({
+      request: 'j_123',
+      game: { id: 'g_123' },
+      parent: { repo, number: 7 },
+      messages: QA_TURNS.map((text) => ({ actor: 'creator', text })),
+    })),
+  };
+  const parent = {
+    number: 7,
+    repo,
+    title: 'QA',
+    labels: ['request:new-game'],
+    body: '## Creation choices\nBrief: QA game\n- Game: g_123\n- Private context reference: j_123\n## Build Order\n- #8',
+  };
+  const parents = vi.fn(async () => [parent]);
+  const still = vi.fn(async () => undefined);
+  const page = { locator: vi.fn(() => ({ getByRole: vi.fn(() => ({ waitFor: vi.fn() })) })) } as never;
+  return {
+    report,
+    planner,
+    issue,
+    labels,
+    events,
+    request,
+    parents,
+    parent,
+    still,
+    verify: (finishedAt = Date.now()) =>
+      verifyNewGame(page, 'g_123', 'j_123', repo, api, parents, request, finishedAt, still),
+  };
+}
 
+describe('New Game verification', () => {
+  it('stops at the filed parked plan and records the verified child receipt', async () => {
+    const f = fixture();
+    const result = await f.verify();
+    expect(result).toMatchObject({
+      parentIssue: 7,
+      plannerIssue: 9,
+      dispatchHistoryClear: true,
+      tickets: [{ issue: 8, labels: f.labels, todoAt: null }],
+    });
+    expect(f.still).toHaveBeenCalledExactlyOnceWith('parked-plan-library');
+    expect(f.request).toHaveBeenCalledWith('GET', `/repos/${repo}/issues/8/events?per_page=100`);
+  });
+
+  it('rejects a missing parked label, dispatch checkpoint, or historical dispatch even after re-parking', async () => {
+    const f = fixture();
+    f.issue.labels = f.issue.labels.filter(({ name }) => name !== 'agent:parked');
+    await expect(f.verify()).rejects.toThrow('correctly labelled');
+    f.issue.labels.push({ name: 'agent:parked' });
+    f.issue.labels = f.issue.labels.map((label) => (label.name === 'role:gameplay' ? { name: 'role:ui' } : label));
+    await expect(f.verify()).rejects.toThrow('correctly labelled');
+    f.issue.labels = f.issue.labels.map((label) => (label.name === 'role:ui' ? { name: 'role:gameplay' } : label));
+    f.report.tickets[0]!.todoAt = '2026-12-21T00:00:01Z';
+    await expect(f.verify()).rejects.toThrow('dispatch checkpoint');
+    f.report.tickets[0]!.todoAt = null;
+    f.events.push({ event: 'labeled', label: { name: 'agent:in-progress' } });
+    await expect(f.verify()).rejects.toThrow('previously received a dispatch label');
+  });
+
+  it('waits for filing and rejects an unfiled plan at the deadline', async () => {
     vi.useFakeTimers();
-    inventory.mockClear();
-    inventory.mockRejectedValueOnce(new QaDecisionInventoryPendingError('creator choices pending'));
-    const ready = expect(verify()).resolves.toBeUndefined();
-    await vi.advanceTimersByTimeAsync(30_000);
-    await ready;
-    expect(inventory).toHaveBeenCalledTimes(2);
-
-    inventory.mockClear();
-    inventory.mockRejectedValueOnce(new QaDecisionInventoryPendingError('creator choices pending'));
-    const late = expect(verify(Date.now() - 599_000)).rejects.toThrow('creator choices pending');
+    const f = fixture();
+    f.report.jobs[0]!.state = 'filed';
+    f.report.tickets[0]!.filedAt = null;
+    const result = expect(f.verify(Date.now() - 599_000)).rejects.toThrow('not filed as parked');
     await vi.advanceTimersByTimeAsync(1_000);
-    await late;
-    expect(inventory).toHaveBeenCalledOnce();
+    await result;
+    expect(f.still).not.toHaveBeenCalled();
+  });
 
-    inventory.mockClear();
-    inventory.mockRejectedValueOnce(new Error('GitHub request returned 403'));
-    await expect(verify()).rejects.toThrow('GitHub request returned 403');
-    expect(inventory).toHaveBeenCalledOnce();
+  it('does not pass an incomplete planning worker or mismatched completed Build Order', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    f.report.jobs[0]!.state = 'filed';
+    const pending = expect(f.verify(Date.now() - 599_000)).rejects.toThrow('not filed as parked');
+    await vi.advanceTimersByTimeAsync(1_000);
+    await pending;
+    f.report.jobs[0]!.state = 'done';
+    f.parent.body += '\n- #9';
+    await expect(f.verify()).rejects.toThrow('Build Order does not match');
+  });
+
+  it('rejects a planner whose issue was not closed as completed', async () => {
+    const f = fixture();
+    f.planner.state_reason = 'not_planned';
+    await expect(f.verify()).rejects.toThrow('not closed as completed');
+  });
+
+  it('fails if the new game parent exposes raw chat', async () => {
+    const f = fixture();
+    f.parent.body += `\n${QA_TURNS[0]}`;
+    await expect(f.verify()).rejects.toThrow('raw chat');
   });
 });

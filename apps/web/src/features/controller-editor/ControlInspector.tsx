@@ -1,8 +1,8 @@
 import { touchIconSchema, type GameManifest, type TouchIcon } from '@ogm/contracts/browser';
-import { actionLabel } from '@ogm/contracts/touch-icons';
+import { actionLabel, TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 import { useId } from 'react';
 
-import { GlassRow, GlassSegmented, GlassSelect, GlassSlider } from '../../components/glass';
+import { GlassOrb, GlassRow, GlassSegmented, GlassSelect, GlassSlider } from '../../components/glass';
 import { isFloating, remap, setControls, setFloating, setIcon, setTap, type ControlEntry } from './edits';
 import type { ControlId } from './layout';
 import type { ControlSet } from './presets';
@@ -36,25 +36,49 @@ function SelectRow({
   );
 }
 
-/** Settings of the selected control: what it does, its icon, its size, and whether it floats to the thumb. */
+/** The host's own button icons to pick from; icons drawn the same appear once, unless one is the current pick. */
+function IconPicker({ value, onChange }: { value: TouchIcon; onChange(icon: TouchIcon): void }) {
+  const seen = new Set<string>();
+  const icons = touchIconSchema.options.filter((icon) => {
+    const fresh = !seen.has(TOUCH_ICON_SVG[icon]);
+    seen.add(TOUCH_ICON_SVG[icon]);
+    return fresh || icon === value;
+  });
+  return (
+    <GlassRow className="ogm-controller-row ogm-controller-icon-row">
+      <span>Icon</span>
+      <div className="ogm-controller-icons" role="group" aria-label="Icon">
+        {icons.map((icon) => (
+          <GlassOrb
+            key={icon}
+            size="sm"
+            aria-label={actionLabel(icon)}
+            pressed={icon === value}
+            onClick={() => onChange(icon)}
+          >
+            <span className="ogm-controller-icon" dangerouslySetInnerHTML={{ __html: TOUCH_ICON_SVG[icon] }} />
+          </GlassOrb>
+        ))}
+      </div>
+    </GlassRow>
+  );
+}
+
+/** Settings of the selected control: what it does, its icon, its size, and whether a stick floats to the thumb. */
 export function ControlInspector({
   inputs,
   set,
   entry,
   size,
-  buttonsFloat,
   onSet,
   onSize,
-  onButtonsFloat,
 }: {
   inputs: GameManifest['inputs'];
   set: ControlSet;
   entry: ControlEntry;
   size: number;
-  buttonsFloat: boolean;
   onSet(set: ControlSet, select?: ControlId): void;
   onSize(size: number): void;
-  onButtonsFloat(floating: boolean): void;
 }) {
   const sizeId = useId();
   const words = (action: string) => [action, actionLabel(action)] as const;
@@ -62,7 +86,6 @@ export function ControlInspector({
   const button = set.buttons.find((item) => item.action === entry.action);
   const taken = new Set(setControls(set).flatMap((item) => (item.id === entry.id ? [] : [item.action])));
   const free = actionsOf(inputs, kind).filter((action) => !taken.has(action));
-  const floating = entry.kind === 'button' ? buttonsFloat : isFloating(set, entry.kind);
   return (
     <div className="ogm-controller-rows">
       <SelectRow
@@ -71,14 +94,7 @@ export function ControlInspector({
         options={free.map(words)}
         onChange={(action) => onSet(remap(set, entry, action), `${kind}:${action}`)}
       />
-      {button && (
-        <SelectRow
-          label="Icon"
-          value={button.icon}
-          options={touchIconSchema.options.map((icon) => [icon, actionLabel(icon)] as const)}
-          onChange={(icon) => onSet(setIcon(set, button.action, icon as TouchIcon))}
-        />
-      )}
+      {button && <IconPicker value={button.icon} onChange={(icon) => onSet(setIcon(set, button.action, icon))} />}
       {entry.kind === 'aim' && (
         <SelectRow
           label="Tap"
@@ -99,22 +115,18 @@ export function ControlInspector({
           onChange={(event) => onSize(Number(event.target.value))}
         />
       </GlassRow>
-      {entry.kind !== 'dpad' && (
+      {(entry.kind === 'stick' || entry.kind === 'aim') && (
         <GlassRow className="ogm-controller-row">
           <span>Place</span>
           <GlassSegmented
             label="Place"
             block
-            value={floating ? 'float' : 'static'}
+            value={isFloating(set, entry.kind) ? 'float' : 'static'}
             options={[
               { value: 'float', label: 'Float' },
               { value: 'static', label: 'Static' },
             ]}
-            onValueChange={(value) =>
-              entry.kind === 'button'
-                ? onButtonsFloat(value === 'float')
-                : onSet(setFloating(set, entry.kind, value === 'float'))
-            }
+            onValueChange={(value) => onSet(setFloating(set, entry.kind, value === 'float'))}
           />
         </GlassRow>
       )}

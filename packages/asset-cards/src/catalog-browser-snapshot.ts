@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
+import { browserPackAliases, catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
 import { catalogBrowserAggregate, type BrowserAggregateState } from './catalog-browser-aggregate.js';
 import { generatedSets } from './catalog-state.js';
 import {
@@ -22,10 +22,10 @@ type SavedBrowser = Omit<BrowserAggregateState, 'categories'> & { categories: Sa
 type SavedPath = { stats: CatalogBrowseStats; browser: SavedBrowser };
 export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<string, SavedPath> };
 
-/** Saved summaries cover the root, each top-level group and each group's children (`visual/lowpoly`). */
-export const BROWSER_PATH_DEPTH = '2';
+/** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
+export const BROWSER_PATH_DEPTH = '3';
 
-/** Older snapshots stay readable, but the host index check rebuilds them so second-level pages stop scanning. */
+/** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
 export function currentBrowserPaths(meta: Record<string, string | undefined>): boolean {
   return Boolean(meta.browserPaths) && meta.browserPathDepth === BROWSER_PATH_DEPTH;
 }
@@ -74,11 +74,21 @@ export function buildBrowserPaths(
     if (branch === 'tools' && path[1]) path[1] = { ...path[1], label: packTitles.get(asset.pack.id) ?? asset.pack.id };
     const prefixes = [[], ...(branch && accumulators.all.has(branch) ? [[branch]] : [])];
     if (prefixes.length > 1 && path[1]) prefixes.push([branch!, path[1].id]);
+    if (path.length > 3) prefixes.push(path.slice(0, 3).map(({ id }) => id));
+    const aliases = browserPackAliases(asset, path);
     for (const scope of asset.rights.uses.includes('in-game') ? scopes : (['all'] as const)) {
       for (const prefix of prefixes) {
         const { stats, browser } = accumulator(scope, prefix);
         stats.add(asset);
         browser.add(asset, 1, undefined, path);
+      }
+      for (const alias of aliases) {
+        const { stats, browser } = accumulator(
+          scope,
+          alias.slice(0, 3).map(({ id }) => id),
+        );
+        stats.add(asset);
+        browser.add(asset, 1, undefined, alias);
       }
     }
   }
@@ -125,7 +135,13 @@ export function browserPathsMeta(db: DatabaseSync, assets: readonly CatalogAsset
 /** Only queries whose filters are represented by the saved summary may skip the row scan. */
 function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQuery): SavedPath | undefined {
   const { browse, use, kinds, ...filters } = query;
-  if (!paths || !browse || browse.mode === 'results' || browse.path.length > Number(BROWSER_PATH_DEPTH) || browse.view)
+  if (
+    !paths ||
+    !browse ||
+    (browse.mode !== 'categories' && browse.mode !== 'facets') ||
+    browse.path.length > Number(BROWSER_PATH_DEPTH) ||
+    browse.view
+  )
     return;
   if (use !== undefined && use !== 'in-game') return;
   if (Object.values(filters).some((value) => value !== undefined)) return;
@@ -160,7 +176,8 @@ export function savedBrowserPage(
 function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQuery): string[] | undefined {
   const path = query.browse?.path ?? [];
   if (!paths || path.length < 2) return;
-  const depth = Math.min(path.length - 1, Number(BROWSER_PATH_DEPTH));
+  // Pack narrowing still uses the parent of the opened set/pack, including on legacy snapshots.
+  const depth = Math.min(path.length - 1, 2);
   const parent = path.slice(0, depth).join('/');
   const saved = Object.prototype.hasOwnProperty.call(paths.all, parent) ? paths.all[parent] : undefined;
   if (!saved) return;

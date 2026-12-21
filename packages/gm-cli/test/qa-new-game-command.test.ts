@@ -70,7 +70,9 @@ describe('gm qa new-game-e2e', () => {
       return Response.json(String(url).startsWith(LOOPBACK) ? loopbackAccount : account);
     });
     const gitHub = vi.fn(async () => ({ full_name: 'example/games', private: true, permissions: { push: true } }));
-    const api = { games: vi.fn(async () => ({ games: [], instanceRepo: 'EXAMPLE/GAMES' })) };
+    const api = {
+      games: vi.fn(async () => ({ games: [], instanceRepo: 'EXAMPLE/GAMES', plannerChildrenParked: true })),
+    };
     const check = (sha: string) =>
       verifyNewGameQaTarget(config, { origin: PREVIEW, api: LOOPBACK }, sha, api, gitHub, preview);
 
@@ -82,6 +84,8 @@ describe('gm qa new-game-e2e', () => {
       expect.objectContaining({ headers: { cookie: 'session=value' }, redirect: 'error' }),
     );
     expect(gitHub).toHaveBeenCalledWith('GET', '/repos/example/games');
+    api.games.mockResolvedValueOnce({ games: [], instanceRepo: 'EXAMPLE/GAMES', plannerChildrenParked: false });
+    await expect(check(SHA)).rejects.toThrow('does not yet support parked New Game plans');
     gitHub.mockClear();
     account.user.email = 'someone-else@app.example.test';
     await expect(check(SHA)).rejects.toThrow('preview session is not the fixed QA maker');

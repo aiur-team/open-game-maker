@@ -1,0 +1,14 @@
+# The prod games Worker (#3324) on a makeopen.games subdomain, in front of the private R2 asset bucket (#3378).
+# Code only: the account, route, bucket binding and secret are set by the operator. Nothing here deploys.
+#   wrangler secret put PLAY_TOKEN_SECRET   # the API's OGM_PLAY_TOKEN_SECRET
+name = "ogm-games-cdn"
+main = "dist/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Space-separated app origins that may frame a game (frame-ancestors).
+APP_ORIGINS = "https://makeopen.games"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "REPLACE_WITH_OGM_ASSET_CDN_R2_BUCKET"

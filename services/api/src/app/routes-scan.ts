@@ -3,7 +3,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { Hono } from 'hono';
 
-import { type ApiRole, byteRoutes, bytesNotServedHere, contextRoles, mountsIn, prodAllowsRoute } from './roles.js';
+import {
+  type ApiRole,
+  byteRoutes,
+  bytesNotServedHere,
+  contextRoles,
+  identityFromProd,
+  identityWriteRoutes,
+  mountsIn,
+  prodAllowsRoute,
+} from './roles.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 type RoutesModule = {
@@ -36,6 +45,8 @@ export async function scanRoutes(
   const mountedRoutes = new Map<string, string>();
   // Hono answers with the first matching handler, so these registrations win over any context's route.
   if (opts.role === 'prod') for (const path of byteRoutes) app.all(path, bytesNotServedHere);
+  else if (opts.deps.config.identitySource === 'prod')
+    for (const [method, path] of identityWriteRoutes) app.on(method, path, identityFromProd);
 
   const contexts = readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name !== 'app' && contextName.test(entry.name))

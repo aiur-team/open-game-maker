@@ -1,13 +1,10 @@
 import { chooseGame } from './qa-new-game-wizard.js';
+import { prepareNewGameVoice } from './qa-new-game-voice.js';
+import { talk } from './qa-new-game-talk.js';
+export { QA_TURNS } from './qa-new-game-talk.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
-
-// Distinct, deliberately artificial messages are also canaries for the GitHub privacy check.
-export const QA_TURNS = [
-  'Make a small game about exploring a quiet forest, finding a hidden lantern and helping an owl. Recommend one scope. qa-private-canary-one',
-  'I agree to your recommended scope. Please finish the scope so we can build it. qa-private-canary-two',
-] as const;
 
 export type CreatedGame = { id: string; ok: boolean; status: number };
 
@@ -28,23 +25,12 @@ export async function newGameSteps(
   origin: string,
   still: (name: string) => Promise<void>,
   created: (game: CreatedGame) => void | Promise<void>,
-): Promise<{ gameId: string; requestId: string; finishedAt: number }> {
+): Promise<{ gameId: string; requestId: string; finishedAt: number; turns: readonly string[] }> {
+  await prepareNewGameVoice(page, origin);
   await chooseGame(page, origin, still);
-  const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const composer = page.getByRole('textbox', { name: 'Type or talk', exact: true });
-  const builder = page.locator('.talk-log .ogm-message-agent');
-  const send = async (turn: string) => {
-    await composer.fill(turn, timeout);
-    await button('Send').click(timeout);
-  };
-  await builder.first().waitFor({ timeout: 180_000 });
-  const before = await builder.count();
-  await send(QA_TURNS[0]);
-  await builder.nth(before).waitFor(timeout);
-  await send(QA_TURNS[1]);
-
+  const turns = await talk(page, still);
   // The final assistant reply can consist solely of the agreed scope.
-  const finish = button('Make the plan');
+  const finish = page.getByRole('button', { name: 'Make the plan', exact: true });
   await page.waitForFunction(
     () => {
       const buttons = Array.from(document.querySelectorAll('button'));
@@ -106,7 +92,7 @@ export async function newGameSteps(
     if (typeof job.id !== 'string') throw new Error('Make the plan returned no request ID');
     await page.waitForURL((url) => url.pathname === '/all' && url.searchParams.get('spotlight') === id, timeout);
     await still('library');
-    return { gameId: id, requestId: job.id, finishedAt: job.at };
+    return { gameId: id, requestId: job.id, finishedAt: job.at, turns };
   } finally {
     await page.unroute(pattern, handler);
   }

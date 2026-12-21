@@ -2,6 +2,8 @@ import { basename, resolve } from 'node:path';
 
 import {
   provenanceEntries,
+  promotedEntries,
+  promotedEntryRefusal,
   provenanceSourceIds,
   readProvenanceGrants,
   verifiedProvenanceSources,
@@ -39,19 +41,44 @@ export async function provenanceRefusals(
   lock: AssetsLock,
   destination: { operation: ProvenanceOperation; audience: ProvenanceAudience },
 ): Promise<Refusal[]> {
-  if (provenanceEntries(lock.assets).length === 0) return [];
+  const promoted = await promotedRefusals(assetsRoot, lock);
+  if (provenanceEntries(lock.assets).length === 0) return promoted;
   const game = gameFolderId(folder);
   const [grants, sources] = await Promise.all([
     assetsRoot && game ? readProvenanceGrants(assetsRoot, game).catch(() => undefined) : undefined,
     assetsRoot ? verifiedProvenanceSources(assetsRoot, provenanceSourceIds(lock.assets)) : new Map(),
   ]);
-  return verifyProvenance({ game, entries: lock.assets, sources, grants, ...destination }).map((finding) => ({
-    code: 'rights',
-    rule: 'provenance',
-    id: finding.id,
-    path: finding.path,
-    detail: `${finding.detail}. Try: ${finding.fix}`,
-  }));
+  const findings = verifyProvenance({ game, entries: lock.assets, sources, grants, ...destination });
+  return [
+    ...promoted,
+    ...findings.map((finding) => ({
+      code: 'rights' as const,
+      rule: 'provenance' as const,
+      id: finding.id,
+      path: finding.path,
+      detail: `${finding.detail}. Try: ${finding.fix}`,
+    })),
+  ];
+}
+
+/** Library entries for promoted agent-made cards (#3220) stay usable only while their catalogue record verifies. */
+async function promotedRefusals(assetsRoot: string | null, lock: AssetsLock): Promise<Refusal[]> {
+  const refusals: Refusal[] = [];
+  for (const entry of promotedEntries(lock.assets)) {
+    const detail = assetsRoot
+      ? await promotedEntryRefusal(assetsRoot, entry)
+      : 'the asset library is unavailable, so this promoted card cannot be verified';
+    if (detail) {
+      refusals.push({
+        code: 'rights',
+        rule: 'provenance',
+        id: entry.id,
+        path: entry.path,
+        detail: `${detail}. Try: ask an instance rights reviewer about ${entry.id}, or choose another asset`,
+      });
+    }
+  }
+  return refusals;
 }
 
 /** `gm check assets`; `gm build assets` passes skipFiles so a draft builds while its record awaits a grant. */

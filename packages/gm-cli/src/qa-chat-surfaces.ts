@@ -6,15 +6,31 @@ type Locator = ReturnType<Page['locator']>;
 
 export type ChatTarget =
   | { surface: 'editor'; gameId: string }
+  | { surface: 'game'; gameId: string }
   | { surface: 'executor' }
   | { surface: 'ticket'; gameId: string; ticket: string };
 
 const ACTION_TIMEOUT = 60_000;
 
+/** Real phone input for controls whose animation never reaches Playwright's stable-element state. */
+export async function tapChatButton(page: Page, button: Locator): Promise<void> {
+  const enabled = button.and(page.locator('button:enabled'));
+  await enabled.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT });
+  const box = await enabled.boundingBox({ timeout: ACTION_TIMEOUT });
+  const viewport = page.viewportSize();
+  if (!box || !viewport || box.width <= 0 || box.height <= 0) throw new Error('chat button is not visible');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) throw new Error('chat button is off-screen');
+  await page.touchscreen.tap(x, y);
+}
+
 function chatSurfacePath(target: ChatTarget): string {
   switch (target.surface) {
     case 'editor':
       return `/g/${encodeURIComponent(target.gameId)}?mode=edit`;
+    case 'game':
+      return `/g/${encodeURIComponent(target.gameId)}?mode=play`;
     case 'executor':
       return '/all';
     case 'ticket':
@@ -43,7 +59,15 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       const rail = page
         .getByRole('navigation', { name: 'Editor panels' })
         .getByRole('button', { name: 'Chat', exact: true });
-      if (!(await chat.isVisible())) await bubble.or(rail).first().click(timeout);
+      if (!(await chat.isVisible())) await tapChatButton(page, bubble.or(rail).first());
+      break;
+    }
+    case 'game': {
+      chat = page.locator('#chat-dock-slot .build-chat-chat');
+      if (!(await chat.isVisible())) {
+        await tapChatButton(page, page.getByRole('button', { name: 'Menu', exact: true }));
+        await tapChatButton(page, page.getByRole('button', { name: 'Ask for a change', exact: true }));
+      }
       break;
     }
     case 'executor': {
@@ -63,5 +87,7 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
     .locator('aiur-composer')
     .getByRole('textbox')
     .waitFor({ state: 'visible', ...timeout });
+  if (target.surface === 'game' && new URL(page.url()).searchParams.get('mode') !== 'play')
+    throw new Error('game chat left play mode');
   return chat;
 }

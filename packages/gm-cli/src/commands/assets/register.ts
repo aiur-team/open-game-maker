@@ -5,6 +5,7 @@ import { extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { creditForCard, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { loadIdIndex } from '@ogm/asset-cards/id-lookup';
+import type { AssetProvenanceReceipt } from '@ogm/contracts';
 import type { AssetCredit } from '@ogm/contracts/credits';
 import type { LockEntry } from '@ogm/contracts/assets';
 import { AssetsLockSchema, assetPhaseSchema } from '@ogm/contracts/assets';
@@ -118,7 +119,18 @@ async function sourceProjection(ctx: GmContext, from: string[], gameName: string
 type SourceProjection = Pick<LockEntry, 'license' | 'rights' | 'credit' | 'derived_from' | 'meta' | 'provenance'>;
 
 /** How a receipt registration keeps its file and what it may skip; absent for the legacy `--from` path. */
-export type ReceiptOptions = { file: string; vendored: boolean; license?: string; dryRun: boolean };
+export type ReceiptOptions = {
+  /** A receipt file, or the receipt a producer such as `gm assets variant` built in memory. */
+  file: string | AssetProvenanceReceipt;
+  vendored: boolean;
+  license?: string;
+  dryRun: boolean;
+  /** Refuse instead of registering an unresolved draft, for a producer that verified its inputs first. */
+  resolved?: boolean;
+};
+
+const loadReceipt = (cwd: string, receipt: ReceiptOptions) =>
+  typeof receipt.file === 'string' ? readReceipt(cwd, receipt.file) : Promise.resolve(receipt.file);
 
 /**
  * An identical receipt whose output already moved to the blob store is a no-op, not a missing file. The stored receipt
@@ -130,7 +142,7 @@ async function alreadyRegistered(ctx: GmContext, path: string, receipt: ReceiptO
   const local = relative(resolve(ctx.cwd), resolve(ctx.cwd, path)).replaceAll(sep, '/');
   const entry = lock?.assets.find((candidate) => candidate.path === local);
   if (entry?.provenance === undefined || entry.source !== 'blob') return undefined;
-  const parsed = await readReceipt(ctx.cwd, receipt.file);
+  const parsed = await loadReceipt(ctx.cwd, receipt);
   if (receiptDigest(entry.provenance.receipt) !== receiptDigest(parsed) || entry.sha256 !== parsed.output.sha256) {
     return undefined;
   }
@@ -183,7 +195,7 @@ export async function registerFile(
   if (receipt === undefined) {
     projection = await sourceProjection(ctx, from, gameName);
   } else {
-    const parsed = await readReceipt(ctx.cwd, receipt.file);
+    const parsed = await loadReceipt(ctx.cwd, receipt);
     checkOutput(parsed, file.relative, sha256);
     projection = await projectReceipt(ctx, parsed, {
       game: gameName,
@@ -191,6 +203,12 @@ export async function registerFile(
       lock,
       ...(receipt.license === undefined ? {} : { license: receipt.license }),
     });
+    if (receipt.resolved && projection.provenance?.status === 'unresolved') {
+      throw new UsageError(
+        `provenance is unresolved: ${projection.provenance.gaps?.[0] ?? 'missing evidence'}`,
+        `gm assets why ${id}`,
+      );
+    }
     if (receipt.vendored) checkVendored(projection, bytes.byteLength);
   }
   const previous = lock.assets.find((entry) => entry.id === id);

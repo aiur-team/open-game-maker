@@ -345,6 +345,7 @@ const artwork: Record<string, string> = {
   layers: line('<path d="m32 176 96 56 96-56"/><path d="m32 128 96 56 96-56"/><path d="m32 80 96 56 96-56-96-56Z"/>'),
   arrowLeft: line('<path d="M208 128H48M104 72l-56 56 56 56"/>'),
   arrowRight: line('<path d="M48 128h160M152 72l56 56-56 56"/>'),
+  arrowUp: line('<path d="M128 208V48M72 104l56-56 56 56"/>'),
   build: mock('<path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"/>', 2),
   eye: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/>',

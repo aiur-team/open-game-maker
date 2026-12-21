@@ -311,6 +311,19 @@ const post = (instance: ReturnType<typeof createApp>, path: string, body?: unkno
   });
 
 describe('work runner job controls', () => {
+  it('refuses a chat stop request from a tab whose account changed', async () => {
+    const { deps, runner, job } = setup('running');
+    deps.registry.workRunner = runner;
+    const response = await app(deps).request('/api/v1/jobs/j_1/cancel', {
+      method: 'POST',
+      headers: { ...asUser('u_1'), 'x-ogm-expected-user-id': 'u_other' },
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'account_changed' });
+    expect(runner.cancel).not.toHaveBeenCalled();
+    expect(job().state).toBe('running');
+  });
+
   it('cancels every live ticket through the runner once and releases the reservation', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
     deps.registry.workRunner = runner;
@@ -406,4 +419,26 @@ describe('work runner cancel edge cases', () => {
     expect((await post(app(deps, { cancel }), 'cancel')).status).toBe(200);
     expect(cancel).toHaveBeenCalledWith('142');
   });
+});
+
+it('settles the test-game planner when the plan completes without publishing a build', async () => {
+  const { deps, set, poll, job } = setup('filed', [142, 143]);
+  deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  deps.db
+    .update(schema.jobs)
+    .set({ kind: 'new_game', slot: 'new_game', aiurIssueNumber: 143 })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game' }).where(eq(schema.jobTickets.issueNumber, 142)).run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game-plan' }).where(eq(schema.jobTickets.issueNumber, 143)).run();
+  set(143, { state: 'in_progress' });
+  await poll();
+  expect(job().state).toBe('running');
+  set(143, { state: 'closed', outcome: 'delivered' });
+  await poll();
+  expect(job().state).toBe('done');
+  expect(job().releasedAt).not.toBeNull();
+  expect(
+    deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.issueNumber, 142)).get()?.terminalState,
+  ).toBeNull();
 });
