@@ -311,6 +311,19 @@ const post = (instance: ReturnType<typeof createApp>, path: string, body?: unkno
   });
 
 describe('work runner job controls', () => {
+  it('refuses a chat stop request from a tab whose account changed', async () => {
+    const { deps, runner, job } = setup('running');
+    deps.registry.workRunner = runner;
+    const response = await app(deps).request('/api/v1/jobs/j_1/cancel', {
+      method: 'POST',
+      headers: { ...asUser('u_1'), 'x-ogm-expected-user-id': 'u_other' },
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'account_changed' });
+    expect(runner.cancel).not.toHaveBeenCalled();
+    expect(job().state).toBe('running');
+  });
+
   it('cancels every live ticket through the runner once and releases the reservation', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
     deps.registry.workRunner = runner;
