@@ -44,8 +44,8 @@ it('keeps the other ticket in the review queue after answering a reused decision
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Close conversation' }));
+  // The answered review steps aside by itself (#3892): the other ticket's is up without a tap on Next.
   expect(await screen.findByText('1 left')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(onCurrentChange).toHaveBeenCalledWith(undefined, second, undefined));
 });
 
