@@ -103,9 +103,6 @@ token. There is no NUC fallback on this path, and a build published before this 
 has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
 `<root><sha256>.<ext>`.
 
-The entry tells the app that it arrived, so a slow download of the runtime gets 90 seconds instead of 30 (#3767). A
-build published before that keeps its old entry, and the 30 seconds, until it is published again.
-
 ### Deploy the games Worker
 
 Only with `ops/bin/ogm-games-cdn-deploy`, which comes with #3324. Don't deploy it by hand before that: the Worker still
