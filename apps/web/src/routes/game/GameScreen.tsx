@@ -2113,7 +2113,11 @@ export function GameScreen({
   const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = mode === 'edit' && usesShell;
-  const sceneStrip = mode === 'edit' && !(editorShell && sessionView);
+  const hasBuild = !noBuild || activePreview !== undefined || linkedSnapshot !== undefined;
+  const gameLoads = !designLoadFailed && !linkedDesignUnavailable && hasBuild && frameState.bridgeState !== 'error';
+  /* A game says which editor it has once it runs. Until then neither shows its tools, except over an open scene. */
+  const v1Tools = mode === 'edit' && !editorShell && !!(frameState.manifest || !gameLoads || openScene);
+  const sceneStrip = v1Tools || (editorShell && !sessionView);
   const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
@@ -2179,7 +2183,7 @@ export function GameScreen({
           hideToggle={!editorShell && mapPanel && hasDesign}
         />
       )}
-      {mode === 'edit' && !editorShell && !mapOpen && (
+      {v1Tools && !mapOpen && (
         <Hd2dPanel
           report={frameState.hd2d}
           apply={frameController?.applyHd2d}
@@ -2188,8 +2192,8 @@ export function GameScreen({
         />
       )}
       <div className="game-stage" ref={setStageElement}>
-        {mode === 'edit' && !editorShell && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
-        {mode === 'edit' && !panelEditor && !editorShell && !snapshotsUnavailable && frameController?.seekReplay ? (
+        {v1Tools && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
+        {v1Tools && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
           <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
@@ -2209,11 +2213,9 @@ export function GameScreen({
           </GlassOrb>
         ) : null}
         <div className="game-frame" ref={containerRef} />
-        {mode === 'edit' &&
-          !editorShell &&
-          !mapOpen &&
-          !externalGame &&
-          !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
+        {v1Tools && !mapOpen && !externalGame && !frameState.manifest?.palette?.items.length && (
+          <AssetLibrary gameId={gameId} />
+        )}
         {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && (editorPlaying || arena.active)) ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
@@ -2233,10 +2235,7 @@ export function GameScreen({
             transport={() => ({ rttMs: room.snapshot?.rttMs })}
           />
         ) : null}
-        {!designLoadFailed &&
-        !linkedDesignUnavailable &&
-        (!noBuild || activePreview !== undefined || linkedSnapshot !== undefined) &&
-        frameState.bridgeState !== 'error' ? (
+        {gameLoads ? (
           <LoadingLayer
             key={`${linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId ?? 'pending'}-${frameAttempt}`}
             game={(hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' }}
