@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# The games Worker on Cloudflare (#3324): ships one main SHA that passed staging as the Worker ogm-games-cdn.
+#
+# usage: ogm-games-cdn-deploy <sha> [--dry-run]
+#        ogm-games-cdn-deploy check | rollback | domain <host> | domain off
+#
+#   1. refuse unless <sha> is on origin/main and the preview's MVP check passed for it;
+#   2. upload that commit's services/games-cdn as a new version, with the bucket and the API's token secret. No player
+#      can reach it yet;
+#   3. check that version on its own address, as the API and as a stranger (services/games-cdn/tools/check-worker.mjs):
+#      every live game is there, and none of it opens without a token for it;
+#   4. send every player to it, and check the Worker's domain the same way, if it has one.
+# A red check in step 3 changes nothing for players; in step 4 it goes back to the version before. `rollback` goes back
+# to that version too, and a second `rollback` stays there. A run can be repeated after it stopped anywhere. A new
+# secret or bucket counts as a new version of the same commit. --dry-run needs no account: it bundles the Worker and
+# checks its refusals in the local Workers runtime.
+# `check` runs step 3 on the domain. `domain <host>` gives the Worker an address of its own and never takes one that is
+# in use; `domain off` takes it away. The app asks for games there only once VITE_GAMES_CDN_ORIGIN names it.
+#
+# Config, never printed: api.env holds OGM_PLAY_TOKEN_SECRET and OGM_ASSET_CDN_R2_BUCKET; web.env holds
+# OGM_CLOUDFLARE_ACCOUNT_ID and OGM_PUBLIC_APP_ORIGIN. The token is ~/.config/ogm/cloudflare/workers.token (0600).
+# exit 0 live, already live, rolled back, checked or dry run; 1 failed, and players still have the version before;
+# 2 failed, look at Cloudflare; 3 refused; 64 bad usage; 65 missing config. The last line is `exit=<n> games-cdn-deploy`.
+
+set -uo pipefail
+
+bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=${OGM_REPO:-$(cd -- "$bin_dir/../.." && pwd)}
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+state=${OGM_GAMES_CDN_DEPLOY_STATE:-$HOME/.local/state/ogm/games-cdn-deploy}
+token_file=${OGM_WORKERS_TOKEN_FILE:-$HOME/.config/ogm/cloudflare/workers.token}
+list_games=${OGM_GAMES_UPLOAD_CMD:-$bin_dir/ogm-games-upload}
+
+finish() {
+  printf 'exit=%s games-cdn-deploy\n' "$1"
+  exit "$1"
+}
+say() { printf 'games-cdn-deploy: %s\n' "$*"; }
+usage() {
+  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  finish 64
+}
+# shellcheck source=deploy-checks.sh
+source "$bin_dir/deploy-checks.sh"
+# shellcheck source=worker-versions.sh
+source "$bin_dir/worker-versions.sh"
+
+mode=deploy sha= short= host=
+case "$# ${1:-} ${2:-}" in
+  '1 check ' | '1 rollback ') mode=$1 ;;
+  '2 domain '*) mode=domain host=$2 ;;
+  '2 '*' --dry-run') mode=dry-run sha=$1 ;;
+  '1 '*) sha=$1 ;;
+  *) usage ;;
+esac
+case $mode in
+  deploy | dry-run) [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage ;;
+  domain) [[ $host == off || $host =~ ^[a-z0-9-]+(\.[a-z0-9-]+){2,}$ ]] || usage ;;
+esac
+
+mkdir -p "$state" || finish 65
+exec 9> "$state/.lock"
+flock -n 9 || { say 'another games Worker deploy is running'; finish 3; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-games-cdn-deploy.XXXXXX") || finish 1
+cleanup() {
+  [[ -z $dev_pid ]] || kill -- "-$dev_pid" 2> /dev/null
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+name=ogm-games-cdn
+worker=$repo/services/games-cdn
+wrangler=$worker/node_modules/.bin/wrangler
+[[ $mode == dry-run ]] || cloudflare_login
+
+# cloudflare <method> <path> [json]: one answer of Cloudflare's API for this account. The token goes in on stdin.
+cloudflare() {
+  curl --silent --show-error --max-time 30 --request "$1" --header @- --header 'Content-Type: application/json' \
+    ${3:+--data "$3"} "${CLOUDFLARE_API_BASE_URL:-https://api.cloudflare.com/client/v4}/accounts/$account/workers/$2" \
+    <<< "Authorization: Bearer $token"
+}
+domains() { cloudflare GET "domains?service=$name" | jq -r --arg name "$name" '.result[]? | select(.service == $name) | .id + " " + .hostname'; }
+
+if [[ $mode == rollback ]]; then
+  read_live || finish 2
+  go_back && finish 0
+  finish 2
+fi
+
+app_origin=$(value "$env_dir/web.env" OGM_PUBLIC_APP_ORIGIN)
+app_origin=${app_origin%/}
+[[ $app_origin == https://* ]] || { say "set OGM_PUBLIC_APP_ORIGIN in $env_dir/web.env"; finish 65; }
+
+if [[ $mode == domain ]]; then
+  if [[ $host == off ]]; then
+    while read -r id host; do
+      cloudflare DELETE "domains/$id" > /dev/null && say "$host no longer leads to the games Worker"
+    done < <(domains)
+    [[ -z $(domains) ]] && finish 0
+    say 'the Worker still has a domain; take it off in the dashboard'
+    finish 2
+  fi
+  [[ https://$host != "$app_origin" ]] || { say "$host is the app's address"; finish 3; }
+  # Not with wrangler: without a terminal it takes a name over from whatever uses it.
+  cloudflare PUT domains "{\"hostname\":\"$host\",\"service\":\"$name\"}" > "$work/domain.json"
+  if [[ $(jq -r '.success' "$work/domain.json" 2> /dev/null) != true ]]; then
+    jq -r '.errors[]?.message' "$work/domain.json" 2> /dev/null
+    say "Cloudflare did not attach $host; nothing changed"
+    finish 1
+  fi
+  say "$host leads to the games Worker. Its certificate can take some minutes; then run: ogm-games-cdn-deploy check"
+  finish 0
+fi
+
+secret=$(value "$env_dir/api.env" OGM_PLAY_TOKEN_SECRET)
+((${#secret} >= 32)) || { say "set OGM_PLAY_TOKEN_SECRET in $env_dir/api.env, at least 32 characters"; finish 65; }
+
+# check <origin> [<game>/<build>...]
+check() { PLAY_TOKEN_SECRET=$secret APP_ORIGIN=$app_origin node "$worker/tools/check-worker.mjs" "$@"; }
+live_games() {
+  mapfile -t games < <("$list_games" --live --dry-run 2> "$work/games.err" | sed -n 's/^would upload live [^ ]* //p')
+  ((${#games[@]})) || { tail -n 5 "$work/games.err"; say 'found no live game; is the API built, and api.env complete?'; finish 65; }
+}
+# check_domains <seconds>: the same check on the Worker's own addresses, which can take a moment to follow a switch.
+check_domains() {
+  local id host start=$SECONDS
+  while read -r id host; do
+    until check "https://$host" "${games[@]}" > "$work/check.log" 2>&1; do
+      ((SECONDS - start < $1)) || { say "$host: $(tail -n 1 "$work/check.log")"; return 1; }
+      sleep 5
+    done
+    say "$host: $(tail -n 1 "$work/check.log")"
+  done < <(domains)
+}
+
+if [[ $mode == check ]]; then
+  live_games
+  [[ -n $(domains) ]] || { say 'the games Worker has no domain'; finish 1; }
+  check_domains 0 && finish 0
+  finish 1
+fi
+
+bucket=$(value "$env_dir/api.env" OGM_ASSET_CDN_R2_BUCKET)
+[[ $bucket =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { say "set OGM_ASSET_CDN_R2_BUCKET in $env_dir/api.env"; finish 65; }
+git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
+git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "${sha:0:12} is not on origin/main"; finish 3; }
+staged "$sha" || finish 3
+git -C "$repo" archive "$sha" services/games-cdn | tar -x -C "$work" || { say 'could not read that commit'; finish 1; }
+worker=$work/services/games-cdn
+sed -i "s/set-by-ogm-games-cdn-deploy/$bucket/" "$worker/wrangler.toml"
+
+origins=$app_origin
+if [[ $mode == deploy ]]; then
+  live_games
+  # Each version of the app has its own address too, below the account's workers.dev name; a game must show there as well.
+  subdomain=$(cloudflare GET subdomain | jq -r '.result.subdomain // empty' 2> /dev/null)
+  [[ -z $subdomain ]] || origins="$app_origin https://*.$subdomain.workers.dev"
+fi
+short=${sha:0:12}-$(printf '%s\n' "$secret" "$bucket" "$origins" | sha256sum | cut -c1-6)
+bundle=(--var "APP_ORIGINS:$origins")
+
+if [[ $mode == dry-run ]]; then
+  printf 'PLAY_TOKEN_SECRET=%s\n' "$secret" > "$work/.dev.vars"
+  run_local "${bundle[@]}"
+  NODE_TLS_REJECT_UNAUTHORIZED=0 NODE_NO_WARNINGS=1 check "$local_origin" || { say "[dry-run] ${sha:0:12} is not ready"; finish 1; }
+  say "[dry-run] ${sha:0:12} refuses strangers in the local Workers runtime; a real run also checks every live game"
+  finish 0
+fi
+
+stop_if_live
+SECRET=$secret jq -n '{PLAY_TOKEN_SECRET: env.SECRET}' > "$work/secrets.json"
+# Without the last option wrangler creates a bucket whose name it does not find.
+upload_version "${bundle[@]}" --secrets-file "$work/secrets.json" --no-experimental-provision
+check "$url" "${games[@]}" || { say "$short is not ready; players still have the version before"; finish 1; }
+go_live
+if ! check_domains "${OGM_GAMES_CDN_PUBLIC_WAIT_SEC:-60}"; then
+  go_back && finish 1
+  finish 2
+fi
+[[ -n $(domains) ]] || say 'it has no address for players yet: ogm-games-cdn-deploy domain <host>'
+finish 0

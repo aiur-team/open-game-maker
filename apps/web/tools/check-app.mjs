@@ -34,11 +34,10 @@ export async function checkApp({ origin, sha, cookie, launch = {}, context: extr
       throw new Error([what, error.message.split('\n')[0], ...errors].join('; '));
     };
     const visit = async (path, call, missing) => {
-      const answered = page.waitForResponse((response) => new URL(response.url()).pathname === call, {
-        timeout: STEP_MS,
-      });
-      await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' });
-      const answer = await answered.catch(failed(missing));
+      const [answer] = await Promise.all([
+        page.waitForResponse((response) => new URL(response.url()).pathname === call, { timeout: STEP_MS }),
+        page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' }),
+      ]).catch(failed(missing));
       if (!answer.ok()) throw new Error(`${call} answered HTTP ${answer.status()}`);
     };
     // The page shows itself once the API has said which ways to sign in there are.

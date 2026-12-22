@@ -48,9 +48,11 @@ describe('POST /api/v1/games/:id/play-token (#3324)', () => {
     expect(await verifyPlayToken(token, SECRET, now)).toEqual({
       g: ids.game,
       v: served,
-      u: ids.user,
+      u: expect.stringMatching(/^[\w-]{22}$/u),
       exp: Date.parse(expiresAt) / 1000,
     });
+    // The game's own code can read the token, so it must not name the player's account.
+    expect(Buffer.from(token.split('.')[0]!, 'base64url').toString()).not.toContain(ids.user);
     expect(Date.parse(expiresAt) / 1000 - now).toBeLessThanOrEqual(3600);
     expect(await verifyPlayToken(token, SECRET, Date.parse(expiresAt) / 1000)).toBeNull();
     expect(await verifyPlayToken(token, 'some-other-secret-of-at-least-32-bytes', now)).toBeNull();
@@ -67,6 +69,17 @@ describe('POST /api/v1/games/:id/play-token (#3324)', () => {
     expect((await listed.request(player.userId, listed.draft)).status).toBe(404);
     expect((await listed.request(ids.user, listed.draft)).status).toBe(200);
     expect((await listed.request(ids.user, 'build_missing')).status).toBe(404);
+  });
+
+  it('renews the token of a running game after a newer version replaced its own', async () => {
+    const { deps, request, served, draft } = await world({ visibility: 'listed' });
+    const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    deps.sqlite.prepare('UPDATE builds SET created_at = ? WHERE id = ?').run(at(9), served);
+    deps.sqlite.prepare('UPDATE builds SET created_at = ? WHERE id = ?').run(at(1), draft);
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(draft, ids.main);
+    expect((await request(player.userId, served)).status).toBe(200);
+    deps.sqlite.prepare('UPDATE builds SET created_at = ? WHERE id = ?').run(at(3), draft);
+    expect((await request(player.userId, served)).status).toBe(404);
   });
 
   it('hides a listed game from a player the owner set to Hide', async () => {

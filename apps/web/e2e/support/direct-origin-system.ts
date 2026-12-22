@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createServer, request as httpsRequest } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -13,6 +13,7 @@ import { build, preview } from 'vite';
 import { GOOGLE_CLIENT_ID } from '../../../../services/api/test/browser-system-env';
 import { startBrowserSystem } from '../../../../services/api/test/browser-system-harness';
 import { startLocalWorker } from '../../../../services/app-worker/test/local-worker';
+import { startLocalGamesWorker } from '../../../../services/games-cdn/test/local-worker';
 import { createPreviewServer } from '../../tools/preview-server.mjs';
 
 const run = promisify(execFile);
@@ -25,8 +26,13 @@ const tunnelHost = 'preview.tunnel.test';
 const stagingGamesHost = 'games-staging.tunnel.test';
 // The proxied public app's asset origin sits on another site, as the NUC's API does from the app domain (#3305).
 const assetHost = 'assets.other.test';
+// The games Worker's address, on the app's own site (#3324).
+const gamesCdnHost = 'games.ogm.test';
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
+/** A built game to run instead of the fixture. Its files are paid ones: they stay on this machine. */
+// eslint-disable-next-line no-restricted-properties
+export const REAL_GAME = process.env.OGM_GAMES_WORKER_BUILD;
 /** The commit the Worker's build says it is. */
 export const BUILD_SHA = 'c0ffee'.padEnd(40, '0');
 const workerPages = fileURLToPath(new URL('../../../../services/app-worker/_redirects', import.meta.url));
@@ -53,7 +59,7 @@ async function tlsOptions(directory: string) {
     '-subj',
     `/CN=${appHost}`,
     '-addext',
-    `subjectAltName=${[appHost, apiHost, tailnetHost, defaultGamesHost, assetHost, tunnelHost, stagingGamesHost].map((host) => `DNS:${host}`).join(',')}`,
+    `subjectAltName=${[appHost, apiHost, tailnetHost, defaultGamesHost, assetHost, gamesCdnHost, tunnelHost, stagingGamesHost].map((host) => `DNS:${host}`).join(',')}`,
   ]);
   return { key: await readFile(key), cert: await readFile(cert) };
 }
@@ -65,7 +71,16 @@ async function listen(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-function forward(input: IncomingMessage, output: ServerResponse, upstream: string, host: string | boolean): void {
+/** What the edge served, in order. A path has no query, because tokens ride there. */
+type Served = { host: string; method: string; path: string; status: number; bytes: number };
+
+function forward(
+  input: IncomingMessage,
+  output: ServerResponse,
+  upstream: string,
+  host: string | boolean,
+  served: Served[],
+): void {
   const target = new URL(upstream);
   const headers = { ...input.headers, host: typeof host === 'string' ? host : host ? input.headers.host : target.host };
   const send = target.protocol === 'https:' ? httpsRequest : httpRequest;
@@ -73,6 +88,13 @@ function forward(input: IncomingMessage, output: ServerResponse, upstream: strin
   const options = { method: input.method, path: input.url, headers, rejectUnauthorized: false };
   const stream = send(target, options, (response) => {
     output.writeHead(response.statusCode ?? 502, response.headers);
+    served.push({
+      host: (input.headers.host ?? '').split(':')[0]!,
+      method: input.method ?? '',
+      path: (input.url ?? '').split('?')[0]!,
+      status: response.statusCode ?? 502,
+      bytes: Number(response.headers['content-length'] ?? 0),
+    });
     response.pipe(output);
   });
   output.on('close', () => stream.destroy());
@@ -138,6 +160,7 @@ function routeEdge(
   output: ServerResponse,
   upstreams: Map<string, string>,
   appWorker: boolean,
+  served: Served[],
 ): void {
   const host = (input.headers.host ?? '').split(':')[0]!;
   const url = input.url ?? '';
@@ -146,7 +169,40 @@ function routeEdge(
     output.writeHead(404).end();
     return;
   }
-  forward(input, output, target, host !== appHost || appWorker);
+  forward(input, output, target, host !== appHost || appWorker, served);
+}
+
+/** Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback. */
+function interceptFetch(upstreams: Map<string, string>, gamesOrigin: string, appWorker: boolean): () => void {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const upstream = upstreams.get(new URL(gamesOrigin).hostname);
+    if (input instanceof URL && input.origin === gamesOrigin && upstream) {
+      return originalFetch(new URL(input.pathname + input.search, upstream), init);
+    }
+    const url = input instanceof Request ? input.url : String(input);
+    if (appWorker && url.startsWith('https://oauth2.googleapis.com/token')) {
+      return Promise.resolve(googleToken('player@example.test'));
+    }
+    return originalFetch(input, init);
+  };
+  return () => {
+    globalThis.fetch = originalFetch;
+  };
+}
+
+/** Upload the game to `store` as publish does, and start the games Worker over it (#3324). */
+async function startGamesWorker(
+  system: Awaited<ReturnType<typeof startBrowserSystem>>,
+  store: string,
+  appOrigins: string,
+) {
+  const secret = 'local-test-play-token-secret-0123456789';
+  await system.uploadBuild(store, secret);
+  const objects = await Promise.all(
+    (await readdir(store)).map(async (key) => [key, await readFile(join(store, key))] as const),
+  );
+  return startLocalGamesWorker({ objects, secret, appOrigins });
 }
 
 /** `appWorker`: the public app from its Cloudflare Worker (services/app-worker) in the local Workers runtime, with /api
@@ -159,14 +215,17 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
+  let gamesWorker: Awaited<ReturnType<typeof startLocalGamesWorker>> | undefined;
   let production: Awaited<ReturnType<typeof startLocalWorker>> | undefined;
   let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
+  const served: Served[] = [];
   const close = async () => {
     try {
       if (edge) await stop(edge);
       await staticApp?.close();
+      await gamesWorker?.close();
       await production?.close();
       await system?.close();
     } finally {
@@ -175,7 +234,9 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     }
   };
   try {
-    edge = createServer(await tlsOptions(directory), (input, output) => routeEdge(input, output, upstreams, appWorker));
+    edge = createServer(await tlsOptions(directory), (input, output) =>
+      routeEdge(input, output, upstreams, appWorker, served),
+    );
     const port = await listen(edge);
     const publicAppOrigin = `https://${appHost}:${port}`;
     const previewOrigin = `https://${previewHost}:${port}`;
@@ -183,6 +244,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     const apiOrigin = `https://${apiHost}:${port}`;
     const gamesOrigin = `https://${gamesHost}:${port}`;
     const assetOrigin = `https://${assetHost}:${port}`;
+    const gamesCdnOrigin = `https://${gamesCdnHost}:${port}`;
     const outDir = join(directory, 'dist');
     await build({
       root: webRoot,
@@ -192,6 +254,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
         'import.meta.env.VITE_API_ORIGIN': JSON.stringify(usePreviewProxy || appWorker ? '' : apiOrigin),
         'import.meta.env.VITE_ASSET_ORIGIN': JSON.stringify(appWorker ? assetOrigin : ''),
         'import.meta.env.VITE_GAMES_ORIGIN': JSON.stringify(gamesOrigin),
+        'import.meta.env.VITE_GAMES_CDN_ORIGIN': JSON.stringify(appWorker ? gamesCdnOrigin : ''),
         'import.meta.env.VITE_WEB_PREVIEW': JSON.stringify(usePreviewProxy ? '1' : '0'),
       },
     });
@@ -199,7 +262,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     const previewOrigins = tunnel ? `https://${tailnetHost}:${port} ${previewOrigin}` : previewOrigin;
     system = await startBrowserSystem(
       publicAppOrigin,
-      await buildFixture(directory),
+      REAL_GAME ?? (await buildFixture(directory)),
       gamesOrigin,
       appWorker
         ? { assetOrigin, google: true }
@@ -213,22 +276,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     upstreams.set(new URL(appOrigin).hostname, staticApp.origin);
     upstreams.set(apiHost, system.origin);
     upstreams.set(assetHost, system.origin);
-    // Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback.
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      const upstream = upstreams.get(gamesHost);
-      if (input instanceof URL && input.origin === gamesOrigin && upstream) {
-        return originalFetch(new URL(input.pathname + input.search, upstream), init);
-      }
-      const url = input instanceof Request ? input.url : String(input);
-      if (appWorker && url.startsWith('https://oauth2.googleapis.com/token')) {
-        return Promise.resolve(googleToken('player@example.test'));
-      }
-      return originalFetch(input, init);
-    };
-    restoreFetch = () => {
-      globalThis.fetch = originalFetch;
-    };
+    restoreFetch = interceptFetch(upstreams, gamesOrigin, appWorker);
     return {
       appOrigin,
       apiOrigin,
@@ -251,6 +299,13 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
         system!.publishListed();
         upstreams.set(gamesHost, game.origin);
         return game;
+      },
+      served,
+      /** Until this upload the games Worker's address answers 404. */
+      async uploadGame() {
+        await gamesWorker?.close();
+        gamesWorker = await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
+        upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
       close,
     };

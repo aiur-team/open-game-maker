@@ -26,8 +26,16 @@ export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(
 /** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
 const inflight = new Map<string, Promise<void>>();
 
+/** Answers a frame's requests, or leaves one to the caller with a claim to store its bytes. */
+export type FrameStore = (
+  request: { path: string; range?: string; limit: number },
+  headers: Headers,
+  signal: AbortSignal,
+  progress?: (receivedBytes?: boolean) => void,
+) => Promise<{ response?: Response; claim?: StoreClaim }>;
+
 type LoadedPlan = { index: PlanIndex | null; body: ArrayBuffer; headers: Headers };
-type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
+export type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
 
 /** An immutable build's plan never changes: one download per build per device, not one per frame (#3356). */
 async function loadPlan(
@@ -107,23 +115,16 @@ export function frameHashStore(
     liveTicket?: string;
     /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
     cdnRoot?: string;
-    /** The play token the games Worker asks for on a private build (#3324). */
-    cdnToken?: () => string | undefined;
   },
   fetchFile: FetchFile,
-) {
+): FrameStore | undefined {
   if (scope.cdnRoot !== undefined && !validCdnRoot(scope.cdnRoot)) throw new TypeError('invalid asset CDN root');
   // Review previews and live builds change in place; only immutable builds use the hash store.
   if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
   let plan: Promise<LoadedPlan | null> | undefined;
   // One CDN failure sends the rest of this frame to the NUC: a stalled CDN must not cost 8 s per file.
   let cdnFailed = false;
-  return async (
-    { path, range, limit }: { path: string; range?: string; limit: number },
-    headers: Headers,
-    signal: AbortSignal,
-    progress: (receivedBytes?: boolean) => void = () => undefined,
-  ): Promise<{ response?: Response; claim?: StoreClaim }> => {
+  return async ({ path, range, limit }, headers, signal, progress = () => undefined) => {
     const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
@@ -159,9 +160,7 @@ export function frameHashStore(
     };
     const key = scope.cdnRoot && !cdnFailed ? cdnKey(path) : undefined;
     if (key) {
-      const token = scope.cdnToken?.();
-      const url = `${scope.cdnRoot}${key}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
-      const blob = await readCdnBlob(url, { hash, maxBytes: limit, size }, signal, progress);
+      const blob = await readCdnBlob(`${scope.cdnRoot}${key}`, { hash, maxBytes: limit, size }, signal, progress);
       if (blob) {
         claim.save(blob.body, blob.type);
         return { response: blobResponse(blob, range) };
@@ -278,6 +277,23 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A file kept by a name instead of its hash, for a caller that checks it itself. */
+export async function readNamed(name: string): Promise<ArrayBuffer | null> {
+  try {
+    return (await (await (await open())?.match(KEY_ROOT + name))?.arrayBuffer()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function storeNamed(name: string, body: ArrayBuffer): Promise<void> {
+  try {
+    await (await open())?.put(KEY_ROOT + name, new Response(body));
+  } catch {
+    // The next frame downloads it again.
   }
 }
 

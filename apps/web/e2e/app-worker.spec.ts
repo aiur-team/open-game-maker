@@ -16,7 +16,7 @@ import {
 
 import { checkApp } from '../tools/check-app.mjs';
 import { checkGame } from '../tools/check-game.mjs';
-import { BUILD_SHA, startDirectOriginSystem } from './support/direct-origin-system';
+import { BUILD_SHA, REAL_GAME, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
 // #3644: the app's Cloudflare Worker, run by the local Workers runtime in front of the real API. It carries the app shell
@@ -98,7 +98,6 @@ test.skip(({ isMobile }) => isMobile, 'The spec launches Chromium and WebKit its
 test.describe.configure({ mode: 'default' });
 let stack: Stack;
 let proxy: Server;
-let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
 const viaEdge = () => ({ server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` });
 test.beforeAll(async () => {
   test.setTimeout(300_000);
@@ -116,6 +115,7 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   test.setTimeout(240_000);
   const log: string[] = [];
   try {
+    let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
     const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
     // CI installs only Chromium; WebKit runs wherever it is installed (the local proof), and its absence is reported.
     if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
@@ -190,51 +190,110 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   }
 });
 
-// ogm-railway-deploy runs this check before a new API stays (#3308). The app, the game and the data are the same in both
-// halves; only the API's role differs.
-test('the deploy check plays a game, and refuses the production API while no game opens through it', async () => {
+// #3324: with the build on Cloudflare, the games host and the API serve none of its bytes, and the device keeps them.
+// OGM_GAMES_WORKER_BUILD=<a game's dist> runs the same check on a real game (docs/ops/asset-cdn.md).
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test('a published game comes from the games Worker alone, and a second visit downloads none of it again', async ({}, testInfo) => {
+  test.setTimeout(240_000);
+  let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
+  const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
+  if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
+  for (const [engine, args] of engines) {
+    const browser = await engine.launch({ args, proxy: viaEdge() });
+    try {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+      context.setDefaultTimeout(20_000);
+      await signInWithLink(await context.newPage(), stack);
+      if (!game) {
+        game = await stack.publishGame();
+        await stack.uploadGame();
+      }
+      // A page without a route: Playwright turns the HTTP cache off for a page that has one.
+      const page = await context.newPage();
+      let visits = 0;
+      const visit = async () => {
+        stack.served.length = 0;
+        await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
+        const frame = page.frameLocator('.game-frame iframe');
+        if (REAL_GAME) {
+          await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
+          await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
+        } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // The game's own code must not find the player's token in its address.
+        expect(await frame.locator('body').evaluate(() => new URLSearchParams(location.search).has('t'))).toBe(false);
+        // Until no file has arrived for a second.
+        for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
+          before = stack.served.length;
+        const lines = stack.served.map(({ host, method, path, status, bytes }) =>
+          [status, bytes, method, host, path].join(' '),
+        );
+        await testInfo.attach(`${engine.name()} served`, { body: lines.join('\n'), contentType: 'text/plain' });
+        await writeFile(testInfo.outputPath(`${engine.name()}-${++visits}.txt`), lines.join('\n'));
+        const old = /^\/(?:frame-bootstrap|frame-runtime|h)\/|^\/api\/v1\/artifacts\/(?:bytes|frame-bindings)/u;
+        expect(stack.served.filter(({ host, path }) => host !== 'games.ogm.test' && old.test(path))).toEqual([]);
+        return stack.served
+          .filter(({ host }) => host === 'games.ogm.test')
+          .map(({ path, status }) => `${status} ${path.replace(`/g/${game!.gameId}/${game!.buildId}/`, '')}`);
+      };
+      const first = await visit();
+      expect(first).toEqual(expect.arrayContaining(['200 files.json', '200 index.html']));
+      expect(first.filter((line) => /^200 [0-9a-f]{64}\./u.test(line)).length).toBeGreaterThan(4);
+      expect(new Set(first).size).toBe(first.length);
+      expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
+    } finally {
+      await browser.close();
+    }
+  }
+});
+
+// ogm-railway-deploy runs this check before a new API stays (#3308). The app, the game and the data are always the same.
+test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
   test.setTimeout(300_000);
   const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
-  let cookie: { name: string; value: string };
+  let session: { name: string; value: string };
   try {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
     await signInWithLink(await context.newPage(), stack);
-    cookie = (await sessionCookies(context, stack))[0]!;
+    session = (await sessionCookies(context, stack))[0]!;
   } finally {
     await browser.close();
   }
-  const { gameId } = (game ??= await stack.publishGame());
-  const said: string[] = [];
-  const play = (options: { delivery?: boolean; openMs?: number } = {}) =>
-    checkGame({
+  const { gameId } = await stack.publishGame();
+  let said: string[] = [];
+  const play = (openMs?: number) => {
+    said = [];
+    return checkGame({
       origin: stack.appOrigin,
       game: gameId,
-      cookie: { name: cookie.name, value: cookie.value },
+      cookie: { name: session.name, value: session.value },
+      delivery: true,
       launch: { args: launchArgs(), proxy: viaEdge() },
       context: { ignoreHTTPSErrors: true },
+      openMs,
       say: (line: string) => said.push(line),
-      ...options,
     });
+  };
+  await expect(play()).rejects.toThrow('a game file came through the API');
+  await stack.uploadGame();
   await play();
-  expect(said.map((line) => line.replace(/ \(.*/u, ''))).toEqual([
-    'PASS the game opens',
+  expect(said).toEqual([
+    expect.stringMatching(/^PASS the game opens/u),
     'PASS it draws a picture',
-    'PASS it answers',
-    expect.stringMatching(/^files: \d+ from /u),
+    expect.stringMatching(/^PASS it answers/u),
+    expect.stringMatching(/^files: \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
+    'PASS no file came through the API, and hashed files are kept for good',
+    expect.stringMatching(/^PASS a second visit downloads /u),
   ]);
-  // Without the games Worker a game's files still come through the API, which the agreed rules forbid in production.
-  await expect(play({ delivery: true })).rejects.toThrow('a game file came through the API');
-
   const back = await stack.switchToProductionApi();
   try {
-    // #3723: once the production role lets a game open, expect it to play here, with { delivery: true }.
-    await expect(play({ openMs: 60_000 })).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
+    // #3723: once the production role lets a game open, expect it to play here too.
+    await expect(play(60_000)).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
   } finally {
     back();
   }
 });
 
-// Runs after the others: the app offers a passkey only while the account has none.
+// Runs last: the app offers a passkey only while the account has none.
 test('an emailed code, a passkey and Google each sign in on the app host', async () => {
   test.setTimeout(120_000);
   const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });

@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
+import { useEditorShell } from '../../features/editor/shell/context';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
@@ -52,6 +53,17 @@ it('opens the shell for the same game once every place has its module', async ()
   await waitFor(() => expect(container.querySelector('.ev')).toBeVisible());
   expect(screen.getByRole('navigation', { name: 'Categories' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+});
+
+it('shows the build’s pictures on the tiles of a game that has no cards of its own', async () => {
+  const FirstCard = () => <p>{useEditorShell().editor.manifest?.palette.items[0]?.label}</p>;
+  fill({ ...every, properties: Module, settings: Module, assets: FirstCard });
+  const container = await openEditor(
+    testCategories.map((category) => ({ ...category, screenshot: 'editor/tile.png' })),
+  );
+  expect(await screen.findByText('Grass')).toBeVisible(); /* one of the app's cards */
+  const picture = container.querySelector('.ctile img');
+  expect(picture).toHaveAttribute('src', '/api/v1/artifacts/media/d/game/build/editor/tile.png');
 });
 
 it.each([

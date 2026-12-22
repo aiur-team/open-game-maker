@@ -110,9 +110,12 @@ the build are free and don't count. Past the limit, `/api` and `/auth` stop unti
 
 | One player | Requests | Limit reached at about |
 | --- | --- | --- |
-| signs in, opens the list, starts a game (measured in `app-worker.spec.ts`) | 60 | |
-| an evening: five page loads and half an hour of play | 200 | 500 players a day |
-| the same, with a first visit to Blobs through the games Worker | 700 | 140 players a day |
+| signs in, opens the list, starts a game | 80 | |
+| each minute in a game: save heartbeats and polling | 16 | |
+| an evening: the above with half an hour of play | 600 | 170 players a day |
+| the same, with a first visit to Blobs through the games Worker | 1,100 | 90 players a day |
+
+Measured on 2026-12-21 with a maker's account in the browser test system; a player who can't edit the game sends fewer.
 
 - Anybody with a script can use up the day. The paid plan ($5 a month, 10 million requests included) is the way out; it is
   Kevin's decision.

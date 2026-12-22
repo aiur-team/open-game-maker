@@ -349,16 +349,6 @@ it('stops asking the CDN for the rest of a frame after one failure', async () =>
   expect(fetched).toEqual(['v1/assets/cache-plan.json', `v1/${first}`, `v1/${second}`]);
 });
 
-// #3324: a private build's blobs need the play token the games Worker checks.
-it('adds the play token to each CDN read', async () => {
-  memoryCaches();
-  const tex = `a/${sha('texture')}.png`;
-  serveBuilds({ v1: { [tex]: 'texture' } });
-  const cdn = serveCdn({ [`${tex.slice(2)}?t=tok%2Fen`]: 'texture' });
-  expect(await load('v1', [tex], { cdnRoot: CDN, cdnToken: () => 'tok/en' })).toEqual({ [tex]: 'texture' });
-  expect(cdn).toEqual([`${tex.slice(2)}?t=tok%2Fen omit`]);
-});
-
 it('refuses a CDN root that is not an https directory', () => {
   for (const cdnRoot of [
     'http://cdn.example.test/',

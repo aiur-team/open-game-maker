@@ -5,7 +5,8 @@ export const PLAY_TOKEN_TTL_SECONDS = 60 * 60;
 
 /**
  * `<base64url(JSON {g, v, u, exp})>.<base64url(HMAC-SHA256)>`, verified by the games Worker
- * (services/games-cdn/src/token.ts) with the same secret.
+ * (services/games-cdn/src/token.ts) with the same secret. The game's own code can read it, so `u` stands for the user
+ * without naming the account.
  */
 export function signPlayToken(
   secret: string,
@@ -13,8 +14,7 @@ export function signPlayToken(
   nowSeconds: number,
 ): { token: string; exp: number } {
   const exp = nowSeconds + PLAY_TOKEN_TTL_SECONDS;
-  const body = Buffer.from(JSON.stringify({ g: claims.gameId, v: claims.buildId, u: claims.userId, exp })).toString(
-    'base64url',
-  );
+  const u = createHmac('sha256', secret).update(`user\n${claims.userId}`).digest('base64url').slice(0, 22);
+  const body = Buffer.from(JSON.stringify({ g: claims.gameId, v: claims.buildId, u, exp })).toString('base64url');
   return { token: `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`, exp };
 }
