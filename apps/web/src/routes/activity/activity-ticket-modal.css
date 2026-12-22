@@ -79,6 +79,25 @@
   gap: 8px;
 }
 
+/* `.prl` (Activity.dc.html line 163). */
+.activity-ticket-pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 24px;
+  color: var(--ogm-role-go);
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-go) 16%, transparent);
+  font: 800 calc(14px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-body);
+  text-decoration: none;
+}
+
+.activity-ticket-pr .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .activity-ticket-announce {
   position: absolute;
   width: 1px;

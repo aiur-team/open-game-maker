@@ -358,3 +358,43 @@ it('copies only the root files, vendor, packages and the game, not the other gam
     rmSync(report, { recursive: true, force: true });
   }
 }, 180_000);
+
+it('rebuilds a root-registered overlay with its upstream files and its own lockfile', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'parity-overlay-'));
+  const overlay = join(root, 'ogm');
+  try {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    mkdirSync(join(root, 'game'));
+    mkdirSync(join(overlay, 'dist'), { recursive: true });
+    // The upstream package is deliberately uninstalled and has no lockfile. Its dependencies must never be selected.
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ dependencies: { 'left-pad': '1.3.0' }, scripts: { build: 'exit 42' } }),
+    );
+    writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages: ['game/*']\n");
+    writeFileSync(join(root, 'game/input.txt'), 'upstream bytes');
+    writeFileSync(join(overlay, '.gitignore'), 'dist/\nworker-store/\nnode_modules/\n');
+    writeFileSync(join(overlay, '.npmrc'), 'ignore-workspace=true\nstore-dir=./worker-store\n');
+    writeFileSync(join(overlay, 'gm.manifest.json'), '{}');
+    writeFileSync(join(overlay, 'package.json'), JSON.stringify({ scripts: { build: 'node build.mjs' } }));
+    writeFileSync(join(overlay, 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\nimporters:\n  .: {}\n");
+    writeFileSync(
+      join(overlay, 'build.mjs'),
+      `import {copyFileSync} from 'node:fs'; import {join} from 'node:path'; const out=process.argv[process.argv.indexOf('--outDir')+1]; copyFileSync('../game/input.txt', join(out,'index.html'));`,
+    );
+    writeFileSync(join(overlay, 'dist/index.html'), 'upstream bytes');
+    git('init');
+    git('add', '-A');
+    git('commit', '-m', 'overlay fixture');
+    const head = git('rev-parse', 'HEAD');
+    const dist = join(overlay, 'dist');
+    expect(await verifyLocalBuild(root, overlay, dist, head)).toEqual({ fingerprint: buildFingerprint(dist) });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 180_000);

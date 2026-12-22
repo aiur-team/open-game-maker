@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 
 import type { AgreedScope } from '@ogm/contracts';
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 import { scopeSessions } from '../../src/scope/store.js';
+import { migratedDb } from '../migrated-db.js';
 
 const at = '2026-11-01T18:00:00.000Z';
 const ids = {
@@ -19,8 +20,7 @@ const agreed = JSON.parse(
 ) as AgreedScope;
 
 function setup() {
-  const { sqlite, db } = openDb(':memory:');
-  migrate({ sqlite });
+  const { sqlite, db } = migratedDb();
   db.insert(schema.games)
     .values({
       id: ids.game,

@@ -13,8 +13,8 @@ import {
 
 import { renderStandaloneTemplate } from '../../game-repo-template/src/repo.js';
 import { fakePin } from '../../game-repo-template/test/standalone-pin.js';
-import { stagePublishAssets } from '../src/publish-assets.js';
-import { ORC, emptyLibrary, preparedLibrary } from './assets-fixture.js';
+import { legacyBlobGrants, stagePublishAssets } from '../src/publish-assets.js';
+import { ORC, SYNTY, emptyLibrary, preparedLibrary } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const inventoryFile = 'assets.inventory.json';
@@ -244,3 +244,49 @@ describe('committed inventory drift and staging', () => {
     expect(built.code, built.err.join('\n')).toBe(0);
   });
 });
+
+it.each(['loading-assets.json', 'host-media/assets.lock.json'])(
+  'builds when %s adds a source the game lock lacks, and still refuses a bad file there',
+  async (manifest) => {
+    // core #3537: Dusk Helm's listing logo names such a source, so every publish failed on assets/catalog.json.
+    const cwd = game();
+    const sha = (content: string) => createHash('sha256').update(content).digest('hex');
+    const blobs = tempDir('gm-media-blobs-');
+    mkdirSync(join(blobs, 'blobs/sha256'), { recursive: true });
+    writeFileSync(join(blobs, 'blobs/sha256', sha('logo')), 'logo');
+    const lock = JSON.parse(readFileSync(join(cwd, 'assets.lock.json'), 'utf8'));
+    const logo = {
+      ...lock.assets[0],
+      id: 't3:fixture/logo',
+      path: 'art/logo.png',
+      sha256: sha('logo'),
+      source: 'blob',
+    };
+    const stageWith = async (change: object, root: string) => {
+      mkdirSync(dirname(join(cwd, manifest)), { recursive: true });
+      writeFileSync(join(cwd, manifest), JSON.stringify({ assets: [{ ...logo, ...change }] }));
+      const stage = tempDir('gm-staged-');
+      await stagePublishAssets(cwd, stage, root, blobs, 'public', await legacyBlobGrants(cwd));
+      return stage;
+    };
+
+    const stage = await stageWith({ derived_from: ['t3:fixture/source/approved-logo'] }, emptyLibrary());
+    const built = await build(cwd, stage, { OGM_PUBLISH_STAGED_ASSETS: stage });
+    expect(built.code, built.err.join('\n')).toBe(0);
+    // Games build with an older, pinned gm-cli that computes this same value; a new recipe would stop their publishes.
+    expect(readFileSync(join(stage, '.ogm-verified-inventory'), 'utf8')).toBe(
+      '1cb72429a9d10a0a76f74aa4800f5c88fdfc5afa6cf98cf48be085d8d2e7293d\n',
+    );
+
+    // With an empty game lock, only the file in this manifest can trigger the checks.
+    writeFileSync(join(cwd, 'assets.lock.json'), JSON.stringify({ ...lock, assets: [] }));
+    writeFileSync(join(cwd, logo.path), 'orc-bytes');
+    const library = preparedLibrary();
+    for (const [change, refusal] of [
+      [{ rights: { ...logo.rights, uses: ['placeholder'] } }, 'cannot be used in a published build'],
+      [{ source: 'vendored', derived_from: [SYNTY] }, 'derivative exceeds source rights'],
+      [{ source: 'vendored', sha256: sha('orc-bytes') }, 'vendored file matches a library asset'],
+    ] as const)
+      await expect(stageWith(change, library)).rejects.toThrow(refusal);
+  },
+);

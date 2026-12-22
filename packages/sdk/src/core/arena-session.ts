@@ -2,6 +2,7 @@ import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 
 import { STEP_MS } from './clock.js';
+import { declaredArenaIds } from './editor-declarations.js';
 import type { SendEnvelope } from './host-api.js';
 import type { RngState } from './rng.js';
 import type { RuntimeImpl } from './runtime.js';
@@ -62,10 +63,9 @@ export function createArenaSession<D, S>(options: {
         return;
       }
       const manifest = options.getManifest();
-      const declaration = manifest.editorPanels?.find((panel) => panel.id === 'arena')?.arena;
       // The host's optimistic layout can include a placement the game rejected.
       const layout = phase === 'close' ? lastAppliedLayout : envelope.payload.layout;
-      const declared = new Set(declaration?.enemies.map((enemy) => enemy.id));
+      const declared = declaredArenaIds(manifest);
       const acknowledge = () => {
         if ((phase === 'reset' || phase === 'close') && operationId)
           options.send('editor.arenaApplied', { phase, operationId }, envelope.id);
@@ -114,7 +114,7 @@ export function createArenaSession<D, S>(options: {
           return;
         }
         if (
-          !declaration ||
+          !declared ||
           !active.instance.editorArena ||
           layout.some((item) => !declared.has(item.enemy)) ||
           (phase !== 'reset' && phase !== 'close' && active.mode !== 'edit')

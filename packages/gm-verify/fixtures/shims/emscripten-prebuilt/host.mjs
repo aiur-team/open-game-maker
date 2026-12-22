@@ -19,8 +19,8 @@ let host,
   sequence = 0,
   saveConfig;
 const now = () => performance.timeOrigin + performance.now();
-const wait = async (test) => {
-  for (let i = 0; i < 400; i++) {
+const wait = async (test, attempts = 400) => {
+  for (let i = 0; i < attempts; i++) {
     const result = test();
     if (result) return result;
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -83,7 +83,7 @@ const flush = async () => {
   if (response.t !== 'test.result') throw new Error('test.advanceTime failed');
 };
 globalThis.ogmEmscriptenFixtureHost = {
-  async open(gameUrl, save) {
+  async open(gameUrl, save, viewport) {
     saveConfig = save;
     const url = new URL(gameUrl);
     const origin = url.origin;
@@ -98,7 +98,12 @@ globalThis.ogmEmscriptenFixtureHost = {
     incoming = [];
     iframe = document.createElement('iframe');
     iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.setAttribute('allow', "autoplay *; fullscreen 'none'; gamepad *");
     iframe.name = `fixture-${++sequence}`;
+    if (viewport) {
+      iframe.width = String(viewport.w);
+      iframe.height = String(viewport.h);
+    }
     audioContext = new AudioContext();
     analyser = audioContext.createAnalyser();
     analyser.fftSize = 2048;
@@ -145,6 +150,7 @@ globalThis.ogmEmscriptenFixtureHost = {
     const ready = await wait(() => incoming.find((x) => x.t === 'ready'));
     if (!ready.payload.startupHold || !ready.payload.manifest.asyncSaves)
       throw new Error('Expected held binary-capable frame');
+    if (viewport) send('viewport', viewport);
     await wait(() => incoming.find((x) => x.t === 'load.progress'));
   },
   async restore(sample) {
@@ -205,12 +211,12 @@ globalThis.ogmEmscriptenFixtureHost = {
     send('lifecycle.resume', {});
     await flush();
   },
-  input: async (jump, hostPause = false, cancelPending = false) => {
+  input: async (held, hostPause = false, cancelPending = false, action = 'jump') => {
     send('input.frame', {
       playerIndex: 0,
       tick: ++sequence,
       source: 'gamepad',
-      actions: { jump, hostPause },
+      actions: { [action]: held, hostPause },
       cancelPending,
     });
     await flush();
@@ -220,9 +226,9 @@ globalThis.ogmEmscriptenFixtureHost = {
     await flush();
   },
   externalRequests: () => incoming.filter((value) => value.t.startsWith('host.external.')),
-  async advance(count, disposed = false) {
+  async advance(count, disposed = false, readySignal = 'engine-read') {
     if (!disposed) await flush();
-    if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === 'engine-read'));
+    if (count > 0 && !disposed) await wait(() => signals.find((event) => event.kind === readySignal), 2000);
     return command('tick', count);
   },
   async observe() {
@@ -304,6 +310,7 @@ globalThis.ogmEmscriptenFixtureHost = {
   pauseCount: () => incoming.filter((event) => event.t === 'host.pause').length,
   saveCount: () => writes().length,
   physicalKeys: () => signals.filter((event) => event.kind === 'physical-key').length,
+  controlLayouts: () => incoming.filter((value) => value.t === 'host.controls').map((value) => value.payload.layout),
   flush,
   violations: () => signals.filter((event) => event.kind === 'csp'),
 };

@@ -7,7 +7,9 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { declaresEditorAction } from './editor-declarations.js';
 import { captureGameSave } from './capture-game-save.js';
+import { designAtControlPaths } from './control-paths.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
@@ -645,17 +647,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'scene.apply':
           return liveEdit.applyScene(active, envelope);
         case 'design.apply': {
-          const design = module.designSchema.safeParse(envelope.payload.doc);
-          if (!design.success) {
-            send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
-            return;
-          }
+          const { doc, patches } = designAtControlPaths(module, envelope.payload);
+          const design = module.designSchema.safeParse(doc);
+          if (!design.success)
+            return void send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
           const before = active.instance.serialize();
           const nextDesign = structuredClone(design.data);
           try {
-            const result = active.instance.applyDesign(nextDesign, envelope.payload.patches);
+            const result = active.instance.applyDesign(nextDesign, patches);
             designState.current = structuredClone(design.data);
-            arena.recordDesign(envelope.payload.patches);
+            arena.recordDesign(patches);
             send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
           } catch (error) {
             try {
@@ -673,9 +674,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'editor.action': {
-          const declared = module.manifest.editorPanels?.some((panel) =>
-            panel.actions?.some((action) => action.id === envelope.payload.id),
-          );
+          const declared = declaresEditorAction(module.manifest, envelope.payload.id);
           if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {
             send('error', { code: 'unsupported', message: 'editor action is unavailable' }, envelope.id);
             return;

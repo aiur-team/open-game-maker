@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
+import { editorCategoriesSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
+  assetBudgetsSchema,
   gameMenusSchema,
   gameModesSchema,
   gameOptionsSchema,
@@ -17,6 +19,7 @@ import { importedSaveManifestFields } from './imported-saves.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
 
+export * from './editor-categories.js';
 export {
   arenaEnemySchema,
   arenaPlacementSchema,
@@ -80,6 +83,8 @@ export const gameManifestSchema = z.looseObject({
   wasmRuntime: wasmRuntimeSchema.optional(),
   /** Optional game-declared developer panels; unsupported panels stay hidden. */
   editorPanels: z.array(editorPanelSchema).max(6).optional(),
+  /** The categories the Editor v2 host draws for this game. Its chrome (#3013) replaces `editorPanels`. */
+  editorCategories: editorCategoriesSchema.optional(),
   id: z.string().min(1).max(64),
   /** Semver range of the SDK the game targets. */
   sdk: z.string().min(1).max(64),
@@ -169,22 +174,7 @@ export const gameManifestSchema = z.looseObject({
   net: netManifestSchema.optional(),
   /** Maximum player count declared by the game. */
   maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
-  assetBudgets: z
-    .looseObject({
-      /** Per-group download budgets in bytes, as read by the asset builder. */
-      lazy: z
-        .record(
-          z.string(),
-          z
-            .looseObject({
-              mobile: z.number().nonnegative().nullish(),
-              desktop: z.number().nonnegative().nullish(),
-            })
-            .nullable(),
-        )
-        .nullish(),
-    })
-    .nullish(),
+  assetBudgets: assetBudgetsSchema.nullish(),
   portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
     aliases: z.record(z.string(), z.string()),
@@ -203,6 +193,8 @@ export function compatibleManifestField<T extends z.ZodType>(schema: T) {
 
 /** Compiled manifests may have been emitted before these source fields were typed. */
 export const builtGameManifestSchema = gameManifestSchema.extend({
+  /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
+  editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),

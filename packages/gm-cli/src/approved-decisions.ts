@@ -3,7 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { CreatorDecision } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { inventoryCandidates, inventoryGameSlug, mergeInventory } from './decision-inventory.js';
+import { committedOverlayDirectory } from './publish-overlay.js';
 
 export type Approval = Pick<
   CreatorDecision,
@@ -29,15 +31,18 @@ function approvals(text: string, file: string): Approval[] {
 }
 
 export function readApprovals(root: string, game: string, sha?: string): Approval[] {
-  const slug = inventoryGameSlug(root, game);
-  const paths = inventoryCandidates(slug);
-  if (game === root) paths[0] = 'docs/decisions.json';
+  const rootGame = game === root || game === join(root, 'ogm');
+  const overlay =
+    rootGame &&
+    (sha ? committedOverlayDirectory((args) => git(root, args), sha, '') === 'ogm' : Boolean(overlayDirectory(root)));
+  const paths = overlay ? ['ogm/docs/decisions.json'] : inventoryCandidates(inventoryGameSlug(root, game));
+  if (rootGame && !overlay) paths[0] = 'docs/decisions.json';
   const read = (file: string) => {
     if (sha && git(root, ['ls-tree', sha, '--', file])) return approvals(git(root, ['show', `${sha}:${file}`]), file);
     if (!sha && existsSync(join(root, file))) return approvals(readFileSync(join(root, file), 'utf8'), file);
     return [];
   };
-  const result = mergeInventory(read(paths[0]), read(paths[1]));
+  const result = mergeInventory(read(paths[0]!), paths[1] === undefined ? [] : read(paths[1]));
   if (new Set(result.map(({ id }) => id)).size !== result.length) throw new Error('duplicate approval decision id');
   return result;
 }
@@ -87,9 +92,18 @@ export function activeApprovals(records: Approval[]): Approval[] {
   return active;
 }
 
-export function scopeApproval(root: string, game: string, changed: string[], record: Approval): boolean {
-  const prefix = relative(root, game);
+export function scopeApproval(root: string, game: string, changed: string[], record: Approval, sha?: string): boolean {
+  const rootGame = game === root || game === join(root, 'ogm');
+  const overlay =
+    rootGame &&
+    (sha ? committedOverlayDirectory((args) => git(root, args), sha, '') === 'ogm' : Boolean(overlayDirectory(root)));
+  const prefix = overlay ? 'ogm' : relative(root, game);
   return changed.some((path) => {
+    // A fork owns its whole upstream game. Any change outside the OGM layer can affect the locked state.
+    if (overlay && path && !path.startsWith('ogm/')) return true;
+    if (rootGame && path === 'ogm/gm.manifest.json') return true;
+    if (overlay && /^ogm\/(?:vendor\/|package\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|source\.json$)/u.test(path))
+      return true;
     if (
       /^(?:packages\/|vendor\/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|tsconfig[^/]*\.json$)/u.test(path)
     )

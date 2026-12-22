@@ -1,3 +1,4 @@
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -52,7 +53,8 @@ function validateCheckout(target: Plan['target']): Plan['target'] {
     throw new HttpError(422, 'rebind_checkout_mismatch');
   }
   if (validateRegistrationDescription(root, repo.path) === 'unchecked') throw new HttpError(422, 'manifest_invalid');
-  const manifest = join(root, repo.path, 'gm.manifest.json');
+  const metadata = repo.path === '' ? (overlayDirectory(root) ?? root) : join(root, repo.path);
+  const manifest = join(metadata, 'gm.manifest.json');
   if (existsSync(manifest)) {
     try {
       if (statSync(manifest).size > 1024 * 1024) throw new Error('Manifest too large');

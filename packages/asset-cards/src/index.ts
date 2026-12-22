@@ -1,5 +1,6 @@
 export type { CardIndex, IndexError, ResolvedCard, Rights, SearchQuery } from './types.js';
 export { catalogAudioSourceHash, catalogTaxonomy } from './catalog-taxonomy.js';
+export { catalogStyleFamily } from './catalog-state.js';
 export { cardTaxonomy } from './taxonomy-card.js';
 export { generateIntakeWaveform, generateWaveform, isWaveformPeaks, WAVEFORM_BUCKETS } from './waveform.js';
 export { catalogTaxonomyTree, type CatalogTaxonomyOptions } from './catalog-taxonomy-tree.js';
@@ -65,6 +66,8 @@ export {
   StyleFamiliesSchema,
   StyleFamilySchema,
   computeCoverage,
+  curatedStyleFamily,
+  matchesStyleFamily,
   familyFor,
   inFamily,
   isCreationChoice,
@@ -83,6 +86,7 @@ export {
   type StyleSetTraits,
   type StyleShowcase,
   styleFamiliesRevision,
+  styleSetForFamily,
 } from './families.js';
 export { coverageTable, recompute } from './families-coverage.js';
 export { LICENSES, licenseFor, type LicenseRow } from './licenses.js';
@@ -201,3 +205,4 @@ export {
   verifyLibraryHashes,
   type LibraryVerification,
 } from './vendored-inventory.js';
+export { loadPackCatalog } from './catalog-load.js';

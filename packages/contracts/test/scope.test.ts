@@ -15,6 +15,12 @@ function fixture(name: string): unknown {
 }
 
 describe('scope contracts', () => {
+  it('reads a saved Simple low poly choice as Detailed low poly and accepts Stylized 3D', () => {
+    const choices = fixture('choices') as Record<string, unknown>;
+    expect(ScopeChoices.parse({ ...choices, family: 'simple-low-poly' }).family).toBe('detailed-low-poly');
+    expect(ScopeChoices.parse({ ...choices, family: 'stylized-3d' }).family).toBe('stylized-3d');
+  });
+
   it('keeps optional title and game text font choices in the creation plan', () => {
     const choices = fixture('choices') as Record<string, unknown>;
     const fonts = {
