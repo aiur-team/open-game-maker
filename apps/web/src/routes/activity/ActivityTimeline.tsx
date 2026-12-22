@@ -5,8 +5,9 @@ import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { ActivityDetail, ActivityPlay, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityPlay, statusTone, type ActivityEntry } from './ActivityViews';
 import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
+import './activity-timeline.css';
 
 const HOUR = 3_600_000;
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
@@ -84,23 +85,19 @@ export function ActivityTimeline({
   creatorId,
   entries,
   openTicket,
+  onPlan,
   media,
-  desktop,
-  selection,
-  onSelection,
 }: {
   games: { id: string; title: string }[];
   creatorId: string;
   entries: ActivityEntry[];
   media: ReadonlyMap<string, { image?: string; issueUrl?: string | null; question?: string | null }>;
   openTicket: (gameId: string, ticket: string, title: string) => void;
-  desktop: boolean;
-  selection: string | undefined;
-  onSelection: (key: string) => void;
+  /** The plan a ticket is opened from, for its wave and neighbours. */
+  onPlan(plan: { gameId: string; order: BuildOrderDocument } | undefined): void;
 }) {
   const [gameChoice, setGame] = useState<string>();
-  const pickedActivity = entries.find((entry) => entry.key === selection);
-  const gameId = games.find((game) => game.id === (gameChoice ?? pickedActivity?.gameId))?.id ?? games[0]?.id;
+  const gameId = games.find((game) => game.id === gameChoice)?.id ?? games[0]?.id;
   const [featureChoice, setFeature] = useState<{ gameId: string; value: string }>();
   const build = useBuildOrder(gameId, creatorId, featureChoice?.gameId === gameId ? featureChoice?.value : undefined);
   const order = build.document;
@@ -124,20 +121,11 @@ export function ActivityTimeline({
       : activity.map((entry) => ({ entry, phase: null, waits: [] }));
   const phases = [...new Set(rows.map((row) => row.phase))].sort((a, b) => (a ?? Infinity) - (b ?? Infinity));
   const interactiveKeys = new Set(activity.map((entry) => entry.key));
-  const selected =
-    rows.find((row) => row.entry.key === selection) ??
-    rows.find((row) => interactiveKeys.has(row.entry.key) && row.entry.bucket === 'work') ??
-    rows.find((row) => row.entry.bucket === 'work' && row.entry.ticket) ??
-    rows.find((row) => row.entry.ticket || interactiveKeys.has(row.entry.key));
   const timeline = timelineRange(rows);
   const nowPosition = timeline?.position(now);
   const plannedWorking = rows.filter(({ entry }) => entry.bucket === 'work').length;
   const known = order?.progress.status === 'known' ? order.progress : undefined;
   const estimate = order?.critical_path.status === 'known' ? order.critical_path.hours : undefined;
-  const currentSelection = (entry: ActivityEntry) => {
-    if (desktop) onSelection(entry.key);
-    else (entry.review ?? entry.open)();
-  };
   return (
     <section className="activity-timeline" aria-label="Activity timeline">
       {(games.length > 1 || build.available.length > 1) && (
@@ -183,8 +171,8 @@ export function ActivityTimeline({
       )}
       {!build.loading && !build.error && rows.length === 0 && <p>Nothing scheduled.</p>}
       {rows.length > 0 && (
-        <>
-          <GlassPane className="activity-timeline-summary">
+        <GlassPane className="activity-timeline-card" surface="card">
+          <div className="activity-timeline-summary">
             <div>
               <span className="activity-number" data-tone="work">
                 {known?.percent == null ? '—' : `${Math.round(known.percent)}%`}
@@ -199,8 +187,8 @@ export function ActivityTimeline({
               <span className="activity-number">{estimate == null ? '—' : `~${estimate} h`}</span>
               <span className="activity-caption">Estimate</span>
             </div>
-          </GlassPane>
-          <GlassPane className="activity-timeline-chart">
+          </div>
+          <div className="activity-timeline-chart">
             {timeline && (
               <div className="activity-timeline-axis" aria-hidden="true">
                 {timeline.labels.map((label, index) => (
@@ -263,7 +251,6 @@ export function ActivityTimeline({
                           progress={entry.percent}
                           tone={statusTone(entry)}
                           blocked={waits.length > 0}
-                          selected={selected?.entry.key === entry.key}
                         />
                       </>
                     );
@@ -272,8 +259,10 @@ export function ActivityTimeline({
                         key={entry.key}
                         entry={entry}
                         label={label}
-                        selected={desktop ? selected?.entry.key === entry.key : undefined}
-                        onSelect={() => currentSelection(entry)}
+                        onSelect={() => {
+                          onPlan(order && gameId ? { gameId, order } : undefined);
+                          (entry.review ?? entry.open)();
+                        }}
                       >
                         {contents}
                       </ActivityTimelineTicket>
@@ -295,11 +284,8 @@ export function ActivityTimeline({
                 <i />
               </div>
             )}
-          </GlassPane>
-          {desktop && selected && (
-            <ActivityDetail entry={selected.entry} entries={rows.map((row) => row.entry)} order={order} />
-          )}
-        </>
+          </div>
+        </GlassPane>
       )}
     </section>
   );
@@ -308,13 +294,11 @@ export function ActivityTimeline({
 function ActivityTimelineTicket({
   entry,
   label,
-  selected,
   onSelect,
   children,
 }: {
   entry: ActivityEntry;
   label: string;
-  selected?: boolean;
   onSelect(): void;
   children: ReactNode;
 }) {
@@ -328,7 +312,6 @@ function ActivityTimelineTicket({
       onClick={onSelect}
       onFocus={() => focusSelf()}
       aria-label={label}
-      aria-pressed={selected}
       title={label}
     >
       {children}
