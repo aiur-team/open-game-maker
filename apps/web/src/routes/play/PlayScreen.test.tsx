@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -50,7 +50,10 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe('a shared /play link', () => {
   it('shows coming soon without sending the visitor to sign in', async () => {
@@ -112,5 +115,29 @@ describe('a shared /play link', () => {
     renderPlay('/play/nothing-here');
 
     expect(await screen.findByRole('status')).toHaveTextContent('This link doesn’t point at a game.');
+  });
+
+  // #3979: on a phone a request gets lost easily, and only a reload would have asked again.
+  it('opens the game by itself after lost requests, and speaks up only when they go on', async () => {
+    vi.useFakeTimers();
+    mockedApi.mockRejectedValue(new TypeError('Load failed'));
+    renderPlay('/play/castle-game');
+    await wait(2_900);
+    expect(screen.queryByRole('status')).toBeNull();
+    await wait(200);
+    expect(screen.getByRole('status')).toHaveTextContent('Couldn’t open that game. Try again.');
+
+    mockedApi.mockResolvedValue({ game });
+    await wait(5_100);
+    expect(screen.getByText('/g/g_castle?mode=play')).toBeVisible();
+  });
+
+  it('asks only once when the answer is a refusal', async () => {
+    vi.useFakeTimers();
+    mockedApi.mockRejectedValue(new ApiError(403, { error: 'private_game' }));
+    renderPlay('/play/castle-game');
+    await wait(60_000);
+    expect(screen.getByRole('status')).toHaveTextContent('You don’t have access to this game.');
+    expect(mockedApi).toHaveBeenCalledTimes(1);
   });
 });
