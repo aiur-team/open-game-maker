@@ -162,6 +162,24 @@ test('a finished task opens at its newest line and scrolls back to the start', a
   await checkHistory(page, info);
 });
 
+test('on a computer an open task shows only its own message box', async ({ page, isMobile }, info) => {
+  test.skip(isMobile, 'The wide task window opens on a computer');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockTask(page);
+  const messages = story().slice(0, 12);
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) =>
+    route.fulfill({ json: { messages, workerUnavailable: false } }),
+  );
+  await page.goto('/all/activity?game=g_1');
+  await expect(page.locator('.executor-chat-bar')).toBeVisible();
+  await page.getByText('Jump task', { exact: true }).first().click();
+  await expect(page.locator('.ticket-conversation-dialog.tkm')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('task-on-a-computer.png') });
+  await ownMessageBox(page);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.executor-chat-bar')).toBeVisible();
+});
+
 test('a formatted message stays inside its bubble and only its table and code scroll', async ({ page }) => {
   await mockTask(page);
   const wide =

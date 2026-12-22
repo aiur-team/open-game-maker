@@ -91,7 +91,7 @@ const capability = vi.hoisted(() => ({ creator: true }));
 const mapEditor = vi.hoisted(() => ({ real: false }));
 vi.mock('../../lib/api/capability', () => ({
   useCreatorCapability: () => capability.creator && session.capability === 'creator',
-  useCapability: () => ({ data: { requireGameGrants: false } }),
+  useCapability: () => ({ data: { requireGameGrants: false }, isSuccess: true }),
 }));
 
 const host = vi.hoisted(() => {
@@ -205,6 +205,8 @@ const session = vi.hoisted(() => ({
   platformRole: 'none' as 'none' | 'qa' | 'admin',
   attested: true,
   meError: false,
+  meErrorValue: undefined as unknown,
+  askMe: vi.fn(),
 }));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: session.userId, email: 'player@example.test' } } }),
@@ -213,9 +215,10 @@ vi.mock('../admin/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../admin/api')>()),
   useAdminMe: () => ({
     data: { user: { id: session.userId }, capability: session.capability, platformRole: session.platformRole },
-    attested: session.attested,
+    attested: session.attested && !session.meError,
     isError: session.meError,
-    refetch: vi.fn(),
+    error: session.meErrorValue,
+    refetch: session.askMe,
   }),
 }));
 const branchList = vi.hoisted(() => ({ value: undefined as Array<{ id: string; name: string }> | undefined }));
@@ -382,6 +385,7 @@ beforeEach(() => {
   session.capability = 'creator';
   session.attested = true;
   session.meError = false;
+  session.meErrorValue = undefined;
   playerSave.recovery = undefined;
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: true });
   editorApi.requestArtifactAccess.mockResolvedValue({ allowed: true });
