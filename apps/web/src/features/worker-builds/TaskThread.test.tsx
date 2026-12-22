@@ -102,6 +102,24 @@ it('replies to what the agent shows and says, never to the system’s own lines'
   expect(layout.reply).toMatchObject({ key: 'message:words', text: 'I added the moonlight.' });
 });
 
+// #3257: a task that is not finished answers the creator in its own chat.
+it('says below the last message that an answer is on its way', () => {
+  render(
+    <Task>
+      <TaskThread
+        jobId="j_1"
+        rows={[line('question', 'text', { actor: 'creator', text: 'Which door is it?' })]}
+        thinking
+      />
+    </Task>,
+  );
+  const thinking = screen.getByRole('status');
+  expect(thinking).toHaveTextContent('Thinking…');
+  expect(screen.getByText('Which door is it?').compareDocumentPosition(thinking)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+});
+
 it('leads from a creator’s reply back to the message it answers', () => {
   show([
     line('words', 'text', { text: 'I added the moonlight.' }),

@@ -8,7 +8,16 @@ import { CoreMessages, Message, type TicketMessage } from './TicketConversationM
 import { useReviewLayout } from './TicketReviewLayout';
 
 /** What was said and decided on a task, oldest first: its own thread together with the rows of its build chat. */
-export function TaskThread({ jobId, rows = [] }: { jobId?: string; rows?: StreamedChatMessage[] }) {
+export function TaskThread({
+  jobId,
+  rows = [],
+  thinking,
+}: {
+  jobId?: string;
+  rows?: StreamedChatMessage[];
+  /** An answer to the creator's last message is on its way. */
+  thinking?: boolean;
+}) {
   const layout = useReviewLayout();
   const thread = useTaskThread();
   const jump = layout?.jump;
@@ -19,7 +28,7 @@ export function TaskThread({ jobId, rows = [] }: { jobId?: string; rows?: Stream
     if (!jump || !sourceId || !history?.hasOlder || history.loadingOlder) return;
     if (!document.getElementById(sourceId(jump))) void history.loadOlder();
   }, [jump, sourceId, history?.hasOlder, history?.loadingOlder, history?.loadOlder]);
-  if (!thread || !history) return <MessageRows messages={rows} />;
+  if (!thread || !history) return <MessageRows messages={rows} thinking={thinking} />;
 
   const { target, creatorId, data } = thread;
   const { chat, sending, loading, failed, canReadReviews } = data;
@@ -55,6 +64,7 @@ export function TaskThread({ jobId, rows = [] }: { jobId?: string; rows?: Stream
       ) : (
         orderThread<never>(messages, []).map((entry) => <Fragment key={entry.key}>{line(entry.item)}</Fragment>)
       )}
+      <MessageRows messages={[]} thinking={thinking} />
       {loading && <p role="status">Loading conversation…</p>}
       {failed && (
         <p role="alert">

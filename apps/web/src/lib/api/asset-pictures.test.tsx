@@ -67,7 +67,7 @@ const report: GameCommand = {
 const nothing = () => {};
 
 it.each<[string, number, () => ReactNode]>([
-  ['a picture question', 2, () => <ReviewCommandCard command={command as CreatorCommand} />],
+  ['a picture question', 2, () => <ReviewCommandCard command={command as CreatorCommand} onAnswered={nothing} />],
   [
     'the tasks in the Edit menu',
     1,

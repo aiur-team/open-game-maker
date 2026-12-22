@@ -197,3 +197,40 @@ it('keeps following when a scroll event arrives after the view shrank', () => {
     vi.unstubAllGlobals();
   }
 });
+
+// #3257: the same for the thread's own scroll to a new reply, which a phone left below the thread: the question had
+// wrapped onto more lines, so the composer grew before the browser reported that scroll.
+it('stays on the latest message when the composer grows before the last scroll is reported', () => {
+  let resize: () => void = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  try {
+    const { rerender } = render(<Conversation>Question</Conversation>);
+    const log = screen.getByRole('log');
+    let view = 472;
+    let top = 0;
+    Object.defineProperties(log, {
+      scrollHeight: { value: 7120 },
+      clientHeight: { get: () => view },
+      scrollTop: { get: () => top, set: (value: number) => (top = Math.min(value, 7120 - view)) },
+    });
+    rerender(<Conversation>Reply</Conversation>);
+    expect(top).toBe(6648);
+
+    view = 405;
+    fireEvent.scroll(log);
+    resize();
+    expect(top).toBe(6715);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

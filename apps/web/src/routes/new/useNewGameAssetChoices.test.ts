@@ -1,9 +1,13 @@
 import { ScopeChoices } from '@ogm/contracts/browser';
-import { expect, it } from 'vitest';
+import { createElement, type PropsWithChildren } from 'react';
+import { afterEach, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
+import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoices';
+
+afterEach(() => sessionStorage.clear());
 
 it('includes visual and sound choices, category reviews and note-only preferences in the planning brief', () => {
   const rated = (item: AssetBrowserItem, review: Pick<SoundReview, 'kind' | 'note'>): SoundReview => ({
@@ -50,4 +54,29 @@ it('clears previous visual choices when the look changes', () => {
   });
   act(() => result.current.clearVisual());
   expect(result.current.preferences).toEqual([{ id: 'music', name: 'Music', review: 'want' }]);
+});
+
+// The brief and the finished game are made from these, so a refresh that lost them would make a different game (#3257).
+it('brings back the picks and ratings of both asset steps after a refresh', () => {
+  const visit = () => {
+    const memory = wizardMemory('creator', true);
+    return renderHook(() => useNewGameAssetChoices(), {
+      wrapper: ({ children }: PropsWithChildren) =>
+        createElement(WizardMemoryContext.Provider, { value: memory }, children),
+    });
+  };
+  const { result, unmount } = visit();
+  act(() => {
+    result.current.setAssetPicks([{ id: 'hero', name: 'Hero' }]);
+    result.current.setSoundPicks([{ id: 'music', name: 'Music' }]);
+    result.current.rate(false, [{ id: 'trees', name: 'Trees' }], 'avoid');
+    result.current.rate(true, [{ id: 'rain', name: 'Rain' }], undefined, 'For the forest');
+  });
+  unmount();
+  expect(visit().result.current.preferences).toEqual([
+    { id: 'hero', name: 'Hero', review: 'want' },
+    { id: 'music', name: 'Music', review: 'want' },
+    { id: 'trees', name: 'Trees', review: 'avoid' },
+    { id: 'rain', name: 'Rain', note: 'For the forest' },
+  ]);
 });
