@@ -256,7 +256,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let disposed = false;
   let current: Omit<GameFrameState, 'dropped'> = { bridgeState: 'connecting' };
   let frame!: FrameLike;
-  const designs = new FrameDesigns(() => frame);
+  const designs = new FrameDesigns(() => frame, options.onFault);
   const sendDesign: GameFrameController['applyDesign'] = (...design) => designs.send(...design);
   let pauseHolds = 0;
   let startupRestorePending = options.startupRestore !== undefined;
