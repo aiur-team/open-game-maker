@@ -7,6 +7,11 @@
 }
 
 .ogm-glass-sheet.chat-sheet {
+  /* The board's .rim --rim-grad (glass.css), the ring on the sheet, its orbs and the composer. */
+  --ogm-component-rim: var(--board-rim);
+  /* 8px, the 18/1.2 title, 4px, the 24px status line, 8px. */
+  --chat-head-height: calc(20px + 21.6px * var(--ogm-text-scale, 1) + max(24px, 17.55px * var(--ogm-text-scale, 1)));
+
   inset: auto 0 0;
   width: min(100%, 560px);
   height: 70.38dvh;
@@ -30,19 +35,19 @@
 
 .chat-sheet .chat-head {
   position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
+  box-sizing: border-box;
+  height: var(--chat-head-height);
   align-items: center;
   gap: 10px;
   padding: 8px max(12px, var(--safe-r, 0px)) 8px max(18px, var(--safe-l, 0px));
 }
 
-/* Unlike a navigation overlay, this header occupies its own row above the scrollable thread. */
-.chat-sheet .chat-head::before {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  content: none;
+/* Messages scroll under the pinned heading (Kevin 2026-12-14, #2974). At rest the thread sits where the board has it. */
+.chat-sheet .chat-head + * {
+  margin-top: calc(-1 * var(--chat-head-height));
 }
 
 .chat-sheet .chat-head .tt {
@@ -71,6 +76,11 @@
   color: var(--ogm-ink-muted);
 }
 
+.chat-sheet .chat-head .ogm-glass-orb {
+  --ogm-orb-icon: 18px;
+  box-shadow: var(--ogm-component-orb-shadow);
+}
+
 .chat-sheet .chat-activity-icon {
   color: var(--ogm-role-agents);
 }
@@ -79,7 +89,8 @@
   flex: 1;
   min-height: 0;
   max-height: none;
-  padding: 4px max(14px, var(--safe-r, 0px)) 10px max(14px, var(--safe-l, 0px));
+  padding: calc(var(--chat-head-height) + 4px) max(14px, var(--safe-r, 0px)) 10px max(14px, var(--safe-l, 0px));
+  scroll-padding-top: var(--chat-head-height);
 }
 
 /* Anchor a short thread at the bottom while letting long histories scroll to the first line. */
@@ -87,7 +98,7 @@
   margin-block-start: auto;
 }
 
-/* The AgentChat board's conversation material (chat.css lines 14–15). */
+/* The board's conversation material (chat.css lines 14–15), as in Talk (talk-board.css). */
 .chat-sheet .ogm-message-self:not(.ogm-message-failed) {
   background: var(--ogm-glass-gloss), var(--ogm-role-chat);
 }
@@ -110,6 +121,39 @@
 
 .chat-sheet .ogm-glass-composer {
   --aiur-composer-bg: var(--ogm-glass-fill);
+}
+
+/* The composer's buttons are the board's .rim .orb.sm: a rim ring instead of side borders. */
+.chat-sheet aiur-composer::part(attach),
+.chat-sheet aiur-composer::part(cancel),
+.chat-sheet aiur-composer::part(mic),
+.chat-sheet aiur-composer::part(voice),
+.chat-sheet aiur-composer::part(send) {
+  position: relative;
+  border-color: transparent;
+  -webkit-backdrop-filter: var(--ogm-component-orb-blur);
+  backdrop-filter: var(--ogm-component-orb-blur);
+}
+
+.chat-sheet aiur-composer::part(attach)::after,
+.chat-sheet aiur-composer::part(cancel)::after,
+.chat-sheet aiur-composer::part(mic)::after,
+.chat-sheet aiur-composer::part(voice)::after,
+.chat-sheet aiur-composer::part(send)::after {
+  position: absolute;
+  inset: calc(-1 * var(--ogm-component-rim-width));
+  padding: var(--ogm-component-rim-width);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
 }
 
 /* The board's input remains a 40px row for a single line. Explicit newlines can still grow the textarea. */
@@ -170,9 +214,14 @@
   height: 100%;
 }
 
-/* glass.css's `.msg img` applies the board's top inset inside the square pick. */
-.chat-sheet .pick > img {
+/* glass.css's `.msg img` applies to the option pictures and the cost gem alike: 8px down, and the pictures rounded. */
+.chat-sheet .pick > img,
+.chat-sheet .glass-composer-cost img {
   margin-top: 8px;
+}
+
+.chat-sheet .pick > img {
+  border-radius: var(--ogm-radius-sm);
 }
 
 .chat-sheet .pick .ogm-choice-letter {

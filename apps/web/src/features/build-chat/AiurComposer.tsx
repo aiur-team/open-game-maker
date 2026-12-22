@@ -215,6 +215,7 @@ export function AiurComposer({
     const {
       sync: syncControls,
       setCaption,
+      setLiveCaption,
       toggleMicrophone,
       dispose: disposeVoiceControls,
     } = bindComposerVoiceControls(element, {
@@ -492,7 +493,7 @@ export function AiurComposer({
                 };
                 voice.on('transcript', (frame) => {
                   // The composer caption shows the interim words; the transcript keeps each turn.
-                  setCaption(undefined, frame.kind === 'partial' ? frame.text : '');
+                  setLiveCaption(frame.kind === 'partial' ? frame.text : '');
                   updateTranscript(frame);
                 });
                 if (executor) {

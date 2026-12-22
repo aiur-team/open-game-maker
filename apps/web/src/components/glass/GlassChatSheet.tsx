@@ -49,7 +49,7 @@ export function GlassChatSheet({
                   onOpenActivity();
                 }}
               >
-                <Icon name="activity" className="chat-activity-icon" />
+                <Icon name="menuActivity" className="chat-activity-icon" />
               </GlassOrb>
             )}
             <GlassOrb size="sm" aria-label="Minimise" onClick={onClose}>

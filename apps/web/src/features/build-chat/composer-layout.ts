@@ -13,6 +13,9 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       overflow-wrap: anywhere;
     }
     button svg { width: 18px; height: 18px; }
+    /* ChatComposer.dc.html's stroke weights; the mic keeps the default 2. */
+    .attach svg, .cancel svg { stroke-width: 2.2; }
+    .voice svg, .send svg { stroke-width: 2.4; }
     ${reading === 'inline' ? '.row { flex-wrap: nowrap; }' : ''}
     [part='voice-caption'] { display: none; }
     :host(:not([data-recording])) .card:has(textarea:placeholder-shown):not(:has(.attachments > *)) .send:disabled {
@@ -76,6 +79,8 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
     }
     .wave i { width: 4px; height: 24px; }
     .wave i:nth-last-child(n + 10) { display: none; }
+    /* In a call the app draws the bars (composer-wave.ts); dictation scales them through the vendor's transform. */
+    :host([data-live-call]) .wave i { height: var(--wave-bar, 2.4px); transform: none !important; }
     :host([data-mic-muted]) .wave i {
       height: 4px;
       background: var(--aiur-composer-muted-wave);

@@ -5,7 +5,7 @@
    the artboard root for the prod rim and gloss. Chat's one accent is blue. */
 .chat-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;display:flex;flex-direction:column}
 .chat-grab{align-self:center;flex:none;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.35);margin-top:8px}
-.chat-head{display:flex;align-items:center;gap:10px;padding:8px 12px 8px 18px}
+.chat-head{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px 8px 18px}
 .chat-head .tt{flex:1;min-width:0}
 .chat-head .h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-head .meta{display:flex;gap:6px;align-items:center;margin-top:4px}

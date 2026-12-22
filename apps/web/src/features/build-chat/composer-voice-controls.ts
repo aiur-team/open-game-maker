@@ -69,6 +69,15 @@ export function bindComposerVoiceControls(
     const trailingText = text && partial ? ` ${partial}` : partial;
     if (interim.textContent !== trailingText) interim.textContent = trailingText;
   };
+  // A live frame carries the whole turn so far: words the last frame already had are settled, the rest may still change.
+  let heard: string[] = [];
+  const setLiveCaption = (text: string) => {
+    const words = text.split(/\s+/);
+    const changed = words.findIndex((word, index) => word !== heard[index]);
+    const settled = changed === -1 ? words.length : changed;
+    setCaption(words.slice(0, settled).join(' '), words.slice(settled).join(' '));
+    heard = words;
+  };
   const sync = () => {
     const inVoice = active();
     if (!inVoice) microphoneMuted.current = false;
@@ -144,6 +153,7 @@ export function bindComposerVoiceControls(
   return {
     sync,
     setCaption,
+    setLiveCaption,
     toggleMicrophone,
     dispose() {
       observer.disconnect();
