@@ -50,6 +50,7 @@ it('ends with the ticket’s stills, read with the same Activity scope as the wo
 it('keeps the timeline available when workflow fails, then retries it', async () => {
   const { answered, answer } = heldBack();
   let attempts = 0;
+  let timeline = [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
@@ -57,12 +58,11 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
         attempts += 1;
         return attempts === 1 ? Response.json({ error: 'workflow_unavailable' }, { status: 503 }) : answered;
       }
-      return Response.json({
-        timeline: [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }],
-      });
+      return Response.json({ timeline });
     }),
   );
-  view(new QueryClient());
+  const client = new QueryClient();
+  view(client);
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
   expect(await screen.findByText('Started')).toBeVisible();
   expect(screen.queryByText('Loading workflow…')).toBeNull();
@@ -74,6 +74,10 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
   // aiur is on here: a ticket it has no workflow for keeps this note, and its detail may not exist (#3661).
   expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
+  // aiur records every step itself, so here an empty history does mean no activity.
+  timeline = [];
+  await act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
+  expect(await screen.findByText('No activity yet.')).toBeVisible();
 });
 
 // #3661: aiur is switched off on purpose and the label queue has no workflow, so the ticket's own detail names the task.
@@ -122,19 +126,23 @@ it('leaves the timeline out while aiur is off until something is recorded', asyn
   // OGM notes a start or a finish when it reads the ticket, so this one ran and stopped with no history.
   const stopped = { ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'error' };
   const answer = whileOff(() => Response.json(stopped));
-  let timeline: object[] = [];
+  let timeline = () => Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: RequestInfo | URL) =>
-      String(url).includes('/timeline') ? Response.json({ timeline }) : answer(url),
-    ),
+    vi.fn(async (url: RequestInfo | URL) => (String(url).includes('/timeline') ? timeline() : answer(url))),
   );
   const client = new QueryClient();
+  const readAgain = () => act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
   view(client);
   expect(await screen.findByText('Stopped')).toBeVisible();
+  // A read that really failed still says so.
+  expect(await screen.findByText('Could not load the ticket timeline.')).toBeVisible();
+  timeline = () => Response.json({ timeline: [] });
+  await readAgain();
   expect(await screen.findByText('No activity yet.')).not.toBeVisible();
-  timeline = [{ at: '2026-12-22T02:30:00Z', kind: 'closed', label: 'Closed', quote: null }];
-  await act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
+  timeline = () =>
+    Response.json({ timeline: [{ at: '2026-12-22T02:30:00Z', kind: 'closed', label: 'Closed', quote: null }] });
+  await readAgain();
   expect(await screen.findByText('Closed')).toBeVisible();
 });
 
