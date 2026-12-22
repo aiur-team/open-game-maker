@@ -143,12 +143,16 @@ test('the button beside a placed thing takes it to the chat', async ({ page }) =
   await expect(page.locator('#edit-chat').getByRole('button', { name: 'Remove Goblin Brute' })).toBeVisible();
 });
 
-test('the rest of the catalogue opens over nothing but the game, and gives the editor back', async ({ page }) => {
+test('the rest of the catalogue opens over nothing but the game, and gives the editor back', async ({ page }, {
+  project,
+}) => {
   await openArena(page);
   await card(page, 'More from the catalogue').click();
   await expect(page.getByRole('region', { name: 'Add assets' })).toBeVisible();
-  await expect(mode(page, 'Play')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Hand', exact: true })).toBeHidden();
+  /* A wide screen has room for the editor beside the sheet. */
+  const visible = project.name === 'desktop';
+  await expect(mode(page, 'Play')).toBeVisible({ visible });
+  await expect(page.getByRole('button', { name: 'Hand', exact: true })).toBeVisible({ visible });
   await page.getByRole('button', { name: 'Back to the editor' }).click();
   await expect(card(page, 'More from the catalogue')).toBeFocused();
   await expect(mode(page, 'Play')).toBeVisible();

@@ -1,9 +1,19 @@
 import type { GameFrame } from '@gm/host';
-import type { GameToHost, SceneHead, SceneRef } from '@ogm/contracts/browser';
+import type { GameToHost, SceneEntry, SceneHead } from '@ogm/contracts/browser';
 import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
 
 import { api } from '../../lib/api/client';
 import type { MountGameFrameOptions } from './frame';
+
+/** What the host offers a game that shows the creator's scenes. */
+export const SCENE_CAPABILITIES = ['scenes', 'scenes.fields'] as const;
+
+/** What the running build can do with a scene. */
+export type FrameScenes = {
+  sceneLoading?: boolean;
+  /** It can start a run that holds the scene. */
+  sceneTry?: boolean;
+};
 
 type SceneRequest = Extract<GameToHost, { t: 'scenes.request' }>['payload'];
 type SceneOptions = Pick<
@@ -103,7 +113,10 @@ export class FrameSceneWork {
     };
     const result =
       request.kind === 'list'
-        ? api<{ scenes: SceneRef[]; grant?: string }>(`${root}?build=${build}`, init).then(({ scenes, grant }) => {
+        ? api<{ scenes: SceneEntry[]; grant?: string }>(
+            `${root}?build=${build}${request.fields ? '&fields=1' : ''}`,
+            init,
+          ).then(({ scenes, grant }) => {
             this.acceptGrant(grant);
             return { kind: 'list' as const, scenes };
           })

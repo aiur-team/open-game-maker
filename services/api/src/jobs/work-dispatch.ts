@@ -1,6 +1,7 @@
 import {
   createGitHubWorkRunner,
   createRunLogHistory,
+  createStillReader,
   createWorkerStartedAt,
   createWorkerStop,
   createWorkerWake,
@@ -12,6 +13,7 @@ import {
   type IssuesClient,
 } from '@ogm/builder';
 import { ConfigError, loadEnv } from '@ogm/config';
+import type { WorkRunner } from '@ogm/contracts';
 
 import type { AppDeps } from '../app/types.js';
 import { markRunning, type LifecycleDeps } from './spend-cap.js';
@@ -21,8 +23,8 @@ import { startWorkPoller } from './work-poller.js';
 
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
 // `OGM_RUN_LOGS_DIR`: the launcher's per-ticket state. The runner reads its run logs back as each task's history
-// (#3518), its unit names to stop a cancelled ticket's worker (#3667) and its run times for the turnaround clock, and
-// leaves a wake file there so new work starts before the next tick (#3313).
+// (#3518), its workers' stills (#2955), its unit names to stop a cancelled ticket's worker (#3667) and its run times for
+// the turnaround clock, and leaves a wake file there so new work starts before the next tick (#3313).
 const workEnvSpec = {
   OGM_WORK_RUNNER: { kind: 'string', default: 'github' },
   OGM_RUN_LOGS_DIR: { kind: 'path', required: false },
@@ -69,7 +71,7 @@ export function createWorkDispatch(
     };
   }
   const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
-  const runner = createGitHubWorkRunner({
+  const github = createGitHubWorkRunner({
     issues: input.issues,
     request,
     events: createWorkEventLog(deps.db),
@@ -82,6 +84,7 @@ export function createWorkDispatch(
         }
       : {}),
   });
+  const runner: WorkRunner = { ...github, ...(runLogs ? createStillReader(runLogs) : {}) };
   deps.registry.workRunner = runner;
   return {
     intake: workRunnerIntake(

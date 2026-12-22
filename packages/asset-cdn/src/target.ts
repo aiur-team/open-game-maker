@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 /** What a HEAD on the store reports for one object. Providers report the SHA-256 they stored or checked. */
@@ -19,7 +19,13 @@ export function assertObjectKey(key: string): void {
   if (!OBJECT_KEY.test(key)) throw new TypeError('Invalid CDN object key');
 }
 
-/** A directory standing in for the provider: tests, and a local dry run before an account exists. */
+/** Marks a folder this store made. The shared blobs of the games root carry the same kind of names, and are originals. */
+export const STORE_MARK = '.ogm-cdn-store';
+
+/**
+ * A directory standing in for the provider: tests, and a local dry run before an account exists. It deletes only in a
+ * folder that was empty when it first wrote there, so a wrong path never costs a local original.
+ */
 export class FsCdnTarget implements CdnTarget {
   constructor(private readonly root: string) {}
 
@@ -37,6 +43,7 @@ export class FsCdnTarget implements CdnTarget {
   async put(key: string, bytes: Uint8Array): Promise<void> {
     assertObjectKey(key);
     await mkdir(this.root, { recursive: true });
+    if (!(await readdir(this.root)).length) await writeFile(join(this.root, STORE_MARK), '');
     const temporary = join(this.root, `.${randomUUID()}.tmp`);
     try {
       await writeFile(temporary, bytes, { flag: 'wx' });
@@ -48,6 +55,9 @@ export class FsCdnTarget implements CdnTarget {
 
   async delete(key: string): Promise<void> {
     assertObjectKey(key);
+    await access(join(this.root, STORE_MARK)).catch(() => {
+      throw new Error(`${this.root} is not a CDN store this command made; nothing deleted`);
+    });
     await rm(join(this.root, key), { force: true });
   }
 

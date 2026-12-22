@@ -201,6 +201,16 @@ export function BrowserReviewCircle({
   );
 }
 
+/** One count of the reviews given so far, beside its icon. The group around it says the counts in words. */
+export function BrowserReviewCount({ icon, count }: { icon: string; count: number }) {
+  return (
+    <span aria-hidden="true">
+      <CatalogueIcon name={icon} size={16} />
+      {count}
+    </span>
+  );
+}
+
 export function BrowserMarker({ item, selected }: { item: AssetBrowserItem; selected: boolean }) {
   const status = selected ? 'selected' : (item.state ?? 'unallowed');
   return (
