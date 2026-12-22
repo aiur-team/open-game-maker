@@ -54,10 +54,19 @@ export type ArenaControls = {
   /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
   test(layout: ArenaPlacement[]): void;
   reset(): void;
+  /** Go back to editing. With `stay`, the placed things stand where they did; a tested card leaves the arena. */
+  stop(stay?: boolean): void;
   close(cancelPending?: boolean): void;
   /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
   place(point: { x: number; y: number }): Promise<string | undefined>;
 };
+
+/** The bridge serializes the whole envelope; reserve both maximum identifier lengths. */
+function tooLongForBridge(layout: ArenaPlacement[]) {
+  const id = 'x'.repeat(64);
+  const payload = { phase: 'reset', layout, operationId: id };
+  return JSON.stringify({ v: 1, id, t: 'editor.arena', payload }).length > BRIDGE_MAX_BYTES;
+}
 
 const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
   one.length === other.length && one.every((entry, index) => entry === other[index]);
@@ -388,14 +397,7 @@ export function useArena(
     if (current.current.closing) pushToast(message);
   };
   const commit = (next: ArenaPlacement[]) => {
-    // The bridge serializes the whole envelope; reserve both maximum identifier lengths.
-    const envelope = {
-      v: 1,
-      id: 'x'.repeat(64),
-      t: 'editor.arena',
-      payload: { phase: 'reset', layout: next, operationId: 'x'.repeat(64) },
-    };
-    if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) {
+    if (tooLongForBridge(next)) {
       reportPlacementError('The arena is full. Remove an enemy before placing another.');
       return false;
     }
@@ -499,6 +501,7 @@ export function useArena(
       controls.play();
     },
     reset: resetArena,
+    stop: (stay) => (stay && playing && !current.current.tested ? resetArena() : controls.close()),
     close(cancelPending = false) {
       if (!current.current.active && !current.current.closing) return;
       if (current.current.pending > 0 && !cancelPending) {

@@ -51,7 +51,7 @@ async function openScene(page: Page) {
     await page.getByRole('button', { name: /^(?:Expand|Show) the panel$/u }).click();
   };
   return {
-    /** The middle of a cell on the page. The drawer covers the lower half of the map on a phone. */
+    /** The middle of a cell on the page. On a phone the map's own buttons lie over its first cells. */
     async cell(x: number, y: number): Promise<Point> {
       const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);
       const [scale, left, top] = view as [number, number, number];
@@ -102,10 +102,11 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   await hand.move(hand.at(spot));
   await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
   /* The mark is the cell itself. */
-  const [mark, next] = [await middle(ghost(page).locator('svg')), await cell(4, 1)];
-  expect(Math.abs(mark.x - spot.x)).toBeLessThan(1);
-  expect(Math.abs(mark.y - spot.y)).toBeLessThan(1);
-  expect(Math.abs((await ghost(page).locator('svg').boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+  const mark = ghost(page).locator('> svg').first();
+  const [centre, next] = [await middle(mark), await cell(4, 1)];
+  expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
+  expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
+  expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
   await hand.up();
 
   await expect(held).toHaveCount(0);
@@ -115,7 +116,7 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
 
   /* The game's checkout has no such model, so the scene could not show it. */
   await card(page, 'Doorway').click();
-  const other = await cell(1, 1);
+  const other = await cell(5, 5);
   await hand.down(other);
   await hand.up();
   await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
@@ -132,12 +133,12 @@ test('the brush paints the cells it goes over, as one step', async ({ page }, { 
     for (const [index, at] of cells.entries()) await (index ? hand.move : hand.down)(await cell(...at));
     await hand.up();
   };
-  await stroke([1, 1], [4, 1], [4, 3]);
+  await stroke([3, 3], [6, 3], [6, 5]);
   await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'true');
-  const row = [...[1, 2, 3, 4].map((x) => [model('floor'), x, 1]), [model('floor'), 4, 2], [model('floor'), 4, 3]];
+  const row = [...[3, 4, 5, 6].map((x) => [model('floor'), x, 3]), [model('floor'), 6, 4], [model('floor'), 6, 5]];
   expect(await saved()).toEqual(row);
 
-  await stroke([2, 3]);
+  await stroke([4, 5]);
   expect(await saved()).toHaveLength(7);
   for (const left of [6, 0]) {
     await tray('Undo');
@@ -146,9 +147,9 @@ test('the brush paints the cells it goes over, as one step', async ({ page }, { 
 
   /* Without the brush a drag over the map pans it, also with a card in hand. */
   await button(page, 'Brush').click();
-  const before = await cell(1, 1);
-  await stroke([1, 1], [3, 1]);
-  expect((await cell(1, 1)).x).toBeGreaterThan(before.x + 10);
+  const before = await cell(3, 3);
+  await stroke([3, 3], [5, 3]);
+  expect((await cell(3, 3)).x).toBeGreaterThan(before.x + 10);
   await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'true');
   await unchanged();
 });
@@ -163,7 +164,10 @@ test('a card on the level becomes a thing in the game’s design', async ({ page
       },
     ],
   };
-  const { transactions } = await openArena(page, { editorCategories: [things] });
+  const { transactions } = await openArena(page, {
+    editorCategories: [things],
+    capabilities: ['live-edit', 'editor.project'],
+  });
   const tap = async (name: string, column: number, row: number) => {
     await card(page, name).click();
     const { x, y } = await levelCell(page, column, row);

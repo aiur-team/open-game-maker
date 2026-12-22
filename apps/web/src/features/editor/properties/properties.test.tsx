@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ControlDecl, EditorCategory, EditorField, EditorCommand } from '@ogm/contracts/browser';
+import type { ArenaPlacement, ControlDecl, EditorCategory, EditorCommand, EditorField } from '@ogm/contracts/browser';
 
 import type { ArenaControls } from '../arena';
 import { useEditorShell } from '../shell';
@@ -58,13 +58,10 @@ const type = (name: string, value: string) => {
 
 afterEach(() => vi.unstubAllGlobals());
 
+const data = { level: 3, hp: 9 };
+const placement: ArenaPlacement = { id: 'one', enemy: 'brute', position: [3, 0, 2], data };
+
 describe('a thing placed in the arena', () => {
-  const placement = {
-    id: 'one',
-    enemy: 'brute',
-    position: [3, 0, 2] as [number, number, number],
-    data: { level: 3, hp: 9 },
-  };
   const place = (arena: Partial<ArenaControls> = {}, props: Parameters<typeof renderEditor>[0] = {}) => {
     const controls = {
       ...{ active: true, layout: [placement], playing: false, pending: 0, available: true, recoveryRequired: false },
@@ -97,15 +94,32 @@ describe('a thing placed in the arena', () => {
     expect(controls.update).toHaveBeenCalledWith('one', { data: { level: 3, hp: 9, patrol: true } });
   });
 
-  it('swaps its animation from the catalogue, and takes the swap away', () => {
+  it('is changed once by a drag of a slider, with the value it is let go at', () => {
+    const { controls } = place();
+    const level = screen.getByRole<HTMLInputElement>('slider', { name: 'Enemy level' });
+    fireEvent.pointerDown(level);
+    fireEvent.change(level, { target: { value: '4' } });
+    fireEvent.change(level, { target: { value: '5' } });
+    expect(level.value).toBe('5');
+    expect(controls.update).not.toHaveBeenCalled();
+    fireEvent.pointerUp(level);
+    expect(vi.mocked(controls.update).mock.calls).toEqual([['one', { data: { level: 5, hp: 9, patrol: false } }]]);
+  });
+
+  it('has the fields of its chip when it is an approved asset, which has no card of its own', () => {
+    place({ layout: [{ ...placement, enemy: 'monsters', asset: 'pack/orc' }] });
+    expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Enemy level' }).value).toBe('3');
+  });
+
+  it('swaps its animation from the catalogue, and takes the swap away', async () => {
     const attack = { id: 'pack/old', clip: 'Swing' };
-    const { controls } = place({ layout: [{ ...placement, data: { ...placement.data, attack } }] });
+    const { controls } = place({ layout: [{ ...placement, data: { ...data, attack } }] });
     fireEvent.click(screen.getByRole('button', { name: 'Attack: Swing' }));
     fireEvent.click(screen.getByText('Use Slam'));
     expect(controls.update).toHaveBeenLastCalledWith('one', {
       data: { level: 3, hp: 9, patrol: false, attack: { id: 'pack/slam', clip: 'Slam' } },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Attack: Swing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Attack: Swing' }));
     fireEvent.click(screen.getByText('Undo pick'));
     expect(vi.mocked(controls.update).mock.lastCall).toStrictEqual([
       'one',

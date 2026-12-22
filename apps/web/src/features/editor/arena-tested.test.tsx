@@ -15,11 +15,13 @@ const brute = { id: 'brute', label: 'Brute' };
 function renderArena({ available = true } = {}) {
   const sent: unknown[] = [];
   let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
+  let report!: (failure: { phase: 'play'; operationId: string; message: string }) => void;
   const frame = {
     editorArena: (update: object) => `arena-${sent.push(update)}`,
     setMode: (mode: string) => sent.push(mode),
     project: async () => [4, 0, 2],
     onArenaApplied: (callback: typeof applied) => ((applied = callback), vi.fn()),
+    onArenaError: (callback: typeof report) => ((report = callback), vi.fn()),
   } as unknown as GameFrameController;
   const setPlaying = vi.fn();
   const { result } = renderHook(() => useArena(frame, 'game', setPlaying, false, available));
@@ -34,6 +36,7 @@ function renderArena({ available = true } = {}) {
     place,
     arena: () => result.current,
     apply: (result: Parameters<typeof applied>[0]) => act(() => applied(result)),
+    refuse: (operationId: string) => act(() => report({ phase: 'play', operationId, message: 'Error: not now' })),
   };
 }
 
@@ -44,7 +47,7 @@ it('plays a tested card with nothing placed first, and gives the game back on Ed
   expect(arena()).toMatchObject({ active: true, playing: true, layout: [] });
   expect(setPlaying).toHaveBeenLastCalledWith(true);
 
-  act(() => arena().close());
+  act(() => arena().stop(true));
   expect(sent.slice(3)).toEqual(['edit', { phase: 'reset', layout: slime }, { phase: 'close', layout: [] }]);
   expect(arena()).toMatchObject({ active: false, playing: false });
   expect(setPlaying).toHaveBeenLastCalledWith(false);
@@ -65,6 +68,31 @@ it('plays the tested card again after a reset, and the placed ones once another 
   await place();
   act(() => arena().play());
   expect(sent.at(-2)).toMatchObject({ phase: 'play', layout: [{ enemy: 'brute' }, { enemy: 'brute' }] });
+});
+
+it('has the placed things back where they stood on Edit, and today’s editor closes the arena', async () => {
+  const { sent, place, arena } = renderArena();
+  act(() => arena().select(brute));
+  await place();
+  act(() => arena().play(true));
+  act(() => arena().stop(true));
+  expect(sent.at(-1)).toMatchObject({ phase: 'reset', layout: [{ enemy: 'brute' }] });
+  expect(arena()).toMatchObject({ active: true, playing: false });
+  act(() => arena().play());
+  act(() => arena().stop());
+  expect(sent.at(-1)).toMatchObject({ phase: 'close' });
+  expect(arena().active).toBe(false);
+});
+
+it('stays on the tested card when the game does not start it, so that Play tries it again', () => {
+  const { sent, setPlaying, arena, refuse } = renderArena();
+  act(() => arena().test(slime));
+  refuse('arena-2');
+  expect(arena()).toMatchObject({ active: true, playing: false, error: 'Could not start the arena. Try again.' });
+  expect(setPlaying).toHaveBeenLastCalledWith(false);
+  /* Nothing is placed, which in Editor v2 sends Play on with the creator's own run. A tested card comes first. */
+  act(() => arena().play(true));
+  expect(sent.at(-2)).toEqual({ phase: 'play', layout: slime });
 });
 
 it('tests nothing in a room, nor until the game has closed the last test', () => {

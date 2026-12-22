@@ -137,7 +137,8 @@ for (const [held, viewport] of [
   test(`plays, adds and removes tracks of a pool, ${held}`, async ({ page }) => {
     if (viewport) await page.setViewportSize(viewport);
     await openSound(page, 'Goblin Cellar');
-    const floors = page.getByRole('region', { name: 'Floors', exact: true });
+    /* On a phone the sheet hides the editor. */
+    const floors = page.getByRole('region', { name: 'Floors', exact: true, includeHidden: true });
     const names = floors.locator('.ab-tname');
     await expect(names).toHaveText(['Dark Whispers', 'Cave of the Dwarf']);
 
