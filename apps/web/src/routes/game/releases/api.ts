@@ -10,6 +10,8 @@ import { versionKeys } from '../versions/api';
 export type PublishPreview = {
   version: string;
   changelog: { summary: string; items: ChangeNote[] };
+  /** Songs picked in the editor, in bytes: new since the live release, all of them, and what one upload can hold. */
+  music?: { added: number; total: number; limit: number; estimated: boolean };
 };
 
 export type RollbackPreview = { affectedSaves: number | null };

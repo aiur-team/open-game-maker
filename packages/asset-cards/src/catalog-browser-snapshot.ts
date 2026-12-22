@@ -24,6 +24,7 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
+const BROWSER_SAMPLE_VERSION = '1';
 export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
@@ -31,6 +32,7 @@ export function currentBrowserPaths(meta: Record<string, string | undefined>): b
   return (
     Boolean(meta.browserPaths) &&
     meta.browserPathDepth === BROWSER_PATH_DEPTH &&
+    meta.browserSampleVersion === BROWSER_SAMPLE_VERSION &&
     meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION
   );
 }
@@ -134,7 +136,11 @@ export function buildBrowserPaths(
 
 /** The snapshot meta entries for the saved summaries and the depth they cover. */
 export function browserPathsMeta(db: DatabaseSync, assets: readonly CatalogAsset[], packs: readonly CatalogPack[]) {
-  return { browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)), browserPathDepth: BROWSER_PATH_DEPTH };
+  return {
+    browserPaths: JSON.stringify(buildBrowserPaths(db, assets, packs)),
+    browserPathDepth: BROWSER_PATH_DEPTH,
+    browserSampleVersion: BROWSER_SAMPLE_VERSION,
+  };
 }
 
 /** Only queries whose filters are represented by the saved summary may skip the row scan. */

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { makeDisplayImages } from '../../src/builds/display-images.js';
 
 it('publishes sized and content-addressed images in all three formats', async () => {
@@ -58,6 +59,24 @@ it('generates variants for declared slot paths', async () => {
     const images = await makeDisplayImages(root, undefined, [], ['media/tiles/tile-portrait.png']);
     expect(images['media/tiles/tile-portrait.png']?.sources.avif[0]?.path).toMatch(/[a-f0-9]{64}\.avif$/u);
   } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+// A publish answers before its pictures are ready, so a build (or an API test's games folder) can go in the meantime.
+it('never brings back a build that was removed while its pictures were being read', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'display-removed-'));
+  try {
+    await mkdir(join(root, 'media'));
+    await writeFile(join(root, 'media', 'thumbnail.png'), 'read before the build is removed');
+    vi.spyOn(Object.getPrototypeOf(sharp()) as sharp.Sharp, 'metadata').mockImplementationOnce(async () => {
+      await rm(root, { recursive: true });
+      return { width: 8, height: 8 } as sharp.Metadata;
+    });
+    await expect(makeDisplayImages(root)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(existsSync(root)).toBe(false);
+  } finally {
+    vi.restoreAllMocks();
     await rm(root, { recursive: true, force: true });
   }
 });

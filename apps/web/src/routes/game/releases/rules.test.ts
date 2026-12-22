@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../../../lib/api/client';
-import { changelogFromText, changelogText, releaseErrorMessage } from './rules';
+import { changelogFromText, changelogText, musicText, releaseErrorMessage } from './rules';
 
 describe('release rules', () => {
   it('assembles the server changelog into one editable public value', () => {
@@ -75,5 +75,18 @@ describe('release rules', () => {
     expect(releaseErrorMessage(new ApiError(422, 'asset boss.glb is not publishable'))).toBe(
       'asset boss.glb is not publishable',
     );
+  });
+});
+
+describe('musicText', () => {
+  const MB = 1024 * 1024;
+  it.each([
+    [{ added: 84 * MB, total: 90 * MB, estimated: false }, 'Music added: 84 MB'],
+    [{ added: 84 * MB, total: 84 * MB, estimated: true }, 'Music added: about 84 MB'],
+    [{ added: 280 * MB, total: 280 * MB, estimated: false }, 'Music added: 280 MB, limit 256 MB'],
+    [{ added: 60 * MB, total: 260 * MB, estimated: true }, 'Music added: about 60 MB, 260 MB in all, limit 256 MB'],
+    [{ added: 256 * MB + 1, total: 256 * MB + 1, estimated: false }, 'Music added: 257 MB, limit 256 MB'],
+  ])('reads %o as %s', (music, text) => {
+    expect(musicText({ ...music, limit: 256 * MB })).toBe(text);
   });
 });

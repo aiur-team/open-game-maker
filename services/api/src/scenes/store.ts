@@ -1,6 +1,7 @@
 import { and, asc, eq, gt } from 'drizzle-orm';
 
 import {
+  SCENE_MODEL_PACK_ADAPTER,
   SceneDocSchema,
   SceneRevisionSchema,
   type SceneAuthor,
@@ -21,6 +22,20 @@ import { sceneSummary, type SceneSummary } from '../scenery/source.js';
 export type SceneStore = { head: SceneHead; log: SceneRevision[] };
 /** The database or a transaction on it. */
 type Conn = Pick<Db, 'select' | 'insert'>;
+
+/** A new, empty model scene. */
+export function blankScene(game: string, scene: string): SceneDoc {
+  return {
+    schemaVersion: 1,
+    game,
+    scene,
+    packAdapter: SCENE_MODEL_PACK_ADAPTER,
+    bounds: { width: 16, height: 16 },
+    layers: { objects: { kind: 'objects', order: 0 } },
+    objects: {},
+    hd2d: {},
+  };
+}
 
 export function readSceneHead(db: Conn, gameId: string, scene: string): SceneHead | undefined {
   const head = db
@@ -56,6 +71,16 @@ export function listScenes(db: Db, gameId: string): SceneSummary[] {
     const log = readScene(db, gameId, scene)?.log ?? [];
     return log.length > 0 ? [sceneSummary(scene, log)] : [];
   });
+}
+
+/** Every scene id the game has used, deleted scenes included. */
+export function sceneIds(db: Db, gameId: string): Set<string> {
+  const heads = db
+    .select({ scene: schema.sceneHeads.scene })
+    .from(schema.sceneHeads)
+    .where(eq(schema.sceneHeads.gameId, gameId))
+    .all();
+  return new Set(heads.map(({ scene }) => scene));
 }
 
 /** List only saved scene heads and their current revisions. */

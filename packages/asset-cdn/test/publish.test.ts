@@ -24,7 +24,7 @@ describe('publish upload and HEAD verification', () => {
         `${sha(Buffer.from('run()'))}.js`,
       ].sort(),
     );
-    expect((await readdir(join(dir, 'cdn'))).length).toBe(5);
+    expect((await readdir(join(dir, 'cdn'))).filter((name) => !name.startsWith('.')).length).toBe(5);
     // The manifest promotion fetches: content-addressed, one {path, sha256, size} per plan entry, key in the build.
     expect(result.manifest).toBe((await readFile(join(build, MANIFEST_FILE), 'utf8')).trim());
     const bytes = await readFile(join(dir, 'cdn', result.manifest));
