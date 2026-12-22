@@ -3,9 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { JoinRejection } from '@ogm/contracts';
 
-import type { RoomSessionSnapshot } from './session';
-
-import { RoomEntry, rejectionAction, roomNote } from './RoomEntry';
+import { RoomEntry, rejectionAction } from './RoomEntry';
 
 const cases: Array<[JoinRejection, string, string]> = [
   [
@@ -24,18 +22,6 @@ describe('rejectionAction', () => {
   it.each(cases)('maps $code to stable copy and an action', (rejection, message, label) => {
     expect(rejectionAction(rejection)).toEqual({ message, label, reload: label === 'Reload' });
   });
-});
-
-it('tells the pause menu why the player is not in the room, and who paused once he is', () => {
-  const matchPause = { by: 'u1', name: 'Sam', resumeAt: 0 };
-  const note = (room: Partial<RoomSessionSnapshot>) =>
-    roomNote({ status: 'connected', members: {}, ...room }, 'Goblin Cellar');
-  expect(note({ status: 'connecting' })).toBe('Joining Goblin Cellar…');
-  expect(note({ status: 'reconnecting', matchPause })).toBe('Reconnecting…');
-  expect(note({ status: 'rejected', matchPause, rejection: { code: 'ROOM_ENDED' } })).toBe('Room ended');
-  expect(note({ matchPause })).toBe('Paused by Sam');
-  expect(note({})).toBeUndefined();
-  expect(roomNote(undefined, 'Goblin Cellar')).toBeUndefined();
 });
 
 it('renders joining and retry states without exposing the grant', () => {

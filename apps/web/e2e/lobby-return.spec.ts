@@ -156,6 +156,7 @@ test('a player who drops out of a match gets his seat back in time, and the othe
     await expect(friend.page.getByText('Reconnecting…')).toBeVisible();
     const leave = host.page.getByRole('button', { name: 'Leave game' });
     await menuOf(host.page).click();
+    await expect(host.page.getByText(/^Waiting for friend, \d+ seconds$/u)).toBeVisible();
     await leave.click({ trial: true });
     friend.line.restore();
     await expect.poll(() => room.state.pausedAt).toBe(0);
@@ -173,6 +174,7 @@ test('a player who drops out of a match gets his seat back in time, and the othe
     await setHidden(friend.page, true);
     for (const { page } of [host, friend]) await expect(page.getByText('Paused by friend')).toBeVisible();
     friend.line.cut();
+    await expect(host.page.getByText(/^Waiting for friend, \d+ seconds$/u)).toBeVisible();
     await leave.click();
     await expect(host.page).toHaveURL(/\/all$/u);
     await expect.poll(() => seated(room)[0]).toBe('');

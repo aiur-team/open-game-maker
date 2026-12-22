@@ -263,6 +263,8 @@ export class RoomClient {
         if (message.t === 'net.start') {
           this.store.setState({ matchLobby: { seats: message.seats, hasStarted: true } });
         }
+        if (message.t === 'net.seat' && message.event === 'net.seat.offline')
+          this.store.setState(({ lostAt }) => ({ lostAt: { ...lostAt, [message.seat]: this.now() } }));
         for (const listener of this.netListeners) listener(message as NetServerMessage);
         return;
       }
@@ -314,6 +316,7 @@ export class RoomClient {
     if (!parsed.success) return;
     const { matchPausedBy, matchPauseName, matchResumeAt, seats, spectators, epoch } = parsed.data;
     this.store.setState({
+      epoch,
       // Once the start arrives, the game owns later match and rematch screens.
       matchLobby: { seats, hasStarted: epoch !== '' || this.store.getState().matchLobby?.hasStarted === true },
       matchPause: matchPausedBy

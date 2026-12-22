@@ -3,7 +3,6 @@ import type { JoinRejection } from '@ogm/contracts';
 import { GlassButton, GlassPane } from '../../components/glass';
 
 import type { RoomStatus } from '../../net/room-store';
-import type { RoomSessionSnapshot } from './session';
 
 type RejectionAction = { message: string; label: string; reload: boolean };
 
@@ -29,18 +28,15 @@ export function rejectionAction(rejection: JoinRejection): RejectionAction {
 }
 
 /** What a player reads who is not in the room, or not yet. */
-function entryMessage(status: RoomStatus, rejection: JoinRejection | undefined, gameTitle: string): string | undefined {
+export function entryMessage(
+  status: RoomStatus,
+  rejection: JoinRejection | undefined,
+  gameTitle: string,
+): string | undefined {
   if (status === 'connected' || status === 'ended' || status === 'idle') return undefined;
   if (status === 'rejected' && rejection !== undefined) return rejectionAction(rejection).message;
   if (status === 'reconnecting') return 'Reconnecting…';
   return status === 'desynced' ? 'Catching up…' : `Joining ${gameTitle}…`;
-}
-
-/** The line above Resume. The pause menu opens when a player leaves the page, and covers what the room says there. */
-export function roomNote(room: RoomSessionSnapshot | undefined, gameTitle: string): string | undefined {
-  if (room === undefined) return undefined;
-  const pausedBy = room.matchPause && `Paused by ${room.matchPause.name}`;
-  return entryMessage(room.status, room.rejection, gameTitle) ?? pausedBy;
 }
 
 type RoomEntryProps = {

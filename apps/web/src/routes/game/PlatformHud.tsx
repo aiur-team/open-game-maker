@@ -6,8 +6,8 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
-import { roomNote } from '../../features/room/RoomEntry';
 import type { RoomSessionSnapshot } from '../../features/room/session';
+import { useRoomNote } from '../../features/room/useRoomNote';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
@@ -167,14 +167,7 @@ export function PlatformHud({
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
   const resumeAt = room?.matchPause?.resumeAt;
-  const serverOffsetMs = room?.serverOffsetMs ?? 0;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!resumeAt) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(timer);
-  }, [resumeAt]);
+  const { note, countdown } = useRoomNote(open ? room : undefined, gameTitle ?? '');
   const resumeRef = useRef<HTMLButtonElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
@@ -520,8 +513,8 @@ export function PlatformHud({
           >
             {page === 'pause' ? (
               <PlayRoot
-                note={roomNote(room, gameTitle ?? '')}
-                countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
+                note={note}
+                countdown={countdown}
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}

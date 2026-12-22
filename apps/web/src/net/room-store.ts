@@ -42,8 +42,12 @@ export type RoomStore = {
   matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
   serverOffsetMs?: number;
-  /** The match that ran in the room when this page last came in, '' for none. */
+  /** The match that runs in the room, '' for none. */
+  epoch?: string;
+  /** The same when this page last came in. */
   epochAtWelcome?: string;
+  /** When a seat of the match lost its connection, as this page heard it. */
+  lostAt?: Readonly<Record<number, number>>;
   bind(controller: RoomController): void;
   connection(status: RoomStatus): void;
   reject(rejection: JoinRejection): void;
@@ -76,7 +80,7 @@ export function createRoomStore(): RoomStoreApi {
       set({ status: 'rejected', rejection });
     },
     welcome(you, state, epochAtWelcome) {
-      const fresh = { status: 'connected', rejection: undefined, ended: undefined } as const;
+      const fresh = { status: 'connected', rejection: undefined, ended: undefined, lostAt: undefined } as const;
       set({ you, epochAtWelcome, ...fresh, ...stateFields(state, you) });
     },
     sync(state) {

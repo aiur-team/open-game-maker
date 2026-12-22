@@ -29,6 +29,8 @@ export type RoomSessionSnapshot = Pick<
   | 'matchLobby'
   | 'matchPause'
   | 'serverOffsetMs'
+  | 'epoch'
+  | 'lostAt'
 >;
 
 export type RoomSession = {
@@ -70,6 +72,8 @@ export function roomSnapshot(store: RoomStore): RoomSessionSnapshot {
     matchLobby,
     matchPause,
     serverOffsetMs,
+    epoch,
+    lostAt,
   } = store;
   return {
     status,
@@ -91,5 +95,7 @@ export function roomSnapshot(store: RoomStore): RoomSessionSnapshot {
     matchLobby,
     matchPause,
     serverOffsetMs,
+    epoch,
+    lostAt,
   };
 }

@@ -5,6 +5,8 @@ import { signGrant } from '@ogm/room-protocol';
 import { createRoomsServer } from '@ogm/rooms';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { roomSnapshot } from '../features/room/session';
+import { roomNote } from '../features/room/useRoomNote';
 import { RoomClient, type ClientTransport } from './room-client';
 import { createRoomStore } from './room-store';
 
@@ -173,8 +175,13 @@ it('is back in a running match before its time is up, and the others play on', a
 
   await sleeper.cut();
   await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause'])));
+  const notes = () => others.map(({ store }) => roomNote(roomSnapshot(store.getState()), '', Date.now()));
+  await vi.waitFor(() => expect(notes()).toEqual(others.map(() => 'Waiting for sleeper, 60 seconds')), 900);
+  const late = await openPage(room, 'fourth');
+  expect(roomNote(roomSnapshot(late.store.getState()), '', Date.now())).toBe('Waiting for sleeper');
   sleeper.restore();
   await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause', 'net.resume'])), 3_000);
+  expect(notes()).toEqual(others.map(() => undefined));
   expect(sleeper.store.getState()).toMatchObject({
     status: 'connected',
     epochAtWelcome: epoch,
