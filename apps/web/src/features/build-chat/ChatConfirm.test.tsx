@@ -26,6 +26,7 @@ import { useDock } from './dock';
 import { JobConversationModal } from './JobConversationModal';
 import { buildChatJob } from './test-fixtures';
 import type { StreamedChatMessage } from './stream';
+import type { GameConversationTurn } from './useGameConversation';
 
 vi.mock('../../lib/api/auth', async (original) => ({
   ...(await original<typeof import('../../lib/api/auth')>()),
@@ -186,7 +187,7 @@ it('asks for a refused live call in the chat and has voice ready for the next ta
 
 it('reads again after confirming only what was refused, so the game behind the chat keeps running', async () => {
   const design = vi.fn(async () => 'design');
-  const started = [{ jobId: 'j_2' }] as Parameters<typeof useChatWork>[0];
+  const started = [{ jobId: 'j_2' } as GameConversationTurn];
   const Behind = () => {
     // Like the game's design: it polls only until the first build, and reading it again restarts the game.
     useQuery({ queryKey: ['design'], queryFn: design, refetchInterval: () => false });
