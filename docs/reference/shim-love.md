@@ -65,6 +65,9 @@ The manifest's `controlBindings` give the player's keyboard defaults, naming a s
 `move.down`, `move.left` and `move.right`. The physical Escape always opens the host's pause and never reaches the
 game, so a game whose Back is Escape needs a host button for it, and another key in `controlBindings`.
 
+A control set gives a controller only its own buttons. Name the other keys a controller player needs there in the set's
+`padButtons`, for example a yes key whose button phone players tap in the game itself.
+
 Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
 pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
 position:

@@ -93,7 +93,7 @@ function padGlyph(binding: string): ControlGlyph {
 }
 
 /** Every control the game declares, once, in the order its control sets list them. */
-function declaredControls(inputs: Inputs): Map<string, string> {
+function declaredControls(inputs: Inputs, touch: boolean): Map<string, string> {
   const rows = new Map<string, string>();
   const add = (action: string | undefined, label?: string) => {
     if (action && Object.hasOwn(inputs.actions, action) && !rows.has(action))
@@ -106,6 +106,7 @@ function declaredControls(inputs: Inputs): Map<string, string> {
     if (set.layout !== 'tap') add(set.stick);
     if (set.layout === 'two-stick') add(set.secondStick);
     for (const button of set.buttons) add(button.action, button.label);
+    if (!touch) for (const action of set.padButtons ?? []) add(action);
   }
   if (!sets.length) for (const action of Object.keys(inputs.actions)) add(action);
   return rows;
@@ -194,7 +195,7 @@ export function gameControlRows({
   portablePad?: PortablePad;
 }): ControlRow[] {
   const pad = modality === 'gamepad' ? padBindings(inputs, profile, portablePad) : undefined;
-  return [...declaredControls(inputs)].map(([action, label]) => ({
+  return [...declaredControls(inputs, modality === 'touch')].map(([action, label]) => ({
     action,
     label,
     glyphs:

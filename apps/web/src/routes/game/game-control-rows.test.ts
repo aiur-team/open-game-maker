@@ -55,6 +55,23 @@ describe('gameControlRows', () => {
     expect(glyphLabels(stick, 'gamepad').Move).toEqual(['Left stick']);
   });
 
+  it('lists an action without an on-screen button for a controller and a keyboard, not for touch', () => {
+    const inputs = {
+      actions: { move: 'stick', ok: 'button', yes: 'button' },
+      controls: {
+        gameplay: {
+          layout: 'stick',
+          stick: 'move',
+          buttons: [{ action: 'ok', icon: 'confirm', label: 'OK', behavior: 'tap' }],
+          padButtons: ['yes'],
+        },
+      },
+    } as unknown as Inputs;
+    expect(glyphLabels(inputs, 'gamepad')).toMatchObject({ OK: ['Bottom button'], Yes: ['Left button'] });
+    expect(Object.keys(glyphLabels(inputs, 'keyboard'))).toEqual(['Move', 'OK', 'Yes']);
+    expect(Object.keys(glyphLabels(inputs, 'touch'))).toEqual(['Move', 'OK']);
+  });
+
   it('lists every declared action when the game has no control sets', () => {
     const inputs = { actions: { move: 'stick', jump: 'button' } } as Inputs;
     const rows = gameControlRows({

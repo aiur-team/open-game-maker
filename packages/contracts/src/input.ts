@@ -254,6 +254,8 @@ const controlSetShape = {
   pointer: pointerControlsSchema.optional(),
   /** Forward real touch contacts: a pointer set's instead of its trackpad, any other set's from behind its controls. */
   touchEvents: z.boolean().optional(),
+  /** Button actions with no on-screen button in this set; a controller gives them its free buttons, in this order. */
+  padButtons: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Desktop pointer sets can use named walk and relative look actions. */
   pc: pcPointerControlsSchema.optional(),
   stick: z.string().min(1).max(32).optional(),

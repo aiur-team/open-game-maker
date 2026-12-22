@@ -60,6 +60,12 @@ export function checkControls(game: string): string[] {
         errors.push(`inputs.controls.${name}: ${button.action} dragStick must name a stick action`);
       seen.add(button.action);
     }
+    for (const action of set.padButtons ?? []) {
+      if (actions[action] !== 'button')
+        errors.push(`inputs.controls.${name}: padButtons ${action} must name a button action`);
+      if (seen.has(action)) errors.push(`inputs.controls.${name}: duplicate button ${action}`);
+      seen.add(action);
+    }
   }
   const scanFile = (file: string): void => {
     const source = readFileSync(file, 'utf8');

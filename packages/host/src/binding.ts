@@ -73,6 +73,8 @@ export function bindControlSet({
     ({ action }) => declared[action] === 'button',
   );
   if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
+  for (const action of set.padButtons ?? [])
+    if (declared[action] === 'button' && !buttons.some((button) => button.action === action)) buttons.push({ action });
   for (const action of [first, second]) if (action) actions[action] = 'stick';
   for (const { action } of buttons) actions[action] = 'button';
   const overrides = explicitBindings(actions, explicit, portablePad);
