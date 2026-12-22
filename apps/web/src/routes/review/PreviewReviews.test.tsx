@@ -70,7 +70,7 @@ it('sends a thumbs down on a build in words, since its answer has no such verdic
     }),
   );
   // The creator reads back their own answer, not the word it travelled as.
-  expect(within(await screen.findByText(/Saved ·/u)).getByRole('img', { name: 'Thumbs down' })).toBeVisible();
+  expect(within(await screen.findByText(/Saved ·/u)).getByRole('img', { name: 'thumbs down' })).toBeVisible();
 });
 
 it('remounts the playable preview when a pending delivery changes the controls', async () => {
