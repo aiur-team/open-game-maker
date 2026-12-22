@@ -105,6 +105,8 @@ async function editor(built = (doc: DesignDoc) => doc) {
   vi.stubGlobal('fetch', browserFetch(app, ids.user));
   const lease = await acquireLease(ids.game, 'main', 'browser');
   if (!lease.ok) throw new Error('no lease');
+  /** The game in the editor. It keeps what it shows when it refuses a design. */
+  const game = { shows: built(base), refuses: false };
   const store = createEditorSession({
     sessionId: 'browser',
     leaseToken: lease.lease.token,
@@ -113,8 +115,13 @@ async function editor(built = (doc: DesignDoc) => doc) {
       postTransaction: (body, signal) => postTransaction(ids.game, 'main', body, signal),
       getSnapshot: (signal) => getDesignSnapshot(ids.game, 'main', signal),
     },
+    applyDesign: (doc, _patches, _rev, refused) => {
+      if (game.refuses) refused?.('This game has no room for it', game.shows);
+      else game.shows = doc;
+    },
   });
   return {
+    game,
     deps,
     source,
     operations,
@@ -244,6 +251,20 @@ it.each(cases)('stays redone in a build made from the release before the redo: %
   const next = await nextBuild();
   expect(things(next)).toEqual(things(after));
   expect(await released(ids.build2)).toEqual(next);
+});
+
+it.each(cases)('ships nothing of a change that the game refuses: %s', async (_name, changes) => {
+  const { game, store, shown, released } = await editor();
+  for (const change of changes.slice(0, -1)) await store.getState().submit(change(shown()));
+  const before = shown();
+  game.refuses = true;
+  await store.getState().submit(changes.at(-1)!(before));
+  await vi.waitFor(async () => {
+    expect(shown()).toEqual(before);
+    expect((await getDesignSnapshot(ids.game, 'main')).doc).toEqual(before);
+  });
+
+  expect(await released()).toEqual(before);
 });
 
 const ofScenery = cases.filter(([name]) => /catalogue|scenery/u.test(name));
