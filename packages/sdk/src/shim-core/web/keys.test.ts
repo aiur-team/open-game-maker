@@ -53,6 +53,78 @@ it('includes the legacy key code consumed by Emscripten on synthetic edges', () 
   input.dispose();
 });
 
+it('injects text as Unicode code points and pairs the control key edges on the private target', () => {
+  const target = new EventTarget();
+  const input = createKeyInput([], { now: () => 12 }, window, target);
+  const events: Array<[string, string, number, number, number]> = [];
+  for (const type of ['keypress', 'keydown', 'keyup'] as const) {
+    input.addKeyListener(type, (event) => {
+      const key = event as KeyboardEvent;
+      events.push([type, key.key, key.charCode, key.keyCode, key.timeStamp]);
+    });
+  }
+  input.text('paused');
+  input.tapKey('Enter');
+  input.setPaused(false);
+  input.text('Aé🎮');
+  input.tapKey('Backspace');
+  input.tapKey('Enter');
+  input.dispose();
+  input.text('disposed');
+  input.tapKey('Enter');
+  expect(events).toEqual([
+    ['keypress', 'A', 65, 65, 12],
+    ['keypress', 'é', 233, 233, 12],
+    ['keypress', '🎮', 0x1f3ae, 0x1f3ae, 12],
+    ['keydown', 'Backspace', 0, 8, 12],
+    ['keyup', 'Backspace', 0, 8, 12],
+    ['keydown', 'Enter', 0, 13, 12],
+    ['keyup', 'Enter', 0, 13, 12],
+  ]);
+});
+
+it('stops delivering text if the first character pauses the game', () => {
+  const input = createKeyInput([], { now: () => 0 }, window);
+  const received: string[] = [];
+  input.addKeyListener('keypress', (event) => {
+    received.push((event as KeyboardEvent).key);
+    input.setPaused(true);
+  });
+  input.setPaused(false);
+  input.text('Probe');
+  expect(received).toEqual(['P']);
+  input.dispose();
+});
+
+it('delivers the matching control keyup if the game disposes input during keydown', () => {
+  const input = createKeyInput([], { now: () => 0 }, window);
+  const events: string[] = [];
+  input.addKeyListener('keydown', () => input.dispose());
+  for (const type of ['keydown', 'keyup'] as const)
+    input.addKeyListener(type, (event) => events.push(`${event.type}:${(event as KeyboardEvent).key}`));
+  input.setPaused(false);
+  input.tapKey('Enter');
+  input.tapKey('Backspace');
+  expect(events).toEqual(['keydown:Enter', 'keyup:Enter']);
+});
+
+it('keeps an already-held action bound to the same key balanced', () => {
+  const input = createKeyInput(
+    [{ action: 'confirm', code: 'Enter', key: 'Enter', keyCode: 13 }],
+    { now: () => 0 },
+    window,
+  );
+  const events: string[] = [];
+  for (const type of ['keydown', 'keyup'] as const) input.addKeyListener(type, () => events.push(type));
+  input.setPaused(false);
+  input.dispatch({ playerIndex: 0, tick: 1, source: 'gamepad', actions: { confirm: true } });
+  input.tapKey('Enter');
+  input.dispatch({ playerIndex: 0, tick: 2, source: 'gamepad', actions: { confirm: false } });
+  input.tapKey('Enter');
+  expect(events).toEqual(['keydown', 'keyup', 'keydown', 'keyup']);
+  input.dispose();
+});
+
 it.each([
   ['Numpad8', 'ArrowUp'],
   ['Numpad2', 'ArrowDown'],
