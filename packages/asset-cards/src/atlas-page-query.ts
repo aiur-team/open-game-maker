@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
-import { countAtlasMatches } from './atlas-counts.js';
+import { atlasSize, countAtlasMatches } from './atlas-counts.js';
 import type { AtlasRow } from './atlas.js';
 
 export function queryAtlasPage(
@@ -61,21 +61,17 @@ export function queryAtlasPage(
             )
             .all(after, excluded, limit)
     ) as AtlasRow[];
+    const count = (sql: string, ...args: string[]) => Number((db.prepare(sql).get(...args) as { count: number }).count);
     const total = !includeTotal
       ? 0
-      : Number(
-          (
-            (match
-              ? db
-                  .prepare(
-                    'SELECT count(*) AS count FROM sprites_fts WHERE sprites_fts MATCH ? AND rowid NOT IN (SELECT value FROM json_each(?))',
-                  )
-                  .get(match, excluded)
-              : db
-                  .prepare('SELECT count(*) AS count FROM sprites WHERE row_id NOT IN (SELECT value FROM json_each(?))')
-                  .get(excluded)) as { count: number }
-          ).count,
-        );
+      : match
+        ? count(
+            'SELECT count(*) AS count FROM sprites_fts WHERE sprites_fts MATCH ? AND rowid NOT IN (SELECT value FROM json_each(?))',
+            match,
+            excluded,
+          )
+        : atlasSize(db) -
+          count('SELECT count(*) AS count FROM sprites WHERE row_id IN (SELECT value FROM json_each(?))', excluded);
     return { rows, total };
   }
   const rows = (
