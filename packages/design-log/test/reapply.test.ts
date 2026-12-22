@@ -115,6 +115,12 @@ function run(options: {
 }
 
 describe('reapply', () => {
+  it('carries an edit when neither build holds a value for the control', () => {
+    const result = run({ entries: [entry('start.floor', 2, null)], toControls: [control('start.floor')] });
+    expect(result.report).toMatchObject({ carried: ['start.floor@global'], conflicts: [] });
+    expect(result.rebased.entries['start.floor@global']?.baseValueAtEdit).toBeNull();
+  });
+
   it('produces the byte-stable AE2 report with 20 carried, one renamed, and two dropped', () => {
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/reapply-ae2.json', import.meta.url), 'utf8')) as {
       controls: string[];

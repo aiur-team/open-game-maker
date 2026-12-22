@@ -57,6 +57,13 @@ describe('reduce', () => {
     expect(result.headRev).toBe(7);
   });
 
+  it('records null when the build design holds no value for the control', () => {
+    const result = reduceCommands([
+      { rev: 1, command: { op: 'set', control: 'tuning.startfloor', targets: 'global', value: 2 } },
+    ]);
+    expect(result.entries['tuning.startfloor@global']?.baseValueAtEdit).toBeNull();
+  });
+
   it('removes reset overrides', () => {
     const result = reduceCommands([
       { rev: 1, command: { op: 'set', control: 'door.locked', targets: [ids.entity], value: true } },
