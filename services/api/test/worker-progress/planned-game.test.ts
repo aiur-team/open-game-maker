@@ -56,6 +56,7 @@ const STEP: Filed = {
   },
   issues: [['build', 62]],
 };
+const NEXT: Filed = { ...STEP, id: 'j_next', key: 'planner:j_request:next', issues: [['build', 63]] };
 const EDIT: Filed = {
   id: 'j_edit',
   kind: 'feature',
@@ -72,6 +73,7 @@ const ISSUES: Record<number, Issue> = {
   59: { title: 'Firefly Night', labels: ['request:new-game'] },
   60: { title: 'Plan firefly-night', labels: ['game:firefly', 'agent:queued'], state: 'closed', reason: 'completed' },
   62: { title: 'First playable: light five fireflies', labels: ['game:firefly', 'agent:parked'], blockers: 1 },
+  63: { title: 'Add a pond', labels: ['game:firefly', 'agent:in-progress'] },
   64: { title: 'Make the fireflies brighter', labels: ['game:firefly', 'agent:in-progress'] },
   70: { title: 'Filed by hand', labels: ['game:firefly', 'agent:todo'] },
   71: { title: 'Another game', labels: ['game:dusk', 'agent:todo'] },
@@ -176,7 +178,8 @@ describe('the Ticket tab while aiur is off', () => {
   it("shows a parked step's scope, acceptance and state, with no read failing", async () => {
     const { get, deps } = await setup(PLANNED);
     const [workflow, timeline, detail] = await Promise.all(TAB.map((read) => get(`/tickets/62/${read}`)));
-    expect(workflow).toMatchObject({ status: 200, body: { workflow: null } });
+    // The tab reads the ticket's own detail only when this says why there is no workflow.
+    expect(workflow).toEqual({ status: 200, body: { workflow: null, source: 'off' } });
     expect(timeline).toMatchObject({ status: 200, body: { timeline: [], source: 'off' } });
     expect(detail.status).toBe(200);
     expect(detail.body).toMatchObject({
@@ -236,21 +239,23 @@ describe('Build order while aiur is off', () => {
     expect(document.tickets.map(({ number, title, status, wave }) => [number, title, status, wave])).toEqual([
       [62, 'First playable: light five fireflies', 'planned', 1],
     ]);
+    // The game menu's Build order heads its rows with these, and says "Phase unknown" and "Lane unknown" without them.
+    expect([document.tickets[0]!.phase, document.tickets[0]!.lane]).toEqual([1, document.lanes[0]!.key]);
     expect(document.progress).toMatchObject({ total: 1, done: 0, open: 1, percent: 0 });
     expect(deps.aiurClientForGame).not.toHaveBeenCalled();
   });
 
-  it('counts later requests with the plan, each in its own state', async () => {
-    const { get } = await setup(PLANNED, {
+  it("counts the planner's steps, each in its own state, and leaves later requests out", async () => {
+    const { get } = await setup([...PLANNED, NEXT], {
       ...ISSUES,
       62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' },
     });
     const { body } = await get('/build-order/plan');
+    // An edit (64) asked for in chat is not a step of the plan, however busy it is.
     expect(body.tickets.map((row: { number: number; status: string }) => [row.number, row.status])).toEqual([
       [62, 'done'],
-      [64, 'running'],
+      [63, 'running'],
     ]);
-    // Activity's List heads the game with these numbers, so a running request must keep it below 100%.
     expect(body.progress).toMatchObject({ total: 2, done: 1, open: 1, percent: 50, by_status: { running: 1 } });
   });
 
@@ -268,8 +273,8 @@ describe('Build order while aiur is off', () => {
     expect((await get('/build-order/plan')).body.tickets[0].status).toBe(expected);
   });
 
-  it('keeps a step it cannot read and says the document is incomplete', async () => {
-    const { get, read } = await setup(PLANNED);
+  it('keeps a step it cannot read, and counts nothing it does not know', async () => {
+    const { get, read } = await setup([...PLANNED, NEXT]);
     const facts = read.getMockImplementation()!;
     read.mockImplementation(async (ref) => {
       if (ref.issue === 62) throw new Error('GitHub 502');
@@ -280,8 +285,18 @@ describe('Build order while aiur is off', () => {
     expect(parsed.document.status).toBe('unknown');
     expect(parsed.document.tickets.map(({ title, status }) => [title, status])).toEqual([
       ['First playable: light five fireflies', 'unknown'],
-      ['Make the fireflies brighter', 'running'],
+      ['Add a pond', 'running'],
     ]);
+    // The unread step may well be done, so "0% complete, 2 open" would be a guess.
+    expect(parsed.document.progress).toMatchObject({ total: 2, done: null, open: null, percent: null });
+  });
+
+  it('does not call a step planned when its labels could not be read', async () => {
+    const { get, deps } = await setup([REQUEST, STEP], { 62: { title: 'First playable', labels: ['agent:error'] } });
+    deps.registry.trackerTickets = async () => {
+      throw new Error('GitHub 502');
+    };
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ number: 62, status: 'unknown' }]);
   });
 
   it('has none for a game without a plan, and none for anyone but its owner', async () => {
