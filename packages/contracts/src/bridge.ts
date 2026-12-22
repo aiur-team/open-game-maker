@@ -17,7 +17,7 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
-import { screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { projectedSpotSchema, screenReportSchema, screenTrackSchema } from './game-editor.js';
 import { SceneHeadSchema, SceneRefSchema } from './scene.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
@@ -424,7 +424,7 @@ export const gameToHostSchema = z
     ),
     envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
-    envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
+    envelope('editor.projected', projectedSpotSchema),
     envelope('editor.placement', editorOperationResult),
     envelope('editor.screen', screenReportSchema),
     /**

@@ -7385,6 +7385,27 @@
                       "type": "null"
                     }
                   ]
+                },
+                "outline": {
+                  "minItems": 4,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number"
+                      },
+                      "y": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "x",
+                      "y"
+                    ],
+                    "additionalProperties": {}
+                  }
                 }
               },
               "required": [

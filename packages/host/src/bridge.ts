@@ -294,6 +294,11 @@ export class HostBridge {
   }
 
   async project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null> {
+    return (await this.projectCell(x, y, prefab)).position;
+  }
+
+  /** The spot under a point of the frame, with the corners of its grid cell where the game can say them. */
+  async projectCell(x: number, y: number, prefab?: string) {
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const parsed = hostToGameSchema.safeParse({
       v: 1,
@@ -308,7 +313,7 @@ export class HostBridge {
     );
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'editor.projected') throw new TypeError('invalid editor.projected reply');
-    return result.data.payload.position;
+    return result.data.payload;
   }
 
   async pick(x: number, y: number) {

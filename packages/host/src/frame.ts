@@ -125,6 +125,7 @@ export interface GameFrame extends LiveEditFrame {
   captureReplay(): Promise<ReplayRecord | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
+  projectCell: HostBridge['projectCell'];
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
   loadScene: HostBridge['loadScene'];
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void;
@@ -621,6 +622,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       sendInputFrame(frame);
     },
     project: bridge.project.bind(bridge),
+    projectCell: bridge.projectCell.bind(bridge),
     pick: bridge.pick.bind(bridge),
     ...liveEditFrameControls(bridge, () => recorder?.markNonReplayable(), setFrameMode),
     on: bridge.on.bind(bridge) as GameFrame['on'],

@@ -5,6 +5,14 @@ import { vi, type Mock } from 'vitest';
 import { HostBridge, type HostBridgeOptions } from './bridge.js';
 import { liveEditReply } from './bridge.live-edit.fixture.js';
 
+/** The cell the game answers `editor.project` with. */
+export const outline = [
+  { x: 0.2, y: 0.7 },
+  { x: 0.3, y: 0.7 },
+  { x: 0.3, y: 0.8 },
+  { x: 0.2, y: 0.8 },
+];
+
 export const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
   protocol: 1,
   capabilities: [],
@@ -120,7 +128,7 @@ async function reply<R>(
               id: 'projected-1',
               replyTo: message.id,
               t: 'editor.projected',
-              payload: { position: [2, 0, -1] },
+              payload: { position: [2, 0, -1], outline },
             }
           : message.t === 'editor.pick'
             ? {

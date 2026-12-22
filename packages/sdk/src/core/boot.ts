@@ -743,7 +743,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           );
           return;
         case 'editor.project':
-          send('editor.projected', projectPoint(active.instance, envelope.payload), envelope.id);
+          send('editor.projected', projectPoint(active.instance, module.manifest, envelope.payload), envelope.id);
           return;
         case 'editor.validatePlacement':
           send(

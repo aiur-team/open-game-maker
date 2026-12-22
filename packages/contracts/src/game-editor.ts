@@ -119,6 +119,16 @@ export const arenaPlacementSchema = z.looseObject({
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
 export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
 
+/** The spot in the game under a point of the frame, with the corners of its grid cell where the game can say them. */
+export const projectedSpotSchema = z.looseObject({
+  position: z.tuple([z.number(), z.number(), z.number()]).nullable(),
+  /** As 0..1 of the frame, in order around the cell. */
+  outline: z
+    .array(z.looseObject({ x: z.number(), y: z.number() }))
+    .length(4)
+    .optional(),
+});
+
 /** The placed things to answer for with `editor.screen`. Each list replaces the last; an empty one stops. */
 export const screenTrackSchema = z.looseObject({ ids: z.array(z.string().min(1).max(200)).max(500) });
 /** Where the tracked things that moved are now, as 0..1 of the frame. One message holds them all (#3015). */

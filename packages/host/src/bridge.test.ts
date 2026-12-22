@@ -6,7 +6,7 @@ import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { canApply, type HostBridgeOptions } from './bridge.js';
-import { harness, ready } from './bridge.fixture.js';
+import { harness, outline, ready } from './bridge.fixture.js';
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
@@ -534,6 +534,7 @@ describe('HostBridge', () => {
       t: 'editor.project',
       payload: { x: 0.25, y: 0.75, prefab: 'scenery:tree' },
     });
+    await expect(bridge.projectCell(0.25, 0.75)).resolves.toEqual({ position: [2, 0, -1], outline });
     bridge.close();
   });
 

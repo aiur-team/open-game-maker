@@ -80,10 +80,11 @@ export interface GameInstance<D, S> {
   /** Project a normalized frame point onto the editable surface, or return null when it misses. */
   screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
   /**
-   * Where a placed thing is on screen, as 0..1 of the frame, or null when it is gone or out of view. `id` names a design
-   * entity or an arena placement. The editor selects, moves and deletes placed things by it.
+   * Where a placed thing is on screen, as 0..1 of the frame, or null when it is gone or out of view. `at` names a design
+   * entity or an arena placement: the editor selects, moves and deletes placed things by it. It can also be a position:
+   * for a game that answers for those, the editor marks the grid cell under a card.
    */
-  worldToScreen?(id: string): { x: number; y: number } | null;
+  worldToScreen?(at: string | Vec3): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
   setSelection?(ids: string[]): void;
   /** Bridge `editor.camera`; throws for an unknown `target`. */

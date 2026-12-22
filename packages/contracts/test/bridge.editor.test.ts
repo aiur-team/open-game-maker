@@ -32,6 +32,16 @@ describe('placed things on the bridge', () => {
     expect(screen([{ id: 'goblin', x: 0.25 }])).toBe(false);
   });
 
+  it('answers for a point with a spot, and with the four corners of its cell or none', () => {
+    const spot = (payload: object) => accepts(gameToHostSchema, 'editor.projected', payload);
+    const corner = { x: 0.25, y: 0.5 };
+    expect(spot({ position: null })).toBe(true);
+    expect(spot({ position: [2, 0, -1] })).toBe(true);
+    expect(spot({ position: [2, 0, -1], outline: [corner, corner, corner, corner] })).toBe(true);
+    expect(spot({ position: [2, 0, -1], outline: [corner, corner, corner] })).toBe(false);
+    expect(spot({ position: [2, 0, -1], outline: [corner, corner, corner, { x: 0.25 }] })).toBe(false);
+  });
+
   it('names the catalogue asset an arena placement shows', () => {
     const place = (asset?: string) =>
       accepts(hostToGameSchema, 'editor.arena', {
