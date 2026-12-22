@@ -119,7 +119,6 @@ function listenControls<D>(session: ExternalSession<D>, input: Input, canvas: Ca
       : (adapter.input.keyboardAlias?.(event.code) ?? event.code);
     const action = bindings[code];
     if (!keyboardGuard.accept(event, action)) return;
-    if (event.type === 'keydown' && event.target === canvas.current && adapter.input.types?.(event)) return;
     if (event.type === 'keyup') {
       input.observePointerKey(event.code, undefined, false);
       if (heldPauseKeys.delete(event.code)) input.observeKeyboard(heldPauseKeys.size > 0, false);
