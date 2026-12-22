@@ -56,24 +56,37 @@ it('gives up on a CDN that sends nothing for 8 s, so the request still has time 
   expect(await result).toBeNull();
 });
 
-it('gives up on a CDN that trickles bytes slower than 32 KB/s overall', async () => {
+/** A CDN that sends `bytes` of the body every `everyMs`. */
+function serveSlowly(body: Uint8Array<ArrayBuffer>, bytes: number, everyMs: number) {
   vi.useFakeTimers();
+  let sent = 0;
+  const pull = async (controller: ReadableStreamDefaultController<Uint8Array>) => {
+    await new Promise((resolve) => setTimeout(resolve, everyMs));
+    controller.enqueue(body.slice(sent, (sent += bytes)));
+    if (sent >= body.length) controller.close();
+  };
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => {
-      let sent = 0;
-      return new Response(
-        new ReadableStream<Uint8Array>({
-          // One byte every 4 s: never idle for 8 s, never done.
-          pull: (controller) =>
-            new Promise<void>((resolve) =>
-              setTimeout(() => (controller.enqueue(new Uint8Array([sent++ % 256])), resolve()), 4_000),
-            ),
-        }),
-      );
-    }),
+    vi.fn(async () => new Response(new ReadableStream({ pull }))),
   );
-  const result = read();
-  await vi.advanceTimersByTimeAsync(8_002);
+}
+
+// At 480 kbit/s four files of 560 KB were all refused: each got 15 KB/s, and the limit was 32 KB/s for a whole file (#3800).
+it('finishes a slow but steady download, however long it takes', async () => {
+  const body = new Uint8Array(1_000_000).fill(7);
+  serveSlowly(body, 5_000, 1_000);
+  const hash = createHash('sha256').update(body).digest('hex');
+  const want = { hash, maxBytes: body.length, size: body.length };
+  const result = readCdnBlob('https://cdn.example.test/x.gba', want, new AbortController().signal, () => undefined);
+  await vi.advanceTimersByTimeAsync(200_000);
+  expect((await result)?.body.byteLength).toBe(body.length);
+});
+
+it('gives up on a CDN that only drips, even in a large file', async () => {
+  serveSlowly(new Uint8Array(1_000), 1, 4_000);
+  const want = { hash: sha('hello'), maxBytes: 128 * 1024 * 1024 };
+  const result = readCdnBlob('https://cdn.example.test/x.glb', want, new AbortController().signal, () => undefined);
+  // The first byte after four seconds may be the start of a slow download, so eight more are left.
+  await vi.advanceTimersByTimeAsync(12_000);
   expect(await result).toBeNull();
 });
