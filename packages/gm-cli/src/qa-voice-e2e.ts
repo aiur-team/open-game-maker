@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { qaNetworkReason } from './qa-deployment.js';
-import { openRunningTicket, openTicketBuilds } from './qa-review-checks.js';
+import { openRunningTicket, openTaskMessages, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
 import { finishVoiceLiveCall } from './qa-voice-live.js';
 import { sendDictation, ticketChatPaths } from './qa-voice-send.js';
@@ -418,7 +418,7 @@ export async function openChat(page: Page, origin: string, title = TITLE): Promi
   await page.goto(`${origin}/all`, { waitUntil: 'load', timeout: 60_000 });
   await openTicketBuilds(page);
   await openRunningTicket(page, title);
-  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Conversation' }).click(timeout);
+  await openTaskMessages(page.getByRole('dialog', { name: title }));
   await page
     .getByRole('dialog', { name: title })
     .and(page.locator('.conversation-dialog:not(.ticket-detail-dialog)'))

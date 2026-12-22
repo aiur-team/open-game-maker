@@ -26,8 +26,9 @@ it('waits for a slow menu when opening Reviews directly', async () => {
     const row = { click: async () => {} };
     const group = { isVisible: async () => false, locator: () => ({ first: () => row }) };
     const detail = { waitFor: async () => {} };
+    const card = { or: () => ({ first: () => detail }), isVisible: async () => false };
     const page = {
-      locator: () => menu,
+      locator: (selector: string) => (selector.includes('data-review-card') ? card : menu),
       getByRole: (role: string, options: { name: unknown }) =>
         role === 'dialog' ? (options.name === 'Tasks' ? group : detail) : row,
     } as unknown as Parameters<typeof openReviewDeck>[0];
