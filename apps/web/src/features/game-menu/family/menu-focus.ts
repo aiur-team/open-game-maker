@@ -13,14 +13,15 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
 
   const buttonsAndLinks = 'button:not(:disabled, [aria-disabled="true"]), a[href]';
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
-  // Up and down pass a control that stands beside another one in its row.
+  // Up and down go from row to row. A control beside another one is part of its row.
   const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';
-  const isPassed = (control: HTMLElement) =>
-    vertical && control.dataset.beside !== undefined && control !== document.activeElement;
+  const isBeside = (control: Element | null) => vertical && control?.hasAttribute('data-beside') === true;
   const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter(
-    (control) => !control.closest('[hidden]') && !isPassed(control),
+    (control) => !control.closest('[hidden]') && !isBeside(control),
   );
-  const current = controls.findIndex((control) => control === document.activeElement);
+  const active = document.activeElement;
+  const from = isBeside(active) ? active?.previousElementSibling : active;
+  const current = controls.findIndex((control) => control === from);
   const resume = controls.findIndex((control) => control.dataset.part === 'resume');
   const leave = controls.findIndex((control) => control.dataset.part === 'leave');
   if (resume >= 0 && leave === resume + 1 && controls[resume]?.parentElement === controls[leave]?.parentElement) {

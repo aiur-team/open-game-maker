@@ -41,7 +41,9 @@ it('moves up and down from row to row, and sideways to the control beside one', 
   expect(playFirst).toHaveFocus();
   press('ArrowDown');
   expect(second).toHaveFocus();
-  first!.focus();
+  press('ArrowRight');
+  press('ArrowUp');
+  expect(first).toHaveFocus();
   press('ArrowUp');
   expect(last).toHaveFocus();
   panel.remove();
