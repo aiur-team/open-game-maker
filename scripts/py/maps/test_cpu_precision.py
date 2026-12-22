@@ -47,8 +47,16 @@ class FloatProductsTest(unittest.TestCase):
         self.assertTrue(torch.equal(out, exact))
 
     def test_writing_one_token_skips_the_weight_conversion(self):
-        products, *_ = self.run_layer(1)
-        self.assertEqual(products, [torch.bfloat16])
+        for tokens in (1, MIN_TOKENS - 1):
+            products, *_ = self.run_layer(tokens)
+            self.assertEqual(products, [torch.bfloat16])
+
+    def test_gpu_products_stay_bfloat16(self):
+        # The PC's GPU multiplies bfloat16 natively. "meta" stands in for it: any device other than the CPU.
+        x = torch.empty(1, MIN_TOKENS, 64, dtype=torch.bfloat16, device="meta")
+        with Recorder() as recorder, FloatProducts():
+            F.linear(x, torch.empty(64, 64, dtype=torch.bfloat16, device="meta"))
+        self.assertEqual(recorder.products, [torch.bfloat16])
 
 
 if __name__ == "__main__":
