@@ -29,7 +29,7 @@ export function AssetBrowserTracks({
   onOpenAsset,
   onDisliked,
   onReview,
-  trackReview,
+  itemReview,
   loadWaveform,
 }: {
   tracks: readonly AssetBrowserItem[];
@@ -39,7 +39,7 @@ export function AssetBrowserTracks({
   onOpenAsset?: (item: AssetBrowserItem) => void;
   onDisliked(item: AssetBrowserItem): void;
   onReview?: AssetBrowserOpenReview;
-  trackReview?(item: AssetBrowserItem): AssetBrowserReview;
+  itemReview?(item: AssetBrowserItem): AssetBrowserReview;
   loadWaveform?: AssetBrowserWaveformLoader;
 }) {
   const player = useRef<HTMLAudioElement>(null);
@@ -93,7 +93,7 @@ export function AssetBrowserTracks({
     const durationId = `${durationPrefix}-${encodeURIComponent(item.id)}`;
     const isSelected = selected.has(item.id);
     const isDisliked = item.state === 'disliked';
-    const review = trackReview?.(item);
+    const review = itemReview?.(item);
     const reviewing = !!review && !!onReview;
     const actionable = reviewing || !!onOpenAsset || isDisliked;
     const Content = actionable ? GlassButton : 'div';

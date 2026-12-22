@@ -162,7 +162,6 @@ export type GlassAssetBrowserProps = {
   albums?: readonly AssetBrowserAlbum[];
   audioLayout?: boolean;
   siblings?: AssetBrowserFacet;
-  trackReview?: (item: AssetBrowserItem) => AssetBrowserReview;
   itemReview?: (item: AssetBrowserItem) => AssetBrowserReview;
   view?: AssetBrowserView;
   reviewQueue?: AssetBrowserReviewQueue;

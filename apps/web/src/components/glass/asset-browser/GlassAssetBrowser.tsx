@@ -40,7 +40,6 @@ export function GlassAssetBrowser({
   albums,
   audioLayout,
   siblings,
-  trackReview,
   itemReview,
   view,
   reviewQueue,
@@ -223,8 +222,8 @@ export function GlassAssetBrowser({
                 onToggle={onToggle}
                 onOpenAsset={onOpenAsset}
                 onDisliked={setDisliked}
-                trackReview={trackReview}
-                onReview={trackReview ? openReview : undefined}
+                itemReview={itemReview}
+                onReview={itemReview ? openReview : undefined}
                 loadWaveform={loadWaveform}
               />
             )}

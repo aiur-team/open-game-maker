@@ -624,10 +624,6 @@ export function AssetBrowser({
       tracks={tracks}
       albums={showAlbums ? albumChoices : undefined}
       audioLayout={withAudioLayout}
-      trackReview={
-        describeItemReview &&
-        ((item) => ({ ...describeItemReview(item), onDetails: openAsset && (() => openAsset(item)) }))
-      }
       itemReview={describeItemReview}
       featured={
         starters.length

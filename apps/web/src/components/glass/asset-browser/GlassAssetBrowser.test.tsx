@@ -280,7 +280,7 @@ describe('shared Glass asset browser', () => {
         breadcrumbs={assets}
         tracks={[track]}
         albums={[album]}
-        trackReview={() => ({ ...album.review, title: track.name })}
+        itemReview={() => ({ ...album.review, title: track.name })}
         selected={[]}
         onToggle={vi.fn()}
         onClear={vi.fn()}
