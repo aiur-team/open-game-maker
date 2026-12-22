@@ -11,6 +11,7 @@ vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>
 vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
+import { record } from '../map/edit';
 import type { ListedScene } from '../scenes/scene-api';
 import { readScene, setSceneDeleted, setSceneDrawing, sceneWork, watchScene } from '../scenes/scene-work';
 import { renderEditor } from '../shell/shell.testing';
@@ -156,6 +157,27 @@ describe('the list', () => {
     const drafts = within(await album('Draft scenes'));
     const rows = drafts.getAllByRole('button', { name: /Draft(?!.*draft$)/u });
     expect(rows.map((row) => row.textContent)).toEqual(['AtticDraft', 'WellDraft: door not connected']);
+  });
+
+  it('drops what the game refused once the canvas has gone on, until the game has seen it', async () => {
+    listed = [scene('cave-in', { name: 'Cave-in', refused: 'empty' })];
+    await readScene('game', 'cave-in');
+    renderScenes({ open: 'cave-in' });
+    const row = await screen.findByRole('button', { name: /^Cave-in/u });
+    expect(row).toHaveTextContent('Draft: empty');
+
+    const { drawing } = sceneWork('game', 'cave-in');
+    const drawn = record(drawing!.history, { ...drawing!.history.present, bounds: { width: 8, height: 8 } });
+    act(() => setSceneDrawing('game', 'cave-in', { ...drawing!, history: drawn }));
+    expect(row).toHaveTextContent('Draft: not checked yet');
+    expect(document.querySelector('.scene-refused')).toBeNull();
+
+    /* Saved, but the list still has the answer about the revision before. */
+    act(() => setSceneDrawing('game', 'cave-in', { ...drawing!, rev: 2, saved: drawn.present, history: drawn }));
+    expect(row).toHaveTextContent('Draft: not checked yet');
+
+    act(() => setSceneDrawing('game', 'cave-in', drawing!));
+    expect(row).toHaveTextContent('Draft: empty');
   });
 
   it('opens a scene, without the revision or scenario another one was opened at', async () => {

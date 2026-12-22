@@ -166,6 +166,7 @@ describe('RoomClient with GameRoom', () => {
       store: ownerStore,
       clientFactory: () => testServer!.sdk,
     });
+    let hostDoc = initialDoc;
     const appliedRevisions = new Set<number>();
     const applyListeners = new Set<() => void>();
     const subscribeToApply = (listener: () => void) => {
@@ -182,7 +183,7 @@ describe('RoomClient with GameRoom', () => {
           applyListeners.forEach((listener) => listener());
         },
       },
-      fetchSnapshot: async () => ({ rev: 0, doc: initialDoc }),
+      fetchSnapshot: async (_pin, rev) => ({ rev, doc: hostDoc }),
       store: watcherStore,
     });
 
@@ -196,9 +197,7 @@ describe('RoomClient with GameRoom', () => {
       [ownerStore, watcherStore],
       () => ownerStore.getState().status === 'connected' && watcherStore.getState().status === 'connected',
     );
-    await waitForSignal(subscribeToApply, () => appliedRevisions.has(0));
 
-    let hostDoc = initialDoc;
     for (let rev = 1; rev <= 3; rev += 1) {
       const patches: Patch[] = [{ op: 'replace', path: ['globals', 'gravity'], value: rev + 1 }];
       hostDoc = apply(hostDoc, patches);
@@ -207,6 +206,7 @@ describe('RoomClient with GameRoom', () => {
       expect(watcherConnection.watcher?.appliedRev).toBe(rev);
       expect(watcherConnection.watcher?.doc).toEqual(hostDoc);
     }
+    expect([...appliedRevisions], 'nothing is applied before the first edit').toEqual([1, 2, 3]);
 
     await Promise.all([watcherConnection.destroy(), owner.leave()]);
   }, 25_000);
