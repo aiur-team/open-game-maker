@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
@@ -30,9 +31,10 @@ vi.mock('./EditorAssetPicker', () => ({
   ),
 }));
 vi.mock('./DevPanelHost', () => ({
-  DevPanelHost: () => (
+  DevPanelHost: ({ settings }: { settings: ReactNode }) => (
     <div data-testid="dev-panel">
       <input aria-label="Draft tuning" defaultValue="initial" />
+      {settings}
     </div>
   ),
 }));
@@ -73,22 +75,18 @@ it('hides editor portals while preserving their state during catalogue browsing'
   };
   const view = render(
     <>
-      <div id="studio-editor-tools" />
       <EditorChrome {...props} />
     </>,
   );
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft tuning' }), { target: { value: 'unsaved' } });
   view.rerender(
     <>
-      <div id="studio-editor-tools" />
       <EditorChrome {...props} suspendEditorPortals />
     </>,
   );
   expect(screen.getByTestId('dev-panel')).not.toBeVisible();
-  expect(document.querySelector('#studio-editor-tools .editor-tools')).not.toBeVisible();
   view.rerender(
     <>
-      <div id="studio-editor-tools" />
       <EditorChrome {...props} />
     </>,
   );
@@ -321,7 +319,7 @@ it('restores focus after a catalogue round trip and closes if the editor loses i
   const opener = screen.getByRole('button', { name: 'Music' });
   fireEvent.click(opener);
   view.rerender(<EditorChrome {...props} session={session} suspendEditorPortals />);
-  screen.getByRole('checkbox', { name: 'Snap' }).focus();
+  screen.getByRole('switch', { name: 'Snap', hidden: true }).focus();
   view.rerender(<EditorChrome {...props} session={session} requestedAssetSlot={{ controlId: 'scene.music' }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
   expect(opener).toHaveFocus();

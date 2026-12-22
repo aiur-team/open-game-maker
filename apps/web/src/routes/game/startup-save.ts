@@ -5,7 +5,7 @@ import { getOptionalSaves, getSave } from '../../features/editor/api';
 import { saveSlotLoadable } from '../../features/editor/hud/saves';
 import { pushToast } from '../../lib/notify/slice';
 import { ApiError } from '../../lib/api/client';
-import { assertImportedSaveCompatible, type PlayerSaves } from './player-saves';
+import { assertImportedSaveCompatible, SAVE_CONFLICT, type PlayerSaves } from './player-saves';
 import { snapshotRestoreOptions } from './play-snapshot';
 import type { MountGameFrameOptions } from '../../features/editor/frame';
 
@@ -115,7 +115,7 @@ export function saveOptions(
         if (manifest.saveSchema !== undefined && schema !== manifest.saveSchema && schema !== manifest.migratesFrom)
           throw new Error('local save incompatible');
         await assertImportedSaveCompatible(local.save, manifest);
-        if (local.state === 'conflict') pushToast('A local save conflicts with the cloud copy');
+        if (local.state === 'conflict') pushToast(SAVE_CONFLICT);
         return room.current === undefined ? local.save : undefined;
       };
       if (local && local.state !== 'cached') return useLocal();

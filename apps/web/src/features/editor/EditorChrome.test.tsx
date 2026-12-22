@@ -109,6 +109,7 @@ describe('EditorChrome', () => {
       </PanelNavigationContext.Provider>
     );
     const { rerender } = render(editor());
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Music' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
     expect(screen.getByRole('region', { name: 'Add assets' })).toHaveClass('ogm-glass-sheet');
@@ -153,22 +154,6 @@ describe('EditorChrome', () => {
     );
     expect(screen.getByRole('button', { name: 'Ground' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Grass' })).toBeVisible();
-  });
-  it('puts editing tools into the menu target when the app provides one', () => {
-    const { container } = render(
-      <>
-        <div id="studio-editor-tools" />
-        <Screen />
-      </>,
-    );
-    expect(container.querySelector('#studio-editor-tools .editor-tools')).toBeVisible();
-    const tools = container.querySelector('#studio-editor-tools .editor-tools')!;
-    for (const button of tools.querySelectorAll('button')) expect(button).toHaveClass('ogm-glass-button');
-    expect(tools.querySelector('input[type="checkbox"]')!.parentElement).toHaveClass('ogm-glass-checkbox');
-    expect(tools.querySelector('input[type="number"]')).toHaveClass('ogm-glass-input');
-    expect(container.querySelector('#studio-editor-tools .editor-inspector')).toBeVisible();
-    expect(container.querySelector('.editor-inspector-stack .editor-tools')).toBeNull();
-    expect(container.querySelector('.editor-inspector-stack .editor-inspector')).toBeNull();
   });
   it('requests a lighting change when a no-build scene is request-only', () => {
     const request = vi.fn();
@@ -330,17 +315,16 @@ describe('EditorChrome', () => {
         ],
       }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'oak' }));
     expect(setSelection).toHaveBeenCalledWith(['tree']);
   });
 
-  it('maps real editor controls into the prototype rail, tray, and inspector regions', () => {
+  it('maps real editor controls into the prototype rail and tray regions', () => {
     const { container } = render(<Screen />);
 
     expect(container.querySelector('.editor-chrome > .editor-rail')).toBeVisible();
     expect(container.querySelector('.editor-chrome > .editor-palette')).toHaveTextContent('Actors');
-    expect(container.querySelector('.editor-chrome > .editor-inspector-stack .editor-tools')).toBeVisible();
-    expect(container.querySelector('.editor-chrome > .editor-inspector-stack .editor-inspector')).toBeVisible();
   });
 
   // A creator who taps a palette item and then the canvas must place that item. If the canvas learns the pick a

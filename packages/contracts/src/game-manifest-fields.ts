@@ -9,6 +9,16 @@ export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
 /* Manifest labels are rendered as text by consumers (A4 §4 rule 3); the cap keeps them bounded. */
 export const manifestLabelSchema = z.string().min(1).max(200);
 
+/** A game's own credits, one line each ("Levels by Ada Example"). Its credits page shows them before the packs. */
+export const gameCreditsSchema = z.array(z.string().trim().min(1).max(80)).max(40);
+
+/** Ignore unsupported values for fields that were previously loose in pinned builds. */
+export function compatibleManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
 /** Menu, pause and countdown screens a trailer must not show, besides elements marked `data-gm-menu`. */
 export const gameMenusSchema = z.strictObject({
   /** CSS selectors of menu elements; a visible match marks the frame as a menu. */
