@@ -16,6 +16,9 @@ const assets = packAssets('Knight', 'sprite', 3);
 let game: Map<string, Rating>;
 let reads: number;
 let readsFail: boolean;
+let lists: number;
+/** What the answers to each kind of request wait for. */
+let held: Partial<Record<'list' | 'read' | 'save', Promise<void>>>;
 /** Runs before each save, and can refuse it. */
 let onSave: (save: Save) => Promise<Response | undefined>;
 
@@ -23,13 +26,19 @@ beforeEach(() => {
   game = new Map();
   reads = 0;
   readsFail = false;
+  lists = 0;
+  held = {};
   onSave = async () => undefined;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-    if (url.endsWith('/browser'))
+    if (url.endsWith('/browser')) {
+      lists++;
+      await held.list;
       return Response.json({ trail: [], categories: [], packs: { knight: 3 }, assets, nextCursor: null });
+    }
     if (!url.includes('/games/game/assets')) return Response.json([]);
     if (init?.body) {
       const save = JSON.parse(String(init.body)) as Save;
+      await held.save;
       const refused = await onSave(save);
       if (refused) return refused;
       for (const id of save.ids) {
@@ -39,6 +48,7 @@ beforeEach(() => {
       return Response.json({ ok: true });
     }
     reads++;
+    await held.read;
     if (readsFail) return new Response(null, { status: 502 });
     const having = (vote: Rating['vote']) => [...game].filter(([, rating]) => rating.vote === vote);
     return Response.json({
@@ -69,16 +79,16 @@ async function review(name: string, thumb?: 'up' | 'down', note?: string) {
   if (note !== undefined) fireEvent.change(dialog.getByRole('textbox', { name: 'Note' }), { target: { value: note } });
   fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
 }
-/** Holds the next save until the returned function is called. */
-function holdSave() {
+/** Holds requests of one kind until the returned function is called. */
+function hold(kind: keyof typeof held) {
   let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  onSave = async () => void (await held);
+  held[kind] = new Promise((resolve) => (release = resolve));
   return () => release();
 }
+const unavailable = async () => new Response(null, { status: 503 });
 
 it('saves what was rated during a save, even when the sheet has closed by then', slow, async () => {
-  const release = holdSave();
+  const release = hold('save');
   const sheet = open();
   await review('Knight 1', 'up');
   await review('Knight 2', 'down', 'Too dark');
@@ -91,7 +101,7 @@ it('saves what was rated during a save, even when the sheet has closed by then',
 });
 
 it('keeps a rating that could not be saved for when the sheet opens again', slow, async () => {
-  onSave = async () => new Response(null, { status: 503 });
+  onSave = unavailable;
   const sheet = open();
   await review('Knight 1', 'down', 'Too dark');
   expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
@@ -114,6 +124,7 @@ const sendIfItWaits = async (onAttach?: () => void) => {
   if (onAttach) await press(/^Send \d+ reviews? to the agent/);
 };
 const bar = (name: string) => selectionBar().getByRole('button', { name });
+const liked: Rating = { vote: 'want' };
 
 it.each(ways)('shows what the game has now, not what an earlier sheet saved, %s', slow, async (_, onAttach) => {
   const sheet = open(onAttach);
@@ -159,8 +170,43 @@ it.each(ways)('takes back a thumb that the game has, %s', slow, async (_, onAtta
   expect(screen.getByRole('button', { name: /^Review Knight 1/ })).not.toHaveAccessibleName(/thumbs/);
 });
 
+it.each(ways)('takes back a thumb whose note was changed before that, %s', slow, async (_, onAttach) => {
+  game.set('knight-1', { vote: 'avoid', note: 'Too shiny' });
+  onSave = unavailable;
+  open(onAttach);
+  await review('Knight 1', undefined, 'Too dark');
+  await screen.findByRole('button', { name: /^Send 1 review/ });
+  onSave = async () => undefined;
+  await review('Knight 1', 'down');
+  await sendIfItWaits(onAttach);
+  await waitFor(() => expect(onRecord()).toEqual({}));
+});
+
+it.each(ways)('shows the rating of the game behind a thumb that it never got, %s', slow, async (_, onAttach) => {
+  game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
+  onSave = unavailable;
+  open(onAttach);
+  await review('Knight 1', 'up');
+  await screen.findByRole('button', { name: /^Send 1 review/ });
+  await press(/^Edit ratings, 1 thumbs up/);
+  await press('Remove Knight 1');
+  expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down, has a note' })).toBeVisible();
+  // Sent again, it would lose its note.
+  expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+});
+
+it('keeps a new note on an asset that the game dislikes when its new thumb is taken back', slow, async () => {
+  game.set('knight-1', { vote: 'avoid', note: 'Too big' });
+  open(() => {});
+  await review('Knight 1', 'up', 'Fits the boss');
+  await review('Knight 1', 'up');
+  expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down, has a note' })).toBeVisible();
+  await press('Send 1 review to the agent');
+  await waitFor(() => expect(onRecord()).toEqual({ 'knight-1': { vote: 'avoid', note: 'Fits the boss' } }));
+});
+
 it('takes back a thumb in a window that was opened while that thumb was being saved', slow, async () => {
-  const release = holdSave();
+  const release = hold('save');
   open();
   await review('Knight 1', 'up');
   await press('Review Knight 1, thumbs up');
@@ -200,6 +246,23 @@ it('sends a changed thumb with the note that the asset has, and nothing once it 
   ]);
 });
 
+it('leaves out the note that the app once gave every thumbs-down', slow, async () => {
+  game.set('knight-1', { vote: 'avoid', note: 'Thumbs down' }).set('knight-2', { vote: 'avoid', note: 'Too dark' });
+  const onAttach = vi.fn<(items: readonly AssetBrowserItem[]) => void>();
+  open(onAttach);
+  expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down' })).toBeVisible();
+  await press('Select Knight 1');
+  await press('Select Knight 2');
+  fireEvent.click(bar('Thumbs up on the selection'));
+  fireEvent.click(bar('Apply to the selection'));
+  await press('Send 2 reviews to the agent');
+  await waitFor(() => expect(onAttach).toHaveBeenCalledOnce());
+  expect(onAttach.mock.calls[0]![0].map(({ id, review: vote, note }) => [id, vote, note])).toEqual([
+    ['knight-1', 'want', undefined],
+    ['knight-2', 'want', 'Too dark'],
+  ]);
+});
+
 it('attaches an asset that was picked, although its thumb was taken back', slow, async () => {
   game.set('knight-1', { vote: 'want' });
   const onAttach = vi.fn();
@@ -213,7 +276,7 @@ it('attaches an asset that was picked, although its thumb was taken back', slow,
 });
 
 it('attaches more assets only once the reviews on their way have arrived', slow, async () => {
-  const release = holdSave();
+  const release = hold('save');
   const onAttach = vi.fn();
   open(onAttach);
   await review('Knight 1', 'up');
@@ -236,6 +299,46 @@ it('still removes a thumb after an asset without one joined the selection', slow
   fireEvent.click(bar('Apply to the selection'));
   await press('Send 1 review to the agent');
   await waitFor(() => expect(onRecord()).toEqual({}));
+});
+
+it('removes a thumb for good when its asset joins a selection whose thumb is removed', slow, async () => {
+  game.set('knight-1', liked).set('knight-2', liked);
+  open(() => {});
+  await review('Knight 1', 'up');
+  await press('Select Knight 2');
+  fireEvent.click(bar('Thumbs up on the selection'));
+  await press('Select Knight 1');
+  fireEvent.click(bar('Apply to the selection'));
+  await press('Send 2 reviews to the agent');
+  await waitFor(() => expect(onRecord()).toEqual({}));
+});
+
+it(
+  'rates nothing until it knows what the game has, because a rating without its note would erase it',
+  slow,
+  async () => {
+    game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
+    const release = hold('read');
+    open(() => {});
+    await press('All assets');
+    await press('Review Knight 1');
+    const thumb = within(screen.getByRole('dialog', { name: 'Knight 1' })).getByRole('button', { name: 'Thumbs down' });
+    expect(thumb).toBeDisabled();
+    release();
+    expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down, has a note' })).toBeVisible();
+  },
+);
+
+it('keeps a list in place while it loads again after a rating, but not when another one opens', slow, async () => {
+  open();
+  await screen.findByRole('button', { name: 'Review Knight 2' });
+  hold('list');
+  await review('Knight 1', 'up');
+  await waitFor(() => expect(lists).toBe(2));
+  expect(screen.getByRole('button', { name: 'Review Knight 2' })).toBeVisible();
+  await press('All assets');
+  expect(await screen.findByText('Loading assets…')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Review Knight 2' })).toBeNull();
 });
 
 it('removes a note that waits for the chat without the thumb that the game has', slow, async () => {
@@ -271,20 +374,24 @@ it('keeps a thumbs-down and its note when another save was first', slow, async (
   await waitFor(() => expect(onRecord()).toEqual({ 'knight-1': { vote: 'avoid', note: 'Too dark' } }));
 });
 
-const liked: Rating = { vote: 'want' };
 it.each([
-  ['a thumbs-up', {}, { 'knight-2': liked }],
-  ['a removal', { 'knight-1': liked, 'knight-2': liked }, { 'knight-1': liked }],
-])('saves %s when another asset in the selection has left the catalogue', slow, async (_, before, after) => {
+  ['a thumbs-up', 'up', {}, { 'knight-2': liked }],
+  ['a thumbs-down', 'down', {}, { 'knight-2': { vote: 'avoid' } }],
+  ['a removal', 'up', { 'knight-1': liked, 'knight-2': liked }, { 'knight-1': liked }],
+] as const)('saves %s, except for an asset that has left the catalogue', slow, async (_, thumb, before, after) => {
   game = new Map(Object.entries(before));
   onSave = async ({ ids }) =>
     ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
   open();
   await press('Select Knight 1');
   await press('Select Knight 2');
-  fireEvent.click(bar('Thumbs up on the selection'));
+  fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
   fireEvent.click(bar('Apply to the selection'));
-  await waitFor(() => expect(onRecord()).toEqual(after));
+  expect(await screen.findByText('No longer in the catalogue, so not saved')).toBeVisible();
+  expect(onRecord()).toEqual(after);
+  // Its card shows what the game has, not a thumb that is saved nowhere.
+  const label = game.has('knight-1') ? 'Review Knight 1, thumbs up' : 'Review Knight 1';
+  expect(await screen.findByRole('button', { name: label })).toBeVisible();
 });
 
 it('lists a note only for as long as the game has it', slow, async () => {
@@ -322,13 +429,12 @@ it('holds no more removals for the chat than one request can take', () => {
   const { result } = renderHook(() =>
     useLocalReviews({ draftKey: 'chat', limit: 2, saved: () => ({ vote: 'want' }), hasGame: true }),
   );
-  const takeBack = (...ids: string[]) =>
-    act(() =>
-      result.current.apply(
-        ids.map((id) => ({ id, name: id })),
-        null,
-      ),
-    );
+  const takeBack = (...ids: string[]) => {
+    let taken: boolean | undefined;
+    const items = ids.map((id) => ({ id, name: id }));
+    act(() => void (taken = result.current.apply(items, null)));
+    return taken;
+  };
   expect(takeBack('a', 'b')).toBe(true);
   expect(takeBack('c')).toBe(false);
   expect(result.current.pending.map(({ item }) => item.id)).toEqual(['a', 'b']);
@@ -340,7 +446,7 @@ it('still shows the rating of a category when it opens again, because the game h
   const { result, unmount } = openHook();
   const category = { id: 'category:visual', name: 'Visual', categoryPath: ['visual'] };
   act(() => void result.current.apply([{ id: 'a', name: 'a' }, category], 'avoid'));
-  await act(() => result.current.send(async () => []));
+  await act(() => result.current.send(async () => ({ notes: [], assets: [] })));
   unmount();
   expect(Object.values(openHook().result.current.reviews)).toEqual([
     expect.objectContaining({ item: category, vote: 'avoid', pending: false }),

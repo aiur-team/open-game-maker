@@ -34,10 +34,10 @@ function open(screenAt: ReactNode, url: InitialEntry = '/') {
 }
 const noop = () => {};
 const music = {
-  ...{ targets: 'global' as const, value: { id: 'rain-3' }, scopeLabel: 'Game' },
+  ...{ targets: 'global' as const, value: [{ id: 'rain-3' }], scopeLabel: 'Game' },
   control: {
     ...{ id: 'scene.music', label: 'Music', scope: 'global' as const, path: '/globals/scene.music' },
-    ...{ widget: { kind: 'asset' as const, assetKind: 'music' as const }, default: { id: 'rain-3' } },
+    ...{ widget: { kind: 'asset' as const, assetKind: 'music' as const, list: true }, default: [{ id: 'rain-3' }] },
   },
 };
 

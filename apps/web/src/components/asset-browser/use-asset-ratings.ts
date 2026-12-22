@@ -46,6 +46,9 @@ type Options = {
   onNotice(text: string): void;
 };
 
+/** The app once saved this as the note of every thumbs-down that had none. */
+const noNote = 'Thumbs down';
+
 /** Assets that were rated together keep the order they were selected in. */
 const newestFirst = <T extends { at: string }>(ratings: readonly T[]) =>
   [...ratings].sort((a, b) => b.at.localeCompare(a.at));
@@ -64,13 +67,13 @@ export function useAssetRatings(options: Options) {
   const saved = (item: Asset): SavedRating => {
     if (isAllowed(approved, item)) return { vote: 'want' };
     const dislike = dislikes.get(item.id);
-    return dislike ? { vote: 'avoid', note: dislike.note } : {};
+    return dislike ? { vote: 'avoid', note: dislike.note === noNote ? undefined : dislike.note } : {};
   };
   const local = useLocalReviews({ draftKey, limit, saved, hasGame: !!gameId });
   const { attach, queue, saveNow } = useReviewDelivery({ ...options, goesTo, ready, local });
   const locked = {
     draft: !!draft?.locked,
-    chat: local.sending,
+    chat: local.sending || !ready,
     game: !ready,
     none: true,
   }[goesTo];

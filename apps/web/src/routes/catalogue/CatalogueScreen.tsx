@@ -125,8 +125,6 @@ export function CatalogueScreen() {
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);
   const jobBranch = jobBranchName(returnBranch, branches.data);
-  /** Where picks go without a game. */
-  const chatDraftKey = from?.startsWith('/new') || !thread ? newGameAssetDraftKey : executorAssetDraftKey;
   const chatOff = jobBranch !== 'main' || (!!game.data && !mayChat(game.data, user?.user.id));
   function changePath(next: readonly string[]) {
     const nextParams = new URLSearchParams(params);
@@ -163,7 +161,8 @@ export function CatalogueScreen() {
           assetTypes={params.has('sub') && params.get('sub') !== 'all' ? [params.get('sub')!] : params.getAll('ftype')}
           initialTag={params.get('ftag') ?? undefined}
           kinds={kind && legacyKinds.has(kind) ? [kind] : undefined}
-          reviewDraftKey={context ? undefined : chatDraftKey}
+          // What New Game's chat waits for stays out of the creator's own chat.
+          reviewDraftKey={!context && from?.startsWith('/new') ? newGameAssetDraftKey : undefined}
           onPathChange={changePath}
           onOpenAsset={(asset, camera) => {
             const detail = new URLSearchParams();
@@ -185,10 +184,12 @@ export function CatalogueScreen() {
                     stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items);
                     useDock.getState().startEdit({ gameId, branchId: jobBranch, title: context.name });
                     navigate(returnPath);
+                  } else if (from?.startsWith('/new') || !thread) {
+                    stageChatAssets(newGameAssetDraftKey, items);
+                    navigate(from?.startsWith('/new') ? from : '/new');
                   } else {
-                    stageChatAssets(chatDraftKey, items);
-                    if (chatDraftKey === executorAssetDraftKey) openThread();
-                    else navigate(from?.startsWith('/new') ? from : '/new');
+                    stageChatAssets(executorAssetDraftKey, items);
+                    openThread();
                   }
                 }
           }

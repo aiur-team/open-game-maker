@@ -124,7 +124,7 @@ describe('UI library catalogue', () => {
     expect(catalogueAsset).not.toHaveBeenCalled();
     fireEvent.click(slot.getByRole('button', { name: 'Review Character human, thumbs up' }));
     const review = within(screen.getByRole('dialog', { name: 'Character human' }));
-    fireEvent.click(await review.findByRole('button', { name: /^attack-melee-left/ }));
+    fireEvent.click(await review.findByRole('button', { name: /^Attack melee left/ }));
     fireEvent.click(review.getByRole('button', { name: 'Done' }));
     expect(slot.getByRole('button', { name: 'Select Character human' })).toHaveAttribute('aria-pressed', 'true');
     expect(slot.getByRole('button', { name: 'Use for Attack' })).toBeEnabled();

@@ -106,6 +106,13 @@ const reviewLimit = SLOT_ASSET_LIMIT;
 /** New Game keeps its ratings itself and saves them in batches. */
 const draftLimit = 500;
 const wholeView = '*';
+/** What a list is about, in any order and whatever the game approved since. */
+const listOf = ([, user, game, browse]: readonly unknown[]) =>
+  JSON.stringify([
+    user,
+    game,
+    { ...(browse as BrowseParams), sort: undefined, allowed: !!(browse as BrowseParams).allowed },
+  ]);
 
 export function AssetBrowser({
   surface = 'catalogue',
@@ -203,6 +210,8 @@ export function AssetBrowser({
     enabled,
     staleTime: 30_000,
     retry: false,
+    // A rating or another order leaves the list where it is until the new one has loaded.
+    placeholderData: (shown, last) => (last && listOf(last.queryKey) === listOf(queryKey) ? shown : undefined),
   });
   const [taxonomy, browseThumbnails] = useBrowserThumbnails({
     game,

@@ -16,7 +16,7 @@ export async function saveDislikes(dislikes: Dislikes, onSaved?: (ids: string[])
   const path = `/games/${encodeURIComponent(gameId)}/assets/allowlist/dislikes`;
   try {
     await sendKnownAssets(ids, async (known) => {
-      await api(path, { method: 'POST', json: { ids: known, source, ...(note ? { note } : {}) } });
+      await api(path, { method: 'POST', json: { ids: known, ...(note ? { note } : {}), source } });
       onSaved?.(known);
     });
     return true;
