@@ -3,8 +3,9 @@ import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/c
 import { GlassButton } from '../../components/glass';
 import { GlassDevControlGroup } from '../../components/glass/GlassDevPanel';
 import { FocusZone, useFocusable } from '../../lib/input';
-import { onFrame, setPlayMode } from '../../lib/input/gamepad';
+import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
+import { usePadReset } from './arena-pad-reset';
 import { normalizeFramePoint } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
@@ -28,6 +29,8 @@ export type ArenaControls = {
   select(enemy: Enemy): void;
   remove(id: string): void;
   play(): void;
+  /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
+  test(layout: ArenaPlacement[]): void;
   reset(): void;
   close(cancelPending?: boolean): void;
   place(point: { x: number; y: number }): void;
@@ -52,6 +55,7 @@ export function useArena(
   const current = useRef({
     active,
     layout,
+    tested: undefined as ArenaPlacement[] | undefined,
     selected,
     playing,
     frame,
@@ -281,8 +285,10 @@ export function useArena(
       }),
     [frame, setPlaying],
   );
+  const played = () => current.current.tested ?? current.current.layout;
   const send = (phase: 'edit' | 'play' | 'reset' | 'close', next: ArenaPlacement[]) => {
     const previous = operation.current;
+    if (phase === 'edit') current.current.tested = undefined;
     const id = current.current.frame?.editorArena?.({ phase, layout: structuredClone(next) });
     if (id && (phase === 'reset' || phase === 'close')) {
       const entry: {
@@ -364,38 +370,14 @@ export function useArena(
     current.current.generation += 1;
     if (!current.current.recoveryRequired) setError(undefined);
     current.current.frame.setMode('edit');
-    send('reset', current.current.layout);
+    send('reset', played());
     current.current.playing = false;
     setArenaPlaying(false);
     setPlaying(false);
   };
   resetRef.current = resetArena;
-  useEffect(() => {
-    if (!playing || menuOpen) return;
-    const armed = new Set<number>();
-    const heldSince = new Map<number, number>();
-    return onFrame(({ index, buttons, t, captured }) => {
-      if (captured) {
-        armed.delete(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!buttons[8]?.pressed || !buttons[9]?.pressed) {
-        armed.add(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!armed.has(index)) return;
-      const start = heldSince.get(index);
-      if (start === undefined) heldSince.set(index, t);
-      else if (t - start >= 1_000) {
-        armed.delete(index);
-        heldSince.delete(index);
-        resetRef.current();
-      }
-    });
-  }, [playing, menuOpen]);
-  return {
+  usePadReset(playing && !menuOpen, resetRef);
+  const controls: ArenaControls = {
     active,
     selected: selected?.id,
     layout,
@@ -444,12 +426,23 @@ export function useArena(
         return;
       current.current.generation += 1;
       setError(undefined);
-      send('play', current.current.layout);
+      send('play', played());
       current.current.playing = true;
       setArenaPlaying(true);
       setPlaying(true);
       current.current.frame.setMode('play');
       current.current.frame.focusGame?.();
+    },
+    test(layout) {
+      const state = current.current;
+      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
+      if (state.pending > 0) return;
+      if (!state.active) state.arenaSession += 1;
+      state.active = true;
+      setActive(true);
+      state.tested = layout;
+      state.frame.setMode('edit');
+      controls.play();
     },
     reset: resetArena,
     close(cancelPending = false) {
@@ -466,7 +459,7 @@ export function useArena(
       setPending(0);
       if (current.current.playing) {
         current.current.frame?.setMode('edit');
-        send('reset', current.current.layout);
+        send('reset', played());
         setPlaying(false);
       }
       send('close', current.current.layout);
@@ -537,6 +530,7 @@ export function useArena(
         });
     },
   };
+  return controls;
 }
 
 export function useArenaButtonFocus(focusable: boolean, forceFocus = false) {

@@ -590,6 +590,7 @@ it('closes the active arena when collapsed, hidden by the game, or made read-onl
     playing: false,
     pending: 0,
     available: true,
+    test: vi.fn(),
     recoveryRequired: false,
     select: vi.fn(),
     remove: vi.fn(),
