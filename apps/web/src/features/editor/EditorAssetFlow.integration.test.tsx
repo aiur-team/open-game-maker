@@ -17,6 +17,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const openMusic = () => ['Settings', 'Music'].forEach((name) => fireEvent.click(screen.getByRole('button', { name })));
+
 it('adds a catalogue track and swaps it into the restored editor slot', async () => {
   const asset = (id: string, title: string) => ({
     id,
@@ -103,6 +105,7 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
     canRedo: false,
   } as unknown as EditorSessionState;
   const onCommand = vi.fn();
+  const unused = { onTool: vi.fn(), onUndo: vi.fn(), onRedo: vi.fn(), onDelete: vi.fn(), onDuplicate: vi.fn() };
   function EditorRoute() {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
@@ -124,12 +127,8 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
         }}
         onCatalogueNavigate={(path) => navigate(path)}
         onCommand={onCommand}
-        onTool={vi.fn()}
-        onUndo={vi.fn()}
-        onRedo={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
         onInstanceCount={vi.fn()}
+        {...unused}
       />
     );
   }
@@ -147,7 +146,7 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
     </QueryClientProvider>,
   );
 
-  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  openMusic();
   expect(await screen.findByRole('button', { name: 'Swap to Current' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Select New track' }));
@@ -167,7 +166,7 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
   expect(swap).not.toBeInTheDocument();
   expect(onCommand).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  openMusic();
   fireEvent.click(await screen.findByRole('button', { name: 'Play New track' }));
   fireEvent.click(screen.getByRole('button', { name: 'Ambient music' }));
   expect(screen.getByRole('button', { name: 'Swap to Current' })).toBeDisabled();

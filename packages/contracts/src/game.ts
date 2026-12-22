@@ -4,6 +4,8 @@ import { editorCategoriesSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
   assetBudgetsSchema,
+  compatibleManifestField,
+  gameCreditsSchema,
   gameMenusSchema,
   gameModesSchema,
   gameOptionsSchema,
@@ -38,6 +40,7 @@ export {
 } from './game-editor.js';
 export {
   backScreens,
+  compatibleManifestField,
   GAME_BUILD_MAX_ARCHIVE_ENTRIES,
   GAME_DESCRIPTION_MAX_LENGTH,
   gameDescriptionSchema,
@@ -95,6 +98,8 @@ export const gameManifestSchema = z.looseObject({
   genres: z.array(z.string().min(1).max(32)).max(4).optional(),
   /** Historical manifests may contain up to 160 characters; new publications use gameDescriptionSchema. */
   description: z.string().min(1).max(160).optional(),
+  /** The lines the game wrote itself for its credits page. */
+  credits: gameCreditsSchema.optional(),
   /** Extra tag names (vibe, art, world, players) shown as chips on the detail view. */
   tags: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Build-relative logo image under media/, displayed over game artwork. */
@@ -184,17 +189,11 @@ export const gameManifestSchema = z.looseObject({
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
 
-/** Ignore unsupported values for fields that were previously loose in pinned builds. */
-export function compatibleManifestField<T extends z.ZodType>(schema: T) {
-  const field = z.unknown().transform((value) => schema.safeParse(value).data);
-  field._zod.toJSONSchema = () => ({});
-  return field.optional();
-}
-
 /** Compiled manifests may have been emitted before these source fields were typed. */
 export const builtGameManifestSchema = gameManifestSchema.extend({
   /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
+  credits: compatibleManifestField(gameManifestSchema.shape.credits),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),

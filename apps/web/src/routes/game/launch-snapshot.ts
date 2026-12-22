@@ -22,13 +22,15 @@ export function useStableLaunchSnapshot(
 }
 
 /**
- * What a restarted game opens with: the creator's design once it is newer than the one the page loaded. A game that
- * refused that one would refuse it again after they took the change back.
+ * What a restarted game opens with: the creator's design once it is newer than the one the page loaded, or still being
+ * saved. A game that refused that one would refuse it again after they took the change back.
  */
 export function restartSnapshot(
   loaded: DesignSnapshot | undefined,
-  session: Pick<EditorSessionState, 'doc' | 'headRev' | 'buildId' | 'ephemeral'> | false | undefined,
+  session: Pick<EditorSessionState, 'doc' | 'headRev' | 'buildId' | 'ephemeral' | 'saved'> | false | undefined,
 ): DesignSnapshot | undefined {
   if (!loaded || !session || session.ephemeral || session.buildId !== loaded.buildId) return loaded;
-  return session.headRev > loaded.rev ? { ...loaded, rev: session.headRev, doc: session.doc } : loaded;
+  const saving = session.saved === 'saving' || session.saved === 'retrying';
+  const newer = saving ? session.headRev >= loaded.rev : session.headRev > loaded.rev;
+  return newer ? { ...loaded, rev: session.headRev, doc: session.doc } : loaded;
 }

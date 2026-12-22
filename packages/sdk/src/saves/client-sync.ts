@@ -93,20 +93,7 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
       if (response.status === 409) {
         const result = payload as { headRevision: number };
         const recorded = await this.enqueueExclusive(async () => {
-          if (
-            !(await this.cloud.options.outbox.recordConflict(entry.key, {
-              key: `${entry.key}:conflict`,
-              userId: entry.userId,
-              branchId: this.cloud.options.branchId,
-              headers: entry.headers,
-              gameId: entry.gameId,
-              slotId: entry.slotId,
-              label: `Copy from ${this.cloud.options.deviceId}`,
-              body: entry.body,
-              createdAt: entry.createdAt,
-            }))
-          )
-            return false;
+          if (!(await this.keepConflict(entry))) return false;
           this.conflictHeads.set(entry.slotId, result.headRevision);
           this.transition(entry.slotId, 'conflict');
           return true;
@@ -147,6 +134,30 @@ export abstract class SaveClientSync<S> extends SaveClientBase<S> {
     this.transition(entry.slotId, 'queued');
     this.scheduleRetry(delay);
     return { state: 'queued' };
+  }
+
+  /** Move a save that cannot be sent out of the queue, to the copies on this device. */
+  private keepConflict(entry: OutboxEntry): Promise<boolean> {
+    return this.cloud.options.outbox.recordConflict(entry.key, {
+      key: `${entry.key}:conflict`,
+      userId: entry.userId,
+      branchId: this.cloud.options.branchId,
+      headers: entry.headers,
+      gameId: entry.gameId,
+      slotId: entry.slotId,
+      label: `Copy from ${this.cloud.options.deviceId}`,
+      body: entry.body,
+      createdAt: entry.createdAt,
+    });
+  }
+
+  /** Nothing is sent while a conflict is open. Keep each waiting save as a copy, so the player can choose any of them. */
+  async keepWaiting(slotId: SaveSlotId): Promise<void> {
+    await this.enqueueExclusive(async () => {
+      if (this.state(slotId) !== 'conflict') return;
+      for (const entry of await this.cloud.options.outbox.pending(this.scope()))
+        if (entry.slotId === slotId) await this.keepConflict(entry);
+    });
   }
 
   async drain(force = false): Promise<void> {
