@@ -7,6 +7,7 @@ export async function install(context) {
     const send = MessagePort.prototype.postMessage;
     const seen = [];
     const boards = new Map();
+    const attackers = new Map();
     const facts = { landed: {}, rewinds: 0, resyncs: 0, sums: {}, fps: [] };
     window.__gmQaAttacks = seen;
     window.__gmQaBoards = boards;
@@ -18,7 +19,7 @@ export async function install(context) {
         const payload = envelope?.payload;
         if (envelope?.t === 'net.recovery') facts.resyncs += 1;
         if (envelope?.t === 'net.checksum' && payload.scope === 'shared')
-          facts.sums[`${payload.epoch}:${payload.tick}`] = payload.sum;
+          (facts.sums[`${payload.epoch}:${payload.tick}`] ??= []).push(payload.sum);
         if (envelope?.t === 'net.state' && typeof payload?.data === 'string') {
           const snapshot = JSON.parse(atob(payload.data));
           const seat = snapshot?.state?.seat;
@@ -33,14 +34,15 @@ export async function install(context) {
               const eventId = attack.eventId ?? `${attack.from}:${attack.rows}:${attack.landTick}`;
               const id = `${payload.epoch}:${seat}:${payload.seq}:${eventId}`;
               if (!seen.some((item) => item.id === id)) seen.push({ id, from: attack.from, to: seat });
+              attackers.set(seat, attack.from);
             }
             /* Garbage can land in the same tick: the durable nuisance cells prove it reached this board. */
             const code = board.style === 'colour-pair' ? '7' : '8';
             const landed = previous ? count(board.cells, code) - count(previous.board.cells, code) : 0;
-            if ((seat === 0 || seat === 1) && landed > 0) {
+            if (landed > 0) {
               const id = `${payload.epoch}:${seat}:${payload.seq}:landed`;
               if (!seen.some((item) => item.id === id)) {
-                seen.push({ id, from: 1 - seat, to: seat, landed: true });
+                seen.push({ id, from: attackers.get(seat) ?? Number(seat === 0), to: seat, landed: true });
                 facts.landed[payload.epoch] = (facts.landed[payload.epoch] ?? 0) + landed;
               }
             }
@@ -209,9 +211,11 @@ async function reloadPage(page, pages, board) {
 }
 
 /** One player's hands: read their own screen, then press keys, until the match is over on it. */
-async function pilot(page, match, me) {
+async function pilot(pages, match, me) {
+  const page = pages[me];
   const bot = {};
-  const hands = { page, touch: match.touch && me === 1 };
+  const guest = match.first + me === 1;
+  const hands = { page, touch: match.touch && guest };
   let round = 0;
   let playing = false;
   while (Date.now() < match.deadline) {
@@ -228,9 +232,9 @@ async function pilot(page, match, me) {
         match.roundAt[me] = Date.now();
         await frame.locator('canvas').first().focus();
       }
-      if (match.reload && me === 1 && !match.reloaded && filled(now.board) >= 12 && now.board.score > 0) {
-        match.earlier = await evidence(frame);
-        match.reloaded = await reloadPage(page, match.pages, now.board);
+      if (match.reload && guest && !match.reloaded && filled(now.board) >= 12 && now.board.score > 0) {
+        match.earlier = (await evidence(frame)).landed ?? {};
+        match.reloaded = await reloadPage(page, pages, now.board);
         continue;
       }
       match.height[me] = height(now.board);
@@ -250,74 +254,89 @@ export async function rematch(pages) {
 const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /**
- * Both players do their best until garbage has landed on both boards. Then the round's chosen loser fades, or as soon as
- * the other board is in trouble. The first match goes to the host and the next one to the guest. The winner gives up
- * round 2, so both sides score. In a rematch the guest plays with the phone's own buttons instead of keys.
+ * Everyone does their best until garbage has landed, then the round's chosen losers fade one after another. With two
+ * players the loser also eases off as soon as the other board is in trouble. The first match goes to the host and the
+ * next one to the guest, but round 2 goes to the player after them, so more than one side scores. In a rematch the guest
+ * plays with the phone's own buttons instead of keys. `players` counts everyone in the room and `first` is this machine's
+ * first player among them, because another machine may run the rest.
  */
-export async function play(pages, { match: index = 0, reload = false } = {}) {
-  const winner = index % 2;
+export async function play(pages, { match: index = 0, reload = false, players = pages.length, first = 0 } = {}) {
+  const winner = index % players;
   const started = Date.now();
-  const crossed = [undefined, undefined];
+  const crossed = pages.map(() => undefined);
   const match = {
-    pages,
+    first,
     reload,
     touch: index > 0,
     earlier: {},
-    deadline: started + 9 * 60_000,
-    results: [new Map(), new Map()],
-    roundAt: [started, started],
-    height: [0, 0],
+    deadline: started + (5 + players * 3) * 60_000,
+    results: pages.map(() => new Map()),
+    roundAt: pages.map(() => started),
+    height: pages.map(() => 0),
     fades(me, round) {
-      const loser = round === 2 ? winner : 1 - winner;
+      const best = (winner + Number(round === 2)) % players;
+      const turn = (first + me - best + players) % players;
+      if (turn === 0) return false;
       const seconds = (Date.now() - match.roundAt[me]) / 1000;
-      return me === loser && (match.height[1 - me] >= 9 || seconds > (crossed.every(Boolean) ? 20 : 90));
+      const inTrouble = players === 2 && match.height[1 - me] >= 9;
+      return inTrouble || seconds > (crossed.every(Boolean) ? 20 : 90) + (turn - 1) * 12;
     },
   };
   let own = [];
+  let relayed = [];
   const watch = async () => {
     own = await Promise.all(pages.map(async (page) => evidence(await gameFrame(page))));
-    const relayed = await Promise.all(pages.map((page) => evidence(page.mainFrame())));
-    crossed[0] ??= crossing(own[0], relayed[1]);
-    crossed[1] ??= crossing(own[1], relayed[0]);
+    relayed = await Promise.all(pages.map((page) => evidence(page.mainFrame())));
+    own.forEach((mine, me) => {
+      /* A player who is alone on this machine has no second browser here to confirm a landing. */
+      const others = pages.length > 1 ? relayed.filter((_, other) => other !== me) : own;
+      crossed[me] ??= others.map((theirs) => crossing(mine, theirs)).find(Boolean);
+    });
   };
   let done = false;
-  const players = Promise.all(pages.map((page, me) => pilot(page, match, me))).finally(() => (done = true));
+  const pilots = Promise.all(pages.map((_, me) => pilot(pages, match, me))).finally(() => (done = true));
   while (!done) {
-    await Promise.race([players, pages[0].waitForTimeout(1000)]);
+    await Promise.race([pilots, pages[0].waitForTimeout(1000)]);
     await watch().catch(() => undefined);
   }
-  await players;
-  const [host = {}, guest = {}] = own;
-  /* A reloaded page starts its own record again. */
-  const sums = [host.sums ?? {}, { ...match.earlier.sums, ...guest.sums }];
-  const epoch = Object.keys(sums[0]).at(-1)?.split(':')[0];
-  const shared = Object.keys(sums[0]).filter((key) => key.startsWith(`${epoch}:`) && key in sums[1]);
-  const landed = [host.landed?.[epoch] ?? 0, (match.earlier.landed?.[epoch] ?? 0) + (guest.landed?.[epoch] ?? 0)];
+  await pilots;
+  const epoch = Object.keys(own[0]?.sums ?? {})
+    .at(-1)
+    ?.split(':')[0];
+  /* Every player's game sums up the same shared state. Compare each one here with what all the others sent it. */
+  const compared = own.flatMap(({ sums = {} }, me) =>
+    Object.entries(sums)
+      .filter(([key]) => key.startsWith(`${epoch}:`) && relayed[me]?.sums?.[key])
+      .map(([key, [sum]]) => relayed[me].sums[key].every((other) => other === sum)),
+  );
   const { before, after } = match.reloaded ?? {};
   const seconds = Math.round((Date.now() - started) / 1000);
   const results = match.results.map((rounds) => [...rounds].map(([heading, result]) => `${heading}: ${result}`));
   const problems = [
-    ...(crossed[0] ? [] : ['no garbage landed on the host']),
-    ...(crossed[1] ? [] : ['no garbage landed on the guest']),
-    ...(String(results[0]) === String(results[1]) ? [] : ['the screens disagree about a round or the winner']),
+    ...crossed.flatMap((landing, me) => (landing ? [] : [`no garbage landed on player ${first + me + 1}`])),
+    ...(results.every((seen) => String(seen) === String(results[0]))
+      ? []
+      : ['the screens disagree about a round or the winner']),
     ...(own.some(({ rewinds }) => rewinds) ? ['a board went back to an older copy'] : []),
     ...(reload && !(after?.ticks >= before?.ticks && after.score >= before.score && after.filled >= before.filled - 4)
       ? ["the reload lost the player's board or score"]
       : []),
   ];
   return {
-    attacks: crossed[1] ?? crossed[0] ?? [],
+    attacks: crossed.findLast(Boolean) ?? [],
     ended: match.results.map((rounds) => rounds.has('Match over')),
     problems,
     facts: {
       seconds,
       seats: own.map(({ seat }) => seat),
       fps: own.map(({ fps = [] }) => median(fps.slice(-seconds))),
-      garbageLanded: landed,
+      garbageLanded: own.map(
+        ({ landed = {} }, me) => (landed[epoch] ?? 0) + (first + me === 1 ? (match.earlier[epoch] ?? 0) : 0),
+      ),
       results,
-      checksums: { compared: shared.length, different: shared.filter((key) => sums[0][key] !== sums[1][key]).length },
+      checksums: { compared: compared.length, different: compared.filter((same) => !same).length },
       resyncs: own.map(({ resyncs = 0 }) => resyncs),
-      ...(reload ? { reload: match.reloaded } : {}),
+      ...(match.reloaded ? { reload: match.reloaded } : {}),
     },
   };
 }

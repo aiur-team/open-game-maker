@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { sideBySide } from '@ogm/gm-verify';
 
-import type { Pair, QaPage } from './qa-multiplayer-types.js';
+import type { QaPage } from './qa-multiplayer-types.js';
 
 export const PHONE = { width: 390, height: 844 };
 /**
@@ -28,23 +28,19 @@ export async function withinDeadline<T>(action: Promise<T>, ms: number): Promise
   }
 }
 
-/** One match: each player's own phone at 60 fps, a last still of it, and both phones side by side. */
-export type Recording = { clips: Pair<string>; stills: Pair<string>; both: string };
+/** One match: each player's own phone at 60 fps, a last still of it, and all these phones side by side. */
+export type Recording = { clips: string[]; stills: string[]; all: string };
 
-export function recordingIn(dir: string, match: 'match' | 'rematch'): Recording {
+export function recordingIn(dir: string, match: 'match' | 'rematch', numbers: readonly number[]): Recording {
   const player = match === 'match' ? 'player' : `${match}-player`;
-  const files = (kind: string): Pair<string> => [join(dir, `${player}-1.${kind}`), join(dir, `${player}-2.${kind}`)];
-  return { clips: files('webm'), stills: files('png'), both: join(dir, `${match}.mp4`) };
+  const files = (kind: string) => numbers.map((number) => join(dir, `${player}-${number}.${kind}`));
+  return { clips: files('webm'), stills: files('png'), all: join(dir, `${match}.mp4`) };
 }
 
-export async function startRecording(
-  pages: Pair<QaPage>,
-  scales: Pair<number>,
-  { clips }: Recording,
-): Promise<boolean> {
+export async function startRecording(pages: QaPage[], scale: number, { clips }: Recording): Promise<boolean> {
   const started = await Promise.allSettled(
     pages.map((page, index) => {
-      const size = { width: PHONE.width * scales[index]!, height: PHONE.height * scales[index]! };
+      const size = { width: PHONE.width * scale, height: PHONE.height * scale };
       return withinDeadline(page.screencast.start({ path: clips[index]!, size, fps: 60, quality: 95 }), TIMEOUT_MS);
     }),
   );
@@ -52,7 +48,7 @@ export async function startRecording(
 }
 
 /** Stop before the next lobby opens: it shows the room's code. */
-export async function stopRecording(pages: Pair<QaPage>, { stills }: Recording): Promise<boolean> {
+export async function stopRecording(pages: QaPage[], { stills }: Recording): Promise<boolean> {
   const stopped = await Promise.allSettled(
     pages.map(async (page, index) => {
       try {
@@ -66,14 +62,14 @@ export async function stopRecording(pages: Pair<QaPage>, { stills }: Recording):
 }
 
 /** Encode the side-by-side clip. A failed match keeps no clips: it may have ended back in a lobby. */
-export function finishRecording({ clips, both }: Recording, keep: boolean): boolean {
+export function finishRecording({ clips, all }: Recording, keep: boolean): boolean {
   let encoded = false;
   try {
-    if (keep) sideBySide(clips, both, true);
+    if (keep) sideBySide(clips, all, true);
     encoded = keep;
   } catch {
     // The caller reports the failed check; ffmpeg's own message names private paths.
   }
-  if (!encoded) for (const file of [...clips, both]) rmSync(file, { force: true });
+  if (!encoded) for (const file of [...clips, all]) rmSync(file, { force: true });
   return encoded;
 }

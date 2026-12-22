@@ -41,6 +41,34 @@ it('forwards each contact in order and releases contacts when input is discarded
   dispose();
 });
 
+it('forwards contacts from a control set without a pointer, whatever its other actions say', () => {
+  let consume!: (frames: ActionFrame[], tick: number, applied: boolean) => void;
+  const runtime = {
+    host: { capabilities: new Set([POINTER_CONTROLS_CAPABILITY, 'host.pointerTouch.v1']) },
+    localPlayerIndex: 0,
+    onHostInputConsumed(listener: typeof consume) {
+      consume = listener;
+      return () => {};
+    },
+  };
+  const receive = vi.fn();
+  const receiveTouch = vi.fn();
+  connectExternalPointer(runtime, {
+    controls: () => undefined,
+    disableNativeReaders: () => () => {},
+    receive,
+    receiveTouch,
+  });
+  const frame = { playerIndex: 0, tick: 1, actions: { move: { x: 0, y: -1 } } };
+  const start = { kind: 'start' as const, id: 4, position: { x: 0.25, y: 0.5 } };
+  consume([{ ...frame, source: 'touch', touches: [start] }], 1, true);
+  consume([{ ...frame, source: 'gamepad' }], 2, true);
+  expect(receiveTouch.mock.calls).toEqual([[start]]);
+  consume([{ ...frame, source: 'touch', cancelPending: true }], 3, true);
+  expect(receiveTouch).toHaveBeenLastCalledWith({ ...start, kind: 'cancel' });
+  expect(receive).not.toHaveBeenCalled();
+});
+
 it('does not emit a second cancellation when disposal occurs inside a touch callback', () => {
   let consume!: (frames: ActionFrame[], tick: number, applied: boolean) => void;
   const runtime = {

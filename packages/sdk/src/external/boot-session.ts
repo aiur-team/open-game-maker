@@ -119,7 +119,8 @@ export class ExternalSession<D> {
     const pointerError = missingPointerControls(runtime.host.capabilities, this.manifest.inputs);
     if (pointerError) {
       try {
-        runtime.send('error', { code: 'runtime_failed', message: pointerError.message });
+        // The play screen has words for this code; for any other it only offers to start the same game again.
+        runtime.send('error', { code: 'runtime-unsupported', message: pointerError.message });
       } finally {
         runtime.dispose();
       }
