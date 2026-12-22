@@ -34,7 +34,8 @@ The release host:
 
 1. Save the token as `~/.config/ogm/cloudflare/workers.token` with mode `0600`.
 2. Set `OGM_CLOUDFLARE_ACCOUNT_ID` in `web.env`. `OGM_PUBLIC_APP_ORIGIN`, `OGM_API_PROXY_ORIGIN` and `VITE_ASSET_ORIGIN`
-   are the names the Netlify deploy uses. `OGM_API_PROXY_ORIGIN` decides which API the app talks to. Leave
+   are the names the Netlify deploy uses. `OGM_API_PROXY_ORIGIN` decides which API the app talks to. Without
+   `VITE_PRIVATE_GAME_CONVERSATION=1` the deploy stops ([game chat](ingress.md#private-game-chat)). Leave
    `VITE_GAMES_CDN_ORIGIN` empty until the games Worker holds every live game ([asset CDN](asset-cdn.md)).
 3. Put a QA session that is valid on that API in `railway-qa.env` (`OGM_QA_SESSION_COOKIE_NAME`,
    `OGM_QA_SESSION_COOKIE`).
