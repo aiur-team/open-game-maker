@@ -324,10 +324,11 @@ async function deliverTurn(
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
     if (!uploading && attachmentNotFound(error)) for (const image of draft ?? []) image.uploaded = undefined;
-    const current = store.getState().turns.find((row) => row.requestId === requestId);
     const refused = firstSendRefused(error) || (uploading && refusedUpload(error));
     // The app's proxy stops waiting before a slow answer ends, so the history says whether the message was lost.
     if (!refused && !uploading) answering = await reload();
+    const current = store.getState().turns.find((row) => row.requestId === requestId);
+    if (!refused && current && (current.reply || answering?.has(current.id))) return;
     const removeEcho = firstSend && refused && current?.seq === OPTIMISTIC_SEQ;
     if (removeEcho) images.release(requestId, true);
     store.setState(({ turns }) => ({

@@ -63,7 +63,7 @@ it('keeps a cut message on "answering" until its reply comes, without calling it
     return new Response('', { status: 504 });
   });
   await act(async () => {});
-  await act(async () => void result.current.send(unanswered.message, 'message-1').catch(() => {}));
+  await act(() => result.current.send(unanswered.message, 'message-1'));
   expect(result.current.turns).toEqual([expect.objectContaining({ id: 'turn-1', delivery: 'sending' })]);
 
   server.page = { messages: [answered], nextAfter: 2, answering: [] };
@@ -81,6 +81,6 @@ it.each([
     return new Response('', { status: 504 });
   });
   await waitFor(() => expect(result.current.loading).toBe(false));
-  await act(() => result.current.send(unanswered.message, 'message-1').catch(() => {}));
+  await act(() => expect(result.current.send(unanswered.message, 'message-1')).rejects.toThrow());
   expect(result.current.turns).toEqual([expect.objectContaining({ id: 'message-1', delivery: 'failed' })]);
 });
