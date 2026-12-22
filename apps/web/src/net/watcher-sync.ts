@@ -56,13 +56,14 @@ export class WatcherSync {
   onTransaction(transaction: RoomDesignTx): void {
     if (transaction.rev <= this.currentRev) return;
     this.pending.set(transaction.rev, transaction);
-    if (this.currentDoc === null) return;
-    this.drain();
+    if (this.currentDoc === null) void this.requestSnapshot(transaction.rev);
+    else this.drain();
   }
 
   onResync(fromRev: number): Promise<void> {
-    const target = Math.max(fromRev, this.store.getState().lastRev ?? 0, this.highestPending());
-    return this.requestSnapshot(target);
+    const edited = Math.max(this.store.getState().lastRev ?? 0, this.highestPending());
+    // The room asks from one past the last edit this player saw, so 1 says there was none.
+    return this.requestSnapshot(fromRev > 1 ? Math.max(fromRev, edited) : edited);
   }
 
   reapply(): void {
@@ -79,8 +80,12 @@ export class WatcherSync {
     this.clearGapTimer();
   }
 
+  /**
+   * A room starts at revision 0, and only an edit made in it raises that. Until then everybody runs the build's own
+   * design: revision 0 of the branch is the game's oldest one, which today's build refuses or plays with old values.
+   */
   private requestSnapshot(targetRev: number, generation = this.generation): Promise<void> {
-    if (this.pin === undefined || generation !== this.generation) return Promise.resolve();
+    if (this.pin === undefined || generation !== this.generation || targetRev <= 0) return Promise.resolve();
     this.requestedRev = Math.max(this.requestedRev, targetRev);
     if (this.fetchInFlight?.generation === generation) return this.fetchInFlight.promise;
     const pin = this.pin;
