@@ -1,6 +1,7 @@
 import { reviewOptionImageReady, reviewRoundMediaReady } from './qa-review-media.js';
 import { swipeReviewMedia as swipe } from './qa-review-touch.js';
 import {
+  COMMAND_ROW,
   mediaFailures,
   openReviewItem,
   optionFailures,
@@ -53,7 +54,7 @@ export async function legacyReviewSteps(
   await still('round-sent');
   await step('pick B on the Command with a note', async () => {
     await dialog.getByRole('button', { name: 'Close' }).click(timeout);
-    await openReviewItem(page, 'QA review', timeout.timeout);
+    await openReviewItem(page, COMMAND_ROW, timeout.timeout);
     await step('wait for Command question', () => dialog.getByText('QA: which one?').waitFor(timeout));
     await settleMedia(dialog);
     await still('command');

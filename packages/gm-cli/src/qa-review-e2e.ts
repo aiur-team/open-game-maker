@@ -7,6 +7,7 @@ import { sharedReviewSteps } from './qa-review-card-steps.js';
 
 import {
   captureQaStill,
+  COMMAND_ROW,
   openReviewDeck,
   ReviewStepFailed as StepFailed,
   reviewStep as step,
@@ -210,7 +211,7 @@ async function runViewport(
         page,
         timeout.timeout,
         'QA review round',
-        ['QA review round', ['QA review', 'QA: which one?']],
+        ['QA review round', COMMAND_ROW],
         'QA running ticket',
       );
     });
