@@ -63,31 +63,32 @@ export function TicketWorkflow({
         </div>
       )}
       {/* WorkflowProgress.dc.html line 121: the `.well.timeline` of `.event` rows. */}
-      <GlassTaskSection label="Task timeline">
-        {!timeline && !failed.timeline && <p role="status">Loading timeline…</p>}
-        {failed.timeline && (
-          <div role="alert">
-            <p>Could not load the task timeline.</p>
-            <GlassButton size="sm" aria-label="Retry timeline" onClick={retry.timeline}>
-              Retry
-            </GlassButton>
-          </div>
-        )}
-        {timeline?.length === 0 && <p>No activity yet.</p>}
-        {timeline && timeline.length > 0 && (
-          <ol className="well timeline">
-            {[...timeline].reverse().map((entry, index) => (
-              <li key={`${entry.at}:${index}`} className="event">
-                <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
-                  {eventTime(entry.at)}
-                </time>
-                <TimelineLabel text={eventLabel(entry)} />
-                {entry.quote && <blockquote>{entry.quote}</blockquote>}
-              </li>
-            ))}
-          </ol>
-        )}
-      </GlassTaskSection>
+      {(timeline?.length !== 0 || failed.timeline) && (
+        <GlassTaskSection label="Task timeline">
+          {!timeline && !failed.timeline && <p role="status">Loading timeline…</p>}
+          {failed.timeline && (
+            <div role="alert">
+              <p>Could not load the task timeline.</p>
+              <GlassButton size="sm" aria-label="Retry timeline" onClick={retry.timeline}>
+                Retry
+              </GlassButton>
+            </div>
+          )}
+          {timeline && timeline.length > 0 && (
+            <ol className="well timeline">
+              {[...timeline].reverse().map((entry, index) => (
+                <li key={`${entry.at}:${index}`} className="event">
+                  <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
+                    {eventTime(entry.at)}
+                  </time>
+                  <TimelineLabel text={eventLabel(entry)} />
+                  {entry.quote && <blockquote>{entry.quote}</blockquote>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </GlassTaskSection>
+      )}
       {children}
     </div>
   );

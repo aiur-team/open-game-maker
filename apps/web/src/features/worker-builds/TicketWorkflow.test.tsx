@@ -77,6 +77,17 @@ it('says nothing about a workflow the task does not have', async () => {
   expect(screen.queryByText(/workflow/iu)).toBeNull();
 });
 
+it('leaves the timeline out until something has happened', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(String(url).includes('/workflow') ? { workflow: null } : { timeline: [] }),
+    ),
+  );
+  view(new QueryClient());
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Task timeline' })).toBeNull());
+});
+
 it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {
   vi.stubGlobal(
     'fetch',

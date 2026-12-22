@@ -17,7 +17,7 @@ function age(at: string, now: number) {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
-/* WorkflowProgress.dc.html "Visual updates": the stills its workers took, newest first. */
+/* WorkflowProgress.dc.html "Visual updates": the stills its workers took, newest first. No stills, no section. */
 export function VisualUpdates({ path, scope }: { path: string; scope: readonly unknown[] }) {
   const viewId = useId();
   const feed = useQuery({
@@ -31,6 +31,7 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
   });
   const data = feed.isFetchedAfterMount && feed.isSuccess ? feed.data : undefined;
   const loading = !feed.isFetchedAfterMount || (data?.stills.length === 0 && data.pending > 0);
+  if (!loading && data?.stills.length === 0) return null;
   return (
     <GlassTaskSection label="Visual updates">
       {loading && (
@@ -47,12 +48,6 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
           <GlassButton size="sm" className="btn sm" onClick={() => void feed.refetch()}>
             Try again
           </GlassButton>
-        </div>
-      )}
-      {!loading && data?.stills.length === 0 && (
-        <div className="ogm-glass-pane pane state-message">
-          <h4>No visual updates yet</h4>
-          <p>Stills from this request will appear here.</p>
         </div>
       )}
       {data && data.stills.length > 0 && (
