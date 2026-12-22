@@ -90,10 +90,57 @@ Only after Kevin's go, and with the certificate Active.
 4. Check within about five minutes: `curl -sSI https://weaver.makeopen.games/ogm-build.json` says `server: cloudflare`,
    and the body names the new commit. Sign in with an emailed code, an emailed link and a passkey, open a game, and reload.
    `http://` must redirect to `https://`.
+5. [Walk the app](#walk-the-app-after-the-switch) as four people.
 
 To go back, turn the proxy off again. Players are on Netlify's last version within about five minutes. That version keeps
 talking to the API it was built for: if the API moved in the meantime, it shows the old data. So move the app and the
 API on different days, or deploy Netlify once more with the new `OGM_API_PROXY_ORIGIN` before relying on it.
+
+### Walk the app after the switch
+
+`apps/web/tools/walk-app.mjs` opens every screen as one person and lists what goes wrong: a route the server doesn't
+have, a server error, a request without an answer, a missing file of the app, a web page where a file or data belongs, a
+crash. Run it by hand after a switch, once for each of the four people below. It is not for a timer (#2999).
+
+**It only reads.** The browser's one way out is a gate inside the script (`read-only-gate.mjs`). The gate sends on GET
+and HEAD, answers everything else itself, and lists it under `kept back`. So a walk as an owner or an admin can't change
+a game, a setting or a save. It also means that the walk doesn't cover what takes a click or a write: chat, voice, New
+Game, saving, and starting a game. Try those by hand; `ogm-qa-game-health` plays the games.
+
+| Person | Session file in `~/.config/ogm/env/` | Written by |
+| --- | --- | --- |
+| signed-out visitor | none | |
+| player | `qa-health-player.env` | `ops/bin/ogm-qa-health-sessions` |
+| owner: the QA maker, with a private game of its own | `qa.env` | `ops/bin/ogm-qa-session` |
+| admin | `qa-health-admin.env` | `ops/bin/ogm-qa-health-sessions` |
+
+A session lasts 24 hours, so sign in first. The script takes the session out of the file: it is not in the command, in
+what is printed, or in the results.
+
+```bash
+ops/bin/ogm-qa-session && ops/bin/ogm-qa-health-sessions
+env=~/.config/ogm/env out=~/walk-$(date +%F)
+value() { sed -n "s/^$2=//p" "$env/$1" | tr -d '"'; }
+app=$(value web.env OGM_PUBLIC_APP_ORIGIN) api=$(value web.env OGM_API_PROXY_ORIGIN) own=$(value qa.env OGM_QA_GAME_ID)
+game=<slug of a public game>
+
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/visitor --game $game
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/player --game $game --session $env/qa-health-player.env
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/owner --game $own --session $env/qa.env
+node apps/web/tools/walk-app.mjs $app --compare $api --out $out/admin --game $game --session $env/qa-health-admin.env
+```
+
+Each takes about three minutes. Expect exit code 0 and, near the end, `0 went wrong` and `0 differ`. `signed in` names
+the person: `player`, `creator`, and `creator, admin`. A signed-out visitor ends at sign-in on every screen but the
+first. In the pictures a game and the editor say "Try again", because their start is a POST. On the admin screens the
+test admin gets "Sign in again", because its session doesn't count as a fresh sign-in (#2953).
+
+`differ` compares each GET request with the answer at the API's own address. With `0 differ` the Worker passes
+everything on, so a line under a screen comes from the API itself and was there before the switch. A request that
+differs, a missing file of the app and a web page instead of data are the new app's fault: go back, or fix that first.
+
+What the script prints names no person, host or session, so it can go into a ticket. The folder is different: it holds
+pictures of private screens. Keep it on the host, and delete it when you are done.
 
 ### After the switch has held
 
