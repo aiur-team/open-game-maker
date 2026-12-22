@@ -6,6 +6,7 @@ import { gamePath, reviewPath, type GameCommand } from '@ogm/contracts/browser';
 import { findCommand, findCommandByNumber } from '../../features/commands-inbox/review-route';
 import { withoutLinks } from '../../features/commands-inbox/review';
 import { PlayLinkMessage } from '../play/PlayScreen';
+import { useCheckStands } from '../admin/last-answer';
 import { playLinkDenial, usePlayLink } from '../play/api';
 import { queryClient } from '../../app/query';
 import { useSession } from '../../lib/api/session';
@@ -46,8 +47,11 @@ export function ShortReviewScreen() {
   const { slug = '', number } = useParams();
   const link = usePlayLink(slug);
   const { data: session } = useSession();
+  // A refresh without an answer leaves an open review as it was, with its note, its chat and its call (#3825).
+  const visit = JSON.stringify([slug, session?.user.id, session?.session?.id]);
+  const known = useCheckStands(visit, link, link.isSuccess);
 
-  if (link.isError) return <PlayLinkMessage denial={playLinkDenial(link.error)} />;
+  if (link.isError && !known) return <PlayLinkMessage denial={playLinkDenial(link.error)} />;
   if (!link.data) {
     return (
       <ReviewFrame head={<h1>Review</h1>}>
