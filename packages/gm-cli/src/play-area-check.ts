@@ -16,6 +16,7 @@ import {
   readGamePackage,
 } from './fork-build.js';
 import { workspaceRoot } from './outbox.js';
+import { overlayCleanupSafe } from './overlay-cleanup.js';
 
 export function verifyBuildArgs(build: string, verify?: string): string[] {
   if (verify !== undefined && (!verify || /\bgm\s+build\b/u.test(verify)))
@@ -35,17 +36,6 @@ function restoreBuild(dist: string, backup: string, oldDist: string, hadDist: bo
     throw new Error(`could not restore previous build; recover it from ${oldDist}`);
   }
   rmSync(backup, { recursive: true, force: true });
-}
-
-/** A failed overlay build may have substituted the package or a parent of its temporary output. */
-function overlayCleanupSafe(repository: string, game: string, directory: string): boolean {
-  try {
-    assertForkBuildOutput(repository, game);
-    assertForkBuildOutput(game, directory);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Run a fresh shell capture so a previous passing capture cannot mask a layout regression. */
