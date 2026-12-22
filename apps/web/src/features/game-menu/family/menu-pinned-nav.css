@@ -21,7 +21,7 @@
   z-index: 2;
 }
 
-/* A long page keeps the root's top edge until its button opens it to the full height (#3833). */
+/* A long page keeps the root's top edge until its button opens it to the full height (ticket 3833). */
 .mf.mf-panel:has(> .is-long:not(.is-open)) {
   max-height: calc(100svh - max(var(--mf-top, 10px), var(--safe-t)) - 10px - var(--safe-b));
 }

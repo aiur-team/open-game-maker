@@ -35,8 +35,8 @@ function TextEntryDemo() {
     <div ref={container}>
       <Row>
         <GlassButton onClick={() => open('gamepad')}>Controller</GlassButton>
-        <GlassButton onClick={() => open('touch')}>Phone</GlassButton>
-        <GlassButton onClick={() => open('keyboard')}>Computer</GlassButton>
+        <GlassButton onClick={() => open('touch')}>Touch</GlassButton>
+        <GlassButton onClick={() => open('keyboard')}>Keyboard</GlassButton>
       </Row>
     </div>
   );

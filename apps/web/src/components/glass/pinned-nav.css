@@ -17,7 +17,7 @@
   pointer-events: none;
 }
 
-/* The same band along the bottom edge: the list goes on below it (#3833). */
+/* The same band along the bottom edge: the list goes on below it (ticket 3833). */
 .ogm-pinned-nav.ogm-pinned-foot::before {
   -webkit-mask-image: var(--ogm-pinned-foot-fade);
   mask-image: var(--ogm-pinned-foot-fade);

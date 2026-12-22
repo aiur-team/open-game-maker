@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
@@ -84,6 +84,42 @@ const CREDITS = [
   contributes: [role],
 }));
 
+/** Waits until a list that scrolls softly has come to rest. */
+const settle = (list: Locator) =>
+  list.evaluate(async (element) => {
+    for (let at = -1; at !== element.scrollTop;) {
+      at = element.scrollTop;
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    }
+  });
+
+/** The lines of the credits that stand clear of both soft bands now. */
+const clearLines = (panel: Locator) =>
+  panel.evaluate((element) => {
+    const above = element.querySelector('.mf-head')!.getBoundingClientRect().bottom;
+    const foot = element.querySelector('.mf-foot:not([inert])')?.getBoundingClientRect();
+    const below = foot?.top ?? element.getBoundingClientRect().bottom;
+    return [...element.querySelectorAll('.mf-body li > *')].flatMap((line, index) => {
+      const { top, height } = line.getBoundingClientRect();
+      return top + height / 2 > above && top + height / 2 < below ? [index] : [];
+    });
+  });
+
+/** Goes from link to link like a controller, down and up again, and counts those that stay behind a soft band. */
+const hiddenLinks = (list: Locator) =>
+  list.evaluate((element) => {
+    const panel = element.parentElement!;
+    const above = panel.querySelector('.mf-head')!.getBoundingClientRect().bottom;
+    const below = panel.querySelector('.mf-foot')!.getBoundingClientRect().top;
+    const links = [...element.querySelectorAll('a')];
+    return [...links, ...links.toReversed()].filter((link) => {
+      link.focus();
+      const { top, bottom } = link.getBoundingClientRect();
+      const left = element.scrollHeight - element.scrollTop - element.clientHeight;
+      return (top < above && element.scrollTop > 0) || (bottom > below && left > 1);
+    }).length;
+  });
+
 /* #3833, Kevin: "more clearly indicated scrolling via blurred gradient transition", "allow to expand to see more". */
 test('Credits show that they go on, open to the full height and turn page by page', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
@@ -120,6 +156,7 @@ test('Credits show that they go on, open to the full height and turn page by pag
     const foot = panel.locator('.mf-foot');
     const more = panel.getByRole('button', { name: 'Show more credits' });
     await expect(foot).not.toHaveAttribute('inert');
+    expect(await foot.evaluate((element) => getComputedStyle(element, '::before').maskImage)).toContain('(to top,');
     await shot('closed', width);
     /* It opens where the menu was, down to the screen's edge, with the button on the band. */
     const closed = (await panel.boundingBox())!;
@@ -128,6 +165,7 @@ test('Credits show that they go on, open to the full height and turn page by pag
     const button = (await more.boundingBox())!;
     expect(button.x + button.width / 2).toBeCloseTo(width / 2, 0);
     expect(button.y + button.height).toBeLessThan(height - 10);
+    const read = new Set(await clearLines(panel));
 
     await more.click();
     await atRest();
@@ -135,26 +173,25 @@ test('Credits show that they go on, open to the full height and turn page by pag
       expect(await panel.boundingBox()).toMatchObject({ y: 10, height: height - 20 });
       expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
     }
+    await settle(list);
+    for (const line of await clearLines(panel)) read.add(line);
     await shot('open', width);
     /* Every press shows new lines and none is skipped, until the last one stands clear of the band. */
     for (let press = 0; press < 8 && (await foot.getAttribute('inert')) === null; press += 1) {
       const before = await list.evaluate((element) => element.scrollTop);
       await more.click();
       await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
-      await list.evaluate(async (element) => {
-        for (let at = -1; at !== element.scrollTop;) {
-          at = element.scrollTop;
-          await new Promise((resolve) => setTimeout(resolve, 120));
-        }
-      });
-      const moved = (await list.evaluate((element) => element.scrollTop)) - before;
-      expect(moved).toBeLessThanOrEqual(height - 20 - 2 * (await foot.evaluate((element) => element.offsetHeight)));
+      await settle(list);
+      for (const line of await clearLines(panel)) read.add(line);
     }
     await expect(foot).toHaveAttribute('inert', '');
+    await expect(foot).toHaveCSS('opacity', '0');
+    expect(read.size).toBe(await list.locator('li > *').count());
     await expect(panel.getByRole('button', { name: 'Back' })).toBeFocused();
     const end = (await last.boundingBox())!;
     expect(end.y + end.height).toBeLessThan(height - 10);
     await shot('end', width);
+    expect(await hiddenLinks(list)).toBe(0);
     await panel.getByRole('button', { name: 'Back' }).click();
     await panel.getByRole('button', { name: 'Back' }).click();
   }
