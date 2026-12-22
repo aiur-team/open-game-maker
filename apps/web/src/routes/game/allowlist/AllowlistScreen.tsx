@@ -76,7 +76,7 @@ export function AllowlistScreen() {
     if (adding) navigate(returnToEditor ?? `${gamePath}/assets`);
     // The settings grid this page was opened from opens again.
     else if (from) navigate(from, { state: { restoreCog: gameId } });
-    else navigate(gamePath);
+    else navigate(gamePath + search);
   };
 
   return (

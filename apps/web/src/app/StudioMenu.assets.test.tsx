@@ -1,7 +1,16 @@
 import { useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, Outlet, Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
+import {
+  MemoryRouter,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+  type InitialEntry,
+} from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AllowlistScreen } from '../routes/game/allowlist/AllowlistScreen';
@@ -62,10 +71,13 @@ afterEach(() => {
 /** The editor keeps running behind the assets pages, which render inside it. */
 function Editor() {
   const { pathname, search } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openScene = () => setSearchParams([...searchParams, ['scene', 'cave']], { replace: true });
   useGameMenuControls(useMemo(() => ({ actions: [], extras: [], editorGameId: 'g1' }), []));
   return (
     <>
       <output>{pathname + search}</output>
+      <button onClick={openScene}>New scene is ready</button>
       <Outlet />
     </>
   );
@@ -120,6 +132,15 @@ it('opens the allowed assets from the editor menu, and Back opens that menu agai
   fireEvent.click(grid().getByRole('button', { name: 'Close menu' }));
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 }, 15_000);
+
+it('goes back to where the editor is now when it opened a scene behind the page', () => {
+  openEditor(editor);
+  press('Menu');
+  fireEvent.click(grid().getByRole('button', { name: 'Assets' }));
+  press('New scene is ready');
+  press('Back');
+  expect(screen.getByText(`${editor}&scene=cave`)).toBeVisible();
+});
 
 it('leaves the menu closed when browser history returns to the page Back once landed on', () => {
   openEditor({ pathname: '/g/g1', search: '?mode=edit', state: { restoreCog: 'g1' } }, '/settings');
