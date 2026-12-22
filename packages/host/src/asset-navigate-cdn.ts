@@ -31,6 +31,8 @@ export async function fetchPlayToken(
   }
 }
 
+// A token lasts ten minutes (services/api/src/play-tokens/token.ts), so an older one is not even tried.
+const TOKEN_LIFE_MS = 9 * 60_000;
 const RENEW_AFTER_MS = 60_000;
 // Before the frame binding's own 10 s end, so that the games host still gets its turn.
 const CDN_WAIT_MS = 9_000;
@@ -69,8 +71,8 @@ export function bindPublishedFrame(
   let current = first;
   let issuedAt = Date.now();
   const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, (renew) => {
-    // A failed read is more often the network than the token, so a new one is asked for at most once a minute.
-    if (renew && Date.now() - issuedAt > RENEW_AFTER_MS) {
+    // A failed read is more often the network than the token, so it asks for a new one at most once a minute.
+    if (Date.now() - issuedAt > (renew ? RENEW_AFTER_MS : TOKEN_LIFE_MS)) {
       const last = current;
       issuedAt = Date.now();
       current = fetchPlayToken(gameId, buildId, assetApiUrl).then((next) => next ?? last);

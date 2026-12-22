@@ -42,9 +42,9 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
 }
 
 const token = () => Promise.resolve('token-1');
-/** The files of build b1, asked for the way the broker does; null when the Worker does not hold the build. */
-async function open(play: (renew: boolean) => Promise<string | undefined> = token, progress = vi.fn()) {
-  const files = await cdnFrameFiles(ROOT, 'files/game/b1', play);
+/** The files of a build, asked for the way the broker does. */
+async function open(play: (renew: boolean) => Promise<string | undefined> = token, progress = vi.fn(), build = 'b1') {
+  const files = await cdnFrameFiles(ROOT.replace('b1', build), `files/game/${build}`, play);
   const signal = new AbortController().signal;
   return async (path: string, range?: string) => {
     const request = { path, limit: 1000, ...(range ? { range } : {}) };
@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it('downloads each file of a build once, and nothing at all when the same build is opened again', async () => {
+it('downloads each file once: none on the next visit, and only the changed ones of the next version', async () => {
   const { asked } = worker(
     { 'index.html': 'page', 'a/hero.png': 'hero', 'copy.png': 'hero' },
     { 'index.html': 'proof' },
@@ -101,6 +101,11 @@ it('downloads each file of a build once, and nothing at all when the same build 
   const part = await again('a/hero.png', 'bytes=1-2');
   expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 1-2/4', 'er']);
   expect(asked).toEqual(['files.json']);
+
+  const next = worker({ 'index.html': 'new page', 'a/hero.png': 'hero', 'copy.png': 'hero' });
+  const newer = await open(token, progress, 'b2');
+  for (const path of ['index.html', 'a/hero.png', 'copy.png']) expect((await newer(path)).status).toBe(200);
+  expect(next.asked).toEqual(['files.json', `${sha('new page')}.bin`]);
 });
 
 it('takes a new list as soon as the build was uploaded again', async () => {

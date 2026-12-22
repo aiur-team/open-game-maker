@@ -104,9 +104,10 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 | `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
 
 All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
-version and that user for an hour, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds the
-same value as `PLAY_TOKEN_SECRET`. Whoever has the token can use it until it ends. Without a valid one, every address
-below `/g/` answers 403 before anything is read. That includes listed games: their files hold paid packs.
+version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
+the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
+read. That goes for listed games too: their files hold paid packs. So a game that is made private or taken down is
+closed at once. Whoever had it open can read that version until their token ends.
 
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
 device by its hash, asks for a new token when a read fails, and sends no request for bytes to the games host or the API.
