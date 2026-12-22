@@ -9,6 +9,13 @@ export async function tapGameStep(page: Page, game: GameFrame, text: string, tim
     await host.tap({ timeout });
     return;
   }
+  if (text.startsWith('type:')) {
+    // A phone's text field, or the canvas that takes a keyboard's keys.
+    const field = game.locator('input, textarea').filter({ visible: true }).first();
+    const target = (await field.count()) ? field : game.locator('canvas').filter({ visible: true }).first();
+    await target.pressSequentially(text.slice('type:'.length), { timeout });
+    return;
+  }
   if (!text.startsWith('@')) {
     await game.getByText(text, { exact: true }).filter({ visible: true }).first().tap({ timeout });
     return;
