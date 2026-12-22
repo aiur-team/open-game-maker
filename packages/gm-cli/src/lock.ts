@@ -8,10 +8,15 @@ import type { ZodError } from 'zod';
 import {
   ASSETS_SCHEMA_MINOR,
   AssetsLockSchema,
+  canonicalStyleFamily,
   compareLockAssetIds,
+  povIdSchema,
+  styleFamilyIdSchema,
   type AssetsLock,
   type LockEntry,
 } from '@ogm/contracts/assets';
+
+import { UsageError } from './command.js';
 
 const LOCK_FILE = 'assets.lock.json';
 
@@ -22,6 +27,19 @@ export class InvalidLockError extends Error {
   ) {
     super(`${LOCK_FILE} is invalid: ${validation.message}`, { cause: validation });
   }
+}
+
+export function newLock(familyFlag: unknown, povFlag: unknown): AssetsLock {
+  const family = styleFamilyIdSchema.safeParse(
+    typeof familyFlag === 'string' ? canonicalStyleFamily(familyFlag) : familyFlag,
+  );
+  const pov = povIdSchema.safeParse(povFlag);
+  if (!family.success || !pov.success)
+    throw new UsageError(
+      'a new lock needs valid --family and --pov values',
+      'gm assets use <id> --family <family> --pov <pov>',
+    );
+  return { version: 1, family: family.data, pov: pov.data, assets: [] };
 }
 
 export async function readLock(cwd: string): Promise<AssetsLock | null> {

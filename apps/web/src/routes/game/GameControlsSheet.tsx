@@ -16,6 +16,7 @@ import './game-controls-sheet.css';
    Back, title and Close, the On-screen group, then the game's controls. */
 export function GameControlsSheet({
   frame,
+  gameId,
   settings,
   onChange,
   actions,
@@ -29,6 +30,8 @@ export function GameControlsSheet({
   resumeDisabled,
 }: {
   frame: GameFrameController;
+  /** The game being played; with it the player designs this game's on-screen controller. */
+  gameId?: string;
   settings: PlayerSettings;
   onChange(patch: Partial<PlayerSettings>): void;
   actions: GameManifest['inputs']['actions'];
@@ -110,9 +113,14 @@ export function GameControlsSheet({
           </GlassOrb>
         </header>
         <div className="game-controls-body">
-          <div className="game-controls-group grp">
-            <OnScreenControls settings={settings} onChange={onChange} material="card" />
-          </div>
+          <OnScreenControls
+            settings={settings}
+            onChange={onChange}
+            material="card"
+            inputs={manifest?.inputs}
+            game={gameId && manifest ? { id: gameId, title: manifest.title } : undefined}
+            groupClassName="game-controls-group grp"
+          />
           <GameControlList rows={rows} />
           <ControlsPage
             actions={actions}

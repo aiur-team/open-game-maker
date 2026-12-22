@@ -1,5 +1,6 @@
 import type { GitHubRequest } from './qa-new-game-folder-github.js';
 import { qaFolderRemovals, type QaFolderGit } from './qa-new-game-folder.js';
+import { removeQaLockImporter } from './qa-new-game-lockfile.js';
 
 /** Accept an old failed row only after a terminal audit and a complete read showing no remote artifacts. */
 export async function verifyUnprovisionedQaGame(
@@ -15,7 +16,10 @@ export async function verifyUnprovisionedQaGame(
   qaFolderRemovals(folder, [], false);
   if (!(await terminalCreate(gameId))) throw new Error('no terminal create audit for QA game');
   const main = await git.readMain();
-  if (qaFolderRemovals(folder, main.tree, main.truncated).length > 0)
+  if (
+    qaFolderRemovals(folder, main.tree, main.truncated).length > 0 ||
+    (main.lockfile !== undefined && removeQaLockImporter(main.lockfile, folder) !== null)
+  )
     throw new Error('unprovisioned QA folder exists; ownership needs inspection');
   if (await git.hasOpenCreationPull()) throw new Error('unprovisioned QA creation pull needs inspection');
   const slug = folder.slice('games/'.length);

@@ -181,8 +181,8 @@
   place-items: center;
   padding: 0;
   color: var(--ink);
-  border: 1px solid var(--reviews-art-1);
-  background: var(--gloss), var(--reviews-art-2);
+  border: 1px solid var(--access-art-34);
+  background: var(--gloss), var(--access-art-35);
   box-shadow: var(--ogm-component-orb-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.35);
   backdrop-filter: blur(14px) saturate(1.35);
@@ -206,7 +206,7 @@
 .ogm-board .bar {
   height: 8px;
   border-radius: 4px;
-  background: var(--reviews-art-9);
+  background: var(--board-track);
   overflow: hidden;
 }
 .ogm-board .bar > b {
@@ -223,7 +223,7 @@
   padding: 10px 14px;
   border-radius: 18px;
   background: var(--card-fill);
-  border: 1px solid var(--reviews-art-5);
+  border: 1px solid var(--access-art-51);
   width: 100%;
   text-align: left;
   color: var(--ink);
@@ -268,7 +268,7 @@
   margin-top: calc(-1 * var(--lgap, 8px));
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-  border-top-color: var(--reviews-art-5);
+  border-top-color: var(--access-art-51);
 }
 .ogm-board .seg {
   display: flex;
@@ -345,10 +345,11 @@
 }
 /* The shell is part of the screen (design-port.md): on a board-ported screen the app's menu orb is the board's .orb
    (glass.css:56-58), whose gloss has a hard horizon (glass.css:12), with no idle track ring (build progress still shows,
-   as on admin tools, settings.css). The UI library's board specimen (.ui-demo-row) keeps the default orb. */
+   as on admin tools, settings.css). Boards stay dark in the light themes, but this button's icon doesn't, so its ring and
+   fill follow the theme. The UI library's board specimen (.ui-demo-row) keeps the default orb. */
 .app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button {
-  border: 1px solid var(--reviews-art-1);
-  background: var(--access-art-1), var(--reviews-art-2);
+  border: 1px solid var(--ogm-component-orb-edge);
+  background: var(--access-art-1), var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
 }
 .app-chrome:has(.ogm-board:not(.ui-demo-row)) > .studio-menu-control > .studio-menu-button::after {

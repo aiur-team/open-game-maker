@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 
-import { licenseFor } from '@ogm/asset-cards';
+import { curatedStyleFamily, licenseFor } from '@ogm/asset-cards';
 import type { AssetCard } from '@ogm/contracts';
 
 import { createCards } from './cards.js';
@@ -318,7 +318,7 @@ export async function importPack(options: ImportOptions) {
       if (
         collection.id === collectionId &&
         ((options.styleFamily &&
-          collection.style_family !== options.styleFamily &&
+          ![collection.style_family, curatedStyleFamily(id, collection.style_family)].includes(options.styleFamily) &&
           !(options.styleFamily === 'isometric-2d' && collection.style_family === undefined)) ||
           (options.cameras && JSON.stringify(collection.cameras) !== JSON.stringify(options.cameras)))
       ) {

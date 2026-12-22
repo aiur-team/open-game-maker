@@ -24,11 +24,13 @@ import {
   recordCaptureInterval,
   redactHealthText,
 } from '../src/qa-health-check.js';
+import { quietContext } from './helpers.js';
 
 const { launchWebkit } = vi.hoisted(() => ({ launchWebkit: vi.fn() }));
-vi.mock('@ogm/gm-verify', () => ({
+vi.mock('@ogm/gm-verify', async () => ({
   acquireSlot: async () => ({ release() {} }),
   launchWebkit,
+  openQaContext: (await import('./helpers.js')).openFakeContext,
   pageExceededMemory: async () => false,
 }));
 vi.mock('../src/qa-frame-control.js', () => ({
@@ -351,12 +353,10 @@ describe('health check diagnostics', () => {
       };
       launchWebkit.mockResolvedValue({
         newContext: async () => ({
-          addCookies: async () => {},
-          addInitScript: async () => {},
+          ...quietContext,
           exposeBinding: async (_name: string, binding: typeof reportError) => {
             reportError = binding;
           },
-          route: async () => {},
           newPage: async () => page,
           close: async () => {},
         }),

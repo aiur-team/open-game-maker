@@ -1,20 +1,55 @@
+/* NewGameChat.dc.html: 18-24 / glass.css: 132-140. Keep the 11 real steps of the released wizard. */
 section.new-game-screen[data-frame='canvas'][data-step='talk'] {
-  padding-bottom: 24px;
+  grid-template-rows: 84px minmax(0, 1fr);
+  padding-bottom: max(24px, var(--executor-chat-clearance, 0px));
 }
 
 .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {
-  align-content: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  height: 76px;
+  padding: 14px 0 0 2px;
 }
 
-.new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head h1 {
+.new-game-screen[data-frame='canvas'][data-step='talk'] > .top::after {
+  flex: none;
+  width: 40px;
+  content: '';
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] .new-back {
+  width: var(--ogm-orb-sm);
+  height: var(--ogm-orb-sm);
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] .sp {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform: translateX(calc((var(--new-right-inset) - var(--new-left-inset)) / 2));
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] .sp .new-dots {
+  gap: 8px;
+}
+
+.new-game-screen[data-frame='canvas'][data-step='talk'] > .top h1 {
+  margin: 0;
   font-size: calc(26px * var(--ogm-text-scale, 1));
+  line-height: 1.1;
 }
 
-.new-game-screen:has(.talk-host) .new-game-body {
+.new-game-screen[data-frame='canvas'][data-step='talk']:has(.talk-host) .new-game-body {
   display: flex;
   flex-direction: column;
   align-self: stretch;
   min-height: 0;
+  padding-top: 16px;
+  overflow: visible;
 }
 
 /* NewGameChat.dc.html: selected choices above the thread, composer above the plan action. */
@@ -47,15 +82,32 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   gap: 20px;
 }
 
+.talk-chat .build-chat-composer-stack {
+  width: auto;
+  margin-inline: -2px;
+}
+
 .talk-log {
+  --talk-scroll-fade: var(--ogm-space-7);
+
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  /* Invert the pinned-nav mask at the scroll edge. Padding keeps the first message clear at rest. */
+  padding-top: var(--talk-scroll-fade);
   padding-bottom: 8px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  -webkit-mask:
+    var(--ogm-pinned-nav-fade) top / 100% var(--talk-scroll-fade) no-repeat,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-pinned-nav-fade) top / 100% var(--talk-scroll-fade) no-repeat,
+    var(--ogm-component-mask-gradient);
+  mask-composite: exclude;
 }
 
 .talk-log > * {
@@ -112,6 +164,24 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
 }
 
 @media (max-height: 540px) {
+  section.new-game-screen[data-frame='canvas'][data-step='talk'] {
+    grid-template-rows: 66px minmax(0, 1fr);
+    padding-bottom: max(12px, var(--executor-chat-clearance, 0px));
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk'] > header.new-game-head {
+    height: 66px;
+    padding-top: 10px;
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk'] > .top h1 {
+    font-size: calc(22px * var(--ogm-text-scale, 1));
+  }
+
+  .new-game-screen[data-frame='canvas'][data-step='talk']:has(.talk-host) .new-game-body {
+    padding-top: 8px;
+  }
+
   .talk-chat {
     gap: 8px;
   }

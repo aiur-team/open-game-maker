@@ -1,5 +1,7 @@
+import { dependencyLockPath } from '../overlay.js';
 import { gameSourcePath } from '@ogm/contracts';
 
+import { fileGranted, missingGrant } from '../file-grants.js';
 import type { BoundaryReason, BoundaryRule } from '../types.js';
 import { isAssetFilename } from './asset-filenames.js';
 import { scanText } from './inventory-text.js';
@@ -23,12 +25,14 @@ const TECHNICAL_PROFILE_TERM = new RegExp(`^${TECHNICAL_PROFILE_PREFIX}profiles?
 const GENERIC_PROFILE_TERM = /^profiles?$/iu;
 const SHELL_DIMENSION_LOOP = /^\s*for\s+(?:width|height)\s+in\s+(?:\d{1,4}\s+){3,}\d{1,4}\s*;\s*do\b/u;
 
-// Public upstream author contacts in the unmodified Butano license notices at e0a8cfcc7bf86b96e323feb73591f97bdf030610.
+// Public contacts in unmodified upstream license notices: Butano at e0a8cfcc7bf86b96e323feb73591f97bdf030610 and the
+// LÖVE 11.5 license, which also prints the street address of a free software foundation.
 const PUBLIC_LICENSE_HASHES = new Map([
-  ['butano.txt', '778e09f3efa10c25037a5cd3e50db24a0f795239dce439266d0234cedf9225d9'],
-  ['gbt-player.txt', '3706132fade367731aac3e2cf195bfc5bffcb1ef07a8599f717bbf561bad45d6'],
-  ['maxmod.txt', 'a8f8531fd1bb1bf300e8be6934989b953355ce869641898ec7589552f5d3c17a'],
-  ['ugba.txt', '0f73dc158b31e268e6bb3024547ec50a072dbf7a2c30fbf5cc96187ab3e42e4b'],
+  ['butano/butano.txt', '778e09f3efa10c25037a5cd3e50db24a0f795239dce439266d0234cedf9225d9'],
+  ['butano/gbt-player.txt', '3706132fade367731aac3e2cf195bfc5bffcb1ef07a8599f717bbf561bad45d6'],
+  ['butano/maxmod.txt', 'a8f8531fd1bb1bf300e8be6934989b953355ce869641898ec7589552f5d3c17a'],
+  ['butano/ugba.txt', '0f73dc158b31e268e6bb3024547ec50a072dbf7a2c30fbf5cc96187ab3e42e4b'],
+  ['love-11.5.txt', 'fd5525d32560955b8e09541de6ddcda9d8bf9e191d2143ead1866c10b4627e95'],
 ]);
 
 function escapeRegex(value: string): string {
@@ -46,7 +50,9 @@ function hasPhone(line: string): boolean {
 
 export const piiRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
-  const licensePrefix = gameSourcePath(input.gamePath ?? '', 'public/licenses/butano/');
+  const licensePrefixes = [input.gamePath ?? '', ...(input.ogmDir ? [input.ogmDir] : [])].map((root) =>
+    gameSourcePath(root, 'public/licenses/'),
+  );
   const profilePatterns = input.profileNames
     .map((term) => term.trim())
     .filter((term) => term.length > 1 && !TECHNICAL_PROFILE_TERM.test(term))
@@ -58,14 +64,18 @@ export const piiRule: BoundaryRule = (input) => {
 
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || file.binary) continue;
-    const upstreamLicense =
-      file.path.startsWith(licensePrefix) &&
-      PUBLIC_LICENSE_HASHES.get(file.path.slice(licensePrefix.length)) === file.sha256;
+    const upstreamLicense = licensePrefixes.some(
+      (prefix) =>
+        file.path.startsWith(prefix) && PUBLIC_LICENSE_HASHES.get(file.path.slice(prefix.length)) === file.sha256,
+    );
+    const publicStreets = upstreamLicense || fileGranted(input, 'street-address', file);
     scanText(input, file)!
       .split(/\r?\n/u)
       .forEach((line, index) => {
         const publicEmails =
-          file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
+          file.path === dependencyLockPath(input) && input.scopedRootLockfile
+            ? input.publicLockfileEmailMatches
+            : undefined;
         const privateEmail =
           !upstreamLicense &&
           [...line.matchAll(EMAILS)].some((match) => {
@@ -81,13 +91,15 @@ export const piiRule: BoundaryRule = (input) => {
           ...(hasPhone(file.path.endsWith('.sh') ? line.replace(SHELL_DIMENSION_LOOP, '') : line)
             ? ['phone number']
             : []),
-          ...(STREET.test(line) ? ['street address'] : []),
+          ...(!publicStreets && STREET.test(line) ? ['street address'] : []),
         ];
         for (const classification of classes) {
           reasons.push({
             code: 'pii',
             path: file.path,
-            detail: `personal information (${classification}) at line ${index + 1}`,
+            detail: `personal information (${classification}) at line ${index + 1}${
+              classification === 'street address' ? missingGrant(input, 'street-address') : ''
+            }`,
           });
         }
       });

@@ -1,6 +1,10 @@
 # Screens, status and tickets
 
 The New Game flow has no camera question; the selected style card’s source pack supplies the camera.
+The Look step uses the eight families approved on 2026-12-20 (#3042), in order: Isometric, Pixel art, Chunky low poly,
+Detailed low poly, Stylized 3D, Realistic 3D, Flat cartoon and Sketch. Each tile shows its approved scene edge to edge
+and the count of packs in that family. Pixel art covers flat 2D packs; angle-specific packs belong to Isometric.
+The Chunky low poly and Detailed low poly scenes have AI-generated provenance in their media metadata.
 
 
 Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that artboard. Status: **existing** (restyle of a shipped screen), **Monday** (new for the 2026-11-30 launch), **future** (designed now, built later). Audit: routes in `apps/web/src/routes/*/route.tsx` at core main ed58582f2, captured at 390×844 and 1280×800 with the mocked API.
@@ -20,7 +24,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | New Game asset summary | NgSummary | existing | `/new?step=summary` AdjustSummary groups wanted and unwanted choices into separate dark, divided lists. | #2580, #2929 |
 | New Game Fonts | NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NgFontsLandscape, NgFontsDesktop | existing | `/new?step=fonts` FontsStep | #2580 |
 | New Game Logo | [NgLogo, NgLogoLandscape, NgLogoDesktop](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr) | existing | `/new?step=logo`, step 10 of 11 between Sound and Talk. The separate logo chat generates transparent images and accepts optional catalogue font feedback. Skip uses the first generated option. | #2590 |
-| New Game interview | [NewGameChat](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-NewGameChat) | existing | `/new?step=talk` ScopeChat, with draft Command replies and the shared composer | #1424, #1412, #1413, #2580 |
+| New Game interview | [NewGameChat](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-NewGameChat) | existing | `/new?step=talk` ScopeChat, with actual short answers, board bubble and tag styling, the shared composer and working line, and a solid Scroll to latest message orb. Make the plan appears when the agent has enough information. | #1424, #1412, #1413, #2580, #3517 |
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability. StudioMenu uses the translucent 48 px GlassOrb with a 22 px hamburger, 14 px inside the top and right safe insets. The deeper glass fill keeps the icon legible over bright artwork. When the game exposes Back, it aligns with Menu. | #1420, #1394, #2395, #2582 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Handheld text entry | [PlayerName](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName), [PlayerName640](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-PlayerName640) | approved | `host.textEntry` overlay, `packages/host/src/text-entry-view.ts` | #2711 |
@@ -42,9 +46,9 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Pinned Executor chat and element selection | [Option A build spec](https://github.com/its-everdred/open-game-maker/issues/2490#issuecomment-7627553756) | existing | `StudioMenu`, `ChatBar`, `ExecutorThread` | #2490 |
 | Report a bug | [BugReport](../ux-canvas/project/BugReport.dc.html) | approved | `BugReportSheet` over Play, with selectable recent screenshots, logs, typed reports and authorized dictation | #2582 |
 | Review question | [Review](../ux-canvas/project/Review.dc.html) | existing | `/:slug/review/:number`, shared picture choices and note field, commands-inbox for rich reviews | #2584 |
-| Activity List, Board, Timeline and Build Order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build Order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity` puts the scope picker beside the icon-only view switch. Board shows five status columns on desktop and pages through up to two columns at a time on narrow screens. Timeline plots scoped work with `GlassTimelineSpan`. Build Order uses Aiur's published waves and dependency lines. | #2584 |
+| Activity List, Board, Timeline and Build Order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build Order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity` puts the scope picker beside the icon-only view switch. Board shows five status columns on desktop and pages through up to two columns at a time on narrow screens. Timeline plots scoped work with `GlassTimelineSpan`. Build Order uses Aiur's published waves and dependency lines, with the critical path card at the bottom on desktop. | #2584 |
 | Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
-| Workflow progress: one request's stages and parallel lanes | [WorkflowProgress](../ux-canvas/project/WorkflowProgress.dc.html) | partial | Ticket tab reads scoped Aiur workflow state; review-gate links await an authoritative card association. | #2954; with #2159 |
+| Workflow progress: one request's stages and parallel lanes | [WorkflowProgress](../ux-canvas/project/WorkflowProgress.dc.html) | partial | Ticket tab reads scoped WorkRunner workflow and lifecycle events with Aiur off. The label queue has no structured stage attempts or estimates; the rail awaits an authoritative workflow producer (#2159). Review-gate links await card association and the shared review component (#2956, #3441). | #2954; with #2159 |
 | Visual updates with capture time (pass 2, awaiting review) | [VisualUpdates](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VisualUpdates) | future | none | #1663 |
 | Chat with an embedded review (pass 2, awaiting review) | [ChatReviews](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ChatReviews) | future | TicketConversation, review sheet | #1663; #1426 |
 | Tasks scopes: this chat, one game, all games by section (pass 2, awaiting review) | [TasksScopeChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeChat), [TasksScopeGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeGame), [TasksScopeAll](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeAll) | future | NeedsYou (one list today) | #1663; #1426, #2191 |
@@ -97,7 +101,7 @@ studio-wide edge appears only once something has scrolled and clears while a hea
 ## Layout rules for screens without their own landscape or desktop artboard
 
 - Phone landscape (≤540 px tall): two columns; list or detail left, media or chat right; top bar 60 px; orbs 40 px.
-- Tablet and desktop: content max 1280 px; sheets become centred 560 px panes; chats become a 420 px right panel beside the live view; Activity’s Timeline groups scheduled tickets by phase and opens a 420 px ticket detail panel.
+- Tablet and desktop: content max 1280 px; sheets become centred 560 px panes; chats become a 420 px right panel beside the live view; Activity’s Timeline groups scheduled tickets by phase, and a row opens the ticket modal.
 
 ## Gaps found in the audit
 

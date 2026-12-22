@@ -3,6 +3,7 @@ import { Icon } from '../Icon';
 import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
 import './chat-assets.css';
+import './talk-board.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 

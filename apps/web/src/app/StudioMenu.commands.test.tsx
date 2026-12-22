@@ -8,7 +8,7 @@ import { StudioMenu } from './StudioMenu';
 
 const state = vi.hoisted(() => ({
   me: undefined as Record<string, unknown> | undefined,
-  calls: { creator: [] as unknown[], review: [] as unknown[], core: [] as unknown[] },
+  calls: { creator: [] as unknown[], review: [] as unknown[], core: [] as unknown[], thread: [] as unknown[] },
 }));
 const empty = { commands: [], targets: [], sessions: [], error: false, loading: false };
 
@@ -42,8 +42,8 @@ vi.mock('../routes/admin/api', () => ({ useAdminMe: () => ({ data: state.me, att
 vi.mock('../features/executor-thread/thread', () => ({
   closeThread: vi.fn(),
   openThread: vi.fn(),
-  useThreadAccess: () => false,
-  useThreadPolling: vi.fn(),
+  useThreadAccess: (creatorId: unknown) => (state.calls.thread.push(creatorId), false),
+  useThreadPolling: (creatorId: unknown) => state.calls.thread.push(creatorId),
   useThreadStore: (select: (state: { open: boolean }) => boolean) => select({ open: false }),
   useNewestThreadText: () => undefined,
   useUnreadReplies: () => 0,
@@ -52,7 +52,7 @@ vi.mock('../features/executor-thread/thread', () => ({
 afterEach(() => {
   cleanup();
   state.me = undefined;
-  state.calls = { creator: [], review: [], core: [] };
+  state.calls = { creator: [], review: [], core: [], thread: [] };
 });
 
 function renderMenu() {
@@ -65,19 +65,19 @@ function renderMenu() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return [...new Set([...state.calls.creator, ...state.calls.review, ...state.calls.core])];
+  return [...new Set(Object.values(state.calls).flat())];
 }
 
 const creator = { capability: 'creator', platformRole: 'none' };
 
 // #1782: a creator who is not the instance owner polled /me/commands and /me/core-commands into 403s on every
-// game page, and the production game-health matrix counted each one as a P0 failure. The owner must keep the inbox,
-// including against an API that predates the field.
-it('asks for Commands only once the API says this creator may read them', () => {
+// game page, and the production game-health matrix counted each one as a P0 failure. The Executor thread did the same
+// to /me/executor/thread. The owner must keep the inbox, including against an API that predates the field.
+it('asks for Commands and the Executor thread only once the API says this creator may read them', () => {
   const principals = (me: Record<string, unknown> | undefined) => {
     cleanup();
     state.me = me;
-    state.calls = { creator: [], review: [], core: [] };
+    state.calls = { creator: [], review: [], core: [], thread: [] };
     return renderMenu();
   };
   expect(principals({ ...creator, commandOwner: false })).toEqual([undefined]);

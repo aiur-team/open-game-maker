@@ -7,7 +7,9 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { declaresEditorAction } from './editor-declarations.js';
 import { captureGameSave } from './capture-game-save.js';
+import { designAtControlPaths } from './control-paths.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
@@ -16,7 +18,8 @@ import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
-import { loadEditorScene } from './scene-load.js';
+import { loadEditorScene, sceneSupport } from './scene-load.js';
+import { createScreenTracker, projectPoint } from './screen-tracker.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -260,6 +263,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     },
     onRestored: invalidateSaveThumbnail,
   });
+  const trackScreen = createScreenTracker(send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -447,7 +451,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       firstFrameSignal: true,
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       manualAutoSave: true,
-      ...(instance.loadScene ? { sceneLoading: true } : {}),
+      ...sceneSupport(instance),
+      ...(instance.worldToScreen ? { screenTracking: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -645,17 +650,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'scene.apply':
           return liveEdit.applyScene(active, envelope);
         case 'design.apply': {
-          const design = module.designSchema.safeParse(envelope.payload.doc);
-          if (!design.success) {
-            send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
-            return;
-          }
+          const { doc, patches } = designAtControlPaths(module, envelope.payload);
+          const design = module.designSchema.safeParse(doc);
+          if (!design.success)
+            return void send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
           const before = active.instance.serialize();
           const nextDesign = structuredClone(design.data);
           try {
-            const result = active.instance.applyDesign(nextDesign, envelope.payload.patches);
+            const result = active.instance.applyDesign(nextDesign, patches);
             designState.current = structuredClone(design.data);
-            arena.recordDesign(envelope.payload.patches);
+            arena.recordDesign(patches);
             send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
           } catch (error) {
             try {
@@ -673,9 +677,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'editor.action': {
-          const declared = module.manifest.editorPanels?.some((panel) =>
-            panel.actions?.some((action) => action.id === envelope.payload.id),
-          );
+          const declared = declaresEditorAction(module.manifest, envelope.payload.id);
           if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {
             send('error', { code: 'unsupported', message: 'editor action is unavailable' }, envelope.id);
             return;
@@ -741,17 +743,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           );
           return;
         case 'editor.project':
-          send(
-            'editor.projected',
-            {
-              position:
-                (envelope.payload.prefab === undefined
-                  ? active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y)
-                  : active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y, envelope.payload.prefab)) ??
-                null,
-            },
-            envelope.id,
-          );
+          send('editor.projected', projectPoint(active.instance, envelope.payload), envelope.id);
           return;
         case 'editor.validatePlacement':
           send(
@@ -763,6 +755,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
+        case 'editor.track':
+          return trackScreen(active, envelope.payload.ids);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';
@@ -876,12 +870,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             if (liveEdit.rejectRoomAttach()) return;
             roomAttached = true;
             if (arena.active || arena.inputHeld) {
-              dispatchRuntime({
-                v: 1,
-                id: envelope.id,
-                t: 'editor.arena',
-                payload: { phase: 'close', layout: [] },
-              });
+              dispatchRuntime({ v: 1, id: envelope.id, t: 'editor.arena', payload: { phase: 'close', layout: [] } });
               send('editor.arenaInterrupted', { recovered: !arena.active });
               if (arena.active) {
                 deferredRoomMessages.push(envelope);
@@ -890,6 +879,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             }
           }
           active.handleNet(envelope.t, envelope.payload);
+          /* Tells the room this build answers pause probes, so a starved CPU's slow answer is waited for (#3352). */
+          if (envelope.t === 'net.start')
+            send('net.pause.position', { epoch: envelope.payload.epoch, tick: active.clock.tick });
           return;
         case 'net.recovery':
           if (active.clock.paused) {

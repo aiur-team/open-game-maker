@@ -6,20 +6,93 @@ type Locator = ReturnType<Page['locator']>;
 
 export type ChatTarget =
   | { surface: 'editor'; gameId: string }
+  | { surface: 'game'; gameId: string }
   | { surface: 'executor' }
-  | { surface: 'ticket'; gameId: string; ticket: string };
+  | { surface: 'ticket'; gameId: string; ticket: string }
+  | TerminalChatTarget;
+
+export type TerminalChatTarget = {
+  surface: 'ticket';
+  gameId: string;
+  terminalJob: { id: string; branchId: string; title: string };
+};
+
+export function gameChatScope(target: ChatTarget): { branch: string; job?: string } | undefined {
+  if ('terminalJob' in target) return { branch: target.terminalJob.branchId, job: target.terminalJob.id };
+  if (target.surface === 'editor' || target.surface === 'game') return { branch: 'main' };
+  return undefined;
+}
+
+export function chatSendPath(target: ChatTarget): string {
+  if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
+  const game = encodeURIComponent(target.gameId);
+  if (target.surface === 'editor' || target.surface === 'game' || 'terminalJob' in target)
+    return `/api/v1/games/${game}/conversation/messages`;
+  return `/api/v1/games/${game}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
+}
+
+export function chatHistoryPath(target: ChatTarget): string {
+  const path = chatSendPath(target);
+  const scope = gameChatScope(target);
+  if (!scope) return path;
+  const params = new URLSearchParams({ branch: scope.branch });
+  if (scope.job !== undefined) params.set('job', scope.job);
+  return `${path}?${params}`;
+}
+
+/** A history page may add a cursor, but must name the same game conversation. */
+export function matchesChatScope(url: URL, target: ChatTarget): boolean {
+  const scope = gameChatScope(target);
+  if (!scope) return true;
+  const branches = url.searchParams.getAll('branch');
+  const jobs = url.searchParams.getAll('job');
+  return (
+    branches.length === 1 &&
+    branches[0] === scope.branch &&
+    (scope.job === undefined ? jobs.length === 0 : jobs.length === 1 && jobs[0] === scope.job)
+  );
+}
 
 const ACTION_TIMEOUT = 60_000;
+
+/** Real phone input for controls whose animation never reaches Playwright's stable-element state. */
+export async function tapChatButton(page: Page, button: Locator): Promise<void> {
+  const enabled = button.and(page.locator('button:enabled'));
+  await enabled.waitFor({ state: 'visible', timeout: ACTION_TIMEOUT });
+  const box = await enabled.boundingBox({ timeout: ACTION_TIMEOUT });
+  const viewport = page.viewportSize();
+  if (!box || !viewport || box.width <= 0 || box.height <= 0) throw new Error('chat button is not visible');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  if (x < 0 || y < 0 || x >= viewport.width || y >= viewport.height) throw new Error('chat button is off-screen');
+  await page.touchscreen.tap(x, y);
+}
 
 function chatSurfacePath(target: ChatTarget): string {
   switch (target.surface) {
     case 'editor':
       return `/g/${encodeURIComponent(target.gameId)}?mode=edit`;
+    case 'game':
+      return `/g/${encodeURIComponent(target.gameId)}?mode=play`;
     case 'executor':
       return '/all';
     case 'ticket':
+      if ('terminalJob' in target) return `/all/activity?game=${encodeURIComponent(target.gameId)}`;
       return `/all/activity?ticket=${encodeURIComponent(`${target.gameId}#${target.ticket}`)}`;
   }
+}
+
+async function revealTerminalJob(page: Page, target: TerminalChatTarget): Promise<Locator> {
+  const chat = page.locator('.job-conversation-models .build-chat-chat');
+  if (!(await chat.isVisible())) {
+    const completed = page.getByRole('region', { name: /^(Completed|Done today)$/u });
+    const card = completed
+      .getByRole('button')
+      .filter({ has: page.getByText(target.terminalJob.title, { exact: true }) });
+    await card.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT });
+    await tapChatButton(page, card);
+  }
+  return chat;
 }
 
 export async function openChatSurface(page: Page, origin: string, target: ChatTarget): Promise<Locator> {
@@ -43,7 +116,17 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       const rail = page
         .getByRole('navigation', { name: 'Editor panels' })
         .getByRole('button', { name: 'Chat', exact: true });
-      if (!(await chat.isVisible())) await bubble.or(rail).first().click(timeout);
+      // Panel editors keep the composer visible with the transcript hidden until the rail's Chat button is tapped.
+      if (!(await chat.getByRole('log', { name: '', exact: true }).isVisible()))
+        await tapChatButton(page, bubble.or(rail).first());
+      break;
+    }
+    case 'game': {
+      chat = page.locator('#chat-dock-slot .build-chat-chat');
+      if (!(await chat.isVisible())) {
+        await tapChatButton(page, page.getByRole('button', { name: 'Menu', exact: true }));
+        await tapChatButton(page, page.getByRole('button', { name: 'Ask for a change', exact: true }));
+      }
       break;
     }
     case 'executor': {
@@ -55,7 +138,10 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       break;
     }
     case 'ticket':
-      chat = page.getByRole('dialog').and(page.locator('.ticket-conversation-dialog'));
+      chat =
+        'terminalJob' in target
+          ? await revealTerminalJob(page, target)
+          : page.getByRole('dialog').and(page.locator('.ticket-conversation-dialog'));
       break;
   }
   await chat.getByRole('log', { name: '', exact: true }).waitFor({ state: 'visible', ...timeout });
@@ -63,5 +149,7 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
     .locator('aiur-composer')
     .getByRole('textbox')
     .waitFor({ state: 'visible', ...timeout });
+  if (target.surface === 'game' && new URL(page.url()).searchParams.get('mode') !== 'play')
+    throw new Error('game chat left play mode');
   return chat;
 }

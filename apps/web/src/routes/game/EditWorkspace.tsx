@@ -8,15 +8,18 @@ import {
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
-import { useArenaButtonFocus } from '../../features/editor/arena';
+import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
+import type { EditorBar } from '../../features/editor/GameEditor';
+import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
+import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
+import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -25,6 +28,8 @@ type EditWorkspaceProps = {
   editor?: ReactNode;
   editing?: boolean;
   panelChat?: boolean;
+  /** Editor v2: `editor` is the shell over the game, and the message bar is always pinned under it. */
+  shell?: boolean;
   ticketChat?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
@@ -33,6 +38,10 @@ type EditWorkspaceProps = {
   lastReply?: number;
   /** When the creator last sent (epoch ms); a send from the panel editor's composer opens the conversation. */
   lastSent?: number;
+  /** Kevin 2026-12-20 (#3499): no chat drawer until the creator's first message; only the message bar shows. */
+  barUntilSent?: boolean;
+  /** Whether the creator has sent a message in this conversation, now or before. */
+  hasSent?: boolean;
 };
 
 /** A drag down this far on the sheet's handle closes the chat. */
@@ -92,14 +101,18 @@ export function EditWorkspace({
   chat,
   editor,
   editing = true,
-  panelChat = false,
+  shell = false,
+  panelChat = shell,
   ticketChat = false,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
   lastSent = 0,
+  barUntilSent = false,
+  hasSent = false,
 }: EditWorkspaceProps) {
+  const firstMessageBar = barUntilSent && !hasSent;
   const [open, setOpen] = useState(false);
   const chatOpen = open && !chatDisabledReason;
   const toggleChat = () => {
@@ -113,10 +126,13 @@ export function EditWorkspace({
   }, [chatOpen, lastReply]);
   const unread = !chatDisabledReason && !chatOpen && lastReply > seen;
   useEffect(() => {
-    if (lastSent && panelChat) setOpen(true);
-  }, [lastSent, panelChat]);
+    if (lastSent && (panelChat || barUntilSent)) setOpen(true);
+  }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
-  const composerOnly = editing && panelChat && !chatOpen && !chatDisabledReason;
+  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && (shell || !chatDisabledReason);
+  const pinnedChat = usePinnedChat(shell && composerOnly, () => {
+    if (!chatDisabledReason) setOpen(true);
+  });
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -128,9 +144,11 @@ export function EditWorkspace({
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
+        chatVisible: editing && (chatOpen || composerOnly),
       }}
     >
       <div
+        ref={pinnedChat.workspace}
         className={editing ? 'edit-workspace' : 'edit-workspace is-playing'}
         style={{ '--edit-chat-rise': `${rise}px` } as CSSProperties}
       >
@@ -139,6 +157,8 @@ export function EditWorkspace({
         </div>
         {editing && (
           <GlassSheet
+            ref={pinnedChat.chat}
+            onClick={pinnedChat.onClick}
             className={
               composerOnly
                 ? 'edit-workspace-chat library-composer'
@@ -167,10 +187,11 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
+            {shell && chatOpen && !ticketChat ? <ChatHead onMinimise={() => setOpen(false)} /> : null}
             {chat}
           </GlassSheet>
         )}
-        {editing && !panelChat && !(chatOpen && ticketChat) && (
+        {editing && !panelChat && !firstMessageBar && !(chatOpen && ticketChat) && (
           <GlassOrb
             ref={bubbleRef}
             className="edit-workspace-chat-bubble"
@@ -185,7 +206,8 @@ export function EditWorkspace({
             <Icon name={chatOpen ? 'close' : 'chat'} />
           </GlassOrb>
         )}
-        {editing && editor != null && (
+        {editing && shell ? editor : null}
+        {editing && !shell && editor != null && (
           <details className="edit-workspace-editor">
             {/* The panel editor (board EditorUiLibrary.dc.html) has no pencil orb; its rail and panels portal out. */}
             <summary aria-label="Game editor" hidden={panelChat}>
@@ -205,14 +227,18 @@ export function GameEditWorkspace({
   conversation,
   editing,
   suspendEditorPortals,
+  shell,
   panelChat,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
+  barUntilSent,
 }: {
   game: ReactNode;
   editor?: ReactNode;
+  shell?: boolean;
   panelChat?: boolean;
+  barUntilSent?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -234,13 +260,19 @@ export function GameEditWorkspace({
     [openedAt],
   );
   const [lastSent, setLastSent] = useState(0);
-  const noteSent = useCallback(() => setLastSent(Date.now()), []);
+  const [hasSent, setHasSent] = useState(false);
+  const noteHistory = useCallback(() => setHasSent(true), []);
+  const noteSent = useCallback(() => {
+    setHasSent(true);
+    setLastSent(Date.now());
+  }, []);
   const noteReplies = useCallback(
     (_jobId: string, messages: StreamedChatMessage[]) => {
       const newest = (actor: StreamedChatMessage['actor']) =>
         Math.max(0, ...messages.filter((message) => message.actor === actor).map(({ at }) => Date.parse(at) || 0));
       const reply = newest('agent');
       const sent = newest('creator');
+      if (messages.some((message) => message.actor === 'creator')) setHasSent(true);
       if (reply >= openedAt) setLastReply((last) => Math.max(last, reply));
       if (sent >= openedAt) setLastSent((last) => Math.max(last, sent));
     },
@@ -251,20 +283,31 @@ export function GameEditWorkspace({
       game={game}
       editor={editor}
       editing={editing}
-      panelChat={panelChat}
-      ticketChat={(conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null}
+      shell={shell}
+      panelChat={shell || panelChat}
+      /* The private conversation never shows a task's header, so it keeps the button that closes it. */
+      ticketChat={
+        !privateGameConversationEnabled() && (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+      }
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
       lastSent={lastSent}
+      barUntilSent={barUntilSent}
+      hasSent={hasSent}
       chat={
-        chatDisabledReason ? null : (
+        chatDisabledReason ? (
+          shell && <ChatUnavailable reason={chatDisabledReason} />
+        ) : (
           <EditConversation
             {...conversation}
+            placeholder={shell ? 'Ask for a change' : undefined}
             onMessages={noteReplies}
             onReply={noteReplyAt}
             onSent={noteSent}
+            onHistory={noteHistory}
+            historyWhileClosed={barUntilSent}
             suspendEditorPortals={suspendEditorPortals}
           />
         )
@@ -273,26 +316,7 @@ export function GameEditWorkspace({
   );
 }
 
-export function EditPlayBar({
-  disabled,
-  playing,
-  onPlay,
-  onEdit,
-  onRetryArenaClose,
-  saved,
-  onBack,
-  title,
-}: {
-  disabled: boolean;
-  playing: boolean;
-  onPlay(): void;
-  onEdit(): void;
-  onRetryArenaClose?(): void;
-  saved: string;
-  /** The panel editor's top bar (board EditorUiLibrary.dc.html): Back to the games list left of the mode toggle. */
-  onBack?(): void;
-  title?: string;
-}) {
+export function EditPlayBar({ disabled, playing, onPlay, onEdit, onRetryArenaClose, saved, onBack, title }: EditorBar) {
   return (
     <>
       <FocusZone
@@ -377,15 +401,6 @@ const boardModeOptions = [
     ),
   },
 ] as const;
-
-function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
-  const focus = useArenaButtonFocus(!disabled, true);
-  return (
-    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
-      Retry arena close
-    </GlassButton>
-  );
-}
 
 /** Keeps the frame's mode in step with the editor; a live-edit game holds its simulation in place while editing. */
 export function useEditorFrameMode(

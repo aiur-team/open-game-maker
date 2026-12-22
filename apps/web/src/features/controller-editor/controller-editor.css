@@ -4,67 +4,7 @@
   gap: var(--ogm-space-3);
 }
 
-.ogm-controller-stage {
-  position: relative;
-  align-self: center;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-lg);
-  border: 1px solid var(--ogm-glass-edge);
-  /* Top-anchored and oversized, so a still's own hint strip along its bottom edge stays out of frame. */
-  background: center top / auto 112% no-repeat var(--ogm-ground-night);
-}
-
-.ogm-controller-frame {
-  position: absolute;
-  inset: 0 auto auto 0;
-  transform-origin: 0 0;
-}
-
-.ogm-controller-edit {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  touch-action: none;
-  cursor: grab;
-}
-
-.ogm-controller-edit:focus-visible {
-  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
-  outline-offset: calc(-1 * var(--ogm-component-focus-width));
-}
-
-.ogm-controller-zone {
-  position: absolute;
-  bottom: 0;
-  border: 2px dashed var(--ogm-ink-muted);
-  border-radius: var(--ogm-radius-md);
-  pointer-events: none;
-}
-
-.ogm-controller-zone[data-side='left'] {
-  left: 0;
-}
-
-.ogm-controller-zone[data-side='right'] {
-  right: 0;
-}
-
-.ogm-controller-ring {
-  position: absolute;
-  z-index: 1;
-  margin: -6px;
-  padding: 6px;
-  box-sizing: content-box;
-  border: 3px solid var(--ogm-role-focus);
-  border-radius: var(--ogm-radius-pill);
-  pointer-events: none;
-}
-
-.ogm-controller-presets {
-  align-self: center;
-}
-
-/* Rows keep a phone column on wide screens instead of stretching under a landscape stage. */
+/* Rows keep a phone column on wide screens instead of stretching under a landscape canvas. */
 .ogm-controller-editor > .ogm-controller-rows,
 .ogm-controller-editor > :last-child {
   inline-size: min(100%, 28rem);
@@ -86,4 +26,24 @@
 .ogm-controller-row > :last-child {
   flex: 1;
   min-inline-size: 0;
+}
+
+.ogm-controller-icon-row {
+  align-items: flex-start;
+}
+
+.ogm-controller-icon-row > :first-child {
+  padding-block-start: var(--ogm-space-2);
+}
+
+.ogm-controller-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ogm-space-1);
+}
+
+.ogm-controller-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
 }

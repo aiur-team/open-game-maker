@@ -1,4 +1,5 @@
 import { expectedParts, probeCardPart, staleCards, storedCardArt, type CardPart } from './qa-cards-check.js';
+import { watchTransfer, type QaTransfer } from './qa-transfer.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launchWebkit']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
@@ -22,10 +23,12 @@ export type CardsResult = {
   parts: CardPart[];
   /** Why the cached cards could not be looked at before the live list was released; null when they were. */
   inconclusive: string | null;
+  transfer: QaTransfer;
 };
 
 /** Opens /all on `app`, revisits it from the cached list, and samples every card's art; the page must be at 390x844. */
 export async function runCardsCheck(page: Page, app: string, run: CardsRun): Promise<CardsResult> {
+  const readTransfer = watchTransfer(page.context());
   const { body, games, loadMs, holdMs } = run;
   const expected = expectedParts(games);
   const parts: CardPart[] = [];
@@ -85,7 +88,7 @@ export async function runCardsCheck(page: Page, app: string, run: CardsRun): Pro
       .catch(() => undefined);
     await sample(page, mine, loadMs, holdMs, shown);
   }
-  return { parts, inconclusive };
+  return { parts, inconclusive, transfer: await readTransfer() };
 }
 
 /*

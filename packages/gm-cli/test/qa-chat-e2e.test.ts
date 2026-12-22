@@ -2,17 +2,25 @@ import { describe, expect, it } from 'vitest';
 
 import { newChatWork } from '../src/qa-chat-audit.js';
 import { chatSendPath, chatWriteGuard } from '../src/qa-chat-e2e.js';
-import type { ChatTarget } from '../src/qa-chat-surfaces.js';
+import { matchesChatScope, type ChatTarget, type TerminalChatTarget } from '../src/qa-chat-surfaces.js';
+import { editorReplyWasSpoken, isEditorVoicePhrase } from '../src/qa-editor-voice.js';
 
 const origin = 'https://preview.example.test';
 const sha = 'a'.repeat(40);
 const prompt = 'Can you answer this question?';
+const terminal: TerminalChatTarget = {
+  surface: 'ticket',
+  gameId: 'qa-game',
+  terminalJob: { id: 'j_closed', branchId: 'branch-old', title: 'Finished task' },
+};
 
 describe('preview chat write guard', () => {
   const surfaces = [
     [{ surface: 'editor', gameId: 'qa-game' }, '?branch=main', { message: prompt }],
+    [{ surface: 'game', gameId: 'qa-game' }, '?branch=main', { message: prompt }],
     [{ surface: 'executor' }, '', { text: prompt }],
     [{ surface: 'ticket', gameId: 'qa-game', ticket: '12' }, '', { text: prompt }],
+    [terminal, '?branch=branch-old&job=j_closed', { message: prompt }],
   ] satisfies [ChatTarget, string, Record<string, string>][];
 
   it.each(surfaces)('allows only one intended turn on %o', (target, query, body) => {
@@ -30,19 +38,127 @@ describe('preview chat write guard', () => {
     expect(guard.allow('POST', url, body, sha)).toBe(false);
   });
 
-  it('permits editor setup but refuses an edit-branch mismatch or work confirmation', () => {
-    const target = { surface: 'editor', gameId: 'qa-game' } as const;
-    const guard = chatWriteGuard(origin, target, prompt, sha);
+  it('matches only the selected terminal job and branch for both sends and history', () => {
+    const guard = chatWriteGuard(origin, terminal, prompt, sha);
     guard.arm();
-    expect(guard.allow('POST', new URL('/api/v1/games/qa-game/branches/main/lease', origin), {}, null)).toBe(true);
-    expect(guard.allow('POST', new URL('/api/v1/artifacts/frame-bindings', origin), { game: 'qa-game' }, null)).toBe(
-      true,
+    const address = (query: string) => new URL(chatSendPath(terminal) + query, origin);
+    for (const query of [
+      '?branch=branch-old',
+      '?branch=main&job=j_closed',
+      '?branch=branch-old&job=j_other',
+      '?branch=branch-old&job=j_closed&job=j_other',
+    ]) {
+      expect(matchesChatScope(address(query), terminal)).toBe(false);
+      expect(guard.allow('POST', address(query), { message: prompt }, sha)).toBe(false);
+    }
+    const exact = address('?branch=branch-old&job=j_closed');
+    expect(guard.allow('POST', exact, { text: prompt }, sha)).toBe(false);
+    expect(guard.allow('POST', new URL('/api/v1/jobs/j_closed/chat', origin), { text: prompt }, sha)).toBe(false);
+    expect(guard.allow('POST', exact, { message: prompt }, sha)).toBe(true);
+    expect(matchesChatScope(address('?job=j_closed&branch=branch-old&after=8'), terminal)).toBe(true);
+    expect(matchesChatScope(address('?branch=main&job=j_closed'), { surface: 'editor', gameId: 'qa-game' })).toBe(
+      false,
     );
-    expect(guard.allow('POST', new URL('/api/v1/analytics/events', origin), { events: [] }, null)).toBe(true);
-    const path = chatSendPath(target);
-    expect(guard.allow('POST', new URL(path + '?branch=other', origin), { message: prompt }, sha)).toBe(false);
-    expect(guard.allow('POST', new URL(path + '/turn/confirm?branch=main', origin), {}, sha)).toBe(false);
   });
+
+  it('allows automatic token probes for the selected ticket or legacy Executor without admitting a voice call', () => {
+    const url = new URL('/api/v1/voice/token', origin);
+    const ticket = { kind: 'ticket', game_id: 'qa-game', ticket: '12', creator_id: 'qa-owner' };
+    const guard = chatWriteGuard(origin, { surface: 'ticket', gameId: 'qa-game', ticket: '12' }, prompt, sha);
+    expect(guard.allow('POST', url, { target: ticket }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...ticket, ticket: '13' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...ticket, game_id: 'other-game' } }, sha)).toBe(false);
+    const executor = { kind: 'executor', game_id: 'core', creator_id: 'qa-owner' };
+    const legacy = chatWriteGuard(origin, { surface: 'executor' }, prompt, sha);
+    expect(legacy.allow('POST', url, { target: executor }, sha)).toBe(true);
+    expect(
+      legacy.allow('POST', url, { target: { ...executor, session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd' } }, sha),
+    ).toBe(false);
+    expect(legacy.allow('POST', url, { target: ticket }, sha)).toBe(false);
+  });
+
+  it.each(['editor', 'game'] as const)(
+    'permits %s setup but refuses an edit-branch mismatch or work confirmation',
+    (surface) => {
+      const target = { surface, gameId: 'qa-game' } as const;
+      const guard = chatWriteGuard(origin, target, prompt, sha);
+      guard.arm();
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/branches/main/lease', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/play', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/another-game/play', origin), {}, null)).toBe(false);
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/saves/lease/heartbeat', origin), {}, null)).toBe(true);
+      expect(guard.allow('POST', new URL('/api/v1/games/another-game/saves/lease/heartbeat', origin), {}, null)).toBe(
+        false,
+      );
+      expect(guard.allow('POST', new URL('/api/v1/games/qa-game/play-events', origin), {}, null)).toBe(true);
+      expect(guard.allow('PUT', new URL('/api/v1/games/qa-game/saves/auto', origin), {}, null)).toBe(
+        surface === 'game',
+      );
+      expect(guard.allow('PUT', new URL('/api/v1/games/other-game/saves/auto', origin), {}, null)).toBe(false);
+      expect(guard.allow('PUT', new URL('/api/v1/games/qa-game/saves/1', origin), {}, null)).toBe(false);
+      expect(guard.allow('POST', new URL('/api/v1/artifacts/frame-bindings', origin), { game: 'qa-game' }, null)).toBe(
+        true,
+      );
+      expect(guard.allow('POST', new URL('/api/v1/analytics/events', origin), { events: [] }, null)).toBe(true);
+      const path = chatSendPath(target);
+      expect(guard.allow('POST', new URL(path + '?branch=other', origin), { message: prompt }, sha)).toBe(false);
+      expect(guard.allow('POST', new URL(path + '/turn/confirm?branch=main', origin), {}, sha)).toBe(false);
+    },
+  );
+});
+
+describe('preview private conversation voice guard', () => {
+  it.each(['editor', 'game'] as const)(
+    'allows a private %s voice probe only for the selected game and branch',
+    (surface) => {
+      const guard = chatWriteGuard(origin, { surface, gameId: 'qa-game' }, prompt, sha);
+      const url = new URL('/api/v1/voice/token', origin);
+      const target = {
+        kind: 'game_conversation',
+        game_id: 'qa-game',
+        branch_id: 'main',
+        creator_id: 'qa-owner',
+        session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
+      };
+      expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+      expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
+      expect(guard.allow('POST', url, { target: { ...target, branch_id: 'other' } }, sha)).toBe(false);
+      expect(guard.allow('POST', url, { target: { ...target, kind: 'edit' } }, sha)).toBe(false);
+    },
+  );
+
+  it('allows only the fixture question for the editor voice audit', () => {
+    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
+    const url = new URL(chatSendPath({ surface: 'editor', gameId: 'qa-game' }) + '?branch=main', origin);
+    guard.arm();
+    expect(guard.allow('POST', url, { message: 'Make the sky blue.' }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, 'b'.repeat(40))).toBe(false);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, sha)).toBe(false);
+  });
+
+  it('permits only the selected editor dictation target before the call', () => {
+    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
+    const url = new URL('/api/v1/voice/dictation-token', origin);
+    const target = {
+      kind: 'edit',
+      game_id: 'qa-game',
+      creator_id: 'qa-owner',
+      session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
+    };
+    expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...target, job_id: 'job' } }, sha)).toBe(false);
+  });
+});
+
+it('requires the entire spoken question and the entire actual private reply in the speech probe', () => {
+  expect(isEditorVoicePhrase('Hello? Can you hear me?')).toBe(true);
+  expect(isEditorVoicePhrase('Can you hear me?')).toBe(false);
+  expect(isEditorVoicePhrase('Hello? Can you hear me? Add a door.')).toBe(false);
+  const reply = 'Yes, I can hear you. What is your question?';
+  expect(editorReplyWasSpoken(reply, ['Yes, I can hear you.'])).toBe(false);
+  expect(editorReplyWasSpoken(reply, ['Yes, I can hear you.', 'What is your question?'])).toBe(true);
 });
 
 it('detects new jobs and issues even if another disappears or issue numbers overlap across trackers', () => {

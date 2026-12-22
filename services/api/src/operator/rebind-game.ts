@@ -1,3 +1,4 @@
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -22,6 +23,7 @@ import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { hasPendingOperatorRelease } from './publish.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -52,7 +54,8 @@ function validateCheckout(target: Plan['target']): Plan['target'] {
     throw new HttpError(422, 'rebind_checkout_mismatch');
   }
   if (validateRegistrationDescription(root, repo.path) === 'unchecked') throw new HttpError(422, 'manifest_invalid');
-  const manifest = join(root, repo.path, 'gm.manifest.json');
+  const metadata = repo.path === '' ? (overlayDirectory(root) ?? root) : join(root, repo.path);
+  const manifest = join(metadata, 'gm.manifest.json');
   if (existsSync(manifest)) {
     try {
       if (statSync(manifest).size > 1024 * 1024) throw new Error('Manifest too large');
@@ -98,7 +101,8 @@ function requireQuiescent(db: Db, gameId: string): void {
     .from(schema.builds)
     .where(and(eq(schema.builds.gameId, gameId), eq(schema.builds.status, 'building')))
     .get();
-  if (activeJob || draft || build) throw new HttpError(409, 'rebind_game_busy');
+  if (activeJob || draft || build || hasPendingOperatorRelease(db, eq(schema.games.id, gameId)))
+    throw new HttpError(409, 'rebind_game_busy');
 }
 
 function targetDaemon(db: Db, slug: string, target: Plan['target']) {

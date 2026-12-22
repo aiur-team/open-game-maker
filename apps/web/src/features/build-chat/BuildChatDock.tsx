@@ -12,12 +12,14 @@ import { useAgentModelSettings } from './AgentModelSettings';
 import { Bar } from './Bar';
 import { Chat } from './Chat';
 import { ChatHead } from './ChatHead';
+import { ChatSignIn } from './ChatSignIn';
 import { GameConversation } from './GameConversation';
 import { answerJobCommand } from './commands';
 import { conversationJobQueryKey } from './conversation';
 import { useDock } from './dock';
 import { buildChatTitle } from './edit';
 import { privateGameConversationEnabled } from './game-conversation-flag';
+import { needsChatConfirmation, useChatConfirmation } from './useChatConfirmation';
 import { lostGameConversationAccess } from './useGameConversation';
 import { JobList } from './JobList';
 import { isTerminal, useBudgetUnitLabel, useMyJobs } from './jobs';
@@ -56,13 +58,14 @@ export function BuildChatDock() {
       api<MemberJob>(`/jobs/${encodeURIComponent(openJobId!)}`, { expectedUserId: viewerId, signal }),
     retry: false,
   });
-  // A failed background refetch keeps the loaded chat; only a lost-access answer hides it.
+  // A failed background refetch keeps the loaded chat; only a lost-access answer hides it. The chat confirms a missing
+  // sign-in itself.
+  const lostAccess = lostGameConversationAccess(opened.error) && !needsChatConfirmation(opened.error);
   const selected =
-    listed ??
-    (privateConversation && opened.isFetchedAfterMount && !lostGameConversationAccess(opened.error)
-      ? opened.data
-      : undefined);
+    listed ?? (privateConversation && opened.isFetchedAfterMount && !lostAccess ? opened.data : undefined);
   const waitingForJob = privateConversation && viewerId && openJobId && !selected;
+  const confirmation = useChatConfirmation(viewerId, openJobId ?? '');
+  const reopen = () => void (needsChatConfirmation(opened.error) ? confirmation.ask() : opened.refetch());
   const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
     dock.view === 'chat' ? selected : undefined,
   );
@@ -99,7 +102,7 @@ export function BuildChatDock() {
   const title = selected
     ? buildChatTitle(selected.branchId, selected.plan.title)
     : draft && buildChatTitle(draft.branchId, draft.title);
-  const enableEmbed = Boolean(selected && chatJobId && !draft);
+  const enableEmbed = Boolean(selected && chatJobId && !draft && !isTerminal(selected.state));
   const nativeChat = enableEmbed && aiurElementRegistered(AIUR_CONVERSATION_TAG);
   const chat = (
     <Chat
@@ -155,10 +158,12 @@ export function BuildChatDock() {
               {waitingForJob ? (
                 <section className="build-chat-chat" aria-label="Build chat">
                   <ChatHead title="Build chat" onBack={() => dock.back(jobs)} />
-                  {opened.isError ? (
+                  {confirmation.confirming ? (
+                    <ChatSignIn viewerId={viewerId} sends={false} onFinish={confirmation.finish} />
+                  ) : opened.isError ? (
                     <>
                       <p role="alert">The build conversation could not load.</p>
-                      <GlassButton size="sm" onClick={() => void opened.refetch()}>
+                      <GlassButton size="sm" onClick={reopen}>
                         Try again
                       </GlassButton>
                     </>

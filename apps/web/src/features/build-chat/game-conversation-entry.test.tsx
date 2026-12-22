@@ -88,6 +88,12 @@ it.each(['editor', 'dock'] as const)(
     let stored: GameConversationTurn | undefined;
     let respond: (() => void) | undefined;
     api.mockImplementation((path: string, init: { method?: string; json?: { requestId: string; message: string } }) => {
+      if (path === '/voice/token' && init.method === 'POST')
+        return Promise.resolve({
+          token: 'token',
+          url: 'wss://example.test/ws/voice',
+          expires_at: new Date(Date.now() + 300_000).toISOString(),
+        });
       if (path === scope && init.method === 'POST') {
         return new Promise((resolve) => {
           respond = () => {
@@ -135,9 +141,26 @@ it.each(['editor', 'dock'] as const)(
       await sent;
     });
     expect(await screen.findByText(stored!.reply!)).toBeVisible();
-    expect(api.mock.calls.filter(([path, init]) => path.startsWith('/jobs') || init?.method === 'POST')).toHaveLength(
-      1,
-    );
+    expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
+    const writes = api.mock.calls.filter(([, init]) => init?.method === 'POST').map(([path]) => path);
+    expect(writes.sort()).toEqual((entry === 'editor' ? [scope, '/voice/token'] : [scope]).sort());
+    if (entry === 'editor') {
+      expect(api).toHaveBeenCalledWith(
+        '/voice/token',
+        expect.objectContaining({
+          method: 'POST',
+          json: {
+            target: {
+              kind: 'game_conversation',
+              game_id: 'g_1',
+              branch_id: 'main',
+              creator_id: 'creator',
+              session_id: expect.any(String),
+            },
+          },
+        }),
+      );
+    }
 
     view.unmount();
     openChat(entry);
@@ -206,7 +229,7 @@ it('opens started work from its working line by ID when it has not appeared in t
   fireEvent.click(line);
   expect(await screen.findByText('The build conversation could not load.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: `${queued.plan.title} · Main version` })).toBeVisible();
   expect(api).toHaveBeenCalledWith('/jobs/j_queued', expect.objectContaining({ expectedUserId: 'creator' }));
   expect(subscribeChat).toHaveBeenCalledWith('j_queued', 0, expect.any(Function));
 
@@ -217,7 +240,7 @@ it('opens started work from its working line by ID when it has not appeared in t
   expect(lookups).toBe(1);
   const dockKey = [...conversationJobQueryKey(queued.id), 'creator', undefined, 'dock'];
   await waitFor(() => expect(queryClient.getQueryState(dockKey)?.status).toBe('error'));
-  expect(screen.getByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
+  expect(screen.getByRole('heading', { name: `${queued.plan.title} · Main version` })).toBeVisible();
   expect(screen.queryByText('The build conversation could not load.')).not.toBeInTheDocument();
   await act(async () => {
     finishModalLookup(queued);

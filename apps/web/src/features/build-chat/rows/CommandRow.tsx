@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 
 import { api } from '../../../lib/api/client';
 import { CommandCard, type CommandBudget } from '../command-card';
-import { answerJobCommand } from '../commands';
+import { useChatAnswer } from '../commands';
 import type { StreamedChatMessage } from '../stream';
 
 export function CommandRow({ message, messages }: { message: StreamedChatMessage; messages: StreamedChatMessage[] }) {
   const command = message.command;
   const [budget, setBudget] = useState<CommandBudget>();
   const [answering, setAnswering] = useState(false);
+  const answerCommand = useChatAnswer();
 
   useEffect(() => {
     let active = true;
@@ -27,7 +28,7 @@ export function CommandRow({ message, messages }: { message: StreamedChatMessage
   const answer = async (optionId: string) => {
     setAnswering(true);
     try {
-      await answerJobCommand(message.job_id, message.id, optionId);
+      await answerCommand(message.job_id, message.id, optionId);
     } catch {
       setAnswering(false);
     }

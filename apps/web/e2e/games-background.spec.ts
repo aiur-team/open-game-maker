@@ -94,11 +94,9 @@ test('resumes three games-list glows after closing a spotlight, restoring motion
   await openGames(page, '/all?test&spotlight=missing');
   await expect(closeGame).toBeHidden();
   await expect(backdrop).toHaveAttribute('data-paused', 'false');
-  await expect
-    .poll(() => layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState)), {
-      timeout: 30_000,
-    })
-    .toEqual(['running', 'running', 'running']);
+  // The play states change together with data-paused, so one read is enough and needs no time limit of its own.
+  const playStates = await layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState));
+  expect(playStates).toEqual(['running', 'running', 'running']);
   await page.getByRole('button', { name: 'New game', exact: true }).click();
   await expect(page).toHaveURL(/\/new$/);
   // New Game paints the Ng* boards' own glows in place of the studio backdrop.
@@ -159,6 +157,10 @@ test('holds the same paused frame while the editor opens', async ({ page }) => {
           return { transform: style.transform, filter: style.filter };
         }),
       );
+    // A pause takes effect on the next frame. Until then the glows still move.
+    await backdrop.locator('span').evaluateAll(async (nodes) => {
+      await Promise.all(nodes.map((node) => node.getAnimations()[0]!.ready));
+    });
     const before = await frames();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await expect(page.getByText('Loading editor')).toBeAttached();

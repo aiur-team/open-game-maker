@@ -22,6 +22,7 @@ import {
   type AgentOutboxLine as AgentOutboxLineValue,
 } from '@ogm/contracts';
 
+import { overlayDirectory, OverlayLayoutError } from '@ogm/contracts/overlay-layout';
 import { CommandError, UsageError } from './command.js';
 
 const MAX_LINE_BYTES = 64 * 1024;
@@ -46,6 +47,7 @@ export function workspaceRoot(cwd: string, env?: NodeJS.ProcessEnv): string {
  * identifies a standalone fork. If both root and nested directories could be games, do not guess which is registered.
  */
 export function hasRootGame(root: string): boolean {
+  if (overlayDirectory(root)) return true;
   if (existsSync(join(root, '.ogm-build.json')) || existsSync(join(root, 'gm.manifest.json'))) return true;
   if (!existsSync(join(root, 'package.json'))) return false;
   try {
@@ -65,12 +67,13 @@ export class AmbiguousGameError extends CommandError {
 }
 
 export function rethrowAmbiguousGame(error: unknown): void {
-  if (error instanceof AmbiguousGameError) throw error;
+  if (error instanceof AmbiguousGameError || error instanceof OverlayLayoutError) throw error;
 }
 
 export function gameDir(cwd: string, root: string = workspaceRoot(cwd)): string {
   let dir = resolve(cwd);
   const top = resolve(root);
+  if (overlayDirectory(top)) return top;
   // A root build recipe explicitly makes the entire checkout one fork.
   if (existsSync(join(top, '.ogm-build.json'))) return top;
   const prefix = top.endsWith(sep) ? top : top + sep;
@@ -91,6 +94,27 @@ export function gameDir(cwd: string, root: string = workspaceRoot(cwd)): string 
   )
     throw new AmbiguousGameError();
   return candidate ?? top;
+}
+
+/** OGM files live within the overlay while its game ownership still covers the whole fork. */
+export function gameMetadataDir(cwd: string, root: string): string {
+  return overlayDirectory(root) ?? gameDir(cwd, root);
+}
+
+/** The overlay folder of the fork `cwd` is in, for a command that works in `./`; null in any other layout. */
+export function overlayFolder(cwd: string): string | null {
+  let root: string;
+  try {
+    /* As workspaceRoot(cwd), but silent: such a command also runs outside a git workspace. */
+    root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+  return overlayDirectory(root);
 }
 
 export function jobContext(options: { cwd: string; job?: string; environmentJob?: string | null }): {

@@ -12,8 +12,12 @@ it('sends the draft with the create request', async () => {
   const { result } = renderHook(() => useCreateGame());
 
   await act(async () => {
-    await result.current({}, { title: 'Sky Hop', draftId: 'd_1' });
+    await result.current({}, { title: 'Sky Hop', draftId: 'd_1', draftRevision: 2 });
   });
 
-  expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toMatchObject({ title: 'Sky Hop', draftId: 'd_1' });
+  expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toMatchObject({
+    title: 'Sky Hop',
+    draftId: 'd_1',
+    draftRevision: 2,
+  });
 });

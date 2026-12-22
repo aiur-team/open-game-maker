@@ -391,7 +391,11 @@ async function ingestLogoOptions(deps: AppDeps, request: LogoRequest): Promise<L
     // A broker restart can render the round again; options already shown keep their place.
     const known = request.generated?.hashes ?? [];
     const hashes = [...known, ...refs.slice(known.length).map(({ hash }) => hash)];
-    const generated = { hashes, source: result.source };
+    // Core #3218: the receipt that names each kept option's bytes; the broker's receipt arrives with the ready reply.
+    const provenance = hashes.map((hash, i) =>
+      refs[i]?.hash === hash ? result.provenance[i] : request.generated?.provenance?.[i],
+    );
+    const generated = { hashes, source: result.source, provenance };
     const status = result.state === 'ready' ? 'ready' : 'pending';
     deps.db.update(table).set({ status, generated }).where(eq(table.id, request.id)).run();
     if (status === 'ready') return { ...request, status, generated };

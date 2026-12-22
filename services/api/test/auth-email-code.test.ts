@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { APP_ORIGIN, cookiePair, requestMagicLink, SESSION_COOKIE } from './auth-helpers.js';
+import { APP_ORIGIN, cookiePair, requestMagicLink, SESSION_COOKIE, signIn } from './auth-helpers.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { hasAgentProof } from '../src/auth/agent-proof.js';
 import { createAuth } from '../src/auth/auth.js';
@@ -18,10 +18,10 @@ const mails = (deps: Made['deps']) =>
   deps.sqlite.prepare('SELECT * FROM mail_outbox ORDER BY rowid').all() as { to: string; text: string }[];
 const codeIn = (text: string) => /enter this code on the sign-in screen: (\d{6})\n/.exec(text)![1];
 
-function enterCode(app: Made['app'], email: string, otp: string, origin = APP_ORIGIN) {
+function enterCode(app: Made['app'], email: string, otp: string, origin = APP_ORIGIN, headers = {}) {
   return app.request('/auth/sign-in/email-otp', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', origin },
+    headers: { 'content-type': 'application/json', origin, ...headers },
     body: JSON.stringify({ email, otp }),
   });
 }
@@ -193,4 +193,39 @@ describe('emailed sign-in code and QA accounts', () => {
     deps.sqlite.prepare('INSERT INTO qa_users (email) VALUES (?)').run('kim@example.com');
     expect((await enterCode(app, 'kim@example.com', code)).status).toBe(403);
   });
+});
+
+it('confirms the current account inline and never signs in another account with that request', async () => {
+  vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com,sam@example.com');
+  const { app, deps } = await makeApp();
+  const kim = await signIn(app, () => mails(deps), 'kim@example.com');
+  const sam = await signIn(app, () => mails(deps), 'sam@example.com');
+  const current = await (await app.request('/auth/get-session', { headers: { cookie: kim.session } })).json();
+  deps.sqlite.prepare('DELETE FROM verification WHERE identifier = ?').run(`ogm-agent-session:${current.session.id}`);
+  const headers = { cookie: kim.session, 'x-ogm-expected-user-id': current.user.id };
+
+  expect((await requestMagicLink(app, 'kim@example.com', { ...headers, cookie: sam.session })).status).toBe(409);
+  expect((await requestMagicLink(app, 'sam@example.com', headers)).status).toBe(409);
+  expect(mails(deps)).toHaveLength(2);
+  expect((await requestMagicLink(app, 'kim@example.com', headers)).status).toBe(200);
+  const confirmationMail = mails(deps).at(-1)!.text;
+  expect(confirmationMail).not.toMatch(/https?:\/\//);
+  const code = /confirm your sign-in: (\d{6})\b/.exec(confirmationMail)![1];
+  const switched = await enterCode(app, 'kim@example.com', code, APP_ORIGIN, { ...headers, cookie: sam.session });
+  expect(switched.status).toBe(409);
+  expect(cookiePair(switched, SESSION_COOKIE)).toBeUndefined();
+  expect((await enterCode(app, 'sam@example.com', code, APP_ORIGIN, headers)).status).toBe(409);
+
+  const confirmed = await enterCode(app, 'kim@example.com', code, APP_ORIGIN, headers);
+  expect(confirmed.status).toBe(200);
+  expect(await confirmed.json()).toEqual({ user: expect.objectContaining({ id: current.user.id }), confirmed: true });
+  expect(confirmed.headers.get('set-cookie')).toBeNull();
+  expect(confirmed.headers.get('set-auth-token')).toBeNull();
+  const fresh = await (await app.request('/auth/get-session', { headers })).json();
+  expect(fresh.user.id).toBe(current.user.id);
+  expect(fresh.session.id).toBe(current.session.id);
+  expect(hasAgentProof(deps.db, current.session.id, current.user.id)).toBe(true);
+  expect(deps.sqlite.prepare('SELECT id FROM session WHERE user_id = ?').all(current.user.id)).toEqual([
+    { id: current.session.id },
+  ]);
 });

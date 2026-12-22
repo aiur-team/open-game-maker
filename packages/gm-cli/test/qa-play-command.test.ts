@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { command } from '../src/commands/qa/play-check.js';
-import { gm, tempDir } from './helpers.js';
+import { flat, gm, quietContext, tempDir } from './helpers.js';
 
 const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCrash } = vi.hoisted(() => ({
   acquireSlot: vi.fn(),
@@ -16,6 +16,7 @@ const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCra
   watchReviewCrash: vi.fn(() => ({ crashed: () => false, dispose: () => {} })),
 }));
 vi.mock('../src/qa-play-report.js', () => ({ recordPlayCheck }));
+vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-limits.js')).shortLimits);
 vi.mock('@ogm/gm-verify', () => ({
   acquireSlot,
   hostControl: () => undefined,
@@ -499,6 +500,7 @@ describe('qa play-check published build', () => {
         }),
       };
       const context = {
+        ...quietContext,
         addCookies: vi.fn(stage === 'cookies' ? fail : () => {}),
         addInitScript: vi.fn(stage === 'init script' ? fail : () => {}),
         exposeBinding: vi.fn((_name: string, callback: typeof reportFrameFault) => (reportFrameFault = callback)),
@@ -506,8 +508,7 @@ describe('qa play-check published build', () => {
       };
       const newContext = vi.fn(() => {
         if (stage === 'context' || stage === 'setup memory') return fail();
-        if (stage === 'setup deadline') return new Promise((_, reject) => (stopSetup = reject));
-        return context;
+        return stage === 'setup deadline' ? new Promise((_, reject) => (stopSetup = reject)) : context;
       });
       const close = vi.fn(async () => stopSetup?.(new Error('browser closed during setup')));
       if (stage.endsWith('memory')) pageExceededMemory.mockResolvedValue(true);
@@ -768,10 +769,6 @@ describe('qa play-check published build', () => {
           let now = Date.now();
           vi.spyOn(Date, 'now').mockImplementation(() => (now += 100));
         }
-        const flat = (color: string) =>
-          sharp({ create: { width: 32, height: 32, channels: 3, background: color } })
-            .png()
-            .toBuffer();
         const before = await sharp(await flat('#000'))
           .composite([
             {
@@ -927,8 +924,7 @@ describe('qa play-check published build', () => {
             mouse: { move: vi.fn(), down: vi.fn(), up: vi.fn() },
           };
           return {
-            addCookies: vi.fn(),
-            addInitScript: vi.fn(),
+            ...quietContext,
             exposeBinding: vi.fn(),
             newPage: async () => page,
             newCDPSession: vi.fn(async () => ({})),

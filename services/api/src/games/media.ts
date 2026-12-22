@@ -39,7 +39,7 @@ export type GameMedia = {
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
 
-async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
+export async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
   try {
     const file = await open(path, 'r');
     try {

@@ -44,17 +44,25 @@ Without `--target-dir` the command uses the R2 names from its environment.
 
 ## Storage report and budget alert
 
-`ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour egress and requests (`n/a`
-until the provider adapter reads them) and the month-to-date cost. Above the monthly cap it prints and appends
+`ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour R2 downloads and operations,
+and the estimated month-to-date storage and egress cost. Above the monthly cap it prints and appends
 `HS_ATTENTION cdn-budget: …` to the attention file.
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`.
 2. Create `~/.config/ogm/env/asset-cdn.env` (mode `0600`) with the store names above, `OGM_ASSET_CDN_DIR=` blank for
    R2, `OGM_ASSET_CDN_MONTHLY_CAP_USD=<cap>` and, from the R2 price page (recheck at setup),
    `OGM_ASSET_CDN_PRICING='{"storagePerGbMonth":0.015,"egressPerGb":0,"freeStorageGb":10,"minimumMonthly":0}'`.
-   Operation charges are not counted. Set `HS_ATTENTION` there if `qa-hook.env` does not.
+   Operation charges are excluded from this estimate. Set `HS_ATTENTION` there if `qa-hook.env` does not.
+   For R2 usage, add `OGM_ASSET_CDN_R2_ANALYTICS_TOKEN` to this file with a separate Cloudflare token scoped to
+   Account Analytics Read on the R2 account. Leave it blank until the token is provisioned.
 3. `systemctl --user enable --now ogm-asset-cdn-report.timer`; read results with
    `journalctl --user -u ogm-asset-cdn-report.service`.
+
+The [R2 analytics API](https://developers.cloudflare.com/r2/platform/metrics-analytics/) reports origin operations and
+download bytes for the configured bucket. Transfers below 100 KiB and bytes served from the edge cache are outside
+that bandwidth metric. Without the read-only token, usage fields show `n/a`. If the configured query fails, the
+storage estimate and budget alert still run, and the report exits non-zero so the hourly failure is visible.
+`--usage <file>` still supplies usage explicitly for a local fixture or another provider.
 
 ## Reading from the CDN
 
@@ -64,10 +72,37 @@ the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal
 under 32 KB/s overall) or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
 streamed by range still comes from the NUC.
 
-Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC) until the play-token Worker (#3324) serves the bucket. Then
-set it in the web build env to the Worker's https root ending in `/`, and allow the app origin to `GET` it with CORS.
+Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC). The play-token Worker (#3324) serves only build paths, so
+published builds read their blobs through `VITE_GAMES_CDN_ORIGIN` instead (below).
+
+## Prod game frames from the CDN (#3324)
+
+Publish also uploads the frame runtime (`<sha256>.js`, the `@gm/host` frame bundle) and a static entry document
+(`<sha256>.html`) that pins the runtime by SRI, then a per-build ref `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`
+naming the build's manifest, entry and runtime and whether anyone may play it (listed, released, not a test game). The
+keys go in the build's `.ogm-cdn-frame`; GC keeps them while the build is kept. A host without the built bundle fails
+the publish with `cdn_frame_runtime_missing`. Publish also reads and hashes every object's local file, even when the
+store already holds it, because the Worker serves whatever a build's manifest names.
+
+The games Worker (`services/games-cdn`, on a makeopen.games subdomain, R2 binding `BUCKET`) serves:
+
+- `/g/<game>/<build>/index.html`: the entry, `no-store`, with the games host's bootstrap CSP and `frame-ancestors` from
+  `APP_ORIGINS`;
+- `/g/<game>/<build>/<sha256>.<ext>`: the runtime, or an object in that build's manifest, `immutable`.
+
+A private build needs `?t=<play token>` for that game and build. `POST /api/v1/games/:id/play-token` (`{ buildId }`)
+signs one for an hour after the game-access check, with `OGM_PLAY_TOKEN_SECRET`; the Worker holds the same value as the
+secret `PLAY_TOKEN_SECRET`. A public build needs no token.
+
+The app takes this path for published builds when `VITE_GAMES_CDN_ORIGIN` is set: it gets a token, loads the entry with
+the token in the query and the bootstrap proof in the fragment, and reads hashed blobs from the build path with the
+token. There is no NUC fallback on this path, and a build published before this change has no ref: leave it unset
+(frames from the NUC games host) until the Worker is deployed with the bucket, secret and route and every live build
+has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
+`<root><sha256>.<ext>`.
 
 ## Not built yet
 
-Private and paid-pack asset access at the edge (the play-token Worker, #3324) and R2 usage numbers (egress and requests)
-in the report.
+- Text files (html, js, css, json) and the cache plan still come through the API frame binding, so the NUC stays in the
+  path for those bytes. A game made private after publish keeps a public ref until its next publish. A token is not
+  renewed: after an hour, CDN reads fall back to the NUC.

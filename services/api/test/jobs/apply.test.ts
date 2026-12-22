@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { createAppEvents, type AppEventMap } from '../../src/app/events.js';
@@ -12,6 +12,7 @@ import {
   type FeedRecord,
   type JobRef,
 } from '../../src/jobs/projection.js';
+import { migratedDb } from '../migrated-db.js';
 
 const DAEMON = 'everdred-games-castle-run';
 const JOB = 'j_142';
@@ -20,8 +21,7 @@ function setup(
   jobs: Record<string, JobRef> = { '142': { id: JOB, state: 'running' } },
   lifecycle?: NonNullable<Parameters<typeof applyAiurEvent>[0]['lifecycle']>,
 ) {
-  const { sqlite, db } = openDb(':memory:');
-  migrate({ sqlite });
+  const { db } = migratedDb();
   const events = createAppEvents();
   const changes: AppEventMap['job.stage.changed'][] = [];
   const usage: string[] = [];

@@ -10,19 +10,20 @@ export type NewGameCaptureResult = {
   failures: string[];
   stills: string[];
   mp4: string | null;
+  parkedPlan?: string;
 };
 export type NewGameRunServices = {
   inventory(): Promise<string[]>;
   cleanup(gameId: string, run: string, ready: () => Promise<void>): Promise<void>;
   release?(gameId: string, run: string): Promise<void>;
-  capture(created: (game: CreatedGame) => Promise<void>): Promise<NewGameCaptureResult[]>;
+  capture(
+    created: (game: CreatedGame) => Promise<void>,
+    cleanCaptured: () => Promise<boolean>,
+  ): Promise<NewGameCaptureResult[]>;
 };
 
 /** Keep the game IDs durable before continuing and never guess which unexplained QA row belongs to this run. */
-export async function runNewGameQa(
-  config: { out: string; repo: string; run: string; legacyIds?: readonly string[] },
-  services: NewGameRunServices,
-) {
+export async function runNewGameQa(config: { out: string; repo: string; run: string }, services: NewGameRunServices) {
   await mkdir(config.out, { recursive: true });
   const path = join(config.out, 'state.json');
   const failures: string[] = [];
@@ -36,11 +37,11 @@ export async function runNewGameQa(
       new Set(ids).size !== ids.length
     )
       throw new Error('invalid QA inventory');
-    return ids;
+    return [...ids];
   }
   async function cleanupRecorded(current: QaManifest): Promise<boolean> {
     const ids = await inventory();
-    const unknown = unknownQaGames(current, ids).filter((id) => !config.legacyIds?.includes(id));
+    const unknown = unknownQaGames(current, ids);
     if (unknown.length) {
       failures.push(`unidentified QA games require inspection: ${unknown.join(', ')}`);
       return false;
@@ -81,25 +82,21 @@ export async function runNewGameQa(
     state.complete = true;
     await saveQaManifest(path, state);
   }
-  let existing = await inventory();
-  for (const id of config.legacyIds ?? []) {
-    if (!existing.includes(id)) {
-      try {
-        await services.release?.(id, `legacy-${id.slice(-8).toLowerCase()}`);
-      } catch {
-        failures.push(`QA game ${id} fence release failed`);
-      }
-      continue;
-    }
-    try {
-      await services.cleanup(id, `legacy-${id.slice(-8).toLowerCase()}`, async () => undefined);
-    } catch (error) {
-      failures.push(`QA game ${id} cleanup: ${error instanceof Error ? error.message.split('\n')[0] : 'failed'}`);
-    }
-  }
-  existing = await inventory();
+  const existing = await inventory();
   state = { version: 1, repo: config.repo, run: config.run, baseline: existing, games: [], complete: false };
   await saveQaManifest(path, state);
+  let cleaned = false;
+  let cleanedCount = -1;
+  const cleanCaptured = async (): Promise<boolean> => {
+    cleanedCount = state!.games.length;
+    try {
+      cleaned = await cleanupRecorded(state!);
+    } catch (error) {
+      cleaned = false;
+      failures.push(`QA cleanup inventory: ${error instanceof Error ? error.message.split('\n')[0] : 'failed'}`);
+    }
+    return cleaned;
+  };
   try {
     results.push(
       ...(await services.capture(async (game) => {
@@ -107,12 +104,12 @@ export async function runNewGameQa(
           throw new Error('created game ID is not new to this run');
         state!.games.push({ ...game, cleaned: false, deleteReady: false });
         await saveQaManifest(path, state!);
-      })),
+      }, cleanCaptured)),
     );
   } catch (error) {
     failures.push(`QA capture: ${error instanceof Error ? error.message.split('\n')[0] : 'failed'}`);
   }
-  const cleaned = await cleanupRecorded(state);
+  if (cleanedCount !== state.games.length || cleaned) await cleanCaptured();
   if (cleaned) {
     state.complete = true;
     await saveQaManifest(path, state);

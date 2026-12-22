@@ -1,16 +1,17 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { ConfigError, loadEnv } from '@ogm/config';
+import { ConfigError, loadEnv, withPlatformPort } from '@ogm/config';
 import { publishingEnvSpec, validatePublishingEnv } from './publishing-env.js';
 import { aiurEnvSpec } from './aiur-env.js';
 import { loadRoleEnv } from './role-env.js';
+import { roomsEnvSpec } from './rooms-env.js';
 
-export const API_HOST = '127.0.0.1';
 const hostTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export const apiEnvSpec = {
   OGM_API_PORT: { kind: 'port' },
   OGM_PUBLIC_API_PORT: { kind: 'port' },
+  OGM_LISTEN_HOST: { kind: 'string', default: '127.0.0.1' },
   ...aiurEnvSpec,
   OGM_CORE_PC_AIUR_URL: { kind: 'url', required: false },
   OGM_CORE_PC_AIUR_TOKEN: { kind: 'secret', required: false },
@@ -31,6 +32,9 @@ export const apiEnvSpec = {
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
+  OGM_PROMOTION_TOKEN: { kind: 'secret', required: false },
+  OGM_PROD_API_URL: { kind: 'url', required: false },
+  OGM_IDENTITY_SOURCE: { kind: 'string', required: false },
   OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret' },
   OGM_ASSET_WATCH_TOKEN: { kind: 'secret', required: false },
   OGM_JOB_TOKEN_SECRET: { kind: 'secret' },
@@ -38,8 +42,7 @@ export const apiEnvSpec = {
   OGM_BLOB_SIGNING_KEY: { kind: 'secret' },
   OGM_PUBLIC_ORIGIN: { kind: 'url' },
   OGM_APP_ORIGIN: { kind: 'url' },
-  OGM_ROOMS_INTERNAL_URL: { kind: 'url' },
-  OGM_ROOMS_INTERNAL_SECRET: { kind: 'secret' },
+  ...roomsEnvSpec,
   OGM_WS_TOKEN_SECRET: { kind: 'secret' },
   OGM_COMMIT_INTERNAL_URL: { kind: 'url' },
   OGM_COMMIT_SERVICE_TOKEN: { kind: 'secret' },
@@ -80,26 +83,35 @@ export const apiEnvSpec = {
   OGM_ENFORCE_FRAME_ASSET_AUTH: { kind: 'bool', required: false },
 } as const;
 
+// Identity sync (#3322): the promotion token, the prod API URL and whether the studio takes identities from prod.
+export const identitySyncConfig = (env: ReturnType<typeof loadApiEnv>) => ({
+  promotionToken: env.OGM_PROMOTION_TOKEN,
+  prodApiUrl: env.OGM_PROD_API_URL,
+  identitySource: env.OGM_IDENTITY_SOURCE,
+});
+
 export function loadApiEnv(source?: Record<string, string | undefined>) {
-  const env = loadRoleEnv(apiEnvSpec, source);
+  const env = loadRoleEnv(apiEnvSpec, withPlatformPort('OGM_PUBLIC_API_PORT', source));
   if (env.OGM_PUBLIC_API_PORT === env.OGM_API_PORT) {
     throw new ConfigError('api', [], [{ name: 'OGM_PUBLIC_API_PORT', reason: 'must differ from OGM_API_PORT' }]);
   }
   if (env.OGM_CREATOR_JOB_LIMIT < 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_CREATOR_JOB_LIMIT', reason: 'must be a non-negative integer' }]);
   }
-  if (env.OGM_TESTER_NEW_GAMES_PER_DAY <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_TESTER_NEW_GAMES_PER_DAY', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_NEW_GAME_PLAN_TICKET_LIMIT <= 0) {
-    throw new ConfigError(
-      'api',
-      [],
-      [{ name: 'OGM_NEW_GAME_PLAN_TICKET_LIMIT', reason: 'must be a positive integer' }],
-    );
-  }
-  if (env.OGM_ANALYTICS_RETENTION_DAYS <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_ANALYTICS_RETENTION_DAYS', reason: 'must be a positive integer' }]);
+  for (const name of [
+    'OGM_TESTER_NEW_GAMES_PER_DAY',
+    'OGM_NEW_GAME_PLAN_TICKET_LIMIT',
+    'OGM_ANALYTICS_RETENTION_DAYS',
+    'OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD',
+    'OGM_NARRATION_CONCURRENCY',
+    'OGM_REPORT_BUNDLE_MAX_BYTES',
+    'OGM_BLOB_PUT_MAX_BYTES',
+    'OGM_COMMAND_POLL_MS',
+    'OGM_DESIGN_DEFAULT_MS',
+    'OGM_VOICE_QUESTIONS_AT',
+    'OGM_INTAKE_SWEEP_SECONDS',
+  ] as const) {
+    if (env[name] <= 0) throw new ConfigError('api', [], [{ name, reason: 'must be a positive integer' }]);
   }
   // The voice host's HMAC issuer refuses a shorter key, so tokens minted with one would never verify.
   if (env.OGM_VOICE_TOKEN_SECRET !== undefined && Buffer.byteLength(env.OGM_VOICE_TOKEN_SECRET) < 32) {
@@ -112,25 +124,6 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
     } catch {
       throw new ConfigError('api', [], [{ name: 'OGM_VOICE_WS_URL', reason: 'must be a ws or wss URL' }]);
     }
-  }
-  if (env.OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD <= 0) {
-    throw new ConfigError(
-      'api',
-      [],
-      [{ name: 'OGM_DEFAULT_DAILY_ALLOWANCE_MICROUSD', reason: 'must be a positive integer' }],
-    );
-  }
-  if (env.OGM_COMMAND_POLL_MS <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_COMMAND_POLL_MS', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_DESIGN_DEFAULT_MS <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_DESIGN_DEFAULT_MS', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_VOICE_QUESTIONS_AT <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_VOICE_QUESTIONS_AT', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_INTAKE_SWEEP_SECONDS <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_INTAKE_SWEEP_SECONDS', reason: 'must be a positive integer' }]);
   }
   if (
     env.AIUR_API_URL !== undefined &&
@@ -153,15 +146,6 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   }
   if (voiceUrl !== undefined && env.OGM_VOICE_INTERNAL_SECRET === undefined) {
     throw new ConfigError('api', ['OGM_VOICE_INTERNAL_SECRET'], []);
-  }
-  if (env.OGM_NARRATION_CONCURRENCY <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_NARRATION_CONCURRENCY', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_REPORT_BUNDLE_MAX_BYTES <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_REPORT_BUNDLE_MAX_BYTES', reason: 'must be a positive integer' }]);
-  }
-  if (env.OGM_BLOB_PUT_MAX_BYTES <= 0) {
-    throw new ConfigError('api', [], [{ name: 'OGM_BLOB_PUT_MAX_BYTES', reason: 'must be a positive integer' }]);
   }
   const configuredAllowance = loadEnv(
     'api',

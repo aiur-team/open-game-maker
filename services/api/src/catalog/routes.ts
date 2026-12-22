@@ -1,5 +1,5 @@
 import { staleCache } from './stale-cache.js';
-import { readStyleCollections } from './style-collections.js';
+import { readStyleCollections, setRequiresPrivateRepository } from './style-collections.js';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative } from 'node:path';
@@ -10,7 +10,6 @@ import {
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
-  licenseFor,
   packCameras,
   packOf,
   packSettings,
@@ -38,9 +37,11 @@ import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { lookThumbnail, lookThumbnailRoutes } from './look-thumbnails.js';
 import { catalogThumbnailRoutes } from './taxonomy-thumbnails.js';
 import { waveformCache } from './waveforms.js';
 export type { StyleFamilyApi } from '@ogm/asset-cards';
+export { setRequiresPrivateRepository } from './style-collections.js';
 
 export const prefix = '/api/catalog';
 
@@ -254,18 +255,6 @@ async function discoverShowcase(
   };
 }
 
-/** Fail closed unless every pack resolves to a recognized public SPDX license. */
-export function setRequiresPrivateRepository(
-  packIds: readonly string[],
-  resolvedLicenseFor: (packId: string) => string | undefined,
-): boolean {
-  return packIds.some((packId) => {
-    const value = resolvedLicenseFor(packId);
-    const license = value ? licenseFor(value) : undefined;
-    return !license || license.id.startsWith('LicenseRef-') || license.ceiling.audience !== 'public';
-  });
-}
-
 /** A same-origin path only for a public collection whose imported thumb blob the store holds. */
 export async function thumbnailUrl(
   blobStore: BlobStore,
@@ -324,6 +313,7 @@ async function styleFamilies(
         fidelity: f.fidelity,
         views: f.views,
         creationChoice: f.creation_choice,
+        thumbnail: lookThumbnail(f.id),
         coverage: f.coverage,
         packs,
         sets: await Promise.all(
@@ -430,6 +420,7 @@ export function catalogRoutes(opts: {
         if (!file) return c.json({ error: 'not_found' }, 404);
         return streamMedia(file, c.req.header('range'));
       })
+      .route('/', lookThumbnailRoutes(opts.assetsRoot))
       // The Sound step's tiles and their 60 s montages (#357); the montage builder writes the files this reads.
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
       .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))

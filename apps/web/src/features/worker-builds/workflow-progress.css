@@ -149,8 +149,7 @@
   color: var(--purple);
   font: 700 calc(16px * var(--ogm-text-scale, 1)) var(--display);
 }
-.ticket-workflow .estimate {
-  min-height: 1lh;
+.ticket-workflow :is(.estimate, .workflow-status) {
   margin-top: 6px;
   color: var(--muted);
   font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);

@@ -1,32 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import type { MemberBudgetStatus, ScopeChoices } from '@ogm/contracts';
 
-import { GlassButton, GlassChatMessage, GlassPane } from '../../components/glass';
+import { GlassButton, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
 import { Conversation } from '../build-chat/Conversation';
 import { newGameAssetDraftKey } from '../build-chat/asset-draft';
+import { useChatConfirmation } from '../build-chat/useChatConfirmation';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit';
 import { energyRefusalText } from '../energy/api';
 import { LimitReachedSheet } from '../energy/LimitReached';
 import { Offers } from './Offers';
-import { ScopeQuickReply } from './ScopeQuickReply';
+import { ScopeTranscript } from './ScopeTranscript';
+import { ScopeSessionContext, useScopeSendState, type ScopeSessionState } from './ScopeSessionContext';
 import { useScopeSession } from './useScopeSession';
 import './scope-chat.css';
 
-export function ScopeChat({
-  gameId,
-  choices,
-  canAnswerCommands = false,
-  onSession,
-  onFinish,
-}: {
+type ScopeChatProps = {
   gameId: string;
   choices: ScopeChoices;
   canAnswerCommands?: boolean;
@@ -39,14 +35,33 @@ export function ScopeChat({
     start: 'now' | 'at_reset';
     retainDraft(): void;
   }): Promise<AdmissionResult>;
-}) {
+};
+
+export function ScopeChat(props: ScopeChatProps) {
+  const session = useContext(ScopeSessionContext);
+  return session ? <ScopeChatView {...props} scopeSession={session} /> : <StandaloneScopeChat {...props} />;
+}
+
+function StandaloneScopeChat(props: ScopeChatProps) {
+  const scopeSession = useScopeSession(props.gameId, props.choices);
+  const sendState = useScopeSendState();
+  return <ScopeChatView {...props} scopeSession={{ ...scopeSession, ...sendState }} />;
+}
+
+function ScopeChatView({
+  gameId,
+  canAnswerCommands = false,
+  onSession,
+  onFinish,
+  scopeSession,
+}: ScopeChatProps & { scopeSession: ScopeSessionState }) {
   const navigate = useNavigate();
   const { data: session } = useSession();
-  const scopeSession = useScopeSession(gameId, choices);
   const [refusal, setRefusal] = useState<Extract<AdmissionResult, { kind: 'refused' }>>();
   const [attempt, setAttempt] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
+  const composerSending = useRef(false);
   const [admissionError, setAdmissionError] = useState('');
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const budget = useQuery({
@@ -87,8 +102,28 @@ export function ScopeChat({
     if (scopeSession.sessionId) onSession?.(scopeSession.sessionId);
   }, [onSession, scopeSession.sessionId]);
 
+  const confirmation = useChatConfirmation(session?.user?.id, scopeSession.jobId ?? gameId);
+  const finishSignIn = (confirmed: boolean) => {
+    confirmation.finish(confirmed);
+    if (confirmed) void (scopeSession.jobId ? scopeSession.refresh() : scopeSession.tryAgain());
+  };
+  // Without a draft nothing works until the sign-in, so the step opens at once, and again when a message joins the
+  // queue. An open draft waits for a send, so a poll never interrupts typing.
+  const cannotOpen = scopeSession.status === 'reauthenticate' && !scopeSession.jobId;
+  const askToSignIn = useEffectEvent(() => void confirmation.ask());
+  useEffect(() => {
+    if (cannotOpen) askToSignIn();
+  }, [cannotOpen, scopeSession.turns.length]);
+
   const admit = async (start: 'now' | 'at_reset') => {
-    if (submittingRef.current || !scopeSession.sessionId || !scopeSession.scope) return;
+    if (
+      submittingRef.current ||
+      scopeSession.isSending() ||
+      scopeSession.thinking ||
+      !scopeSession.sessionId ||
+      !scopeSession.scope
+    )
+      return;
     submittingRef.current = true;
     setSubmitting(true);
     setAdmissionError('');
@@ -118,6 +153,7 @@ export function ScopeChat({
     } catch {
       setAdmissionError('The build could not be started. Try again.');
     } finally {
+      if (onFinish) await scopeSession.refresh();
       submittingRef.current = false;
       setSubmitting(false);
     }
@@ -136,68 +172,67 @@ export function ScopeChat({
     scopeSession.status === 'unavailable' ||
     scopeSession.status === 'error' ||
     scopeSession.status === 'reauthenticate';
+  const pendingSend = Boolean(scopeSession.pendingSend);
+  const planReady = Boolean(scopeSession.scope) && !scopeSession.thinking && !pendingSend && !failed;
+  const chooseSuggestion = async (text: string) => {
+    if (scopeSession.isSending() || submittingRef.current || scopeSession.thinking || scopeSession.frozen || failed)
+      return;
+    scopeSession.setSending('suggestion', true);
+    try {
+      await confirmation.withConfirmation(() => scopeSession.send(text));
+    } finally {
+      scopeSession.setSending('suggestion', false);
+    }
+  };
   // One chat: the transcript, then the input bar. The bar is there from the first moment; what is typed before the
   // builder joins waits and goes out once it has (2026-12-10, Kevin: "i never even see an input").
   const conversation = (
     <Conversation
-      logClassName="talk-log"
+      logClassName="talk-log thread"
+      confirmation={{ ...confirmation, finish: finishSignIn }}
       composer={{
         jobId: scopeSession.jobId ?? 'draft:pending',
-        voiceTarget: scopeSession.jobId ? voiceTarget : undefined,
-        voicePending: !failed && !scopeSession.jobId,
-        dictationTarget,
+        voiceTarget: scopeSession.jobId && !scopeSession.frozen ? voiceTarget : undefined,
+        voicePending: !failed && !scopeSession.frozen && !scopeSession.jobId,
+        dictationTarget: scopeSession.frozen ? undefined : dictationTarget,
         publishedChat: scopeSession.messages,
         placeholder: 'Type or talk',
-        attachmentsEnabled: Boolean(scopeSession.jobId),
+        attachmentsEnabled: Boolean(scopeSession.jobId) && !failed && !scopeSession.frozen,
         assetDraftKey: newGameAssetDraftKey,
         assetGame: gameId === 'new-draft' ? undefined : { id: gameId, name: gameId },
         postText: (_jobId, text, attachments) => scopeSession.send(text, attachments),
-        onOptimistic: scopeSession.jobId ? scopeSession.addMessage : undefined,
+        onOptimistic: scopeSession.jobId && !failed && !scopeSession.frozen ? scopeSession.addMessage : undefined,
+        onFailed: scopeSession.removeMessage,
+        onSendingChange: (busy) => {
+          composerSending.current = busy;
+          scopeSession.setSending('composer', busy);
+        },
+        // The sending composer already locks itself. A replacement view must also respect that pending send.
+        sendDisabled:
+          scopeSession.frozen ||
+          (pendingSend && !composerSending.current) ||
+          submitting ||
+          Boolean(refusal) ||
+          waitingForAdmin,
       }}
     >
-      {scopeSession.turns.map(({ id, text, who, quickReply }) =>
-        quickReply ? (
-          <ScopeQuickReply
-            key={id}
-            id={id}
-            canAnswer={canAnswerCommands}
-            onAnswer={scopeSession.confirmQuickReply}
-            {...quickReply}
-          />
-        ) : (
-          <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
-            {text}
-          </GlassChatMessage>
-        ),
-      )}
-      {scopeSession.status === 'connecting' ? <GlassChatMessage tone="system">Connecting…</GlassChatMessage> : null}
-      {failed ? (
-        <p className="scope-error" role="alert">
-          {scopeSession.status === 'reauthenticate' ? (
-            <a
-              href={`/signin?${new URLSearchParams({ next: `${window.location.pathname}${window.location.search}${window.location.hash}`, reauth: '1' })}`}
-            >
-              Sign in again
-            </a>
-          ) : (
-            <>
-              {scopeSession.error}{' '}
-              <GlassButton size="sm" onClick={scopeSession.tryAgain}>
-                Try again
-              </GlassButton>
-            </>
-          )}
-        </p>
-      ) : null}
+      <ScopeTranscript
+        {...{ scopeSession, canAnswerCommands, failed }}
+        suggestionBusy={pendingSend}
+        suggestionsDisabled={submitting || Boolean(refusal) || waitingForAdmin}
+        onSuggestion={chooseSuggestion}
+        confirming={confirmation.confirming}
+        onSignIn={() => void confirmation.ask()}
+      />
     </Conversation>
   );
 
   return (
     <div className="talk-host">
       <section className="talk-chat" aria-label="Scope conversation">
-        {/* Keep the fallback mounted while the builder joins so an unfinished message is not lost. */}
+        {/* Draft chat shares the app's Conversation and composer from the first render onward. */}
         <AiurConversation
-          enabled={Boolean(scopeSession.jobId)}
+          enabled={gameId !== 'new-draft' && Boolean(scopeSession.jobId)}
           scope={
             gameId === 'new-draft' && scopeSession.sessionId
               ? draftJobScope(scopeSession.sessionId, scopeSession.jobId ?? 'draft:pending')
@@ -239,16 +274,19 @@ export function ScopeChat({
             {admissionError}
           </p>
         ) : null}
-        <footer className="scope-controls">
-          <GlassButton
-            tone="create"
-            block
-            disabled={!scopeSession.scope || submitting || Boolean(refusal) || waitingForAdmin}
-            onClick={() => void admit('now')}
-          >
-            {submitting ? 'Starting…' : 'Make the plan'}
-          </GlassButton>
-        </footer>
+        {(planReady || submitting) && (
+          <footer className="scope-controls">
+            <GlassButton
+              className="btn new block"
+              tone="create"
+              block
+              disabled={submitting || Boolean(refusal) || waitingForAdmin}
+              onClick={() => void admit('now')}
+            >
+              {submitting ? 'Starting…' : 'Make the plan'}
+            </GlassButton>
+          </footer>
+        )}
       </section>
     </div>
   );
