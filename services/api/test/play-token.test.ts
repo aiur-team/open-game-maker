@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 // The games Worker's own check: the token the API signs must verify there.
@@ -69,6 +70,9 @@ describe('POST /api/v1/games/:id/play-token (#3324)', () => {
     expect((await listed.request(player.userId, listed.draft)).status).toBe(404);
     expect((await listed.request(ids.user, listed.draft)).status).toBe(200);
     expect((await listed.request(ids.user, 'build_missing')).status).toBe(404);
+    // The games host has no files for a deleted build either.
+    listed.deps.db.update(schema.builds).set({ artifact: 'gc' }).where(eq(schema.builds.id, listed.draft)).run();
+    expect((await listed.request(ids.user, listed.draft)).status).toBe(404);
   });
 
   it('gives strangers no token from the moment a published game is made private or taken down', async () => {

@@ -108,11 +108,13 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
 version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
-read. That goes for listed games too: their files hold paid packs. So a game that is made private or taken down is
-closed at once. Whoever had it open can read that version until their token ends.
+read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
+nobody without access gets a new token. What somebody already has open can go on loading files for up to ten minutes
+(Kevin, 2026-12-22).
 
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
-device by its hash, asks for a new token when a read fails, and sends no request for bytes to the games host or the API.
+device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
+the API.
 When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not answer, that
 frame plays from the games host, so a game that is missing on Cloudflare still works while the NUC is up.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
