@@ -103,3 +103,42 @@ it('does not accept an older creator response after a player response arrives', 
   unmount();
   client.clear();
 });
+
+it('asks for the account again at most once while several readers hear the same role', async () => {
+  const account = { user: { id: 'u1', email: 'u@example.test' }, capability: 'creator', platformRole: 'none' };
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let meRequests = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      if (input.endsWith('/me')) {
+        meRequests += 1;
+        await held;
+        return Response.json(account);
+      }
+      return new Response('{}', {
+        headers: {
+          'content-type': 'application/json',
+          'x-ogm-user-id': 'u1',
+          'x-ogm-capability': 'creator',
+          'x-ogm-platform-role': 'none',
+        },
+      });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const { result, unmount } = renderHook(() => [useAdminMe(), useAdminMe(), useAdminMe()], { wrapper });
+  await waitFor(() => expect(meRequests).toBe(1));
+  await act(async () => {
+    await api('/games');
+    await api('/jobs');
+    await api('/games');
+  });
+  release();
+  await waitFor(() => expect(result.current.every((query) => query.data?.capability === 'creator')).toBe(true));
+  expect(meRequests).toBe(2);
+  unmount();
+  client.clear();
+});

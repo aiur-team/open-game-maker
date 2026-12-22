@@ -191,7 +191,7 @@ export async function startBrowserSystem(
         const gameHost = createGamesHost({
           appOrigin: directApi?.previewOrigin ?? appOrigin,
           root: deps!.config.gamesRoot,
-          version: 'test',
+          ...{ version: 'test', ...(gamesOrigin && { gamesOrigin }) },
           workerScript: join(scratch, 'game-cache.js'),
           frameRuntimeSource: frameRuntime(),
           artifactProofSecret: deps!.config.artifactProofSecret,

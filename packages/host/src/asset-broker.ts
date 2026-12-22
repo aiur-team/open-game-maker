@@ -202,14 +202,11 @@ export function serveAssetPort(
     }
     return null;
   };
-  const bind = () => {
-    const timer = setTimeout(() => bindingController.abort(), idleTimeoutMs);
-    return registerBinding().finally(() => clearTimeout(timer));
-  };
-  let binding = frameId && !limits.files ? Promise.resolve().then(bind) : undefined;
+  // Its two attempts together take no longer than idleTimeoutMs.
+  let binding = frameId && !limits.files ? Promise.resolve().then(registerBinding) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
-    const current = await (binding ??= bind());
+    const current = await (binding ??= registerBinding());
     if (!current || controller.signal.aborted) return null;
     if (!force && current.refreshAt > performance.now()) return current;
     if (!renewal) {
@@ -253,7 +250,8 @@ export function serveAssetPort(
   };
   const fetchFile: FetchFile = (path, headers, signal = controller.signal) =>
     fetchAsset(path, 'GET', headers, signal, path !== PLAN_PATH);
-  const hashStore = limits.files ?? frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, fetchFile);
+  const scope = { ...limits, gameId, buildId, maxBytes: maxAssetBytes, waiting: queue };
+  const hashStore = limits.files ?? frameHashStore(scope, fetchFile);
   let active = 0;
   let admitted = 0;
   let buffered = 0;

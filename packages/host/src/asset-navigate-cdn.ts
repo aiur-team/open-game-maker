@@ -108,10 +108,11 @@ export function navigateCdnFrame(
   const { binding, entry } = bindPublishedFrame(frame, options);
   nameFrame(frame);
   let disposed = false;
+  let stopRuntime: (() => void) | undefined;
   void Promise.all([binding.ready, entry])
     .then(([ready, address]) => {
       if (!ready || disposed) return;
-      if (!address) return openBootstrap(frame, binding, page);
+      if (!address) return void (stopRuntime = openBootstrap(frame, binding, page, options.onProgress));
       for (const [name, value] of options.params ?? []) if (name !== 't') address.searchParams.append(name, value);
       address.hash = new URLSearchParams({ proof: binding.proof, origin: options.appOrigin }).toString();
       binding.arm();
@@ -123,6 +124,7 @@ export function navigateCdnFrame(
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopRuntime?.();
       binding.dispose();
     },
   };

@@ -2,6 +2,7 @@
  * App-origin content-addressed store for game files (#3009): one Cache Storage keyed by sha256, shared by every game
  * and version, so a reload or a new version downloads only hashes the device does not hold yet.
  */
+import { BATCH_TYPE, batchable, batchPath, pickBatch, readBatch, type BatchFile } from './asset-batch.js';
 import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
@@ -11,6 +12,7 @@ const SHARED = /^a\/([0-9a-f]{64})\.[a-z0-9]{1,12}$/u;
 const MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 /** A ranged miss up to this size is fetched whole and stored; bigger media keeps streaming by range. */
 const WHOLE_FILE_BYTES = 16 * 1024 * 1024;
+const WAIT_PROGRESS_MS = 5_000;
 export const PLAN_PATH = 'assets/cache-plan.json';
 
 /** The build's validated hash manifest: which hashes it may serve, and which request path names which hash. */
@@ -101,6 +103,99 @@ async function fetchWhole(
   return { body: body.buffer, type: response.headers.get('x-ogm-asset-content-type') ?? '' };
 }
 
+type WaitingRequest = { path: string; method: string; range?: string };
+function* waitingFiles(index: PlanIndex, waiting: readonly WaitingRequest[] = []): Generator<BatchFile> {
+  for (const { path, method, range } of waiting) {
+    const hash = method === 'GET' && !range ? hashForPath(index, path) : undefined;
+    const size = hash && index.sizes.get(hash);
+    if (hash && size && !inflight.has(hash) && batchable(path, size)) yield { path, hash, size };
+  }
+}
+
+/** Waiting on another request's download is not silence: that request has the idle timeout. */
+async function waitFor(pending: Promise<void>, progress: () => void): Promise<void> {
+  const timer = setInterval(progress, WAIT_PROGRESS_MS);
+  try {
+    await pending;
+  } finally {
+    clearInterval(timer);
+  }
+}
+
+/** Mark a hash as being fetched. Whoever waits for it goes on when it is released. */
+function claimHash(hash: string): () => void {
+  let resolve!: () => void;
+  const stored = new Promise<void>((done) => (resolve = done));
+  inflight.set(hash, stored);
+  return () => {
+    if (inflight.get(hash) === stored) inflight.delete(hash);
+    resolve();
+  };
+}
+
+function claimStore(hash: string): StoreClaim {
+  const release = claimHash(hash);
+  let saving = false;
+  return {
+    save(body, type) {
+      saving = true;
+      // The frame gets its bytes without waiting for the write.
+      void storeBlob(hash, body.slice(0), type).finally(release);
+    },
+    release: () => void (saving || release()),
+  };
+}
+
+const onDevice = async (hash: string) => {
+  try {
+    return Boolean(await (await open())?.match(KEY_ROOT + hash));
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Fetch `first` together with the small files waiting behind it. Each file is checked against its hash, kept, and
+ * handed to its own request through `shelf` where the device can't keep it. Undefined leaves `first` to its own request.
+ */
+async function fetchBatch(
+  first: BatchFile,
+  waiting: Iterable<BatchFile>,
+  shelf: Map<string, CachedBlob>,
+  fetchPath: (path: string) => Promise<Response>,
+  progress: (receivedBytes?: boolean) => void,
+): Promise<CachedBlob | Response | undefined> {
+  const picked = pickBatch(first, waiting);
+  const releases = new Map(picked.slice(1).map(({ hash }) => [hash, claimHash(hash)]));
+  const settling: Promise<void>[] = [];
+  let own: CachedBlob | undefined;
+  try {
+    const held = await Promise.all(picked.map(({ hash }, index) => index > 0 && onDevice(hash)));
+    const files = picked.filter((_file, index) => !held[index]);
+    for (const { hash } of picked.filter((_file, index) => held[index])) releases.get(hash)!();
+    if (files.length === 1) return undefined;
+    const response = await fetchPath(batchPath(files));
+    if (response.status !== 200 || response.headers.get('x-ogm-asset-content-type') !== BATCH_TYPE || !response.body)
+      return response;
+    for await (const { file, body, type } of readBatch(response, files, progress)) {
+      if ((await sha256Hex(body)) !== file.hash) continue;
+      if (file === first) own = { body, type };
+      else
+        settling.push(
+          storeBlob(file.hash, body.slice(0), type).then((kept) => {
+            if (!kept) shelf.set(file.hash, { body, type });
+            releases.get(file.hash)!();
+          }),
+        );
+    }
+    return own;
+  } catch {
+    return own;
+  } finally {
+    void Promise.all(settling).then(() => releases.forEach((release) => release()));
+  }
+}
+
 /**
  * One frame's view of the store. The plan comes from the device or, once per build, the network with the frame's session
  * and binding, and a stored file is served only for a hash that plan lists. The game's own plan request is answered
@@ -115,6 +210,8 @@ export function frameHashStore(
     liveTicket?: string;
     /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
     cdnRoot?: string;
+    /** The requests waiting behind this one. */
+    waiting?: readonly WaitingRequest[];
   },
   fetchFile: FetchFile,
 ): FrameStore | undefined {
@@ -124,40 +221,31 @@ export function frameHashStore(
   let plan: Promise<LoadedPlan | null> | undefined;
   // One CDN failure sends the rest of this frame to the NUC: a stalled CDN must not cost 8 s per file.
   let cdnFailed = false;
+  const shelf = new Map<string, CachedBlob>();
+  const held = async (hash: string) => {
+    const shelved = shelf.get(hash);
+    shelf.delete(hash);
+    return shelved ?? (await readBlob(hash));
+  };
   return async ({ path, range, limit }, headers, signal, progress = () => undefined) => {
     const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
     if (!hash) return {};
-    let cached = await readBlob(hash);
+    let cached = await held(hash);
     // A range never waits on another request's download: it would sit silent past the idle timeout. It streams instead.
     const pending = cached || range ? undefined : inflight.get(hash);
     if (pending) {
-      await pending;
-      cached = await readBlob(hash);
+      await waitFor(pending, progress);
+      cached = await held(hash);
     }
     if (cached) return { response: blobResponse(cached, range) };
     // A stopped request must not hold a claim nobody releases.
     if (inflight.has(hash) || signal.aborted) return {};
     const size = loaded?.index?.sizes.get(hash);
     if (range && !(size !== undefined && size <= Math.min(WHOLE_FILE_BYTES, limit))) return {};
-    let resolve!: () => void;
-    const stored = new Promise<void>((done) => (resolve = done));
-    inflight.set(hash, stored);
-    let saving = false;
-    const release = () => {
-      if (inflight.get(hash) === stored) inflight.delete(hash);
-      resolve();
-    };
-    const claim = {
-      save(body: ArrayBuffer, type: string) {
-        saving = true;
-        // The frame gets its bytes without waiting for the write.
-        void storeBlob(hash, body.slice(0), type).finally(release);
-      },
-      release: () => saving || release(),
-    };
+    const claim = claimStore(hash);
     const key = scope.cdnRoot && !cdnFailed ? cdnKey(path) : undefined;
     if (key) {
       const blob = await readCdnBlob(`${scope.cdnRoot}${key}`, { hash, maxBytes: limit, size }, signal, progress);
@@ -172,7 +260,22 @@ export function frameHashStore(
       }
       cdnFailed = true;
     }
-    if (!range) return { claim };
+    if (!range) {
+      if (!batchable(path, size)) return { claim };
+      const waiting = waitingFiles(loaded!.index!, scope.waiting);
+      const fetchPath = (batch: string) => fetchFile(batch, headers, signal);
+      const found = await fetchBatch({ path, hash, size }, waiting, shelf, fetchPath, progress);
+      if (found && !(found instanceof Response)) {
+        claim.save(found.body, found.type);
+        return { response: blobResponse(found) };
+      }
+      // A stopped request never hands its claim back.
+      if (signal.aborted) {
+        claim.release();
+        return {};
+      }
+      return found ? { response: found, claim } : { claim };
+    }
     try {
       const blob = await fetchWhole({ path, size: size! }, headers, signal, fetchFile, progress);
       // Anything unexpected (a transform, a wrong size) falls back to the ranged request, stored nowhere.
@@ -280,20 +383,26 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
   }
 }
 
-/** A file kept by a name instead of its hash, for a caller that checks it itself. */
-export async function readNamed(name: string): Promise<ArrayBuffer | null> {
+/** One file kept under a name instead of its hash, so a new version replaces the old one. The caller checks it. */
+export async function readKept(name: string): Promise<ArrayBuffer | null> {
   try {
-    return (await (await (await open())?.match(KEY_ROOT + name))?.arrayBuffer()) ?? null;
+    return (await (await (await open())?.match(`${KEY_ROOT}kept/${name}`))?.arrayBuffer()) ?? null;
   } catch {
     return null;
   }
 }
 
-export async function storeNamed(name: string, body: ArrayBuffer): Promise<void> {
+/** The same file, when it is still the one with this hash. */
+export async function keptFile(name: string, hash: string): Promise<ArrayBuffer | null> {
+  const body = await readKept(name);
+  return body && (await sha256Hex(body)) === hash ? body : null;
+}
+
+export async function keepFile(name: string, body: ArrayBuffer): Promise<void> {
   try {
-    await (await open())?.put(KEY_ROOT + name, new Response(body));
+    await (await open())?.put(`${KEY_ROOT}kept/${name}`, new Response(body));
   } catch {
-    // The next frame downloads it again.
+    // The next open downloads it again.
   }
 }
 

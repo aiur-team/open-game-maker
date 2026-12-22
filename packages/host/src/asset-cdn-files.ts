@@ -1,10 +1,10 @@
 import {
   blobResponse,
+  keepFile,
   readBlob,
-  readNamed,
+  readKept,
   sha256Hex,
   storeBlob,
-  storeNamed,
   type CachedBlob,
   type FrameStore,
 } from './asset-cas.js';
@@ -48,7 +48,7 @@ export async function cdnFrameFiles(
     }
     return null;
   };
-  const kept = await readNamed(name);
+  const kept = await readKept(name);
   const have = kept && (await sha256Hex(kept));
   const list = await read<FileList>('files.json', async (url) => {
     try {
@@ -61,7 +61,7 @@ export async function cdnFrameFiles(
       const current = response.status === 204 ? kept : response.status === 200 ? await response.arrayBuffer() : null;
       if (!current) return null;
       const { files } = JSON.parse(new TextDecoder().decode(current)) as { files: FileList };
-      if (current !== kept) void storeNamed(name, current);
+      if (current !== kept) void keepFile(name, current);
       return files;
     } catch {
       return null;
