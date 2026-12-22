@@ -8,6 +8,15 @@ import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix, type StyleFamilyApi } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
 
+const creator = {
+  kind: 'user' as const,
+  userId: 'u_catalog_drawn_creator',
+  email: 'catalog-drawn@example.test',
+  displayName: 'Drawn Creator',
+  platformRole: 'none' as const,
+  capability: 'creator' as const,
+};
+
 it('offers Drawn with its companion packs and serves its GIF to signed-in users', async () => {
   const assetsRoot = await mkdtemp(join(tmpdir(), 'ogm-drawn-'));
   const setId = 'pixelfrog-tiny-swords';
@@ -15,14 +24,6 @@ it('offers Drawn with its companion packs and serves its GIF to signed-in users'
   const media = join(showcase, 'out', 'media');
   const file = '1-river-keep.tile.256.gif';
   const url = `${prefix}/style-sets/${setId}/showcase/${file}`;
-  const creator = {
-    kind: 'user' as const,
-    userId: 'u_catalog_drawn_creator',
-    email: 'catalog-drawn@example.test',
-    displayName: 'Drawn Creator',
-    platformRole: 'none' as const,
-    capability: 'creator' as const,
-  };
   try {
     await mkdir(media, { recursive: true });
     await symlink('drawn', join(assetsRoot, 'sets', setId), 'dir');
@@ -38,7 +39,7 @@ it('offers Drawn with its companion packs and serves its GIF to signed-in users'
     installUsers(deps, [creator]);
     const app = createApp(deps);
     app.route(prefix, catalogRoutes({ assetsRoot }));
-    const response = await app.request(`${prefix}/style-families`);
+    const response = await app.request(`${prefix}/style-families`, { headers: asUser(creator.userId) });
     expect(response.status).toBe(200);
     const families = (await response.json()) as StyleFamilyApi[];
     const family = families.find(({ id }) => id === 'pixel-art');
@@ -67,9 +68,11 @@ it('offers Drawn with its companion packs and serves its GIF to signed-in users'
 });
 
 it('exposes curated Flat cartoon sets as Adjust choices', async () => {
-  const app = createApp(makeDeps());
+  const deps = makeDeps();
+  installUsers(deps, [creator]);
+  const app = createApp(deps);
   app.route(prefix, catalogRoutes({}));
-  const response = await app.request(`${prefix}/style-families`);
+  const response = await app.request(`${prefix}/style-families`, { headers: asUser(creator.userId) });
   expect(response.status).toBe(200);
   const families = (await response.json()) as StyleFamilyApi[];
   const flat = families.find((family) => family.id === 'flat-cartoon');
