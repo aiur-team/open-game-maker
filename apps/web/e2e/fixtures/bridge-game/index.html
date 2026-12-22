@@ -66,7 +66,10 @@
           send('load.frame', {});
         } else if (message.t === 'design.apply') {
           fixture.applies.push(message.payload);
-          send('design.applied', { rev: message.payload.rev, result: 'live' }, message.id);
+          /* As the SDK answers a design the game's schema refuses: the game keeps running with the one before it. */
+          if (window.__fixtureRefuses?.(message.payload.doc))
+            send('error', { code: 'apply_failed', message: 'refused by the fixture' }, message.id);
+          else send('design.applied', { rev: message.payload.rev, result: 'live' }, message.id);
         } else if (message.t === 'mode.set') {
           fixture.mode = message.payload.mode;
         } else if (message.t === 'mode:edit' || message.t === 'mode:play') {
