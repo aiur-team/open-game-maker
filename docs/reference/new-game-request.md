@@ -20,7 +20,9 @@ filing:
 - **Title:** the agreed title, at most 120 characters.
 - **Body:** the creation choices as short labelled lines, one paraphrased brief sentence, the game id and the request's
   opaque reference, then a fixed note that the private context is not in the issue. Asset preferences appear only as
-  counts of likes, dislikes and notes. Every address-shaped value is redacted and the brief is cut at 400 characters. The body ends with the job's markers
+  counts of likes, dislikes and notes. Where the title, the brief or another choice repeats a note or the name of a rated
+  asset or pack, that part is redacted, as is every address-shaped value. The brief is cut at 400 characters. The body
+  ends with the job's markers
   (`<!-- gm-job:<id> gm-ticket:new-game gm-sig:<sha256> -->`), so a retried create is found instead of filed twice.
 - The parent itself has no spend cap or aiur nudge. The separate planner ticket receives a spend cap and is queued;
   the request remains active while its worker plans.
@@ -58,7 +60,8 @@ The form saves a single optional game text font (`choices.fonts.gameText`) with 
 style. A skipped font lets the designer choose a readable face and name it in the agreed plan. The visual and sound
 steps save individual and category preferences, including notes, in `choices.assetPreferences`. Draft creation accepts
 up to 1 MB of serialized preferences; every saved choice reaches the private planner context. The conversational
-designer receives a category-first copy limited to 24,000 characters, with an explicit omitted count for large selections.
+designer receives a copy limited to 24,000 characters: categories first, then notes and dislikes, then plain likes, with
+an explicit omitted count for large selections.
 
 A pasted file or an image's bytes are served one at a time from
 `GET /internal/new-game/requests/:requestId/attachments/:attachmentId`, with the row's content type. An attachment id

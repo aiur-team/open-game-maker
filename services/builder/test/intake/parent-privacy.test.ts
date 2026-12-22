@@ -64,8 +64,34 @@ it('masks private asset preferences echoed in a model plan or creation label at 
   expect(parent.choices).toEqual(choices);
 });
 
+it('masks a rated pack, and a private name in the plural or joined another way', () => {
+  const rated = (categoryPath: string[], name: string) => ({
+    id: `category:${categoryPath.join('/')}`,
+    name,
+    categoryPath,
+    review: 'want',
+  });
+  const parent = publish(
+    {
+      ...baseChoices,
+      assetPreferences: [
+        rated(['visual', 'flat2d', 'studio-paper-theatre'], 'Paper Theatre'),
+        rated(['audio', 'music', 'chiptune', 'studio-tape-loops'], 'Tape Loops 2'),
+        { id: 't1:studio/golem@1', name: 'Crystal Golem', review: 'want' },
+      ],
+    },
+    'Lantern Bay in Paper Theatre',
+    'Like studio-paper-theatre with Tape Loops 2. Crystal Golems guard it, a crystal-golem leads, **Crystal** Golem ends.',
+  );
+
+  expect(parent.title).toBe('Lantern Bay in [redacted]');
+  expect(parent.body).toContain(
+    'Brief: Like [redacted] with [redacted]. [redacted] guard it, a [redacted] leads, **[redacted] ends.',
+  );
+});
+
 it('leaves ordinary words alone when a rated asset, category or note happens to share them', () => {
-  const summary = 'Build a cute knight quest through the pixel ruins, never the old mill road.';
+  const summary = 'Build a cute knight quest for 2 players through the pixel ruins, never the old mill road.';
   const parent = publish(
     {
       ...baseChoices,
@@ -74,6 +100,7 @@ it('leaves ordinary words alone when a rated asset, category or note happens to 
         { id: 'category:visual/pixel/ui', name: 'UI', categoryPath: ['visual', 'pixel', 'ui'], review: 'want' },
         { id: 'category:visual/pixel', name: 'Pixel ruins', categoryPath: ['visual', 'pixel'], note: 'mill road' },
         { id: 'a2', name: 'Ruin 2', review: 'avoid' },
+        { id: 'a3', name: '2', review: 'want' },
       ],
     },
     'Knights of the Ruin 21',
