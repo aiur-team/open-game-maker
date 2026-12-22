@@ -75,11 +75,14 @@ it.each([
   await expect(talk(resumingTransport(refreshed()))).resolves.toMatchObject({ sessionId: 'd_2' });
 });
 
-it('does not give the conversation up for a connection that fails for a moment', async () => {
-  const { create, read } = drafts(Promise.reject(new TypeError('offline')));
+it.each([
+  ['a connection that fails for a moment', new TypeError('offline')],
+  ['a missing sign-in', new ApiError(401, { error: 'fresh_sign_in_required' })],
+])('does not give the conversation up for %s', async (_case, error) => {
+  const { create, read } = drafts(Promise.reject(error));
   await talk(resumingTransport(wizardMemory('kevin', false)));
   const transport = resumingTransport(refreshed());
-  await expect(talk(transport)).rejects.toThrow('offline');
+  await expect(talk(transport)).rejects.toBe(error);
   read.mockResolvedValue({ status: 'agreed', chatJobId: 'draft:d_1' } as ScopeSessionResponse);
   await expect(talk(transport)).resolves.toMatchObject({ sessionId: 'd_1' });
   expect(create).toHaveBeenCalledTimes(1);
