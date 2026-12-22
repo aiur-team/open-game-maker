@@ -77,6 +77,10 @@
           send('scene.applied', { ok: true }, message.id);
         } else if (message.t === 'save.capture') {
           send('save.captured', { save: { saveSchemaVersion: 1, data: { scene: 'cave' } } }, message.id);
+        } else if (message.t === 'editor.arena') {
+          /* The SDK answers a reset and a close; the host waits for it before it saves or tests again. */
+          const { phase, operationId } = message.payload;
+          if (phase === 'reset' || phase === 'close') send('editor.arenaApplied', { phase, operationId }, message.id);
         } else if (message.t === 'editor.pick') {
           send(
             'editor.picked',
