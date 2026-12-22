@@ -34,11 +34,12 @@ async function setup(answer: (...args: never[]) => unknown) {
     { kind: 'user', userId: editor, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
   ]);
   const { app } = await makeApp(deps);
-  const send = (requestId: string, message: string, view?: unknown) =>
+  const send = (requestId: string, message: string, view?: unknown, signal?: AbortSignal) =>
     app.request(editPath, {
       method: 'POST',
       headers: { ...asUser(editor), 'content-type': 'application/json' },
       body: JSON.stringify({ requestId, message, ...(view ? { view } : {}) }),
+      ...(signal ? { signal } : {}),
     });
   const read = (after = 0) => app.request(`${editPath}&after=${after}`, { headers: asUser(editor) });
   return { deps, send, read };
@@ -130,6 +131,30 @@ it('answers two concurrent identical sends with one model call', async () => {
   expect([a.status, b.status]).toEqual([200, 200]);
   expect((await a.json()).id).toBe((await b.json()).id);
   expect(run).toHaveBeenCalledOnce();
+});
+
+// The public app's proxy drops a request after 26 s, and a phone can lose its connection sooner (#3257).
+it('keeps answering after the caller is cut off and saves the reply on the same turn', async () => {
+  let finish!: (answer: { reply: string }) => void;
+  const answer = vi.fn(
+    ({ signal }: { signal: AbortSignal }) =>
+      new Promise((resolve, reject) => {
+        finish = resolve;
+        signal.addEventListener('abort', () => reject(signal.reason));
+      }),
+  );
+  const { send, read } = await setup(answer);
+  const caller = new AbortController();
+  const sent = send('slow', 'Are you there?', undefined, caller.signal).catch(() => undefined);
+  await vi.waitFor(() => expect(answer).toHaveBeenCalledOnce());
+  caller.abort();
+  const during = await (await read()).json();
+  expect(during).toMatchObject({ messages: [{ requestId: 'slow', reply: null }], answering: [during.messages[0].id] });
+  finish({ reply: 'Yes, I am.' });
+  await sent;
+  const after = await (await read()).json();
+  expect(after).toMatchObject({ messages: [{ requestId: 'slow', reply: 'Yes, I am.' }], answering: [] });
+  expect(answer).toHaveBeenCalledOnce();
 });
 
 // After a restart the old process's answer may still be spending: refuse until its claim is stale, then answer once.
