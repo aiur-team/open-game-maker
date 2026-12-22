@@ -267,7 +267,7 @@ else
   check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
   unchecked create-edit-play 'no automated create, edit and play check exists yet'
   # Its question stays on the task for the worker, so this one is not repeated on every deploy.
-  unchecked chat-open-task "by hand: gm qa chat-e2e ticket --sha $sha --open-job latest"
+  unchecked chat-open-task "by hand: ops/bin/ogm-qa-chat-session && gm qa chat-e2e ticket --sha $sha --open-job latest"
   # Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
   unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
   unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
