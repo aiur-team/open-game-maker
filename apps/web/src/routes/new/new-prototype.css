@@ -507,7 +507,7 @@
   flex: 1;
   min-width: 0;
 }
-.new-game-screen[data-frame='canvas'] .new-game-foot :is(.new-skip, .new-next, .new-adjust-action) {
+.new-game-screen[data-frame='canvas'] .new-game-foot :is(.new-skip, .new-next) {
   min-height: 56px;
   height: 56px;
 }

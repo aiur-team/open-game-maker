@@ -14,21 +14,6 @@ export type AdjustCatalogFilters = {
   allowAiGenerated: boolean;
 };
 
-/** The server unions games across packs, so a game using two assets still counts once. */
-export async function fetchAdjustUsage(
-  packIds: readonly string[],
-  allowAiGenerated: boolean,
-  signal?: AbortSignal,
-): Promise<number> {
-  if (!packIds.length) return 0;
-  const params = new URLSearchParams();
-  for (const id of [...new Set(packIds)].sort()) params.append('pack', id);
-  if (!allowAiGenerated) params.set('aiGenerated', 'false');
-  const response = await fetch(apiUrl(`/api/catalog/usage?${params}`), { credentials: 'include', signal });
-  if (!response.ok) throw new ApiError(response.status, 'Catalogue usage unavailable');
-  return ((await response.json()) as { count: number }).count;
-}
-
 /** Match either choice within each axis, then intersect the world and vibe packs. */
 export async function fetchAdjustMatches(
   kind: string,

@@ -74,20 +74,3 @@
 .ogm-summary-row[data-appearance='canvas'][data-choice='avoid'] .ogm-summary-copy {
   opacity: 0.6;
 }
-
-.adjust-summary-rows > .ogm-summary-row::after {
-  content: none;
-}
-.adjust-summary-rows > .ogm-summary-row.ogm-glass-button:focus-visible {
-  z-index: 1;
-  outline-offset: calc(-1 * var(--ogm-component-focus-width));
-}
-.adjust-summary-rows > .ogm-summary-row:has(+ .ogm-summary-row) {
-  border-bottom-color: transparent;
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.adjust-summary-rows > .ogm-summary-row + .ogm-summary-row {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}

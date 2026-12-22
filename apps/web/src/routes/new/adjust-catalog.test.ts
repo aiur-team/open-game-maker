@@ -1,17 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { fetchAdjustMatches, fetchAdjustPage, fetchAdjustUsage, iterateAdjustAssets } from './adjust-catalog';
+import { fetchAdjustMatches, fetchAdjustPage, iterateAdjustAssets } from './adjust-catalog';
 
 afterEach(() => vi.unstubAllGlobals());
-
-it('requests one distinct-game count for the union of selected packs', async () => {
-  const fetcher = vi.fn().mockResolvedValue(Response.json({ count: 2 }));
-  vi.stubGlobal('fetch', fetcher);
-  expect(await fetchAdjustUsage(['b', 'a', 'b'], false)).toBe(2);
-  const params = new URL(fetcher.mock.calls[0]![0], 'https://example.invalid').searchParams;
-  expect(params.getAll('pack')).toEqual(['a', 'b']);
-  expect(params.get('aiGenerated')).toBe('false');
-  expect(fetcher.mock.calls[0]![1]).toMatchObject({ credentials: 'include' });
-});
 
 it('unions packs matching the selected world alternatives and vibe', async () => {
   const fetcher = vi.fn().mockImplementation((url: string) => {
