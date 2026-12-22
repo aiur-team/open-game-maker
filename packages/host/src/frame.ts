@@ -88,10 +88,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /**
-   * Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. `opening`: how
-   * much of the runtime and the game's code is here, from 0 to 1.
-   */
+  /** Bytes arrived, however slowly. `opening`: how much of the runtime and the game's code is here, from 0 to 1. */
   onAssetProgress?: (opening: number) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */

@@ -344,10 +344,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const handleLoad = (event: GameLoadEvent) => {
     if (disposed) return;
     if (current.bridgeState === 'error') {
-      /*
-       * A stall is a guess from silence. A game that was only busy (Blobs compiling its shaders reported nothing for
-       * 20 s under load and kept "Try again" up over a running game, #1260) and then reports again is alive: recover.
-       */
+      // A stall is a guess from silence. A game that was only busy (Blobs compiling its shaders reported nothing for
+      // 20 s under load and kept "Try again" up over a running game, #1260) and then reports again is alive: recover.
       if (current.errorCode !== 'load-stalled' && current.errorCode !== 'first-frame-stalled') return;
       if (current.errorCode === 'load-stalled') loadTerminal = false;
       current = { ...current, bridgeState: 'ready', error: undefined, errorCode: undefined };
@@ -471,11 +469,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
       onRawKey: pauseKeys?.onRawKey,
-      /*
-       * The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
-       * 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
-       * have their own 20 s stall timer, so this only guards a frame that never answers.
-       */
+      // The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
+      // 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
+      // have their own 20 s stall timer, so this only guards a frame that never answers.
       readyTimeoutMs: 30_000,
       onSystemButton: (button, input) => {
         if (disposed) return;
@@ -634,10 +630,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           }
           return;
         }
-        /*
-         * Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
-         * broken frame: report it to the pause dialog and leave the game running.
-         */
+        // Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
+        // broken frame: report it to the pause dialog and leave the game running.
         if (
           failure.code === 'save_unsupported' ||
           failure.code === 'save_unavailable' ||

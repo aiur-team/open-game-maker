@@ -1410,11 +1410,9 @@ export function GameScreen({
     isolatedFrame,
     freezeSaveScope,
   ]);
-  /*
-   * Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
-   * plays the game's sound (iPhone, iPad) it crossfades into the game's first sound; elsewhere, or when the game stays
-   * silent, it fades out once the game is on screen.
-   */
+  // Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
+  // plays the game's sound (iPhone, iPad) it crossfades into the game's first sound; elsewhere, or when the game stays
+  // silent, it fades out once the game is on screen.
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
   useLoadingAudio({
