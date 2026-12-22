@@ -75,7 +75,7 @@ it('lays the chat out inside the Activity ticket modal when one is given', async
         modal={(titleId) => (
           <>
             <h2 id={titleId}>#41 Forest road</h2>
-            <aside aria-label="Ticket details" />
+            <aside aria-label="Task details" />
           </>
         )}
         onClose={onClose}
@@ -85,7 +85,7 @@ it('lays the chat out inside the Activity ticket modal when one is given', async
   const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
   expect(dialog).toHaveClass('activity-ticket-modal');
   expect(dialog).not.toHaveClass('ticket-conversation-dialog');
-  expect(within(dialog).getByRole('complementary', { name: 'Ticket details' })).toBeInTheDocument();
+  expect(within(dialog).getByRole('complementary', { name: 'Task details' })).toBeInTheDocument();
   expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
   expect(dialog.querySelector('aiur-composer')).not.toBeNull();
   expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
@@ -251,13 +251,13 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
   const sections = screen.getByRole('group', { name: 'Conversation' });
   expect(sections).toHaveClass('ogm-glass-segmented');
   if (initialTab === 'reviews') {
-    expect(within(sections).getByRole('button', { name: 'Ticket' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(sections).getByRole('button', { name: 'Task' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   }
   expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   expect(within(sections).getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(within(sections).getByRole('button', { name: 'Ticket' }));
-  expect(await screen.findByText('Ticket timeline')).toBeVisible();
+  fireEvent.click(within(sections).getByRole('button', { name: 'Task' }));
+  expect(await screen.findByText('Task timeline')).toBeVisible();
   // Kevin (#2954 r3): "remove reviews". The Ticket tab is the board's, with no Reviews control.
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   expect(screen.queryByText('Chat message')).toBeNull();
@@ -435,7 +435,7 @@ it('keeps an unsent message when switching to Ticket and back', async () => {
   );
   const draft = await composer();
   draft.value = 'Do not lose this';
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
   expect(draft).not.toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(document.querySelector('aiur-composer')).toBe(draft);

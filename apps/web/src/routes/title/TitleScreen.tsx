@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router';
 
+import { sessionUnanswered } from '../../app/AccountGap';
 import { InstanceLogo } from '../../app/InstanceLogo';
 import { Icon } from '../../components/Icon';
 import { GlassButton } from '../../components/glass/Glass';
@@ -12,7 +13,7 @@ import { preloadGames } from '../games/gamesCache';
 import './title.css';
 
 export function TitleScreen({ townSrc }: { townSrc?: string }) {
-  const { data: session } = useSession();
+  const { data: session, error, refetch } = useSession();
   const navigate = useNavigate();
   const enteringGames = useRef(false);
   const sound = useSyncExternalStore(onChange, status);
@@ -46,7 +47,10 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
               enteringGames.current = true;
               set('menu');
             }
-            navigate(session ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
+            // Without an answer the games screen decides, because it waits for one (#3887).
+            const unanswered = sessionUnanswered({ data: session, error });
+            if (unanswered) void refetch();
+            navigate(session || unanswered ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
           }}
         >
           <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden="true">

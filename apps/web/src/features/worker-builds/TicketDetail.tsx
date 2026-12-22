@@ -28,8 +28,6 @@ export type TicketDetailView = {
   }[];
   mediaPending: number;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
-  /** The ticket's scope and acceptance from OGM's own job plan, sent while aiur is off (#3661). */
-  plan?: { included: string[]; excluded: string[]; acceptance: string[] };
 };
 
 const STATUS: Record<string, string> = {
@@ -100,7 +98,7 @@ export function TicketDetail({
       </GlassOrb>
       <div className="ticket-detail-body">
         {detail.isLoading && <p>Loading…</p>}
-        {detail.isError && <p role="alert">Could not load this ticket.</p>}
+        {detail.isError && <p role="alert">Could not load this task.</p>}
         {data && (
           <>
             <p className="ticket-detail-chips">
@@ -113,7 +111,7 @@ export function TicketDetail({
               )}
               {data.pr?.ci && <GlassTag>{CI[data.pr.ci] ?? words(data.pr.ci)}</GlassTag>}
               {data.issueUrl && (
-                <a href={data.issueUrl} target="_blank" rel="noreferrer" aria-label="Ticket">
+                <a href={data.issueUrl} target="_blank" rel="noreferrer" aria-label="Task">
                   <Icon name="link" />
                 </a>
               )}

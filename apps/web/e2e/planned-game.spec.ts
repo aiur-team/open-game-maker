@@ -67,7 +67,7 @@ const answers: Record<string, unknown> = {
   '/games/blobs/build-order': { features: [], source: 'off' },
 };
 
-test('a new game’s parked task shows its plan, and Build order lists it', async ({ page }, info) => {
+test('a new game’s parked task shows its state alone, and Build order lists it', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'this case reads the phone screens');
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
@@ -81,25 +81,22 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
   await page.goto('/all/activity');
   await page.getByText(step, { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
-  await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
-  const details = dialog.getByLabel('Ticket details');
+  await dialog.getByRole('button', { name: 'Task', exact: true }).click();
+  const details = dialog.getByLabel('Task details');
   // The board starts the tab 12px under its tabs (WorkflowProgress.dc.html lines 36 and 41).
   const tabs = (await dialog.getByRole('group', { name: 'Conversation' }).boundingBox())!;
   expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(12);
   await expect(details.getByText(step, { exact: true })).toBeInViewport();
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
-  for (const [name, lines] of [
-    ['Scope', scope.included],
-    ['Not included', scope.excluded],
-    ['Done when', acceptance],
-  ] as const)
-    await expect(details.getByRole('region', { name }).getByRole('listitem')).toHaveText([...lines]);
+  // Kevin, 2026-12-22: "remove all other info, we already landed on an approved claude design".
+  await expect(details.getByRole('listitem')).toHaveCount(0);
+  await expect(details.getByText('Visual updates')).toHaveCount(0);
   await expect(details.getByRole('alert')).toHaveCount(0);
   await expect(details.getByRole('button', { name: /Retry/ })).toHaveCount(0);
-  await expect(details.getByText('Ticket timeline')).toBeHidden();
+  await expect(details.getByText('Task timeline')).toBeHidden();
   await page.screenshot({ path: info.outputPath('ticket.png') });
 
-  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByLabel('Game', { exact: true }).selectOption({ label: 'Firefly Night' });
   await page.getByRole('button', { name: 'Build order', exact: true }).click();
   await expect(page.getByRole('button', { name: new RegExp(step) })).toContainText('Parked');
