@@ -243,15 +243,6 @@
   height: 20px;
 }
 
-.mf-more .studio-editor-tools {
-  width: 100%;
-  margin-top: 6px;
-}
-
-.mf-more .studio-editor-tools[hidden] {
-  display: none;
-}
-
 .game-menu-big {
   display: flex;
   align-items: center;
