@@ -2,13 +2,13 @@ import { launch } from '@ogm/gm-verify';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
 import {
-  forgetAway,
   judgeScreens,
   menuHasLeaveGame,
   navigationAbort,
   reloadFaults,
   walkBackScreens,
 } from '../src/qa-play-screens.js';
+import { forgetAway, reachTitle } from '../src/qa-title.js';
 
 /* A shell in miniature: Settings asks for the host Back, Online VS forgets it (Kevin's Blobs bug, #2180). */
 const game = `<button onclick="parent.screen_(true)">Settings</button><button onclick="parent.screen_(false)">Online VS</button>`;
@@ -43,7 +43,7 @@ it('fails the broken screen and a menu without Leave game, naming the screen, ga
       { id: 'settings', tap: ['Settings'] },
       { id: 'online-lobby', tap: ['Online VS'] },
     ],
-    { reload, deadline: Date.now() + 300_000, timeoutMs: 30_000 },
+    { reload, deadline: Date.now() + 300_000, timeoutMs: 30_000, titleMs: 3_000 },
   );
   expect(judgeScreens({ screens, leaveGame, target: 'game g_blobs, build b_1' })).toEqual({
     failures: [
@@ -52,6 +52,28 @@ it('fails the broken screen and a menu without Leave game, naming the screen, ga
     ],
     unchecked: [],
   });
+});
+
+it('waits for the title under the loading picture, and leaves a restored match by Restart', async () => {
+  const { page } = await open('');
+  /* The game has its button at once; the picture lies over it, then the restored match comes back paused. */
+  await page.evaluate(() => {
+    const put = (html: string) => document.body.insertAdjacentHTML('beforeend', html);
+    put('<div class="game-loading-layer" style="position:fixed;inset:0;background:#000"></div>');
+    setTimeout(() => {
+      document.querySelector('.game-loading-layer')!.remove();
+      put(
+        '<div id="menu" style="position:fixed;inset:0;background:#222"><button data-part="restart">Restart</button></div>',
+      );
+      document
+        .querySelector('[data-part=restart]')!
+        .addEventListener('click', () => document.querySelector('#menu')!.remove());
+    }, 1_500);
+  });
+  expect(await reachTitle(page, 'Settings', 10_000)).toBe(true);
+  expect(await page.locator('#menu, .game-loading-layer').count()).toBe(0);
+  expect(await reachTitle(page, 'Another title', 2_000)).toBe(false);
+  await page.context().close();
 });
 
 it('finds Leave game behind the menu button', async () => {
@@ -75,7 +97,12 @@ it('does not pass a screen it could not reach or had no time for', async () => {
     timeoutMs: 1_000,
   });
   expect(judgeScreens({ screens: missing }).failures).toEqual(['screen "shop" was not reached: could not tap "Shop"']);
-  const late = await walkBackScreens(page, [{ id: 'shop', tap: ['Shop'] }], { reload, deadline: 0, timeoutMs: 1_000 });
+  const late = await walkBackScreens(page, [{ id: 'shop', tap: ['Shop'] }], {
+    reload,
+    deadline: 0,
+    timeoutMs: 1_000,
+    titleMs: 3_000,
+  });
   expect(judgeScreens({ screens: late }).unchecked).toHaveLength(1);
 });
 
