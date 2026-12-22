@@ -6,6 +6,7 @@ import { resolvePrincipal } from '../app/principal.js';
 import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { hadFileGrants } from '../games/file-grants.js';
 import { isReviewAdmin } from '../games/review-admin.js';
 import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
@@ -67,6 +68,8 @@ export function canPlayPreview(
   if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
   if (canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal)) return true;
   if (principal.platformRole === 'qa' || game.delistedAt !== null) return false;
+  // A preview does not say whether it holds granted files, so listing the game opens none of them (#3732).
+  if (game.visibility === 'listed' && hadFileGrants(deps.db, game.id)) return false;
   return authorize(actorFromPrincipal(principal), 'game.play', {
     ownerId: game.ownerId,
     visibility: game.visibility,
