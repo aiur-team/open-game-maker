@@ -303,6 +303,11 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
         gamesWorker = await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
         upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
+      /** The games Worker stops answering, or answers again. */
+      setGamesWorker(up: boolean) {
+        if (up && gamesWorker) upstreams.set(gamesCdnHost, gamesWorker.origin);
+        else upstreams.delete(gamesCdnHost);
+      },
       close,
     };
   } catch (error) {

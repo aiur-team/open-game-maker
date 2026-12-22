@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { serveAssetPort } from './asset-broker.js';
 import { cdnFrameFiles } from './asset-cdn-files.js';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const ROOT = 'https://games.example.test/g/game/b1/';
+const API = 'https://api.example.test';
+const BINDING = `frame.${'a'.repeat(43)}`;
 
 /** The games Worker: `files` by path, and every request it got, without the token. */
 function worker(files: Record<string, string>, rewritten: Record<string, string> = {}) {
@@ -24,6 +27,12 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const url = new URL(input);
+      if (url.origin === API) {
+        asked.push(`API ${url.pathname.split('/').at(-1)}`);
+        if (init?.method === 'POST') return Response.json({ binding: BINDING, renewInMs: 3_600_000 });
+        const bound = new Headers(init?.headers).get('x-ogm-frame-binding') === BINDING;
+        return new Response('from the games host', { status: bound ? 200 : 404 });
+      }
       expect(init?.credentials).toBe('omit');
       const name = url.href.slice(ROOT.length).split('?')[0]!;
       asked.push(name);
@@ -127,7 +136,7 @@ it('answers only what the list names', async () => {
   expect(asked).toEqual(['files.json']);
 });
 
-it('asks for a new play token after a refused read, and reports a file it cannot get', async () => {
+it('asks for a new play token after a refused read, and gives up on the Worker when that fails too', async () => {
   const { asked, state } = worker({ 'index.html': 'page', 'gone.png': 'gone' });
   const renewals: boolean[] = [];
   let current = 'token-1';
@@ -142,17 +151,54 @@ it('asks for a new play token after a refused read, and reports a file it cannot
 
   state.refuse = 2;
   asked.length = 0;
-  expect((await files('gone.png')).status).toBe(503);
+  expect(await files('gone.png')).toBeUndefined();
+  // A Worker that is down must not cost a wait per file. What the device has still comes from there.
+  expect(await files('gone.png')).toBeUndefined();
   expect(asked).toHaveLength(2);
-  // The next request for it is not stuck behind the failed one.
-  expect(await (await files('gone.png')).text()).toBe('gone');
+  expect(await (await files('index.html')).text()).toBe('page');
+});
+
+it('lets a running game go on from the games host when the Worker stops giving files', async () => {
+  const { asked, state } = worker({ 'index.html': 'start', 'hero.png': 'enemy', 'song.mp3': 'song' });
+  type Message = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
+  const port = {
+    onmessage: null as ((event: { data: object }) => void) | null,
+    postMessage: vi.fn(({ id, nonce }: Message) => {
+      if (nonce) queueMicrotask(() => port.onmessage?.({ data: { ack: id, nonce } }));
+    }),
+    start: () => undefined,
+    close: () => undefined,
+  };
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'b1', {
+    files: (await cdnFrameFiles(ROOT, 'files/game/b1', token))!,
+    frameBinding: true,
+    assetApiUrl: (path) => API + path,
+  });
+  const read = async (path: string) => {
+    port.onmessage!({ data: { id: path, path, limit: 1000 } });
+    return vi.waitFor(() => {
+      const answer = port.postMessage.mock.calls.find(([{ id, status }]) => id === path && status)![0];
+      return `${answer.status} ${new TextDecoder().decode(answer.body)}`;
+    });
+  };
+  expect(await read('index.html')).toBe('200 start');
+  // While the Worker answers, the API is not even asked to bind the frame.
+  expect(asked).toEqual(['files.json', `${sha('start')}.bin`]);
+
+  state.refuse = 2;
+  asked.length = 0;
+  expect(await read('hero.png')).toBe('200 from the games host');
+  expect(await read('song.mp3')).toBe('200 from the games host');
+  const hero = `${sha('enemy')}.bin`;
+  expect(asked).toEqual([hero, hero, 'API frame-bindings', 'API hero.png', 'API song.mp3']);
+  stop();
 });
 
 it('refuses bytes that are not the listed hash', async () => {
   const { state } = worker({ 'index.html': 'page' });
   state.list = state.list.replace(sha('page'), sha('other'));
   const files = await open();
-  expect((await files('index.html')).status).toBe(503);
+  expect(await files('index.html')).toBeUndefined();
 });
 
 it('says so when the Worker does not hold the build, or there is no token for it', async () => {

@@ -254,6 +254,14 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(second).toEqual(expect.arrayContaining(['200 index.html', '204 files.json']));
       // A real game may play another song this time, but what the device already has never comes again.
       expect(second.filter((line) => line !== '200 index.html' && first.includes(line))).toEqual([]);
+
+      // The Worker stops answering while the game runs: what it asks for now comes from the games host.
+      stack.setGamesWorker(false);
+      const late = page.frameLocator('.game-frame iframe').locator('body');
+      expect(await late.evaluate(async () => (await fetch('./design/design.json')).status)).toBe(200);
+      const bytes = `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/design/design.json`;
+      expect(stack.served.filter(({ path, status }) => path === bytes && status === 200)).toHaveLength(1);
+      stack.setGamesWorker(true);
     } finally {
       await context.close();
     }

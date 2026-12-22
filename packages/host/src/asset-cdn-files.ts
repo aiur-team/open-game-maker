@@ -20,9 +20,9 @@ const inflight = new Map<string, Promise<CachedBlob | null>>();
 
 /**
  * Every file of one published build from the games Worker (#3324), so that a game needs neither the games host nor the
- * API for bytes; null when the Worker does not hold the build. `root` is the build's folder there. `token` gives the
- * play token, or a new one after a failed read. The device keeps each file by its hash. It keeps the list by `name`,
- * and one small request per frame asks whether that list is still the current one.
+ * API for bytes; null when the Worker does not hold the build, and no answer for a file it can't give. `root` is the
+ * build's folder there. `token` gives the play token, or a new one after a failed read. The device keeps each file by
+ * its hash. It keeps the list by `name`, and one small request per frame asks whether that list is still the current one.
  */
 export async function cdnFrameFiles(
   root: string,
@@ -58,6 +58,8 @@ export async function cdnFrameFiles(
   });
   if (!list) return null;
   const refuse = (status: number) => ({ response: new Response(null, { status }) });
+  // One file the Worker can't give sends the rest of this frame to the games host: it must not cost a wait per file.
+  let failed = false;
   return async ({ path, range, limit }, _headers, signal, progress = () => undefined) => {
     const file = Object.hasOwn(list, path) ? list[path]! : undefined;
     if (!file) return refuse(404);
@@ -68,7 +70,7 @@ export async function cdnFrameFiles(
     // The other request may stop before its file is complete; then this one asks for itself.
     const pending = blob ? undefined : inflight.get(hash);
     if (pending) blob = await pending;
-    if (!blob && !signal.aborted) {
+    if (!blob && !failed && !signal.aborted) {
       const want = { hash, maxBytes: limit, size: file.bytes };
       const download = read(file.key, async (url) =>
         signal.aborted ? null : readCdnBlob(url, want, signal, progress),
@@ -80,7 +82,10 @@ export async function cdnFrameFiles(
       if (blob) void storeBlob(hash, blob.body, blob.type).finally(done);
       else done();
     }
-    if (!blob) return refuse(503);
+    if (!blob) {
+      failed ||= !signal.aborted;
+      return {};
+    }
     const response = blobResponse(blob, range);
     if (file.integrity) response.headers.set('x-ogm-transformed-integrity', file.integrity);
     return { response };

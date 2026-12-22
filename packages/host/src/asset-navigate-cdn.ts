@@ -8,18 +8,22 @@ const TOKEN = /^[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$/u;
 // Under the frame binding's 10 s handshake timer, which runs until arm().
 const TOKEN_TIMEOUT_MS = 8_000;
 
-/** A play token for one build from the API (#3324), or undefined when the API refuses or fails. */
+/**
+ * A play token for one build from the API (#3324), or undefined when the API refuses or fails. `held` is the token this
+ * frame had: after a newer version came out, only somebody who already plays the old one gets another for it.
+ */
 export async function fetchPlayToken(
   gameId: string,
   buildId: string,
   apiUrl: (path: string) => string = (path) => path,
+  held?: string,
 ): Promise<string | undefined> {
   try {
     const response = await fetch(apiUrl(`/api/v1/games/${encodeURIComponent(gameId)}/play-token`), {
       method: 'POST',
       credentials: 'include',
       headers: { 'content-type': 'application/json', 'x-ogm-artifact-request': '1' },
-      body: JSON.stringify({ buildId }),
+      body: JSON.stringify({ buildId, held }),
       redirect: 'error',
       signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     });
@@ -48,7 +52,8 @@ type PublishedBuild = {
 /**
  * Bind a frame to a published build on the CDN games origin (#3324). `entry` resolves to the build's entry there, or to
  * undefined when the Worker cannot serve this build: a draft or a fork nobody uploaded, an outage. Cloudflare holds a
- * copy only, so such a frame gets its files from the games host through the API, like a preview.
+ * copy only, so such a frame gets its files from the games host through the API, like a preview. So does a frame that
+ * started on the Worker, from the first file the Worker can't give.
  */
 export function bindPublishedFrame(
   frame: HTMLIFrameElement,
@@ -63,7 +68,9 @@ export function bindPublishedFrame(
   const binding = bindAssetFrame(frame, gameId, buildId, {
     startBroker: (port, game, build) =>
       serveAssetPort(port, game, build, {
-        ...(files ? { files } : { frameBinding: true, ...(assetApiUrl ? { assetApiUrl } : {}) }),
+        ...(files ? { files } : {}),
+        frameBinding: true,
+        ...(assetApiUrl ? { assetApiUrl } : {}),
         ...(onProgress ? { onProgress } : {}),
       }),
   });
@@ -73,9 +80,8 @@ export function bindPublishedFrame(
   const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, (renew) => {
     // A failed read is more often the network than the token, so it asks for a new one at most once a minute.
     if (Date.now() - issuedAt > (renew ? RENEW_AFTER_MS : TOKEN_LIFE_MS)) {
-      const last = current;
       issuedAt = Date.now();
-      current = fetchPlayToken(gameId, buildId, assetApiUrl).then((next) => next ?? last);
+      current = current.then(async (held) => (await fetchPlayToken(gameId, buildId, assetApiUrl, held)) ?? held);
     }
     return current;
   });

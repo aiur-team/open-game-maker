@@ -87,7 +87,7 @@ async function boundedBody(
   return output.buffer;
 }
 
-/** A port belongs to one frame and can fetch only the selected build. With `files`, the API is asked for nothing. */
+/** A port belongs to one frame and can fetch only the selected build. The API gives what `files` leaves unanswered. */
 export function serveAssetPort(
   port: MessagePort,
   gameId: string,
@@ -119,9 +119,7 @@ export function serveAssetPort(
     throw new TypeError('invalid live preview');
   if (limits.snapshotId !== undefined && (!limits.frameBinding || limits.previewTicket || limits.liveTicket))
     throw new TypeError('unexpected snapshot');
-  const maxAssetBytes = limits.maxAssetBytes ?? MAX_BYTES;
-  const maxBufferedBytes = limits.maxBufferedBytes ?? MAX_BUFFERED_BYTES;
-  const idleTimeoutMs = limits.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
+  const { maxAssetBytes = MAX_BYTES, maxBufferedBytes = MAX_BUFFERED_BYTES, idleTimeoutMs = IDLE_TIMEOUT_MS } = limits;
   if (
     !Number.isSafeInteger(maxAssetBytes) ||
     maxAssetBytes < 1 ||
@@ -147,7 +145,6 @@ export function serveAssetPort(
   const frameId = limits.frameBinding
     ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     : undefined;
-  const bindingTimer = frameId ? setTimeout(() => bindingController.abort(), idleTimeoutMs) : undefined;
   type FrameBinding = { token: string; refreshAt: number };
   const readBinding = async (response: Response): Promise<FrameBinding | null> => {
     if (response.status !== 200) return null;
@@ -205,14 +202,14 @@ export function serveAssetPort(
     }
     return null;
   };
-  let binding = frameId
-    ? Promise.resolve()
-        .then(registerBinding)
-        .finally(() => clearTimeout(bindingTimer))
-    : Promise.resolve(null);
+  const bind = () => {
+    const timer = setTimeout(() => bindingController.abort(), idleTimeoutMs);
+    return registerBinding().finally(() => clearTimeout(timer));
+  };
+  let binding = frameId && !limits.files ? Promise.resolve().then(bind) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
-    const current = await binding;
+    const current = await (binding ??= bind());
     if (!current || controller.signal.aborted) return null;
     if (!force && current.refreshAt > performance.now()) return current;
     if (!renewal) {
@@ -243,6 +240,7 @@ export function serveAssetPort(
     return renewal;
   };
   const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
+    if (limits.files) headers.set('x-ogm-frame-binding', (await activeBinding())?.token ?? '');
     const once = () =>
       fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
     const response = await once();
@@ -315,7 +313,7 @@ export function serveAssetPort(
         try {
           const headers = new Headers({ 'x-ogm-artifact-request': '1' });
           if (request.range) headers.set('range', request.range);
-          if (frameId) {
+          if (frameId && !limits.files) {
             const current = await Promise.race([activeBinding(), aborted]);
             if (!current) throw new Error('frame binding unavailable');
             headers.set('x-ogm-frame-binding', current.token);
