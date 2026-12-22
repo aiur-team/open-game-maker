@@ -43,7 +43,11 @@ export const assetWidgetSchema = z.looseObject({
   kind: z.literal('asset'),
   assetKind: z.enum(['animation', 'music', 'sfx']),
   rigId: z.string().min(1).max(200).optional(),
-  /** The value is a list of picks, such as the songs a floor shuffles, instead of one. */
+  /**
+   * The value is a list of different picks, such as the songs a floor shuffles, instead of one. The editor can take the
+   * last track out of a sound slot, so a game must accept `[]` for a music or sfx pool and `null` for a single music or
+   * sfx slot, and play nothing there. An animation slot always has a pick.
+   */
   list: z.boolean().optional(),
 });
 

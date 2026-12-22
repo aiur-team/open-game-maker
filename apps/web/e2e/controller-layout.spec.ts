@@ -238,13 +238,13 @@ for (const viewport of viewports) {
       'Button 1',
       'Button 2',
     ]);
-    // One call reads both positions: the sheet may still be sliding in (#3720).
-    const racerFire = await dialog.locator('.ogm-design-canvas').evaluate((canvas): Centre => {
-      const copied = canvas.querySelectorAll('[data-design-id]')[1]!.getBoundingClientRect();
-      const on = canvas.getBoundingClientRect();
+    /* Both boxes in one read: the sheet may still be sliding in, and moves the canvas between two reads (#3720). */
+    const racerFire = await dialog.locator('.ogm-design-canvas').evaluate((element) => {
+      const canvas = element.getBoundingClientRect();
+      const copied = element.querySelectorAll('[data-design-id]')[1]!.getBoundingClientRect();
       return {
-        x: (copied.x + copied.width / 2 - on.x) / on.width,
-        y: (copied.y + copied.height / 2 - on.y) / on.height,
+        x: (copied.x + copied.width / 2 - canvas.x) / canvas.width,
+        y: (copied.y + copied.height / 2 - canvas.y) / canvas.height,
       };
     });
     await setAction(dialog, 'Button 1', 'Block');

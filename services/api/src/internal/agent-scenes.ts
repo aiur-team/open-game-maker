@@ -10,7 +10,8 @@ import type { ApiBindings } from '../app/types.js';
 import { findGame } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { sceneGameSlugs } from '../scenes/identity.js';
-import { sharedSceneForAgent } from '../scenes/routes.js';
+import { sceneSettings } from '../scenes/settings.js';
+import { sharedSceneForAgent } from '../scenes/shared.js';
 import { readScene, seedRefusal, seedScene, writeScene } from '../scenes/store.js';
 import type { HookIdentityResolver, TicketAccess } from './bundle.js';
 
@@ -36,18 +37,15 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
     const job = /^[1-9]\d{0,15}$/.test(ticket)
       ? await deps.registry.ticketJobResolver?.(identity.repo, ticket)
       : undefined;
-    if (!scene.success || !job || job.repo.toLowerCase() !== identity.repo.toLowerCase()) {
+    if (!scene.success || !job || job.repo.toLowerCase() !== identity.repo.toLowerCase())
       return { error: c.json({ error: { code: 'not_found' } }, 404) };
-    }
     const row = deps.db
       .select({ gameId: schema.jobs.gameId })
       .from(schema.jobs)
       .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
       .where(eq(schema.jobs.id, job.jobId))
       .get();
-    if (!row || row.gameId !== job.gameId) {
-      return { error: c.json({ error: { code: 'not_found' } }, 404) };
-    }
+    if (!row || row.gameId !== job.gameId) return { error: c.json({ error: { code: 'not_found' } }, 404) };
     const game = findGame(deps.db, row.gameId);
     const daemon = daemonRowForGame(deps.db, game.id);
     if (!daemon || daemon.slug !== identity.slug || daemon.repo.toLowerCase() !== identity.repo.toLowerCase())
@@ -86,6 +84,8 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
     const requestedGame = SceneIdSchema.safeParse(c.req.header('x-ogm-scene-game'));
     if (!requestedGame.success || !ownSlug(requestedGame.data))
       return { error: c.json({ error: { code: 'game_mismatch' } }, 403) };
+    if (sceneSettings(deps.db, game.id, scene.data).deleted)
+      return { error: c.json({ error: { code: 'scene_refused', message: 'the creator deleted this scene' } }, 409) };
     c.header('x-ogm-scene-game', requestedGame.data);
     return { game, scene: scene.data, author: `agent:${ticket}` as const };
   }

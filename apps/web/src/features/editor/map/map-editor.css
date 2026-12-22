@@ -160,3 +160,26 @@
     height: 76px;
   }
 }
+
+/* Editor v2's bars, drawer and message bar lie over the map. The map's own bar and tray stand clear of them until its
+   tools and cards draw on a scene (tickets 3015 and 3016). */
+.edit-workspace:has(> .ogm-board.ev) .map-editor > .map-tray {
+  bottom: calc(var(--safe-b) + 76px);
+}
+
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-topbar {
+  top: calc(var(--safe-t) + 134px);
+}
+
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait']) .map-editor > .map-tray {
+  right: 12px;
+  bottom: calc(var(--safe-b) + 156px);
+}
+
+/* On its side a phone has room for one row. */
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .map-editor > .map-tray {
+  bottom: calc(var(--safe-b) + 62px);
+  left: calc(var(--safe-l) + 70px);
+  grid-auto-flow: column;
+  align-items: center;
+}

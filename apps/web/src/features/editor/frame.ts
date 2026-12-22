@@ -39,7 +39,7 @@ import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
-import { FrameSceneWork } from './frame-scenes';
+import { FrameSceneWork, SCENE_CAPABILITIES, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 import { declaredPanelState } from './panel-reports';
 
@@ -67,13 +67,12 @@ export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload']
 export type Hd2dReport = Extract<GameToHost, { t: 'hd2d.scene' }>['payload'];
 
 export type GameLoadMeasurement = Pick<GameLoadDone, 'ms' | 'fetchedBytes' | 'cachedBytes'>;
-export type GameFrameState = {
+export type GameFrameState = FrameScenes & {
   bridgeState: 'connecting' | 'ready' | 'error';
   dropped: number;
   manifest?: GameManifest;
   /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
   manualAutoSave?: boolean;
-  sceneLoading?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -418,7 +417,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     marks: FrameReadyArgs[1],
     startupHold: FrameReadyArgs[2],
     manualAutoSave: FrameReadyArgs[3],
-    sceneLoading: FrameReadyArgs[4],
+    scenes: FrameScenes,
   ) => {
     if (disposed || current.bridgeState === 'error') return;
     startupRestorePending = false;
@@ -430,7 +429,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       bridgeState: 'ready',
       manifest,
       manualAutoSave,
-      sceneLoading,
+      ...scenes,
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
     armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
@@ -463,7 +462,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.startupRestore ? { startupHold: true } : {}),
       playerIndex: 0,
       capabilities: [
-        'scenes',
+        ...SCENE_CAPABILITIES,
         'events.achievement',
         ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
         ...(options.hostBack ? ['host.back'] : []),
@@ -505,13 +504,13 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           frame.send('navigation.back', {});
         }
       },
-      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading, sceneTry) => {
         if (current.bridgeState === 'error') return;
         reportUnknownControls(manifest);
         // The games host forwards the existing game-ready event for legacy builds; new SDKs also send load.frame.
         expectsFirstFrame = true;
         sendDesign(options.design.rev, options.design.doc, []);
-        const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, sceneLoading);
+        const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, { sceneLoading, sceneTry });
         if (!options.startupRestore) return finish();
         let timer: ReturnType<typeof setTimeout>;
         let restoring = true;

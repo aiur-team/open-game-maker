@@ -1,11 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { GameFrameOptions } from '@gm/host';
-import type { DesignDoc, SceneDoc } from '@ogm/contracts/browser';
+import type { DesignDoc, GameManifest, SceneDoc } from '@ogm/contracts/browser';
 
 const hash = 'a'.repeat(64);
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api, apiFetch: vi.fn(), sse: vi.fn(), ApiError: class extends Error {} }));
 import { mountGameFrame } from './frame';
+import { FrameSceneWork } from './frame-scenes';
 import { saveEditorScene } from './api';
 
 afterEach(() => {
@@ -50,6 +51,57 @@ it('keeps the frame loading while the bridge reports scene startup progress', ()
   expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'load-stalled' });
   expect(onLoadStalled).toHaveBeenCalledWith(expect.objectContaining({ fetchedBytes: 3, cachedBytes: 2 }));
   controller.dispose();
+});
+
+it("opens a scene with the creator's values, and hears why the game keeps it out of its pool", async () => {
+  let frameOptions!: GameFrameOptions;
+  const loadScene = vi.fn(async () => 'door not connected');
+  const controller = mountGameFrame({
+    container: document.createElement('div'),
+    gamesOrigin: 'http://127.0.0.1:10001',
+    gameId: 'game',
+    buildId: 'build',
+    mode: 'edit',
+    design: { rev: 0, doc: {} as DesignDoc },
+    create: (options) => {
+      frameOptions = options;
+      const frame = { on: () => vi.fn(), setMode: vi.fn(), setSettings: vi.fn(), send: vi.fn(), dispose: vi.fn() };
+      return { ...frame, bridge: { dropped: 0 }, loadScene };
+    },
+  });
+  expect(frameOptions.capabilities).toEqual(expect.arrayContaining(['scenes', 'scenes.fields']));
+  frameOptions.onReady!({ inputs: {} } as GameManifest, [], false, false, true, true);
+  expect(controller.state()).toMatchObject({ bridgeState: 'ready', sceneLoading: true, sceneTry: true });
+  const opening = { rev: 3, doc: { scene: 'room' } as SceneDoc, fields: { chance: 35 }, try: true as const };
+  await expect(controller.loadScene!(opening)).resolves.toBe('door not connected');
+  expect(loadScene).toHaveBeenCalledExactlyOnceWith(opening);
+  controller.dispose();
+});
+
+it("gives the creator's values only to a game that asked for them", async () => {
+  const listeners = new Map<string, (payload: never) => void>();
+  const send = vi.fn();
+  const stop = new FrameSceneWork({ gameId: 'game', buildId: 'build' }).start({
+    on: ((type: string, callback: (payload: never) => void) => {
+      listeners.set(type, callback);
+      return () => listeners.delete(type);
+    }) as never,
+    send,
+  });
+  /* An older game drops a list that holds a key it doesn't know. */
+  api.mockResolvedValueOnce({ scenes: [{ scene: 'room', rev: 3, hash }] });
+  listeners.get('scenes.request')!({ requestId: 'older', kind: 'list' } as never);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  expect(api).toHaveBeenLastCalledWith('/games/game/scenes?build=build', expect.anything());
+
+  const scenes = [{ scene: 'room', rev: 3, hash, fields: { chance: 35 } }];
+  api.mockResolvedValueOnce({ scenes });
+  listeners.get('scenes.request')!({ requestId: 'values', kind: 'list', fields: true } as never);
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenLastCalledWith('scenes.result', { requestId: 'values', ok: true, kind: 'list', scenes }),
+  );
+  expect(api).toHaveBeenLastCalledWith('/games/game/scenes?build=build&fields=1', expect.anything());
+  stop();
 });
 
 it('forwards scene requests for the mounted game and returns unavailable reads', async () => {
