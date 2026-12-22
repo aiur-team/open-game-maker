@@ -222,10 +222,10 @@ test('a published game comes from the games Worker alone, and a second visit dow
       const open = async () => {
         stack.served.length = 0;
         await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
-        if (REAL_GAME) {
-          await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
-          await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
-        } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        if (REAL_GAME) await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
+        else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // The page is there before the game runs. The app takes its loading picture away once the game has started.
+        await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
       };
       let visits = 0;
       const visit = async () => {
