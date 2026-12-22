@@ -4,6 +4,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { appPageOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -129,7 +130,14 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     c.header('cache-control', 'no-store');
     return c.json(
-      await createRoomInvitation(c.get('deps'), principal, c.req.param('roomId'), await parseBody(c, invitationBody)),
+      await createRoomInvitation(
+        c.get('deps'),
+        principal,
+        c.req.param('roomId'),
+        await parseBody(c, invitationBody),
+        undefined,
+        appPageOrigin(c.get('deps').config, c.req.raw),
+      ),
       201,
     );
   })
