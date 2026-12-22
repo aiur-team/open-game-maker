@@ -139,7 +139,8 @@ it('counts a tile as pre-generated only once the prewarm job has made it', async
     expect(before.ready).toBe(0);
     expect(before.onView).toBeGreaterThan(0);
     expect(before.gaps['kenney-tiny-dungeon']).toBeGreaterThan(0);
-    await prewarmThumbnails(f.root, f.catalogue);
+    const warmed = await prewarmThumbnails(f.root, f.catalogue, { skipCacheInventory: true });
+    expect(warmed.cache).toBeUndefined();
     const after = await sprites();
     expect(after.ready).toBe(before.ready + before.onView);
     expect(after.readyBytes).toBeGreaterThan(0);

@@ -236,6 +236,19 @@ function grouped(items: Item[]): WorkLogEntry[] {
   return out.map(({ id, at, kind, text }) => ({ id, at, kind, text }));
 }
 
+/** The launcher folders in `dir` whose workspace is this ticket, each with that workspace. */
+export async function ticketFolders(dir: string, ref: WorkRef): Promise<{ folder: string; workspace: string }[]> {
+  if (!Number.isInteger(ref.issue) || ref.issue < 1) return [];
+  const named = new RegExp(`^[a-z0-9]+-${ref.issue}$`, 'u');
+  const found: { folder: string; workspace: string }[] = [];
+  for (const name of (await readdir(dir).catch(() => [] as string[])).filter((entry) => named.test(entry))) {
+    const folder = join(dir, name);
+    const workspace = workspaceOf((await readText(join(folder, 'prepare.log'))) ?? '', ref);
+    if (workspace) found.push({ folder, workspace });
+  }
+  return found;
+}
+
 async function runEntries(folder: string, run: Run, first: boolean, workspace?: string): Promise<WorkLogEntry[]> {
   const parsed = await parsedRun(join(folder, run.file), run.stamp, workspace);
   if (!parsed) return [];
@@ -261,21 +274,6 @@ async function runEntries(folder: string, run: Run, first: boolean, workspace?: 
         ]
       : [];
   return [begin, ...grouped(items), ...finish];
-}
-
-/** The launcher's folders in `dir` that belong to this ticket: named for its number, and prepared for its repository. */
-export async function ticketFolders(dir: string, ref: WorkRef): Promise<{ folder: string; workspace: string }[]> {
-  if (!Number.isInteger(ref.issue) || ref.issue < 1) return [];
-  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) =>
-    new RegExp(`^[a-z0-9]+-${ref.issue}$`, 'u').test(name),
-  );
-  const found: { folder: string; workspace: string }[] = [];
-  for (const name of names) {
-    const folder = join(dir, name);
-    const workspace = workspaceOf((await readText(join(folder, 'prepare.log'))) ?? '', ref);
-    if (workspace) found.push({ folder, workspace });
-  }
-  return found;
 }
 
 /**

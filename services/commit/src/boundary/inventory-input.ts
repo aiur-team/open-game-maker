@@ -1,16 +1,14 @@
 import { LIBRARY_INVENTORY_FILE, MAX_LIBRARY_INVENTORY_BYTES } from '@ogm/asset-cards';
-import { gameSourcePath } from '@ogm/contracts';
 
 import { GitHubRequestError } from '../github-request.js';
-import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository } from '../types.js';
 import { gameRelative } from './game-relative.js';
 import type { BoundaryFile } from './types.js';
+import { ogmMetadataPath, type TreeEntry } from './overlay.js';
+import { fetchBlob } from './blob-input.js';
 
-export function inventoryPath(gamePath?: string): string {
-  return gamePath === undefined
-    ? LIBRARY_INVENTORY_FILE
-    : gameSourcePath(normalizeGamePath(gamePath), LIBRARY_INVENTORY_FILE);
+export function inventoryPath(gamePath?: string, ogmDir?: 'ogm'): string {
+  return ogmMetadataPath({ gamePath, ogmDir }, LIBRARY_INVENTORY_FILE);
 }
 
 type Content = { content?: string; encoding?: string; sha?: string; type?: string };
@@ -58,8 +56,16 @@ export async function selectedInventory(options: {
   repository: Repository;
   ref: string;
   gamePath?: string;
+  ogmDir?: 'ogm' | undefined;
+  tree?: TreeEntry[] | undefined;
 }): Promise<string | null | undefined> {
-  const file = options.files.find(({ path }) => gameRelative(path, undefined) === inventoryPath(options.gamePath));
+  const target = inventoryPath(options.gamePath, options.ogmDir);
+  const file = options.files.find(({ path }) => gameRelative(path, undefined) === target);
+  if (options.ogmDir && !file) {
+    const entry = options.tree?.find(({ path }) => path === target);
+    if (!entry?.sha) return null;
+    return (await fetchBlob(options.request, options.repository, entry.sha, target)).content ?? null;
+  }
   if (file) return file.status === 'removed' || file.mode === '120000' ? null : (file.content ?? null);
   return readInventory(options.request, options.repository, options.ref, options.gamePath);
 }

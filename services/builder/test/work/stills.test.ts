@@ -2,9 +2,8 @@ import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { createStillReader } from '../../src/work/stills.js';
 
 const ref = { repo: 'owner/game', issue: 12 };
@@ -101,15 +100,5 @@ describe('worker stills', () => {
     writeFileSync(join(dir, 'core-12', 'prepare.log'), 'workspace=/home/w/owner/game/12\n');
     expect(await read.stills(ref)).toEqual([]);
     expect(await createStillReader(join(dir, 'missing')).stills(ref)).toEqual([]);
-  });
-
-  it('reaches readers through the work runner, only when the host keeps stills', async () => {
-    const { ticket, read } = host();
-    save(ticket('core-12', '/home/w/owner/game/12'), 'road', { capturedAt: '2026-12-21T13:41:00Z', lane: 'Road' });
-    const github = { issues: {} as never, request: vi.fn() };
-    const runner = createGitHubWorkRunner({ ...github, stills: read });
-    expect(await runner.stills!(ref)).toHaveLength(1);
-    expect(String(await runner.stillImage!(ref, 'core-12.road'))).toBe('bytes of road');
-    expect(createGitHubWorkRunner(github).stills).toBeUndefined();
   });
 });

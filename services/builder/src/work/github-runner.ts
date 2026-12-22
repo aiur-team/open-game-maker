@@ -26,10 +26,10 @@ export type GitHubWorkRunnerDeps = {
   issues: Pick<IssuesClient, 'ensureLabel' | 'addLabels' | 'setStateLabel'>;
   request: GitHubRequest;
   events?: WorkEventLog;
-  /** The stills workers saved for a ticket (`createStillReader`); without it the runner has none to read. */
-  stills?: Required<Pick<WorkRunner, 'stills' | 'stillImage'>>;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
+  /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
+  stopWorker?: (ref: WorkRef) => Promise<void>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -144,7 +144,6 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
   }
 
   return {
-    ...deps.stills,
     ...(deps.history ? { history: deps.history } : {}),
     file: (input) => fileOnce(deps, input),
 
@@ -188,6 +187,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
             state: 'closed',
             state_reason: 'not_planned',
           });
+          // After the close, so the launcher cannot start the ticket again.
+          await deps.stopWorker?.(ref);
           return true;
         },
         { reason },

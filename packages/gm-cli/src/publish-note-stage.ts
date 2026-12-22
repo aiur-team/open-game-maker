@@ -12,6 +12,7 @@ export function stageReleaseNotes(
     publishedBuildSha: string | null;
     publishedTag: string | null;
     repoPath: string;
+    metadataPath?: string;
     repoVisibility: 'public' | 'private';
   },
 ) {
@@ -21,6 +22,7 @@ export function stageReleaseNotes(
     base: baseSha,
     head,
     repoPath: facts.repoPath,
+    metadataPath: facts.metadataPath,
     publicRepo: facts.repoVisibility === 'public',
     requireClassified: true,
   });

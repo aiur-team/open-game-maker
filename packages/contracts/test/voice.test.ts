@@ -47,3 +47,29 @@ describe('executor voice target', () => {
     );
   });
 });
+
+describe('private game conversation voice target', () => {
+  const target = {
+    kind: 'game_conversation',
+    game_id: 'g1',
+    creator_id: 'u',
+    session_id: '2d4ef52e-dff0-4ab0-aa81-130969d28704',
+    branch_id: 'version-2',
+  };
+  it('names a specific conversation branch and session', () => {
+    expect(VoiceTarget.parse(target)).toEqual(target);
+    expect(VoiceTarget.parse({ ...target, branch_id: 'main' })).toEqual({ ...target, branch_id: 'main' });
+    expect(
+      BriefingPush.safeParse({ target_key: 'game_conversation:g1:u:session', observed_at: '2026-12-11T00:00:00.000Z' })
+        .success,
+    ).toBe(true);
+  });
+
+  it.each([undefined, '', 'x'.repeat(129)])('requires a bounded branch ID (%s)', (branch_id) => {
+    expect(VoiceTarget.safeParse({ ...target, branch_id }).success).toBe(false);
+  });
+
+  it('requires a call session UUID', () => {
+    expect(VoiceTarget.safeParse({ ...target, session_id: 'session' }).success).toBe(false);
+  });
+});

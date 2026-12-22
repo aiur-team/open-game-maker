@@ -1,72 +1,7 @@
 [
   {
-    "id": "chunky-low-poly",
-    "label": "Chunky low poly",
-    "dimension": "3d",
-    "fidelity": "low poly",
-    "views": ["orbit", "follow"],
-    "creationChoice": true,
-    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
-    "packs": [],
-    "sets": [
-      {
-        "id": "chunky",
-        "label": "Chunky set",
-        "pickerFamilies": [],
-        "vendors": ["fixture"],
-        "traits": { "polycount_band": "low", "judgment": "fixture" },
-        "packs": [
-          {
-            "id": "chunky",
-            "name": "Chunky",
-            "thumbnailId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-            "compatibleWith": []
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "pixel-art",
-    "label": "Pixel art",
-    "dimension": "2d",
-    "fidelity": "pixel art",
-    "views": ["topdown", "side"],
-    "creationChoice": true,
-    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
-    "packs": [],
-    "sets": [
-      {
-        "id": "pixel-town",
-        "label": "Pixel Town",
-        "pickerFamilies": [],
-        "vendors": ["fixture"],
-        "traits": { "pixel_size": "16 px", "judgment": "fixture" },
-        "packs": [
-          {
-            "id": "pixel-town",
-            "name": "Pixel Town",
-            "thumbnailId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            "compatibleWith": []
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "id": "flat-cartoon",
-    "label": "Flat cartoon",
-    "dimension": "2d",
-    "fidelity": "flat",
-    "views": ["fixed"],
-    "creationChoice": true,
-    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
-    "packs": [],
-    "sets": []
-  },
-  {
     "id": "isometric-2d",
-    "label": "Isometric 2D",
+    "label": "Isometric",
     "dimension": "2d",
     "fidelity": "pixel art",
     "views": ["iso", "follow"],
@@ -77,7 +12,7 @@
       {
         "id": "smallscaleint",
         "label": "SmallScaleInt",
-        "pickerFamilies": ["pixel-art"],
+        "pickerFamilies": [],
         "vendors": ["smallscaleint"],
         "traits": { "perspective": "isometric 2:1", "judgment": "one set" },
         "packs": [
@@ -206,6 +141,104 @@
         }
       }
     ]
+  },
+  {
+    "id": "pixel-art",
+    "label": "Pixel art",
+    "dimension": "2d",
+    "fidelity": "pixel art",
+    "views": ["topdown", "side"],
+    "creationChoice": true,
+    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": [
+      {
+        "id": "pixel-town",
+        "label": "Pixel Town",
+        "pickerFamilies": [],
+        "vendors": ["fixture"],
+        "traits": { "pixel_size": "16 px", "judgment": "fixture" },
+        "packs": [
+          {
+            "id": "pixel-town",
+            "name": "Pixel Town",
+            "thumbnailId": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "compatibleWith": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "chunky-low-poly",
+    "label": "Chunky low poly",
+    "dimension": "3d",
+    "fidelity": "low poly",
+    "views": ["orbit", "follow"],
+    "creationChoice": true,
+    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": [
+      {
+        "id": "chunky",
+        "label": "Chunky set",
+        "pickerFamilies": [],
+        "vendors": ["fixture"],
+        "traits": { "polycount_band": "low", "judgment": "fixture" },
+        "packs": [
+          {
+            "id": "chunky",
+            "name": "Chunky",
+            "thumbnailId": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "compatibleWith": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "detailed-low-poly",
+    "label": "Detailed low poly",
+    "dimension": "3d",
+    "fidelity": "3d",
+    "views": ["orbit", "follow"],
+    "creationChoice": true,
+    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": []
+  },
+  {
+    "id": "stylized-3d",
+    "label": "Stylized 3D",
+    "dimension": "3d",
+    "fidelity": "3d",
+    "views": ["orbit", "follow"],
+    "creationChoice": true,
+    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": []
+  },
+  {
+    "id": "photoreal",
+    "label": "Realistic 3D",
+    "dimension": "3d",
+    "fidelity": "3d",
+    "views": ["orbit", "follow"],
+    "creationChoice": true,
+    "coverage": { "characters": false, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": []
+  },
+  {
+    "id": "flat-cartoon",
+    "label": "Flat cartoon",
+    "dimension": "2d",
+    "fidelity": "flat",
+    "views": ["fixed"],
+    "creationChoice": true,
+    "coverage": { "characters": true, "environment": true, "props": true, "ui": false, "sfx": false, "music": false },
+    "packs": [],
+    "sets": []
   },
   {
     "id": "sketch",

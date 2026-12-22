@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path';
 import { checkApprovedState } from '../../approved-state-check.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { saveApprovedReference } from '../../look/approved-reference.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 
 export const command: GmCommand = {
   name: 'check approved-state',
@@ -23,7 +23,7 @@ export const command: GmCommand = {
     const slug = flags.game;
     if (slug !== undefined && (typeof slug !== 'string' || !/^[a-z0-9][a-z0-9-]*$/u.test(slug)))
       throw new UsageError('invalid game slug', 'gm help check approved-state');
-    const game = typeof slug === 'string' ? join(root, 'games', slug) : gameDir(ctx.cwd, root);
+    const game = typeof slug === 'string' ? join(root, 'games', slug) : gameMetadataDir(ctx.cwd, root);
     if (typeof flags['capture-reference'] === 'string') {
       if (flags.base || flags.screen)
         throw new UsageError('a reference capture cannot run a comparison', 'gm help check approved-state');

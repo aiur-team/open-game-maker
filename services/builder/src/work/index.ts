@@ -4,3 +4,4 @@ export * from './github-runner.js';
 export * from './intake.js';
 export * from './run-log.js';
 export * from './stills.js';
+export * from './worker-stop.js';

@@ -2,6 +2,7 @@ import {
   createGitHubWorkRunner,
   createRunLogHistory,
   createStillReader,
+  createWorkerStop,
   createWorkEventLog,
   githubRequest,
   workRunnerIntake,
@@ -10,15 +11,17 @@ import {
   type IssuesClient,
 } from '@ogm/builder';
 import { ConfigError, loadEnv } from '@ogm/config';
+import type { WorkRunner } from '@ogm/contracts';
 
 import type { AppDeps } from '../app/types.js';
-import { markRunning, markTerminal, type LifecycleDeps } from './spend-cap.js';
+import { markRunning, type LifecycleDeps } from './spend-cap.js';
+import { markJobTerminal } from './terminal.js';
 import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
 import { startWorkPoller } from './work-poller.js';
 
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
-// `OGM_RUN_LOGS_DIR`: the launcher's per-ticket run logs, which the runner reads back as each task's history (#3518)
-// and its workers' stills (#2955).
+// `OGM_RUN_LOGS_DIR`: the launcher's per-ticket state. The runner reads its run logs back as each task's history
+// (#3518), its workers' stills (#2955) and its unit names to stop a cancelled ticket's worker (#3667).
 const workEnvSpec = {
   OGM_WORK_RUNNER: { kind: 'string', default: 'github' },
   OGM_RUN_LOGS_DIR: { kind: 'path', required: false },
@@ -65,12 +68,13 @@ export function createWorkDispatch(
     };
   }
   const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
-  const runner = createGitHubWorkRunner({
+  const github = createGitHubWorkRunner({
     issues: input.issues,
     request,
     events: createWorkEventLog(deps.db),
-    ...(runLogs ? { history: createRunLogHistory(runLogs), stills: createStillReader(runLogs) } : {}),
+    ...(runLogs ? { history: createRunLogHistory(runLogs), stopWorker: createWorkerStop(runLogs, input.log) } : {}),
   });
+  const runner: WorkRunner = { ...github, ...(runLogs ? createStillReader(runLogs) : {}) };
   deps.registry.workRunner = runner;
   return {
     intake: workRunnerIntake(
@@ -80,14 +84,15 @@ export function createWorkDispatch(
       `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
     ),
     // The label queue needs no daemon: intake files app jobs even with aiur off, or they are accepted but never filed.
-    start: (intake) => {
+    start: (intake, aiurOn) => {
       intake.start();
       const stopPoller = startWorkPoller({
         db: deps.db,
         runner,
+        aiurOn,
         markRunning: (jobId) => void markRunning(input.lifecycle, jobId),
-        // No aiur usage arrives to settle a deferred release, so the reservation is released at the terminal.
-        markTerminal: (jobId, state) => void markTerminal(input.lifecycle, jobId, state),
+        // A runner job releases its reservation here; an aiur job keeps it until aiur reports the cost.
+        markTerminal: (jobId, state) => markJobTerminal(input.lifecycle, jobId, state),
         log: input.log,
       });
       // Review verdicts on app-filed tickets: the aiur review sync runs only while aiur is on (#3432).

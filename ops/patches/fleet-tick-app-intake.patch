@@ -1,7 +1,8 @@
 --- a/fleet-tick.py
 +++ b/fleet-tick.py
-@@ -146,2 +146,59 @@
-
+@@ -145,4 +145,75 @@
+ 
+ 
 +def discover_app_work(units, skip):
 +    try:
 +        result = sh(["gm", "work", "ingest", "--ready-only", "--json"], timeout=300)
@@ -52,6 +53,7 @@
 +
 +
 +def ready_app(labels):
++    # A test game's planner children carry agent:parked, so they never start; a real game's are ready like any app ticket.
 +    return "source:app" in labels and "agent:todo" in labels and not any(
 +        label == "hold" or label.startswith(("hold:", "pc:"))
 +        or (label.startswith("agent:") and label not in {"agent:todo", "agent:queued"})
@@ -59,48 +61,81 @@
 +    )
 +
 +
++def stop_cancelled(units):
++    """Stop workers whose ticket was cancelled in the app. The API stops the unit when Stop is pressed; this catches a
++    worker that was still starting then."""
++    for kind, n in list(units):
++        info = gh_json(["issue", "view", n, "-R", REPO[kind], "--json", "state,labels"])
++        labels = {l["name"].lower() for l in (info or {}).get("labels", [])}
++        if not info or info["state"] != "CLOSED" or not {"source:app", "agent:cancelled"} <= labels:
++            continue
++        unit = open(f"{CD}/{kind}-{n}/unit").read().strip()
++        if act(f"stop {kind}-{n} ({unit}): cancelled in the app", ["systemctl", "--user", "stop", unit]).returncode == 0:
++            units.pop((kind, n))
++
++
  def main():
-@@ -305,4 +362,9 @@
-
+     lk = open(f"{S}/fleet-tick{'.dry' if DRY else ''}.lock", "w")
+@@ -312,6 +383,12 @@
+         open(QUEUE, "w").write("".join(l + "\n" for l in qlines[:cut] + top + qlines[cut:] + end))
+ 
 -    # 4. Launch from the queue while the gate passes.
 +    # 4. Launch from the queue while the gate passes. Intake is under the tick's existing lock,
 +    # after requeues so they cannot displace creator work; the final queue writer persists held rows.
++    stop_cancelled(units)
 +    app_keys = discover_app_work(units, skip)
      lines = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
 +    lines = prioritize_app_work(lines, app_keys)
 +    if app_keys:
 +        log(f"APP INTAKE prioritized {len(app_keys)} issue(s)")
      keep, launched = [], 0
-@@ -318,2 +380,5 @@
+     pc_live = None
+@@ -325,4 +402,7 @@
+             continue
          kind, n, opts = parts[0], parts[1], parts[2:]
 +        app_intake = opts == ["--app-intake"]
 +        if app_intake:
 +            opts = []  # The fleet owns this marker; codex-launch never sees it.
          if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING:
-@@ -333,2 +398,7 @@
-             log(f"QUEUE drop {kind}-{n}: closed"); continue
+             keep += lines[i:]; log(f"FULL {MAX_RUNNING} running; {len(lines) - i} queued"); break
+@@ -343,4 +423,9 @@
+         if own and "own:nuc" not in own:  # 12-21: one claim label per ticket across the NUC, the PC and both clouds
+             log(f"QUEUE drop {kind}-{n}: claimed by {own[0]}"); continue
 +        labels = {l["name"].lower() for l in info["labels"]}
 +        app_ready = ready_app(labels)
 +        # Recheck only rows created by discovery; an operator or PR requeue can target app rework.
 +        if app_intake and not app_ready:
 +            log(f"QUEUE drop {kind}-{n}: app work is no longer ready"); continue
          if any("worker is on this ticket on the PC" in c["body"] and c.get("createdAt", "") > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 172800)) for c in info["comments"]):  # 12-21: only a claim from the last 2 days counts; old PC claims held 2882 after the PC stopped
-@@ -342,6 +412,8 @@
-         b = sh(["gh", "api", f"repos/{REPO[kind]}/issues/{n}/dependencies/blocked_by", "-q", '[.[]|select(.state=="open")|.number]|join(" ")'])
+             log(f"QUEUE drop {kind}-{n}: PC-owned (Executor comment)"); continue
+@@ -351,9 +436,13 @@
+         if kind == "core" and n in pc_live:
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: live on the PC"); continue
+-        b = sh(["gh", "api", f"repos/{REPO[kind]}/issues/{n}/dependencies/blocked_by", "-q", '[.[]|select(.state=="open")|.number]|join(" ")'])
++        b = sh(["gh", "api", f"repos/{REPO[kind]}/issues/{n}/dependencies/blocked_by", "-q",
++                # The app removes a planner child's link to its New Game request when it gives the child a job slot. Until then the link holds it, even after the request closes.
++                '[.[]|select(.state=="open" or any(.labels[]?; .name=="request:new-game"))|.number]|join(" ")'])
 +        if b.returncode and app_ready:
 +            keep.append(line); log(f"QUEUE keep {kind}-{n}: app dependency read failed"); continue
          if b.stdout.strip():
              keep.append(line); log(f"QUEUE keep {kind}-{n}: blocked by {b.stdout.strip()}"); continue
 -        labels = {l["name"] for l in info["labels"]}
--        threshold = 56 if kind == "og" and labels & {"priority:1", "priority:2"} else 52
+-        threshold = 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
 +        # Creator work may launch up to the existing pause boundary; memory and Zomboid checks still apply.
-+        threshold = 60 if app_ready else 56 if kind == "og" and labels & {"priority:1", "priority:2"} else 52
++        threshold = 85 if app_ready else 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
          ok, why = gate(threshold)
-@@ -351,2 +423,3 @@
+         if not ok:
+@@ -362,2 +451,3 @@
          if DRY:
 +            units[(kind, n)] = NOW
              log(f"would launch {kind}-{n}: {' '.join(shlex.quote(x) for x in cmd)} ({why})"); launched += 1; continue
-@@ -359,2 +432,3 @@
+@@ -369,6 +459,9 @@
+         log(f"LAUNCH {kind}-{n} [{be}] {' '.join(opts)}: {tail}")
          if r.returncode == 0:
 +            units[(kind, n)] = NOW
              launched += 1
+             track[f"{kind}-{n}"] = {"until": NOW + 86400}
++            if app_ready:
++                stop_cancelled({(kind, n): NOW})  # Stop pressed during the minutes a launch takes
+         elif r.returncode == 3 and "usage" in tail:
+             keep += lines[i:]; break

@@ -79,6 +79,7 @@ defmodule OgmVoice.Cache do
   defp check_key("build:" <> id) when id != "", do: :ok
   defp check_key("questions:" <> id) when id != "", do: :ok
   defp check_key("edit:" <> id) when id != "", do: :ok
+  defp check_key("game_conversation:" <> id) when id != "", do: :ok
   defp check_key("ticket:" <> id) when id != "", do: :ok
   defp check_key("executor:" <> id) when id != "", do: :ok
   defp check_key(_key), do: {:error, :invalid_target_key}
