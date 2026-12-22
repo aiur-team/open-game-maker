@@ -40,6 +40,7 @@ import { breadcrumb } from '../telemetry/telemetry';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
+import { declaredPanelState } from './panel-reports';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
@@ -756,23 +757,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
     if (current.manifest) {
-      const declared = new Map<string, NonNullable<GameManifest['editorPanels']>[number]>(
-        current.manifest.editorPanels?.map((panel) => [panel.id, panel]) ?? [],
-      );
-      current = {
-        ...current,
-        editorPanels: Object.fromEntries(
-          panels.flatMap(({ id, visible, values }) => {
-            const panel = declared.get(id);
-            if (!panel) return [];
-            const controls = new Set(panel.controls);
-            const currentValues = Object.fromEntries(
-              Object.entries(values ?? {}).filter(([controlId]) => controls.has(controlId)),
-            );
-            return [[id, { visible, values: currentValues }]];
-          }),
-        ),
-      };
+      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
       publish();
     }
   });

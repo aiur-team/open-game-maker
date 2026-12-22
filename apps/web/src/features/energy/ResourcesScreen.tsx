@@ -6,14 +6,15 @@ import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import { useEnergy } from './api';
 import { ResourceAdmin } from './ResourceAdmin';
 import { ResourceBalances } from './ResourceBalances';
-import { ResourceGames } from './ResourceGames';
+import { ResourceGames, ResourceGameWork } from './ResourceGames';
 import { periodText } from './resource-format';
 import { remainingPercent, resourceReadings } from './resource-readings';
 import { BackIcon, MineralsUsed } from './ResourceRows';
 import './resources-board.css';
 import './resources.css';
 
-export type ResourcesContext = 'games' | 'admin';
+type ResourcesProps =
+  { context: 'games' | 'admin' } | { context: 'editor'; game: { id: string; title?: string }; back: string };
 
 const CONTEXTS = {
   games: { scope: 'All games', back: '/all' },
@@ -21,14 +22,16 @@ const CONTEXTS = {
 } as const;
 
 /**
- * Resources opened from game select or from admin (#3050), ported from docs/design/ux-canvas/project/Resources.dc.html
- * (markup lines 17-165; ResourcesGames.dc.html and ResourcesAdmin.dc.html pick the context).
+ * Resources opened from game select, from admin (#3050) or from a game's editor (#3013), ported from
+ * docs/design/ux-canvas/project/Resources.dc.html (markup lines 17-165; ResourcesGames.dc.html and
+ * ResourcesAdmin.dc.html pick the context, and the board itself is the editor's).
  */
-export function ResourcesScreen({ context }: { context: ResourcesContext }) {
+export function ResourcesScreen(props: ResourcesProps) {
   const wide = useApprovedDesktopLayout();
   const navigate = useNavigate();
   const page = useRef<HTMLDivElement>(null);
-  const { scope, back } = CONTEXTS[context];
+  const { context } = props;
+  const { scope, back } = context === 'editor' ? { scope: props.game.title, back: props.back } : CONTEXTS[context];
   const goBack = useCallback(() => navigate(back), [navigate, back]);
   useControllerNavigation(page, false, goBack);
   const { data } = useEnergy();
@@ -62,7 +65,9 @@ export function ResourcesScreen({ context }: { context: ResourcesContext }) {
         <div className="rs-body">
           <ResourceBalances admin={context === 'admin'} />
           <div className="rs-main">
-            {context === 'games' ? <ResourceGames wide={wide} /> : <ResourceAdmin wide={wide} />}
+            {context === 'games' ? <ResourceGames wide={wide} /> : null}
+            {context === 'admin' ? <ResourceAdmin wide={wide} /> : null}
+            {context === 'editor' ? <ResourceGameWork gameId={props.game.id} wide={wide} /> : null}
           </div>
         </div>
       </MineralsUsed.Provider>

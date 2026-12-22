@@ -124,6 +124,7 @@ export function renderEditor({
     manifest: {
       controls: testControls,
       editorCategories: categories,
+      presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
       tools: ['select'],
       ...manifest,
     } as unknown as GameManifest,
@@ -138,12 +139,13 @@ export function renderEditor({
     onDelete: vi.fn(),
     onDuplicate: vi.fn(),
     onInstanceCount: vi.fn(),
+    defaults: doc,
     ...props,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, queryFn: () => ({ sources: [] }) } } });
   const tree = (next: Partial<ShellProps> = {}) => (
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/g/game?mode=edit&v=b_side']}>
         <EditorShell {...shell} {...next} session={next.session ?? sessionStore.getState()} />
       </MemoryRouter>
     </QueryClientProvider>
