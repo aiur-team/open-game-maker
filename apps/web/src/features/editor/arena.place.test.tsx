@@ -1,0 +1,146 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import * as notify from '../../lib/notify/slice';
+import { useArena } from './arena';
+import type { GameFrameController } from './frame';
+
+afterEach(cleanup);
+
+const slime = { id: 'slime', label: 'Slime', data: { hp: 17 } };
+const point = { x: 0.5, y: 0.5 };
+type Refusal = { phase: 'edit' | 'play' | 'reset' | 'close'; operationId: string; message: string };
+
+/** An open arena with the slime picked, over a game that puts each thing one cell further along. */
+function openArena() {
+  let sequence = 0;
+  let report!: (failure: Refusal) => void;
+  let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
+  const send = vi.fn((_update: { phase: string; layout: unknown[] }) => `arena-${++sequence}`);
+  const project = vi.fn(async (): Promise<[number, number, number] | null> => [project.mock.calls.length, 0, 0]);
+  const frame = {
+    editorArena: send,
+    onArenaError: (callback: typeof report) => ((report = callback), vi.fn()),
+    onArenaApplied: (callback: typeof applied) => ((applied = callback), vi.fn()),
+    setMode: vi.fn(),
+    project,
+  } as unknown as GameFrameController;
+  const { result } = renderHook(() => useArena(frame, 'game', vi.fn()));
+  act(() => result.current.select(slime));
+  const last = () => send.mock.results.at(-1)!.value as string;
+  return {
+    arena: () => result.current,
+    last,
+    project,
+    send,
+    place: () => act(() => result.current.place(point)),
+    /** The game's own arena refuses a change it was sent, the last one unless told otherwise. */
+    refuse: (operationId = last()) => act(() => report({ phase: 'edit', operationId, message: 'no room there' })),
+    closed: () => act(() => applied({ phase: 'close', operationId: last() })),
+  };
+}
+
+describe('placing', () => {
+  it('is one change to the layout and gives the new thing’s id', async () => {
+    const { arena, place, send } = openArena();
+    send.mockClear();
+    const id = await place();
+    const thing = { id, enemy: 'slime', position: [1, 0, 0], data: { hp: 17 } };
+    expect(arena().layout).toEqual([thing]);
+    expect(send.mock.calls).toEqual([[{ phase: 'edit', layout: [thing] }]]);
+  });
+
+  it('gives nothing and changes nothing where the game has no spot', async () => {
+    const { arena, place, project, send } = openArena();
+    project.mockResolvedValue(null);
+    send.mockClear();
+    expect(await place()).toBeUndefined();
+    expect(arena().layout).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('gives nothing when the layout would no longer fit the bridge', async () => {
+    const { arena, place, send } = openArena();
+    act(() => arena().select({ ...slime, data: 'x'.repeat(BRIDGE_MAX_BYTES) }));
+    send.mockClear();
+    expect(await place()).toBeUndefined();
+    expect(arena()).toMatchObject({ layout: [], error: expect.stringContaining('The arena is full') });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('names the approved asset it places, and none for the game’s own things', async () => {
+    const { arena, place } = openArena();
+    act(() => arena().select({ id: 'monsters', label: 'Skeleton' }, 't1:kit/skeleton@default'));
+    await place();
+    act(() => arena().select(slime));
+    await place();
+    expect(arena().layout).toEqual([
+      { id: expect.any(String), enemy: 'monsters', asset: 't1:kit/skeleton@default', position: [1, 0, 0] },
+      { id: expect.any(String), enemy: 'slime', position: [2, 0, 0], data: { hp: 17 } },
+    ]);
+  });
+
+  it('puts the card down without closing the arena', async () => {
+    const { arena, place, send } = openArena();
+    send.mockClear();
+    act(() => arena().disarm());
+    expect(arena()).toMatchObject({ active: true, selected: undefined });
+    expect(await place()).toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('a change the game refuses after it was made', () => {
+  it('leaves the new thing out again and shows the game the layout before it', async () => {
+    const { arena, last, place, refuse, send } = openArena();
+    await place();
+    const before = structuredClone(arena().layout);
+    await place();
+    refuse();
+    expect(arena()).toMatchObject({ layout: before, error: 'Could not update the arena. Try again.' });
+    expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: before });
+    // The game can refuse that layout too: there is nothing left to take back, so nothing more is sent.
+    const again = last();
+    send.mockClear();
+    refuse(again);
+    expect(arena().layout).toEqual(before);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('takes back what was built on it, whatever the game answers to that', async () => {
+    const { arena, last, place, refuse, send } = openArena();
+    await place();
+    const refused = last();
+    await place();
+    const later = last();
+    refuse(refused);
+    expect(arena().layout).toEqual([]);
+    refuse(later);
+    expect(arena().layout).toEqual([]);
+    expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [] });
+  });
+
+  it('puts a thing back that the game would not remove', async () => {
+    const { arena, place, refuse } = openArena();
+    const id = (await place())!;
+    act(() => arena().remove(id));
+    expect(arena().layout).toEqual([]);
+    refuse();
+    expect(arena().layout).toEqual([expect.objectContaining({ id })]);
+  });
+
+  it('stays out when the arena opens again, if it was closed meanwhile', async () => {
+    const toast = vi.spyOn(notify, 'pushToast').mockImplementation(() => undefined);
+    const { arena, closed, last, place, refuse, send } = openArena();
+    await place();
+    const edit = last();
+    act(() => arena().close());
+    refuse(edit);
+    expect(toast).toHaveBeenCalledWith('Could not update the arena. Try again.');
+    toast.mockRestore();
+    closed();
+    act(() => arena().select(slime));
+    expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [] });
+  });
+});

@@ -1,12 +1,12 @@
 import { TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FocusZone, initFocus } from '../../lib/input';
 import * as gamepad from '../../lib/input/gamepad';
 import * as notify from '../../lib/notify/slice';
-import { ArenaPanel, ArenaSurface, useArena } from './arena';
+import { ArenaSurface, useArena } from './arena';
+import { ArenaPanel } from './ArenaPanel';
 import { DevPanelHost } from './DevPanelHost';
 import type { GameFrameController } from './frame';
 
@@ -278,41 +278,6 @@ it('waits for a selected position to project before starting play', async () => 
     phase: 'play',
     layout: [expect.objectContaining({ enemy: 'slime', position: [1, 2, 3] })],
   });
-});
-
-it('rejects an oversized placement before updating the game or authored layout', async () => {
-  const send = vi.fn();
-  const placement = { id: 'x'.repeat(36), enemy: 'slime', position: [1, 0, 1], data: '' };
-  const envelope = {
-    v: 1,
-    id: 'x'.repeat(64),
-    t: 'editor.arena',
-    payload: { phase: 'reset', layout: [placement], operationId: 'x'.repeat(64) },
-  };
-  const data = 'x'.repeat(BRIDGE_MAX_BYTES - JSON.stringify(envelope).length + 1);
-  expect(
-    JSON.stringify({ ...envelope, payload: { phase: 'reset', layout: [{ ...placement, data }] } }).length,
-  ).toBeLessThanOrEqual(BRIDGE_MAX_BYTES);
-  const frame = {
-    editorArena: send,
-    setMode: vi.fn(),
-    project: vi.fn().mockResolvedValue([1, 0, 1]),
-  } as unknown as GameFrameController;
-  function Harness() {
-    const arena = useArena(frame, 'game', vi.fn());
-    return (
-      <>
-        <ArenaPanel arena={arena} disabled={false} enemies={[{ id: 'slime', label: 'Slime', data }]} />
-        <ArenaSurface arena={arena} />
-      </>
-    );
-  }
-  render(<Harness />);
-  fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-  fireEvent.click(screen.getByLabelText('Arena placement'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('The arena is full');
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole('button', { name: /Remove Slime/ })).not.toBeInTheDocument();
 });
 
 it.each([false, true])('reports a failed projection and permits another attempt (rejected: %s)', async (rejected) => {

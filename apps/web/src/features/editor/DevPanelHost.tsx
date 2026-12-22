@@ -9,7 +9,8 @@ import {
 } from '../../components/glass/GlassDevPanel';
 import { FocusZone } from '../../lib/input';
 import { DevPanel, groupActions } from './DevPanel';
-import { ArenaPanel, useArenaButtonFocus, type ArenaControls } from './arena';
+import type { ArenaControls } from './arena';
+import { ArenaPanel, useArenaButtonFocus } from './ArenaPanel';
 import { DevPanelControls } from './DevPanelControls';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SplitCompare } from './SplitCompare';
