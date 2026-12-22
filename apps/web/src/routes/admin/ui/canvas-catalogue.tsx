@@ -94,7 +94,7 @@ function entry(
 
 export const USER_LIST_ENTRY = entry(
   'glass-user-list',
-  ['GlassUserList', 'GlassUserRow'],
+  ['GlassUserList', 'GlassUserRow', 'GlassUserChevron'],
   'Users, members and invitations use divided glass lists with role-coloured avatars.',
   'glass',
   () => (

@@ -22,3 +22,27 @@ it('moves vertically past the paired Resume and Leave actions', () => {
   expect(restart).toHaveFocus();
   panel.remove();
 });
+
+it('moves up and down from row to row, and sideways to the control beside one', () => {
+  const panel = document.createElement('div');
+  panel.innerHTML = ['v3', 'v2', 'v1']
+    .map((name) => `<button>${name}</button><a href="#" data-beside>Play</a>`)
+    .join('');
+  document.body.append(panel);
+  panel.addEventListener('keydown', moveMenuFocus);
+  const [first, playFirst, second, , last] = panel.querySelectorAll<HTMLElement>('button, a');
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+  first!.focus();
+  press('ArrowDown');
+  expect(second).toHaveFocus();
+  press('ArrowUp');
+  expect(first).toHaveFocus();
+  press('ArrowRight');
+  expect(playFirst).toHaveFocus();
+  press('ArrowDown');
+  expect(second).toHaveFocus();
+  first!.focus();
+  press('ArrowUp');
+  expect(last).toHaveFocus();
+  panel.remove();
+});

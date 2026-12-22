@@ -168,6 +168,7 @@ type PlayButtonProps = Omit<
   href?: never;
 };
 type PlayLinkProps = Pick<OrbProps, 'className' | 'size' | 'aria-describedby'> & {
+  'aria-label'?: string;
   wide?: never;
   fill?: never;
   label?: never;
@@ -194,14 +195,14 @@ export function GlassPlayButton({
 
   if (props.to !== undefined) {
     return (
-      <Link {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+      <Link {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </Link>
     );
   }
   if (props.href !== undefined) {
     return (
-      <a {...props} className={orbClasses('go', size, playClass)} aria-label="Play">
+      <a {...props} className={orbClasses('go', size, playClass)} aria-label={props['aria-label'] ?? 'Play'}>
         {icon}
       </a>
     );

@@ -13,7 +13,13 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
 
   const buttonsAndLinks = 'button:not(:disabled, [aria-disabled="true"]), a[href]';
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
-  const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter((control) => !control.closest('[hidden]'));
+  // Up and down pass a control that stands beside another one in its row.
+  const vertical = event.key === 'ArrowDown' || event.key === 'ArrowUp';
+  const isPassed = (control: HTMLElement) =>
+    vertical && control.dataset.beside !== undefined && control !== document.activeElement;
+  const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter(
+    (control) => !control.closest('[hidden]') && !isPassed(control),
+  );
   const current = controls.findIndex((control) => control === document.activeElement);
   const resume = controls.findIndex((control) => control.dataset.part === 'resume');
   const leave = controls.findIndex((control) => control.dataset.part === 'leave');

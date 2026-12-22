@@ -337,7 +337,7 @@ it('lists releases newest first and offers roll back only for older ones', async
   expect(screen.queryByRole('button', { name: /^Roll back/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^v1/ }));
   expect(screen.getByRole('button', { name: /^Roll back to v1/ })).toBeVisible();
-  const play = screen.getByRole('link', { name: 'Play' });
+  const play = screen.getByRole('link', { name: 'Play v1' });
   expect(play).toHaveAttribute('href', '/g/g1?build=b1');
   expect(play).not.toHaveTextContent(/\S/);
 });
