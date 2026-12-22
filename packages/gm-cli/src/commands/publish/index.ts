@@ -766,7 +766,7 @@ export const command: GmCommand = {
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
-        ...grants.record(),
+        ...grants.record(work, git),
       });
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);
