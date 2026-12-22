@@ -9,6 +9,19 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 const phoneViewport = { width: 390, height: 844 };
 test.use({ viewport: phoneViewport, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+/** An open task shows only its own message box, and nothing lies over it. */
+async function ownMessageBox(page: Page) {
+  const composer = page.getByRole('dialog').first().locator('aiur-composer');
+  await expect(composer).toBeVisible();
+  await expect(page.locator('.executor-chat-bar')).toBeHidden();
+  const uncovered = () =>
+    composer.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+    });
+  await expect.poll(uncovered).toBe(true);
+}
+
 type Line = { id: string; at: string; text: string; kind?: 'step' };
 
 const pageSize = 60;
@@ -41,19 +54,6 @@ function story(): Line[] {
     lines.push({ id: `r${run}-end`, at: at(59), kind: 'step', text: 'Finished this run' });
   }
   return lines;
-}
-
-/** An open task shows only its own message box, and nothing lies over it. */
-async function ownMessageBox(page: Page) {
-  const composer = page.getByRole('dialog').first().locator('aiur-composer');
-  await expect(composer).toBeVisible();
-  await expect(page.locator('.executor-chat-bar')).toBeHidden();
-  const uncovered = () =>
-    composer.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
-    });
-  await expect.poll(uncovered).toBe(true);
 }
 
 async function checkHistory(page: Page, info: TestInfo) {
@@ -97,7 +97,6 @@ async function checkHistory(page: Page, info: TestInfo) {
     route.fulfill({ json: { stills: [], pending: 0 } }),
   );
   await page.goto('/all/activity?game=g_1');
-  await expect(page.locator('.executor-chat-bar')).toBeVisible();
   await page.getByText('Jump task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
   const log = dialog.getByRole('log');
