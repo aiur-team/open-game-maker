@@ -175,6 +175,8 @@ describe('a page that nobody looks at, but that stays connected', () => {
     const guest = await enter(room, 'guest');
     answers(host, guest);
     guest.send('match.pause.request', { away: true });
+    // The room has to hear it before the two minutes, or they would not count for it.
+    await sleep(60);
     await passes(120);
     const stop = host.waitForMessage('net.pause.prepare', 4_000);
     await startMatch(room, host);
