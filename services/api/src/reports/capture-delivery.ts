@@ -15,7 +15,6 @@ import {
 import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import { findGame } from '../games/games.js';
-import { reportCaptures } from './stills.js';
 import { findReport } from './store.js';
 
 // One message per report, even if approval or recovery is retried after a lost response.
@@ -54,7 +53,7 @@ export async function deliverReportCaptures(deps: AppDeps, reportId: string): Pr
     if (getChatRow(deps.sqlite, id)?.mirrorState !== 'sent') throw new Error('report_capture_mirror_pending');
     return;
   }
-  const captures = reportCaptures(report);
+  const captures = JSON.parse(report.capturesJson) as { label: string; image: string }[];
   const owner = findGame(deps.db, report.gameId).ownerId;
   const uploads: AttachmentRow[] = [];
   let unreadable = false;

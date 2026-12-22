@@ -1,12 +1,6 @@
 import { configureHostCapabilities } from './boot-capabilities.js';
 import { missingWasmRequirement } from '@ogm/contracts/browser';
-import {
-  REPORT_STILL_OFFSETS_MS,
-  SDK_PROTOCOL,
-  hostToGameSchema,
-  type Envelope,
-  type HostToGame,
-} from '@ogm/contracts/bridge';
+import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameModule, PlayerSettings, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 import { openGameBridge } from '@ogm/iframe-bridge';
@@ -40,7 +34,7 @@ import {
   snapshotReportFrame,
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
-import { createReportFrameRing } from '../saves/report-frame-ring.js';
+import { createReportFrameRing, REPORT_STILL_MAX_MS } from '../saves/report-frame-ring.js';
 import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
 import { onDrawnFrame } from '../three/drawn-frame.js';
 import { installQa } from './qa.js';
@@ -455,7 +449,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_OFFSETS_MS.at(-1) } : {}),
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_MAX_MS } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
       ...(instance.worldToScreen ? { screenTracking: true } : {}),

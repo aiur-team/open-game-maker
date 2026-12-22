@@ -1,5 +1,8 @@
 import { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from '@ogm/contracts/bridge';
 
+/** How far back a build that keeps this ring can answer `capture.still`. */
+export const REPORT_STILL_MAX_MS = Math.max(...REPORT_STILL_OFFSETS_MS);
+
 /** A bounded history of bitmap snapshots; encoding is deliberately deferred. */
 export function createReportFrameRing(options: {
   onFrame(callback: () => void): () => void;

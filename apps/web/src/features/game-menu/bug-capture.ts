@@ -9,6 +9,13 @@ export const BUG_STILLS: readonly (readonly [ReportStillOffset, string])[] = [
   [10_000, '−10 s'],
   [15_000, '−15 s'],
 ];
+/** How the sheet reads each label aloud. */
+export const CAPTURE_NAMES: Readonly<Record<string, string>> = {
+  Now: 'now',
+  '−5 s': '5 seconds ago',
+  '−10 s': '10 seconds ago',
+  '−15 s': '15 seconds ago',
+};
 export type BugReplay = ReplayRecord;
 /** `attempt` names one bug: a retry sends the same one, so it never files twice. */
 export type FileBug = (

@@ -22,7 +22,6 @@ import type {
   PlacementResult,
   PlayerSettings,
   Pose,
-  ReportStillOffset,
   SaveData,
   SceneOpening,
   TargetRef,
@@ -156,7 +155,7 @@ export type GameFrameController = FrameControls & {
    * within `timeoutMs`. Read by the diagnostics overlay; nothing in the product path calls it.
    */
   netInfo(timeoutMs?: number): Promise<unknown>;
-  captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill: GameFrame['captureStill'];
   captureReport?(): Promise<string | undefined>;
   /** The running game serialized now. Rejects when the build cannot answer. */
   captureSave?: GameFrame['captureSave'];

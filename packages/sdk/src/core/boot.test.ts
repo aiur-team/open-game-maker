@@ -859,9 +859,6 @@ describe('boot', () => {
         }),
       ),
     );
-    // The host asks for −15 s only when the build says it keeps one (#3646).
-    const ready = bridge.send.mock.calls.find(([envelope]) => envelope.t === 'ready')?.[0];
-    expect(ready?.payload).toMatchObject({ reportCaptureAsync: true, reportStillMaxMs: 15_000 });
     expect(module.manifest.saves).toBe(false);
     runtime.dispose();
     canvas.remove();

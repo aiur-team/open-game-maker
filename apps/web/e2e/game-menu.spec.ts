@@ -204,7 +204,6 @@ for (const viewport of viewports) {
     await expect(now).toHaveAttribute('aria-pressed', 'true');
     await expect(fiveSeconds).toHaveAttribute('aria-pressed', 'true');
     await expect(tenSeconds).toHaveAttribute('aria-pressed', 'true');
-    // This fixture is a build from before the fourth still, so it is never asked for one (#3646).
     await expect(bug.getByRole('button', { name: /^Screenshot 15 seconds ago/i })).toHaveCount(0);
     await fiveSeconds.click();
 

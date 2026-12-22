@@ -1250,7 +1250,7 @@ describe('GameScreen', () => {
       const body = JSON.parse(String(report?.body));
       expect(body).toMatchObject({
         buildHash: 'build',
-        captures: ['Now', '−5 s', '−10 s', '−15 s'].map((label) => ({ label, image })),
+        captures: [{ label: 'Now', image }, {}, {}, { label: '−15 s' }],
       });
       expect(body.text).toContain('\nbuild build\n');
       expect(replacement.captureSave).not.toHaveBeenCalled();

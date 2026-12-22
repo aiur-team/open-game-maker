@@ -10,7 +10,6 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { putCreatorImage } from '../build-chat/media.js';
 import { insertChatRow, getChatRow } from '../build-chat/store.js';
-import { reportCaptures } from './stills.js';
 
 // Prepare private blobs before admission, then bind them in the admission transaction before dispatch.
 export async function prepareOwnerCaptures(deps: AppDeps, gameId: string, ownerId: string, key?: string) {
@@ -30,7 +29,7 @@ export async function prepareOwnerCaptures(deps: AppDeps, gameId: string, ownerI
     .get();
   if (!report?.capturesJson || report.approval !== null) return undefined;
   if (game.ownerId !== ownerId) throw new HttpError(409, 'report_capture_conflict');
-  const captures = reportCaptures(report);
+  const captures = JSON.parse(report.capturesJson) as { label: string; image: string }[];
   const prepared: { hash: BlobHash; bytes: number; name: string }[] = [];
   for (const [index, capture] of captures.entries()) {
     const bytes = Buffer.from(capture.image.slice(capture.image.indexOf(',') + 1), 'base64');
