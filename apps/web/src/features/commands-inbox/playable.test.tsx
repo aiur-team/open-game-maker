@@ -8,7 +8,7 @@ import type { GameFrameState, MountGameFrameOptions } from '../editor/frame';
 import { resetReviewDrafts } from './drafts';
 import { ReviewDeck } from './ReviewDeck';
 
-const gate = vi.hoisted(() => ({ checked: true }));
+const gate = vi.hoisted(() => ({ checked: true, words: undefined as string | undefined }));
 vi.mock('./review-play-gate', () => ({ useReviewPlayGate: () => gate, CheckedPlayLink: () => null }));
 
 // A gameplay-feel question (#608) is answered by playing each option, so the deck runs a slice of the game in the card
@@ -101,9 +101,9 @@ async function renderDeck() {
 
 describe('playable review cards', () => {
   it('does not mount a playable option before its iPhone check passes', async () => {
-    gate.checked = false;
+    Object.assign(gate, { checked: false, words: 'Checking on iPhone' });
     await renderDeck();
-    expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+    expect(screen.getByText('Checking on iPhone')).toBeVisible();
     expect(mounts).toHaveLength(0);
   });
   it('plays the first option’s scenario on the game’s build, pauses after its seconds, then starts the next', async () => {

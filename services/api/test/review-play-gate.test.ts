@@ -52,6 +52,40 @@ it('never accepts a Chromium result as a WebKit pass', async () => {
   await vi.waitFor(() => expect(gate(url, 'user-a').state).toBe('fail'));
 });
 
+it.each([
+  ['fail', { reason: 'WebKit tab crash' }],
+  ['fail', { reason: 'scenario one did not start (got none)' }],
+  ['fail', { reason: 'game did not report its first frame', failure: 'first_frame_missing' }],
+  ['unchecked', { reason: 'could not verify the review session', failure: 'session_unavailable' }],
+  ['unchecked', { reason: 'game access denied', failure: 'access_denied' }],
+  ['unchecked', { reason: 'navigation failed (503)' }],
+  ['unchecked', { reason: 'page.goto: Could not connect to the server.' }],
+  ['unchecked', { reason: "browserType.launch: Executable doesn't exist" }],
+])('says %s after a check that ended with %o', async (state, ended) => {
+  const url = 'https://app.example.test/g/game/play?build=b1&scenario=one';
+  const gate = createReviewPlayGate('https://app.example.test', async () => ({
+    ...evidence,
+    ...ended,
+    verdict: 'fail',
+    url,
+  }));
+  expect(gate(url, 'user-a').state).toBe('checking');
+  await vi.waitFor(() => expect(gate(url, 'user-a').state).toBe(state));
+});
+
+it('tries again a minute after a check that could not start', async () => {
+  let time = 0;
+  const check = vi.fn().mockRejectedValueOnce(new Error('auth is unavailable'));
+  const url = 'https://app.example.test/g/game/play?build=b1';
+  check.mockResolvedValueOnce({ ...evidence, verdict: 'pass', url });
+  const gate = createReviewPlayGate('https://app.example.test', check, undefined, () => time);
+  expect(gate(url, 'user-a').state).toBe('checking');
+  await vi.waitFor(() => expect(gate(url, 'user-a').state).toBe('unchecked'));
+  time = 60_000;
+  expect(gate(url, 'user-a').state).toBe('checking');
+  await vi.waitFor(() => expect(gate(url, 'user-a').state).toBe('pass'));
+});
+
 it('limits queued checks per user', () => {
   const gate = createReviewPlayGate('https://app.example.test', () => new Promise(() => {}));
   const url = (n: number) => `https://app.example.test/g/game/play?build=b${n}`;

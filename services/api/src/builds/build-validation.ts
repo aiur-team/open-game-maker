@@ -10,6 +10,7 @@ import { mayHoldGrantedFiles } from '../games/file-grants.js';
 import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { packageScenePool } from '../scenes/packaged-pool.js';
 import { PublishFailure } from './publish-failure.js';
 import type { BuildReleaseNotes } from './release-notes.js';
 import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
@@ -22,7 +23,7 @@ export async function readJson(path: string): Promise<unknown> {
   }
 }
 
-export async function validateBuildArchive(deps: AppDeps, files: string) {
+async function validateBuildArchive(deps: AppDeps, files: string) {
   const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
   if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
     throw new PublishFailure('manifest_invalid');
@@ -37,6 +38,13 @@ export async function validateBuildArchive(deps: AppDeps, files: string) {
   if (integrations.credentials.length > 0) throw new PublishFailure('provider_credential');
   if (integrations.paid.length > 0 && !paidApisDuringGameplay(deps.db)) throw new PublishFailure('paid_integration');
   return manifest.data;
+}
+
+/** Checks an unpacked build, then puts the creator's scenes into it, so that they are hashed and sealed with the rest. */
+export async function prepareBuildArchive(deps: AppDeps, gameId: string, files: string) {
+  const manifest = await validateBuildArchive(deps, files);
+  await packageScenePool(deps, gameId, files, manifest);
+  return manifest;
 }
 
 export class LegacyAssetRightsFailure extends PublishFailure {}

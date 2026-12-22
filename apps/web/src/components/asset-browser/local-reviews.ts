@@ -17,6 +17,16 @@ export function resetLocalReviewDrafts(): void {
   drafts.setState({}, true);
 }
 
+export function countVotes(votes: readonly (AssetBrowserVote | null | undefined)[]) {
+  const count = (kind: AssetBrowserVote) => votes.filter((vote) => vote === kind).length;
+  return { up: count('want'), down: count('avoid') };
+}
+
+/** What every asset has in common, or nothing when they differ. */
+export function shared<T>(values: readonly T[]): T | undefined {
+  return values.every((value) => value === values[0]) ? values[0] : undefined;
+}
+
 type SendOptions = {
   /** The game's allowlist route; without one the reviews go to chat only. */
   allowlistPath?: string;

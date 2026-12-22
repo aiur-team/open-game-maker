@@ -1,8 +1,14 @@
 import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { libraryLockEntry } from '@ogm/asset-cards/lock-entry';
-import { SLOT_MUSIC_PHASE, type ControlDecl, type DesignDoc, type EditorCommand, type Patch } from '@ogm/contracts';
+import {
+  SLOT_ASSET_LIMIT,
+  SLOT_MUSIC_PHASE,
+  type ControlDecl,
+  type DesignDoc,
+  type EditorCommand,
+} from '@ogm/contracts';
 import type { LockEntry } from '@ogm/contracts/assets';
-import { apply, canonical } from '@ogm/design-log';
+import { canonical } from '@ogm/design-log';
 
 import type { LogLine } from '../app/types.js';
 import type { CommitClient } from '../releases/commit-client.js';
@@ -10,52 +16,107 @@ import type { CommitClient } from '../releases/commit-client.js';
 /** Reports whether every selected catalogue asset was locked; never throws. */
 export type SlotAssetLocker = (gameId: string, ids: readonly string[]) => Promise<'locked' | 'refused' | 'unavailable'>;
 
-/** Catalogue ids the commands set into `asset` controls. A `t3:` id is the game's own file, already in its lock. */
-export function slotAssetIds(controls: readonly ControlDecl[], commands: readonly EditorCommand[]): string[] {
-  const assetControls = new Set(controls.filter((control) => control.widget.kind === 'asset').map(({ id }) => id));
-  const ids = commands.flatMap((command) => {
-    if (command.op !== 'set' || !assetControls.has(command.control)) return [];
-    const value = command.value as { id?: unknown };
-    return typeof value?.id === 'string' && !value.id.startsWith('t3:') ? [value.id] : [];
+type AssetSlot = { control: ControlDecl; target: string };
+
+const isCatalogueId = (id: unknown): id is string => typeof id === 'string' && /^t[12]:/u.test(id);
+
+/** Whether a value, or a value at `key`, names a catalogue asset anywhere. */
+export function containsCatalogueId(value: unknown, key?: string | number): boolean {
+  const pending: Array<{ value: unknown; key?: string | number }> = [{ value, key }];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current.key === 'id' && isCatalogueId(current.value)) return true;
+    if (typeof current.value === 'object' && current.value !== null) {
+      pending.push(...Object.entries(current.value).map(([key, value]) => ({ key, value })));
+    }
+  }
+  return false;
+}
+
+/** The catalogue assets in a slot: its one pick, or every pick of a pool. A `t3:` id is the game's own file. */
+export function pickedIds(value: unknown): string[] {
+  return [value].flat().flatMap((pick: unknown) => {
+    const id = typeof pick === 'object' && pick !== null ? (pick as { id?: unknown }).id : undefined;
+    return isCatalogueId(id) ? [id] : [];
   });
-  return [...new Set(ids)];
 }
 
-export type AssetSlot = { control: ControlDecl; target: string };
-
-export function rawSlotValue(doc: DesignDoc, slot: AssetSlot): unknown {
-  return slot.target === 'global' ? doc.globals[slot.control.id] : doc.entities[slot.target]?.props?.[slot.control.id];
+function slotValue(doc: DesignDoc, { control, target }: AssetSlot): unknown {
+  return target === 'global' ? doc.globals[control.id] : doc.entities[target]?.props?.[control.id];
 }
 
-export function sameSlotValue(left: unknown, right: unknown): boolean {
+function sameValue(left: unknown, right: unknown): boolean {
   return left === undefined ? right === undefined : right !== undefined && canonical(left) === canonical(right);
 }
 
-/** Find asset selections introduced by the forward patches, including ancestor replacements and entity creation. */
-export function patchedSlotAssets(
+type SlotChange = { slot: AssetSlot; value: unknown; by: 'set' | 'reset' | 'patch' };
+
+function resetsSlot(commands: readonly EditorCommand[], { control, target }: AssetSlot): boolean {
+  const command = [...commands]
+    .reverse()
+    .find(
+      (candidate) =>
+        candidate.op !== 'invoke' &&
+        candidate.control === control.id &&
+        (candidate.targets === 'global' ? target === 'global' : candidate.targets.includes(target)),
+    );
+  return command?.op === 'reset';
+}
+
+/** Every asset slot a change writes, with its new value: what the commands set, then what the patches really do. */
+function changedSlots(
   controls: readonly ControlDecl[],
   before: DesignDoc,
-  patches: readonly Patch[],
-): { doc: DesignDoc; changed: AssetSlot[] } {
-  const after = apply(before, patches);
-  const changed: AssetSlot[] = [];
-  const check = (slot: AssetSlot) => {
-    const previous = rawSlotValue(before, slot);
-    const next = rawSlotValue(after, slot);
-    if (sameSlotValue(previous, next)) return;
-    changed.push(slot);
-  };
-  for (const control of controls) {
-    if (control.widget.kind !== 'asset') continue;
-    if (control.scope === 'global') {
-      check({ control, target: 'global' });
-      continue;
-    }
-    for (const id of Object.keys(after.entities)) {
-      check({ control, target: id });
-    }
+  after: DesignDoc,
+  commands: readonly EditorCommand[],
+): SlotChange[] {
+  const assetControls = controls.filter((control) => control.widget.kind === 'asset');
+  const set = commands.flatMap((command): SlotChange[] => {
+    const control = command.op === 'set' && assetControls.find(({ id }) => id === command.control);
+    if (!control) return [];
+    const targets = command.targets === 'global' ? ['global'] : command.targets;
+    return targets.map((target) => ({ slot: { control, target }, value: command.value, by: 'set' }));
+  });
+  const patched = assetControls.flatMap((control) => {
+    const targets = control.scope === 'global' ? ['global'] : Object.keys(after.entities);
+    return targets
+      .map((target): AssetSlot => ({ control, target }))
+      .filter((slot) => !sameValue(slotValue(before, slot), slotValue(after, slot)))
+      .map((slot): SlotChange => ({
+        slot,
+        value: slotValue(after, slot),
+        by: resetsSlot(commands, slot) ? 'reset' : 'patch',
+      }));
+  });
+  return [...set, ...patched];
+}
+
+/**
+ * Catalogue assets a change adds to the game's slots, which its build must hold before the change is saved. What the
+ * build shipped with is held already but may not be on the game's allowlist, so it is not asked for again when a slot
+ * goes back to it, nor when a pool that has it gains or loses another track.
+ */
+export async function addedSlotAssets(options: {
+  controls: readonly ControlDecl[];
+  before: DesignDoc;
+  after: DesignDoc;
+  commands: readonly EditorCommand[];
+  shipped: () => Promise<DesignDoc>;
+}): Promise<string[]> {
+  const { controls, before, after, commands } = options;
+  let shipped: DesignDoc | undefined;
+  const added = new Set<string>();
+  for (const { slot, value, by } of changedSlots(controls, before, after, commands)) {
+    const { widget, default: initial } = slot.control;
+    const pool = widget.kind === 'asset' && widget.list === true;
+    // A pool the design never wrote plays its default.
+    const heldIn = (doc: DesignDoc) => pickedIds(slotValue(doc, slot) ?? (pool ? initial : undefined));
+    // Picking a single slot's asset always asks for it, even the one it has.
+    const held = new Set(by === 'set' && !pool ? [] : heldIn(before));
+    if (pool || by === 'reset') for (const id of heldIn((shipped ??= await options.shipped()))) held.add(id);
+    for (const id of pickedIds(value)) if (!held.has(id)) added.add(id);
   }
-  return { doc: after, changed };
+  return [...added];
 }
 
 /*
@@ -73,7 +134,7 @@ export function createSlotAssetLocker(options: {
   return async (gameId, ids) => {
     const wanted = [...new Set(ids)];
     if (wanted.length === 0) return 'locked';
-    if (wanted.length > 20) {
+    if (wanted.length > SLOT_ASSET_LIMIT) {
       options.log({ event: 'design.slot_assets_refused', gameId, ids: wanted, reason: 'too_many_assets' });
       return 'refused';
     }

@@ -9,6 +9,7 @@ import { readTicketModel, writeTicketModel } from './model.js';
 import { matchesTicket, scopedTicket } from './scope.js';
 import { projectRunnerWorkflow, projectWorkflow } from './project.js';
 import { originalRequest } from './request.js';
+import { readTicketStills } from './stills.js';
 
 export const prefix = '/api/v1';
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
@@ -91,5 +92,6 @@ export default new Hono<ApiBindings>()
       ),
     });
   })
+  .get('/games/:gameId/tickets/:ticket/stills', async (c) => c.json(await readTicketStills(c)))
   .get('/games/:gameId/tickets/:ticket/model', async (c) => c.json(await readTicketModel(c)))
   .put('/games/:gameId/tickets/:ticket/model', async (c) => c.json(await writeTicketModel(c)));

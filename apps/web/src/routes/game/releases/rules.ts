@@ -1,6 +1,7 @@
 import type { ChangeNote } from '@ogm/contracts/browser';
 
 import { ApiError } from '../../../lib/api/client';
+import type { PublishPreview } from './api';
 
 export function changelogText(changelog: { summary: string; items: readonly ChangeNote[] }): string {
   return [changelog.summary, ...changelog.items.map(({ text }) => text)].filter(Boolean).join('\n\n');
@@ -29,6 +30,14 @@ export function changelogFromText(text: string, original: { summary: string; ite
     return { ...original.items[position]!, text: line };
   });
   return { summary: summary.trim(), items };
+}
+
+/** "Music added: about 84 MB", with the limit once the picked songs no longer fit in one release. */
+export function musicText({ added, total, limit, estimated }: NonNullable<PublishPreview['music']>): string {
+  const mb = (bytes: number) => `${Math.ceil(bytes / 1024 / 1024)} MB`;
+  const size = `Music added: ${estimated ? 'about ' : ''}${mb(added)}`;
+  if (total <= limit) return size;
+  return `${size}, ${total > added ? `${mb(total)} in all, ` : ''}limit ${mb(limit)}`;
 }
 
 export function releaseErrorMessage(error: unknown, fallback = 'Release failed'): string {

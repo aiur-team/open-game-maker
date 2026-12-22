@@ -6,6 +6,8 @@ import { TicketWorkflow } from './TicketWorkflow';
 
 // The ticket's own model picker has its own tests (energy/TicketModel.test.tsx); these count workflow reads only.
 vi.mock('../energy/TicketModel', () => ({ TicketModel: () => null }));
+// So does the stills feed (VisualUpdates.test.tsx).
+vi.mock('./VisualUpdates', () => ({ VisualUpdates: ({ path }: { path: string }) => <p>Stills from {path}</p> }));
 
 afterEach(() => {
   cleanup();
@@ -19,6 +21,22 @@ function view(client: QueryClient) {
     </QueryClientProvider>,
   );
 }
+
+it('ends with the ticket’s stills, read with the same Activity scope as the workflow', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(String(url).includes('/workflow') ? { workflow: null } : { timeline: [] }),
+    ),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketWorkflow gameId="game" ticket="12" creatorId="owner" activity />
+    </QueryClientProvider>,
+  );
+  const stills = screen.getByText('Stills from /games/game/tickets/12/stills?activity=1');
+  expect(screen.getByRole('region', { name: 'Ticket timeline' }).nextElementSibling).toBe(stills);
+});
 
 it('keeps the timeline available when workflow fails, then retries it', async () => {
   let attempts = 0;
