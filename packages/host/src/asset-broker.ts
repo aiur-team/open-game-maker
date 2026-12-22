@@ -140,8 +140,6 @@ export function serveAssetPort(
   const activeRequests = new Map<string, { controller: AbortController; canceled: boolean; waitingAck: boolean }>();
   const acknowledgements = new Map<string, { nonce: string; resolve: () => void }>();
   const controller = new AbortController();
-  const bindingController = new AbortController();
-  controller.signal.addEventListener('abort', () => bindingController.abort(), { once: true });
   const frameId = limits.frameBinding
     ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     : undefined;
@@ -168,10 +166,10 @@ export function serveAssetPort(
       ...(limits.snapshotId !== undefined ? { snapshotId: limits.snapshotId } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (bindingController.signal.aborted) return null;
+      if (controller.signal.aborted) return null;
       const request = new AbortController();
       const cancel = () => request.abort();
-      bindingController.signal.addEventListener('abort', cancel, { once: true });
+      controller.signal.addEventListener('abort', cancel, { once: true });
       const timer = setTimeout(cancel, Math.max(1, Math.floor(idleTimeoutMs / 2)));
       const stopped = new Promise<never>((_resolve, reject) =>
         request.signal.addEventListener('abort', () => reject(new Error('frame registration stopped')), { once: true }),
@@ -194,10 +192,10 @@ export function serveAssetPort(
         }
         return await Promise.race([readBinding(response), stopped]);
       } catch {
-        if (bindingController.signal.aborted || attempt === 1) return null;
+        if (controller.signal.aborted || attempt === 1) return null;
       } finally {
         clearTimeout(timer);
-        bindingController.signal.removeEventListener('abort', cancel);
+        controller.signal.removeEventListener('abort', cancel);
       }
     }
     return null;
@@ -207,6 +205,8 @@ export function serveAssetPort(
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
     const current = await (binding ??= registerBinding());
+    // One that failed, for example without a connection, must not stand for the rest of the game.
+    if (!current) binding = undefined;
     if (!current || controller.signal.aborted) return null;
     if (!force && current.refreshAt > performance.now()) return current;
     if (!renewal) {

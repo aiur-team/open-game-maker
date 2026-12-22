@@ -218,15 +218,18 @@ test('a published game comes from the games Worker alone, and a second visit dow
         stack.system.setAccountRole('player@example.test', 'player');
       }
       const page = await context.newPage();
-      let visits = 0;
-      const visit = async () => {
+      const frame = page.frameLocator('.game-frame iframe');
+      const open = async () => {
         stack.served.length = 0;
         await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
-        const frame = page.frameLocator('.game-frame iframe');
         if (REAL_GAME) {
           await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
           await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
         } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+      };
+      let visits = 0;
+      const visit = async () => {
+        await open();
         // The game's own code must not find the player's token in its address.
         expect(await frame.locator('body').evaluate(() => new URLSearchParams(location.search).has('t'))).toBe(false);
         // Until no file has arrived for a second.
@@ -257,11 +260,26 @@ test('a published game comes from the games Worker alone, and a second visit dow
 
       // The Worker stops answering while the game runs: what it asks for now comes from the games host.
       stack.setGamesWorker(false);
-      const late = page.frameLocator('.game-frame iframe').locator('body');
-      expect(await late.evaluate(async () => (await fetch('./design/design.json')).status)).toBe(200);
+      const read = () => frame.locator('body').evaluate(async () => (await fetch('./design/design.json')).status);
+      expect(await read()).toBe(200);
       const bytes = `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/design/design.json`;
       expect(stack.served.filter(({ path, status }) => path === bytes && status === 200)).toHaveLength(1);
-      stack.setGamesWorker(true);
+
+      // The connection is gone for a few seconds, as on the way from Wi-Fi to mobile data. A game gets files again
+      // afterwards, whether it started from the Worker or from the games host.
+      for (const fromWorker of [false, true]) {
+        stack.setGamesWorker(fromWorker);
+        await open();
+        const entry = `200 games.ogm.test /g/${game.gameId}/${game.buildId}/index.html`;
+        expect(stack.served.map(({ status, host, path }) => `${status} ${host} ${path}`).includes(entry)).toBe(
+          fromWorker,
+        );
+        await context.setOffline(true);
+        expect(await read()).toBe(503);
+        await page.waitForTimeout(3_000);
+        await context.setOffline(false);
+        expect(await read()).toBe(200);
+      }
     } finally {
       await context.close();
     }

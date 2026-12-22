@@ -22,10 +22,11 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
   });
   const objects = new Map(Object.values(files).map((text) => [`${sha(text)}.bin`, text]));
   const asked: string[] = [];
-  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve() };
+  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve(), offline: false };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
+      if (state.offline) throw new TypeError('offline');
       const url = new URL(input);
       if (url.origin === API) {
         asked.push(`API ${url.pathname.split('/').at(-1)}`);
@@ -61,6 +62,33 @@ async function open(play: (renew: boolean) => Promise<string | undefined> = toke
     return (await files!(request, new Headers(), signal, progress)).response!;
   };
 }
+/** A running game: the real broker with the Worker's files. `read` asks the way the frame does. */
+async function play() {
+  type Message = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
+  const port = {
+    onmessage: null as ((event: { data: object }) => void) | null,
+    postMessage: vi.fn(({ id, nonce }: Message) => {
+      if (nonce) queueMicrotask(() => port.onmessage?.({ data: { ack: id, nonce } }));
+    }),
+    start: () => undefined,
+    close: () => undefined,
+  };
+  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'b1', {
+    files: (await cdnFrameFiles(ROOT, 'files/game/b1', token))!,
+    frameBinding: true,
+    assetApiUrl: (path) => API + path,
+  });
+  let sent = 0;
+  const read = async (path: string) => {
+    const asked = String((sent += 1));
+    port.onmessage!({ data: { id: asked, path, limit: 1000 } });
+    return vi.waitFor(() => {
+      const answer = port.postMessage.mock.calls.find(([{ id, status }]) => id === asked && status)![0];
+      return `${answer.status} ${new TextDecoder().decode(answer.body)}`;
+    });
+  };
+  return { read, stop };
+}
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
@@ -75,7 +103,10 @@ beforeEach(() => {
   };
   vi.stubGlobal('caches', { open: async () => cache });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 it('downloads each file once: none on the next visit, and only the changed ones of the next version', async () => {
   const { asked } = worker(
@@ -161,27 +192,7 @@ it('asks for a new play token after a refused read, and gives up on the Worker w
 
 it('lets a running game go on from the games host when the Worker stops giving files', async () => {
   const { asked, state } = worker({ 'index.html': 'start', 'hero.png': 'enemy', 'song.mp3': 'song' });
-  type Message = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
-  const port = {
-    onmessage: null as ((event: { data: object }) => void) | null,
-    postMessage: vi.fn(({ id, nonce }: Message) => {
-      if (nonce) queueMicrotask(() => port.onmessage?.({ data: { ack: id, nonce } }));
-    }),
-    start: () => undefined,
-    close: () => undefined,
-  };
-  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'b1', {
-    files: (await cdnFrameFiles(ROOT, 'files/game/b1', token))!,
-    frameBinding: true,
-    assetApiUrl: (path) => API + path,
-  });
-  const read = async (path: string) => {
-    port.onmessage!({ data: { id: path, path, limit: 1000 } });
-    return vi.waitFor(() => {
-      const answer = port.postMessage.mock.calls.find(([{ id, status }]) => id === path && status)![0];
-      return `${answer.status} ${new TextDecoder().decode(answer.body)}`;
-    });
-  };
+  const { read, stop } = await play();
   expect(await read('index.html')).toBe('200 start');
   // While the Worker answers, the API is not even asked to bind the frame.
   expect(asked).toEqual(['files.json', `${sha('start')}.bin`]);
@@ -192,6 +203,31 @@ it('lets a running game go on from the games host when the Worker stops giving f
   expect(await read('song.mp3')).toBe('200 from the games host');
   const hero = `${sha('enemy')}.bin`;
   expect(asked).toEqual([hero, hero, 'API frame-bindings', 'API hero.png', 'API song.mp3']);
+  stop();
+});
+
+it('goes on after a short loss of the connection: from the games host, and a minute later from the Worker', async () => {
+  const files = { 'index.html': 'home', 'boss.png': 'boss', 'map.png': 'map', 'song.mp3': 'theme', 'end.png': 'end' };
+  const { state } = worker(files);
+  const { read, stop } = await play();
+  expect(await read('index.html')).toBe('200 home');
+
+  state.offline = true;
+  // The second one waits for the first one's download. That one fails, and nobody may wait for good.
+  expect(await Promise.all([read('boss.png'), read('boss.png')])).toEqual(['503 ', '503 ']);
+  state.offline = false;
+  expect(await read('boss.png')).toBe('200 from the games host');
+
+  const minuteLater = performance.now() + 60_000;
+  vi.spyOn(performance, 'now').mockReturnValue(minuteLater);
+  let arrive = () => undefined as void;
+  state.hold = new Promise((resolve) => (arrive = resolve));
+  const map = read('map.png');
+  // Only one file tries the Worker again. The others do not wait for what it finds.
+  expect(await read('song.mp3')).toBe('200 from the games host');
+  arrive();
+  expect(await map).toBe('200 map');
+  expect(await read('end.png')).toBe('200 end');
   stop();
 });
 

@@ -80,8 +80,14 @@ export function bindPublishedFrame(
   const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, (renew) => {
     // A failed read is more often the network than the token, so it asks for a new one at most once a minute.
     if (Date.now() - issuedAt > (renew ? RENEW_AFTER_MS : TOKEN_LIFE_MS)) {
+      const last = issuedAt;
       issuedAt = Date.now();
-      current = current.then(async (held) => (await fetchPlayToken(gameId, buildId, assetApiUrl, held)) ?? held);
+      current = current.then(async (held) => {
+        const next = await fetchPlayToken(gameId, buildId, assetApiUrl, held);
+        // One that failed, for example without a connection, does not count: the next file asks again.
+        if (!next) issuedAt = last;
+        return next ?? held;
+      });
     }
     return current;
   });

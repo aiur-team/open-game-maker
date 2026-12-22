@@ -15,6 +15,7 @@ import { readCdnBlob } from './asset-cdn-read.js';
 type FileList = Record<string, { key: string; bytes: number; integrity?: string }>;
 
 const LIST_TIMEOUT_MS = 8_000;
+const REST_MS = 60_000;
 
 /**
  * Every file of one published build from the games Worker (#3324), so that a game needs neither the games host nor the
@@ -56,8 +57,9 @@ export async function cdnFrameFiles(
   });
   if (!list) return null;
   const refuse = (status: number) => ({ response: new Response(null, { status }) });
-  // One file the Worker can't give sends the rest of this frame to the games host: it must not cost a wait per file.
-  let failed = false;
+  // After a file the Worker can't give, the next ones come from the games host: they must not cost a wait each. Once a
+  // minute one file tries the Worker again, because it may only have been the connection.
+  let restUntil = 0;
   return async ({ path, range, limit }, _headers, signal, progress = () => undefined) => {
     const file = Object.hasOwn(list, path) ? list[path]! : undefined;
     if (!file) return refuse(404);
@@ -71,18 +73,19 @@ export async function cdnFrameFiles(
       blob = await readBlob(hash);
     }
     // The other request may have stopped before its file was complete; then this one asks for itself.
-    if (!blob && !failed && !signal.aborted) {
+    if (!blob && performance.now() >= restUntil && !signal.aborted) {
+      if (restUntil) restUntil = performance.now() + REST_MS;
       const claim = claimStore(hash);
       const want = { hash, maxBytes: limit, size: file.bytes };
       try {
         blob = await read(file.key, async (url) => (signal.aborted ? null : readCdnBlob(url, want, signal, progress)));
         if (blob) claim.save(blob.body, blob.type);
+        if (!signal.aborted) restUntil = blob ? 0 : performance.now() + REST_MS;
       } finally {
         claim.release();
       }
     }
     if (!blob) {
-      failed ||= !signal.aborted;
       // The games host gets its full time too.
       progress();
       return {};

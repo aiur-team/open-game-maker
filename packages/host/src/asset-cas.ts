@@ -228,7 +228,7 @@ export function frameHashStore(
     return shelved ?? (await readBlob(hash));
   };
   return async ({ path, range, limit }, headers, signal, progress = () => undefined) => {
-    const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
+    const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => ((plan = undefined), null)));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
