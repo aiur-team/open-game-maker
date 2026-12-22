@@ -201,7 +201,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [Tripo](https://www.tripo3d.ai) — Paid text/image-to-3D API and CLI · ? · **rejected (paid API)** · 2026-10-21
 - [VibeCAD gltf-transform skill](https://github.com/rawwerks/VibeCAD) — Thin gltf-transform CLI skill, CAD oriented · MIT · **rejected (thin; write our own)** · 2026-10-24
 
-## VFX, shaders & physics (18)
+## VFX, shaders & physics (19)
 
 - [aura-clash-ui](https://github.com/finktheartist/aura-clash-ui) — Anime WebGL2 fire/beam-clash UI shader, vendored into Blobs · MIT · **in-use** · 2026-12-01 · used by game:blobs
 - [GameFeelings](https://www.gamefeelings.net/) — Tagged gameplay and HUD clips. Link the references; keep footage out of builds, captures and training · proprietary · **reference-only** · 2026-12-16 · gm-game-feel, gm-ui-hud, #3183 · [Hatsumei Robo Battle](https://www.gamefeelings.net/clip/4280d8a4da4a19ba8f12) · feedback: "i like the direction of the COMBO! but its still flat and we should stick to a single design. you can have different numbers of combo make the style grow more intense but it should still be cohesive. also don’t hide until combo complete" (2026-12-16, card pr-look-core-3183-arms)
@@ -209,6 +209,7 @@ The Blobs HUD trial is [#3135](https://github.com/its-everdred/open-game-maker/i
 - [pixelfx](https://github.com/patch-gg/pixelfx) — Pixel VFX generator with agent CLI · MIT · **in-use** · 2026-10-30 · used by third_party/pixelfx, gm-vfx
 - [Rapier](https://github.com/dimforge/rapier) — Physics engine for 3D scaffold and KayKit collider recipes · Apache-2.0 · **in-use** · 2026-10-21 · used by gm-genre-*, packages/sdk, gm-new-game
 - [Sprite Fusion pixel-art VFX](https://www.spritefusion.com/pixel-art-vfx) — Open-source pixel VFX sim adapted inside pixelfx · MIT · **in-use** · 2026-10-30 · used by gm-vfx
+- [00GameDevs VFX Library](https://github.com/00vchannel/00GameDevs-VFX-Library) — 100 procedural three.js effects (explosions, beams, vortices, swords), no textures or models, copy-in modules · MIT · **available** · ranking **in-bake-off** · 2026-12-22 · used by open-games #2122
 - [Effekseer](https://github.com/effekseer/Effekseer) — Particle effect editor with headless CLI export · MIT; sample textures CC0 · **available** · 2026-11-24
 - [glsl-studies](https://github.com/gokayfem/glsl-studies) — 307 WebGL2 GLSL studies (cloth, fur, terrain, optics) with previews · MIT · **available** · 2026-11-29
 - [planck.js](https://github.com/piqnt/planck.js) — 2D Box2D physics with serializer · MIT · **available** · 2026-10-21
