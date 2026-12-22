@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { constants, createBrotliCompress } from 'node:zlib';
 
 import { build, preview } from 'vite';
 
@@ -72,12 +71,11 @@ async function listen(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-/** What the edge served, in order. A path has no query, because tokens ride there. */
+/**
+ * What the edge served, in order, with its size on the way. A path has no query, because tokens ride there. The local
+ * Workers runtime compresses the types Cloudflare does.
+ */
 type Served = { host: string; method: string; path: string; status: number; bytes: number; encoding?: string };
-
-/** Cloudflare compresses these types by itself, unless the answer says no-transform. A model (glb) is not among them. */
-const COMPRESSED =
-  /^(?:text\/(?:html|css|plain|javascript)|application\/(?:json|wasm|javascript)|image\/svg\+xml)(?:;|$)/u;
 
 function forward(
   input: IncomingMessage,
@@ -92,30 +90,16 @@ function forward(
   // The local Workers runtime speaks TLS with a throwaway certificate.
   const options = { method: input.method, path: input.url, headers, rejectUnauthorized: false };
   const stream = send(target, options, (response) => {
-    const { 'content-length': length, ...rest } = response.headers;
     const entry: Served = {
       host: (input.headers.host ?? '').split(':')[0]!,
       method: input.method ?? '',
       path: (input.url ?? '').split('?')[0]!,
       status: response.statusCode ?? 502,
-      bytes: Number(length ?? 0),
+      bytes: 0,
+      encoding: response.headers['content-encoding'],
     };
     served.push(entry);
-    if (
-      entry.host === gamesCdnHost &&
-      entry.status === 200 &&
-      COMPRESSED.test(rest['content-type'] ?? '') &&
-      !/no-transform/u.test(rest['cache-control'] ?? '') &&
-      /\bbr\b/u.test(String(input.headers['accept-encoding']))
-    ) {
-      entry.encoding = 'br';
-      output.writeHead(entry.status, { ...rest, 'content-encoding': 'br' });
-      const brotli = createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
-      entry.bytes = 0;
-      brotli.on('data', (chunk: Buffer) => (entry.bytes += chunk.length));
-      response.pipe(brotli).pipe(output);
-      return;
-    }
+    response.on('data', (chunk: Buffer) => (entry.bytes += chunk.length));
     output.writeHead(entry.status, response.headers);
     response.pipe(output);
   });
