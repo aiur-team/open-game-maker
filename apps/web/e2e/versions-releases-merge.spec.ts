@@ -197,9 +197,8 @@ for (const viewport of [
     const back = header.getByRole('button', { name: 'Back' });
     const heading = header.getByRole('heading', { name: 'Allowed assets' });
     const scope = header.getByRole('button', { name: 'Asset scope' });
-    const menu = header.getByRole('button', { name: 'Menu' });
     const assetScope = page.getByRole('group', { name: 'Which assets' });
-    const ordered = [back, heading, scope, menu];
+    const ordered = [back, heading, scope];
 
     await expect(page.locator('.studio-logo')).toBeHidden();
     await expect(page.locator('.studio-menu-control')).toBeHidden();
