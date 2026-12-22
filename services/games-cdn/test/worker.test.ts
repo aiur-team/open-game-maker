@@ -85,7 +85,7 @@ describe('games Worker (#3324)', () => {
   it('serves a build its entry, its file list and its files with a play token', async () => {
     const entry = await get('/g/g_private/b1/index.html', token('g_private'));
     expect(entry.status).toBe(200);
-    expect(entry.headers.get('cache-control')).toBe('no-store');
+    expect(entry.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(await entry.text()).toBe(frameObjects(RUNTIME).entry.bytes.toString());
     const policy = entry.headers.get('content-security-policy')!;
     expect(policy).toContain(`script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' ${ORIGIN}${runtimePath};`);
@@ -107,6 +107,9 @@ describe('games Worker (#3324)', () => {
     expect(hero.headers.get('access-control-allow-origin')).toBe('*');
     expect(hero.headers.get('content-type')).toBe('image/png');
     expect(await hero.text()).toBe('private hero art');
+    // Cloudflare may compress a file, but never change a page: the app checks its hash.
+    const page = await get(`/g/g_private/b1/${secret.page}`, token('g_private'));
+    expect(page.headers.get('cache-control')).toBe('private, max-age=31536000, immutable, no-transform');
     const head = await get(`/g/g_private/b1/${secret.hero}`, token('g_private'), 'HEAD');
     expect([head.headers.get('content-length'), await head.text()]).toEqual(['16', '']);
   });
@@ -162,7 +165,15 @@ describe('games Worker, someone without access (#3324)', () => {
     expect(reads).toEqual([]);
   });
 
-  it('gets nothing of a listed game either: its files hold paid packs', async () => {
+  it('gets nothing when the Worker has no secret', async () => {
+    const bare = { ...env, PLAY_TOKEN_SECRET: '' };
+    const request = new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${sign(claims, '')}`);
+    expect((await handle(request, bare, NOW)).status).toBe(403);
+  });
+});
+
+describe('games Worker, someone who plays another game (#3324)', () => {
+  it('gets nothing of a listed game without a token: its files hold paid packs', async () => {
     expect(await status(`/g/g_listed/b1/${listed.hero}`)).toBe(403);
     expect(await status('/g/g_listed/b1/files.json')).toBe(403);
     expect(await status(`/g/g_listed/b1/${listed.hero}`, token('g_listed'))).toBe(200);
@@ -228,12 +239,6 @@ describe('games Worker, someone without access (#3324)', () => {
       expect(answer.headers.get('content-disposition')).toBe('attachment');
       expect(answer.headers.get('x-content-type-options')).toBe('nosniff');
     }
-  });
-
-  it('gets nothing when the Worker has no secret', async () => {
-    const bare = { ...env, PLAY_TOKEN_SECRET: '' };
-    const request = new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${sign(claims, '')}`);
-    expect((await handle(request, bare, NOW)).status).toBe(403);
   });
 
   // The bare domain is the marketing site: with it here, browsers refuse every game inside the app (#3644).

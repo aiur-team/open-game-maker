@@ -168,6 +168,39 @@ function routeEdge(
   forward(input, output, target, host !== appHost || appWorker, served);
 }
 
+/** Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback. */
+function interceptFetch(upstreams: Map<string, string>, gamesOrigin: string, appWorker: boolean): () => void {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const upstream = upstreams.get(new URL(gamesOrigin).hostname);
+    if (input instanceof URL && input.origin === gamesOrigin && upstream) {
+      return originalFetch(new URL(input.pathname + input.search, upstream), init);
+    }
+    const url = input instanceof Request ? input.url : String(input);
+    if (appWorker && url.startsWith('https://oauth2.googleapis.com/token')) {
+      return Promise.resolve(googleToken('player@example.test'));
+    }
+    return originalFetch(input, init);
+  };
+  return () => {
+    globalThis.fetch = originalFetch;
+  };
+}
+
+/** Upload the game to `store` as publish does, and start the games Worker over it (#3324). */
+async function startGamesWorker(
+  system: Awaited<ReturnType<typeof startBrowserSystem>>,
+  store: string,
+  appOrigins: string,
+) {
+  const secret = 'local-test-play-token-secret-0123456789';
+  await system.uploadBuild(store, secret);
+  const objects = await Promise.all(
+    (await readdir(store)).map(async (key) => [key, await readFile(join(store, key))] as const),
+  );
+  return startLocalGamesWorker({ objects, secret, appOrigins });
+}
+
 /** `appWorker`: the public app from its Cloudflare Worker (services/app-worker) in the local Workers runtime, with /api
  * and /auth on its own host and every byte on the asset origin (#3305, #3644), and with a stand-in for Google.
  * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
@@ -237,22 +270,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     upstreams.set(new URL(appOrigin).hostname, staticApp.origin);
     upstreams.set(apiHost, system.origin);
     upstreams.set(assetHost, system.origin);
-    // Chromium reaches the games alias through the test edge. Node's API reads the same files on loopback.
-    const originalFetch = globalThis.fetch;
-    globalThis.fetch = (input, init) => {
-      const upstream = upstreams.get(gamesHost);
-      if (input instanceof URL && input.origin === gamesOrigin && upstream) {
-        return originalFetch(new URL(input.pathname + input.search, upstream), init);
-      }
-      const url = input instanceof Request ? input.url : String(input);
-      if (appWorker && url.startsWith('https://oauth2.googleapis.com/token')) {
-        return Promise.resolve(googleToken('player@example.test'));
-      }
-      return originalFetch(input, init);
-    };
-    restoreFetch = () => {
-      globalThis.fetch = originalFetch;
-    };
+    restoreFetch = interceptFetch(upstreams, gamesOrigin, appWorker);
     return {
       appOrigin,
       apiOrigin,
@@ -271,15 +289,9 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
         return game;
       },
       served,
-      /** Upload the game as publish does, and start the games Worker over it. Until then its address answers 404. */
+      /** Until this upload the games Worker's address answers 404. */
       async uploadGame() {
-        const secret = 'local-test-play-token-secret-0123456789';
-        const stored = join(directory, 'asset-cdn');
-        await system!.uploadBuild(stored, secret);
-        const objects = await Promise.all(
-          (await readdir(stored)).map(async (key) => [key, await readFile(join(stored, key))] as const),
-        );
-        gamesWorker = await startLocalGamesWorker({ objects, secret, appOrigins: publicAppOrigin });
+        gamesWorker = await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
         upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
       close,

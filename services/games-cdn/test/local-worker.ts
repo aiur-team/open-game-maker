@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { getPlatformProxy } from 'wrangler';
 
-import { R2_CONTENT_TYPES } from '../../../packages/asset-cdn/src/r2.js';
+import { CONTENT_TYPES } from '../../../packages/asset-cdn/src/content-types.js';
 import { runWorker } from '../../app-worker/test/local-worker.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -26,7 +26,7 @@ export const startLocalGamesWorker = (options: {
       persist: { path: join(scratch, 'v3') },
     });
     for (const [key, bytes] of options.objects) {
-      const contentType = R2_CONTENT_TYPES[key.split('.')[1]!] ?? 'application/octet-stream';
+      const contentType = CONTENT_TYPES[key.split('.')[1]!] ?? 'application/octet-stream';
       await env.BUCKET.put(key, bytes, { httpMetadata: { contentType } });
     }
     await dispose();

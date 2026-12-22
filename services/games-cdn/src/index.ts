@@ -125,6 +125,9 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
   const response = new Headers(headers);
   if (!response.has('Content-Type'))
     response.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
+  // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
+  if (response.get('Content-Type')!.startsWith('text/html'))
+    response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
   response.set('Content-Length', String(object.size));
   if (head) await object.body.cancel();
   return new Response(head ? null : object.body, { status: 200, headers: response });

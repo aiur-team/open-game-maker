@@ -106,7 +106,9 @@ describe('frame release objects (#3324)', () => {
     for await (const { key } of store.list()) stock.push(key);
     expect(new Set(kept.get('b1'))).toEqual(new Set(stock));
   });
+});
 
+describe('frame release objects of more than one upload (#3324)', () => {
   it('keeps what an earlier upload of the build stored, because frames may still be reading it', async () => {
     const dir = await scratch();
     const build = join(dir, 'b1');

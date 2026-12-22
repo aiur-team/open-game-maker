@@ -95,7 +95,7 @@ it('passes the check before a switch, and each fault fails it by name', async ()
   const appOrigin = 'https://app.makeopen.test';
   const check = (changes: object = {}) =>
     checkWorker({ origin: worker.origin, secret, appOrigin, builds: ['g1/b1'], fetch, ...changes });
-  expect(await check()).toBe(3);
+  expect(await check()).toEqual({ files: 3, scripts: 'not compressed' });
   await expect(check({ secret: 'another-secret-of-at-least-32-characters' })).rejects.toThrow('answers 403 to a token');
   await expect(check({ builds: ['g1/b2'] })).rejects.toThrow('g1/b2 is not on Cloudflare; run ogm-games-upload');
   await expect(check({ appOrigin: 'https://other.test' })).rejects.toThrow('https://other.test may not show a game');

@@ -218,6 +218,8 @@ test('a published game comes from the games Worker alone, and a second visit dow
           await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
           await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
         } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // The game's own code must not find the player's token in its address.
+        expect(await frame.locator('body').evaluate(() => new URLSearchParams(location.search).has('t'))).toBe(false);
         // Until no file has arrived for a second.
         for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
           before = stack.served.length;

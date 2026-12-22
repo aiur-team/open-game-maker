@@ -120,7 +120,9 @@ export function navigateAuthenticatedOwnedData(
     });
   const access = listenForOwnedData(iframe, launch, AUTHENTICATED_TIMEOUT_MS, options.onFailure);
   let disposed = false;
-  void Promise.all([binding.ready, published?.entry]).then(([ready]) => {
+  // Which of the two sources it is must be known before the frame's page starts to ask for files.
+  const bound = published ? published.entry.then(() => binding.ready) : binding.ready;
+  void bound.then((ready) => {
     if (!ready || disposed) return;
     try {
       binding.arm();

@@ -508,14 +508,12 @@ export async function rollback(
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
-  await requireReleasePolicy(deps, runtime, build, game);
-  await uploadReleaseArtifact(deps, build);
+  await requireReleasePolicy(deps, runtime, build, game).then(() => uploadReleaseArtifact(deps, build));
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     rejectFailedTarget();
-
     const saves = await affectedSaves(runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */

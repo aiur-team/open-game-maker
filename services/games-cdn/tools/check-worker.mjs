@@ -9,7 +9,10 @@ import { pathToFileURL, URL } from 'node:url';
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-/** `builds` are `<game>/<build>`. Resolves with the number of files they list; throws the first thing that is wrong. */
+/**
+ * `builds` are `<game>/<build>`. Resolves with the number of files they list and how scripts are compressed on the way;
+ * throws the first thing that is wrong.
+ */
 export async function checkWorker({ origin, secret, appOrigin, builds = [], fetch = globalThis.fetch }) {
   const sign = (game, build, seconds, key = secret) => {
     const claims = { g: game, v: build, u: 'deploy-check', exp: Math.floor(Date.now() / 1000) + seconds };
@@ -40,7 +43,8 @@ export async function checkWorker({ origin, secret, appOrigin, builds = [], fetc
   await guarded(nobody, ['index.html', 'files.json', `${sha256('')}.js`]);
   await status(`${nobody}index.html`, sign('nobody', 'nothing', 600), 404, 'a token for a build that is not there');
 
-  let count = 0;
+  let files = 0;
+  let scripts = 'not compressed';
   for (const name of builds) {
     const [game, build] = name.split('/');
     const root = `/g/${game}/${build}/`;
@@ -49,30 +53,31 @@ export async function checkWorker({ origin, secret, appOrigin, builds = [], fetc
     if (entry.status === 404) throw new Error(`${name} is not on Cloudflare; run ogm-games-upload`);
     const policy = entry.headers.get('content-security-policy') ?? '';
     const ancestors = /frame-ancestors ([^;]*)/u.exec(policy)?.[1]?.split(' ') ?? [];
-    if (entry.status !== 200 || entry.headers.get('cache-control') !== 'no-store')
+    if (entry.status !== 200 || entry.headers.get('cache-control') !== 'no-store, no-transform')
       throw new Error(`${root}index.html answers ${entry.status}, ${entry.headers.get('cache-control')}`);
     if (!ancestors.includes(appOrigin))
       throw new Error(`${appOrigin} may not show a game; APP_ORIGINS is "${ancestors}"`);
     const runtime = new URL(/script-src [^;]* (https?:[^\s;]+\/frame-runtime\/[^\s;]+)/u.exec(policy)?.[1] ?? '');
     const list = await get(`${root}files.json`, token);
     if (list.status !== 200) throw new Error(`${root}files.json answers ${list.status}`);
-    const { files } = await list.json();
-    const page = files['index.html?frameObserver=2']?.key;
+    const listed = (await list.json()).files;
+    const page = listed['index.html?frameObserver=2']?.key;
     if (!page) throw new Error(`${root}files.json names no first page`);
     for (const [path, hash, cache] of [
       [runtime.pathname, runtime.pathname.slice(-67, -3), 'public, max-age=31536000, immutable'],
-      [`${root}${page}`, page.slice(0, 64), 'private, max-age=31536000, immutable'],
+      [`${root}${page}`, page.slice(0, 64), 'private, max-age=31536000, immutable, no-transform'],
     ]) {
       const file = await get(path, path.startsWith(root) ? token : undefined);
       if (file.status !== 200 || file.headers.get('cache-control') !== cache)
         throw new Error(`${path} answers ${file.status}, ${file.headers.get('cache-control')}`);
       if (sha256(Buffer.from(await file.arrayBuffer())) !== hash) throw new Error(`${path} is not the file it names`);
+      if (path === runtime.pathname) scripts = file.headers.get('content-encoding') ?? scripts;
     }
     await guarded(root, ['index.html', 'files.json', page]);
     await status(`${root}${sha256(name)}.js`, token, 404, 'a made-up file name');
-    count += Object.keys(files).length;
+    files += Object.keys(listed).length;
   }
-  return count;
+  return { files, scripts };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -80,8 +85,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { PLAY_TOKEN_SECRET: secret, APP_ORIGIN } = process.env;
   try {
     if (!origin || !secret || !APP_ORIGIN) throw new Error('set PLAY_TOKEN_SECRET and APP_ORIGIN, and name an origin');
-    const files = await checkWorker({ origin, secret, appOrigin: new URL(APP_ORIGIN).origin, builds });
-    process.stdout.write(`PASS ${builds.length} live games with ${files} files, and nothing without a token\n`);
+    const { files, scripts } = await checkWorker({ origin, secret, appOrigin: new URL(APP_ORIGIN).origin, builds });
+    process.stdout.write(
+      `PASS ${builds.length} live games with ${files} files, and nothing without a token; scripts: ${scripts}\n`,
+    );
   } catch (error) {
     process.stdout.write(`FAIL ${error.message}\n`);
     process.exitCode = 1;
