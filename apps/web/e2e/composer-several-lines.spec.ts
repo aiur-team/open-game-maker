@@ -63,7 +63,8 @@ test("the Executor's bar leaves the buttons of a task's window alone", async ({ 
   expect(reachable).toEqual(['attach', 'mic', 'send']);
 });
 
-// ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and each `.rim .orb` one blended ring instead of a border.
+// ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and `.rim .orb` one blended ring instead of a border. The
+// board clips that ring on Send (`.vx`).
 test('the box, its buttons and its icons are drawn as on the approved board', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true });
@@ -89,13 +90,13 @@ test('the box, its buttons and its icons are drawn as on the approved board', as
       send: button('send'),
     };
   });
-  const orb = { border: 'rgba(0, 0, 0, 0)', ring: true };
+  const border = 'rgba(0, 0, 0, 0)';
   expect(look).toEqual({
     fill: ['rgba(24, 22, 32, 0.55)', 'none'],
     rim: true,
-    attach: { ...orb, stroke: '2.2px' },
-    mic: { ...orb, stroke: '2px' },
-    send: { ...orb, stroke: '2.4px' },
+    attach: { border, ring: true, stroke: '2.2px' },
+    mic: { border, ring: true, stroke: '2px' },
+    send: { border, ring: false, stroke: '2.4px' },
   });
 });
 

@@ -54,14 +54,13 @@
   backdrop-filter: var(--ogm-component-orb-blur);
 }
 
-/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box and on its buttons. */
+/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box and on its buttons.
+   Talk live and Send have none: the board clips theirs (`.vx`). */
 .ogm-glass-composer aiur-composer::part(card)::before,
 .ogm-glass-composer aiur-composer::part(attach)::after,
 .ogm-glass-composer aiur-composer::part(cancel)::after,
 .ogm-glass-composer aiur-composer::part(mic)::after,
-.ogm-glass-composer aiur-composer::part(voice)::after,
 .ogm-glass-composer aiur-composer::part(stop)::after,
-.ogm-glass-composer aiur-composer::part(send)::after,
 .ogm-glass-composer aiur-composer::part(attachment)::after {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
