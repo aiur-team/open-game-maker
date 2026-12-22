@@ -7,14 +7,7 @@ import type { TicketDetailView } from '../../features/worker-builds/TicketDetail
 import type { Round } from '../review/RoundReviews';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
-import {
-  GlassButton,
-  GlassEmptyState,
-  GlassOrb,
-  GlassPinnedNav,
-  GlassSegmented,
-  GlassSelect,
-} from '../../components/glass';
+import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -29,7 +22,9 @@ import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './Act
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
+import { ActivityToolbar } from './ActivityToolbar';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
+import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import './activity.css';
 
 export function ActivityScreen() {
@@ -68,8 +63,11 @@ export function ActivityScreen() {
   const scopedGames = effectiveScope === 'all' ? games : games.filter((game) => game.id === effectiveScope);
   const scopedGameId = scopedGames.length === 1 ? scopedGames[0]?.id : undefined;
   const desktop = useActivityDesktop();
-  const [selection, setSelection] = useState<string>();
-  const build = useBuildOrder(view === 'list' || view === 'kanban' ? scopedGameId : undefined, creatorId, undefined);
+  const build = useBuildOrder(scopedGameId, creatorId, undefined);
+  // Timeline and Build order report their own plan's loading and errors.
+  const ownPlan = view === 'gantt' || view === 'build';
+  // The plan a Timeline or Build order ticket was opened from: those views pick their own game and feature.
+  const [openedPlan, setOpenedPlan] = useState<{ gameId: string; order: BuildOrderDocument }>();
   const workers = useWorkers(scopedGames, undefined, creatorId, true);
   const past = usePastTickets(scopedGames, creatorId);
   const [artifactPages, setArtifactPages] = useState(1);
@@ -288,6 +286,7 @@ export function ActivityScreen() {
     }
   }
   const order = build.document;
+  // The ticket modal needs the plan in every view; the Timeline schedules the plain work itself.
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
   const presentEntry = (entry: ActivityEntry) => ({
     ...entry,
@@ -295,6 +294,13 @@ export function ActivityScreen() {
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   });
   const entries = orderedWork.map(presentEntry);
+  const modalActivity =
+    ownPlan && openedPlan
+      ? {
+          entries: activityWithPlan(work, openedPlan.order, openedPlan.gameId, openTicket).map(presentEntry),
+          order: openedPlan.order,
+        }
+      : { entries, order };
   const timelineHistory =
     view === 'gantt'
       ? allWork
@@ -304,7 +310,8 @@ export function ActivityScreen() {
           )
       : [];
   const scopedGame = games.find((game) => game.id === requestedGame);
-  const loading = jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || build.loading;
+  const loading =
+    jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || (!ownPlan && build.loading);
   const failedGames = scopedGames.filter((game) => workers.failed?.includes(game.id));
   const otherError =
     past.error ||
@@ -313,7 +320,7 @@ export function ActivityScreen() {
     adminJobs.isError ||
     jobs.isError ||
     allGames.isError ||
-    build.error;
+    (!ownPlan && build.error);
   const retry = () => void queryClient.refetchQueries({ type: 'active' });
   const moreArtifacts =
     visibleTickets.length < uniqueTickets.length ||
@@ -329,36 +336,17 @@ export function ActivityScreen() {
           /* Activity opens from the menu orb or the Games tracker, not Settings (#3359 hierarchy). */
           onClick={() => navigate(location.state?.fromAdmin === true ? '/admin' : '/all')}
         >
-          <Icon name="caretLeft" />
+          <Icon name="back" />
         </GlassOrb>
         <h1>Activity</h1>
         {creatorId && (
-          <div className="activity-toolbar">
-            {games.length > 0 && (
-              <GlassSelect
-                appearance="scope"
-                image={scopedGame?.coverUrl}
-                aria-label="Game"
-                value={effectiveScope}
-                onChange={(event) => changeParam('game', event.target.value)}
-              >
-                <option value="all">All my games</option>
-                {games.map(({ id, title }) => (
-                  <option key={id} value={id}>
-                    {title}
-                  </option>
-                ))}
-              </GlassSelect>
-            )}
-            <GlassSegmented
-              appearance="icons"
-              label="View"
-              spatialFocus="initial"
-              value={view}
-              onValueChange={(value) => changeParam('view', value)}
-              options={ACTIVITY_VIEWS}
-            />
-          </div>
+          <ActivityToolbar
+            games={games}
+            scope={effectiveScope}
+            cover={scopedGame?.coverUrl}
+            view={view}
+            onChange={changeParam}
+          />
         )}
       </GlassPinnedNav>
       {creatorId && (
@@ -376,12 +364,10 @@ export function ActivityScreen() {
               key={effectiveScope}
               games={scopedGames}
               creatorId={creatorId}
-              entries={[...entries, ...timelineHistory]}
+              entries={[...work.map(presentEntry), ...timelineHistory]}
               media={cardMedia}
               openTicket={openTicket}
-              desktop={desktop}
-              selection={selection}
-              onSelection={setSelection}
+              onPlan={setOpenedPlan}
             />
           ) : view === 'build' ? (
             scopedGameId ? (
@@ -392,7 +378,10 @@ export function ActivityScreen() {
                 presentation="activity"
                 activityMedia={cardMedia}
                 activityDesktop={desktop}
-                onActivityTicket={openTicket}
+                onActivityTicket={(gameId, ticket, title, order) => {
+                  setOpenedPlan({ gameId, order });
+                  openTicket(gameId, ticket, title);
+                }}
               />
             ) : (
               !loading && (
@@ -431,7 +420,7 @@ export function ActivityScreen() {
                 key={`${'source' in conversation.target ? `core:${conversation.target.daemon ?? 'core'}` : conversation.target.gameId}:${conversation.target.ticket}`}
                 ticket={conversation.target}
                 creatorId={creatorId}
-                activity={desktop ? { entries, order } : undefined}
+                activity={desktop ? modalActivity : undefined}
                 initialTab={conversation.initialTab}
                 onClose={closeConversation}
               />
@@ -441,13 +430,6 @@ export function ActivityScreen() {
     </div>
   );
 }
-
-const ACTIVITY_VIEWS = [
-  { value: 'list', label: <Icon name="activityList" />, ariaLabel: 'List' },
-  { value: 'kanban', label: <Icon name="activityBoard" />, ariaLabel: 'Board' },
-  { value: 'gantt', label: <Icon name="activityTimeline" />, ariaLabel: 'Timeline' },
-  { value: 'build', label: <Icon name="activityBuildOrder" />, ariaLabel: 'Build order' },
-];
 
 const workerStatus = (state: string | undefined) =>
   state === 'human-review'

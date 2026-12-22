@@ -16,7 +16,7 @@ import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
 import { recordDraftTurn, requireDraftTurnAllowance } from '../new-game/draft-budget.js';
-import { gameDrafts } from '../new-game/drafts.js';
+import { gameDrafts, readDraftChoices } from '../new-game/drafts.js';
 import { draftTurnPending, scheduleDraftTurn } from '../new-game/draft-turns.js';
 import { discardGameDraft } from './cleanup.js';
 import { settleDraftReservation } from '../game-creation/steps.js';
@@ -159,7 +159,7 @@ const routes = new Hono<ApiBindings>()
       thinking: draftTurnPending(deps, latest),
       attached: latest.gameId !== null,
       chatJobId: `draft:${latest.id}`,
-      choices: JSON.parse(latest.choices) as unknown,
+      choices: readDraftChoices(latest.choices),
       ...(latest.scope === null ? {} : { scope: JSON.parse(latest.scope) as unknown }),
     });
   })
