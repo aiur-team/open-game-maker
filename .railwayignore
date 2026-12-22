@@ -1,0 +1,7 @@
+# What `railway up` leaves out (#3308): the images need none of it, and Railway refuses uploads far smaller than the whole
+# repository. The same folders as .dockerignore, and of the apps only the package.json files that the lockfile names.
+/docs
+/prototypes
+/evals
+/apps/*/*
+!/apps/*/package.json

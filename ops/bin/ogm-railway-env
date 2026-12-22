@@ -5,14 +5,16 @@
 // usage: ogm-railway-env sync [--dry-run]
 //
 // api gets the prod names of unit api and shared from api.env; rooms gets those of unit rooms and shared from
-// rooms.env. A blank or missing value is skipped, never cleared on Railway. Values go to the CLI on stdin, so they are
-// never in argv, and the CLI's own output is dropped; only names are printed. Each set uses --skip-deploys: the next
+// rooms.env. A name in railway-api.env / railway-rooms.env wins, for what must differ on Railway; blank there leaves it
+// out. The ports, the private addresses, the Dockerfile and, from railway.env, the two public addresses are added here.
+// A blank or missing value is skipped, never cleared on Railway. Values go to the CLI on stdin, so they are never in
+// argv, and the CLI's own output is dropped; only names are printed. Each set uses --skip-deploys: the next
 // ogm-railway-deploy picks them up.
 //
 // Environment: OGM_ENV_DIR (default ~/.config/ogm/env), OGM_RAILWAY_TOKEN_FILE (default ~/.config/ogm/railway.token,
 // a project token), OGM_RAILWAY_BIN (default railway), OGM_RAILWAY_API_SERVICE / OGM_RAILWAY_ROOMS_SERVICE (default
 // api / rooms).
-// exit 0 synced (or dry run); 1 a set failed; 64 bad usage; 65 no token or registry build.
+// exit 0 synced (or dry run); 1 a set failed; 64 bad usage; 65 no token, registry build or public address.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -57,19 +59,51 @@ function readEnvFile(path) {
   return values;
 }
 
+const apiService = env.OGM_RAILWAY_API_SERVICE || 'api';
+const roomsService = env.OGM_RAILWAY_ROOMS_SERVICE || 'rooms';
+const railwayEnv = readEnvFile(join(envDir, 'railway.env'));
+const [apiOrigin, roomsOrigin] = ['API', 'ROOMS'].map((unit) => {
+  const name = `OGM_RAILWAY_${unit}_ORIGIN`;
+  return (
+    railwayEnv.get(name) || stop(`set ${name} in ${join(envDir, 'railway.env')} (ogm-railway-setup prints it)`, 65)
+  );
+});
+// Railway answers on its private network at <service>.railway.internal. PORT is the public listener and the health
+// check's port; OGM_API_PORT is the private one.
 const targets = [
-  { unit: 'api', service: env.OGM_RAILWAY_API_SERVICE || 'api' },
-  { unit: 'rooms', service: env.OGM_RAILWAY_ROOMS_SERVICE || 'rooms' },
+  {
+    unit: 'api',
+    service: apiService,
+    fixed: {
+      RAILWAY_DOCKERFILE_PATH: 'services/api/Dockerfile',
+      PORT: '8080',
+      OGM_API_PORT: '4300',
+      OGM_PUBLIC_ORIGIN: apiOrigin,
+      OGM_ROOMS_INTERNAL_URL: `http://${roomsService}.railway.internal:8080`,
+      OGM_ROOMS_PUBLIC_URL: roomsOrigin,
+    },
+  },
+  {
+    unit: 'rooms',
+    service: roomsService,
+    fixed: {
+      RAILWAY_DOCKERFILE_PATH: 'services/rooms/Dockerfile',
+      PORT: '8080',
+      OGM_API_INTERNAL_URL: `http://${apiService}.railway.internal:4300`,
+    },
+  },
 ];
 let failed = 0;
-for (const { unit, service } of targets) {
-  const values = readEnvFile(join(envDir, `${unit}.env`));
+for (const { unit, service, fixed } of targets) {
+  const own = readEnvFile(join(envDir, `railway-${unit}.env`));
+  const values = new Map([...readEnvFile(join(envDir, `${unit}.env`)), ...Object.entries(fixed), ...own]);
+  const prod = OGM_ENV_NAMES.filter((entry) => entry.prod && [unit, 'shared'].includes(entry.unit));
   const counts = { set: 0, unset: 0 };
-  for (const { name } of OGM_ENV_NAMES.filter((entry) => entry.prod && [unit, 'shared'].includes(entry.unit))) {
+  for (const name of new Set([...Object.keys(fixed), ...prod.map((entry) => entry.name), ...own.keys()])) {
     const value = values.get(name) ?? '';
     if (value === '') {
       counts.unset += 1;
-      console.log(`${service}: skip ${name} (blank in ${unit}.env)`);
+      console.log(`${service}: skip ${name} (blank in ${own.has(name) ? 'railway-' : ''}${unit}.env)`);
       continue;
     }
     if (dryRun) {
