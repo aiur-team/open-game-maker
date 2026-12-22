@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { rendererString } from '@ogm/gm-verify';
 
 import { countConsoleErrors, type ConsoleErrors } from './qa-multiplayer-browser.js';
-import { forbiddenHost, type QaRole, validMatchEvidence } from './qa-multiplayer-config.js';
+import { type QaRole, validMatchEvidence } from './qa-multiplayer-config.js';
 import {
   finishRecording,
   PHONE,
@@ -52,11 +52,8 @@ export type MultiplayerOptions = {
   blocked?: { count: number };
   proxy: string;
   accountDomain: string;
-  publicOrigins?: readonly string[];
   /** The scale this machine's browsers were launched with. */
   scale?: number;
-  /** The second browser runs on another machine. It can't reach this one's proxy, and its frames cross the network. */
-  remote?: boolean;
   rematch?: boolean;
   reload?: boolean;
   /** Everyone in the room. More than `roles` means that another machine runs the rest. */
@@ -88,9 +85,7 @@ async function createClient(
   options: MultiplayerOptions,
   scale: number,
   errors: ConsoleErrors,
-  blocked: { count: number },
 ): Promise<Client> {
-  const remote = options.remote === true && index === 1;
   const context = await browser.newContext({
     storageState: options.states[index]!,
     viewport: PHONE,
@@ -98,17 +93,9 @@ async function createClient(
     isMobile: true,
     hasTouch: true,
     serviceWorkers: 'block',
-    ...(remote ? {} : { proxy: { server: options.proxy, bypass: '<-loopback>' } }),
+    proxy: { server: options.proxy, bypass: '<-loopback>' },
   });
   try {
-    if (remote)
-      await context.route(
-        (url) => forbiddenHost(url.href, options.publicOrigins),
-        (route) => {
-          blocked.count += 1;
-          return route.abort();
-        },
-      );
     await withinDeadline(options.journey.install(context), 60_000);
     const page = await context.newPage();
     page.setDefaultTimeout(90_000);
@@ -180,7 +167,7 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
   const blocked = options.blocked ?? { count: 0 };
   const errors: ConsoleErrors = { count: 0, seen: [] };
   const recordings: RecordedMatch[] = [];
-  const scales = browsers.map((_, index) => (options.remote && index === 1 ? 1 : (options.scale ?? PHONE_SCALE)));
+  const scale = options.scale ?? PHONE_SCALE;
   const players = options.players ?? browsers.length;
   const seating: Seating = { players, first: options.join ? players - browsers.length : 0 };
   let build: string | undefined;
@@ -208,7 +195,7 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
     let clean = false;
     try {
       await check(`${label}start match recording`, async () => {
-        if (!(await startRecording(pages, scales, recording)))
+        if (!(await startRecording(pages, scale, recording)))
           throw new RoomFailure('a browser could not start its match recording');
       });
       await check(`${label}crossed attack and both end screens`, async () => {
@@ -226,7 +213,7 @@ export async function qaMultiplayer(browsers: QaBrowser[], options: MultiplayerO
   try {
     await check(`${browsers.length} isolated browsers`, async () => {
       for (const [index, browser] of browsers.entries())
-        clients.push(await createClient(browser, index, options, scales[index]!, errors, blocked));
+        clients.push(await createClient(browser, index, options, scale, errors));
     });
     const pages = clients.map((client) => client.page);
     const code = options.join

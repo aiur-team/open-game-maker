@@ -21,7 +21,7 @@ vi.mock('@ogm/gm-verify', () => ({ sideBySide: mocks.sideBySide, rendererString:
 import { withinDeadline } from '../src/qa-multiplayer-record.js';
 import { qaMultiplayer } from '../src/qa-multiplayer.js';
 
-function browserFixture(closeError = false, route = vi.fn()): Pair<QaBrowser> {
+function browserFixture(closeError = false): Pair<QaBrowser> {
   const create = async () => {
     const page = {
       setDefaultTimeout: vi.fn(),
@@ -31,7 +31,6 @@ function browserFixture(closeError = false, route = vi.fn()): Pair<QaBrowser> {
       screencast: { start: mocks.startRecording, stop: mocks.stopRecording },
     };
     return {
-      route,
       newPage: async () => page,
       close: vi.fn(async () => {
         if (closeError) throw new Error('close failed');
@@ -229,28 +228,6 @@ it("reports a journey's own problems and does not start a rematch after one", as
   const result = await qaMultiplayer(browserFixture(), { ...options(), journey, rematch: true });
   expect(result.checks.find((check) => !check.ok)?.detail).toBe('the screens disagree about a round or the winner');
   expect(journey.rematch).not.toHaveBeenCalled();
-});
-
-it("keeps a remote player off this machine's proxy and still refuses public hosts", async () => {
-  const route = vi.fn();
-  const blocked = { count: 0 };
-  const [host] = browserFixture();
-  const [player] = browserFixture(false, route);
-  const journey: MultiplayerJourney = {
-    install: vi.fn(),
-    play: vi.fn(async () => {
-      const [matches, handle] = route.mock.calls[0]!;
-      expect(matches(new URL('http://127.0.0.1:4317/api'))).toBe(false);
-      expect(matches(new URL('https://weaver.makeopen.games/'))).toBe(true);
-      await handle({ abort: vi.fn() });
-      return { attacks: [attack, attack] as Pair<typeof attack>, ended: [true, true] as Pair<boolean> };
-    }),
-  };
-  const result = await qaMultiplayer([host, player], { ...options(), journey, blocked, remote: true });
-  expect(vi.mocked(host.newContext).mock.calls[0]![0]).toHaveProperty('proxy');
-  expect(vi.mocked(player.newContext).mock.calls[0]![0]).not.toHaveProperty('proxy');
-  expect(mocks.startRecording.mock.calls[1]![0]).toMatchObject({ size: { width: 390, height: 844 } });
-  expect(result.checks.find((check) => check.name === 'no public app traffic')?.ok).toBe(false);
 });
 
 it('shares the code of its room and tells the journey how many players to expect', async () => {

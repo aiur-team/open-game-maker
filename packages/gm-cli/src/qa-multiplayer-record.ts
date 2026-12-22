@@ -37,10 +37,10 @@ export function recordingIn(dir: string, match: 'match' | 'rematch', numbers: re
   return { clips: files('webm'), stills: files('png'), all: join(dir, `${match}.mp4`) };
 }
 
-export async function startRecording(pages: QaPage[], scales: number[], { clips }: Recording): Promise<boolean> {
+export async function startRecording(pages: QaPage[], scale: number, { clips }: Recording): Promise<boolean> {
   const started = await Promise.allSettled(
     pages.map((page, index) => {
-      const size = { width: PHONE.width * scales[index]!, height: PHONE.height * scales[index]! };
+      const size = { width: PHONE.width * scale, height: PHONE.height * scale };
       return withinDeadline(page.screencast.start({ path: clips[index]!, size, fps: 60, quality: 95 }), TIMEOUT_MS);
     }),
   );

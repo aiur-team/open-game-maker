@@ -40,7 +40,7 @@ does not prove a physical phone, WAN latency, or sound.
 
 ## Players on another machine
 
-**Up to four players, each machine with its own accounts.** Start the joining machine first. It waits for the room's code
+One account holds one seat, so each machine plays its own accounts, up to four players. Start the joining machine first. It waits for the room's code
 in a private file, opens one browser per account, joins, readies up, plays its own bots and writes its own report:
 
 ```sh
@@ -53,11 +53,6 @@ joining machine's file at once, over SSH. The code lets its holder into the room
 once it has read it. Set `OGM_QA_<ROLE>_STORAGE_STATE` for each role and never copy a sign-in between machines. The match
 passed only if both reports pass and give the same results. A joining machine records at 390x844, because every player
 waits for the slowest one.
-
-**One second player, driven and recorded from here.** On the other machine, from an installed core checkout at the same
-commit (Playwright refuses another version), run `bash skills/gm-qa-multiplayer/player-browser.sh`. It prints the address
-of a browser that only the tailnet can reach; pass it as `--player-browser <address>`. The address lets its holder drive
-that browser, so send it privately and never put it in an issue or a log.
 
 ## Writing a journey
 
