@@ -248,63 +248,11 @@
 .ngf.cat .tabs .gb {
   flex: none;
 }
-.ngf.cat .tiles {
-  display: grid;
-  gap: 10px;
-}
-.ngf.cat .tile {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-  min-width: 0;
-}
-.ngf.cat .tile .im {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 16px;
-  overflow: hidden;
-  background: var(--access-art-7);
-  border: 1px solid;
-  border-color: color-mix(in srgb, white 16%, transparent) color-mix(in srgb, black 40%, transparent)
-    color-mix(in srgb, white 12%, transparent) color-mix(in srgb, black 40%, transparent);
-  box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
-}
-.ngf.cat .tile .nm {
-  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 2px;
-}
-.ngf.cat .tile .pk {
-  font: 700 calc(11px * var(--ogm-text-scale, 1))/1.2 var(--body);
-  color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 2px;
-  margin-top: -4px;
-}
-.ngf.cat .tile.sel .im {
-  box-shadow: 0 0 0 3px var(--acc);
-}
 .ngf.cat .lbl {
   font: 800 calc(11px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
-}
-.ngf.cat .tile .im {
-  display: block;
-  width: 100%;
-  padding: 0;
-  color: inherit;
-  font: inherit;
 }
 .ngf.cat .dots {
   display: flex;
@@ -355,28 +303,54 @@
   gap: 10px;
   min-width: 0;
 }
-.ngf.cat .ftile .im {
-  aspect-ratio: 4/3;
+.ngf.cat .flist {
   display: grid;
-  place-items: center;
-  padding: 28px 8px 6px;
-  background: var(--catalogue-panel-fill);
-  text-align: center;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ngf-font-column)), 1fr));
 }
-.ngf.cat .ftile .smp {
+.ngf.cat .flist > .frow {
+  gap: 8px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 10px;
+  border: 0;
+  /* Lines between the rows and columns; the list clips the ones on its own edge. */
+  box-shadow:
+    1px 0 0 var(--ogm-component-row-edge),
+    0 1px 0 var(--ogm-component-row-edge);
+}
+.ngf.cat .flist > .frow[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+}
+.ngf.cat .ftx {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.ngf.cat .ftx > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ngf.cat .smp {
   /* A real in-game text size at every viewport (Kevin 12-20). */
   font-size: calc(16px * var(--ogm-text-scale, 1));
-  display: block;
-  max-width: 100%;
-  max-height: 2.2em;
-  line-height: 1.1;
-  overflow: hidden;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-  color: var(--ink);
+  line-height: 1.4;
 }
-.ngf.cat .tile.sel .im {
-  background: color-mix(in srgb, var(--acc) 14%, var(--catalogue-panel-fill));
+.ngf.cat .frow .nm {
+  font: 700 calc(12px * var(--ogm-text-scale, 1))/1.3 var(--body);
+}
+.ngf.cat .frow .pk {
+  color: var(--muted);
+}
+.ngf.cat .fck {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--dark);
 }
 .ngf.cat .tabs .gb[aria-pressed='true'] {
   background: color-mix(in srgb, var(--acc) 26%, var(--ogm-component-option-catalogue-fill));
