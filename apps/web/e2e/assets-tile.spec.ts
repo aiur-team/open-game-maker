@@ -62,6 +62,11 @@ async function installApp(page: Page) {
     route.fulfill(boardPicture('a131695640ad1f3d6bef0ab38ad78371', 'image/jpeg')),
   );
   await page.route('**/api/v1/games/game/access', (route) => route.fulfill({ json: { users: people } }));
+  /* As on the board, nothing is being built and the game was made here, so Activity has no count and no Source tile. */
+  await page.route('**/api/v1/games/game/workers', (route) => route.fulfill({ json: { workers: [] } }));
+  await page.route('**/api/v1/games/game/external-source', (route) =>
+    route.fulfill({ json: { imported: false }, headers: { 'x-ogm-user-id': 'u1' } }),
+  );
   await page.route('**/api/v1/games/game/assets/allowlist', (route) => route.fulfill({ json: { assets: [knight] } }));
   await page.route('**/api/v1/games/game/assets/scope', (route) =>
     route.fulfill({
@@ -113,7 +118,10 @@ for (const [width, height] of sizes) {
     await expect(tiles).toHaveText(['Activity', 'Versions', 'Forks', 'Access5 people', 'Assets', 'Download']);
     await tiles.last().scrollIntoViewIfNeeded();
     await shot('grid');
+    const started: string[] = [];
+    page.on('frameattached', (frame) => started.push(frame.name() || 'frame'));
     await visitAssets(page, shot);
+    expect(started, 'nobody plays the game from here, so it never starts behind these pages').toEqual([]);
     await expect(page).toHaveURL('/all?spotlight=game');
     await expect(button(page, `${game.title} settings`)).toHaveAttribute('aria-expanded', 'true');
     await expect(button(page, 'Assets')).toBeInViewport();
@@ -130,11 +138,22 @@ for (const [width, height] of sizes) {
     await expect(button(page, 'Select')).toBeVisible();
     await button(page, 'Menu').click();
     const menu = page.getByRole('dialog', { name: 'Menu', exact: true });
-    await expect(menu.locator('.mf-tile')).toHaveText(['Activity', 'Versions', 'Forks', 'Access5 people', 'Assets']);
+    await expect(menu.locator('.mf-tile')).toHaveText([
+      'Activity',
+      'Versions',
+      'Forks',
+      'Access5 people',
+      'Assets',
+      'Settings',
+    ]);
     await shot('grid');
+    /* The editor waits behind both pages with the game it had, so nothing in it is lost or loaded again. */
+    const frame = page.locator('.game-frame iframe');
+    await frame.evaluate((element) => element.setAttribute('data-before-assets', ''));
     await visitAssets(page, shot);
     await expect(page).toHaveURL('/g/game?mode=edit');
-    await expect(menu.locator('.mf-tile').last()).toBeInViewport();
+    await expect(frame).toHaveAttribute('data-before-assets', '');
+    await expect(button(page, 'Assets')).toBeInViewport();
     await menu.getByRole('button', { name: 'Close menu' }).click();
     await expect(menu).toBeHidden();
     await expect(button(page, 'Select')).toBeVisible();
