@@ -3,8 +3,9 @@ import json
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vtt_qwen as Q
@@ -86,6 +87,29 @@ class ResponseTest(unittest.TestCase):
         self.assertEqual(tags, {})
         self.assertEqual(evidence["status"], "failed")
         self.assertEqual(len(evidence["attempts"]), 3)
+
+    def test_generation_runs_inside_the_cpu_precision_mode(self):
+        # Outside it, one map costs about an hour of CPU on the NUC and new maps pile up in intake.
+        active = []
+
+        @contextmanager
+        def float_products():
+            active.append(True)
+            yield
+            active.pop()
+
+        tagger = Q.QwenTagger.__new__(Q.QwenTagger)
+        tagger.torch, tagger.ip, tagger.criteria_list = MagicMock(), MagicMock(merge_size=2), MagicMock()
+        tagger.tok, tagger.model, tagger.device = MagicMock(), MagicMock(), "cpu"
+        tagger.stop_repeating = lambda length: MagicMock(repeated=False)
+        tagger.float_products = float_products
+        tagger.tok.return_value.to.return_value = {"input_ids": MagicMock(shape=(1, 5))}
+        tagger.tok.batch_decode.return_value = [json.dumps(raw_response())]
+        seen = []
+        tagger.model.generate.side_effect = lambda **kwargs: seen.append(bool(active)) or MagicMock()
+        _, evidence = tagger.tag(MagicMock())
+        self.assertEqual(evidence["status"], "complete")
+        self.assertEqual(seen, [True])
 
     def test_failed_bakeoff_rerun_writes_only_failure_record(self):
         record = {"id": "test-map"}

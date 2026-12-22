@@ -17,7 +17,7 @@ import type { ConversationTarget } from './review-conversation-target';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentReview } from './useAnsweredReviews';
 import { GlassReplyButton, GlassReplyMessage, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
-import { decodeReply } from './ticket-reply';
+import { decodeReply, plainWords } from './ticket-reply';
 import { commandReviewKey } from './review-row-key';
 import { decisionIdentity, historySendScope, sameDecision, useHistorySending, withSending } from './useHistorySending';
 
@@ -199,9 +199,9 @@ export function Message({
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : 'agent'}
       className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
+      text={reply?.text ?? message.text}
       data-optimistic={row?.optimistic || undefined}
     >
-      {reply?.text ?? message.text}
       {choice && (
         <GlassStatus tone="done" title={choiceLabel(choice)}>
           {choiceLabel(choice)}
@@ -238,7 +238,7 @@ export function Message({
         onReply={() =>
           layout.beginReply({
             key,
-            text: message.text || 'Picture',
+            text: plainWords(message.text) || 'Picture',
             image: blobUrl(message.images?.[0]?.id ?? (row?.kind === 'clip' ? media?.poster_id : media?.id)),
           })
         }

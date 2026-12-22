@@ -216,9 +216,7 @@ export function GameConversation({
               </GlassChatMessage>
             )}
             {showReply && (
-              <GlassChatMessage tone="agent" className="build-chat-row text agent">
-                <p>{turn.reply}</p>
-              </GlassChatMessage>
+              <GlassChatMessage tone="agent" className="build-chat-row text agent" text={turn.reply ?? undefined} />
             )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
@@ -258,10 +256,8 @@ export function GameConversation({
 
 function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {
   const reply = decodeReply(message);
-  const words = reply?.text ?? message;
   const bubble = (
-    <GlassChatMessage tone="self" className="build-chat-row text creator">
-      {words.trim() && <p>{words}</p>}
+    <GlassChatMessage tone="self" className="build-chat-row text creator" text={reply?.text ?? message}>
       {attachments.length > 0 && <Thumbnails attachments={attachments} />}
     </GlassChatMessage>
   );

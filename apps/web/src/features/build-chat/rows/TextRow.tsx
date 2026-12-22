@@ -7,14 +7,13 @@ export function TextRow({ message }: { message: StreamedChatMessage }) {
   const attachments = message.attachments ?? [];
   if (!message.text && attachments.length === 0) return null;
   const reply = message.actor === 'creator' && message.text ? decodeReply(message.text) : undefined;
-  const text = reply ? reply.text : message.text;
   const bubble = (
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : message.actor}
       className={`build-chat-row text ${message.actor}`}
+      text={reply?.text ?? message.text}
       data-optimistic={message.optimistic || undefined}
     >
-      {text ? <p>{text}</p> : null}
       <AttachmentNames attachments={attachments} />
     </GlassChatMessage>
   );

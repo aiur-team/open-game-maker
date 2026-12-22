@@ -1,0 +1,4 @@
+.ogm-glass-segmented[data-tone='info'] > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-working);
+}
