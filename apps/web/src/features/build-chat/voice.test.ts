@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { journalVoiceToken } from './composer-live-token';
 import { connectDictation, probeVoice, voiceReconnectToken, type BuildVoiceTarget } from './voice';
 
 const target: BuildVoiceTarget = {
@@ -99,14 +100,15 @@ describe('connectDictation', () => {
     vi.stubGlobal('window', { location: { pathname: '/all', search: '', hash: '', assign }, dispatchEvent: vi.fn() });
     vi.stubGlobal('fetch', async () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 }));
     await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
-    expect(ask).toHaveBeenCalledOnce();
+    await expect(journalVoiceToken(target, () => ask)()).rejects.toMatchObject({ code: 'api_401' });
+    expect(ask).toHaveBeenCalledTimes(2);
     expect(assign).not.toHaveBeenCalled();
     await expect(connectDictation(target)).rejects.toMatchObject({ status: 401 });
     expect(assign).toHaveBeenCalledExactlyOnceWith('/signin?next=%2Fall&reauth=1');
     // Signed out is not a missing confirmation: the chat has no account to confirm.
     vi.stubGlobal('fetch', async () => Response.json({ error: 'unauthenticated' }, { status: 401 }));
     await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
-    expect(ask).toHaveBeenCalledOnce();
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 });
 
