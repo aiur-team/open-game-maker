@@ -551,10 +551,8 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
         [];
       await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('talk'));
       cost.audioSentSeconds += CLIP_SECONDS.talk;
-      const reply = await waitForReply(async () => {
-        const played = await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedAudio);
-        return replyAudio(spokenSocket(), played);
-      }, wait);
+      const played = () => page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedAudio);
+      const reply = await waitForReply(async () => replyAudio(spokenSocket(), await played()), wait);
       const incomplete = replyFailure(reply);
       if (incomplete) throw new StepFailed(incomplete);
       const frames = spokenSocket();
@@ -563,7 +561,9 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       cost.callSeconds = (Date.now() - callStarted) / 1000;
       callStarted = undefined;
       const tally = tallyFrames(frames);
-      const failure = twoWayFailure(tally, reply.played);
+      const failure =
+        twoWayFailure(tally, reply.played) ??
+        (frames === liveSockets.at(-1) ? null : 'the call dropped and reconnected after the question');
       if (failure) await failed('two-way', new StepFailed(failure));
       else
         steps.push({

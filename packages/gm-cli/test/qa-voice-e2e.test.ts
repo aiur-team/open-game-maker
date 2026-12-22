@@ -230,6 +230,7 @@ const playbackFailures = {
   'cut-off': 'the reply was cut off: the app played 1.2 s of 2.0 s',
   greeting: 'no finalized reply with matching audio playback after the prompt',
   reconnect: 'no finalized reply with matching audio playback after the prompt',
+  dropped: 'the call dropped and reconnected after the question',
 };
 
 it.each(Object.entries(playbackFailures))('checks ticket dictation and %s audio', async (playback, failure) => {
@@ -316,6 +317,7 @@ it.each(Object.entries(playbackFailures))('checks ticket dictation and %s audio'
             emitLive({ payload: frame({ type: 'agent_text', turn_id: 'reply', final: true, text: 'Yes.' }) });
             emitLive({ payload: frame(replyAudio) });
             if (playback === 'cut-off') emitLive({ payload: frame(lostAudio) });
+            if (playback === 'dropped') connect({ url: () => `${origin}/ws/voice`, on: () => {} });
           }
         })
         // The greeting may start playing during the input clip, even if the reply itself never plays.

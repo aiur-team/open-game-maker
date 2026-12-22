@@ -6,6 +6,7 @@ apps/web/src/features/build-chat/voice.ts
 apps/web/src/features/build-chat/Chat.tsx
 apps/web/src/features/build-chat/AiurComposer.tsx
 apps/web/src/features/build-chat/composer-voice-controls.ts
+apps/web/src/features/build-chat/composer-dictation.ts
 apps/web/src/features/build-chat/composer-live-events.ts
 apps/web/src/features/build-chat/stop-composer-voice.ts
 apps/web/src/features/executor-thread/voice-session.ts
