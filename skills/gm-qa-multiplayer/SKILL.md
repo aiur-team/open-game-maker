@@ -25,9 +25,10 @@ The role table updates generated game-daemon configuration; the Executor refresh
 - Each run sends one invite, and an account may send 10 a day. Prefer one run with both options to three runs.
 
 Blobs VS Blocks has two journeys. `blobs-menu.mjs` seats both players through the game's own Online menu, types the
-room's code and plays Blobs. `blobs.mjs` uses the app's Invite and link, where the game deals every player Blocks. In
-both, two bots play with real keys until garbage has landed on both boards, then one fades so that the host wins the
-first match and the guest the next.
+room's code and plays Blobs. `blobs.mjs` uses the app's Invite and link, and plays what the game deals. It readies up in
+the game's own lobby if the game shows one there (`lobbyInGame`), otherwise in the app's room panel. In both journeys, two
+bots play with real keys until garbage has landed on both boards, then one fades so that the host wins the first match and
+the guest the next.
 
 Each run creates a private directory with `report.json` and, for each match, both players' last stills, a side-by-side
 clip (`match.mp4`, then `rematch.mp4`) and each player's own phone screen (`player-1.webm`, 780x1688 at 60 fps). Only a
