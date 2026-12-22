@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
+import { openModals } from '../../../lib/input';
 import { useCanvasView, type PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
 import type { Pinch, Press } from './press';
@@ -161,7 +162,7 @@ export function useSpaceHand(): void {
         const target = event.target instanceof Element ? event.target : undefined;
         if (event.defaultPrevented || event.repeat || target?.closest(TYPING)) return;
         if (byKeyboard && target?.closest(PRESSED)) return;
-        if (document.querySelector('[aria-modal="true"], dialog[open]')) return;
+        if (openModals().length) return;
         before = latest.current;
         setTool('hand');
       }

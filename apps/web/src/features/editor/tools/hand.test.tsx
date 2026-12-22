@@ -126,3 +126,14 @@ it('leaves Space to a field and to a button the creator came to by keyboard', as
   act(() => void window.dispatchEvent(new Event('blur')));
   expect(editor.button('Select')).toHaveAttribute('aria-pressed', 'true');
 });
+
+it('leaves Space to an open dialog, and the page also holds closed ones', async () => {
+  const editor = await openTools({ size: 'desktop' });
+  const dialog = document.body.appendChild(document.createElement('section'));
+  dialog.setAttribute('aria-modal', 'true');
+  expect(fireEvent.keyDown(document.body, { key: ' ' })).toBe(false);
+  fireEvent.keyUp(document.body, { key: ' ' });
+  dialog.getClientRects = () => [new DOMRect(0, 0, 9, 9)] as unknown as DOMRectList;
+  expect(fireEvent.keyDown(document.body, { key: ' ' })).toBe(true);
+  expect(editor.button('Select')).toHaveAttribute('aria-pressed', 'true');
+});
