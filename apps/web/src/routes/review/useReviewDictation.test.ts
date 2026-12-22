@@ -12,6 +12,7 @@ vi.mock('@ogm/voice-client', () => ({
       return () => listeners.delete(name);
     }
     pressStart() {}
+    pressEnd() {}
     cancel() {}
   },
 }));
@@ -31,4 +32,21 @@ it('puts what was said so far in the note when another chat takes the microphone
   act(() => listeners.get('error')?.({ code: 'mic_denied', message: '' }));
   expect(result.current.error).toContain('Check your microphone');
   expect(note).toHaveBeenCalledOnce();
+});
+
+it('puts what was said in the note when the final transcript never arrives', () => {
+  vi.useFakeTimers();
+  try {
+    const note = vi.fn();
+    const { result } = renderHook(() => useReviewDictation('g_1', 'owner', note));
+    act(() => result.current.toggle());
+    act(() => listeners.get('transcript')?.({ kind: 'partial', text: 'Make the door red' }));
+    act(() => result.current.toggle());
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(note).toHaveBeenCalledExactlyOnceWith('Make the door red');
+    expect(result.current.phase).toBe('idle');
+    expect(result.current.error).toContain('did not finish');
+  } finally {
+    vi.useRealTimers();
+  }
 });

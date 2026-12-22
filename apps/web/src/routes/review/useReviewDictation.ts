@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dictation } from '@ogm/voice-client';
 import { connectDictation } from '../../features/build-chat/voice';
 
@@ -16,6 +16,11 @@ export function useReviewDictation(
   const transcript = useRef(onTranscript);
   transcript.current = onTranscript;
   const heard = useRef('');
+  const finish = useCallback(() => {
+    if (heard.current) transcript.current(heard.current);
+    heard.current = '';
+    setPhase('idle');
+  }, []);
   const dictation = useMemo(
     () =>
       creatorId && Dictation.isSupported()
@@ -29,11 +34,6 @@ export function useReviewDictation(
 
   useEffect(() => {
     if (!dictation) return;
-    const finish = () => {
-      if (heard.current) transcript.current(heard.current);
-      heard.current = '';
-      setPhase('idle');
-    };
     const offTranscript = dictation.on('transcript', ({ kind, text }) => {
       heard.current = text.trim();
       if (kind === 'final') finish();
@@ -53,17 +53,17 @@ export function useReviewDictation(
       dictation.cancel();
       document.removeEventListener('visibilitychange', resetWhenHidden);
     };
-  }, [dictation]);
+  }, [dictation, finish]);
 
   useEffect(() => {
     if (phase !== 'transcribing' || !dictation) return;
     const timeout = window.setTimeout(() => {
       dictation.cancel();
       setError(TRANSCRIPTION_ERROR);
-      setPhase('idle');
+      finish();
     }, TRANSCRIPTION_TIMEOUT_MS);
     return () => window.clearTimeout(timeout);
-  }, [dictation, phase]);
+  }, [dictation, finish, phase]);
 
   return {
     available: dictation !== undefined,
