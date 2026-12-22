@@ -175,7 +175,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
       continue;
     }
 
-    const builder = baseValue(input.to.baseDoc, controlId, entry.targetId);
+    const builder = baseValue(input.to.baseDoc, controlId, entry.targetId) ?? null;
     if (migrate.has(original.controlId) || migrate.has(controlId)) {
       report.needsChoice.push({ key, mine: entry.value, allowed: control.default });
       rebasedEntries[key] = cleanEntry(entry, {
