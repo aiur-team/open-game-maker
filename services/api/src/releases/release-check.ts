@@ -29,7 +29,7 @@ import {
   releaseSnapshotFailed,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact } from './artifact.js';
+import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
 import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
@@ -216,7 +216,7 @@ async function previousPlayableRelease(
     try {
       await requireReleaseArtifact(deps, predecessor);
       await requireReleasePolicy(deps, runtime, predecessor, game, paidApisAllowed);
-      return predecessor;
+      return await uploadReleaseArtifact(deps, predecessor);
     } catch (error) {
       if (!(error instanceof ReleaseError) || (error.code !== 'artifact_missing' && error.status !== 422)) throw error;
     }
