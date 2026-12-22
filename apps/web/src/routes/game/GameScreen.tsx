@@ -2043,17 +2043,16 @@ export function GameScreen({
     if (sceneLoading && liveHead === null) pushToast('Could not read scene');
     if (!sceneLoading || !liveHead || !frameController?.loadScene || frameRef.current !== frameController) return;
     const opening = new AbortController();
-    const { signal } = opening;
     // Isolate the frame from player saves as soon as a load can change the live game.
     setSceneFrame({ frame: frameController, head: liveHead, status: 'loading' });
-    void openInGame({ client: queryClient, frame: frameController, gameId, signal }, liveHead).then(
+    void openInGame({ client: queryClient, frame: frameController, gameId, signal: opening.signal }, liveHead).then(
       () => {
-        if (!signal.aborted && frameRef.current === frameController) {
+        if (!opening.signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'loaded' });
         }
       },
       () => {
-        if (!signal.aborted && frameRef.current === frameController) {
+        if (!opening.signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'failed' });
           pushToast('Could not open scene in the game');
         }
@@ -2118,9 +2117,8 @@ export function GameScreen({
     roomId !== undefined &&
     room.snapshot?.status !== 'connected' &&
     (room.snapshot?.matchPause !== undefined || awayHold.current);
-  const panelEditor =
-    !!frameState.manifest?.editorPanels?.length &&
-    !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = mode === 'edit' && usesShell;
   const inShell = editorShell && sessionView !== undefined;
   const mapPanel = !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
@@ -2185,7 +2183,7 @@ export function GameScreen({
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={mapPanel && !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)}
+          hideToggle={mapPanel && hasDesign}
         />
       )}
       {mode === 'edit' && !editorShell && !mapOpen && (
