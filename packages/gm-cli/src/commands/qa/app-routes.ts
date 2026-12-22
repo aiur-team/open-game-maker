@@ -2,7 +2,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
-import { checkAppRoute, previewCards, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
+import { checkAppRoute, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
+import { previewCards } from '../../qa-preview-cards.js';
 import { qaBrowserCache, withBrowser } from '../../qa.js';
 import { transferLine, watchTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';

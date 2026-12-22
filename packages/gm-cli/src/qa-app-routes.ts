@@ -1,11 +1,10 @@
+import { previewFailed } from './qa-preview-cards.js';
+
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
 type Response = Awaited<ReturnType<Page['waitForResponse']>>;
 
 export type AppRoute = 'activity' | 'energy' | 'review';
-
-/** The review page's preview cards. Builds before the "Task" wording call them "Preview for ticket …". */
-export const previewCards = 'section[aria-label^="Preview for "]';
 
 /** Recreate the sign-in cookie without exposing it to page scripts. */
 export function qaAppCookie(origin: string, name: string, value: string) {
@@ -105,26 +104,7 @@ export async function checkAppRoute(
     if (screen === 'energy' && !(await page.getByRole('region', { name: 'Gas' }).isVisible()))
       errors.push(`${target.path}: gas balance is missing`);
     if (screen === 'review' && !errors.length) {
-      // A card names its state itself; earlier builds name it on the game's box, which plays without a press.
-      const settled = (states: string[]) =>
-        page.waitForFunction(
-          ({ cards, states }) =>
-            Array.from(document.querySelectorAll(cards)).every((card) => {
-              const named = card.matches('[data-qa-preview-state]')
-                ? card
-                : card.querySelector('[data-qa-preview-state]');
-              return states.includes(named?.getAttribute('data-qa-preview-state') ?? '');
-            }),
-          { cards: previewCards, states },
-          { timeout: previewTimeout },
-        );
-      await settled(['playable', 'ready', 'error', 'unchecked']);
-      for (const card of await page.locator(previewCards).all())
-        if ((await card.getAttribute('data-qa-preview-state')) === 'playable')
-          await card.getByRole('button', { name: 'Play', exact: true }).click();
-      await settled(['ready', 'error', 'unchecked']);
-      if (await page.locator('[data-qa-preview-state="error"]').count())
-        errors.push(`${target.path}: a preview game did not load`);
+      if (await previewFailed(page, previewTimeout)) errors.push(`${target.path}: a preview game did not load`);
       if (await page.locator('[role="alert"]:visible, a[href*="reauth=1"]:visible').count())
         errors.push(`${target.path}: screen shows an error or requests sign-in`);
     }
