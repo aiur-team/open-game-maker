@@ -133,9 +133,10 @@
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  /* On a phone on its side the box stops at four lines. A taller one would push its corner buttons under the keyboard. */
+  /* On a phone on its side the box stops at four lines, and sooner where the keyboard makes the page lower. A taller one
+     would push its corner buttons off the page. */
   .ogm-glass-composer {
-    --aiur-composer-max-input-height: min(40vh, 108px);
+    --aiur-composer-max-input-height: clamp(40px, 100vh - 160px, 108px);
   }
 
   .edit-workspace-chat .ogm-glass-composer {

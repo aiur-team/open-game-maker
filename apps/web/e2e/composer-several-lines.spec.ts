@@ -43,6 +43,15 @@ for (const [width, height] of [
   });
 }
 
+// A phone on its side in a browser that makes the page lower for the keyboard.
+test('several lines keep their buttons on a page of 844x200', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 200 });
+  await openShell(page, 'Goblin Cellar');
+  const composer = page.locator('#edit-chat aiur-composer');
+  await composer.locator('textarea').click();
+  expect((await type(composer, several)).reachable).toEqual(['attach', 'mic', 'send']);
+});
+
 test("a long text keeps the message box of a task's chat on the page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAuthRoutes(page, { signedIn: true });
