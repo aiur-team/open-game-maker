@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 
 const OPEN_MS = 150_000;
+const STEP_MS = 30_000;
 /** "Try again" stays this long before it counts: the app retries a slow start once by itself. */
 const FAILED_MS = 8_000;
 /** The least of the picture that one input has to change, and how far above the game's own movement. */
@@ -25,7 +26,8 @@ const ANSWER_SHARE = 0.005;
 const OVER_IDLE = 2;
 /** A second visit may download this share of the first: the start page and the manifest are never cached. */
 const AGAIN_SHARE = 0.05;
-const INPUTS = ['ArrowRight', 'ArrowLeft', 'Space', 'click', 'ArrowDown', 'Enter'];
+/** The click comes first: like a player's, it also gives the game the keyboard. Until then a key goes to the app. */
+const INPUTS = ['click', 'ArrowRight', 'ArrowLeft', 'Space', 'ArrowDown', 'Enter'];
 
 const THROUGH_API = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
 const GAME_FILE = /^\/(?:g\/[^/]+\/[^/]+|a|d|frame-bootstrap)\/./u;
@@ -74,6 +76,7 @@ export async function checkGame({
       serviceWorkers: 'block',
       ...extra,
     });
+    context.setDefaultTimeout(STEP_MS);
     await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
     const page = await context.newPage();
     const lab = await context.newPage();
@@ -122,14 +125,14 @@ export async function checkGame({
     say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
 
     const picture = page.locator('.game-frame');
-    const shot = async () => (await picture.screenshot({ timeout: 30_000 })).toString('base64');
+    const shot = async () => (await picture.screenshot()).toString('base64');
     const frame = page.frameLocator('.game-frame iframe');
     for (const text of taps) {
       const place = /^@(0(?:\.\d+)?|1),(0(?:\.\d+)?|1)$/u.exec(text);
       const box = place && (await picture.boundingBox());
       const press = place
         ? picture.click({ position: { x: box.width * Number(place[1]), y: box.height * Number(place[2]) } })
-        : frame.getByText(text, { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+        : frame.getByText(text, { exact: true }).filter({ visible: true }).first().click();
       await press.catch(() => {
         throw failure(`the game has no "${text}" to press`);
       });
@@ -149,10 +152,6 @@ export async function checkGame({
     if (spread < 2) throw failure('the game draws nothing: its picture is one flat colour');
     say('PASS it draws a picture');
 
-    await frame
-      .locator('body')
-      .focus()
-      .catch(() => undefined);
     let answered;
     for (const input of INPUTS) {
       if (input === 'click') await picture.click({ position: await middle(picture) });
