@@ -17,7 +17,7 @@ function openArena() {
   let sequence = 0;
   let report!: (failure: Refusal) => void;
   let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
-  const send = vi.fn((_update: { phase: string; layout: unknown[] }) => `arena-${++sequence}`);
+  const send = vi.fn<(update: { phase: string; layout: unknown[] }) => string>(() => `arena-${++sequence}`);
   const project = vi.fn(async (): Promise<[number, number, number] | null> => [project.mock.calls.length, 0, 0]);
   const frame = {
     editorArena: send,
@@ -60,13 +60,21 @@ describe('placing', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('gives nothing when the layout would no longer fit the bridge', async () => {
+  it('gives nothing when the layout and its longest ids are one byte too long for the bridge', async () => {
     const { arena, place, send } = openArena();
-    act(() => arena().select({ ...slime, data: 'x'.repeat(BRIDGE_MAX_BYTES) }));
+    const thing = { id: 'x'.repeat(36), enemy: 'slime', position: [1, 0, 0], data: '' };
+    const message = (payload: object) =>
+      JSON.stringify({ v: 1, id: 'x'.repeat(64), t: 'editor.arena', payload: { phase: 'reset', ...payload } });
+    const room = BRIDGE_MAX_BYTES - message({ layout: [thing], operationId: 'x'.repeat(64) }).length;
+    const oversized = 'x'.repeat(room + 1);
+    expect(message({ layout: [{ ...thing, data: oversized }] }).length).toBeLessThanOrEqual(BRIDGE_MAX_BYTES);
+    act(() => arena().select({ ...slime, data: oversized }));
     send.mockClear();
     expect(await place()).toBeUndefined();
     expect(arena()).toMatchObject({ layout: [], error: expect.stringContaining('The arena is full') });
     expect(send).not.toHaveBeenCalled();
+    act(() => arena().select({ ...slime, data: oversized.slice(1) }));
+    expect(await place()).toEqual(expect.any(String));
   });
 
   it('names the approved asset it places, and none for the game’s own things', async () => {
