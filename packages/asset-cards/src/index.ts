@@ -55,6 +55,7 @@ export {
 export { formatRow, info, kindsOf, passes, search, spreadTies, statusAllowed } from './search.js';
 export { CatalogCursorExpired, decodeCatalogCursor } from './catalog-cursor.js';
 export { facets } from './facets.js';
+export { findCards } from './find-cards.js';
 export { fontFamilies, type FontFace, type FontFamily } from './fonts.js';
 export { COLLECTION_MAX, SHEET_MAX, labelOf, writeCollectionSheets, writeSheet } from './sheet.js';
 export type { CollectionGroup } from './sheet.js';

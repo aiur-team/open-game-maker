@@ -2,13 +2,17 @@ import { useMemo, useRef, useState } from 'react';
 import type { ScopeChoices } from '@ogm/contracts';
 import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
 import type { AssetBrowserItem, AssetBrowserVote } from '../../components/glass/asset-browser/types';
+import { useKept } from '../../features/scope-chat/wizard-memory';
 import { emptyAdjustSelection } from './adjust-selection';
 
 export function useNewGameAssetChoices() {
-  const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [assetRatings, setAssetRatings] = useState<SoundRatings>({});
-  const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
+  const [assetPicks, setAssetPicks] = useKept<readonly AssetBrowserItem[]>('assetPicks', []);
+  const [soundPicks, setSoundPicks] = useKept<readonly AssetBrowserItem[]>('soundPicks', []);
+  // Without its thumb, a selection that was about to be turned down would come back as wanted.
+  const [assetVote, setAssetVote] = useKept<AssetBrowserVote | null | undefined>('assetVote', undefined);
+  const [soundVote, setSoundVote] = useKept<AssetBrowserVote | null | undefined>('soundVote', undefined);
+  const [assetRatings, setAssetRatings] = useKept<SoundRatings>('assetRatings', {});
+  const [soundRatings, setSoundRatings] = useKept<SoundRatings>('soundRatings', {});
   const reviewSnapshot = useRef<SoundRatings | null>(null);
   const [reviewsLocked, setReviewsLocked] = useState(false);
   const ratings = useMemo(() => ({ ...assetRatings, ...soundRatings }), [assetRatings, soundRatings]);
@@ -51,6 +55,7 @@ export function useNewGameAssetChoices() {
   const clearVisual = () => {
     if (reviewSnapshot.current) return;
     setAssetPicks([]);
+    setAssetVote(undefined);
     setAssetRatings({});
   };
   const lockReviews = () => {
@@ -65,6 +70,10 @@ export function useNewGameAssetChoices() {
     setAssetPicks,
     soundPicks,
     setSoundPicks,
+    assetVote,
+    setAssetVote,
+    soundVote,
+    setSoundVote,
     assetRatings,
     soundRatings,
     ratings,

@@ -51,7 +51,6 @@ export function EditorAssetPickerOverlay({
   const overlayRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | undefined>(undefined);
-  const fromStudioMenu = Boolean(opener?.closest('.studio-menu-control'));
 
   useLayoutEffect(() => {
     const overlay = overlayRef.current;
@@ -87,14 +86,8 @@ export function EditorAssetPickerOverlay({
   useEffect(() => {
     // The editor stays interactive while the picker is open, so focus can leave the portal.
     window.addEventListener('keydown', dismissOnEscape);
-    // Escape from the invoking menu dismisses its picker before changing the menu page.
-    const menu = opener?.closest<HTMLElement>('.game-menu-shade');
-    menu?.addEventListener('keydown', dismissOnEscape);
-    return () => {
-      window.removeEventListener('keydown', dismissOnEscape);
-      menu?.removeEventListener('keydown', dismissOnEscape);
-    };
-  }, [dismissOnEscape, opener]);
+    return () => window.removeEventListener('keydown', dismissOnEscape);
+  }, [dismissOnEscape]);
 
   return createPortal(
     <div
@@ -102,7 +95,6 @@ export function EditorAssetPickerOverlay({
       className={browser ? 'editor-asset-browser-overlay' : 'editor-asset-picker-overlay'}
       data-editor-asset-overlay
       data-controller-focus-scope={browser || undefined}
-      data-studio-menu-boundary={fromStudioMenu ? 'editor-asset-picker' : undefined}
       onKeyDown={dismissOnEscape}
     >
       <GlassOrb

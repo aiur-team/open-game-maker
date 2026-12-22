@@ -25,13 +25,15 @@ export type TurnImage = { name: string; mime: string; bytes: Uint8Array };
 
 export type GameConversationScope = { kind: 'edit'; branch: string } | { kind: 'play'; releaseId: string };
 
-/** The finished task's own recorded outcome and conversation. */
+/** The task's own recorded state, outcome and conversation. */
 export type TaskFacts = {
   title: string;
   summary: string;
   state: JobState;
   failureReasons: string[];
   status?: string;
+  /** What the worker did last, in plain words. */
+  latestSteps?: string[];
   history: { actor: BuildChatMessage['actor']; text: string }[];
 };
 
@@ -50,8 +52,10 @@ export interface GameConversationAdapter {
     task?: TaskFacts;
     view?: EditorView;
     images?: TurnImage[];
-    /** The title of the work this chat started that is still going, if any: what "stop" would stop. */
+    /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;
+    /** The answer cannot start work: in a task's own chat, a change request is for that task's worker. */
+    replyOnly?: boolean;
     signal: AbortSignal;
   }): Promise<z.output<typeof ConversationAnswer>>;
 }

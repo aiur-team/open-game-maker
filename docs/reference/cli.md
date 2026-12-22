@@ -209,9 +209,10 @@ For a review relay, add `--require-session` to verify that the private storage s
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
-`gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
-jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu.
-For a finished task, use `ticket --terminal-job <job-id>` to check the Activity card and its own chat history.
+`gm qa chat-e2e editor|game|new-game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero
+new jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu, and
+`new-game` opens Talk. For a finished task, use `ticket --terminal-job <job-id|latest>` to check the Activity card and
+its own chat history; for one that has not finished, use `ticket --open-job <job-id|latest>` without `--game`. Add `--slow-reply` to `editor` or `game` to cut the send at the public app's 26-second limit.
 Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
 conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.

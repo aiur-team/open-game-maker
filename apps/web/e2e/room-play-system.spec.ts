@@ -109,9 +109,10 @@ async function exercisePublishedInvite(
   const room = relay.getRoomById<GameRoom>(roomId);
   const hostLobby = host.getByRole('region', { name: 'Test game room' });
   await expect(hostLobby.getByRole('button', { name: 'Ready' })).toBeVisible({ timeout: 60_000 });
-  // The invite dialog can unmount during the handoff to the connected room.
+  // The invite dialog can unmount during the handoff to the connected room, and Escape without it pauses the game.
   const inviteDialog = host.getByRole('dialog', { name: 'Invite' });
-  if (await inviteDialog.isVisible()) await host.keyboard.press('Escape');
+  const close = inviteDialog.getByRole('button', { name: 'Close' });
+  if (await inviteDialog.isVisible()) await close.click({ timeout: 2_000 }).catch(() => undefined);
 
   await guest.bringToFront();
   const [joined] = await Promise.all([

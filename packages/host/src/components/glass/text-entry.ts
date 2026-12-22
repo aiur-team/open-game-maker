@@ -58,6 +58,7 @@ export function createGlassTextEntry(
   root.setAttribute('aria-label', options.title);
   root.setAttribute('aria-modal', 'true');
   root.style.setProperty('--te-columns', String(TEXT_ENTRY_COLUMNS));
+  root.style.setProperty('--te-slots', String(options.maxLength));
 
   const glows = element('div', 'ogm-text-entry-glows');
   glows.setAttribute('aria-hidden', 'true');
@@ -160,12 +161,10 @@ export function createGlassTextEntry(
         slot.textContent = characters[index] ?? '';
         slot.toggleAttribute('data-caret', !full && index === characters.length);
       });
-      if (slots.scrollWidth > slots.clientWidth) {
-        slotViews[Math.min(characters.length, slotViews.length - 1)]?.scrollIntoView?.({
-          block: 'nearest',
-          inline: 'nearest',
-        });
-      }
+      // The start of a name stays in view while the name fits; a longer one shows where the next letter goes.
+      const next = slotViews[Math.min(characters.length, slotViews.length - 1)]!;
+      const end = next.offsetLeft - slotViews[0]!.offsetLeft + next.offsetWidth;
+      slots.scrollLeft = Math.max(0, end - slots.clientWidth);
       status.textContent = value ? `Entered text: ${value}` : 'No characters entered';
     },
   };

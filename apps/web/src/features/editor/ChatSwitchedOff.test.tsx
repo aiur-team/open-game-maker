@@ -74,6 +74,7 @@ it.each([undefined, "Only the game's owner can chat with its agent."])(
     expect(chat).toHaveBeenCalledTimes(chatDisabledReason ? 0 : 1);
     expect(screen.getByRole('button', { name: 'Chat' }).getAttribute('title')).toBe(chatDisabledReason ?? null);
 
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     fireEvent.click(screen.getByRole('button', { name: 'Music' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
     expect(screen.getByText('Assets')).toBeVisible();

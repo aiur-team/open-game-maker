@@ -16,12 +16,12 @@ function message(id: string, text: string): StreamedChatMessage {
 describe('chat stream state', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('orders by id and deduplicates a resent message', () => {
-    const b = message('m_b', 'second');
-    const a = message('m_a', 'first');
-    const reduced = [b, a, b].reduce(reduceMessages, [] as StreamedChatMessage[]);
-
-    expect(reduced.map(({ id }) => id)).toEqual(['m_a', 'm_b']);
+  // Ids are random, so sorting by them would put a reply above its question.
+  it('keeps the order rows arrived in and replaces a resent message where it stands', () => {
+    const question = message('m_b', 'question');
+    const reply = message('m_a', 'reply');
+    const resent = { ...question, text: 'question, as stored' };
+    expect([question, reply, resent].reduce(reduceMessages, [] as StreamedChatMessage[])).toEqual([resent, reply]);
   });
 
   it('reconciles an opening message even after slow admission', () => {

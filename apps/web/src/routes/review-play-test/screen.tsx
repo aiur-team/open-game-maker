@@ -5,7 +5,8 @@ import type { DesignDoc } from '@ogm/contracts/browser';
 import { GlassPlayButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { getBuildDesign } from '../../features/editor/api';
-import { mountGameFrame } from '../../features/editor/frame';
+import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
+import { FrameCover } from '../../features/live-preview/FrameCover';
 import '../../features/commands-inbox/review-deck.css';
 import '../slice/slice.css';
 
@@ -19,7 +20,7 @@ export function ReviewPlayTestScreen() {
   const rev = search.get('rev');
   const container = useRef<HTMLDivElement>(null);
   const [started, setStarted] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [state, setState] = useState<GameFrameState['bridgeState']>('connecting');
   const safe =
     [...search].every(
       ([key, value]) =>
@@ -79,31 +80,28 @@ export function ReviewPlayTestScreen() {
         mode: 'play',
         design: snapshot,
         params,
-        onState: (state) => {
-          if (state.bridgeState === 'error') setFailed(true);
-        },
+        onState: (next) => setState(next.bridgeState),
       });
     };
     void mount().catch(() => {
-      if (!cancelled) setFailed(true);
+      if (!cancelled) setState('error');
     });
     return () => {
       cancelled = true;
       frame?.dispose();
     };
   }, [started, snapshot, gameId, buildId, query]);
+  const failed = state === 'error' || design.isError || !safe;
   return (
     <main className="slice-screen">
       <div className="review-deck-playable-frame" ref={container} />
-      {failed || design.isError || !safe ? (
-        <p className="review-deck-playable-state slice-screen-state" role="status">
-          The game did not load.
-        </p>
-      ) : !started ? (
+      {failed || started ? (
+        <FrameCover gameId={gameId} state={failed ? 'error' : state} />
+      ) : (
         <div className="review-deck-playable-ended">
           <GlassPlayButton size="fab" disabled={!snapshot} onClick={() => setStarted(true)} />
         </div>
-      ) : null}
+      )}
     </main>
   );
 }
