@@ -232,12 +232,12 @@ at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the sha
 ~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
 and `ms`) and a fallback's answer (`conversation_backend_answered`). A game's owner and admins have no limit in it
 (Kevin, 2026-12-22). `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200), 60 messages an hour and 20 pictures an hour cap
-everybody else. Whoever sends more than 20 new messages and pictures in one minute waits until that minute is over,
-which slows a page that sends by itself. When somebody without a limit passes 500 answers in 24 hours, the API logs
-`conversation_sender_busy` with their user id and no message text: look for such a page. The turn's estimated cost is
-kept on the turn. In the owner's editor chat on main, an answer the agent marks as a change request starts one job
-(`chat:<turn>`, counted against the owner's allowance); no other chat answer files work. Images the owner attaches are
-re-encoded to WebP and passed to the CLI with the turn.
+everybody else. Whoever sends more than 20 messages and pictures in one minute waits until that minute is over, also in
+a task's chat, which slows a page that sends by itself. When somebody without a limit passes 500 answers in 24 hours,
+counted since the API started, it logs `conversation_sender_busy` with their user id and no message text: look for such a
+page. The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks as a
+change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files work.
+Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
 plan stores the scope. The API checks the daily allowance, platform cap and Energy limits before every turn, reserving
 $0.10 while it runs. It records the turn's reported cost (or the successful CLI's estimate when unavailable), and charges

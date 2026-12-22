@@ -13,7 +13,7 @@ const BUSY_ANSWERS = 500;
 
 const createLimiters = () => ({
   /**
-   * New messages and pictures in one minute, for everybody. Nobody sends this fast; a page that sends by itself does.
+   * Messages and pictures in one minute, for everybody. Nobody sends this fast; a page that sends by itself does.
    * Each picture costs the host's processor before its message arrives, so pictures count even if none ever does.
    */
   burst: createRateLimiter(20, MINUTE_MS),
@@ -21,7 +21,9 @@ const createLimiters = () => ({
   messages: createRateLimiter(60),
   /** Pictures in one hour, for whoever has a limit. */
   pictures: createRateLimiter(20),
-  /** One line a day in the host's log about each busy person without a limit. */
+  /** How often the agent was asked in one day, for whoever has no limit. */
+  answers: createRateLimiter(BUSY_ANSWERS, DAY_MS),
+  /** One line a day in the host's log about each of them who passes that number. */
   busy: createRateLimiter(1, DAY_MS),
 });
 const limitersByApp = new WeakMap<AppDeps, ReturnType<typeof createLimiters>>();
@@ -46,19 +48,19 @@ export function requireRate(deps: AppDeps, name: 'burst' | 'messages' | 'picture
 }
 
 /**
- * When the turn's sender has room for it again, or nothing while there is room. Only the host's log hears of the busy
- * day of somebody without a limit.
+ * When the turn's sender has room for its answer again, or nothing while there is room. Only the host's log hears of
+ * the busy day of somebody without a limit.
  */
 export function dailyRoomAt(deps: AppDeps, turn: Turn, noLimit: boolean): number | undefined {
-  const since = new Date(Date.now() - DAY_MS).toISOString();
-  const reached = (cap: number) => capReachedBy(deps.db, turn, since, cap, noLimit);
   if (noLimit) {
-    if (reached(BUSY_ANSWERS) && limitersOf(deps).busy(turn.userId))
+    const { answers, busy } = limitersOf(deps);
+    if (!answers(turn.userId) && busy(turn.userId))
       deps.log({ event: 'conversation_sender_busy', userId: turn.userId, answersInADay: BUSY_ANSWERS });
     return undefined;
   }
   const cap = deps.config.gameConversationDailyTurns;
-  const sentAt = cap && reached(cap);
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  const sentAt = cap && capReachedBy(deps.db, turn, since, cap);
   return sentAt ? Date.parse(sentAt) + DAY_MS : undefined;
 }
 

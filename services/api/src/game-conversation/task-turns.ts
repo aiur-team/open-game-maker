@@ -32,18 +32,22 @@ const ownsGame = (deps: AppDeps, { gameId, userId }: Pick<Turn, 'gameId' | 'user
   deps.db.select({ ownerId: schema.games.ownerId }).from(schema.games).where(eq(schema.games.id, gameId)).get()
     ?.ownerId === userId;
 
+/** Whether this person's messages in the task's chat get an answer. */
+export function getsTaskAnswer(deps: AppDeps, userId: string, jobId: string): boolean {
+  if (!deps.config.gameConversationEnabled || !deps.gameConversation || jobId.startsWith('draft:')) return false;
+  return ownsGame(deps, { gameId: findJobRow(deps.db, jobId).gameId, userId });
+}
+
 /**
  * Answers a message in a task's own chat (#3257) from the task's facts. The message still goes to the worker, which may
  * start hours later and reads its messages only between steps. A finished task's card opens the game chat instead, but
  * a message sent as the task ends still lands here. Returns the message id the reply will have in the same chat.
  */
-export function answerTask(deps: AppDeps, userId: string, message: ChatRow): string | undefined {
+export function answerTask(deps: AppDeps, userId: string, message: ChatRow): string {
   const { id, jobId, text } = message;
-  if (!deps.config.gameConversationEnabled || !deps.gameConversation || jobId.startsWith('draft:')) return undefined;
   const { gameId } = findJobRow(deps.db, jobId);
-  if (!ownsGame(deps, { gameId, userId })) return undefined;
   const turn = beginTurn(deps.db, { gameId, userId, scope: `${SCOPE}${jobId}` }, id, text ?? '');
-  reply(deps, deps.gameConversation, turn);
+  reply(deps, deps.gameConversation!, turn);
   return replyId(turn);
 }
 

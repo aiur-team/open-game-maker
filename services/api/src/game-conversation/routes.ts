@@ -308,6 +308,7 @@ export default new Hono<ApiBindings>()
     const { deps, principal, game, scope, thread, adapter } = ctx;
     const noLimit = hasNoLimit(game, principal);
     const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
+    requireRate(deps, 'burst', principal.userId);
     if (!noLimit) requireRate(deps, 'messages', principal.userId);
     requireMeteredDispatch(c);
     const origin = resourceOrigin(deps.config, c.req.raw);
@@ -317,11 +318,7 @@ export default new Hono<ApiBindings>()
       const begun = beginTurn(deps.db, thread, requestId, message);
       if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
       claimUploads(deps.db, thread, begun.id, attachments);
-      // A message sent again counts only when its answer failed: then the model is asked once more.
-      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) {
-        requireRate(deps, 'burst', principal.userId);
-        requireDailyRoom(deps, begun, noLimit);
-      }
+      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDailyRoom(deps, begun, noLimit);
       return begun;
     })();
     if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn, view), origin));

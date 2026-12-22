@@ -114,19 +114,14 @@ it('stops a page that sends by itself until the minute is over', async () => {
   expect([(await send('m10')).status, (await upload()).status]).toEqual([200, 201]);
 });
 
-it('counts a message sent again only when the agent is asked again', async () => {
+// A page can also keep sending one message: before its answer, or after it, when its task could not be filed.
+it('counts a message sent again as well', async () => {
   const { answer, send } = await setup();
-  for (let sent = 0; sent < 25; sent += 1) expect((await send('answered')).status).toBe(200);
-  expect(answer).toHaveBeenCalledTimes(1);
-  // A page that keeps sending a message whose answer fails.
-  answer.mockRejectedValue(new Error('every backend refused'));
-  for (let sent = 1; sent < 20; sent += 1) expect((await send('failing')).status).toBe(502);
-  expect((await send('failing')).status).toBe(429);
-  expect(answer).toHaveBeenCalledTimes(20);
-  expect((await send('answered')).status).toBe(200);
-  at(60);
-  answer.mockResolvedValue({ reply: 'Yes.' });
-  expect((await send('failing')).status).toBe(200);
+  answer.mockRejectedValueOnce(new Error('every backend refused'));
+  expect((await send('again')).status).toBe(502);
+  for (let sent = 1; sent < 20; sent += 1) expect((await send('again')).status).toBe(200);
+  expect((await send('again')).status).toBe(429);
+  expect(answer).toHaveBeenCalledTimes(2);
 });
 
 it.each([
@@ -161,9 +156,11 @@ it('keeps 200 answers a day for everybody else, without the ones in their own ga
 });
 
 it('tells the host once when somebody without a limit passes 500 answers in a day, and never what they wrote', async () => {
-  const { deps, send, answered } = await setup();
+  const { deps, send } = await setup();
   const busy = () => deps.lines.filter(({ event }) => event === 'conversation_sender_busy');
-  answered(theirs, owner, 499);
+  // One message whose answer keeps failing counts every time.
+  const again = beginTurn(deps.db, { gameId: theirs, userId: owner, scope: 'edit:main' }, 'again', 'secret');
+  for (let asked = 1; asked < 500; asked += 1) requireDailyRoom(deps, again, true);
   expect((await send('m500')).status).toBe(200);
   expect(busy()).toEqual([]);
   expect([(await send('m501')).status, (await send('m502')).status]).toEqual([200, 200]);

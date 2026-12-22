@@ -235,6 +235,16 @@ it('says so when no answer could be made, and never runs out of answers for the 
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Yes.']));
 });
 
+it('lets a page that sends by itself wait, as in the other chats', async () => {
+  const { post, send, chat } = await setup(vi.fn().mockResolvedValue({ reply: 'Yes.' }));
+  for (let sent = 0; sent < 20; sent += 1) await send(`m${sent}`);
+  const refused = await post({ text: 'm20' });
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({ error: 'rate_limited', details: { resetsAt: expect.any(String) } });
+  await vi.waitFor(() => expect(chat().filter(([actor]) => actor === 'agent')).toHaveLength(20));
+  expect(chat().filter(([actor]) => actor === 'creator')).toHaveLength(20);
+});
+
 it('leaves a message from anyone but the owner to the worker', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
   const { send, chat } = await setup(answer);
