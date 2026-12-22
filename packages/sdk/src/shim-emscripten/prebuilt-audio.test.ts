@@ -163,6 +163,32 @@ it('retains user activation gating for game-requested resume', async () => {
   }
 });
 
+it.each([
+  { press: 'keydown', on: 'keys' },
+  { press: 'keyup', on: 'keys' },
+  { press: 'touchstart', on: 'canvas' },
+  { press: 'touchend', on: 'canvas' },
+  { press: 'mousedown', on: 'canvas' },
+] as const)('asks the browser for sound when the host passes on a $press', ({ press, on }) => {
+  const page = fakePage();
+  const targets = { keys: document.createElement('div'), canvas: document.createElement('canvas') };
+  const capture = capturePrebuiltAudio(page, [targets.keys, targets.canvas]);
+  const context = new page.AudioContext();
+  try {
+    capture.setVolume(settings);
+    capture.setPaused(false);
+    targets.canvas.dispatchEvent(new Event('touchmove'));
+    page.dispatchEvent(new Event(press));
+    expect(context.resumes).toBe(0);
+    targets[on].dispatchEvent(new Event(press));
+    expect(context.resumes).toBe(1);
+    context.dispatchEvent(new Event('statechange'));
+    expect(context.gains[0]!.gain.value).toBe(0.4);
+  } finally {
+    capture.dispose();
+  }
+});
+
 it('does not replace constructors or destinations changed by another owner', () => {
   class OtherContext extends FakeAudioContext {}
   const page = fakePage();

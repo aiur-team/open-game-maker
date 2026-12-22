@@ -254,6 +254,8 @@ const controlSetShape = {
   pointer: pointerControlsSchema.optional(),
   /** Forward real touch contacts: a pointer set's instead of its trackpad, any other set's from behind its controls. */
   touchEvents: z.boolean().optional(),
+  /** Button actions with no on-screen button in this set; a controller gives them its free buttons, in this order. */
+  padButtons: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Desktop pointer sets can use named walk and relative look actions. */
   pc: pcPointerControlsSchema.optional(),
   stick: z.string().min(1).max(32).optional(),
@@ -273,9 +275,12 @@ const controlSetShape = {
 };
 
 function validatePointerSet(
-  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls },
+  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls; padButtons?: string[] },
   ctx: z.RefinementCtx,
 ): void {
+  if (set.pointer && set.padButtons) {
+    ctx.addIssue({ code: 'custom', path: ['padButtons'], message: 'A pointer set has a fixed controller map' });
+  }
   if ((set.kind === 'pointer') !== !!set.pointer) {
     ctx.addIssue({ code: 'custom', path: ['pointer'], message: 'Pointer metadata and kind must be declared together' });
   }

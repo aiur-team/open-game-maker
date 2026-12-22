@@ -23,6 +23,8 @@ describe('pointer input contract', () => {
     );
     expect(controlSetSchema.safeParse({ ...pointerSet, pointer: undefined }).success).toBe(false);
     expect(controlSetSchema.safeParse({ ...pointerSet, kind: undefined }).success).toBe(false);
+    expect(controlSetSchema.safeParse({ ...pointerSet, padButtons: ['yes'] }).success).toBe(false);
+    expect(controlSetSchema.safeParse({ layout: 'tap', buttons: [], padButtons: ['yes'] }).success).toBe(true);
   });
 
   it('ignores newer host control kinds while keeping authored pointer controls strict', () => {

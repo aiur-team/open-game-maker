@@ -10,7 +10,7 @@ import { createKeyInput } from '../shim-core/web/keys.js';
 import { createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
-import { heldKeys, prebuiltKeys } from './prebuilt-keys.js';
+import { heldKeys, isPress, prebuiltKeys } from './prebuilt-keys.js';
 import { loadPrebuiltFactory, readBoundedPayload } from './prebuilt-loader.js';
 import { preparePrebuiltMemfs } from './prebuilt-storage.js';
 import type { EmscriptenRuntimeV1 } from './runtime.js';
@@ -114,6 +114,7 @@ class PrebuiltSession {
   private releaseMain: (() => void) | undefined;
   private disposeFactory: (() => void) | undefined;
   private storageHandle: ReturnType<typeof preparePrebuiltMemfs> | undefined;
+  private pressed = false;
   private paused = false;
   private initialized = false;
   private started = false;
@@ -133,7 +134,7 @@ class PrebuiltSession {
     this.target.id = `ogm-emscripten-input-${++inputSerial}`;
     this.input = createKeyInput(prebuiltKeys(config.input), performance, window, this.target);
     try {
-      this.audio = capturePrebuiltAudio(window);
+      this.audio = capturePrebuiltAudio(window, [this.target, canvas]);
     } catch (error) {
       this.input.dispose();
       throw error;
@@ -274,6 +275,11 @@ class PrebuiltSession {
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
     if (this.options.onInputFrame) {
+      // These engines take input without the key events that `hosted` listens for. A release asks for sound again,
+      // because the browser counts a player's first touch only when the finger lifts.
+      const pressed = Object.values(frame.actions).some(isPress);
+      if (pressed || this.pressed) this.audio.hostPress();
+      this.pressed = pressed;
       if (this.started && !this.paused) this.options.onInputFrame(frame);
       return;
     }
