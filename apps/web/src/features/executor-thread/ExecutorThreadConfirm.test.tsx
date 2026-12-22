@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import {
+  attachImage,
   chatComposer,
   confirmSignIn,
   draftText,
@@ -23,6 +24,7 @@ vi.mock('../../lib/api/auth', async (original) => ({
 }));
 
 const messages = '/me/executor/thread/messages';
+const uploads = '/me/executor/thread/uploads';
 const draft = 'Is the build done?';
 
 function Thread() {
@@ -42,18 +44,19 @@ beforeEach(() => {
     open: true,
   });
   stubApi(
-    ({ method }) =>
-      method === 'POST'
-        ? {
-            message: { id: 'req_5', request_id: 5, role: 'operator', text: draft, attachments: [], delivery: 'queued' },
-          }
-        : {
-            messages: posts(messages).length
-              ? [{ id: 'pos_1', pos: 1, role: 'executor', text: 'Yes, it shipped', attachments: [] }]
-              : [],
-            next_after: posts(messages).length ? 1 : 0,
-            queued: [],
-          },
+    ({ method, path }) => {
+      if (path === uploads) return { upload_id: 'up_1' };
+      if (method === 'POST')
+        return {
+          message: { id: 'req_5', request_id: 5, role: 'operator', text: draft, attachments: [], delivery: 'queued' },
+        };
+      const replied = posts(messages).length > 0;
+      return {
+        messages: replied ? [{ id: 'pos_1', pos: 1, role: 'executor', text: 'Yes, it shipped', attachments: [] }] : [],
+        next_after: replied ? 1 : 0,
+        queued: [],
+      };
+    },
     { proof: false },
   );
   render(
@@ -79,6 +82,24 @@ it('confirms in the Executor chat, sends the kept draft and shows the reply', as
   const [refused, delivered] = posts(messages).map(({ body }) => body);
   expect(delivered).toEqual(refused);
   await waitFor(() => expect(draftText()).toBe(''));
+  expect(server.signInPage).toBe(0);
+});
+
+it('keeps an attached image through the confirmation', async () => {
+  await waitFor(() => expect(chatComposer().onSend).toBeTypeOf('function'));
+  const file = await attachImage();
+  fireEvent.click(enterComposerText(draft));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  expect(chatComposer().attachments).toEqual([{ name: file.name, file }]);
+  expect(posts(messages)).toHaveLength(0);
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(posts(messages)).toHaveLength(1));
+  expect(posts(messages)[0]!.body).toMatchObject({
+    text: draft,
+    attachments: [{ upload_id: 'up_1', kind: 'image', mime_type: 'image/png' }],
+  });
+  expect(posts(uploads).map(({ body }) => body)).toEqual([file, file]);
+  await waitFor(() => expect(chatComposer().attachments).toHaveLength(0));
   expect(server.signInPage).toBe(0);
 });
 

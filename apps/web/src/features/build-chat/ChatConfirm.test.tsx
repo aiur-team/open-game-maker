@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { BuildChatDock } from './BuildChatDock';
 import { Chat } from './Chat';
 import {
+  attachImage,
   chatComposer,
   confirmSignIn,
   draftText,
@@ -15,6 +18,9 @@ import {
   tapMicrophone,
 } from './chat-confirmation.testing';
 import { enterComposerText } from './composer.testing';
+import { conversationJobQueryKey, openConversation } from './conversation';
+import { useDock } from './dock';
+import { JobConversationModal } from './JobConversationModal';
 import { buildChatJob } from './test-fixtures';
 import type { StreamedChatMessage } from './stream';
 
@@ -81,9 +87,7 @@ it('confirms in the running task chat, keeps the draft and then sends it', async
 
 it('keeps an attached image through the confirmation', async () => {
   openChat();
-  const file = new File(['png'], 'shot.png', { type: 'image/png' });
-  fireEvent.change(chatComposer().shadowRoot!.querySelector('input[type="file"]')!, { target: { files: [file] } });
-  await waitFor(() => expect(chatComposer().attachments).toHaveLength(1));
+  const file = await attachImage();
   fireEvent.click(enterComposerText(draft));
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
   expect(chatComposer().attachments).toEqual([{ name: file.name, file }]);
@@ -148,6 +152,37 @@ it('asks for a refused microphone in the chat, sends nothing and keeps the draft
   await waitFor(() => expect(posts('/voice/dictation-token')).toHaveLength(2));
   expect(signInStep()).toBeNull();
   expect(server.signInPage).toBe(0);
+});
+
+it.each([
+  { place: 'dock', chat: <BuildChatDock />, open: () => useDock.getState().openChat('j_1', []) },
+  { place: 'job window', chat: <JobConversationModal />, open: () => openConversation('j_1') },
+])('keeps the chat and its draft in the $place when reloading the task is refused', async ({ chat, open }) => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+  const answers: Record<string, unknown> = {
+    '/me': { user: owner, capability: 'creator', platformRole: 'admin' },
+    '/me/review-games': { games: [{ id: 'g_1' }] },
+    '/games': { games: [] },
+    '/jobs/j_1': job,
+  };
+  stubApi(({ path }) => answers[path] ?? {}, { proof: true });
+  const client = new QueryClient();
+  open();
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{chat}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(chatComposer()).not.toBeNull());
+  const composer = chatComposer();
+  enterComposerText(draft);
+  const reads = () => server.requests.filter(({ path }) => path === '/jobs/j_1').length;
+  const before = reads();
+  server.proof = false;
+  await act(() => client.refetchQueries({ queryKey: conversationJobQueryKey('j_1') }));
+  expect(reads()).toBeGreaterThan(before);
+  expect(chatComposer()).toBe(composer);
+  expect(draftText()).toBe(draft);
 });
 
 it("confirms an answer to the agent's question without losing the draft", async () => {

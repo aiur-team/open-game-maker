@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  attachImage,
   chatComposer,
   confirmSignIn,
   draftText,
@@ -30,6 +31,7 @@ function openTicket({ proof, pending = false }: { proof: boolean; pending?: bool
   ];
   stubApi(
     ({ method, path: requested, body }) => {
+      if (requested === `${path}/uploads`) return { id: 'a_1', kind: 'image', name: 'shot.png' };
       if (requested !== path) return {};
       if (method !== 'POST') return { messages, workerUnavailable: false };
       messages.push({ id: 'm2', text: (body as { text: string }).text, actor: 'creator' });
@@ -79,6 +81,23 @@ it('keeps the draft and the conversation when the sign-in goes missing, and send
   expect(refused).toMatchObject({ text: draft });
   expect(delivered).toEqual(refused);
   await waitFor(() => expect(draftText()).toBe(''));
+  expect(server.signInPage).toBe(0);
+});
+
+it('keeps an attached image through the confirmation', async () => {
+  openTicket({ proof: true });
+  await screen.findByText('Placing the gate');
+  const file = await attachImage();
+  server.proof = false;
+  fireEvent.click(enterComposerText(draft));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  expect(chatComposer().attachments).toEqual([{ name: file.name, file }]);
+  expect(posts(path)).toHaveLength(0);
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(posts(path)).toHaveLength(1));
+  expect(posts(path)[0]!.body).toMatchObject({ text: draft, attachments: ['a_1'] });
+  expect(posts(`${path}/uploads`).map(({ body }) => body)).toEqual([file, file]);
+  await waitFor(() => expect(chatComposer().attachments).toHaveLength(0));
   expect(server.signInPage).toBe(0);
 });
 

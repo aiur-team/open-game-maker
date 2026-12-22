@@ -1,6 +1,6 @@
 import type { AiurComposer } from '@aiur/conversation';
-import { fireEvent, screen } from '@testing-library/react';
-import { vi } from 'vitest';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { expect, vi } from 'vitest';
 
 export const owner = { id: 'creator', email: 'owner@example.test' };
 const session = { data: { user: owner, session: { id: 'session' } } };
@@ -54,6 +54,13 @@ export function posts(path: string) {
 
 export function chatComposer() {
   return document.querySelector<AiurComposer>('aiur-composer')!;
+}
+
+export async function attachImage() {
+  const file = new File(['png'], 'shot.png', { type: 'image/png' });
+  fireEvent.change(chatComposer().shadowRoot!.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  await waitFor(() => expect(chatComposer().attachments).toHaveLength(1));
+  return file;
 }
 
 /** The step locks the composer, so its draft is read from the element rather than by role. */
