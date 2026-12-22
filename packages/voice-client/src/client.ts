@@ -1,5 +1,6 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
 import { PcmPlayer, type PlaybackProgress } from './audio/playback.js';
+import { takeMicrophone } from './microphone.js';
 import {
   decode,
   encode,
@@ -74,6 +75,7 @@ export class VoiceClient {
   }
 
   private async start(): Promise<void> {
+    takeMicrophone(this.handleMicrophoneTaken);
     this.ended = false;
     this.endRequested = false;
     this.reconnected = false;
@@ -379,6 +381,8 @@ export class VoiceClient {
   private readonly handleVisibility = () => {
     if (document.visibilityState === 'hidden') this.end();
   };
+
+  private readonly handleMicrophoneTaken = () => this.end();
 
   private watchVisibility(): void {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.handleVisibility);

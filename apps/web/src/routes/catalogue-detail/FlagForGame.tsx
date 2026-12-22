@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { takeMicrophone } from '@ogm/voice-client';
 import { useEffect, useRef, useState } from 'react';
 import { GlassAssetFlag } from '../../components/glass';
 import { api } from '../../lib/api/client';
@@ -50,6 +51,7 @@ export function FlagForGame({ asset, image, onClose }: { asset: FlaggedAsset; im
       setNote([before, heard.trim()].filter(Boolean).join(' '));
     };
     session.onend = () => setListening(undefined);
+    takeMicrophone(() => session.stop());
     session.start();
     setListening(session);
   }
