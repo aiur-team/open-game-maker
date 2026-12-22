@@ -46,13 +46,22 @@ function targets(command: Extract<EditorCommand, { op: 'set' | 'reset' }>): read
   return command.targets === 'global' ? ['global'] : command.targets;
 }
 
+type Edits = {
+  entries: Record<OverrideKey, OverrideEntry>;
+  entityOps: Record<string, EntityOverride>;
+  /** Every control that ever had an entry, to find the entries of one thing. */
+  controls: Set<string>;
+  /** The edits a thing had when it was removed, for when it comes back. */
+  beforeDelete: Map<string, EntityOverride | undefined>;
+};
+
 function recordOverride(
-  entries: Record<OverrideKey, OverrideEntry>,
+  { entries, entityOps, controls }: Edits,
   baseDoc: DesignDoc,
   tx: Transaction,
   command: Extract<EditorCommand, { op: 'set' | 'reset' }>,
-  entityOps: Record<string, EntityOverride>,
 ): void {
+  controls.add(command.control);
   for (const target of targets(command)) {
     const key = `${command.control}@${target}` as OverrideKey;
     if (command.op === 'reset') {
@@ -87,11 +96,10 @@ function clearRecord(record: Record<string, unknown>): void {
 }
 
 function recordEntityOverride(
-  entityOps: Record<string, EntityOverride>,
+  { entityOps, beforeDelete }: Edits,
   baseDoc: DesignDoc,
   tx: Transaction,
   command: Extract<EditorCommand, { op: 'invoke' }>,
-  beforeDelete: Map<string, EntityOverride | undefined>,
 ): void {
   if (command.command === 'entity.create') {
     const args = asRecord(command.args);
@@ -144,12 +152,6 @@ function recordEntityOverride(
   }
 }
 
-type Edits = {
-  entries: Record<OverrideKey, OverrideEntry>;
-  entityOps: Record<string, EntityOverride>;
-  /** The edits a thing had when it was removed, for when it comes back. */
-  beforeDelete: Map<string, EntityOverride | undefined>;
-};
 type Thing = Pick<Entity, 'prefab' | 'level' | 'props'>;
 
 function createOf(entityId: string, { prefab, level, props }: Thing, tx: Transaction) {
@@ -161,15 +163,19 @@ function same(left: unknown, right: unknown): boolean {
   return left === right || canonical(left) === canonical(right);
 }
 
+const entriesOf = ({ entries, controls }: Edits, target: string): OverrideEntry[] =>
+  [...controls].flatMap((control) => entries[`${control}@${target}`] ?? []);
+
 /** The value of a control, or the whole thing, as the edits leave it. */
-function shownAt({ entries, entityOps }: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
+function shownAt(edits: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
+  const { entries, entityOps } = edits;
   if (section === 'globals') return (entries[`${id}@global`] ?? { value: baseDoc.globals[id] }).value;
   const op = entityOps[id];
   if (op?.kind === 'delete') return undefined;
   const thing = op ? { ...op, level: op.parent } : baseDoc.entities[id];
   if (!thing) return undefined;
   const props = { ...thing.props };
-  for (const entry of Object.values(entries)) if (entry.targetId === id) props[entry.controlId] = entry.value;
+  for (const { controlId, value } of entriesOf(edits, id)) props[controlId] = value;
   return { prefab: thing.prefab, level: thing.level, props };
 }
 
@@ -190,7 +196,7 @@ function keepValue(edits: Edits, baseDoc: DesignDoc, tx: Transaction, control: s
       delete entityOps[target];
   } else if (value !== undefined) {
     const targets = target === 'global' ? ('global' as const) : [target];
-    recordOverride(entries, baseDoc, tx, { op: 'set', control, targets, value }, entityOps);
+    recordOverride(edits, baseDoc, tx, { op: 'set', control, targets, value });
   }
 }
 
@@ -213,8 +219,8 @@ function keepThing(edits: Edits, baseDoc: DesignDoc, tx: Transaction, id: string
     const { prefab, level, props } = thing;
     if (same(shownAt(edits, baseDoc, 'entities', id), { prefab, level, props })) return;
     entityOps[id] = createOf(id, thing, tx);
-    for (const entry of Object.values(entries))
-      if (entry.targetId === id && !same(entry.value, props[entry.controlId])) delete entries[entry.key];
+    for (const { key, controlId, value } of entriesOf(edits, id))
+      if (!same(value, props[controlId])) delete entries[key];
   }
 }
 
@@ -242,6 +248,7 @@ export function reduce(input: ReduceInput): WorkingSet {
   const entries = {} as Record<OverrideKey, OverrideEntry>;
   const entityOps: Record<string, EntityOverride> = {};
   const beforeDelete = new Map<string, EntityOverride | undefined>();
+  const edits: Edits = { entries, entityOps, controls: new Set(), beforeDelete };
   const beforeReset = new Map<
     string,
     { token: unknown; entity: EntityOverride | undefined; entries: OverrideEntry[] }
@@ -282,7 +289,7 @@ export function reduce(input: ReduceInput): WorkingSet {
             for (const entry of saved.entries) entries[entry.key] = entry;
             beforeReset.delete(id);
           }
-          recordEntityOverride(entityOps, transactionBase, tx, command, beforeDelete);
+          recordEntityOverride(edits, transactionBase, tx, command);
           if (command.command === 'entity.reset') {
             const args = asRecord(command.args);
             const entityId = typeof args?.entityId === 'string' ? args.entityId : undefined;
@@ -293,12 +300,12 @@ export function reduce(input: ReduceInput): WorkingSet {
           }
         }
       } else {
-        recordOverride(entries, transactionBase, tx, command, entityOps);
+        recordOverride(edits, transactionBase, tx, command);
       }
     }
     // Patches made on another build's design say little about this one's values, but an undo has nothing else.
     if (tx.commands.length === 0 || tx.baseBuildId === input.buildId || input.baseDocs?.[tx.baseBuildId])
-      followPatches({ entries, entityOps, beforeDelete }, transactionBase, tx);
+      followPatches(edits, transactionBase, tx);
   }
 
   return {
