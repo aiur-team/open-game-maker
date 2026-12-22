@@ -77,8 +77,8 @@ type EditMenuProps = {
 
 /**
  * The editor's menu (ticket 2155): the play menu's glass panel with the game's tools. Reviews that wait on the creator
- * sit above the tiles, each tool opens in place, and More keeps the rest. It stays mounted while closed so the editor's
- * tools and a game extra's pending work keep their place.
+ * sit above the tiles, each tool opens in place, and More keeps the rest. It stays mounted while closed so a
+ * game extra's pending work keeps its place.
  */
 export function EditMenu({
   open,
@@ -155,12 +155,10 @@ export function EditMenu({
   useEffect(() => {
     const container = shade.current;
     if (!container || !open || suspended) return;
-    // The editor portals come from a different React tree, so handle their Tab presses in the DOM.
     const trapTab = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Tab' || event.defaultPrevented) return;
-      const scope = container.querySelector(':scope > [data-editor-asset-overlay]') ?? container;
       const elements = [
-        ...scope.querySelectorAll<HTMLElement>(
+        ...container.querySelectorAll<HTMLElement>(
           'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
         ),
       ].filter((element) => !element.closest('[hidden], [inert]') && element.getClientRects().length > 0);
@@ -168,7 +166,7 @@ export function EditMenu({
       const last = elements.at(-1);
       if (!first || !last) return;
       const active = document.activeElement;
-      if (!scope.contains(active) || (event.shiftKey ? active === first : active === last)) {
+      if (!container.contains(active) || (event.shiftKey ? active === first : active === last)) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       }
@@ -183,7 +181,6 @@ export function EditMenu({
       ref={shade}
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
-      data-editor-asset-overlay-host
       hidden={!open || suspended}
       onKeyDown={escape}
       onPointerDown={(event) => {
@@ -350,8 +347,6 @@ export function EditMenu({
             ) : null}
           </div>
           {utility}
-          {/* The editor's tools render here (EditorChrome looks the slot up when it mounts). */}
-          <div id="studio-editor-tools" className="studio-editor-tools" />
         </div>
       </MenuPanel>
       {review ? (

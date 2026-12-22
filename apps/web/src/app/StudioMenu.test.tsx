@@ -5,9 +5,7 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
-import type { EnergyView, GameManifest } from '@ogm/contracts/browser';
-import { EditorChrome } from '../features/editor/EditorChrome';
-import type { EditorSessionState } from '../features/editor/session';
+import type { EnergyView } from '@ogm/contracts/browser';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { enterReportText } from '../features/game-menu/bug-report.testing';
@@ -395,7 +393,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   });
 
-  it.each(['/g/game-1', '/g/game-1/'])('keeps the %s inspector open after a picker catalogue visit', (editorPath) => {
+  it.each(['/g/game-1', '/g/game-1/'])('keeps the %s menu open after a picker catalogue visit', (editorPath) => {
     const edit = `${editorPath}?mode=edit`;
     const returnTo = '/g/game-1?mode=edit&assetPicker=scene.music';
     const catalogue = `/g/game-1/assets?${new URLSearchParams({ add: '1', mode: 'edit', returnTo })}`;
@@ -418,19 +416,19 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     openMore();
     const back = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Back' });
-    const tools = document.getElementById('studio-editor-tools');
+    const more = document.querySelector('.mf-more');
     expect(back).toBeVisible();
-    expect(tools).toBeVisible();
+    expect(more).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open catalogue' }));
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
-    expect(tools).not.toBeVisible();
+    expect(more).not.toBeVisible();
 
     const returnButton = screen.getByRole('button', { name: 'Return to picker' });
     returnButton.focus();
     fireEvent.click(returnButton);
     expect(back).toBeVisible();
-    expect(tools).toBeVisible();
+    expect(more).toBeVisible();
     expect(returnButton).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open another game' }));
@@ -973,129 +971,6 @@ describe('StudioMenu', () => {
 
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
-  });
-
-  it('leaves the invoking menu open when an editor picker handles Escape from outside both panels', () => {
-    render(
-      <MemoryRouter>
-        <GameMenuProvider>
-          <StudioMenu />
-          <div data-studio-menu-boundary="editor-asset-picker" />
-        </GameMenuProvider>
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
-  });
-
-  function openEditorPickerFromMenu() {
-    state.session = { data: { user: { id: 'user-1' } } };
-    state.jobs.games = [{ id: 'game-1', title: 'Game', ownerId: 'user-1' }];
-    const manifest = {
-      palette: { categories: [], items: [] },
-      tools: [],
-      controls: [
-        {
-          id: 'scene.music',
-          label: 'Music',
-          scope: 'global',
-          path: '/globals/scene.music',
-          widget: { kind: 'asset', assetKind: 'music' },
-          default: { id: 't3:game/default' },
-        },
-      ],
-    } as unknown as GameManifest;
-    const session = {
-      doc: { schemaVersion: 1, globals: {}, entities: {} },
-      selection: [],
-      readOnly: false,
-      saved: 'saved',
-      tool: 'select',
-    } as unknown as EditorSessionState;
-    const onCommand = vi.fn();
-    render(
-      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
-        <TestStudioMenu />
-        <button type="button">Outside control</button>
-        <QueryClientProvider client={queryClient}>
-          <EditorChrome
-            gameId="game-1"
-            manifest={manifest}
-            session={session}
-            onCommand={onCommand}
-            onUndo={vi.fn()}
-            onRedo={vi.fn()}
-            onTool={vi.fn()}
-            onDelete={vi.fn()}
-            onDuplicate={vi.fn()}
-            onInstanceCount={vi.fn()}
-          />
-        </QueryClientProvider>
-      </MemoryRouter>,
-    );
-    const menu = screen.getByRole('button', { name: 'Menu' });
-    fireEvent.click(menu);
-    openMore();
-    const slot = screen.getByRole('button', { name: 'Music' });
-    fireEvent.click(slot);
-    const pickerBack = screen.getByRole('button', { name: 'Back to the editor' });
-    expect(pickerBack).toHaveFocus();
-    return { menu, slot, pickerBack, onCommand };
-  }
-
-  it.each(['outside control', 'menu shade'])('dismisses the picker with its inspector on %s press', async (target) => {
-    const { menu, slot, pickerBack, onCommand } = openEditorPickerFromMenu();
-    const restoreSlot = vi.spyOn(slot, 'focus');
-
-    const outside =
-      target === 'menu shade'
-        ? slot.closest('.game-menu-shade')!
-        : screen.getByRole('button', { name: 'Outside control' });
-    fireEvent.pointerDown(outside);
-
-    await waitFor(() => expect(pickerBack).not.toBeInTheDocument());
-    expect(slot).not.toBeVisible();
-    expect(restoreSlot).not.toHaveBeenCalled();
-    expect(menu).toHaveFocus();
-    expect(onCommand).not.toHaveBeenCalled();
-
-    fireEvent.click(menu);
-    openMore();
-    expect(slot).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Back to the editor' })).not.toBeInTheDocument();
-  });
-
-  it('keeps picker and inline catalogue focus inside the invoking Studio dialog', () => {
-    queryClient.setQueryData(['editor-picker-allowlist', 'game-1', 'user-1'], { assets: [] });
-    try {
-      const { slot, pickerBack, onCommand } = openEditorPickerFromMenu();
-      const dialog = screen.getByRole('dialog', { name: 'Menu' });
-      expect(dialog).toHaveAttribute('aria-modal', 'true');
-      expect(dialog).toContainElement(pickerBack);
-      const picker = within(dialog).getByRole('group', { name: 'Music' });
-      const undo = within(picker).getByRole('button', { name: 'Undo' });
-      const visible = { length: 1 } as DOMRectList;
-      vi.spyOn(pickerBack, 'getClientRects').mockReturnValue(visible);
-      vi.spyOn(undo, 'getClientRects').mockReturnValue(visible);
-      expect(fireEvent.keyDown(pickerBack, { key: 'Tab', shiftKey: true })).toBe(false);
-      expect(undo).toHaveFocus();
-      expect(fireEvent.keyDown(undo, { key: 'Tab' })).toBe(false);
-      expect(pickerBack).toHaveFocus();
-
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Add from the catalogue' }));
-      const browserBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
-      fireEvent.pointerDown(browserBack);
-      fireEvent.click(browserBack);
-
-      const returnedBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
-      expect(returnedBack).toHaveFocus();
-      fireEvent.click(returnedBack);
-      expect(slot).toHaveFocus();
-      expect(onCommand).not.toHaveBeenCalled();
-    } finally {
-      queryClient.removeQueries({ queryKey: ['editor-picker-allowlist', 'game-1', 'user-1'] });
-    }
   });
 
   it.each([
