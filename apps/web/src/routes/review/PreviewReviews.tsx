@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
-import { scrollToMessage } from '../../features/worker-builds/scroll-to-message';
 import { answerCommand } from '../../features/commands-inbox/commands';
 
 import { queryClient } from '../../app/query';
@@ -11,7 +10,7 @@ import { mountGameFrame, type GameFrameState } from '../../features/editor/frame
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
-import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
+import { ReReviewCheckbox, ReviewAlert, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
@@ -307,9 +306,7 @@ export function PreviewCard({
         </p>
       )}
       {answer.isError || pending ? (
-        <p role="alert" ref={scrollToMessage}>
-          The review may not have sent. Tap the same verdict to retry.
-        </p>
+        <ReviewAlert>The review may not have sent. Tap the same verdict to retry.</ReviewAlert>
       ) : null}
     </section>
   );

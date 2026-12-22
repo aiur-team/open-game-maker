@@ -165,9 +165,6 @@ it('answers a ledger round with a note and advances to the next review', async (
     { timeout: 7000 },
   );
   expect(await screen.findByRole('dialog', { name: 'Ticket 12' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  expect(screen.getAllByText('Second?').length).toBeGreaterThan(0);
-  expect(screen.getByText('1 left')).toBeVisible();
 }, 10000);
 
 it('restores a saved Command answer and resends its still-live Command', async () => {

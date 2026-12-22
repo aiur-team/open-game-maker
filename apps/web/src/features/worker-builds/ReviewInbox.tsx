@@ -6,6 +6,7 @@ import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import { commandConversation } from './review-conversation-target';
 import { ReviewInboxAnswers, buildAnswerRows, commandKey, isReviewOf, keyOf, sentSummary } from './ReviewInboxAnswers';
+import { shownReviewKey } from './shown-review-key';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
@@ -121,13 +122,7 @@ export function ReviewInbox({
   const missingStatus = (path: string) => (
     <MissingMediaStatus status={missing.statuses[path]} onRetry={() => missing.retry(path)} />
   );
-  const activeKey = current
-    ? keyOf(current)
-    : command
-      ? commandKey(command)
-      : target
-        ? `target:${targetSource(target)}:${target.ticket}`
-        : undefined;
+  const activeKey = shownReviewKey(current, command, target);
   const show = (entry: (typeof queue)[number] | (typeof answerRows)[number] | undefined) => {
     onCurrentChange?.(
       entry?.kind === 'review' ? entry.item : undefined,
@@ -240,8 +235,7 @@ export function ReviewInbox({
     const close = () => {
       setConversation(undefined);
       // The chat opened on an answer. That review is done, so the next open one takes its place.
-      const shown = current ? keyOf(current) : command && commandKey(command);
-      if (shown && answered.has(shown)) show(queue[0]);
+      if (activeKey && answered.has(activeKey)) show(queue[0]);
     };
     return <TicketConversation ticket={conversation} creatorId={creatorId} onClose={close} />;
   }
