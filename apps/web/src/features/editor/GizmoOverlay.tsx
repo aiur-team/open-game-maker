@@ -398,7 +398,7 @@ export function GizmoOverlay({
       );
       pinch.intents.push(intent);
       pinch.doc = intent.doc;
-      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
       frame.select([pinch.entity.id]);
       return;
     }
@@ -471,7 +471,7 @@ export function GizmoOverlay({
               const intent = updateEntityPoseIntent(drag.doc, drag.entity.id, pose, `Moved ${drag.entity.prefab}`);
               drag.intents.push(intent);
               drag.doc = intent.doc;
-              frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+              frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
               frame.select([drag.entity.id]);
             }
             if (projection.released && drag.intents.length > 0) {
@@ -500,7 +500,7 @@ export function GizmoOverlay({
       const intent = updateEntityPoseIntent(drag.doc, drag.entity.id, pose, `Moved ${drag.entity.prefab}`);
       drag.intents.push(intent);
       drag.doc = intent.doc;
-      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
       frame.select([drag.entity.id]);
       return;
     }

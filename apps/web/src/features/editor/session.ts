@@ -5,7 +5,9 @@ import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { pushToast } from '../../lib/notify/slice';
 import { replayChecked, selectsCatalogueAsset } from './asset-selection';
+import type { DesignRefused } from './frame-designs';
 import { previewInstanceReset } from './preview-instance-reset';
+import { takeBackRefused } from './refused-edits';
 import { intentSfx, type EditorSfx } from './sfx';
 
 import type { DesignSnapshot, InstanceResetRequest, TransactionBody, TransactionPostResult } from './api';
@@ -54,7 +56,7 @@ export type EditorSessionOptions = {
   ephemeral?: boolean;
   isActive?(): boolean;
   api: SessionApi;
-  applyDesign?(doc: DesignDoc, patches: readonly Patch[], rev: number): void;
+  applyDesign?(doc: DesignDoc, patches: readonly Patch[], rev: number, refused?: DesignRefused): void;
   retryDelayMs?: number;
   maxTransportRetries?: number;
   /** Plays when the creator acts, before the write is queued, so the sound lands on the tap. */
@@ -180,7 +182,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           };
           set({ doc: result.doc, headRev: result.transaction.rev, saved: 'saved', error: undefined });
           recordSuccess(intent, { kind: 'normal' });
-          options.applyDesign?.(result.doc, result.transaction.patches, result.transaction.rev);
+          options.applyDesign?.(result.doc, result.transaction.patches, result.transaction.rev, takeBack(intent));
         } catch (error) {
           if (error instanceof ApiError && error.status === 423) {
             await becomeReadOnly();
@@ -264,6 +266,16 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     setSelection: (ids) => set({ selection: [...ids] }),
     setTool: (tool) => set({ tool }),
   }));
+  const takeBack = takeBackRefused({
+    store,
+    enqueue,
+    lastStep: () => history.at(-1),
+    drop: async (step) => {
+      await persist(inverseIntent(step, store.getState().doc), { kind: 'undo', entry: step });
+      redoHistory = [];
+      store.setState({ canRedo: false });
+    },
+  });
 
   function cueIntent(intent: Pick<EditorIntent, 'commands'>): void {
     if (store.getState().readOnly) return;
@@ -320,7 +332,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           recordSuccess(intent, mode);
         }
         store.setState({ headRev: result.rev, saved: options.ephemeral ? 'not-saved' : 'saved', error: undefined });
-        options.applyDesign?.(store.getState().doc, [], result.rev);
+        options.applyDesign?.(store.getState().doc, [], result.rev, takeBack(intent));
         return;
       }
       if (result.kind === 'conflict' && !conflictRetried) {
@@ -353,7 +365,8 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           : {};
         // A transport failure may mean the previous POST committed even though its reply was lost.
         // Replaying it after a conflict would invent a new inverse and make undo restore the wrong state.
-        if (transportRetries > 0) {
+        const unsure = 'The previous change could not be confirmed. Review the current design before editing again.';
+        if (transportRetries > 0 || mode.kind !== 'normal') {
           pending = undefined;
           history = [];
           redoHistory = [];
@@ -365,24 +378,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
             canUndo: false,
             canRedo: false,
             ...recoveredAsset,
-            error: 'The previous change could not be confirmed. Review the current design before editing again.',
-          });
-          options.applyDesign?.(snapshot.doc, [], snapshot.rev);
-          return;
-        }
-        if (mode.kind !== 'normal') {
-          pending = undefined;
-          history = [];
-          redoHistory = [];
-          store.setState({
-            doc: snapshot.doc,
-            headRev: snapshot.rev,
-            buildId: snapshot.buildId,
-            saved: options.ephemeral ? 'not-saved' : 'saved',
-            canUndo: false,
-            canRedo: false,
-            ...recoveredAsset,
-            error: 'The design changed. Review it before retrying undo or redo.',
+            error: transportRetries > 0 ? unsure : 'The design changed. Review it before retrying undo or redo.',
           });
           options.applyDesign?.(snapshot.doc, [], snapshot.rev);
           return;
@@ -411,7 +407,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         beforeDoc = snapshot.doc;
         baseRev = snapshot.rev;
         store.setState({ doc: intent.doc, headRev: snapshot.rev, buildId: snapshot.buildId, saved: 'saving' });
-        options.applyDesign?.(intent.doc, intent.patches, snapshot.rev);
+        options.applyDesign?.(intent.doc, intent.patches, snapshot.rev, takeBack(intent));
         continue;
       }
       if (result.kind === 'conflict' && selectsAsset) {
@@ -500,7 +496,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
 
   function applyOptimistic(intent: EditorIntent): void {
     store.setState({ doc: intent.doc, saved: 'saving', error: undefined });
-    options.applyDesign?.(intent.doc, intent.patches, store.getState().headRev);
+    options.applyDesign?.(intent.doc, intent.patches, store.getState().headRev, takeBack(intent));
   }
 
   function recordSuccess(intent: EditorIntent, mode: HistoryMode): void {

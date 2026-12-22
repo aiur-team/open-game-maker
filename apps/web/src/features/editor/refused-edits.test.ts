@@ -1,0 +1,143 @@
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { DesignDoc } from '@ogm/contracts/browser';
+import { apply } from '@ogm/design-log/browser';
+
+import { dismissToast, notifyState } from '../../lib/notify/slice';
+import type { DesignRefused } from './frame-designs';
+import { createEditorSession } from './session';
+import { buildId, doc, entityId, intent } from './session-test-fixtures';
+import { createIntent } from './transactions';
+
+const FULL = 'The cellar is too small for that';
+const speedIn = (design: DesignDoc) => design.entities[entityId]?.props['enemy.speed'];
+const tooFast = (design: DesignDoc) => (Number(speedIn(design)) > 5 ? FULL : undefined);
+
+afterEach(() => {
+  for (const toast of notifyState().toasts) dismissToast(toast.id);
+});
+
+/** A session with a server that keeps what is saved, and a game that stays on its last design when it refuses one. */
+function open(refuses: (design: DesignDoc) => string | undefined, save = () => true) {
+  const posts: string[] = [];
+  const waiting: (() => void)[] = [];
+  const game = { shows: doc(), refuses };
+  let saved = doc();
+  let rev = 4;
+  const session = createEditorSession({
+    sessionId: 'session-a',
+    leaseToken: 8,
+    snapshot: { rev, buildId, doc: saved },
+    api: {
+      getSnapshot: async () => ({ rev, buildId, doc: saved }),
+      postTransaction: async (body) => {
+        posts.push(body.label);
+        if (!save()) return { ok: false, kind: 'failure', status: 500, message: 'Not saved' };
+        const inverseCommands = body.commands.map(
+          (command) => ({ ...command, value: speedIn(saved) }) as typeof command,
+        );
+        saved = apply(saved, body.patches);
+        rev += 1;
+        return { ok: true, rev, inverseCommands };
+      },
+    },
+    applyDesign: (design, _patches, _rev, refused?: DesignRefused) => {
+      waiting.push(() => {
+        const reason = game.refuses(design);
+        if (reason) refused?.(reason, game.shows);
+        else game.shows = design;
+      });
+    },
+  });
+  /* The game answers every design it was sent, and those the answers lead to. */
+  const answer = async () => {
+    for (let quiet = 0; quiet < 3; quiet += 1) {
+      while (waiting.length > 0) {
+        quiet = 0;
+        waiting.shift()!();
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  };
+  const setSpeed = (value: number) => session.getState().submit(intent(session.getState().doc, value));
+  return { session, game, posts, answer, setSpeed, savedSpeed: () => speedIn(saved) };
+}
+const toasts = () => notifyState().toasts.map(({ text }) => text);
+
+it('takes a refused edit out of the saved design and out of Undo, says why, and goes on working', async () => {
+  const editor = open(tooFast);
+  await editor.setSpeed(2);
+  await editor.answer();
+  await editor.setSpeed(9);
+  await editor.answer();
+
+  expect(editor.savedSpeed()).toBe(2);
+  expect(speedIn(editor.session.getState().doc)).toBe(2);
+  expect(editor.session.getState()).toMatchObject({ saved: 'saved', canUndo: true, canRedo: false, error: FULL });
+  expect(toasts()).toEqual([FULL]);
+
+  await editor.setSpeed(3);
+  await editor.answer();
+  expect([editor.savedSpeed(), speedIn(editor.game.shows)]).toEqual([3, 3]);
+  expect(editor.session.getState().error).toBeUndefined();
+  await editor.session.getState().undo();
+  expect(editor.savedSpeed()).toBe(2);
+});
+
+it('takes a refused redo back too', async () => {
+  const editor = open(() => undefined);
+  await editor.setSpeed(9);
+  await editor.session.getState().undo();
+  await editor.answer();
+  editor.game.refuses = tooFast;
+  await editor.session.getState().redo();
+  await editor.answer();
+  expect(editor.savedSpeed()).toBe(1);
+  expect(editor.session.getState()).toMatchObject({ canUndo: false, canRedo: false, error: FULL });
+});
+
+it('takes back an edit made on top of a refused one before the game had answered', async () => {
+  const editor = open(tooFast);
+  await editor.setSpeed(9);
+  const { doc: design, submit } = editor.session.getState();
+  await submit(createIntent(design, [{ op: 'set', control: 'world.dark', targets: 'global', value: true }], 'Darken'));
+  await editor.answer();
+  expect(editor.posts).toEqual(['Change speed', 'Darken', 'Undo Darken', 'Undo Change speed']);
+  expect(editor.savedSpeed()).toBe(1);
+  expect(toasts()).toEqual([FULL]);
+});
+
+it('leaves the steps before alone when the game is only busy and refuses everything', async () => {
+  const editor = open(() => undefined);
+  await editor.setSpeed(2);
+  await editor.answer();
+  editor.game.refuses = () => 'Busy saving';
+  await editor.setSpeed(3);
+  await editor.answer();
+  expect(editor.posts).toEqual(['Change speed', 'Change speed', 'Undo Change speed']);
+  expect(editor.savedSpeed()).toBe(2);
+  expect(editor.session.getState().canUndo).toBe(true);
+});
+
+it('keeps an edit the game already runs when it refuses only the saved copy of it', async () => {
+  let answers = 0;
+  const editor = open(() => ((answers += 1) > 1 ? 'Busy saving' : undefined));
+  await editor.setSpeed(3);
+  await editor.answer();
+  expect(editor.posts).toEqual(['Change speed']);
+  expect(editor.savedSpeed()).toBe(3);
+  expect(toasts()).toEqual([]);
+});
+
+it('drops a refused edit that could not be saved either, so the next one works', async () => {
+  const save = vi.fn(() => true).mockReturnValueOnce(false);
+  const editor = open(tooFast, save);
+  await editor.setSpeed(9);
+  await editor.answer();
+  expect(speedIn(editor.session.getState().doc)).toBe(1);
+  expect(editor.session.getState()).toMatchObject({ saved: 'not-saved', error: 'Not saved' });
+  await editor.setSpeed(3);
+  await editor.answer();
+  expect(editor.posts).toEqual(['Change speed', 'Change speed']);
+  expect([editor.savedSpeed(), speedIn(editor.game.shows)]).toEqual([3, 3]);
+});
