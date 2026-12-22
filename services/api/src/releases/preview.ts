@@ -6,6 +6,7 @@ import { BuildReleaseNotesSchema } from '../builds/release-notes.js';
 import type { AppDeps } from '../app/types.js';
 import { ReleaseError } from './errors.js';
 import { sanitizeChangelog } from './changelog-policy.js';
+import { editNotes } from './edit-notes.js';
 import type { ReleaseRuntime } from './service.js';
 import { nextReleaseVersion } from './tag-reservations.js';
 
@@ -122,7 +123,12 @@ function buildNotes(deps: AppDeps, gameId: string, buildId: string): ChangeNote[
   }
 }
 
-function assembleChangelog(deps: AppDeps, gameId: string, buildId: string): PreparedChangelog {
+async function assembleChangelog(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  gameId: string,
+  buildId: string,
+): Promise<PreparedChangelog> {
   const build = requireBuild(deps, gameId, buildId);
   const noteRows = deps.db
     .select()
@@ -160,20 +166,13 @@ function assembleChangelog(deps: AppDeps, gameId: string, buildId: string): Prep
         .where(eq(schema.overrideSnapshots.id, latestPublish.snapshotId))
         .get()?.headRev ?? 0)
     : 0;
-  const labels = deps.sqlite
-    .prepare<[string, number], { id: string; label: string }>(
-      `SELECT tx.id, tx.label FROM design_transactions tx
-       JOIN branches b ON b.id = tx.branch_id
-       WHERE tx.game_id = ? AND b.name = 'main' AND tx.kind = 'manual' AND tx.rev > ? ORDER BY tx.rev`,
-    )
-    .all(gameId, afterRev)
-    .map(({ id, label }) => ({ txId: id, kind: 'change' as const, text: lintText(label) }));
+  const edits = await editNotes(deps, runtime.source, build, afterRev);
   const seenSources = new Set<string>();
   const seenText = new Set<string>();
   const candidates = [
     ...buildNotes(deps, gameId, buildId).map((note) => ({ ...note, text: lintText(note.text) })),
     ...notes,
-    ...labels,
+    ...edits,
   ];
   const items = candidates.filter((note) => {
     const text = note.text.trim().toLocaleLowerCase();
@@ -192,11 +191,12 @@ function assembleChangelog(deps: AppDeps, gameId: string, buildId: string): Prep
 
 export async function preparePublish(
   deps: AppDeps,
+  runtime: ReleaseRuntime,
   gameId: string,
   buildId: string,
   changelog?: Changelog,
 ): Promise<{ version: string; prepared: PreparedChangelog }> {
-  const generated = assembleChangelog(deps, gameId, buildId);
+  const generated = await assembleChangelog(deps, runtime, gameId, buildId);
   const selected = sanitizeChangelog(deps, gameId, changelog ?? generated.changelog);
   const selectedImpact = impactOf(selected.items);
   const impacts = ['patch', 'minor', 'major'] as const;
@@ -205,10 +205,14 @@ export async function preparePublish(
   return { version: nextReleaseVersion(deps, gameId, impact), prepared };
 }
 
-export async function publishPreview(deps: AppDeps, input: { gameId: string; buildId: string }) {
+export async function publishPreview(
+  deps: AppDeps,
+  runtime: ReleaseRuntime,
+  input: { gameId: string; buildId: string },
+) {
   const { build } = requireMainBuild(deps, input.gameId, input.buildId);
   if (!build.releaseNotesJson) throw new ReleaseError('release_notes_missing', 409);
-  const { version, prepared } = await preparePublish(deps, input.gameId, input.buildId);
+  const { version, prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId);
   return { version, changelog: prepared.changelog };
 }
 

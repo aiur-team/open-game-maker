@@ -456,7 +456,7 @@ export async function publish(
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
-    const { prepared } = await preparePublish(deps, input.gameId, input.buildId, input.changelog);
+    const { prepared } = await preparePublish(deps, runtime, input.gameId, input.buildId, input.changelog);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     const version = reserveReleaseVersion(deps, input.gameId, prepared.impact);
