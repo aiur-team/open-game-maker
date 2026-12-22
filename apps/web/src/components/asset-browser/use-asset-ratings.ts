@@ -8,7 +8,7 @@ import type {
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
 import { isAllowed, type AllowlistResult, type BrowserAllowed } from './data';
-import { countVotes, shared, useLocalReviews } from './local-reviews';
+import { countVotes, shared, useLocalReviews, type SavedRating } from './local-reviews';
 import { useReviewDelivery } from './review-delivery';
 
 export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId' | 'categoryPath'> & {
@@ -26,7 +26,6 @@ const previews = (items: readonly AssetBrowserItem[]) =>
     : undefined;
 
 type Asset = Pick<AssetBrowserItem, 'id' | 'packId'>;
-type Rating = { vote?: AssetBrowserVote; note?: string };
 type Options = {
   surface: AssetBrowserSurface;
   gameId?: string;
@@ -62,13 +61,12 @@ export function useAssetRatings(options: Options) {
   const { gameId, readOnly, draft, draftKey, limit, onAttach, approved, dislikes, onNotice } = options;
   const goesTo = draft ? 'draft' : readOnly ? 'none' : onAttach ? 'chat' : gameId ? 'game' : 'none';
   const ready = !gameId || !!approved;
-  const inGame = (item: Asset): Rating => {
+  const saved = (item: Asset): SavedRating => {
     if (isAllowed(approved, item)) return { vote: 'want' };
     const dislike = dislikes.get(item.id);
     return dislike ? { vote: 'avoid', note: dislike.note } : {};
   };
-  const savedVote = (item: Asset) => inGame(item).vote;
-  const local = useLocalReviews({ draftKey, limit, savedVote, forgetSent: goesTo === 'game' });
+  const local = useLocalReviews({ draftKey, limit, saved, hasGame: !!gameId });
   const { attach, queue, saveNow } = useReviewDelivery({ ...options, goesTo, ready, local });
   const locked = {
     draft: !!draft?.locked,
@@ -78,14 +76,11 @@ export function useAssetRatings(options: Options) {
   }[goesTo];
 
   // Not from the item: a selected one keeps the state it had when it was picked.
-  const ratingOf = (item: Asset): Rating => {
+  const ratingOf = (item: Asset): SavedRating => {
     if (draft) return { vote: draft.ratings?.[item.id]?.kind, note: draft.ratings?.[item.id]?.note };
     const review = local.reviews[item.id];
-    const saved = inGame(item);
-    return {
-      vote: review?.vote === undefined ? saved.vote : (review.vote ?? undefined),
-      note: review?.note ?? saved.note,
-    };
+    if (!review) return saved(item);
+    return { vote: review.vote === undefined ? saved(item).vote : (review.vote ?? undefined), note: review.note };
   };
 
   /** False when nothing could be rated. */
@@ -136,6 +131,8 @@ export function useAssetRatings(options: Options) {
     apply,
     describe,
     attach,
+    /** What was picked can go to the chat again once the reviews that are on their way have arrived. */
+    sending: local.sending,
     list: goesTo === 'none' ? undefined : list,
     totals: { ...countVotes(rated.map(({ vote }) => vote)), notes: rated.filter(({ note }) => note).length },
     queue,

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
+import { sendKnownAssets } from '../../routes/new/adjust-resolve';
 import type {
   AssetBrowserItem,
   AssetBrowserReviewQueue,
@@ -19,25 +20,30 @@ const sources: Record<AssetBrowserSurface, string> = {
 };
 
 /**
- * Saves reviews of single assets to the game, and says whether it kept every note. A review of a whole category is only
- * for its agent.
+ * Saves reviews of single assets to the game, and returns the assets whose note it refused. A review of a whole
+ * category is only for its agent.
  */
-async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]): Promise<boolean> {
+async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]): Promise<readonly string[]> {
   const path = `/games/${encodeURIComponent(gameId)}/assets`;
   const assets = batch.filter(({ item }) => !item.categoryPath);
   const idsOf = (vote: AssetBrowserVote | null) =>
     assets.filter((review) => review.vote === vote).map(({ item }) => item.id);
   const allowed = idsOf('want');
-  if (allowed.length) await api(`${path}/allowlist`, { method: 'POST', json: { ids: allowed } });
+  if (allowed.length)
+    await sendKnownAssets(allowed, (ids) => api(`${path}/allowlist`, { method: 'POST', json: { ids } }));
   const disliked = new Map<string, string[]>();
   for (const { item, vote, note = '' } of assets) {
     if (vote === 'avoid') disliked.set(note.trim(), [...(disliked.get(note.trim()) ?? []), item.id]);
   }
-  let keptNotes = true;
-  for (const [note, ids] of disliked) keptNotes = (await saveDislikes({ gameId, ids, note, source })) && keptNotes;
+  const refusedNotes: string[] = [];
+  for (const [note, ids] of disliked)
+    if (!(await saveDislikes({ gameId, ids, note, source }))) refusedNotes.push(...ids);
   const cleared = idsOf(null);
-  if (cleared.length) await api(`${path}/decisions`, { method: 'PATCH', json: { ids: cleared, state: 'not-yet' } });
-  return keptNotes;
+  if (cleared.length)
+    await sendKnownAssets(cleared, (ids) =>
+      api(`${path}/decisions`, { method: 'PATCH', json: { ids, state: 'not-yet' } }),
+    );
+  return refusedNotes;
 }
 
 type Options = {
@@ -58,7 +64,7 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
   const client = useQueryClient();
 
   async function save(batch: readonly LocalReview[]) {
-    if (!gameId) return true;
+    if (!gameId) return [];
     try {
       return await saveReviews(gameId, sources[surface], batch);
     } finally {
@@ -72,8 +78,10 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
   /** Saves what waits, and then what was rated meanwhile, even when the browser has closed by then. */
   async function saveNow() {
     const outcome = await local.send(async (batch) => {
+      const refusedNotes = await save(batch);
       // With a chat, the agent still gets the note.
-      if (!(await save(batch))) onNotice('Saved without the note, which looks like personal details');
+      if (refusedNotes.length) onNotice('Saved without the note, which looks like personal details');
+      return refusedNotes;
     });
     if (outcome === 'sent') await saveNow();
     if (outcome === 'failed') onNotice('Could not save reviews. Try again.');
@@ -83,17 +91,17 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
   async function sendToChat(picks: readonly AssetBrowserItem[] = []) {
     let attached = 0;
     const outcome = await local.send(async (batch) => {
-      await save(batch);
-      const reviewed = new Set(batch.map(({ item }) => item.id));
+      const refusedNotes = await save(batch);
+      // A rating that was only taken away leaves nothing to say about the asset.
+      const said = batch.filter(({ vote, note }) => vote || note);
+      const saidOf = new Set(said.map(({ item }) => item.id));
       const items = [
-        // A rating that was only taken away leaves nothing to say about the asset.
-        ...batch
-          .filter(({ vote, note }) => vote || note)
-          .map(({ item, vote, note }) => ({ ...item, review: vote, note })),
-        ...picks.filter(({ id }) => !reviewed.has(id)).map(local.withReview),
+        ...said.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
+        ...picks.filter(({ id }) => !saidOf.has(id)).map(local.withReview),
       ];
       attached = items.length;
       if (attached) onAttach?.(items);
+      return refusedNotes;
     });
     if (outcome === 'sent') onNotice(attached ? 'Reviews attached to chat' : 'Reviews saved');
     if (outcome === 'failed') onNotice('Could not save reviews. Try again.');

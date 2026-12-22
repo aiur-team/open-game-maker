@@ -40,7 +40,7 @@ describe('saveSoundDislikes', () => {
     const request = vi.fn(async (_path: string, init: RequestInit) => {
       const { note } = JSON.parse(String(init.body)) as { note?: string };
       return note
-        ? Response.json({ ok: false, verdict: { allowed: false, reasons: [] } }, { status: 403 })
+        ? Response.json({ ok: false, verdict: { allowed: false, reasons: [{ code: 'pii' }] } }, { status: 403 })
         : Response.json({ ok: true });
     });
     vi.stubGlobal('fetch', request);

@@ -485,9 +485,13 @@ export function AssetBrowser({
   // The bar has one check: it applies a thumb that was just chosen, and then does what the screen is for.
   const lastStep: AssetBrowserDone | undefined = pick
     ? { label: pick.label, onDone: onPick && (() => setNotice(onPick(selected) ?? '')) }
-    : attach && { label: 'Attach to chat', onDone: () => void attachPicks(selected) };
+    : attach && { label: 'Attach to chat', onDone: ratings.sending ? undefined : () => void attachPicks(selected) };
+  const applied =
+    selection.vote === null
+      ? !selected.some((item) => ratings.ratingOf(item).vote)
+      : selectionVote === selectionReview?.vote;
   const done =
-    lastStep && selectionVote === selectionReview?.vote && !ratings.unsaved(selected)
+    lastStep && applied && !ratings.unsaved(selected)
       ? lastStep
       : ratings.list && { label: 'Apply to the selection', onDone: canApply ? finishSelection : undefined };
   const siblingOptions =
