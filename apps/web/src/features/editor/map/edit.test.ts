@@ -66,21 +66,6 @@ describe('map edits', () => {
     expect(moved.layers.decor!.tiles!['0,2']).toEqual({ asset: 'chest', facing: 'E' });
   });
 
-  it('moves pieces together, each into the cell that the one before it leaves, or none of them', () => {
-    const doc = paint(scene(), adapter, 'decor', { x: 0, y: 1 }, 'rock');
-    const both = ['0,1', '1,1'].map((cell) => ({ layer: 'decor', cell }));
-    const shown = (moved = moveAll(doc, adapter, both, { x: 1, y: 0 })!) => [
-      moved.refs.map(({ cell }) => cell),
-      Object.entries(moved.doc.layers.decor!.tiles!).map(([cell, { asset }]) => `${asset} ${cell}`),
-    ];
-    expect(shown()).toEqual([['1,1', '2,1'], expect.arrayContaining(['rock 1,1', 'chest 2,1'])]);
-    const right = moveAll(doc, adapter, both, { x: 1, y: 0 })!;
-    const back = moveAll(right.doc, adapter, right.refs, { x: -1, y: 0 });
-    expect(shown(back)).toEqual([['0,1', '1,1'], expect.arrayContaining(['rock 0,1', 'chest 1,1'])]);
-    expect(moveAll(doc, adapter, both, { x: 2, y: 0 })).toBeUndefined();
-    expect(moveAll(right.doc, adapter, [right.refs[0]!], { x: 1, y: 0 })).toBeUndefined();
-  });
-
   it('turns through the drawn facings only', () => {
     let doc = scene();
     const chest = { layer: 'decor', cell: '1,1' };
@@ -169,6 +154,21 @@ describe('history', () => {
     expect(redo(history)).toBe(history);
     expect(undo(historyOf(a))).toEqual(historyOf(a));
   });
+});
+
+it('moves pieces together, each into the cell that the one before it leaves, or none of them', () => {
+  const doc = paint(scene(), adapter, 'decor', { x: 0, y: 1 }, 'rock');
+  const both = ['0,1', '1,1'].map((cell) => ({ layer: 'decor', cell }));
+  const shown = (moved = moveAll(doc, adapter, both, { x: 1, y: 0 })!) => [
+    moved.refs.map(({ cell }) => cell),
+    Object.entries(moved.doc.layers.decor!.tiles!).map(([cell, { asset }]) => `${asset} ${cell}`),
+  ];
+  expect(shown()).toEqual([['1,1', '2,1'], expect.arrayContaining(['rock 1,1', 'chest 2,1'])]);
+  const right = moveAll(doc, adapter, both, { x: 1, y: 0 })!;
+  const back = moveAll(right.doc, adapter, right.refs, { x: -1, y: 0 });
+  expect(shown(back)).toEqual([['0,1', '1,1'], expect.arrayContaining(['rock 0,1', 'chest 1,1'])]);
+  expect(moveAll(doc, adapter, both, { x: 2, y: 0 })).toBeUndefined();
+  expect(moveAll(right.doc, adapter, [right.refs[0]!], { x: 1, y: 0 })).toBeUndefined();
 });
 
 it('puts a piece on the layer its pack gives it, and only where it can be', () => {
