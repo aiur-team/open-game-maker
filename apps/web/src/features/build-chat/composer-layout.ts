@@ -3,7 +3,8 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
   return `
     :host { min-width: 0; }
     .card { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: var(--aiur-composer-padding); }
-    .row { gap: 8px; align-items: center; }
+    /* Upstream's flex-end stays: with several lines the buttons keep the bottom corners and the text grows up (#3791). */
+    .row { gap: 8px; }
     textarea {
       min-width: 0;
       padding: max(0px, calc((var(--_button) - 1.4em) / 2)) 6px;
@@ -69,6 +70,7 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
     :host([data-live-call]) .row:has(textarea:is(:focus, :not(:placeholder-shown))) [part='voice-caption'] { display: none; }
     .cancel svg { transform: rotate(45deg); }
     .wave {
+      align-self: center;
       height: 24px;
       justify-content: flex-start;
       padding-inline: 6px;

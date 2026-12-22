@@ -102,7 +102,17 @@
   background: var(--ogm-chat-card-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-hi));
 }
 
+/* The arrow that sends tagged assets alone is as large as the box's other buttons, so they stand on one line. */
+.ogm-glass-composer [slot='asset-send'] {
+  --ogm-orb-sm: var(--aiur-composer-button-size);
+}
+
 @media (orientation: landscape) and (max-height: 500px) {
+  /* On a phone on its side the box stops at four lines. A taller one would push its corner buttons under the keyboard. */
+  .ogm-glass-composer {
+    --aiur-composer-max-input-height: min(40vh, 108px);
+  }
+
   .edit-workspace-chat .ogm-glass-composer {
     --aiur-composer-radius: 24px;
     --aiur-composer-button-size: 36px;
