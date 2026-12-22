@@ -10,7 +10,7 @@ import { mountGameFrame, type GameFrameState } from '../../features/editor/frame
 import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
-import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
+import { ReReviewCheckbox, ReviewAlert, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
 import { RoundMedia } from './RoundMedia';
@@ -306,7 +306,7 @@ export function PreviewCard({
         </p>
       )}
       {answer.isError || pending ? (
-        <p role="alert">The review may not have sent. Tap the same verdict to retry.</p>
+        <ReviewAlert>The review may not have sent. Tap the same verdict to retry.</ReviewAlert>
       ) : null}
     </section>
   );
