@@ -122,6 +122,15 @@ async function open({ ask }: World, name: string, from: 'the games list' | 'a li
   return ask(name, `/builds/${live.body.buildId}/design${release}`);
 }
 
+const every = (status: number) => ({ design: status, files: status, token: status, scenes: status, source: status });
+const answers = async ({ ask }: World, name: string, build: string) => ({
+  design: (await ask(name, `/builds/${build}/design`)).status,
+  files: (await ask(name, '/api/v1/artifacts/access', { gameId: ids.game, buildId: build })).status,
+  token: (await ask(name, '/play-token', { buildId: build })).status,
+  scenes: (await ask(name, `/scene-access?build=${build}`)).status,
+  source: (await ask(name, `/builds/${build}/provenance`)).status,
+});
+
 describe('after a refused release', () => {
   it.each([
     {
@@ -173,15 +182,6 @@ describe('after a refused release', () => {
     expect(await opened('a link')).toEqual({ ...players, 'the owner': 'newest', 'an admin': 'newest' });
   });
 
-  const every = (status: number) => ({ design: status, files: status, token: status, scenes: status, source: status });
-  const answers = async ({ ask }: World, name: string, build: string) => ({
-    design: (await ask(name, `/builds/${build}/design`)).status,
-    files: (await ask(name, '/api/v1/artifacts/access', { gameId: ids.game, buildId: build })).status,
-    token: (await ask(name, '/play-token', { buildId: build })).status,
-    scenes: (await ask(name, `/scene-access?build=${build}`)).status,
-    source: (await ask(name, `/builds/${build}/provenance`)).status,
-  });
-
   it('gives players everything of the released version and nothing of the refused one', async () => {
     const world = await releasedGame();
     const refused = await world.refuse();
@@ -205,7 +205,9 @@ describe('after a refused release', () => {
       for (const build of [newest, world.released])
         expect([name, await answers(world, name, build)]).toEqual([name, every(404)]);
   });
+});
 
+describe('the version players have', () => {
   it('keeps an open game’s files for a while after the next release, however long ago the refused one was', async () => {
     const { deps, clock, refuse, released, upload } = await releasedGame();
     const keeps = (build: string) => recentlySupersededBuild(deps, ids.game, build, clock.now);
