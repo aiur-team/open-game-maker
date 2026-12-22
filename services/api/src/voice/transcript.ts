@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import type { VoiceTarget, VoiceTranscriptRequest, VoiceTranscriptResponse } from '@ogm/contracts';
+import {
+  ChatMessageId,
+  type VoiceTarget,
+  type VoiceTranscriptRequest,
+  type VoiceTranscriptResponse,
+} from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, desc, eq } from 'drizzle-orm';
 
@@ -70,7 +75,10 @@ export async function appendVoiceTranscript(
   if (request.target.kind === 'game_conversation') return null;
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId)) return null;
   const identity = JSON.stringify([targetKey(request.target), request.conversation_id, request.actor, request.turn_id]);
-  const id = `m_${stableUuid(identity)}`;
+  // The page knows an agent turn by the provider's id: its row takes that id, so a turn cut short later still matches.
+  const turnRow = `m_${request.turn_id}`;
+  const ownId = request.actor === 'agent' && ChatMessageId.safeParse(turnRow).success;
+  const id = ownId ? turnRow : `m_${stableUuid(identity)}`;
   // Ticket calls deliver confirmed instructions only. Executor calls route each finalized creator utterance directly.
   if (request.target.kind === 'ticket') return { message_id: id, inserted: false };
   if (request.target.kind === 'executor') {

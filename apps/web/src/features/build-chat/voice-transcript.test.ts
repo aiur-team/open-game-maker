@@ -37,6 +37,64 @@ it('replaces each locally echoed complete turn with its published chat row once'
   ]);
 });
 
+// The turns of a real call (QA, 2026-12-21): the creator spoke over the greeting, then over the next reply's first word.
+it('shows an interrupted agent line once after the call, in its place, and never as an empty bubble', () => {
+  const greeting = 'b28abf9a-ceab-4271-9a60-e04eeb1b61bd';
+  const line = "Hey there, are you still with me? I'm ready to help you shape your new game whenever you are.";
+  const answer = 'Oh, you want to see a trick?';
+  const agent = { v: 1, type: 'agent_text', final: true } as const;
+  const creator = { v: 1, type: 'transcript', kind: 'final' } as const;
+  const turns = voiceTurns(
+    [
+      { ...agent, turn_id: greeting, text: `[gentle] ${line}` },
+      { v: 1, type: 'interrupted', turn_id: '26' } as const,
+      { ...agent, turn_id: greeting, text: "[gentle] Hey there, are you still with me? I'm ready to help..." },
+      { ...creator, text: 'Go on.' },
+      { v: 1, type: 'interrupted', turn_id: '51' } as const,
+      { ...agent, turn_id: 'c0093040-9cfb-4364-a395-5a2eb91c3c81', text: '[playful]...' },
+      { ...creator, text: 'Show me the trick.' },
+      { ...agent, turn_id: '589dc035-7ee7-42b5-a3d8-0264bcdc88f9', text: `[playful] ${answer}` },
+    ].reduce(reduceVoiceTranscript, emptyVoiceTranscript),
+  );
+  expect(turns.map(({ text }) => text)).toEqual([
+    "Hey there, are you still with me? I'm ready to help...",
+    'Go on.',
+    'Show me the trick.',
+    answer,
+  ]);
+
+  const row = { job_id: 'draft', at: '2026-12-21T23:31:00.000Z', kind: 'text' };
+  const published: StreamedChatMessage[] = [
+    { ...row, id: `m_${greeting}`, actor: 'agent', text: line },
+    { ...row, id: 'm_1', actor: 'creator', text: 'Go on.' },
+    { ...row, id: 'm_2', actor: 'creator', text: 'Show me the trick.' },
+  ];
+  expect(unpublishedVoiceTurns(turns, published, new Set()).map(({ text }) => text)).toEqual([answer]);
+});
+
+it("does not take one agent turn's row for another turn with the same words", () => {
+  const agent = { v: 1, type: 'agent_text', text: 'Are you still there?', final: true } as const;
+  const [first, second] = ['33bd6daf-a8ba-43cf-a689-d70a3e0259cc', 'd16ead86-acb8-4bb0-bde3-e515a9e9121b'];
+  const turns = voiceTurns(
+    [first, second].reduce(
+      (state, turn_id) => reduceVoiceTranscript(state, { ...agent, turn_id: turn_id! }),
+      emptyVoiceTranscript,
+    ),
+  );
+  const published: StreamedChatMessage[] = [
+    {
+      id: `m_${first}`,
+      job_id: 'draft',
+      at: '2026-12-21T23:31:00.000Z',
+      actor: 'agent',
+      kind: 'text',
+      text: agent.text,
+    },
+  ];
+
+  expect(unpublishedVoiceTurns(turns, published, new Set())).toEqual([turns[1]]);
+});
+
 it('keeps one bubble for an agent reply across partial deltas, interruption, and the complete correction', () => {
   const agent = { v: 1, type: 'agent_text', turn_id: 'reply', final: false } as const;
   const initial = reduceVoiceTranscript(emptyVoiceTranscript, { ...agent, text: '[warm] Sure.' });

@@ -94,6 +94,35 @@ defmodule OgmVoice.TranscriptDeliveryTest do
     refute_receive {:request, _, _, %{"text" => "partial"}}
   end
 
+  test "leaves out an agent turn interrupted before its first word" do
+    test = self()
+    name = unique_name()
+
+    start_supervised!(
+      {OgmVoice.TranscriptDelivery,
+       name: name,
+       api_url: "http://127.0.0.1:4300",
+       secret: fn -> "internal-secret" end,
+       subscribe: fn _instance, _conversation_id, _subscriber -> :ok end,
+       request: fn _url, _secret, payload ->
+         send(test, {:delivered, payload})
+         {:ok, 200}
+       end}
+    )
+
+    assert :ok = OgmVoice.TranscriptDelivery.watch(name, VoiceInstance, "conversation-5", @target)
+
+    for {turn_id, text} <- [{"cut", "..."}, {"tagged", "[gentle]…"}, {"tag-only", "[laughs]"}, {"said", "Hello..."}] do
+      send(
+        name,
+        {:voice_conversation, "conversation-5", %Events.AgentText{turn_id: turn_id, text: text, final?: true}}
+      )
+    end
+
+    assert_receive {:delivered, %{"turn_id" => "said", "text" => "Hello..."}}
+    refute_received {:delivered, _}
+  end
+
   test "retries a failed delivery with the same idempotency fields" do
     test = self()
     name = unique_name()

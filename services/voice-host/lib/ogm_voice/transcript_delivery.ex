@@ -113,7 +113,16 @@ defmodule OgmVoice.TranscriptDelivery do
         state
       )
       when is_binary(text) do
+    text =
+      Regex.replace(@voice_tag, text, "")
+      |> then(&Regex.replace(~r/\s+([.,!?])/, &1, "\\1"))
+      |> String.trim()
+
     case state.conversations do
+      # A reply interrupted before its first word is only an ellipsis.
+      _conversations when text in ["", "…", "..."] ->
+        {:noreply, state}
+
       %{^conversation_id => %{target: %{"kind" => "executor"}}} ->
         {:noreply, state}
 
@@ -122,14 +131,7 @@ defmodule OgmVoice.TranscriptDelivery do
           "actor" => "agent",
           "conversation_id" => conversation_id,
           "target" => conversation.target,
-          "text" =>
-            Regex.replace(
-              @voice_tag,
-              text,
-              ""
-            )
-            |> then(&Regex.replace(~r/\s+([.,!?])/, &1, "\\1"))
-            |> String.trim(),
+          "text" => text,
           "turn_id" => normalize_turn_id(turn_id)
         }
 
