@@ -27,8 +27,8 @@ import { artistName, browserCategory, categoryItem, startingAssets } from './bro
 import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
+import { branchPage, browserRoot } from './effects-branch';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
-import { browserRoot, useEffectsBranch } from './use-effects-branch';
 import { usePackFilter } from './use-pack-filter';
 import { useSearchText } from './use-search-text';
 
@@ -199,11 +199,11 @@ export function AssetBrowser({
         ? true
         : undefined,
   };
-  const queryKey = ['asset-browser', user, game?.id, browseInput];
+  const queryKey = ['asset-browser', user, game?.id, browseInput, homePath[0]];
   const enabled = !game || !!approved || scope === 'all';
   const result = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam, signal }) => browserPage(browseInput, pageParam, signal),
+    queryFn: ({ pageParam, signal }) => branchPage(homePath, browseInput, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
@@ -336,10 +336,9 @@ export function AssetBrowser({
     media: preview?.(item, () => selection.toggle(item, true)),
   });
   const reviewCategory = ratings.ratesCategories ? reviewItem : undefined;
-  const effects = useEffectsBranch(homePath, browseInput, user) ?? [];
-  const categories: AssetBrowserCategory[] = [...(first?.categories ?? []), ...effects].map((category) =>
+  const categories: AssetBrowserCategory[] = (first?.categories ?? []).map((category) =>
     browserCategory(category, {
-      path: effects.includes(category) ? emptyPath : path,
+      path,
       catalogue: catalogue.data,
       taxonomy: taxonomy.data,
       revision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,

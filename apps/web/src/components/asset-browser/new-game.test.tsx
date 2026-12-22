@@ -24,10 +24,6 @@ const tile = {
   usedIn: [],
 };
 const category = { id: 'characters', label: 'Characters', count: 1, packs: 1, samples: [tile] };
-const everything = [
-  { ...category, id: 'visual', label: 'Visual' },
-  { ...category, id: 'vfx', label: 'VFX' },
-];
 const explosions = { ...category, id: 'explosions', label: 'Explosions' };
 
 function mount() {
@@ -42,7 +38,7 @@ function mount() {
         return Response.json({
           trail: input.path.map((id) => ({ id, label: id })),
           packs: {},
-          categories: leaf ? [] : !input.path.length ? everything : [input.path[0] === 'vfx' ? explosions : category],
+          categories: leaf ? [] : [input.path[0] === 'vfx' ? explosions : category],
           assets: leaf ? [tile] : [],
           nextCursor: null,
         });
@@ -122,7 +118,7 @@ it(
     expect(
       requests.every(
         ({ path, kinds }) =>
-          (!path.length || root.every((id, index) => path[index] === id)) &&
+          (path[0] === 'vfx' || root.every((id, index) => path[index] === id)) &&
           JSON.stringify(kinds) === JSON.stringify(NEW_GAME_VISUAL_KINDS),
       ),
     ).toBe(true);
@@ -133,7 +129,6 @@ it('offers effects beside the chosen look and leads back to it', { timeout: 30_0
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'VFX, 1 assets' }, { timeout: 5000 }));
   expect(await screen.findByRole('button', { name: 'Explosions, 1 assets' }, { timeout: 5000 })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Visual, 1 assets' })).toBeNull();
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
   fireEvent.click(breadcrumbs.getByRole('button', { name: 'Assets' }));
   expect(await screen.findByRole('button', { name: 'Characters, 1 assets' }, { timeout: 5000 })).toBeVisible();
