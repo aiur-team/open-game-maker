@@ -95,7 +95,7 @@ for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deploym
   '- pass chat-editor' '- pass chat-game' '- pass chat-delayed-reply' '- pass chat-finished-task' '- pass chat-new-game' \
   '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
-  '- pass voice-executor' '- unchecked chat-open-task: by hand' '- unchecked blobs-online' '- unchecked first-playable' \
+  '- pass voice-executor' "- unchecked chat-open-task: by hand: gm qa chat-e2e ticket --sha $sha --open-job latest" '- unchecked blobs-online' '- unchecked first-playable' \
   '- fail post-deploy' 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' \
   'exit=0 qa-test-games' 'exit=0 qa-review-creator-e2e'; do
   assert_grep "$line" "$report"
