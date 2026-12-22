@@ -77,7 +77,7 @@ describe('ticket detail', () => {
       .filter((item) => item.querySelector('time'));
     expect(entries.map((item) => item.querySelector('span')?.textContent)).toEqual(['Needs changes', 'Round started']);
     expect(within(dialog).getByText('trailers should loop').tagName).toBe('BLOCKQUOTE');
-    expect(within(dialog).getByRole('link', { name: 'Ticket' })).toHaveAttribute('href', view.issueUrl);
+    expect(within(dialog).getByRole('link', { name: 'Task' })).toHaveAttribute('href', view.issueUrl);
     const play = within(dialog).getByRole('link', { name: 'Play' });
     expect(play).toHaveAttribute('href', '/g/g%201');
     expect(play).toHaveClass('ogm-glass-play');
@@ -137,7 +137,7 @@ describe('ticket detail', () => {
   it('keeps the listed title and says so when the detail cannot load', async () => {
     api.mockRejectedValue(new Error('api 503'));
     const dialog = show();
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not load this ticket.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Could not load this task.');
     expect(within(dialog).getByRole('heading', { name: 'Listed title' })).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Conversation' })).toBeNull();
   });
