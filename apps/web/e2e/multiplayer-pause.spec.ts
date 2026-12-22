@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { LIMITS_V2 } from '@ogm/contracts';
 import { build } from 'esbuild';
 
@@ -102,6 +102,11 @@ test('a room pause freezes both game frames until the shared countdown ends', as
       .toEqual(expect.any(Number));
     await peer.waitForTimeout(500);
     expect(await pausedFramePosition(peer)).toBe(pausedPosition);
+    // Who is in the room opens inside the panel, which cuts off whatever hangs out of it (#3827).
+    await owner.getByRole('button', { name: 'More', exact: true }).click();
+    await owner.getByRole('button', { name: '2 room members' }).click();
+    await expect.poll(() => hidden(owner.getByRole('dialog', { name: 'Room members' }))).toBe(0);
+    await owner.getByRole('button', { name: 'Back', exact: true }).click();
     await peer.getByRole('button', { name: 'Resume' }).click();
     await expect(peer.getByRole('button', { name: 'Resume' })).toBeDisabled();
     await expect.poll(() => room.state.matchPausedBy, { timeout: 15_000 }).toBe('');
@@ -221,6 +226,15 @@ async function roomState(page: Page): Promise<string | undefined> {
     () =>
       (window as Window & { __ogmHost?: { room?: { state(): { status?: string } } } }).__ogmHost?.room?.state().status,
   );
+}
+
+/** How many pixels of a list lie outside the menu's panel. */
+async function hidden(list: Locator): Promise<number> {
+  return list.evaluate((element) => {
+    const panel = element.closest('.mf-panel')!.getBoundingClientRect();
+    const own = element.getBoundingClientRect();
+    return Math.max(0, panel.left - own.left, own.right - panel.right, panel.top - own.top, own.bottom - panel.bottom);
+  });
 }
 
 async function framePaused(page: Page): Promise<boolean | undefined> {

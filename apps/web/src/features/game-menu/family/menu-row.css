@@ -16,10 +16,10 @@
   display: none;
 }
 :is(.mf-shared, .pause-more-host)
-  :is(.studio-menu-tray, .studio-menu-row, .studio-menu-slot, .room-invite-control):not([hidden]) {
+  :is(.studio-menu-tray, .studio-menu-row, .studio-menu-slot, .room-invite-control, .room-badge-wrap):not([hidden]) {
   display: contents;
 }
-:is(.mf-shared, .pause-more-host) :is(.room-badge-wrap, .ogm-glass-menu-item) {
+:is(.mf-shared, .pause-more-host) .ogm-glass-menu-item {
   flex: 1 1 40%;
   width: auto;
 }
