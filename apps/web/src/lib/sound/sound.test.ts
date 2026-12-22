@@ -335,6 +335,34 @@ describe('loading music', () => {
   });
 });
 
+describe('music under a track someone plays', () => {
+  it('waits until the page plays nothing else, also when the track closes with its list', async () => {
+    await loadSound();
+    const { soundtrack } = await import('./music');
+    const level = () => vi.mocked(soundtrack.gain.setTargetAtTime).mock.lastCall;
+    const [row, sheet] = [document.createElement('audio'), document.createElement('audio')];
+    document.body.append(row, sheet);
+    const paused = new Map([row, sheet].map((element) => [element, true]));
+    for (const element of paused.keys())
+      vi.spyOn(element, 'paused', 'get').mockImplementation(() => paused.get(element)!);
+    const now = (element: HTMLAudioElement, event: 'play' | 'pause') => {
+      paused.set(element, event === 'pause');
+      element.dispatchEvent(new Event(event));
+    };
+
+    expect(level()).toBeUndefined();
+    now(row, 'play');
+    expect(level()![0]).toBe(0);
+    now(sheet, 'play');
+    now(row, 'pause');
+    expect(level()![0]).toBe(0);
+    sheet.remove();
+    now(sheet, 'pause');
+    expect(level()![0]).toBe(1);
+    row.remove();
+  });
+});
+
 describe('editor music', () => {
   it('keeps the menu track until the editor track is ready', async () => {
     window.history.replaceState(null, '', '/all');
