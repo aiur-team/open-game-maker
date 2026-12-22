@@ -108,8 +108,8 @@ async function routes(page: Page) {
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page) =>
-  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'] }, routes });
+export const openArena = (page: Page, manifest: Record<string, unknown> = {}) =>
+  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'], ...manifest }, routes });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __arenaGame(): ArenaGameState }).__arenaGame());

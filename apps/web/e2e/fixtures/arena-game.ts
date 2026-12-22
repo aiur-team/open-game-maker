@@ -1,5 +1,5 @@
 import { boot } from '@gm/sdk/core';
-import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, Vec3 } from '@ogm/contracts';
+import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, PlacementResult, Vec3 } from '@ogm/contracts';
 
 import {
   createCounterGame,
@@ -10,7 +10,7 @@ import {
 /*
  * An SDK game with an arena, for Editor v2's specs. Its run counts its steps. The arena is 8 by 16 cells inside walls,
  * with one thing to a cell, and its things walk to the right while it plays. It has no model for an asset named
- * `unshipped`, which only its arena finds out.
+ * `unshipped`, which only its arena finds out. Its level has the same floor and walls, and takes everything but a boss.
  */
 const COLUMNS = 8;
 const ROWS = 16;
@@ -42,6 +42,8 @@ const game: GameModule<CounterDesign, CounterSave> = {
         const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
         return isWall(x, z) || taken ? null : [x, 0, z];
       },
+      validatePlacement: (prefab: string): PlacementResult =>
+        prefab === 'boss' ? { ok: false, reason: 'It has its own room.' } : { ok: true },
       worldToScreen(id: string) {
         const thing = arena?.find((placed) => placed.id === id);
         return thing ? { x: (thing.position[0] + 0.5) / COLUMNS, y: (thing.position[2] + 0.5) / ROWS } : null;

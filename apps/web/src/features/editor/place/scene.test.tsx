@@ -176,7 +176,9 @@ describe('a card on an open scene', () => {
     await press([2, 1]);
     expect(pieces()).toEqual(['crate 2,1', 'floor 2,1', 'floor 3,1']);
   });
+});
 
+describe('a card in hand over an open scene', () => {
   it('leaves panning to the map, by the pointer and with Hand', async () => {
     const editor = await openScene();
     const view = () => useOpenMap.getState().map!.view;

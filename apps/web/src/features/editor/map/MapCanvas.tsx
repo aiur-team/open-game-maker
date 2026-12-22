@@ -430,10 +430,8 @@ export function MapCanvas({
           pointers.current.delete(event.pointerId);
           const current = gesture.current;
           gesture.current = undefined;
-          if (current?.kind === 'drag' || current?.kind === 'tap') {
-            const at = pointer(event);
-            if (at) onRelease(at);
-          }
+          const at = current?.kind === 'drag' || current?.kind === 'tap' ? pointer(event) : undefined;
+          if (at) onRelease(at);
         }}
         onPointerCancel={(event) => {
           pointers.current.delete(event.pointerId);

@@ -70,7 +70,12 @@ async function sceneRoutes(models: readonly string[]) {
  * Editor v2 with a small SDK game that opens, checks and tries map scenes (fixtures/scene-game.ts), at its Map
  * category. Only the scene routes are the API's own; `call` sends them a request as the game's creator.
  */
-export async function openSceneEditor(page: Page, models: readonly string[]) {
+export async function openSceneEditor(
+  page: Page,
+  models: readonly string[],
+  /** What the game declares other than Goblin Cellar's outline does. */
+  manifest: Record<string, unknown> = {},
+) {
   const [script, request] = await Promise.all([gameScript(), sceneRoutes(models)]);
   const base = '/api/v1/games/game';
   const asset = (type: string, body: string | Buffer) => ({
@@ -82,7 +87,7 @@ export async function openSceneEditor(page: Page, models: readonly string[]) {
   const clock = 'window.requestAnimationFrame = (step) => setTimeout(() => step(performance.now()), 16)';
   const html = `<script>${clock}</script><script type="module" src="./scene-game.js"></script>`;
   await openShell(page, 'Goblin Cellar', {
-    manifest: { dimension: '3d' },
+    manifest: { dimension: '3d', ...manifest },
     async routes() {
       const files = '**/api/v1/artifacts/bytes/game/**';
       await page.route(`${files}/index.html*`, (route) => route.fulfill(asset('text/html', html)));
