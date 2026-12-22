@@ -75,7 +75,23 @@ describe('an answer that takes long', () => {
     expect(store.getState()).toMatchObject({ saved: 'saved', doc: server.doc, headRev: 6 });
   });
 
-  it('lets an asset that is picked meanwhile go after the edit', async () => {
+  it('does not set the revision back when newer changes came before it', async () => {
+    const { server, store, edit, another, postTransaction } = open();
+    const save = postTransaction.getMockImplementation()!;
+    postTransaction.mockImplementationOnce(async (body) => {
+      const answer = await save(body);
+      store.getState().receive(server.log.at(-1)!);
+      store.getState().receive(another('music', 'calm'));
+      return answer;
+    });
+    await edit('light', 'night');
+    store.getState().receive(another('fog', true));
+    expect(store.getState()).toMatchObject({ headRev: 7, saved: 'saved', doc: server.doc });
+  });
+});
+
+describe('an asset picked before the answer', () => {
+  it('goes after the edit', async () => {
     vi.useFakeTimers();
     const { server, edit, postTransaction, saved } = open();
     const save = postTransaction.getMockImplementation()!;
@@ -96,7 +112,7 @@ describe('an answer that takes long', () => {
     expect(toasts()).toEqual([]);
   });
 
-  it('refuses an asset picked for a design that somebody else has changed since, and editing goes on', async () => {
+  it('is refused when somebody else has changed the design since, and editing goes on', async () => {
     vi.useFakeTimers();
     const { server, store, edit, another, postTransaction, saved } = open();
     const save = postTransaction.getMockImplementation()!;
@@ -118,19 +134,5 @@ describe('an answer that takes long', () => {
     void edit('light', 'day');
     await vi.advanceTimersByTimeAsync(10);
     expect(saved()).toEqual(['light night', 'other fog', 'light day']);
-  });
-
-  it('does not set the revision back when newer changes came before it', async () => {
-    const { server, store, edit, another, postTransaction } = open();
-    const save = postTransaction.getMockImplementation()!;
-    postTransaction.mockImplementationOnce(async (body) => {
-      const answer = await save(body);
-      store.getState().receive(server.log.at(-1)!);
-      store.getState().receive(another('music', 'calm'));
-      return answer;
-    });
-    await edit('light', 'night');
-    store.getState().receive(another('fog', true));
-    expect(store.getState()).toMatchObject({ headRev: 7, saved: 'saved', doc: server.doc });
   });
 });

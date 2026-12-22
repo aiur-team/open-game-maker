@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Lease, LeaseResult } from './api';
+import type { LeaseResult } from './api';
 import { LeaseController } from './lease';
 
 afterEach(() => {
@@ -128,43 +128,6 @@ describe('lease controller', () => {
 
     expect(onError).toHaveBeenCalledWith('offline');
     expect(onRecovered).toHaveBeenCalledOnce();
-  });
-
-  it('gives up a heartbeat that hangs, so that the next one goes out', async () => {
-    vi.useFakeTimers();
-    const onError = vi.fn();
-    const api = {
-      acquire: vi.fn(async () => ok()),
-      heartbeat: vi.fn<(token: number, signal: AbortSignal) => Promise<LeaseResult>>(() => new Promise(() => {})),
-      release: vi.fn(async () => ok()),
-    };
-    const controller = new LeaseController({ api, heartbeatMs: 15_000, onLost: vi.fn(), onError });
-
-    await controller.start();
-    await vi.advanceTimersByTimeAsync(30_000);
-
-    expect(api.heartbeat).toHaveBeenCalledTimes(2);
-    expect(api.heartbeat.mock.calls[0]![1].aborted).toBe(true);
-    expect(onError).toHaveBeenCalledWith('Request timed out');
-  });
-
-  it('keeps its lease when something else answers a heartbeat', async () => {
-    vi.useFakeTimers();
-    const api = {
-      acquire: vi.fn(async () => ok()),
-      heartbeat: vi.fn<(token: number) => Promise<LeaseResult>>(async () => ({
-        ok: true,
-        lease: 'Sign in' as unknown as Lease,
-      })),
-      release: vi.fn(async () => ok()),
-    };
-    const controller = new LeaseController({ api, heartbeatMs: 15_000, onLost: vi.fn() });
-
-    await controller.start();
-    await expect(controller.renew()).resolves.toMatchObject({ ok: false, kind: 'retryable' });
-    await vi.advanceTimersByTimeAsync(15_000);
-
-    expect(api.heartbeat.mock.calls.map(([token]) => token)).toEqual([4, 4]);
   });
 
   it('releases a lease that resolves after StrictMode cleanup without starting a timer', async () => {

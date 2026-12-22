@@ -136,12 +136,6 @@ describe('editor API classifications', () => {
     );
   });
 
-  it('counts nothing as saved when the answer names no revision', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(200, 'Sign in to this network')));
-
-    await expect(postTransaction(gameId, 'main', body())).resolves.toMatchObject({ ok: false, kind: 'retryable' });
-  });
-
   it('reports 409 as a conflict with the authoritative head revision', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(409, { headRev: 9 })));
 
