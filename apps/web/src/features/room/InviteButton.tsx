@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 
 import type { AuthorityMode } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassButton, GlassDialog } from '../../components/glass';
 import { pushToast } from '../../lib/notify/slice';
+import { MENU_LOOKS, MenuRow } from '../game-menu/family/MenuRow';
 import { shareInvite } from './share';
 import { isRoomInviteHandoff } from './invite-scope';
 import { prepareRoomInvite, type PendingRoomInvite, type RoomCreated, type RoomInvite } from './invite-attempt';
@@ -111,9 +111,7 @@ export function InviteButton({
 
   return (
     <span className="room-invite-control">
-      <GlassOrb className="room-invite" aria-label="Invite" disabled={busy || !token} onClick={invite}>
-        <Icon name="link" />
-      </GlassOrb>
+      <MenuRow {...MENU_LOOKS.invite} label="Invite" disabled={busy || !token} onClick={invite} />
       {invitation ? (
         <GlassDialog title="Invite" onClose={() => setInvitation(undefined)} closeOnBackdrop>
           <p>

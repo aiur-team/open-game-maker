@@ -84,7 +84,8 @@ function chatSurfacePath(target: ChatTarget): string {
     case 'editor':
       return `/g/${encodeURIComponent(target.gameId)}?mode=edit`;
     case 'game':
-      return `/g/${encodeURIComponent(target.gameId)}?mode=play`;
+      // The play menu itself offers no chat (#3827); the menu on the game's own pages opens it without leaving play mode.
+      return `/g/${encodeURIComponent(target.gameId)}/versions?mode=play`;
     case 'executor':
       return '/all';
     case 'new-game':

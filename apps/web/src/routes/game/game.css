@@ -135,13 +135,6 @@
   align-items: center;
 }
 
-.room-invite-control .room-invite,
-.room-badge-wrap .room-badge {
-  width: 64px;
-  height: 64px;
-  font: 800 calc(20px * var(--ogm-text-scale, 1)) var(--display);
-}
-
 .room-badge-wrap .members-popover {
   inset: calc(100% + 8px) 0 auto auto;
   z-index: 12;

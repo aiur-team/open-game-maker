@@ -1,0 +1,49 @@
+/* A row of a More page: a coloured tile, then the words. The tile is 38 px, so the row keeps the library's 56 px. */
+.ogm-glass-menu-item:has(> .mf-tint) {
+  padding-block: 8px;
+}
+
+/*
+ * Two rows to a line: Share and Invite in the editor, Join and Invite while playing (Kevin, 2026-12-22: "put join and
+ * invite half and half"). StudioMenu's wrappers around the game's own rows step aside, and a row alone fills its line.
+ */
+:is(.mf-shared, .pause-more-host) {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 6px;
+}
+:is(.mf-shared, .pause-more-host):not(:has(.ogm-glass-menu-item)) {
+  display: none;
+}
+:is(.mf-shared, .pause-more-host)
+  :is(.studio-menu-tray, .studio-menu-row, .studio-menu-slot, .room-invite-control):not([hidden]) {
+  display: contents;
+}
+:is(.mf-shared, .pause-more-host) :is(.room-badge-wrap, .ogm-glass-menu-item) {
+  flex: 1 1 40%;
+  width: auto;
+}
+.mf-shared .version-controls {
+  flex: 1 1 100%;
+  gap: 6px;
+}
+/* On a game's own pages Join stands here too, and the pair is Join and Invite. */
+.mf-shared:has(.room-join) > .ogm-glass-menu-item {
+  flex-basis: 100%;
+}
+
+/* The pause menu's rows join into one grouped card. */
+.pause-more-host {
+  gap: 2px;
+}
+.pause-more-host .ogm-glass-menu-item {
+  border-radius: 6px;
+}
+.pause-more-host .studio-menu-slot:nth-child(1 of :not(:empty)) .ogm-glass-menu-item {
+  border-top-left-radius: 18px;
+  border-bottom-left-radius: 18px;
+}
+.pause-more-host .studio-menu-slot:nth-last-child(1 of :not(:empty)) .ogm-glass-menu-item {
+  border-top-right-radius: 18px;
+  border-bottom-right-radius: 18px;
+}

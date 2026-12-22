@@ -1,7 +1,9 @@
 import type { RefObject } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../lib/api/client';
 import type { AuthorityMode } from '@ogm/contracts/browser';
 import { pushToast } from '../../lib/notify/slice';
+import { MENU_LOOKS, MenuRow } from '../game-menu/family/MenuRow';
 import { InviteButton, type CreatedRoom, type PendingRoomInvite } from './InviteButton';
 import { RoomBadge } from './RoomBadge';
 import type { RoomSession, RoomSessionSnapshot } from './session';
@@ -15,10 +17,22 @@ type RoomControlProps = {
   onRoomCreated?: (room: CreatedRoom) => boolean | void | Promise<boolean | void>;
   pendingRoom?: RefObject<PendingRoomInvite | undefined>;
   identityScope?: string;
+  onNavigate?: () => boolean | void | Promise<boolean | void>;
   onRoomLeave?: () => void | Promise<void>;
   roomSession?: RoomSession;
   roomSnapshot?: RoomSessionSnapshot;
 };
+
+/** Opens the page for a room's code. Somebody in a room, or in the editor, has nothing to join. */
+export function JoinRoomControl({ mode, onNavigate }: RoomControlProps) {
+  const navigate = useNavigate();
+  const [search] = useSearchParams();
+  if (mode !== 'play' || search.get('room')?.trim()) return null;
+  const join = async () => {
+    if ((await onNavigate?.()) !== false) void navigate('/join');
+  };
+  return <MenuRow {...MENU_LOOKS.join} className="room-join" label="Join" onClick={() => void join()} />;
+}
 
 export function InviteRoomControl({
   branchId,

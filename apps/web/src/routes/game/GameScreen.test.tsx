@@ -10,6 +10,7 @@ import {
   searchHistory,
   renderGame,
   readyPlayFrame,
+  press,
   mockPublishedBuild,
   mockAchievementWrites,
   GameMenuProbe,
@@ -434,13 +435,13 @@ describe('GameScreen', () => {
     expect(recordPlay).not.toHaveBeenCalled();
   });
 
-  it('keeps play-only users out of edit mode and disables edit actions', async () => {
+  it('keeps play-only users out of edit mode', async () => {
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: false });
     renderGame('/g/game?mode=edit');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
     expect(host.controller.setMode).not.toHaveBeenCalledWith('edit');
   });
   it('plays the published build and ignores a draft link for a player', async () => {
@@ -1480,9 +1481,10 @@ describe('GameScreen', () => {
     renderGame('/g/game?build=build&snapshot=snap_3');
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
 
+    expect(screen.getByRole('button', { name: 'Controls' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
   });
 
   it.each([
@@ -1783,8 +1785,7 @@ describe('GameScreen', () => {
         await waitFor(() =>
           expect(role === 'player' ? editorApi.getBuildDesign : editorApi.getDesignSnapshot).toHaveBeenCalled(),
         );
-        fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-        fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+        press('Menu', 'More', 'Share this moment');
         await waitFor(() =>
           expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
             'game',
@@ -1824,8 +1825,7 @@ describe('GameScreen', () => {
       });
       await waitFor(() => expect(issued).toBe(2));
       expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -1856,8 +1856,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() => expect(captureSave).toHaveBeenCalled());
       designVersion += 1;
       await act(async () => {
@@ -1886,8 +1885,7 @@ describe('GameScreen', () => {
     try {
       renderGame('/g/game?build=build&snapshot=snap_old');
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() =>
         expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith(
           'game',
@@ -2044,14 +2042,8 @@ describe('GameScreen', () => {
     await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeInTheDocument());
     await readyPlayFrame();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getAllByRole('button', { name: 'Leave game' })[0]).toBeVisible();
-    if (capability === 'player') {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
-    } else {
-      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-      expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeDisabled();
-    }
+    expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(container.querySelector('.edit-workspace-chat')).toBeNull();
   });
 
@@ -2247,7 +2239,7 @@ describe('GameScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Leave game' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Edit' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Ask for a change' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.getByRole('button', { name: 'Invite' })).toBeVisible();
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
@@ -2279,7 +2271,7 @@ describe('GameScreen', () => {
   });
 
   it('asks for a change in the build chat for this game and branch', async () => {
-    renderGame();
+    renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ask for a change' }));
@@ -2297,7 +2289,7 @@ describe('GameScreen', () => {
       { id: 'b_main', name: 'main' },
       { id: 'b_side', name: 'side' },
     ];
-    renderGame('/g/game?v=b_main');
+    renderGame('/g/game?v=b_main&mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
@@ -2930,7 +2922,7 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(host.controller.resume).toHaveBeenCalledOnce());
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('group', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
     focus.mockRestore();
   });
 
@@ -3103,7 +3095,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
-    expect(screen.getByRole('group', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Game menu' })).toBeVisible();
     expect(host.controller.pause).not.toHaveBeenCalled();
   });
 
@@ -3247,11 +3239,6 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
-    const ask = screen.getByRole('button', { name: 'Ask for a change' });
-    expect(ask).toBeDisabled();
-    fireEvent.click(ask);
-
-    expect(useDock.getState().draft).toBeUndefined();
   }, 10_000);
 
   it('drives watcher revisions and modes through the fake room hook', async () => {

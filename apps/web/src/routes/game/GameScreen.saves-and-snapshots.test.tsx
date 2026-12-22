@@ -6,11 +6,12 @@ import {
   mapEditor,
   renderGame,
   readyPlayFrame,
+  press,
   mockPublishedBuild,
   playerSave,
   session,
 } from './GameScreen.test.fixture';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { SaveRecoveryApi } from './save-recovery';
 
@@ -123,8 +124,7 @@ it('shares a link to this moment from the menu', async () => {
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
     );
     await readyPlayFrame();
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+    press('Menu', 'More', 'Share this moment');
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/g/game?build=build&snapshot=snap_2`),
     );
@@ -162,8 +162,7 @@ it.each([undefined, '12345'])(
         `/g/game?mode=play&slice=1&scenario=${encodeURIComponent(scenario)}${seed ? `&seed=${seed}` : ''}`,
       );
       await readyPlayFrame(undefined, false, [], true, false, 'published');
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getAllByRole('button', { name: 'Share this moment' })[0]!);
+      press('Menu', 'More', 'Share this moment');
       await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
       expect(editorApi.createPlaySnapshot).toHaveBeenCalledWith('game', expect.objectContaining({ save }));
       capture.unmount();
@@ -209,7 +208,8 @@ it('omits the moment sharing action for binary save builds', async () => {
     },
     'published',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  press('Menu', 'More');
+  expect(screen.getByRole('button', { name: 'Accessibility' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Share this moment' })).not.toBeInTheDocument();
 });
 
@@ -248,7 +248,7 @@ async function editAndLeave(entry: string, saves: boolean) {
   await readyPlayFrame(undefined, saves, [], false);
   if (!entry.includes('mode=edit')) {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    fireEvent.click(within(screen.getByRole('group', { name: 'Menu' })).getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   }
   await waitFor(() => expect(stream.addEventListener).toHaveBeenCalledWith('tx', expect.any(Function)));
   const change = {
@@ -429,6 +429,6 @@ it('loads a selected imported revision on a fresh held frame before confirming i
   expect(recovery.confirmCloud).toHaveBeenCalledWith(selected, 4);
   expect(replacement?.resumeAfterStartup?.()).toBe(true);
   expect(playerSave.resetRecoverySession).toHaveBeenCalledTimes(ordinaryStarts);
-  expect(screen.queryByRole('group', { name: 'Menu' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(editorApi.putSave).not.toHaveBeenCalled();
 });

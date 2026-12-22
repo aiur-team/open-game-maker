@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { GameFault } from '@ogm/contracts/browser';
@@ -283,7 +284,7 @@ import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
 export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
-  const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
+  const { controls, open, setOpen, globalOpen, setGlobalOpen, hostsPlayMenu, moreHost } = useGameMenu();
   const navigate = useNavigate();
   return (
     <aside data-testid="game-menu-probe">
@@ -296,7 +297,9 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
         <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
       <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
-      {open && controls ? (
+      {/* Over a game to play the button opens the pause menu, and StudioMenu puts only the extras into its More page. */}
+      {moreHost && controls ? createPortal(controls.extras, moreHost) : null}
+      {open && controls && !hostsPlayMenu ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (
             <button
@@ -333,6 +336,11 @@ function CatalogueProbe() {
       <button onClick={() => navigate(-1)}>Return to editor</button>
     </div>
   );
+}
+
+/** The rows of the pause menu, one after the other. */
+export function press(...names: string[]) {
+  for (const name of names) fireEvent.click(screen.getByRole('button', { name }));
 }
 
 export function renderGame(

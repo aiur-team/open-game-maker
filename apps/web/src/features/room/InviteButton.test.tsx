@@ -89,7 +89,7 @@ it('shows the room code and shares the URL from a separate user gesture', async 
   );
 
   const invite = screen.getByRole('button', { name: 'Invite' });
-  expect(invite).toHaveClass('ogm-glass-orb');
+  expect(invite).toHaveClass('ogm-glass-menu-item');
   fireEvent.click(invite);
   expect(await screen.findByText('0123')).toBeVisible();
   expect(mockedShare).not.toHaveBeenCalled();

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { CreditsDocument, GameManifest, SaveData } from '@ogm/contracts/browser';
 
@@ -8,12 +8,10 @@ import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
-import { Icon } from '../../components/Icon';
-import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
-import { SnapshotShareRow } from './SnapshotShareRow';
+import { ACCESSIBILITY_PAGE, PlayMore, type PlayMorePage } from './PlayMore';
 import { usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
@@ -29,7 +27,7 @@ import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
-import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
 type PlatformHudProps = {
@@ -146,15 +144,7 @@ export function PlatformHud({
   onResume,
 }: PlatformHudProps) {
   const visible = open ?? paused;
-  const gameMenu = useOptionalGameMenu();
-  const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
-  // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
-  useLayoutEffect(() => {
-    setHostsPlayMenu?.(true);
-    return () => setHostsPlayMenu?.(false);
-  }, [setHostsPlayMenu]);
-  const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
-  usePausePanel(visible, frame, gameMenu?.setPausePanelVisible);
+  usePausePanel(visible, frame, useOptionalGameMenu()?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
@@ -234,23 +224,7 @@ export function PlatformHud({
     /* The bug and Download pages manage their own focus. */
     if (!visible || page === 'bug' || page === 'download') return;
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
-    const target = page === 'pause' ? pauseTarget : backRef.current;
-    if (!target) return;
-    if (page !== 'pause' && page !== 'controls') {
-      target.focus();
-      return;
-    }
-    // Programmatic focus keeps keyboard access without showing the focus ring until keyboard input.
-    target.dataset.programmaticFocus = 'true';
-    const revealFocus = () => delete target.dataset.programmaticFocus;
-    document.addEventListener('keydown', revealFocus);
-    target.addEventListener('blur', revealFocus);
-    target.focus();
-    return () => {
-      revealFocus();
-      document.removeEventListener('keydown', revealFocus);
-      target.removeEventListener('blur', revealFocus);
-    };
+    return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
   }, [page, visible]);
 
   useEffect(() => {
@@ -337,9 +311,9 @@ export function PlatformHud({
       }
     : undefined;
   const label = paused ? 'Paused' : 'Game menu';
-  const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
-    { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
-    { page: 'a11y', title: 'Accessibility', icon: 'solo', color: 'var(--aqua-b)', shown: true },
+  const pages: PlayMorePage<Page>[] = [
+    { page: 'controls', title: 'Controls', icon: 'menuControls', color: 'var(--blue-b)', shown: true },
+    ACCESSIBILITY_PAGE,
     {
       page: 'options',
       title: 'Game options',
@@ -350,7 +324,7 @@ export function PlatformHud({
     {
       page: 'saves',
       title: 'Saves',
-      icon: 'publish',
+      icon: 'menuSaves',
       color: 'var(--green-b)',
       shown: savesShown,
     },
@@ -361,33 +335,11 @@ export function PlatformHud({
       color: 'var(--green-b)',
       shown: build === 'published' && !!saveContext.buildId && !hideDownload,
     },
-    { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
+    { page: 'credits', title: 'Credits', icon: 'menuCredits', color: 'var(--yellow-b)', shown: true },
   ];
   const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
   let body: ReactNode;
-  if (page === 'more')
-    body = (
-      <>
-        <div className="mf-rows">
-          <SnapshotShareRow action={gameMenu?.controls?.actions.find((action) => action.id === 'snapshot')} />
-          {pages
-            .filter((item) => item.shown)
-            .map((item) => {
-              const Row = item.page === 'download' ? GlassMenuItem : 'button';
-              return (
-                <Row key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
-                  <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
-                    <Icon name={item.icon} />
-                  </span>
-                  <span className="mf-grow">{item.title}</span>
-                  <Icon name="caretRight" />
-                </Row>
-              );
-            })}
-        </div>
-        {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
-      </>
-    );
+  if (page === 'more') body = <PlayMore<Page> onPage={setPage} {...{ pages, playerOnly, onMoreHost }} />;
   else if (page === 'a11y') body = <AccessibilityPage settings={settings} onChange={update} />;
   else if (page === 'options')
     body = (

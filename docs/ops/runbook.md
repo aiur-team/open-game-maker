@@ -1193,11 +1193,11 @@ gm qa chat-e2e game --voice --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e ticket --voice --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
 ```
 
-The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
-the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
-main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
-card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
-own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
+The checks open the editor's Chat drawer, Menu → Ask for a change on the published game's Versions page (without
+switching to edit), the pinned Executor chat on Games, and the ticket conversation permalink in Activity. That menu
+opens the same main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled
+Activity card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the
+task's own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
 finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
 not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
 also goes to the task's worker and starts one when none is running, so no deploy runs it by itself. Each sends one
@@ -1213,7 +1213,7 @@ the same conversation. It compares the QA maker's games, jobs and tickets, then 
 or a second after a busy API has stored it, as the public app's proxy does to a slow answer. The reply must still reach
 the same turn, and the app must not call the message lost while the agent is answering.
 
-`--voice` checks a live call in the editor's chat, the chat opened while playing, or a finished task's chat, with the
+`--voice` checks a live call in the editor's chat, the chat on a game's own pages, or a finished task's chat, with the
 same signed-in QA maker and work audit at 390×844 in WebKit. It opens that chat, taps Voice and Talk live, and plays the
 prerecorded question into the microphone. The check waits for the private conversation's saved reply and the browser to
 finish speaking that reply, ends the call, and reloads to verify the spoken turn persists. Each run spends ElevenLabs

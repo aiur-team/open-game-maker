@@ -43,12 +43,23 @@ function openMenuAt(path: string) {
   return { menu, names: controls.map((control) => control.getAttribute('aria-label') ?? control.textContent?.trim()) };
 }
 
-/* A player has nothing to resume or leave where no game is open, and signs out from here (#3775). */
-it.each(['/all', '/games', '/all/catalogue', '/settings/account'])(
-  'leads a player on %s to Settings and out, without the buttons of a game',
+/*
+ * Kevin, 2026-12-22, on the player's menu: "why does this menu differ from standard menu button menu? it shouldnt". A
+ * player gets the makers' menu without the rows that need a maker, and signs out from here (#3775).
+ */
+it.each(['/all', '/games', '/all/catalogue', '/settings/account', '/g/game/assets'])(
+  'gives a player on %s the menu everybody has, without a maker’s rows',
   async (path) => {
     const { menu, names } = openMenuAt(path);
-    expect(names).toEqual(['Close menu', 'Report a bug', 'Settings', 'Sign out']);
+    expect(names).toEqual([
+      'Minerals unknown, Gas unknown',
+      'Close menu',
+      'Catalogue',
+      'Report a bug',
+      'Settings',
+      'Sign out',
+    ]);
+    expect(within(menu).getByRole('link', { name: 'Catalogue' })).toHaveAttribute('href', '/all/catalogue');
     expect(within(menu).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(within(menu).getByRole('button', { name: 'Close menu' })).toHaveFocus();
     fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }));

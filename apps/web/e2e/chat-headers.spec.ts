@@ -40,7 +40,7 @@ test('the in-play chat names the task and keeps messages out of its header', asy
   await expectClearHeader(chat, '.build-chat-chat-head', '.build-chat-tabs', job.plan.title);
 });
 
-test('Ask for a change while playing keeps messages out of its header', async ({ page }) => {
+test("Ask for a change on a game's own page keeps messages out of its header", async ({ page }) => {
   // This chat is selected at build time. Run with the private conversation enabled, as on the preview.
   // eslint-disable-next-line no-restricted-properties
   test.skip(process.env.VITE_PRIVATE_GAME_CONVERSATION !== '1', 'requires the private game conversation build');
@@ -48,9 +48,7 @@ test('Ask for a change while playing keeps messages out of its header', async ({
   await page.route('**/api/v1/games/game/conversation/messages*', (route) =>
     route.fulfill({ headers: { 'x-ogm-user-id': 'u1' }, json: { messages: turns(), nextAfter: lines.length / 2 } }),
   );
-  // The menu offers this chat until the game's own pause panel takes over, so the game stays loading here.
-  await page.route('**/api/v1/artifacts/**', () => {});
-  await page.goto('/g/game?mode=play&test');
+  await page.goto('/g/game/versions?mode=play&test');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Ask for a change' }).first().click();
   const chat = page.locator('.build-chat-dock .build-chat-chat');
