@@ -28,9 +28,9 @@ it.each([false, true])(
       cpSync(library, root, { recursive: true });
       writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: pack, title: 'Music loops' }] }));
       const index = await buildIndex(root);
-      const trackCovers = async (album: CatalogAsset['previews']) => {
+      const album = async (previews: CatalogAsset['previews']) => {
         const catalogue = await loadCatalog(root, index);
-        catalogue.assets.find(({ id }) => id === albumId)!.previews = album;
+        catalogue.assets.find(({ id }) => id === albumId)!.previews = previews;
         if (saved) await writeCatalogSnapshot(root, catalogue, index, Date.now());
         const source = saved ? openPublishedCatalog(root)! : catalogue;
         const deps = makeDeps();
@@ -52,14 +52,14 @@ it.each([false, true])(
         const response = await app.request('/api/catalog/browser', {
           method: 'POST',
           headers: { ...asUser('cover'), 'content-type': 'application/json' },
-          body: JSON.stringify({ path: ['audio', 'music'], packs: [pack], results: true }),
+          body: JSON.stringify({ path: ['audio', 'music'], packs: [pack], results: true, limit: 2 }),
         });
-        const { assets } = (await response.json()) as { assets: { previews: { thumb?: string } }[] };
-        return assets.map(({ previews }) => previews.thumb);
+        const page = (await response.json()) as { packs: object; assets: { previews: { thumb?: string } }[] };
+        return { covers: page.assets.map(({ previews }) => previews.thumb), counts: page.packs };
       };
-      expect(await trackCovers({ sheet: 'sheet.webp', clip: 'medley.ogg' })).toEqual([undefined]);
+      expect(await album({ sheet: 'sheet.webp', clip: 'medley.ogg' })).toEqual({ covers: [undefined], counts: {} });
       const cover = `/api/catalog/assets/${encodeURIComponent(albumId)}/media/tile?pixel=1`;
-      expect(await trackCovers({ sheet: 'sheet.webp', thumb: 'cover.webp' })).toEqual([cover]);
+      expect(await album({ sheet: 'sheet.webp', thumb: 'cover.webp' })).toEqual({ covers: [cover], counts: {} });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
