@@ -4,6 +4,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 import { artifactShot } from './support/artifact-shot';
 import { installMenuData } from './support/game-menu-data';
+import { openReadyGame } from './support/ready-game';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -59,3 +60,102 @@ for (const mode of ['play', 'edit'] as const) {
     }
   });
 }
+
+/* Made-up packs, more than a screen can show at once. */
+const CREDITS = [
+  ['art', 'Harbour Tiles', 'Tile Example'],
+  ['art', 'Lantern Props', 'Prop Example'],
+  ['art', 'Meadow Sprites', 'Sprite Example'],
+  ['code', 'Small Clock', 'Clock Example'],
+  ['font', 'Round Letters', 'Letter Example'],
+  ['music', 'Evening Songs', 'Song Example'],
+  ['music', 'Ferry Themes', 'Theme Example'],
+  ['sound effects', 'Sea Sounds', 'Wave Example'],
+  ['sound effects', 'Wooden Doors', 'Door Example'],
+  ['voices', 'Market Voices', 'Voice Example'],
+].map(([role, title, maker]) => ({
+  pack: title!.toLowerCase().replace(' ', '-'),
+  title,
+  licenseSource: 'LICENSE',
+  attribution: maker,
+  source: { label: maker, url: 'https://example.test/pack' },
+  license: 'CC-BY-4.0',
+  private: false,
+  contributes: [role],
+}));
+
+/* #3833, Kevin: "more clearly indicated scrolling via blurred gradient transition", "allow to expand to see more". */
+test('Credits show that they go on, open to the full height and turn page by page', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
+  test.setTimeout(120_000);
+  await installAuthRoutes(page, { signedIn: true });
+  await installGameApi(page);
+  await page.route('**/api/v1/credits?*', (route) => route.fulfill({ json: { version: 1, packs: CREDITS } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openReadyGame(page);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const panel = page.locator('.mf-panel:visible');
+  const atRest = () =>
+    panel.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)));
+  const shot = (name: string, width: number) =>
+    artifactShot(page, { path: testInfo.outputPath(`credits-${name}-${width}.png`), timeout: 400_000 });
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1440, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await atRest();
+    const top = () => panel.evaluate((element) => element.getBoundingClientRect().top);
+    await expect
+      .poll(async () => Math.abs((await top()) - Math.max(10, (height - (await panel.boundingBox())!.height) / 2)))
+      .toBeLessThanOrEqual(1);
+    const rootTop = await top();
+    await panel.getByRole('button', { name: 'More' }).click();
+    await panel.getByRole('button', { name: 'Credits' }).click();
+    const last = panel.getByRole('link', { name: 'Market Voices' });
+    await expect(last).toBeAttached();
+    await atRest();
+    const list = panel.locator('.mf-body');
+    const foot = panel.locator('.mf-foot');
+    const more = panel.getByRole('button', { name: 'Show more credits' });
+    await expect(foot).not.toHaveAttribute('inert');
+    await shot('closed', width);
+    /* It opens where the menu was, down to the screen's edge, with the button on the band. */
+    const closed = (await panel.boundingBox())!;
+    expect(closed.y).toBeCloseTo(rootTop, 0);
+    expect(closed.y + closed.height).toBeCloseTo(height - 10, 0);
+    const button = (await more.boundingBox())!;
+    expect(button.x + button.width / 2).toBeCloseTo(width / 2, 0);
+    expect(button.y + button.height).toBeLessThan(height - 10);
+
+    await more.click();
+    await atRest();
+    if (rootTop >= 100) {
+      expect(await panel.boundingBox()).toMatchObject({ y: 10, height: height - 20 });
+      expect(await list.evaluate((element) => element.scrollTop)).toBe(0);
+    }
+    await shot('open', width);
+    /* Every press shows new lines and none is skipped, until the last one stands clear of the band. */
+    for (let press = 0; press < 8 && (await foot.getAttribute('inert')) === null; press += 1) {
+      const before = await list.evaluate((element) => element.scrollTop);
+      await more.click();
+      await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(before);
+      await list.evaluate(async (element) => {
+        for (let at = -1; at !== element.scrollTop;) {
+          at = element.scrollTop;
+          await new Promise((resolve) => setTimeout(resolve, 120));
+        }
+      });
+      const moved = (await list.evaluate((element) => element.scrollTop)) - before;
+      expect(moved).toBeLessThanOrEqual(height - 20 - 2 * (await foot.evaluate((element) => element.offsetHeight)));
+    }
+    await expect(foot).toHaveAttribute('inert', '');
+    await expect(panel.getByRole('button', { name: 'Back' })).toBeFocused();
+    const end = (await last.boundingBox())!;
+    expect(end.y + end.height).toBeLessThan(height - 10);
+    await shot('end', width);
+    await panel.getByRole('button', { name: 'Back' }).click();
+    await panel.getByRole('button', { name: 'Back' }).click();
+  }
+});
