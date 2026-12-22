@@ -114,6 +114,14 @@ export type AssetBrowserView = {
   review?: AssetBrowserReview;
 };
 
+/** Puts the selection in a place of the game, such as a pool of music: the browser's last step there. */
+export type AssetBrowserPick = {
+  /** Names the button, such as "Add to Floors". */
+  label: string;
+  disabled?: boolean;
+  onPick(items: readonly AssetBrowserItem[]): void;
+};
+
 export type AssetBrowserFacet = {
   label: string;
   icon?: 'camera' | 'view';
@@ -179,6 +187,7 @@ export type GlassAssetBrowserProps = {
   selectionVote?: AssetBrowserSelectionVote;
   onRestore?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
+  pick?: AssetBrowserPick;
   onOpenAsset?: (item: AssetBrowserItem) => void;
   loadWaveform?: AssetBrowserWaveformLoader;
   status?: ReactNode;

@@ -59,6 +59,15 @@ export function browserAllowed(list: AllowlistResult): BrowserAllowed {
   };
 }
 
+/** Whether the game approved an asset, by itself or with its whole pack. */
+export function isAllowed(
+  allowed: BrowserAllowed | undefined,
+  { id, packId }: Pick<AssetBrowserItem, 'id' | 'packId'>,
+): boolean {
+  if (!allowed || allowed.excluded.includes(id)) return false;
+  return allowed.ids.includes(id) || (packId !== undefined && allowed.packs.includes(packId));
+}
+
 export async function browserPage(input: BrowseParams, cursor?: string, signal?: AbortSignal): Promise<BrowserPage> {
   const response = await fetch(apiUrl('/api/catalog/browser'), {
     method: 'POST',
@@ -81,10 +90,7 @@ export function asBrowserItem(
   dislikes?: ReadonlyMap<string, AssetDislike>,
 ): AssetBrowserItem {
   const dislike = approved?.ids.includes(asset.id) ? undefined : dislikes?.get(asset.id);
-  const allowed =
-    approved &&
-    !approved.excluded.includes(asset.id) &&
-    (approved.ids.includes(asset.id) || approved.packs.includes(asset.pack.id));
+  const allowed = isAllowed(approved, { id: asset.id, packId: asset.pack.id });
   const audio = audioKinds.has(asset.kind ?? '');
   const license = assetLicence(asset);
   return {

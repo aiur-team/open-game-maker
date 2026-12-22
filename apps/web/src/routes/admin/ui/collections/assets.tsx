@@ -11,6 +11,7 @@ import {
   type AssetBrowserItem,
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
+import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
 import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { lib, Row, type Collection } from './shared';
@@ -243,6 +244,7 @@ export const ASSETS_COLLECTION: Collection = {
       material: 'glass',
       demo: () => <EditorPickerDemo kind="music" />,
     },
+    EDITOR_ALBUM_ENTRY,
     {
       id: 'asset-previews',
       name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',

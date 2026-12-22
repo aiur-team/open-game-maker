@@ -3,8 +3,8 @@ import type { Check } from '../types.js';
 import { controlTargets, controlValues, fail, message, pass, unchecked, withSession } from './util.js';
 
 /**
- * A4 §10.3 (2): every control accepts its min, max and default, and applying the original design
- * afterwards leaves `renderGameToText` byte-equal to the baseline.
+ * A4 §10.3 (2): every control accepts its min, max and default, a sound slot also accepts nothing at all, and applying
+ * the original design afterwards leaves `renderGameToText` byte-equal to the baseline.
  */
 export const c02Controls: Check = {
   id: 'C2',

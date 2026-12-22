@@ -8,6 +8,19 @@ import type { ControlContext } from './Inspector';
 import { assetPickerOptions } from './asset-picker-options';
 import { editorAssetCompatible } from './editor-asset-compatibility';
 
+/** The game's approved assets, which an editor slot picks from. */
+export function useEditorAssets(gameId: string, enabled = true) {
+  const userId = useSession().data?.user.id;
+  return useQuery({
+    queryKey: ['editor-picker-allowlist', gameId, userId],
+    queryFn: () =>
+      api<{ assets: { id: string; asset: Asset | null }[]; used?: Asset[] }>(
+        `/games/${encodeURIComponent(gameId)}/assets/allowlist`,
+      ),
+    enabled,
+  });
+}
+
 export function EditorAssetPicker({
   gameId,
   context,
@@ -24,19 +37,15 @@ export function EditorAssetPicker({
   onSwap(selection: EditorAssetSelection): void;
 }) {
   const widget = context.control.widget;
-  const userId = useSession().data?.user.id;
-  const list = useQuery({
-    queryKey: ['editor-picker-allowlist', gameId, userId],
-    queryFn: () =>
-      api<{ assets: { id: string; asset: Asset | null }[]; used?: Asset[] }>(
-        `/games/${encodeURIComponent(gameId)}/assets/allowlist`,
-      ),
-  });
+  const list = useEditorAssets(gameId);
   const current = context.value;
+  // A silenced sound slot plays no asset, so any track can take its place.
   const currentId =
     current && typeof current === 'object' && 'id' in current && typeof current.id === 'string'
       ? current.id
-      : undefined;
+      : current === null
+        ? ''
+        : undefined;
   const clip =
     current && typeof current === 'object' && 'clip' in current && typeof current.clip === 'string'
       ? current.clip

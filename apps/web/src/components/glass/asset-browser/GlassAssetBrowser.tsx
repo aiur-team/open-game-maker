@@ -56,6 +56,7 @@ export function GlassAssetBrowser({
   selectionVote,
   onRestore,
   onAttach,
+  pick,
   onOpenAsset,
   loadWaveform,
   status,
@@ -238,6 +239,7 @@ export function GlassAssetBrowser({
           selectionVote,
           onSelectionNote,
           onAttach,
+          pick,
           audioLayout,
           openReview,
         }}

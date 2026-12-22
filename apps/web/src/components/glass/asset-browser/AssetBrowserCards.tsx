@@ -4,8 +4,8 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
-import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import { categoryTitle } from './category-title';
+import { TrackWaveform } from './track-player';
 import type {
   AssetBrowserCategory,
   AssetBrowserImage,
@@ -182,7 +182,7 @@ export function BrowserCategoryCard({
             )}
             {category.audio && (
               <span className="asset-browser-category-wave">
-                <AssetBrowserWaveform audio={category.audio} load={loadWaveform} />
+                <TrackWaveform item={category} loadWaveform={loadWaveform} className="" />
               </span>
             )}
             <span className="asset-browser-child-count">{category.count}</span>
@@ -228,6 +228,18 @@ export function BrowserReviewCircle({
       {review.vote && <CatalogueIcon name={review.vote === 'want' ? 'like' : 'dislike'} size={16} />}
       {review.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
+  );
+}
+
+const reviewIcons = { up: 'like', down: 'dislike', notes: 'message' };
+
+/** One count of the reviews given so far, beside its icon. The group around it says the counts in words. */
+export function BrowserReviewCount({ of, count }: { of: keyof typeof reviewIcons; count: number }) {
+  return (
+    <span data-rating={of} aria-hidden="true">
+      <CatalogueIcon name={reviewIcons[of]} size={16} />
+      {count}
+    </span>
   );
 }
 

@@ -1,0 +1,98 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { VisualUpdates } from './VisualUpdates';
+
+const PATH = '/games/game/tickets/12/stills';
+const HASH = `sha256:${'a'.repeat(64)}`;
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function show(...replies: (() => Response | Promise<Response>)[]) {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => (replies.length > 1 ? replies.shift()! : replies[0]!)());
+  vi.stubGlobal('fetch', fetch);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <VisualUpdates path={PATH} scope={['owner', 'game', '12', false]} />
+    </QueryClientProvider>,
+  );
+  return fetch;
+}
+const still = (id: string, minutesAgo: number, lane: string) => ({
+  id,
+  at: new Date(Date.now() - minutesAgo * 60_000 - 5_000).toISOString(),
+  lane,
+  blobId: HASH,
+});
+
+it('shows each still with its capture time, age and lane, in the feed’s order', async () => {
+  const stills = [
+    still('d', 0, 'Camp props'),
+    still('a', 3, 'Tree clusters'),
+    still('b', 65, 'Road layout'),
+    still('c', 60 * 49, 'Prototype'),
+  ];
+  const fetch = show(() => Response.json({ stills, pending: 0 }));
+  const image = await screen.findByRole('img', { name: 'Tree clusters still' });
+  expect(String(fetch.mock.calls[0]![0])).toContain(PATH);
+  expect(image.getAttribute('src')).toContain(`/blobs/sha256/${'a'.repeat(64)}`);
+  const figures = screen.getAllByRole('figure');
+  expect(figures.map((figure) => figure.querySelector('figcaption span')?.textContent)).toEqual([
+    'Just now',
+    '3 min ago',
+    '1 h ago',
+    '2 d ago',
+  ]);
+  expect(within(figures[1]!).getByText('Tree clusters')).toBeVisible();
+  const time = figures[1]!.querySelector('time')!;
+  expect(time).toHaveAttribute('datetime', stills[1]!.at);
+  expect(time.textContent).toMatch(/^\d{2}:\d{2}$/);
+});
+
+it('shows the loading, error and empty states of the board', async () => {
+  show(
+    () => Response.json({ error: 'stills_unavailable' }, { status: 503 }),
+    () => Response.json({ stills: [], pending: 0 }),
+  );
+  expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
+  expect(await screen.findByText('Couldn’t load visual updates')).toBeVisible();
+  expect(screen.queryByText('No visual updates yet')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('No visual updates yet')).toBeVisible();
+  expect(screen.queryByRole('status')).toBeNull();
+});
+
+it('keeps loading while the first stills are still being copied', async () => {
+  const fetch = show(() => Response.json({ stills: [], pending: 2 }));
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
+  expect(screen.queryByText('No visual updates yet')).toBeNull();
+});
+
+it('never shows a prior visit’s stills before a fresh access check', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
+  const view = () => (
+    <QueryClientProvider client={client}>
+      <VisualUpdates path={PATH} scope={['owner', 'game', '12', false]} />
+    </QueryClientProvider>
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ stills: [still('a', 3, 'Private lane')], pending: 0 })),
+  );
+  const first = render(view());
+  expect(await screen.findByText('Private lane')).toBeVisible();
+  first.unmount();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ error: 'forbidden' }, { status: 403 })),
+  );
+  render(view());
+  expect(screen.queryByText('Private lane')).toBeNull();
+  expect(await screen.findByText('Couldn’t load visual updates')).toBeVisible();
+  expect(screen.queryByText('Private lane')).toBeNull();
+});

@@ -148,7 +148,7 @@ function makePanelChange(
       id === 'global'
         ? controlContext(control, propertyBaseline, undefined)
         : controlContext({ ...control, scope: 'instance' }, propertyBaseline, propertyBaseline.entities[id]);
-    effectiveBaseValues[`${control.id}@${id}`] = baselineContext?.value ?? control.default;
+    effectiveBaseValues[`${control.id}@${id}`] = baselineContext ? baselineContext.value : control.default;
     return { op: 'reset', control: control.id, targets: id === 'global' ? 'global' : [id] };
   });
   return { context, values, resets, baseValues, effectiveBaseValues };

@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SLOT_ASSET_LIMIT } from '@ogm/contracts/browser';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError, api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
@@ -22,8 +23,8 @@ import type {
   AssetBrowserSurface,
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
-import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
-import { useLocalReviews } from './local-reviews';
+import { asBrowserItem, browserAllowed, browserPage, isAllowed, type AllowlistResult, type BrowseParams } from './data';
+import { countVotes, shared, useLocalReviews } from './local-reviews';
 import { artistName, browserCategory, categoryItem, startingAssets } from './browser-categories';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
@@ -61,6 +62,8 @@ type Props = {
   onPathChange?: (path: readonly string[]) => void;
   onSelectionChange?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
+  /** Fills a slot of the game, or a `single` one, with assets it approved. A returned text says why nothing changed. */
+  pick?: { label: string; single?: boolean; onPick(items: readonly AssetBrowserItem[]): string | void };
   onOpenAsset?: (asset: Asset, camera?: Camera) => void;
   readOnly?: boolean;
   footer?: ReactNode;
@@ -112,14 +115,11 @@ const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
 const titleOf = (id: string) => names[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
-/** The server takes this many assets in one request, so reviews it saves stop here. */
-const reviewLimit = 100;
+/** One request to a game takes this many assets, whether it saves reviews or fills a slot. */
+const reviewLimit = SLOT_ASSET_LIMIT;
 /** New Game keeps its ratings itself and saves them in batches. */
 const draftLimit = 500;
 const wholeView = '*';
-/** The one value every entry has, if there is one. */
-const shared = <Value,>(values: readonly Value[]) =>
-  values.every((value) => value === values[0]) ? values[0] : undefined;
 
 export function AssetBrowser({
   surface = 'catalogue',
@@ -142,6 +142,7 @@ export function AssetBrowser({
   onPathChange,
   onSelectionChange,
   onAttach,
+  pick,
   onOpenAsset,
   readOnly,
   footer,
@@ -199,6 +200,8 @@ export function AssetBrowser({
   const approved = allowlist.data && browserAllowed(allowlist.data);
   const localReviewEnabled = !!onAttach && !onSoundRate && !readOnly;
   const withAudioLayout = audioLayout ?? path[0] === 'audio';
+  /* What the game approved for a slot is one list: a tile per genre would split its albums. */
+  const listed = !!editorKind && (scope === 'allowed' || path.length === 0);
   const showAlbums = withAudioLayout && path[0] === 'audio';
   const browseInput: BrowseParams = {
     path,
@@ -215,7 +218,7 @@ export function AssetBrowser({
     editorRig,
     editorStyle,
     results:
-      editorKind || query.trim() || assetTypes.length || tag || (showAlbums && (path.length >= 3 || packs.length > 0))
+      listed || query.trim() || assetTypes.length || tag || (showAlbums && (path.length >= 3 || packs.length > 0))
         ? true
         : undefined,
   };
@@ -258,7 +261,7 @@ export function AssetBrowser({
   const recovery = useRef('');
   const queryId = JSON.stringify(queryKey);
   const dislikes = new Map(allowlist.data?.dislikes?.map((entry) => [entry.id, entry]));
-  const limit = onSoundRate ? draftLimit : reviewLimit;
+  const limit = pick?.single ? 1 : onSoundRate ? draftLimit : reviewLimit;
   const selection = useAssetSelection({
     initial: initialSelection,
     limit,
@@ -316,8 +319,10 @@ export function AssetBrowser({
   const ratingOf = (item: AssetBrowserItem) => {
     if (onSoundRate) return { vote: soundRatings?.[item.id]?.kind, note: soundRatings?.[item.id]?.note };
     const { vote, note } = reviews[item.id] ?? {};
-    const saved = item.state === 'allowed' ? 'want' : item.state === 'disliked' ? 'avoid' : undefined;
-    return { vote: vote ?? saved, note: note ?? item.dislike?.note };
+    // Not from the item: a selected one keeps the state it had when it was picked.
+    const allowed = isAllowed(approved, item);
+    const dislike = allowed ? undefined : dislikes.get(item.id);
+    return { vote: vote ?? (allowed ? 'want' : dislike && 'avoid'), note: note ?? dislike?.note };
   };
   function describeReview(items: readonly AssetBrowserItem[], title: string): AssetBrowserReview {
     const ratings = items.map(ratingOf);
@@ -357,7 +362,8 @@ export function AssetBrowser({
         client.invalidateQueries({ queryKey: ['editor-picker-allowlist', game?.id] }),
         client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', user, game?.id, 'allowed'] }),
       ]);
-      selection.drop(items);
+      // What was just allowed for a slot still has to go in it.
+      if (!pick || action === 'dislike') selection.drop(items);
       selection.setVote(undefined);
       setNotice(action === 'allow' ? 'Allowed for this game' : 'Marked as disliked');
       if (action === 'allow') onApproved?.();
@@ -457,24 +463,24 @@ export function AssetBrowser({
     const group: AssetGroup = { id: album.id, packId: album.id, count, items: album.tracks };
     const pressed = selection.groupState(group);
     const onToggle = (select?: boolean) => selection.toggleGroup(group, select);
-    const ids = [...selection.knownIds(group)];
-    const ratings = ids.map((id) =>
+    const knownIds = selection.knownIds(group);
+    /* An album has a rating of its own once every track in it is known. */
+    const ratings = [...(knownIds.size === count ? knownIds : [])].map((id) =>
       onSoundRate ? soundRatings?.[id] : { kind: reviews[id]?.vote ?? undefined, note: reviews[id]?.note },
     );
-    const known = ids.length === count;
     return {
       ...album,
       count,
       selected: pressed,
       selecting: selection.selecting.has(album.id),
       onOpen,
-      onToggle,
+      onToggle: pick?.single ? undefined : onToggle,
       review:
         onSoundRate || localReviewEnabled
           ? {
               title: album.title,
-              vote: known ? shared(ratings.map((rating) => rating?.kind)) : undefined,
-              note: known ? shared(ratings.map((rating) => rating?.note)) : undefined,
+              vote: shared(ratings.map((rating) => rating?.kind)),
+              note: shared(ratings.map((rating) => rating?.note)),
               canAllow: true,
               readOnly: soundReviewsLocked || sendingReviews,
               selection: { label: `Select all of ${album.title}`, pressed, onToggle },
@@ -486,19 +492,20 @@ export function AssetBrowser({
   });
   if (sort !== 'pack') albumChoices.sort((a, b) => (sort === 'az' ? 1 : -1) * a.title.localeCompare(b.title));
 
-  const listed = [...tracks, ...[...groups.values()].flatMap(({ items }) => items)];
+  const shown = [...tracks, ...[...groups.values()].flatMap(({ items }) => items)];
   const packCounts = Object.values(first?.packs ?? {});
   const everything: AssetGroup = {
     id: wholeView,
     count: Math.max(
       packCounts.reduce((sum, count) => sum + count, 0),
-      listed.length,
+      shown.length,
     ),
-    items: listed,
+    items: shown,
   };
   const viewTitle = categoryTitle(breadcrumbs.at(-1)!.label);
-  // One open album already has its own control, and an editor slot takes a single pick.
-  const hasViewControl = listed.length > 0 && !editorKind && !(showAlbums && packCounts.length === 1);
+  // One open album already has its own control. A slot can hold a list of assets, or only one.
+  const takesMany = pick ? !pick.single : !editorKind;
+  const hasViewControl = shown.length > 0 && takesMany && !(showAlbums && packCounts.length === 1);
   const viewFacet: AssetBrowserFacet | undefined =
     path[0] === 'visual' && path[1] === 'pixel'
       ? {
@@ -524,6 +531,7 @@ export function AssetBrowser({
           }
         : undefined;
   const canRate = !!allowlistPath && allowlist.isSuccess && !readOnly && !rating.isPending && !sendingReviews;
+  const canPick = !!pick && !rating.isPending && selected.every((item) => isAllowed(approved, item));
   const canReviewSelection = !!onSoundRate || (localReviewEnabled && !!game);
   // Surfaces that attach to a chat rate a selection in its review window; the bar has thumbs everywhere else.
   const selectionReview = selected.length ? describeReview(selected, `${selected.length} selected`) : undefined;
@@ -559,8 +567,7 @@ export function AssetBrowser({
         .map(({ item, kind, note }) => ({ item, vote: kind, note }))
     : pendingReviews.map(({ item, vote, note }) => ({ item, vote: vote ?? undefined, note })).reverse();
   const reviewTotals = {
-    up: rated.filter(({ vote }) => vote === 'want').length,
-    down: rated.filter(({ vote }) => vote === 'avoid').length,
+    ...countVotes(rated.map(({ vote }) => vote)),
     notes: (onSoundRate && rated.filter(({ note }) => note).length) || undefined,
   };
   async function sendLocalReviews(picks?: readonly AssetBrowserItem[]) {
@@ -652,8 +659,7 @@ export function AssetBrowser({
             }
           : localReviewEnabled && pendingReviews.length
             ? {
-                up: pendingReviews.filter(({ vote }) => vote === 'want').length,
-                down: pendingReviews.filter(({ vote }) => vote === 'avoid').length,
+                ...countVotes(pendingReviews.map(({ vote }) => vote)),
                 notes: pendingReviews.filter(({ note }) => !!note).length,
                 count: pendingReviews.length,
                 destination: 'the agent',
@@ -681,7 +687,7 @@ export function AssetBrowser({
               selecting: selection.selecting.has(wholeView),
               onToggle: () => void selection.toggleGroup(everything),
               review:
-                path.length > rootPath.length ? largeReview(everything.count, path, viewTitle, listed[0]) : undefined,
+                path.length > rootPath.length ? largeReview(everything.count, path, viewTitle, shown[0]) : undefined,
             }
           : undefined
       }
@@ -729,6 +735,12 @@ export function AssetBrowser({
       }
       onRestore={canRate ? (items) => rating.mutate({ action: 'allow', items }) : undefined}
       onAttach={attachPicks && ((items) => void attachPicks(items))}
+      pick={
+        // A thumb that was just chosen comes first: the bar has one check, and it applies that.
+        pick && selection.vote === undefined
+          ? { ...pick, disabled: !canPick, onPick: (items) => setNotice(pick.onPick(items) ?? '') }
+          : undefined
+      }
       onOpenAsset={openAsset}
       loadWaveform={catalogueWaveform}
       status={status}

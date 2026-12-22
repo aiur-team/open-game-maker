@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane } from '../Glass';
-import { BrowserImage, itemArtKey, itemImage } from './AssetBrowserCards';
+import { BrowserImage, BrowserReviewCount, itemArtKey, itemImage } from './AssetBrowserCards';
 import { AssetBrowserRatingsDialog } from './AssetBrowserRatings';
 import { AssetBrowserVoteButtons } from './AssetBrowserVoteButtons';
 import type { AssetBrowserOpenReview, AssetBrowserReviewTotals, GlassAssetBrowserProps } from './types';
@@ -18,6 +18,7 @@ type Props = Pick<
   | 'selectionVote'
   | 'onSelectionNote'
   | 'onAttach'
+  | 'pick'
   | 'audioLayout'
 > & { openReview: AssetBrowserOpenReview };
 
@@ -33,20 +34,9 @@ function ReviewTotals({
 }) {
   const counts = (
     <>
-      <span data-rating="up" aria-hidden="true">
-        <CatalogueIcon name="like" size={16} />
-        {totals.up}
-      </span>
-      <span data-rating="down" aria-hidden="true">
-        <CatalogueIcon name="dislike" size={16} />
-        {totals.down}
-      </span>
-      {totals.notes !== undefined && (
-        <span data-rating="notes" aria-hidden="true">
-          <CatalogueIcon name="message" size={16} />
-          {totals.notes}
-        </span>
-      )}
+      <BrowserReviewCount of="up" count={totals.up} />
+      <BrowserReviewCount of="down" count={totals.down} />
+      {totals.notes !== undefined && <BrowserReviewCount of="notes" count={totals.notes} />}
     </>
   );
   return (
@@ -81,6 +71,7 @@ export function AssetBrowserSelection({
   selectionVote,
   onSelectionNote,
   onAttach,
+  pick,
   audioLayout,
   openReview,
 }: Props) {
@@ -90,6 +81,10 @@ export function AssetBrowserSelection({
   // The list keeps its place beside this button while its last rating is being changed.
   const openRatings = ratings?.entries.length || ratingsAnchor ? setRatingsAnchor : undefined;
   if (!selected.length && !reviewQueue?.count && !(draftReviews && rated) && !ratingsAnchor) return null;
+  /* The bar ends in one check. */
+  const done = pick
+    ? { label: pick.label, onClick: pick.disabled ? undefined : () => pick.onPick(selected) }
+    : selectionVote && { label: 'Apply to the selection', onClick: selectionVote.onDone };
   return (
     <div
       className="asset-browser-selection-frame"
@@ -139,7 +134,7 @@ export function AssetBrowserSelection({
             )}
             {(onSelectionNote || onAttach) && (
               <GlassOrb
-                tone={selectionVote ? 'glass' : 'info'}
+                tone={done ? 'glass' : 'info'}
                 aria-label={onSelectionNote ? 'Add a note to the selection' : 'Attach to chat'}
                 onClick={(event) => {
                   if (onSelectionNote) openReview(onSelectionNote(selected), event.currentTarget);
@@ -149,13 +144,8 @@ export function AssetBrowserSelection({
                 <CatalogueIcon name="message" size={20} />
               </GlassOrb>
             )}
-            {selectionVote && (
-              <GlassOrb
-                tone="info"
-                aria-label="Apply to the selection"
-                disabled={!selectionVote.onDone}
-                onClick={selectionVote.onDone}
-              >
+            {done && (
+              <GlassOrb tone="info" aria-label={done.label} disabled={!done.onClick} onClick={done.onClick}>
                 <CatalogueIcon name="check" size={20} />
               </GlassOrb>
             )}

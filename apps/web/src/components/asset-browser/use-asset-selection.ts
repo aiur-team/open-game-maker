@@ -133,6 +133,8 @@ export function useAssetSelection(options: Options) {
   function toggle(item: AssetBrowserItem) {
     const items = latest.current;
     if (items.some(({ id }) => id === item.id)) choose(items.filter(({ id }) => id !== item.id));
+    // Where only one fits, picking another takes its place.
+    else if (limit === 1) choose([item]);
     else if (items.length < limit) choose([...items, item]);
     else onNotice(tooManyText(limit));
   }

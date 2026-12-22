@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
@@ -11,7 +11,6 @@ import {
   reviewLabel,
 } from './AssetBrowserCards';
 import { SelectAllCircle } from './AssetBrowserSelectAll';
-import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import type {
   AssetBrowserAlbum,
   AssetBrowserItem,
@@ -19,14 +18,7 @@ import type {
   AssetBrowserReview,
   AssetBrowserWaveformLoader,
 } from './types';
-
-function trackTime(duration: number | undefined, shortEffect: boolean) {
-  if (duration === undefined || !Number.isFinite(duration) || duration < 0) return undefined;
-  if (shortEffect && duration < 10) return `${Number(duration.toFixed(1))} s`;
-  return `${Math.floor(duration / 60)}:${String(Math.floor(duration % 60)).padStart(2, '0')}`;
-}
-
-type Playback = { id: string; progress: number; playing: boolean; failed: boolean };
+import { TrackWaveform, trackTime, useTrackPlayer } from './track-player';
 
 export function AssetBrowserTracks({
   tracks,
@@ -49,50 +41,8 @@ export function AssetBrowserTracks({
   itemReview?(item: AssetBrowserItem): AssetBrowserReview;
   loadWaveform?: AssetBrowserWaveformLoader;
 }) {
-  const player = useRef<HTMLAudioElement>(null);
   const durationPrefix = useId();
-  const [playback, setPlayback] = useState<Playback>();
-  const playingSource = tracks.find((item) => item.id === playback?.id)?.audio?.src;
-
-  useEffect(() => {
-    const element = player.current;
-    return () => {
-      if (!element?.hasAttribute('src')) return;
-      element.pause();
-      element.removeAttribute('src');
-      element.load();
-    };
-  }, []);
-
-  useEffect(() => {
-    const element = player.current;
-    if (!element?.hasAttribute('src') || element.getAttribute('src') === playingSource) return;
-    element.pause();
-    element.removeAttribute('src');
-    element.load();
-    setPlayback(undefined);
-  }, [playingSource]);
-
-  const togglePlay = (item: AssetBrowserItem) => {
-    const element = player.current;
-    const src = item.audio?.src;
-    if (!element || !src) return;
-    if (element.getAttribute('src') !== src || playback?.id !== item.id) {
-      element.src = src;
-      setPlayback({ id: item.id, progress: 0, playing: false, failed: false });
-    } else if (!element.paused) {
-      element.pause();
-      return;
-    }
-    void element.play().catch(() => {
-      if (element.getAttribute('src') !== src || !element.paused) return;
-      setPlayback((current) => (current?.id === item.id ? { ...current, playing: false, failed: true } : current));
-    });
-  };
-
-  const update = (patch: Partial<Playback>) => {
-    setPlayback((current) => current && { ...current, ...patch });
-  };
+  const { audio, playback, toggle } = useTrackPlayer(tracks);
 
   const renderTrack = (item: AssetBrowserItem) => {
     const active = playback?.id === item.id ? playback : undefined;
@@ -117,7 +67,7 @@ export function AssetBrowserTracks({
           aria-pressed={albums ? !!active?.playing : undefined}
           className="asset-browser-track-player"
           disabled={!item.audio?.src}
-          onClick={() => togglePlay(item)}
+          onClick={() => toggle(item)}
         >
           <BrowserImage
             image={item.image ? { src: item.image, mode: 'cover' } : undefined}
@@ -154,13 +104,7 @@ export function AssetBrowserTracks({
             : {})}
         >
           <span className="asset-browser-track-name">{item.name}</span>
-          <AssetBrowserWaveform
-            audio={item.audio}
-            load={loadWaveform}
-            progress={active?.progress}
-            playing={active?.playing}
-            className="asset-browser-track-wave"
-          />
+          <TrackWaveform item={item} playback={active} loadWaveform={loadWaveform} />
           <span className="asset-browser-track-sub">
             {!albums && item.pack && <span>{item.pack}</span>}
             {duration && <span id={durationId}>{duration}</span>}
@@ -184,20 +128,7 @@ export function AssetBrowserTracks({
 
   return (
     <div className="asset-browser-tracks" data-albums={!!albums}>
-      <audio
-        ref={player}
-        preload="none"
-        onPlay={(event) => update({ playing: !event.currentTarget.paused, failed: false })}
-        onPause={(event) => update({ playing: !event.currentTarget.paused })}
-        onEnded={() => update({ playing: false, progress: 0 })}
-        onError={(event) => {
-          if (event.currentTarget.error) update({ playing: false, failed: true });
-        }}
-        onTimeUpdate={(event) => {
-          const { currentTime, duration } = event.currentTarget;
-          if (Number.isFinite(duration) && duration > 0) update({ progress: currentTime / duration });
-        }}
-      />
+      {audio}
       {albums ? (
         albums.map((album) => <Album key={album.id} album={album} renderTrack={renderTrack} onReview={onReview} />)
       ) : (
