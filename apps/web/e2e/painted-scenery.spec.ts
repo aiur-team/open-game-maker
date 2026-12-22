@@ -68,11 +68,16 @@ test('edits a painted backdrop and its cut-out items', async ({ page }, testInfo
   });
   await page.goto('/g/game?mode=edit&test&v=draft');
   await page.getByLabel('Game editor').click();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
   await expect(page.getByLabel('Scene items')).toContainText('forest', { timeout: 30_000 });
+  await settings.click();
   await expect(page.locator('.game-frame canvas')).toBeVisible();
   await artifactShot(page, { path: testInfo.outputPath('painted-before.png') });
   await page.getByRole('button', { name: 'clearing', exact: true }).click();
+  await settings.click();
   await expect(page.getByLabel('Scene items')).toContainText('clearing');
+  await settings.click();
   await artifactShot(page, { path: testInfo.outputPath('painted-after.png') });
   const canvas = page.getByLabel('Editor canvas');
   const bounds = (await canvas.boundingBox())!;
@@ -90,8 +95,7 @@ test('edits a painted backdrop and its cut-out items', async ({ page }, testInfo
   await page.mouse.move(hx + 30, hy + 20, { steps: 5 });
   await page.mouse.up();
   await expect.poll(async () => (await handle.boundingBox())?.x ?? 0).toBeGreaterThan(handleBox.x);
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'More' }).click();
+  await settings.click();
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await expect(page.getByLabel('Scene items')).not.toContainText('tree');
   expect(api.transactions).toHaveLength(0);
