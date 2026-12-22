@@ -13,6 +13,7 @@ it('counts an action that only a controller has as reachable, on a button of its
     const render = { default: { api: 'canvas2d-subset', fit: 'integer' } };
     const manifest = {
       id: 'portable-pad',
+      saveSchema: 1,
       inputs: { actions: { move: 'stick', ok: 'button', yes: 'button' }, controls },
       portable: { standard: 1, targets: ['mini'], requires: ['canvas2d-subset'], render },
     };
