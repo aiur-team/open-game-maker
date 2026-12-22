@@ -1,4 +1,127 @@
-# Nightly public app deploy
+# Public app deploy
+
+The app moves from Netlify to Cloudflare Workers (#3644). Until Kevin says go, the app's address is still Netlify's and
+the nightly deploy below keeps running. The marketing site stays on Netlify.
+
+## Cloudflare Workers
+
+`services/app-worker` is the Worker `ogm-app`. It holds the `apps/web` build as static files and forwards `/api/*` and
+`/auth/*` on the app's own host to one API origin, so sessions, Google, emailed codes and passkeys keep working. It lives
+beside the games Worker (`services/games-cdn`) and outside `apps/web`, so wrangler stays out of the app's packages.
+
+| Request | Answer |
+| --- | --- |
+| a file of the build | the file, with the rules in `apps/web/public/_headers`; free, the Worker does not run |
+| `/api/*`, `/auth/*` | the API's answer, streamed and never cached |
+| game bytes, media, `/blobs/*` | 404: they come from the asset origin (#3305) |
+| a missing file in `/assets/` or `/town-bake/` | 404, never cached: an old tab must not get a page where it expects code |
+| anything else | the app page |
+
+The Worker replaces every address, host and scheme header a client sends with the real ones. The API reads the player's
+address from `x-nf-client-connection-ip`, the name Netlify uses, so both hosts work during the move.
+
+### Set up once
+
+Kevin, in the Cloudflare dashboard:
+
+1. Open **Workers & Pages** once and accept a `workers.dev` name. Each version gets its test address under it.
+2. Create an **account API token** named `ogm-app-deploy` with two policies: entire account, **Workers Scripts: Edit**;
+   and the domain `makeopen.games`, **Workers Routes: Edit**. The deploy uses the first one only.
+3. In `makeopen.games`: the Universal certificate is **Active**, **Always Use HTTPS** is on, **Web Analytics** is off
+   (on the free plan Cloudflare adds its script to the pages by itself), and **Bot fight mode** is off.
+
+The release host:
+
+1. Save the token as `~/.config/ogm/cloudflare/workers.token` with mode `0600`.
+2. Set `OGM_CLOUDFLARE_ACCOUNT_ID` in `web.env`. `OGM_PUBLIC_APP_ORIGIN`, `OGM_API_PROXY_ORIGIN` and `VITE_ASSET_ORIGIN`
+   are the names the Netlify deploy uses. `OGM_API_PROXY_ORIGIN` decides which API the app talks to. Leave
+   `VITE_GAMES_CDN_ORIGIN` empty until the games Worker holds every live game ([asset CDN](asset-cdn.md)).
+3. Put a QA session that is valid on that API in `railway-qa.env` (`OGM_QA_SESSION_COOKIE_NAME`,
+   `OGM_QA_SESSION_COOKIE`).
+
+### Deploy
+
+```bash
+ops/bin/ogm-app-deploy <sha> --dry-run   # needs no account
+ops/bin/ogm-app-deploy <sha>
+ops/bin/ogm-app-deploy rollback
+```
+
+- It refuses a commit that is not on `main`, whose preview has no green MVP report, or that is newer than the API on
+  Railway.
+- It builds the commit in its own checkout, uploads it as a version nobody gets yet, and checks that version on its own
+  address: the commit, the sign-in page and the games list. A red check changes nothing for players.
+- Then every player gets the version. Once the app's address is on the Worker, the command also waits until that address
+  shows the new commit, and goes back by itself if it does not.
+- `rollback` goes back to the version that the live one replaced. Running it twice does not go back further. For an older
+  version, use the dashboard: Workers & Pages > `ogm-app` > Deployments.
+- A run that stopped anywhere can be repeated. What is live is read from Cloudflare each time.
+- The dry run builds the commit, bundles the Worker and runs the same check in the local Workers runtime, against the
+  real API.
+
+The checks that the Netlify deploy ran on the live app (`ogm-qa-game-play --frames-only`, `ogm-qa-game-health`,
+`ogm-qa-review-hook`) read `OGM_PUBLIC_APP_ORIGIN` and work on either host. Run them after a release.
+
+### Switch the domain
+
+Only after Kevin's go, and with the certificate Active.
+
+1. Add the route `weaver.makeopen.games/*` to `ogm-app`: Workers & Pages > `ogm-app` > Settings > Domains & Routes, or
+
+   ```bash
+   printf 'header = "Authorization: Bearer %s"\n' "$(< ~/.config/ogm/cloudflare/workers.token)" |
+     curl -sS -K - -H 'Content-Type: application/json' \
+       --data '{"pattern":"weaver.makeopen.games/*","script":"ogm-app"}' \
+       "https://api.cloudflare.com/client/v4/zones/<zone id>/workers/routes"
+   ```
+
+   It has no effect while the record is DNS only.
+2. Stop the nightly deploy, so that Netlify keeps the version to go back to:
+   `systemctl --user disable --now ogm-web-deploy-nightly.timer`.
+3. Turn the proxy on for the existing record, with `ogm-dns plan` and then `ogm-dns apply --confirm`. The target stays
+   Netlify, so going back is the same change with `"proxied": false, "ttl": 300`.
+
+   ```json
+   {"zone": "makeopen.games", "changes": [{"action": "set", "type": "CNAME", "name": "weaver",
+     "content": "ogm2000.netlify.app", "proxied": true, "ttl": 1}]}
+   ```
+
+4. Check within about five minutes: `curl -sSI https://weaver.makeopen.games/ogm-build.json` says `server: cloudflare`,
+   and the body names the new commit. Sign in with Google, an emailed code and a passkey, open a game, and reload.
+   `http://` must redirect to `https://`.
+
+To go back, turn the proxy off again. Players are on Netlify's last version within about five minutes. That version keeps
+talking to the API it was built for: if the API moved in the meantime, it shows the old data. So move the app and the
+API on different days, or deploy Netlify once more with the new `OGM_API_PROXY_ORIGIN` before relying on it.
+
+### After the switch has held
+
+1. `www` still points at the app's Netlify site, which redirects it. Give it a proxied record and a Cloudflare redirect
+   rule to the app.
+2. Replace the `weaver` record and the route with a **custom domain** on `ogm-app`. A record that still names a deleted
+   Netlify site is a name somebody else can claim.
+3. Remove the app's Netlify site, its half of `apps/web/tools/deploy.sh` with `deploy-state.sh` and `redirects.mjs`, the
+   nightly timer and the bandwidth watch, and close #2986.
+
+### Limits of the free plan
+
+Cloudflare counts 100,000 Worker requests a day for the whole account, from 4pm to 4pm Pacific (midnight UTC). Files of
+the build are free and don't count. Past the limit, `/api` and `/auth` stop until the next day, so nobody can sign in.
+
+| One player | Requests | Limit reached at about |
+| --- | --- | --- |
+| signs in, opens the list, starts a game (measured in `app-worker.spec.ts`) | 60 | |
+| an evening: five page loads and half an hour of play | 200 | 500 players a day |
+| the same, with a first visit to Blobs through the games Worker | 700 | 140 players a day |
+
+- Anybody with a script can use up the day. The paid plan ($5 a month, 10 million requests included) is the way out; it is
+  Kevin's decision.
+- A request to the app's host can carry at most 100 MB.
+- Static files ignore `Range`, which Safari needs to play audio or video from a URL. The app reads its own sounds whole,
+  and videos come from the asset origin. Do not put a file for `<audio>` or `<video>` in `apps/web/public`.
+- 20,000 files a version and 25 MiB a file. wrangler refuses more.
+
+## Nightly deploy to Netlify (until the switch)
 
 The production user timer checks core `main` at 05:00 America/Los_Angeles, at the end of the Executor's quiet hours.
 It fetches main and waits up to five minutes for the production checkout and, where present, the Executor's
@@ -12,7 +135,7 @@ The app receipt includes the synchronous post-deploy QA, including app routes an
 review hook. The publisher queues the catalogue audit separately so it can finish asynchronously. Voice E2E
 continues to run on stack releases.
 
-## Install on the production host
+### Install on the production host
 
 1. Pull merged core `main` into the production checkout and render the units with `ops/bin/ogm-host-setup.sh`.
    Turn off any public app deploy branch in the Executor's updater and retire manual wrappers that write the
@@ -47,7 +170,7 @@ and QA logs. This preserves the cap even if the upload crossed midnight.
 To suspend automatic app deploys, run
 `systemctl --user disable --now ogm-web-deploy-nightly.timer`.
 
-## Monitor Netlify bandwidth
+### Monitor Netlify bandwidth
 
 On the release host, `ogm-netlify-bandwidth-watch.timer` checks the account's bandwidth counter and the telemetry
 database hourly. The service reports the rate between distinct counter samples in GB/h and estimated credits/day.
