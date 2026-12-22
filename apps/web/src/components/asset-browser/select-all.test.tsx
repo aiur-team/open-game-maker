@@ -144,6 +144,18 @@ it('leaves out an asset that was unticked while its list was loading', slow, asy
   expect(await selectAll('Knights')).toHaveAttribute('aria-pressed', 'mixed');
 });
 
+it('leaves out an unticked asset from every list that was still loading', slow, async () => {
+  stubCatalogue(twoAlbums());
+  openStep('audio', 'music', 'chiptune');
+  await press('Select Chip 1');
+  const [album, everything] = [await selectAll('Chip'), await selectAll('Chiptune')];
+  fireEvent.click(album);
+  fireEvent.click(everything);
+  fireEvent.click(screen.getByRole('button', { name: 'Select Chip 1' }));
+  await selected(119);
+  expect(choices()['Chip 1']).toBeUndefined();
+});
+
 it('leaves out an asset that was rated while its list was loading', slow, async () => {
   stubCatalogue(packAssets('Knight', 'sprite', 60));
   openStep('visual', 'pixel', 'knights');

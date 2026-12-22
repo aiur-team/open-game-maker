@@ -323,3 +323,18 @@ it('saves every other pick when some have left the catalogue, so Finish is never
   await saveAdjustSelection('g', selection, inventory, request as never);
   expect(saved.sort()).toEqual(ids.filter((id) => !gone.includes(id)).sort());
 });
+
+it('never asks to take back a pick it skipped because it left the catalogue', async () => {
+  const request = vi.fn(async (_path: string, options?: { method: string; json: { ids: string[] } }) => {
+    if (!options) return { assets: [] };
+    if (options.json.ids.includes('gone')) throw new ApiError(400, { error: 'unknown_asset' });
+    return {};
+  });
+  const state = emptyAdjustSaveState();
+  const kept = toggleAdjustChoice(emptyAdjustSelection(), 'asset', 'kept', 'want');
+  const both = toggleAdjustChoice(kept, 'asset', 'gone', 'want');
+  const inventory = ['kept', 'gone'].map((id) => ({ id, packId: '', setIds: [] }));
+  await saveAdjustSelection('g', both, inventory, request as never, state);
+  await saveAdjustSelection('g', kept, inventory, request as never, state);
+  expect(request.mock.calls.filter(([, options]) => options?.method === 'DELETE')).toEqual([]);
+});
