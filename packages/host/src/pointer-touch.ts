@@ -7,6 +7,7 @@ import {
   type TouchContact,
 } from '@ogm/contracts/input';
 
+import { TAP_PULSE_MS } from './overlay-style.js';
 import { normalizePointer, type CursorState, type PointerRect } from './pointer-cursor.js';
 
 export function touchFrame(
@@ -69,6 +70,17 @@ export class PointerTouch {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
     return this.pending.splice(0);
+  }
+
+  /** Send a touch that another control took and let go as a short tap. */
+  tap({ pointerId: id, clientX, clientY }: PointerEvent): void {
+    if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
+    const position = normalizePointer(clientX, clientY, this.rect());
+    this.contacts.set(id, position);
+    this.enqueue({ kind: 'start', id, position });
+    setTimeout(() => {
+      if (this.contacts.delete(id)) this.enqueue({ kind: 'end', id, position });
+    }, TAP_PULSE_MS);
   }
 
   private enqueue(contact: TouchContact): void {
