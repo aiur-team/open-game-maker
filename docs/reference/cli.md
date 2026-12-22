@@ -452,6 +452,8 @@ copies. Both modes require rights for in-game use and apply the tighter rights f
 available current asset or source cards. Missing rights, unknown licences, and `redistribution: none` block both modes.
 Use `--artifact` in a built release directory with an `assets.lock.json`. A build without assets uses an empty asset
 list. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
+Both modes also refuse a private game while the host grants it files or it serves a build that may hold some; see
+[files that keep a game private](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
 
 `gm check images` validates creator-visible image slots against `@ogm/contracts`; `gm check` runs the same check for
 games with a manifest. It checks required viewport variants, display aspect ratios, layered safe areas, and phone text

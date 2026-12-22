@@ -72,6 +72,31 @@ against the game's lock, and the Executor stages only the verified inputs into d
 entry alone is not a grant. Keep grant files, credentials, and private bytes off the repository and out of fixture CI.
 Standalone preview and daemon hook builds still reject shared blobs without their own authorization path.
 
+### Files that keep a game private
+
+The same grant file can name single `files` that only a private standalone game may carry, each with its `path`,
+`sha256` and what the host allows (`allow`: `private-rights`, `street-address` or `library-copy`). No check accepts a
+file because of such a grant yet. Granted files must not leave the game, so the host already refuses to:
+
+- list the game, or publish, restore or serve a build that may hold granted files while it is listed;
+- export it with `gm export`, `gm export html` or `gm check assets --export`, or add a Mini export in `gm publish`;
+- let the commit service's `set_visibility` operation make it public, even after the files are gone, because the
+  repository's history still holds them. Copy the cleaned files to a new repository and register that as a new game.
+
+Emptying or deleting the grant file doesn't lift this. The API remembers each game that ever had file grants in its
+`app_meta` table, under `host-file-grants:<game-id>`. It writes that when the commit service polls it, and when
+`gm publish` uploads a build made with grants. `gm publish` records with every standalone build whether the host granted
+the game files; only the host's publisher can write that record. For a game with that mark, a build without a readable
+"no" counts as one that may hold granted files.
+
+To list or export the game, remove the files from the repository and from the grant file, run `gm publish`, and list or
+export it after that. Such a game keeps publishing with `gm publish`: a listed one refuses builds from its own jobs,
+because they carry no record. A grant file that cannot be read counts as a grant until it is repaired.
+
+On another computer, `gm export` can't see this host's grants or its registry. It still refuses every asset whose lock
+entry says `redistribution: none`. It can't tell that a file holds a street address, or that an asset with `in-build`
+rights was granted.
+
 ### Vendored core packages
 
 A rendered standalone game commits core's packages as archives under `vendor/core/`. The game's own hashes prove

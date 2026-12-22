@@ -1,15 +1,27 @@
 import { createHash } from 'node:crypto';
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { standaloneBlobGrants, standalonePublishGrants } from '../src/host-grants.js';
+import {
+  anyFileGrants,
+  hasFileGrants,
+  hostFileGrants,
+  mayUseFileGrants,
+  reliesOnFileGrants,
+  standaloneBlobGrants,
+  standalonePublishGrants,
+} from '../src/host-grants.js';
+import { writeHostGrants } from '../../../scripts/test/host-grant-file.js';
 import { testTempDir as tempDir } from '../../../scripts/test/temp-directories.js';
 
 const repo = { owner: 'Example', name: 'Standalone' };
 const game = { gameId: 'g_demo', slug: 'demo', repo };
 const hash = 'a'.repeat(64);
 const rights = { uses: ['in-game'], audience: 'private', redistribution: 'in-build', attribution: null };
+const audience = { listed: false, instanceAudience: 'private', repoVisibility: 'private' } as const;
+const identity = { gameId: game.gameId, slug: game.slug, repo: 'example/standalone' };
+const file = { path: 'data/places.lua', sha256: hash, allow: 'street-address' };
 
 function fixture() {
   const home = tempDir('standalone-grants-');
@@ -45,10 +57,13 @@ describe('standalone host blob grants', () => {
     const otherCheckout = join(home, 'other');
     mkdirSync(checkout);
     mkdirSync(otherCheckout);
-    const registered = { ...game, checkout };
+    const registered = { ...game, ...audience, checkout };
     const origin = () => 'https://github.com/Example/Standalone.git';
     const env = { OGM_DATA_DIR: '/registry' };
-    await expect(standalonePublishGrants(home, registered, {}, otherCheckout, () => '')).resolves.toEqual(new Map());
+    await expect(standalonePublishGrants(home, registered, {}, otherCheckout, () => '')).resolves.toEqual({
+      blobs: new Map(),
+      files: [],
+    });
     save(document);
     await expect(standalonePublishGrants(home, registered, {}, checkout, origin)).rejects.toThrow('host game registry');
     await expect(standalonePublishGrants(home, registered, env, otherCheckout, origin)).rejects.toThrow(
@@ -57,9 +72,22 @@ describe('standalone host blob grants', () => {
     await expect(
       standalonePublishGrants(home, registered, env, checkout, () => 'https://github.com/Example/Other.git'),
     ).rejects.toThrow('registered checkout and repository origin');
-    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual(
-      await standaloneBlobGrants(home, game),
+    const blobs = await standaloneBlobGrants(home, game);
+    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual({
+      blobs,
+      files: [],
+    });
+    save({ ...document, blobs: [], files: [file] });
+    await expect(standalonePublishGrants(home, registered, env, otherCheckout, origin)).rejects.toThrow(
+      'registered checkout and repository origin',
     );
+    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual({
+      blobs: new Map(),
+      files: [file],
+    });
+    await expect(
+      standalonePublishGrants(home, { ...registered, listed: true }, env, checkout, origin),
+    ).resolves.toEqual({ blobs: new Map() });
   });
 
   it('rejects a writable, linked, malformed, or conflicting grant', async () => {
@@ -80,5 +108,77 @@ describe('standalone host blob grants', () => {
     mkdirSync(linkedDir, { recursive: true, mode: 0o700 });
     symlinkSync(other, join(linkedDir, 'g_demo.json'));
     await expect(standaloneBlobGrants(linkedHome, game)).rejects.toThrow();
+  });
+});
+
+describe('host file grants', () => {
+  it('apply only while the game, its repository and the instance are private, and stop at once when revoked', () => {
+    const home = tempDir('file-grants-');
+    const path = writeHostGrants(home, identity, [file]);
+    expect(hostFileGrants(home, { ...game, ...audience })).toEqual([file]);
+    expect(hostFileGrants(home, { ...game, ...audience, listed: true })).toBeUndefined();
+    expect(hostFileGrants(home, { ...game, ...audience, instanceAudience: 'public' })).toBeUndefined();
+    expect(hostFileGrants(home, { ...game, ...audience, repoVisibility: 'public' })).toBeUndefined();
+    expect(hostFileGrants(home, { ...game, ...audience, gameId: 'g_other' })).toEqual([]);
+    expect(hostFileGrants(home, { ...game, ...audience, repo: { owner: 'example', name: 'other' } })).toEqual([]);
+    writeHostGrants(home, identity, []);
+    expect(hostFileGrants(home, { ...game, ...audience })).toEqual([]);
+    rmSync(path);
+    expect(hostFileGrants(home, { ...game, ...audience })).toEqual([]);
+  });
+
+  it('treat a broken file as a host fault, never as no grant', () => {
+    const home = tempDir('file-grants-broken-');
+    const check = () => hostFileGrants(home, { ...game, ...audience });
+    const now = () => hasFileGrants(home, { gameId: game.gameId, slug: game.slug, ...repo });
+    const path = writeHostGrants(home, identity, [{ ...file, allow: 'everything' }]);
+    expect(check).toThrow('invalid standalone grant file');
+    writeHostGrants(home, identity, [{ ...file, sha256: 'a' }]);
+    expect(check).toThrow('invalid standalone grant file');
+    writeFileSync(path, '{');
+    expect(check).toThrow('invalid standalone grant file');
+    writeHostGrants(home, identity, [file]);
+    chmodSync(path, 0o644);
+    expect(check).toThrow('mode 0600');
+    expect([now(), anyFileGrants(home, identity.repo), anyFileGrants(home)]).toEqual([true, true, true]);
+    chmodSync(path, 0o600);
+    chmodSync(join(home, '.config/ogm/blob-grants'), 0o755);
+    expect(check).toThrow('private and owned by the host');
+  });
+
+  it('are found for one game, one repository or the whole host, and a blob grant is not one', () => {
+    const home = tempDir('file-grants-any-');
+    const registered = { gameId: game.gameId, slug: game.slug, ...repo };
+    expect(hasFileGrants(home, registered)).toBe(false);
+    expect(anyFileGrants(home)).toBe(false);
+    writeHostGrants(home, identity, []);
+    expect(hasFileGrants(home, registered)).toBe(false);
+    expect(anyFileGrants(home)).toBe(false);
+    writeHostGrants(home, identity, [file]);
+    expect(hasFileGrants(home, registered)).toBe(true);
+    expect(hasFileGrants(home, { ...registered, gameId: 'g_other' })).toBe(false);
+    expect(hasFileGrants(home, { ...registered, owner: null })).toBe(false);
+    expect(anyFileGrants(home)).toBe(true);
+    expect(anyFileGrants(home, identity.repo)).toBe(true);
+    expect(anyFileGrants(home, 'example/other')).toBe(false);
+  });
+
+  it('count as used by any build that does not say otherwise, once the game had one', () => {
+    const clean = JSON.stringify({ entries: [], hostFileGrants: false });
+    expect(mayUseFileGrants(clean)).toBe(false);
+    for (const notes of [null, undefined, '', '{', 'null', '{}', '{"hostFileGrants":true}', '{"hostFileGrants":0}'])
+      expect(mayUseFileGrants(notes), String(notes)).toBe(true);
+
+    const home = tempDir('file-grants-past-');
+    const served = (...notes: (string | null)[]) => JSON.stringify(notes);
+    const registered = { gameId: game.gameId, slug: game.slug, ...repo };
+    const relies = (recorded: number, ...notes: (string | null)[]) =>
+      reliesOnFileGrants(home, { ...registered, recorded, served: served(...notes) });
+    expect(relies(0, null)).toBe(false);
+    expect(relies(1)).toBe(false);
+    expect(relies(1, clean, clean)).toBe(false);
+    expect(relies(1, clean, null)).toBe(true);
+    writeHostGrants(home, identity, [file]);
+    expect(relies(0, clean)).toBe(true);
   });
 });

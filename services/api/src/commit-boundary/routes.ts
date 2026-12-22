@@ -1,13 +1,14 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
-import { boundaryProfileTerms, gameFolder } from '@ogm/contracts';
+import { boundaryProfileTerms, gameFolder, ROOT_GAME_PATH } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import { hadFileGrants, noteFileGrants } from '../games/file-grants.js';
 
 export const prefix = '/internal';
 
@@ -64,9 +65,9 @@ function registeredRepository(
 const routes = new Hono<ApiBindings>()
   .get('/games/active-repos', (c) => {
     requireCommitService(c);
-    const repositories = c
-      .get('deps')
-      .db.select(repositoryColumns)
+    const { db } = c.get('deps');
+    const repositories = db
+      .select(repositoryColumns)
       .from(schema.games)
       .where(isNotNull(schema.games.githubOwner))
       .orderBy(asc(schema.games.id))
@@ -75,17 +76,19 @@ const routes = new Hono<ApiBindings>()
         (repo): repo is RepositoryRow & { owner: string; name: string; path: string; slug: string } =>
           repo.owner !== null && repo.name !== null && repo.path !== null && repo.slug !== null,
       );
+    for (const repo of repositories) if (repo.path === ROOT_GAME_PATH) noteFileGrants(db, repo);
     return c.json({ repositories });
   })
   .get('/games/:id/repo', (c) => {
     requireCommitService(c);
-    const row = c
-      .get('deps')
-      .db.select({ ...repositoryColumns, test: schema.games.test, repoUrl: schema.games.repoUrl })
+    const { db, config } = c.get('deps');
+    const row = db
+      .select({ ...repositoryColumns, test: schema.games.test, repoUrl: schema.games.repoUrl })
       .from(schema.games)
       .where(eq(schema.games.id, c.req.param('id')))
       .get();
-    return c.json(registeredRepository(row, c.get('deps').config.instanceRepo));
+    const repository = registeredRepository(row, config.instanceRepo);
+    return c.json({ ...repository, ...(hadFileGrants(db, repository.gameId) ? { hadFileGrants: true } : {}) });
   })
   .get('/games/:id/pii-terms', (c) => {
     requireCommitService(c);

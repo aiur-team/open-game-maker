@@ -4,12 +4,14 @@ import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'nod
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 
 import { expect, it } from 'vitest';
 import { createLibraryInventory } from '@ogm/asset-cards';
 
 import { checkCommittedSource } from '../src/publish-committed-source.js';
 import { publishCaptureGuard, publishSourceIntegrityProblem } from '../src/publish-overlay.js';
+import { writeHostGrants } from '../../../scripts/test/host-grant-file.js';
 import { gm, tempDir } from './helpers.js';
 import { git, operatorGame } from './publish-game-fixture.js';
 
@@ -218,6 +220,7 @@ function runOverlayPublish(
   bin: string,
   home: string,
   attackTarget?: string,
+  data?: string,
 ) {
   return gm(['publish', 'blobs', '--checkout', checkout, '--sha', sha, '--api', api], {
     cwd: checkout,
@@ -226,11 +229,13 @@ function runOverlayPublish(
       PATH: `${bin}:${process.env.PATH ?? ''}`,
       OGM_INTERNAL_TOKEN: 'fixture-token-for-overlay-publish',
       ...(attackTarget ? { BUILD_ARGS_LOG: attackTarget } : {}),
+      ...(data ? { OGM_DATA_DIR: data } : {}),
     },
   });
 }
 
-it('installs, builds and tests from ogm while publishing the root game at its exact SHA', async () => {
+/** An overlay game ready to publish; `build` adds lines to the end of its build script. */
+function publishableOverlay(...build: string[]) {
   const f = fixture();
   writeFileSync(join(f.checkout, 'package.json'), '{"scripts":{"build":"exit 42","test":"exit 42"}}');
   writeFileSync(join(f.checkout, 'pnpm-workspace.yaml'), 'packages: []\n');
@@ -251,6 +256,7 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
       'printf \'{"id":"blobs"}\' > dist/manifest.json',
       'printf \'{"schemaVersion":1,"globals":{},"entities":{}}\' > dist/design/design.json',
       'printf \'{"version":1,"packs":[]}\' > dist/credits.json',
+      ...build,
     ].join('\n'),
   );
   const base = f.commit();
@@ -259,9 +265,14 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
     join(f.overlay, 'release-notes/1.json'),
     JSON.stringify({ impact: 'patch', text: 'Overlay release note' }),
   );
-  const sha = f.commit();
-  const bin = fakeOverlayTools();
-  const home = tempDir('publish-overlay-home-');
+  return { ...f, base, sha: f.commit() };
+}
+
+/** Runs `use` against an operator API that knows one game and keeps what `gm publish` uploads. */
+async function withOverlayApi(
+  game: object,
+  use: (api: string, uploads: { sha: unknown; bytes: Buffer }[]) => Promise<void>,
+) {
   const uploads: { sha: unknown; bytes: Buffer }[] = [];
   const server = createServer((request, response) => {
     const chunks: Buffer[] = [];
@@ -269,7 +280,7 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
     request.on('end', () => {
       response.setHeader('content-type', 'application/json');
       if (request.method === 'GET' && request.url === '/internal/operator/games/blobs') {
-        response.end(JSON.stringify(operatorGame('', f.checkout, base)));
+        response.end(JSON.stringify(game));
       } else if (request.url?.endsWith('/publish-checks')) {
         response.statusCode = 201;
         response.end('{"id":"check"}');
@@ -285,7 +296,25 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   try {
-    const api = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}`, uploads);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+function uploadedNotes(home: string, bytes: Buffer): unknown {
+  const archive = join(home, 'upload.tgz');
+  writeFileSync(archive, bytes);
+  return JSON.parse(execFileSync('tar', ['-xOf', archive, './.ogm-release-notes.json'], { encoding: 'utf8' }));
+}
+
+it('installs, builds and tests from ogm while publishing the root game at its exact SHA', async () => {
+  const f = publishableOverlay();
+  const { sha } = f;
+  const bin = fakeOverlayTools();
+  const home = tempDir('publish-overlay-home-');
+  await withOverlayApi(operatorGame('', f.checkout, f.base), async (api, uploads) => {
     const result = await runOverlayPublish(f.checkout, sha, api, bin, home);
     expect(result.code, result.err.join('\n')).toBe(0);
     expect(uploads).toHaveLength(1);
@@ -294,9 +323,10 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
     writeFileSync(archive, uploads[0]!.bytes);
     expect(execFileSync('tar', ['-xOf', archive, './index.html'], { encoding: 'utf8' })).toContain('Overlay build');
     expect(execFileSync('tar', ['-xOf', archive, './assets.lock.json'], { encoding: 'utf8' })).toContain('"assets":[]');
-    expect(execFileSync('tar', ['-xOf', archive, './.ogm-release-notes.json'], { encoding: 'utf8' })).toContain(
-      'Overlay release note',
-    );
+    expect(uploadedNotes(home, uploads[0]!.bytes)).toMatchObject({
+      entries: [{ text: 'Overlay release note' }],
+      hostFileGrants: false,
+    });
     const outside = tempDir('publish-overlay-external-');
     mkdirSync(join(outside, 'dist'));
     const sentinel = join(outside, 'dist/sentinel');
@@ -306,8 +336,51 @@ it('installs, builds and tests from ogm while publishing the root game at its ex
     expect(attacked.err.join('\n')).toContain('replaced the working directory or output capture path');
     expect(readFileSync(sentinel, 'utf8')).toBe('outside worktree');
     expect(uploads).toHaveLength(1);
-  } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  }
+  });
 }, 120_000);
+
+/* #3660: the record that a build may hold granted files is the publisher's alone. */
+async function publishGranted(...build: string[]) {
+  const f = publishableOverlay(...build);
+  git(f.checkout, 'remote', 'add', 'origin', 'https://github.com/o/games.git');
+  const home = tempDir('publish-overlay-granted-');
+  const registry = new DatabaseSync(join(home, 'ogm.sqlite3'));
+  registry.exec('CREATE TABLE game_daemons (checkout_path TEXT NOT NULL)');
+  registry.close();
+  const file = { path: 'game/data.txt', sha256: 'a'.repeat(64), allow: 'street-address' };
+  writeHostGrants(home, { gameId: 'g_blobs', slug: 'blobs', repo: 'o/games' }, [file]);
+  const facts = operatorGame('', f.checkout, f.base);
+  const game = { ...facts, instanceAudience: 'private', game: { ...facts.game, repoVisibility: 'private' } };
+  let outcome: { code: number; err: string; notes: unknown[] } | undefined;
+  await withOverlayApi(game, async (api, uploads) => {
+    const result = await runOverlayPublish(f.checkout, f.sha, api, fakeOverlayTools(), home, undefined, home);
+    outcome = {
+      code: result.code,
+      err: result.err.join('\n'),
+      notes: uploads.map(({ bytes }) => uploadedNotes(home, bytes)),
+    };
+  });
+  return outcome!;
+}
+
+it('records with the build that the host granted it files', async () => {
+  const published = await publishGranted();
+  expect(published.code, published.err).toBe(0);
+  expect(published.notes).toMatchObject([{ hostFileGrants: true }]);
+}, 120_000);
+
+it.each([
+  ['its own record', 'printf \'{"hostFileGrants":false}\' > dist/.ogm-release-notes.json', 'EEXIST'],
+  [
+    'a Mini export',
+    'printf \'{"id":"blobs","sdk":"1.0.0","portable":{"targets":["mini"]}}\' > dist/manifest.json',
+    'cannot include a Mini export',
+  ],
+])(
+  'does not upload a game with host file grants that ships %s',
+  async (_name, line, message) => {
+    const published = await publishGranted(line);
+    expect(published).toMatchObject({ code: 1, err: expect.stringContaining(message), notes: [] });
+  },
+  120_000,
+);

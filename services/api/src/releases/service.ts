@@ -442,7 +442,7 @@ export async function publish(
   await requireReleaseArtifact(deps, build);
   const paidApisAtValidation = input.mode ? paidApisDuringGameplay(deps.db) : undefined;
   try {
-    await requireReleasePolicy(deps, runtime, build.artifactPath, game, paidApisAtValidation);
+    await requireReleasePolicy(deps, runtime, build, game, paidApisAtValidation);
   } catch (error) {
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     if (input.mode) {
@@ -506,7 +506,7 @@ export async function rollback(
   rejectFailedTarget();
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
-  await requireReleasePolicy(deps, runtime, build.artifactPath, game);
+  await requireReleasePolicy(deps, runtime, build, game);
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {

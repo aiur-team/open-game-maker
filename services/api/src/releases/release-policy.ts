@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { closedByFileGrants } from '../games/file-grants.js';
 import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
@@ -22,10 +23,14 @@ export function privateInstanceDelivery(deps: AppDeps, game: ReleasePolicy): boo
 export async function requireReleasePolicy(
   deps: AppDeps,
   runtime: ReleaseRuntime,
-  artifactPath: string,
+  { id, artifactPath }: Pick<typeof schema.builds.$inferSelect, 'id' | 'artifactPath'>,
   game: ReleasePolicy,
   paidApisAllowed?: boolean,
 ): Promise<void> {
+  if (closedByFileGrants(deps.db, id)) {
+    const detail = 'a listed game cannot use a build that may hold files the host granted it; run gm publish again';
+    throw new ReleaseError('rights', 422, { rights: [{ code: 'rights', detail }] });
+  }
   const integrations = await scanBuild(artifactPath);
   if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
   if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))

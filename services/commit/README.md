@@ -31,7 +31,8 @@ read read-only and no migration step. A fork still copies a folder from another 
 monorepo.
 
 `set_visibility` no longer patches a repository: the instance repository's visibility belongs to the operator, so the
-operation only runs the boundary checks and the API records the game's own setting. A game's create opens a pull request as the bot and runs the same boundary rules inline.
+operation only runs the boundary checks and the API records the game's own setting. It refuses `public` for a game the
+host ever [granted private files](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private). A game's create opens a pull request as the bot and runs the same boundary rules inline.
 A template create that updates the shared lockfile fast-forwards `main` to the gated commit, retrying on a changed base;
 this keeps the lockfile and game folder atomic. Other creates use the pull request merge. The create's pull request is
 not itself polled for an `ogm/boundary` check, so the operator's ruleset should exempt the App's game-folder writes.
