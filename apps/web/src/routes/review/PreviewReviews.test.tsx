@@ -18,6 +18,8 @@ const frame = vi.hoisted(() => ({ mount: vi.fn(), dispose: vi.fn() }));
 vi.mock('../../features/editor/frame', () => ({ mountGameFrame: frame.mount }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn(async () => ({ rev: 0, doc: {} })) }));
 
+const previewCard = () => screen.getByRole('region', { name: 'Preview for task 12' });
+
 afterEach(() => {
   cleanup();
   gate.checked = true;
@@ -67,7 +69,8 @@ it('remounts the playable preview when a pending delivery changes the controls',
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await waitFor(() => expect(frame.mount).toHaveBeenCalledTimes(1));
   act(() => onState({ bridgeState: 'ready', firstFrame: true, dropped: 0 }));
-  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'ready');
+  const card = previewCard();
+  expect(card).toHaveAttribute('data-qa-preview-state', 'ready');
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <PreviewCard
@@ -78,7 +81,7 @@ it('remounts the playable preview when a pending delivery changes the controls',
     </QueryClientProvider>,
   );
   await waitFor(() => expect(frame.mount).toHaveBeenCalledTimes(2));
-  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'loading');
+  expect(card).toHaveAttribute('data-qa-preview-state', 'loading');
   expect(frame.dispose).toHaveBeenCalledTimes(1);
   expect(document.querySelector('.review-deck-playable-frame iframe')).not.toBeNull();
   expect(screen.getByDisplayValue('Fix it')).toHaveAttribute('readonly');
@@ -132,6 +135,7 @@ it('does not mount an unchecked preview', async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByText('Not checked on iPhone')).toBeVisible();
+  expect(previewCard()).toHaveAttribute('data-qa-preview-state', 'unchecked');
   expect(frame.mount).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
 });
@@ -146,6 +150,7 @@ it('reports a pending play check as loading', async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByText('Checking on iPhone')).toBeVisible();
+  expect(previewCard()).toHaveAttribute('data-qa-preview-state', 'loading');
   expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
 });
 
@@ -160,15 +165,37 @@ it('reports preview loading, first frame and failure to the QA check', async () 
       <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
     </QueryClientProvider>,
   );
+  const card = previewCard();
+  expect(card).toHaveAttribute('data-qa-preview-state', 'playable');
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   await waitFor(() => expect(frame.mount).toHaveBeenCalled());
-  const playable = document.querySelector('.review-deck-playable');
-  expect(playable).toHaveAttribute('data-qa-preview-state', 'loading');
+  expect(card).toHaveAttribute('data-qa-preview-state', 'loading');
   act(() => onState({ bridgeState: 'ready', firstFrame: true, dropped: 0 }));
-  expect(playable).toHaveAttribute('data-qa-preview-state', 'ready');
+  expect(card).toHaveAttribute('data-qa-preview-state', 'ready');
   act(() => onState({ bridgeState: 'error', dropped: 0 }));
-  expect(playable).toHaveAttribute('data-qa-preview-state', 'error');
+  expect(card).toHaveAttribute('data-qa-preview-state', 'error');
   expect(screen.getByText('The game did not load.')).toBeVisible();
+});
+
+// The card scrolls inside the chat's message bar, so a game under the note starts out of sight there.
+it('plays the build with the options, above the note, and brings it into view', () => {
+  frame.mount.mockImplementation(() => ({ dispose: frame.dispose }));
+  const scrollIntoView = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+  try {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const game = document.querySelector<HTMLElement>('.review-deck-playable-frame')!;
+    expect(scrollIntoView.mock.contexts).toEqual([game]);
+    expect(screen.getByRole('button', { name: 'A, thumbs up' })).toAppearBefore(game);
+    expect(game).toAppearBefore(screen.getByLabelText('Review note'));
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
 });
 
 it('builds the note, Re-review and verdicts from the UI library', () => {

@@ -46,6 +46,8 @@ export type ReviewCardProps = {
   playUrl?: string;
   onPlay?(): void;
   children?: ReactNode;
+  /** The build while it plays in the card: it stands with the options, above the note. */
+  playing?: ReactNode;
   playControl?: ReactNode;
   advanceLabel?: string;
   version?: number;

@@ -10,10 +10,6 @@
   margin: 0;
   font: 600 calc(24px * var(--ogm-text-scale, 1))/1.15 var(--display);
 }
-.ogm-board .num {
-  font: 700 calc(20px * var(--ogm-text-scale, 1))/1 var(--display);
-  font-variant-numeric: tabular-nums;
-}
 .ogm-board .pane.strong {
   background: var(--glass-fill-strong);
 }
@@ -70,6 +66,10 @@
   padding: 12px;
   border-radius: 22px;
   box-shadow: var(--ticket-art-2);
+}
+/* The card's gap spaces its lines. */
+.history-part .rv p {
+  margin: 0;
 }
 .history-part .rv-hd {
   display: flex;

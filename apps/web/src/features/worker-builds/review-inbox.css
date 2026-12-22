@@ -43,18 +43,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.review-deck-stage.worker-review-stage {
-  display: block;
-  container-type: normal;
-}
-.review-deck-card.worker-review-swipe {
-  display: block;
-  height: auto;
-  max-height: min(52svh, 520px);
-  overflow-y: auto;
-  padding: 10px;
-  cursor: grab;
-}
 .worker-review-swipe p {
   margin: 10px 4px 2px;
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--display);
@@ -62,15 +50,6 @@
 .worker-review-swipe .review-deck-playable {
   margin-bottom: 8px;
   max-height: 30svh;
-}
-.worker-review-swipe .worker-review-media {
-  touch-action: pan-y pinch-zoom;
-}
-.worker-vote-like {
-  opacity: var(--vote-like, 0);
-}
-.worker-vote-dislike {
-  opacity: var(--vote-dislike, 0);
 }
 .build-review-dialog .review-deck-actions {
   background: transparent;

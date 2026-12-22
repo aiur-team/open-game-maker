@@ -200,6 +200,7 @@ export function ReviewCard(props: ReviewCardProps) {
             />
           </section>
         ))}
+        {props.playing}
         {answer && (
           <>
             {items.map(

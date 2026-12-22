@@ -72,16 +72,6 @@
   text-align: left;
   text-decoration: none;
 }
-.build-review-dialog .review-deck-playable {
-  aspect-ratio: 16 / 9;
-  height: auto;
-  overflow: hidden;
-  border-radius: var(--r);
-}
-.build-review-dialog .review-deck-playable-frame {
-  position: absolute;
-  inset: 0;
-}
 .build-review-dialog .review-deck-actions {
   position: sticky;
   bottom: 0;
@@ -126,17 +116,6 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-}
-.worker-review-option .review-deck-media {
-  position: static;
-  max-height: 55vh;
-  height: auto;
-  pointer-events: auto;
-}
-.worker-review-image {
-  padding: 0;
-  border: 0;
-  background: transparent;
 }
 .worker-review-option audio {
   width: 100%;

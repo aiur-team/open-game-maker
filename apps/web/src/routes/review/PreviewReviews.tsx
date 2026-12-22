@@ -215,19 +215,21 @@ export function PreviewCard({
     });
     return () => frame.dispose();
   }, [container, design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
+  // `gm qa app-routes` reads this: a build that says playable has not been started yet.
+  const qaState =
+    design.isError || gate.failed || frameError
+      ? 'error'
+      : gate.pending || (gate.checked && playing && !frameReady)
+        ? 'loading'
+        : !gate.checked
+          ? 'unchecked'
+          : playing
+            ? 'ready'
+            : 'playable';
+  // The game stands under the card's options, which can be past the edge of the chat.
+  useEffect(() => container?.scrollIntoView?.({ block: 'nearest' }), [container]);
   const playable = (
-    <div
-      className="review-deck-playable"
-      data-qa-preview-state={
-        design.isError || gate.failed || frameError
-          ? 'error'
-          : gate.pending || (gate.checked && !frameReady)
-            ? 'loading'
-            : gate.checked
-              ? 'ready'
-              : 'unchecked'
-      }
-    >
+    <div className="review-deck-playable">
       <div className="review-deck-playable-frame" ref={setContainer} />
       {!gate.checked && gate.words && !design.isError ? (
         <p className="review-deck-playable-state" role="status">
@@ -278,6 +280,7 @@ export function PreviewCard({
       className="review-deck"
       aria-label={`Preview for task ${preview.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
+      data-qa-preview-state={qaState}
     >
       <ReviewCard
         title={preview.question || preview.title || `Preview for task ${preview.ticket}`}
@@ -295,8 +298,9 @@ export function PreviewCard({
         onPlay={gate.checked ? () => setPlaying(true) : undefined}
         version={pending ? 2 : 1}
         initialDraft={pendingDraft ?? initialDraft}
+        playing={playing && playable}
       >
-        {playing ? playable : !gate.checked && gate.words ? <p role="status">{gate.words}</p> : null}
+        {!playing && !gate.checked && gate.words ? <p role="status">{gate.words}</p> : null}
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
