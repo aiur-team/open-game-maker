@@ -58,6 +58,7 @@ export function stubCatalogue(
         packs,
         assets: matches.slice(start, end),
         nextCursor: end < matches.length ? String(end) : null,
+        editorFilterApplied: !!body.editorKind,
         ...(body.limit ? whole : {}),
       });
     }),

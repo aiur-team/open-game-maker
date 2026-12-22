@@ -21,8 +21,8 @@ Each entry shows the component live over a colourful, a flat dark and a flat lig
 with its import line. Register new exports in the matching collection under `apps/web/src/routes/admin/ui/`.
 `catalogue.tsx` lists all collection modules in display order. The catalogue tests check export coverage.
 
-Try a swap and undo with catalogue media in the animation example at `/admin/ui#editor-picker-animation` or the music
-example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
+Try an animation slot of the editor in the shared asset browser at `/admin/ui#asset-browser-slot`. Changes apply to the
+example only.
 
 ## Rules (the catalogue repeats them per collection)
 
