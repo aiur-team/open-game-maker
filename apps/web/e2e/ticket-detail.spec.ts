@@ -107,7 +107,6 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   const timeline = view.getByRole('button', { name: 'Timeline' });
   const buildOrder = view.getByRole('button', { name: 'Build order' });
   const scope = page.getByRole('combobox', { name: 'Game', exact: true });
-  const details = page.getByRole('complementary', { name: 'Ticket details' });
   await expect(list).toHaveAttribute('aria-pressed', 'true');
   await expect(scope).toHaveValue(gameId);
   await expect(page.getByText('Forest backdrop', { exact: true }).first()).toBeVisible();
@@ -175,23 +174,24 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   await expect(timeline).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/view=gantt/);
   await expect(page.getByText('Phase 2', { exact: true })).toBeVisible();
-  if (!isMobile) await expect(details.getByRole('heading', { name: 'Forest backdrop' })).toBeVisible();
-  await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
   if (!isMobile) {
     await page.setViewportSize({ width: 1024, height: 768 });
     const [headingBox, toolbarBox] = await Promise.all([
       page.getByRole('heading', { name: 'Activity', exact: true }).boundingBox(),
       view.boundingBox(),
     ]);
-    expect(headingBox!.y + headingBox!.height).toBeLessThanOrEqual(toolbarBox!.y);
-    await expect(details).toContainText('Blob trailer');
-    await expect(details.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
+    expect(headingBox!.x + headingBox!.width).toBeLessThan(toolbarBox!.x);
+    expect(toolbarBox!.x + toolbarBox!.width).toBeLessThanOrEqual(1024);
+  }
+  await page.getByRole('button', { name: /^Forest backdrop,/ }).click();
+  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
+  if (!isMobile) {
+    await expect(conversation.getByRole('region', { name: 'Waits on' })).toContainText('Blob trailer');
+    await expect(conversation.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
       'href',
       'https://github.com/owner/blobs/issues/12',
     );
-    await details.getByRole('button', { name: 'Open chat' }).click();
   }
-  const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
   if (isMobile) await conversation.getByRole('button', { name: 'Ticket' }).click();
   await conversation.getByRole('button', { name: /^Forest backdrop/ }).click();

@@ -88,6 +88,11 @@ export function launch(
   return launchScoped(chromium, { headless: true, args: [...args, ...MUTE_AUDIO_ARGS, ...extraArgs], handleSIGINT });
 }
 
+/** Chromium that `playwright launch-server` runs on another machine, with the flags that machine gave it. */
+export function connectBrowser(address: string): Promise<Browser> {
+  return chromium.connect(address);
+}
+
 /** Headless WebKit, the engine behind every iPhone browser, with no sound server so it plays nothing aloud. */
 export function launchWebkit(): Promise<Browser> {
   // eslint-disable-next-line no-restricted-properties -- the browser inherits the caller's whole environment (DISPLAY, PATH)

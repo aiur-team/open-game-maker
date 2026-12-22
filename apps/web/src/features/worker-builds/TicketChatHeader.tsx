@@ -50,7 +50,7 @@ export function TicketChatHeader({
         aria-label={backLabel}
         onClick={onBack}
       >
-        {requestsElsewhere === undefined ? <Icon name="caretLeft" /> : <ReviewGlyph name="back" />}
+        {requestsElsewhere === undefined ? <Icon name="back" /> : <ReviewGlyph name="back" />}
       </GlassOrb>
       <div className="ticket-chat-title ticket-title request-card">
         <div className="wk-t">

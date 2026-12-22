@@ -1,5 +1,7 @@
 import { basename, resolve } from 'node:path';
-import { CommandError } from './command.js';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
+import { CommandError, UsageError } from './command.js';
+import { workspaceRoot } from './outbox.js';
 
 /** The relay verifies the token; its public claim selects the registered game, not the checkout's directory name. */
 export function previewGame(root: string, game: string, token?: string, requested?: string): string {
@@ -23,4 +25,15 @@ export function previewGame(root: string, game: string, token?: string, requeste
   if (!slug || !/^[a-z0-9][a-z0-9-]{0,99}$/u.test(slug))
     throw new CommandError('standalone preview needs its registered game slug');
   return slug;
+}
+
+/** Overlay previews require the standalone host build path, never the instance-folder dispatcher. */
+export function previewWorkspaceRoot(cwd: string, env: NodeJS.ProcessEnv): string {
+  const root = workspaceRoot(cwd, env);
+  if (overlayDirectory(root))
+    throw new UsageError(
+      'gm preview does not support OGM overlay games',
+      'use gm publish <registered-slug> --sha <commit> on the private registered host checkout',
+    );
+  return root;
 }

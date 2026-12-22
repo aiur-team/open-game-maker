@@ -4,6 +4,9 @@ import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
 import './glass-work-card.css';
+import './glass-work-card-gradients.css';
+import './glass-work-card-build-order.css';
+import './glass-work-table.css';
 
 type Props = {
   title: string;
@@ -98,7 +101,7 @@ export function GlassWorkCard({
   const cover = image ? (
     <img className="ogm-work-card-media" src={image} alt="" loading="lazy" onLoad={markPortraitImage} />
   ) : fallbackKey != null ? (
-    <span className="ogm-work-card-media" data-fallback={fallbackIndex % 6} aria-hidden="true" />
+    <span className="ogm-work-card-media" data-fallback={fallbackIndex % 12} aria-hidden="true" />
   ) : null;
   if (variant === 'thumbnail')
     return (

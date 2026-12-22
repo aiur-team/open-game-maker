@@ -4,6 +4,7 @@ import { GlassPane, GlassStatus, GlassTag, GlassWorkCard } from '../../component
 import { Icon } from '../../components/Icon';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import type { WorkerBuild } from './BuildTracker';
+import './activity-build-order.css';
 
 export type ActivityBuildMedia = ReadonlyMap<
   string,
@@ -93,6 +94,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
     <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
+      <BuildOrderConnections mapRef={graph} order={order} direction="vertical" />
       {[...waves]
         .sort(([left], [right]) => (left ?? Number.MAX_SAFE_INTEGER) - (right ?? Number.MAX_SAFE_INTEGER))
         .map(([index, wave]) => {
@@ -140,7 +142,6 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
             </section>
           );
         })}
-      <BuildOrderConnections mapRef={graph} order={order} direction="vertical" />
     </div>
   );
   const pathPane = (
@@ -153,7 +154,14 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
         <div className="activity-build-chain">
           {critical.map((ticket, index) => (
             <Fragment key={ticket.id}>
-              {index > 0 && <Icon name="caretRight" />}
+              {index > 0 && (
+                <>
+                  <Icon name="pathArrow" />
+                  <span className="activity-build-path-separator" aria-hidden="true">
+                    →
+                  </span>
+                </>
+              )}
               <GlassWorkCard
                 {...cover(ticket)}
                 variant="build-order-path"

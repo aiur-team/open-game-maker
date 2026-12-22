@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { GlassOrb, GlassProgress, GlassWorkCard } from '../../components/glass';
 import { Icon } from '../../components/Icon';
@@ -6,7 +7,9 @@ import {
   type ConversationTarget,
   type TicketTaskDetails,
 } from '../../features/worker-builds/TicketConversation';
+import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
 import { TicketWorkflow } from '../../features/worker-builds/TicketWorkflow';
+import { api } from '../../lib/api/client';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityWave, relatedEntries } from './activity-order';
 import { ActivityStatus, statusTone, type ActivityEntry } from './ActivityViews';
@@ -48,6 +51,7 @@ export function activityTicketModal(
         entry={entry}
         wave={activityWave(order, entry)}
         titleId={titleId}
+        creatorId={creatorId}
         onClose={onCloseDetails ?? onClose}
         closeLabel={onCloseDetails ? 'Close ticket details' : 'Close'}
       />
@@ -65,15 +69,29 @@ function ActivityTicketHeader({
   entry,
   wave,
   titleId,
+  creatorId,
   onClose,
   closeLabel,
 }: {
   entry: ActivityEntry;
   wave?: number;
   titleId: string;
+  creatorId?: string;
   onClose(): void;
   closeLabel: string;
 }) {
+  // The list's own detail read (same key), so a ticket it already loaded needs no second request.
+  const detail = useQuery({
+    queryKey: ['activity-ticket-detail', creatorId, entry.gameId, entry.ticket],
+    enabled: Boolean(creatorId && entry.ticket),
+    queryFn: () =>
+      api<TicketDetailView>(
+        `/games/${encodeURIComponent(entry.gameId)}/tickets/${encodeURIComponent(entry.ticket ?? '')}/detail?activity=1`,
+      ),
+    staleTime: 30_000,
+    retry: false,
+  });
+  const pr = detail.isError ? undefined : detail.data?.pr;
   const [copied, setCopied] = useState('');
   const issueUrl = entry.issueUrl && /^https?:\/\//iu.test(entry.issueUrl) ? entry.issueUrl : undefined;
   const copyLink = () => {
@@ -113,7 +131,12 @@ function ActivityTicketHeader({
       <div className="activity-ticket-actions">
         {issueUrl && (
           <a className="ogm-glass-orb ogm-tone-glass ogm-size-md" href={issueUrl} aria-label="Open the issue">
-            <Icon name="activityExternal" />
+            <Icon name="github" />
+          </a>
+        )}
+        {pr && /^https?:\/\//iu.test(pr.url) && (
+          <a className="activity-ticket-pr" href={pr.url} aria-label={`Pull request ${pr.number}`}>
+            <Icon name="pullRequest" />#{pr.number}
           </a>
         )}
         {entry.ticket && (

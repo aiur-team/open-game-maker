@@ -88,7 +88,7 @@ export function classifyTaxonomy(evidence: TaxonomyEvidence): TaxonomyAssignment
     else if (evidence.pixelArt === true || evidence.styleFamily === 'pixel-art') look = 'pixel-art';
     else if (['chunky-low-poly', 'detailed-low-poly', 'simple-low-poly'].includes(evidence.styleFamily ?? ''))
       look = 'low-poly';
-    else if (evidence.styleFamily === 'photoreal') look = 'hd';
+    else if (evidence.styleFamily === 'photoreal' || evidence.styleFamily === 'stylized-3d') look = 'hd';
     else if (imageKinds.has(kind) || evidence.styleFamily === 'isometric-2d') look = '2d';
   }
   const audioDetail = (kind === 'audio' ? subkind : kind).split('/')[0];
