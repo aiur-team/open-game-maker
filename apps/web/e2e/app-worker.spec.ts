@@ -47,18 +47,20 @@ async function edgeProxy(edgePort: number): Promise<Server> {
 const showEmailForm = (page: Page) =>
   page.route('**/auth/providers', (route) => route.fulfill({ json: { providers: ['magic-link', 'passkey'] } }));
 
-async function signIn(page: Page, stack: Stack) {
+/** Ask for a sign-in email on the app and read it. */
+async function requestEmail(page: Page, stack: Stack): Promise<string> {
   const sent = stack.system.outbox().length;
   await showEmailForm(page);
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill('player@example.test');
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-  const link = stack.system.outbox()[sent]?.text.match(/https?:\/\/\S+/u)?.[0];
-  if (!link) throw new Error('No email link in the test outbox');
-  expect(new URL(link).origin).toBe(stack.appOrigin);
-  await page.goto(link, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Not now' }).click();
+  return stack.system.outbox()[sent]?.text ?? '';
+}
+
+/** After the link or the code the app offers a passkey, then asks a new account for its name. */
+async function finishSignIn(page: Page, stack: Stack, answer: 'Add a passkey' | 'Not now') {
+  await page.getByRole('button', { name: answer }).click();
   await expect(page).toHaveURL(`${stack.appOrigin}/all`);
   const name = page.getByRole('heading', { name: 'Your name' });
   const signedIn = page.getByRole('button', { name: 'Menu', exact: true });
@@ -68,6 +70,14 @@ async function signIn(page: Page, stack: Stack) {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(name).toHaveCount(0);
   }
+}
+
+async function signInWithLink(page: Page, stack: Stack) {
+  const link = (await requestEmail(page, stack)).match(/https?:\/\/\S+/u)?.[0];
+  if (!link) throw new Error('No email link in the test outbox');
+  expect(new URL(link).origin).toBe(stack.appOrigin);
+  await page.goto(link, { waitUntil: 'domcontentloaded' });
+  await finishSignIn(page, stack, 'Not now');
 }
 
 const sessionCookies = async (context: BrowserContext, stack: Stack) =>
@@ -97,100 +107,6 @@ test.afterAll(async () => {
   proxy?.closeAllConnections();
   proxy?.close();
   await stack?.close();
-});
-
-test('an emailed code, a passkey and Google each sign in on the app host', async () => {
-  test.setTimeout(120_000);
-  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
-  try {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
-    context.setDefaultTimeout(20_000);
-    const page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    await cdp.send('WebAuthn.enable');
-    const options = {
-      protocol: 'ctap2',
-      transport: 'internal',
-      hasResidentKey: true,
-      hasUserVerification: true,
-    } as const;
-    await cdp.send('WebAuthn.addVirtualAuthenticator', {
-      options: { ...options, isUserVerified: true, automaticPresenceSimulation: true },
-    });
-    // Keep to the explicit button: the virtual authenticator can complete autofill first.
-    await page.addInitScript(() => {
-      PublicKeyCredential.isConditionalMediationAvailable = async () => false;
-    });
-    const signedIn = async () => {
-      await expect(page).toHaveURL(`${stack.appOrigin}/all`);
-      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
-      // Host-only (no leading dot): the app's host owns the session, so Safari keeps it.
-      const cookies = await sessionCookies(context, stack);
-      expect(cookies).toMatchObject([{ domain: new URL(stack.appOrigin).hostname, secure: true, httpOnly: true }]);
-    };
-
-    await test.step('emailed code', async () => {
-      const sent = stack.system.outbox().length;
-      await showEmailForm(page);
-      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-      await page.getByLabel('Email').fill('player@example.test');
-      await page.getByRole('button', { name: 'Send sign-in link' }).click();
-      await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
-      const mail = stack.system.outbox()[sent]?.text ?? '';
-      const code = mail.match(/enter this code on the sign-in screen: (\S+)/u)?.[1];
-      if (!code) throw new Error('No sign-in code in the test outbox');
-      await page.getByLabel('Enter code').fill(code);
-      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await page.getByLabel('Name', { exact: true }).fill('Test player');
-      await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await signedIn();
-      await page.unroute('**/auth/providers');
-    });
-    await test.step('passkey', async () => {
-      await page.goto(`${stack.appOrigin}/settings/account`, { waitUntil: 'domcontentloaded' });
-      const methods = page.getByRole('region', { name: 'Sign-in' });
-      await methods.getByRole('button', { name: 'Add a passkey' }).click();
-      await expect(methods.getByText('Passkey', { exact: true })).toHaveCount(1);
-      await signOut(page, context, stack);
-      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Use a passkey' }).click();
-      await signedIn();
-      await signOut(page, context, stack);
-    });
-    await test.step('Google', async () => {
-      // Google's page sends the browser back to the app's /auth/callback/google with a code.
-      await context.route('https://accounts.google.com/**', (route) => {
-        const asked = new URL(route.request().url()).searchParams;
-        const back = new URL(asked.get('redirect_uri')!);
-        expect(back.href).toBe(`${stack.appOrigin}/auth/callback/google`);
-        back.search = new URLSearchParams({ code: 'google-code', state: asked.get('state')! }).toString();
-        return route.fulfill({ status: 302, headers: { location: back.href } });
-      });
-      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Continue with Google' }).click();
-      await signedIn();
-    });
-    // ogm-app-deploy runs this against a new version's own address, before the app's host points at that version.
-    await test.step('the check before a switch', async () => {
-      const [cookie] = await sessionCookies(context, stack);
-      const passed: string[] = [];
-      const check = (sha: string, markerMs?: number) =>
-        checkApp({
-          origin: stack.staticOrigin,
-          sha,
-          markerMs,
-          cookie: { name: cookie!.name, value: cookie!.value },
-          launch: { args: launchArgs() },
-          context: { ignoreHTTPSErrors: true },
-          say: (line: string) => passed.push(line),
-        });
-      await check(BUILD_SHA);
-      expect(passed).toEqual([`PASS build ${BUILD_SHA.slice(0, 12)}`, 'PASS sign-in page', 'PASS games list']);
-      await expect(check('f'.repeat(40), 0)).rejects.toThrow(`the build is ${BUILD_SHA}, not ffff`);
-    });
-  } finally {
-    await browser.close();
-  }
 });
 
 // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
@@ -231,7 +147,7 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
         page.on('console', (message) => {
           if (message.type() === 'error') log.push(`console ${message.text().slice(0, 300)}`);
         });
-        await signIn(page, stack);
+        await signInWithLink(page, stack);
         // The session cookie is the app host's own, so it survives a reload in Safari's engine.
         await page.reload({ waitUntil: 'domcontentloaded' });
         await expect(page.getByLabel('Email')).toHaveCount(0);
@@ -270,5 +186,89 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   } finally {
     await testInfo.attach('request log', { body: log.join('\n'), contentType: 'text/plain' });
     await writeFile(testInfo.outputPath('request-log.txt'), log.join('\n'));
+  }
+});
+
+// Runs second: the app offers a passkey only while the account has none.
+test('an emailed code, a passkey and Google each sign in on the app host', async () => {
+  test.setTimeout(120_000);
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    context.setDefaultTimeout(20_000);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    const options = {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+    } as const;
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { ...options, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+    // Keep to the explicit button: the virtual authenticator can complete autofill first.
+    await page.addInitScript(() => {
+      PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+    });
+    const signedIn = async () => {
+      await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+      // Host-only (no leading dot): the app's host owns the session, so Safari keeps it.
+      const cookies = await sessionCookies(context, stack);
+      expect(cookies).toMatchObject([{ domain: new URL(stack.appOrigin).hostname, secure: true, httpOnly: true }]);
+    };
+
+    await test.step('emailed code', async () => {
+      const code = (await requestEmail(page, stack)).match(/enter this code on the sign-in screen: (\S+)/u)?.[1];
+      if (!code) throw new Error('No sign-in code in the test outbox');
+      await page.getByLabel('Enter code').fill(code);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await finishSignIn(page, stack, 'Add a passkey');
+      await signedIn();
+      await page.unroute('**/auth/providers');
+    });
+    await test.step('passkey', async () => {
+      await signOut(page, context, stack);
+      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Use a passkey' }).click();
+      await signedIn();
+      await signOut(page, context, stack);
+    });
+    await test.step('Google', async () => {
+      // Google's page sends the browser back to the app's /auth/callback/google with a code.
+      await context.route('https://accounts.google.com/**', (route) => {
+        const asked = new URL(route.request().url()).searchParams;
+        const back = new URL(asked.get('redirect_uri')!);
+        expect(back.href).toBe(`${stack.appOrigin}/auth/callback/google`);
+        back.search = new URLSearchParams({ code: 'google-code', state: asked.get('state')! }).toString();
+        const body = `<script>location.replace(${JSON.stringify(back.href)})</script>`;
+        return route.fulfill({ contentType: 'text/html', body });
+      });
+      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Continue with Google' }).click();
+      await signedIn();
+    });
+    // ogm-app-deploy runs this against a new version's own address, before the app's host points at that version.
+    await test.step('the check before a switch', async () => {
+      const [cookie] = await sessionCookies(context, stack);
+      const passed: string[] = [];
+      const check = (sha: string, markerMs?: number) =>
+        checkApp({
+          origin: stack.staticOrigin,
+          sha,
+          markerMs,
+          cookie: { name: cookie!.name, value: cookie!.value },
+          launch: { args: launchArgs() },
+          context: { ignoreHTTPSErrors: true },
+          say: (line: string) => passed.push(line),
+        });
+      await check(BUILD_SHA);
+      expect(passed).toEqual([`PASS build ${BUILD_SHA.slice(0, 12)}`, 'PASS sign-in page', 'PASS games list']);
+      await expect(check('f'.repeat(40), 0)).rejects.toThrow(`the build is ${BUILD_SHA}, not ffff`);
+    });
+  } finally {
+    await browser.close();
   }
 });

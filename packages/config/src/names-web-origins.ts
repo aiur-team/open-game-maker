@@ -43,4 +43,10 @@ export const OGM_WEB_ORIGIN_ENV_NAMES: readonly EnvName[] = [
     kind: 'string',
     doc: 'Cloudflare account that ogm-app-deploy uploads the public app to',
   },
+  {
+    name: 'VITE_GAMES_CDN_ORIGIN',
+    unit: 'web',
+    kind: 'url',
+    doc: 'games Worker that serves published games to the Cloudflare app; empty keeps them on VITE_GAMES_ORIGIN',
+  },
 ];

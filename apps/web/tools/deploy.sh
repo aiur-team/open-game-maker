@@ -131,6 +131,11 @@ REDIRECTS=''
 if [[ -z "$STAGE_DIR" || "$WORKER" == true ]]; then
   ASSET_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --asset-origin)"
 fi
+GAMES_CDN_ORIGIN=''
+if [[ "$WORKER" == true ]]; then
+  GAMES_CDN_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --games-cdn-origin)"
+  printf 'published games: %s\n' "${GAMES_CDN_ORIGIN:-from the games origin above}"
+fi
 if [[ -z "$STAGE_DIR" ]]; then
   REDIRECTS="$(node "$ROOT/apps/web/tools/redirects.mjs")"
 fi
@@ -208,7 +213,7 @@ if [[ -n $STAGE_DIR && $WORKER == false && ${VITE_WEB_PREVIEW:-} == 1 ]]; then
   PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"
 fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
-  VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" \
+  VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" VITE_GAMES_CDN_ORIGIN="$GAMES_CDN_ORIGIN" \
   VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
