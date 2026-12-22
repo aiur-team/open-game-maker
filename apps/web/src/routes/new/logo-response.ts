@@ -4,6 +4,8 @@ type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; so
 export type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[]; reason?: string };
 
 export class InvalidLogoResponse extends Error {}
+/** The page was refreshed before the service had the message's photo. */
+export class PhotoLost extends Error {}
 
 export function needsFreshSignIn(error: unknown) {
   return (
@@ -19,6 +21,7 @@ export function needsFreshSignIn(error: unknown) {
 export function logoTurnError(error: unknown, batch?: LogoBatch) {
   let reason = batch?.reason;
   if (error instanceof InvalidLogoResponse) reason = 'invalid_response';
+  else if (error instanceof PhotoLost) reason = 'photo_lost';
   else if (error instanceof ApiError) {
     if (error.status === 401) reason = 'sign_in';
     else if (error.status === 403) reason = 'not_allowed';

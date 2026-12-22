@@ -91,7 +91,7 @@ export function Chat({
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const scopedGameId = draft?.scopeKey ? target.gameId : undefined;
-  const { messages, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
+  const { messages, thinking, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
   const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible, messages);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
@@ -287,7 +287,7 @@ export function Chat({
               onFailed: removeMessage,
             }}
           >
-            <MessageRows messages={messages} />
+            <MessageRows messages={messages} thinking={thinking} />
           </Conversation>
         )}
       </div>

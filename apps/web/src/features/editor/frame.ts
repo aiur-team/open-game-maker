@@ -28,12 +28,7 @@ import type {
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 import { apiUrl, frameCdn } from '../../lib/api/origin';
-import {
-  dispatchGamepadEscape,
-  gamepadHudDialog,
-  menuHandledStart,
-  registerGamepadStartOwner,
-} from '../../lib/input/gamepad';
+import { gamepadHudDialog } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
@@ -42,6 +37,7 @@ import { frameControls, type FrameControls, type FrameControlSource } from './fr
 import { FrameSceneWork, SCENE_CAPABILITIES, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 import { declaredPanelState } from './panel-reports';
+import { ownPauseKeys } from './pause-keys';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
@@ -397,6 +393,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     publish();
   };
   window.addEventListener('message', observeOrigin);
+  const pauseKeys =
+    options.onPauseRequest &&
+    ownPauseKeys(handlesGamepadStart, () => current.bridgeState === 'ready', options.onPauseRequest);
 
   const switchLive = frameLiveMode(
     () => frame,
@@ -471,6 +470,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         : {}),
       role: () => 'owner',
       onPointerPauseRequest: options.onPauseRequest,
+      onRawKey: pauseKeys?.onRawKey,
       /*
        * The handshake waits for the game's entry module to download and run. Over Funnel from a busy host that took
        * 7-12 s for Dusk Helm (2026-11-24) and 10 s showed "Try again" before the title; slow loads after the handshake
@@ -479,12 +479,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       readyTimeoutMs: 30_000,
       onSystemButton: (button, input) => {
         if (disposed) return;
-        if (button === 'pause') {
-          if (!options.onPauseRequest || !handlesGamepadStart()) return;
-          // The app can consume Start before a route change gives this frame control.
-          if (input.button === 'start' && menuHandledStart(input.deviceIndex)) return;
-          if (!dispatchGamepadEscape()) options.onPauseRequest();
-        } else if (
+        if (button === 'pause') pauseKeys?.onStart(input);
+        else if (
           options.hostBack &&
           handlesSystemButtons() &&
           current.back?.enabled &&
@@ -665,6 +661,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       },
     });
   } catch (error) {
+    pauseKeys?.stop();
     entryAudio?.disconnect();
     window.removeEventListener('message', observeOrigin);
     throw error;
@@ -749,7 +746,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.room.leave',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
-  const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);
 
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
@@ -1009,7 +1005,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       cancelStartupRestore?.();
       loadStallTimer.clear();
       firstFrameTimer.clear();
-      stopGamepadStart?.();
+      pauseKeys?.stop();
       saveLoadErrors.clear();
       arenaErrors.clear();
       window.removeEventListener('message', observeOrigin);

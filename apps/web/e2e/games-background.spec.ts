@@ -98,7 +98,7 @@ test('resumes three games-list glows after closing a spotlight, restoring motion
   const playStates = await layers.evaluateAll((nodes) => nodes.map((node) => node.getAnimations()[0]?.playState));
   expect(playStates).toEqual(['running', 'running', 'running']);
   await page.getByRole('button', { name: 'New game', exact: true }).click();
-  await expect(page).toHaveURL(/\/new$/);
+  await expect(page).toHaveURL(/\/new\?step=genre$/);
   // New Game paints the Ng* boards' own glows in place of the studio backdrop.
   await expect(page.locator('.new-game-screen > .canvas-glow-backdrop')).toBeVisible();
   await expect(backdrop).toHaveCount(0);

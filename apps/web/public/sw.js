@@ -1,4 +1,4 @@
-/* global self, caches, URL, location, fetch */
+/* global self, caches, URL, location, fetch, setTimeout */
 
 // Two caches keep app code deploy-specific while durable art survives deploys. Two more belong to others: the
 // prototype's, and the games' files (packages/host/src/asset-cas.ts), which no deploy of the app may throw away.
@@ -7,20 +7,37 @@ const BUILD = '__BUILD__',
   ASSETS = 'ogm-assets',
   OTHERS = /^ogm-(?:cas|proto)-/;
 
+// Safari's storage sometimes never answers, and a page that waited for it stayed empty. After two seconds the network
+// serves everything, until the storage answers again.
+const SILENCE_MS = 2_000;
+let silent = false;
+const stored = (ask) => {
+  if (silent) return Promise.resolve(undefined);
+  const answer = ask();
+  let waiting = true;
+  const done = () => (waiting = silent = false);
+  answer.then(done, done);
+  const limit = new Promise((resolve) => setTimeout(resolve, SILENCE_MS)).then(() => {
+    if (waiting) silent = true;
+  });
+  return Promise.race([answer.catch(() => undefined), limit]);
+};
+
 self.addEventListener('install', () => self.skipWaiting());
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key.startsWith('ogm-') && !OTHERS.test(key) && key !== CACHE && key !== ASSETS)
-            .map((key) => caches.delete(key)),
+    stored(() =>
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith('ogm-') && !OTHERS.test(key) && key !== CACHE && key !== ASSETS)
+              .map((key) => caches.delete(key)),
+          ),
         ),
-      )
-      .then(() => self.clients.claim()),
+    ).then(() => self.clients.claim()),
   );
 });
 
@@ -49,10 +66,17 @@ self.addEventListener('fetch', (event) => {
     fetch(request.mode === 'navigate' ? request.url : request, {
       cache: 'no-cache',
     });
-  const keep = async (response) => {
-    if (response.ok && response.type === 'basic') {
-      const cache = await caches.open(CACHE);
-      await cache.put(request, response.clone());
+  // The page gets its answer without waiting for the write, and also where the browser refuses it.
+  const keep = (response, name = CACHE) => {
+    if (!silent && response.ok && response.type === 'basic') {
+      const copy = response.clone();
+      const write = stored(() => caches.open(name)).then((cache) => cache?.put(request, copy));
+      const saved = write.catch(() => undefined);
+      try {
+        event.waitUntil(saved);
+      } catch {
+        // The write goes on without it.
+      }
     }
     return response;
   };
@@ -60,7 +84,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fresh()
-        .then(keep)
+        .then((response) => keep(response))
         .catch(() => caches.match(request)),
     );
     return;
@@ -71,20 +95,25 @@ self.addEventListener('fetch', (event) => {
     (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) ||
     url.pathname.startsWith('/town-bake/')
   ) {
-    const assetCache = caches.open(ASSETS);
-    const network = assetCache.then(async (cache) => {
-      const response = await fetch(request);
-      if (response.ok && response.type === 'basic') {
-        await cache.put(request, response.clone());
-      }
-      return response;
-    });
+    const network = fetch(request).then((response) => keep(response, ASSETS));
     event.waitUntil(network.catch(() => undefined));
-    event.respondWith(assetCache.then((cache) => cache.match(request)).then((hit) => hit || network));
+    event.respondWith(
+      stored(() => caches.match(request, { cacheName: ASSETS })).then(
+        (hit) => hit || network.catch(() => caches.match(request, { cacheName: ASSETS })),
+      ),
+    );
     return;
   }
 
-  event.respondWith(caches.match(request, { ignoreSearch: false }).then((hit) => hit || fresh().then(keep)));
+  event.respondWith(
+    stored(() => caches.match(request, { ignoreSearch: false })).then(
+      (hit) =>
+        hit ||
+        fresh()
+          .then((response) => keep(response))
+          .catch(() => caches.match(request)),
+    ),
+  );
 });
 
 self.addEventListener('push', (event) => {

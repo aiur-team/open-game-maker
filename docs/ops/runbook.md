@@ -818,10 +818,11 @@ operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
 `ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
 session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
-Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
-and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
-online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
-for the ticket chat item.
+Executor, editor, game menu, finished task, ticket and New Game Talk surfaces, an editor reply slower than the public
+app's 26-second proxy limit, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; Blobs online after reconnect;
+the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
+(see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
@@ -850,7 +851,7 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
   Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
-  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
+  has no failure (only the items no deploy checks by itself may stay unchecked). It snapshots the database on the api
   volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
   `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
   the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
@@ -1172,8 +1173,8 @@ Run the WebKit text checks against the private shared preview as the fixed QA ma
 `ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
 `qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
 both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
-access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs either an existing QA
-ticket with a worker listening for messages or a finished QA job. The pinned Executor chat requires instance ownership; a refused QA
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs an existing QA ticket with a
+worker listening for messages, a finished QA job or an unfinished one. The pinned Executor chat requires instance ownership; a refused QA
 session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
@@ -1182,19 +1183,31 @@ gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
-gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
+gm qa chat-e2e ticket --sha <deployed-sha> --open-job <job-id|latest>
+gm qa chat-e2e new-game --sha <deployed-sha>
+gm qa chat-e2e editor --slow-reply --sha <deployed-sha> --game <qa-game-id>
 ```
 
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
 main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
 card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
-own conversation on its original branch, including jobs with no tracker issue. Each sends one question, waits up to
-60 seconds for the unique answer in its thread, and refreshes the
-page to check that the question and answer persist. For game and ticket conversations, the work audit compares
+own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
+finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
+not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
+also goes to the task's worker and starts one when none is running, so no deploy runs it by itself. Each sends one
+question, waits up to 60 seconds for the unique answer in the visible part of its thread, and refreshes the page to
+check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+`new-game` opens Talk with no picks, waits for the agent's greeting, asks its question and checks that a refresh keeps
+the same conversation. It compares the QA maker's games, jobs and tickets, then closes the draft it opened. The
+`--slow-reply` check sends the question to the API 24 seconds after Send and gives the browser a 504 two seconds later,
+or a second after a busy API has stored it, as the public app's proxy does to a slow answer. The reply must still reach
+the same turn, and the app must not call the message lost while the agent is answering.
 
 The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
 and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's

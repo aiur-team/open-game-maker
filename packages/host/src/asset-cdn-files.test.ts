@@ -5,6 +5,8 @@ import { serveAssetPort } from './asset-broker.js';
 import { cdnFrameFiles } from './asset-cdn-files.js';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+/** The real clock, for a test that fakes the page's timers: hashing and streams need it. */
+const rest = globalThis.setTimeout;
 const ROOT = 'https://games.example.test/g/game/b1/';
 const API = 'https://api.example.test';
 const BINDING = `frame.${'a'.repeat(43)}`;
@@ -289,6 +291,32 @@ it('asks once for a file that is saved while another request still looks for it 
   answer();
   expect(await (await second).text()).toBe('once');
   expect(asked).toHaveLength(2);
+});
+
+// #3843: the list a device keeps is asked for before anything else, so a silent storage would hold up the whole start.
+it.each(['open', 'match', 'put'])('starts a game from the Worker when the storage never answers: %s', async (call) => {
+  worker({ 'index.html': 'page', 'hero.png': 'hero' });
+  const never = () => new Promise<never>(() => undefined);
+  const device = { ...(await caches.open('')), [call]: never };
+  vi.stubGlobal('caches', { open: call === 'open' ? never : async () => device });
+  // The silence is remembered for one visit, so this is a new one.
+  vi.resetModules();
+  const page = await import('./asset-cdn-files.js');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  const signal = new AbortController().signal;
+  let texts: string[] | undefined;
+  void page.cdnFrameFiles(ROOT, 'files/game/b1', token).then(async (files) => {
+    const read = async (path: string) => (await files!({ path, limit: 1000 }, new Headers(), signal)).response!.text();
+    texts = [await read('index.html'), ...(await Promise.all([read('hero.png'), read('hero.png')]))];
+  });
+  let waited = 0;
+  for (; !texts && waited < 30_000; waited += 250) {
+    for (let turn = 0; turn < 4; turn += 1) await new Promise((resolve) => rest(resolve, 1));
+    await vi.advanceTimersByTimeAsync(250);
+  }
+  vi.useRealTimers();
+  expect(texts).toEqual(['page', 'hero', 'hero']);
+  expect(waited).toBeLessThanOrEqual(3_000);
 });
 
 it('refuses bytes that are not the listed hash', async () => {

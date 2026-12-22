@@ -1,7 +1,9 @@
-import { readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { checkDocuments, validateCard, type AssetCard } from '@ogm/contracts';
 
@@ -78,15 +80,6 @@ export async function cardFiles(root: string): Promise<string[]> {
   return files;
 }
 
-async function* readCardFiles(files: readonly string[]): AsyncGenerator<{ file: string; contents: string }> {
-  for (let at = 0; at < files.length; at += 32) {
-    const group = files.slice(at, at + 32);
-    const contents = await Promise.all(group.map((file) => readFile(file, 'utf8')));
-    for (let position = 0; position < group.length; position++)
-      yield { file: group[position]!, contents: contents[position]! };
-  }
-}
-
 type Parsed = {
   valid: AssetCard[];
   soundSets: SoundSetCard[];
@@ -113,7 +106,10 @@ export async function parseCardFiles(root: string, files: readonly string[]): Pr
     sources: new WeakMap(),
     soundSetPacks: [],
   };
-  for await (const { file, contents } of readCardFiles(files)) {
+  for (const file of files) {
+    // A direct read, then a turn for everything else: awaiting each read took minutes on a busy host (#3417).
+    await nextTurn();
+    const contents = readFileSync(file, 'utf8');
     const path = relative(root, file);
     let doc: unknown;
     try {
@@ -164,7 +160,7 @@ export function packFacts(parsed: Parsed): BuildInfo['packs'] {
   return packs;
 }
 
-async function buildFromFiles(
+export async function buildFromFiles(
   root: string,
   files: readonly string[],
   stamps?: LibraryStamps,
@@ -253,12 +249,15 @@ export async function buildPackIndex(
     sources,
   }: { includeInspiration?: boolean; sources?: Map<ResolvedCard, CardSource> } = {},
 ): Promise<CardIndex> {
-  const files: string[] = [];
   const tops = includeInspiration ? TOPS : ['packs', 'sets'];
-  for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
+  return buildFromFiles(root, await packCardFiles(root, packIds, tops), undefined, sources);
+}
+
+export async function packCardFiles(root: string, packIds: readonly string[], tops = TOPS): Promise<string[]> {
+  const files: string[] = [];
+  for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort())
     for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
-  }
-  return buildFromFiles(root, files, undefined, sources);
+  return files;
 }
 
 /** Find the source document and freshly resolved rights for an inspiration card that will be edited. */

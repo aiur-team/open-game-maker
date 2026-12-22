@@ -11,6 +11,34 @@ export const FRAME_OBSERVER = `(() => {
   window.addEventListener('keydown', (event) => {
     if (!event.repeat) window.parent.postMessage({ type: 'ogm.frame.other.v1' }, '*');
   }, true);
+  // Escape opens the host's pause menu unless the game uses it, which only shows once the game's own listeners ran.
+  const later = window.setTimeout;
+  const reportEscape = (event) => later(() => {
+    if (!event.defaultPrevented) window.parent.postMessage({ type: 'ogm.frame.escape.v1', down: event.type === 'keydown' }, '*');
+  });
+  // One that a menu of the game took goes no further, nor do the repeats of one that was used in here or pressed on the
+  // host's page: the SDK's canvas passes on to the host whatever it gets.
+  let unused = false;
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (event.repeat ? !unused : event.defaultPrevented) event.stopPropagation();
+    if (event.repeat) return;
+    const typing = event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName);
+    unused = !event.defaultPrevented && !typing;
+    if (unused) reportEscape(event);
+  }, true);
+  document.addEventListener('keyup', (event) => { if (event.key === 'Escape') reportEscape(event); }, true);
+  // Browsers forget what had the focus in here when the host's menu takes it. Afterwards the keys go there again.
+  let focused;
+  window.addEventListener('focusin', (event) => { focused = event.target; });
+  // A field that the game itself let go of stays that way, or a phone would bring its keyboard back.
+  window.addEventListener('focusout', () => later(() => {
+    if (document.hasFocus() && document.activeElement === document.body) focused = undefined;
+  }, 100));
+  window.addEventListener('focus', () => {
+    unused = false;
+    if (document.activeElement === document.body && focused?.isConnected) focused.focus({ preventScroll: true });
+  });
   window.__ogmTouchObserverV1 = true;
   // These drawing hooks run after the Mini game realm guards browser globals.
   const Canvas = window.HTMLCanvasElement;
