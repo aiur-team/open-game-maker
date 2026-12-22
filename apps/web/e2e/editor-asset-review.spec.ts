@@ -148,6 +148,8 @@ test('reviews one asset with its picture and a selection in one window from the 
   await expect(drawer).toBeHidden();
   const tags = composer.getByLabel('Tagged assets', { exact: true });
   await expect(tags.locator('.ogm-glass-asset-chip')).toHaveCount(6);
+  // As on the ChatComposer board.
+  await expect(tags.locator('.ogm-glass-asset-chip > img').first()).toHaveCSS('border-radius', '7px');
   await expect(tags.getByRole('img', { name: 'Thumbs up' })).toHaveCount(4);
   await expect(tags.getByRole('img', { name: 'Thumbs down' })).toHaveCount(1);
   expect(saved).toEqual([

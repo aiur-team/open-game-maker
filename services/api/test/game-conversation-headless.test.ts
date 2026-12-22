@@ -176,18 +176,6 @@ describe('createHeadlessConversation', () => {
     expect(charge).toHaveBeenCalledExactlyOnceWith('turn-1', 1_000);
   });
 
-  it('has what is attached and open named in the reply, and their ids in a proposal', async () => {
-    const transport = replying(...Array<string>(3).fill('{"reply":"Hello!"}'));
-    const { conversation } = adapter([transport]);
-    await conversation.answer(input({ turnId: 'attached', message: 'Asset IDs: ["map/crypt/gravestone"]\n\nTaller' }));
-    await conversation.answer(input({ turnId: 'open', view: { scene: 'scene-1' } }));
-    await conversation.answer(input());
-    const told = transport.run.mock.calls.map(([prompt]) =>
-      (prompt as string).includes('A proposal gives the ids too.'),
-    );
-    expect(told).toEqual([true, true, false]);
-  });
-
   it('tells a player chat never to propose work', async () => {
     const transport = replying('{"reply":"Thanks!"}');
     await adapter([transport]).conversation.answer(input({ scope: play }));
@@ -206,6 +194,16 @@ describe('createHeadlessConversation', () => {
     expect(charge).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'conversation_answer_unparsed' }));
   });
+});
+
+it('has what is attached and open named in the reply, and their ids in a proposal', async () => {
+  const transport = replying(...Array<string>(3).fill('{"reply":"Hello!"}'));
+  const { conversation } = adapter([transport]);
+  await conversation.answer(input({ turnId: 'attached', message: 'Asset IDs: ["map/crypt/gravestone"]\n\nTaller' }));
+  await conversation.answer(input({ turnId: 'open', view: { scene: 'scene-1' } }));
+  await conversation.answer(input());
+  const told = transport.run.mock.calls.map(([prompt]) => (prompt as string).includes('A proposal gives the ids too.'));
+  expect(told).toEqual([true, true, false]);
 });
 
 describe('createHeadlessConversation backends and turns', () => {
