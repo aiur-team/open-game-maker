@@ -4,9 +4,24 @@ import { useEditorShell } from '../shell';
 import type { EditorIntent } from '../transactions';
 
 type Value = { value: unknown };
+/** The change that brings the running game to a value. */
+type Preview = (value: unknown) => Pick<EditorIntent, 'doc' | 'patches'>;
 
 /** Longer than the wait before a held key or stick repeats, so holding one is a single change too. */
 const REST_MS = 600;
+
+/** Brings the running game to a value without saving it. The game may refuse it and play on. */
+function useShow(preview?: Preview) {
+  const { frame, session } = useEditorShell().editor;
+  return (value: unknown) => {
+    try {
+      const change = preview?.(value);
+      if (change) frame?.applyDesign(session.headRev, change.doc, change.patches, () => undefined);
+    } catch {
+      /* A game that is starting again cannot show it. It gets the value with the design. */
+    }
+  };
+}
 
 /**
  * A setting whose value moves through steps, such as a slider under a thumb. The running game shows every step at once.
@@ -15,15 +30,17 @@ const REST_MS = 600;
  */
 export function useDraft({
   isSaved,
+  isShown = () => true,
   save,
   preview,
   restMs = REST_MS,
 }: {
   /** The design already holds this value. */
   isSaved(value: unknown): boolean;
+  /** The running game already has this value. It can differ from the design's, such as after its own menu changed it. */
+  isShown?(value: unknown): boolean;
   save(value: unknown): void;
-  /** The change to show in the running game for a step. */
-  preview?(value: unknown): EditorIntent;
+  preview?: Preview;
   restMs?: number;
 }) {
   const { editor, sessionStore } = useEditorShell();
@@ -32,8 +49,9 @@ export function useDraft({
   const [step, setStep] = useState<Value>();
   /** Saving. The row shows it until the design does, or has gone back to what it was. */
   const [sent, setSent] = useState<Value>();
-  const latest = useRef({ step, sent, isSaved, save, preview });
-  latest.current = { step, sent, isSaved, save, preview };
+  const latest = useRef({ step, sent, isSaved, save });
+  latest.current = { step, sent, isSaved, save };
+  const show = useShow(preview);
   const held = useRef(false);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -67,13 +85,7 @@ export function useDraft({
 
   /* Again when another change is saved: the game is then sent the design without this step. A refused step waits for the save. */
   useEffect(() => {
-    if (!step) return;
-    try {
-      const change = latest.current.preview?.(step.value);
-      if (change) frame?.applyDesign(headRev, change.doc, change.patches, () => undefined);
-    } catch {
-      /* A game that is starting again cannot show the step. It gets the value once that is saved. */
-    }
+    if (step) show(step.value);
   }, [step, frame, doc, headRev]);
 
   useEffect(() => {
@@ -95,8 +107,11 @@ export function useDraft({
       clearTimeout(rest.current);
       if (!held.current) rest.current = setTimeout(settle, restMs);
     },
-    /** A value picked in one tap. */
-    pick: (value: unknown) => settle({ value }),
+    /** A value picked in one tap. The design may hold it already while the running game has another one. */
+    pick(value: unknown) {
+      if (!sent && isSaved(value) && !isShown(value)) show(value);
+      settle({ value });
+    },
     /** For the element around the input. */
     row: {
       onPointerDown() {
