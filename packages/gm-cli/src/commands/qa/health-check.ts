@@ -26,7 +26,6 @@ import {
   healthChromiumArgs,
   healthFrameReady,
   healthFreshSignInPath,
-  healthMenuError,
   healthAssetFailure,
   healthResource,
   healthRequestFailure,
@@ -47,6 +46,7 @@ import {
   scopedPlayTarget,
 } from '../../qa-play-route.js';
 import { tapGameStep } from '../../qa-tap-path.js';
+import { checkHostMenu } from '../../qa-host-menu.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
 import { healthContext } from '../../qa-phone-context.js';
@@ -621,14 +621,6 @@ export const command: GmCommand = {
           if (flags['expect-build'] && !observedBuildMatches)
             throw new Error('the tile opened a different build than the one published');
           sampleGameFrames = () => frame.evaluate(samplePlayFrames);
-          const menu = page.getByRole('button', { name: 'Menu', exact: true });
-          if (!(await menu.isVisible())) throw new Error('the host menu button is missing');
-          try {
-            await menu.tap({ trial: true, timeout: 5_000 });
-          } catch (error) {
-            throw healthMenuError(error, failures.includes('health check exceeded its browser deadline'));
-          }
-          await page.screenshot({ path: join(out, 'menu.png'), scale: 'css', timeout: 5_000 });
           const manifest = (await frame.evaluate(async () => {
             const response = await fetch(new URL('manifest.json', location.href), {
               signal: AbortSignal.timeout(15000),
@@ -638,6 +630,8 @@ export const command: GmCommand = {
           })) as PlayManifest;
           if (!hasTapPath(manifest)) throw new Error('manifest names no play tap path');
           const tapPath = firstTapPath(manifest);
+          await checkHostMenu(page, tapPath[0]!, () => failures.includes('health check exceeded its browser deadline'));
+          await page.screenshot({ path: join(out, 'menu.png'), scale: 'css', timeout: 5_000 });
           for (const text of tapPath) {
             await tapGameStep(page, page.frameLocator('.game-frame iframe'), text, 30_000).catch((error: unknown) => {
               gameTapTimedOut = error instanceof Error && error.message.startsWith('locator.tap: Timeout');
