@@ -45,7 +45,7 @@ import {
 } from '../build-chat/attachments.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { readTicketConversation } from './ticket-conversation.js';
-import { completedOutcomes, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
+import { closedOutcome, reviewTickets, workDetail, workReader, workRef, workRows } from './work-view.js';
 const AIUR_BODY_BUDGET = 7_500_000;
 const MessageBody = z.object({
   text: z.string().max(10000),
@@ -262,17 +262,15 @@ routes.get('/games/:gameId/tickets/completed', async (c) => {
     return null;
   });
   if (!snapshot) return c.json({ tickets: [], stale: true });
-  const closed = snapshot.tickets.filter(
-    (ticket) => ticket.closedAt && (!snapshot.stale || scope.owned.has(ticket.ticket)) && belongsToGame(ticket, scope),
-  );
   const runner = workReader(deps);
-  const outcomes = runner ? await completedOutcomes(runner, repo, closed) : null;
-  const tickets = closed
+  // While GitHub can't be read the last good copy stays: it holds nothing this game's people could not see before.
+  const tickets = snapshot.tickets
+    .filter((ticket) => ticket.closedAt && belongsToGame(ticket, scope))
     .map((ticket) => ({
       ticket: ticket.ticket,
       title: ticket.title,
       closedAt: ticket.closedAt,
-      outcome: outcomes?.get(ticket.ticket) ?? ticket.outcome,
+      outcome: runner ? closedOutcome(ticket) : ticket.outcome,
       url: ticket.url,
       jobId: scope.owned.get(ticket.ticket) ?? null,
     }))

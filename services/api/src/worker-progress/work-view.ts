@@ -1,3 +1,4 @@
+import { workFacts } from '@ogm/builder';
 import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 
 import { aiurOff } from '../app/aiur-switch.js';
@@ -14,8 +15,8 @@ const LIVE = ['human-review', 'ci-wait', 'merging', 'rework', 'in-progress'] as 
 // Board states the game menu lists; the activity page also lists a stopped or parked open ticket.
 const MENU = new Set(['queued', ...LIVE]);
 const ACTIVITY = new Set([...MENU, 'error', 'parked']);
-// Closed tickets read through the runner per completed-list request; older ones keep the tracker's close reason.
-const COMPLETED_READS = 50;
+// Tickets read at once after they closed; more than this happens only after a long outage.
+const CLOSED_READS = 50;
 // A runner read that has not answered by then counts as failed, so a hung GitHub call never holds a menu poll.
 const READ_TIMEOUT_MS = 10_000;
 const READ_CONCURRENCY = 8;
@@ -134,25 +135,25 @@ export async function workRows(
 }
 
 /**
- * The outcome for each of a game's closed tickets, in the tracker's wire words the web keys on (`Completed` is Done,
- * anything else Stopped): `Completed` only when the runner reads the work delivered (its PR merged, or closed as
- * completed), else `Cancelled`. Completed says the change merged, never that a build is playable: that needs the
- * served-build proof (#3432). Past the newest COMPLETED_READS, or when a read fails, the tracker's own outcome stays.
+ * A closed ticket's outcome in the tracker's wire words the web keys on (`Completed` is Done, anything else Stopped),
+ * by the runner's own rule: `Completed` only when the work was delivered, else `Cancelled`. GitHub gives every closed
+ * ticket a reason, so its row in the list is enough; without a reason the tracker's word stays. Completed says the
+ * change merged, never that a build is playable: that needs the served-build proof (#3432).
  */
-export async function completedOutcomes(
+export function closedOutcome({ outcome, labels }: TrackerTicket): string {
+  if (outcome === 'Closed') return outcome;
+  const stateReason = outcome === 'Completed' ? 'completed' : 'not_planned';
+  const facts = workFacts({ state: 'closed', stateReason, labels, updatedAt: '', openBlockers: 0 });
+  return facts.outcome === 'delivered' ? 'Completed' : 'Cancelled';
+}
+
+/** Reads tickets that just closed through the runner, for what it records when it first sees one closed. */
+export async function readClosed(
   runner: Pick<WorkRunner, 'read'>,
   repo: Repository,
-  closed: TrackerTicket[],
-): Promise<Map<string, string>> {
-  const read = [...closed].sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? '')).slice(0, COMPLETED_READS);
-  const results = await settled(read, (ticket) => runner.read(workRef(repo, ticket.ticket)));
-  const outcomes = new Map<string, string>();
-  read.forEach((ticket, index) => {
-    const result = results[index]!;
-    if (result.status === 'fulfilled')
-      outcomes.set(ticket.ticket, result.value.outcome === 'delivered' ? 'Completed' : 'Cancelled');
-  });
-  return outcomes;
+  closed: Pick<TrackerTicket, 'ticket'>[],
+): Promise<void> {
+  await settled(closed.slice(0, CLOSED_READS), ({ ticket }) => runner.read(workRef(repo, ticket)));
 }
 
 // The detail panel's status keys (TicketDetail STATUS) for each board state.

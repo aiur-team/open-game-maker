@@ -47,7 +47,8 @@ async function run(
     | 'preview-delayed-ready'
     | 'preview-delayed-alert'
     | 'preview-missing-frame'
-    | 'preview-stuck',
+    | 'preview-stuck'
+    | 'slow-history',
 ) {
   const context = await browser.newContext();
   await context.route(`${origin}/**`, (route) => {
@@ -60,6 +61,8 @@ async function run(
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"other"}' });
     if (url.pathname.endsWith('/commands') && failure !== 'command-allowed' && failure !== 'request')
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"forbidden"}' });
+    // Finished tasks that never arrive; the token must not reach the deploy log.
+    if (url.pathname.endsWith('/tickets/completed')) return;
     if (url.pathname.startsWith('/api/'))
       return route.fulfill({ status: failure === 'request' ? 503 : 200, contentType: 'application/json', body: '{}' });
     if (url.pathname !== paths[screen]) return route.fulfill({ status: 404, body: 'wrong screen' });
@@ -82,6 +85,7 @@ async function run(
     const html = `<!doctype html><body><script>
       Promise.all(${JSON.stringify(requests[screen])}.map((url) => fetch(url)))
         .then(() => { document.body.innerHTML = ${JSON.stringify(rendered)};
+          if (${failure === 'slow-history'}) void fetch('/api/v1/games/${game}/tickets/completed?token=secret');
           if (${Boolean(late)}) setTimeout(() => { document.body.innerHTML += ${JSON.stringify(late)}; }, 250);
           if (${failure === 'preview-delayed-alert'}) setTimeout(() => {
             document.body.insertAdjacentHTML('beforeend', '<p role="alert">A review read failed</p>');
@@ -98,7 +102,14 @@ async function run(
   try {
     const page = await context.newPage();
     const previewTimeout = failure === 'preview-stuck' || failure === 'preview-missing-frame' ? 3_000 : 30_000;
-    return await checkAppRoute(page, origin, game, screen, failure === 'blank' ? 2_000 : 15_000, previewTimeout);
+    return await checkAppRoute(
+      page,
+      origin,
+      game,
+      screen,
+      failure === 'blank' || failure === 'slow-history' ? 2_000 : 15_000,
+      previewTimeout,
+    );
   } finally {
     await context.close();
   }
@@ -171,5 +182,12 @@ describe('the post-deploy screen checks', () => {
   });
   it.each(['activity', 'energy', 'review'] as const)('does not pass a blank %s screen', async (screen) => {
     expect(await run(screen, 'blank')).not.toEqual([]);
+  });
+  it('names the request that a screen still waits for', async () => {
+    const [failure, ...others] = await run('activity', 'slow-history');
+    expect(others).toEqual([]);
+    expect(failure).toMatch(
+      /^\/all\/activity: page or required reads did not finish; still open: GET \/api\/v1\/games\/qa-game\/tickets\/completed \(\d+ s\)$/u,
+    );
   });
 });
