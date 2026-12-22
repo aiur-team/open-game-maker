@@ -198,6 +198,14 @@
   background: var(--night-2);
   color: var(--muted);
 }
+.task-screen .past-icon:has(> img) {
+  overflow: hidden;
+}
+.task-screen .past-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .task-screen .past-copy {
   display: flex;
   flex-direction: column;
