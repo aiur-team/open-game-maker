@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pickBatch } from './asset-batch.js';
 import { serveAssetPort } from './asset-broker.js';
+import { frameHashStore } from './asset-cas.js';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 type Reply = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
@@ -146,6 +147,20 @@ it('hands over a batch’s files when the device can keep nothing', async () => 
   api({ storage: false });
   expect(await open()).toEqual(everyFile);
   expect(timesAsked()).toEqual(names.map(() => 1));
+});
+
+it('leaves a file that already waits here out of the next batch', async () => {
+  api({ storage: false });
+  const [first, second, third] = names as [string, string, string];
+  const limit = 1024 * 1024;
+  const scope = { gameId: 'game', buildId: 'build', maxBytes: limit, waiting: [{ path: second, method: 'GET' }] };
+  const read = frameHashStore(scope, (path) => fetch(`/api/v1/artifacts/bytes/game/build/${path}`))!;
+  const ask = (path: string) => read({ path, limit }, new Headers(), new AbortController().signal);
+  await ask(first);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  (await ask(third)).claim?.release();
+  expect(fetched).toEqual(['assets/cache-plan.json', `${first} ${second}`]);
+  expect(await (await ask(second)).response!.text()).toBe(text(second));
 });
 
 it.each([
