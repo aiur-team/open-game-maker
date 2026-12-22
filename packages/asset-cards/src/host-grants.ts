@@ -120,13 +120,13 @@ export async function standaloneBlobGrants(home: string, game: StandaloneGame): 
 }
 
 /**
- * The files the host lets one private game ship; undefined unless the game, its repository and the instance are all
- * private. Every check reads the file again, so a revoked grant counts at once.
+ * The files the host lets one private game ship; undefined when the host lists none for it, or unless the game, its
+ * repository and the instance are all private. Every check reads the file again, so a revoked grant counts at once.
  */
 export function hostFileGrants(home: string, game: StandaloneGame & GameAudience): HostFileGrant[] | undefined {
   if (game.listed !== false || game.instanceAudience !== 'private' || game.repoVisibility !== 'private')
     return undefined;
-  return gameDocument(home, game)?.files ?? [];
+  return gameDocument(home, game)?.files;
 }
 
 /** Granted inputs may be staged only from the registered checkout, with the host registry isolated. */

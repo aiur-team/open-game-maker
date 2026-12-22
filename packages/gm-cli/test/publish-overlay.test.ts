@@ -353,12 +353,16 @@ async function publishGranted(...build: string[]) {
   const game = { ...facts, instanceAudience: 'private', game: { ...facts.game, repoVisibility: 'private' } };
   let outcome: { code: number; err: string; notes: unknown[] } | undefined;
   await withOverlayApi(game, async (api, uploads) => {
-    const result = await runOverlayPublish(f.checkout, f.sha, api, fakeOverlayTools(), home, undefined, home);
-    outcome = {
-      code: result.code,
-      err: result.err.join('\n'),
-      notes: uploads.map(({ bytes }) => uploadedNotes(home, bytes)),
-    };
+    const { code, err } = await runOverlayPublish(
+      f.checkout,
+      f.sha,
+      api,
+      fakeOverlayTools(),
+      home,
+      undefined,
+      home,
+    ).catch((error: Error) => ({ code: 1, err: [error.message] }));
+    outcome = { code, err: err.join('\n'), notes: uploads.map(({ bytes }) => uploadedNotes(home, bytes)) };
   });
   return outcome!;
 }
@@ -370,14 +374,14 @@ it('records with the build that the host granted it files', async () => {
 }, 120_000);
 
 it.each([
-  ['its own record', 'printf \'{"hostFileGrants":false}\' > dist/.ogm-release-notes.json', 'EEXIST'],
+  ['its build writes its own record', 'printf \'{"hostFileGrants":false}\' > dist/.ogm-release-notes.json', 'EEXIST'],
   [
-    'a Mini export',
+    'it includes a Mini export',
     'printf \'{"id":"blobs","sdk":"1.0.0","portable":{"targets":["mini"]}}\' > dist/manifest.json',
     'cannot include a Mini export',
   ],
 ])(
-  'does not upload a game with host file grants that ships %s',
+  'does not upload a game with host file grants when %s',
   async (_name, line, message) => {
     const published = await publishGranted(line);
     expect(published).toMatchObject({ code: 1, err: expect.stringContaining(message), notes: [] });

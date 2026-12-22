@@ -62,7 +62,6 @@ describe('standalone host blob grants', () => {
     const env = { OGM_DATA_DIR: '/registry' };
     await expect(standalonePublishGrants(home, registered, {}, otherCheckout, () => '')).resolves.toEqual({
       blobs: new Map(),
-      files: [],
     });
     save(document);
     await expect(standalonePublishGrants(home, registered, {}, checkout, origin)).rejects.toThrow('host game registry');
@@ -73,10 +72,7 @@ describe('standalone host blob grants', () => {
       standalonePublishGrants(home, registered, env, checkout, () => 'https://github.com/Example/Other.git'),
     ).rejects.toThrow('registered checkout and repository origin');
     const blobs = await standaloneBlobGrants(home, game);
-    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual({
-      blobs,
-      files: [],
-    });
+    await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual({ blobs });
     save({ ...document, blobs: [], files: [file] });
     await expect(standalonePublishGrants(home, registered, env, otherCheckout, origin)).rejects.toThrow(
       'registered checkout and repository origin',
@@ -119,12 +115,12 @@ describe('host file grants', () => {
     expect(hostFileGrants(home, { ...game, ...audience, listed: true })).toBeUndefined();
     expect(hostFileGrants(home, { ...game, ...audience, instanceAudience: 'public' })).toBeUndefined();
     expect(hostFileGrants(home, { ...game, ...audience, repoVisibility: 'public' })).toBeUndefined();
-    expect(hostFileGrants(home, { ...game, ...audience, gameId: 'g_other' })).toEqual([]);
-    expect(hostFileGrants(home, { ...game, ...audience, repo: { owner: 'example', name: 'other' } })).toEqual([]);
+    expect(hostFileGrants(home, { ...game, ...audience, gameId: 'g_other' })).toBeUndefined();
+    expect(hostFileGrants(home, { ...game, ...audience, repo: { owner: 'example', name: 'other' } })).toBeUndefined();
     writeHostGrants(home, identity, []);
     expect(hostFileGrants(home, { ...game, ...audience })).toEqual([]);
     rmSync(path);
-    expect(hostFileGrants(home, { ...game, ...audience })).toEqual([]);
+    expect(hostFileGrants(home, { ...game, ...audience })).toBeUndefined();
   });
 
   it('treat a broken file as a host fault, never as no grant', () => {

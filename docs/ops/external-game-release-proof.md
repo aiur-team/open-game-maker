@@ -93,6 +93,9 @@ To list or export the game, remove the files from the repository and from the gr
 export it after that. Such a game keeps publishing with `gm publish`: a listed one refuses builds from its own jobs,
 because they carry no record. A grant file that cannot be read counts as a grant until it is repaired.
 
+An export from a folder without a GitHub origin can't be matched to a game, so the host refuses it while it grants files
+to any game.
+
 On another computer, `gm export` can't see this host's grants or its registry. It still refuses every asset whose lock
 entry says `redistribution: none`. It can't tell that a file holds a street address, or that an asset with `in-build`
 rights was granted.
