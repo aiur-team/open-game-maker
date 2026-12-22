@@ -1,9 +1,8 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
 import type { VoiceTarget } from '@ogm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
@@ -74,17 +73,19 @@ export function GameConversation({
     text: string;
     attachments: ComposerAttachment[];
   }>(undefined);
-  const [ownerOnly, setOwnerOnly] = useState(false);
   const queries = useQueryClient();
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
-  const { turns, loading, historyError, accessDenied, reload, send, sendDraft, observe } = useGameConversation({
-    gameId,
-    branchId,
-    taskJobId,
-    viewerId,
-    active,
-  });
+  const thread = useGameConversation({ gameId, branchId, taskJobId, viewerId, active });
+  const { turns, loading, historyError, accessDenied, ownerOnly, reload, send, sendDraft, observe } = thread;
+  // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
+  const closed = ownerOnly && accessDenied;
+  useEffect(() => {
+    const box = draftRef.current;
+    if (!closed || !box) return;
+    box.setAttribute('disabled', '');
+    return () => box.removeAttribute('disabled');
+  }, [closed, draftRef]);
   const voiceEnabled = Boolean(dictationTarget && branchId && !taskJobId && !loading && !historyError && !accessDenied);
   const voiceTarget = useMemo<VoiceTarget | undefined>(
     () =>
@@ -138,9 +139,7 @@ export function GameConversation({
         },
       );
     } catch (error) {
-      // Access refusals never leave a retryable turn. Restore the draft once the composer unlocks.
-      if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
-        setOwnerOnly(true);
+      // A refused send leaves no retryable turn. Restore the draft once the composer unlocks.
       sendingDraft.current = { element, text: originalText, attachments };
       throw error;
     }
@@ -205,7 +204,7 @@ export function GameConversation({
             </GlassChatMessage>
             {(turn.delivery === 'failed' || retryStart) && (
               <GlassChatMessage tone="agent" role="alert">
-                {retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.'}{' '}
+                {turn.limit ?? (retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.')}{' '}
                 <GlassButton
                   size="sm"
                   disabled={confirming}

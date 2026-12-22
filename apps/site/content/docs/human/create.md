@@ -16,7 +16,7 @@ Describe your new game out loud or in writing. Choose a style and sound, and agr
 
 ## Pick a style
 
-Pick one style, such as pixel, low poly or isometric, for a consistent look. After Sound, describe your logo and fonts in chat, then pick a logo or skip.
+Pick one style, like pixel or low poly. Like or dislike visuals in Assets. Choose sound. Pick a font or skip. Describe a logo and background, then choose or skip.
 
 ## Bring your own assets
 

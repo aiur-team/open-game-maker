@@ -107,24 +107,19 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await expect.poll(() => newGameState(page).then((state) => state?.picks.family?.picks)).toContain('smallscaleint');
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'World' })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Step 4 of 11' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Step 4 of 10' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Camera' })).toHaveCount(0);
   await selectOption(page, page.getByRole('button', { name: 'Sky islands' }), 'world', 'sky');
   await activate(page, 'Next');
   await selectOption(page, page.getByRole('button', { name: 'Solo' }), 'players', 'single');
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
-  await activate(page, /^SSI \(SmallScaleInt\),/);
   await activate(page, /^Characters,/);
-  await activate(page, /^Knight$/);
+  await activate(page, 'Select Knight');
   await activate(page, 'Next');
-  await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
-  await expect(page.getByLabel('Sprites: 1')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
-  await activate(page, 'Next');
-  await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await activate(page, 'Skip');
-  await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
   await activate(page, 'Skip');
   await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
   // Kevin, 2026-12-20: a chat: nothing is made until a message is sent with the standard send arrow.
@@ -136,7 +131,7 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await expect(page.getByRole('button', { name: 'Background', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await activate(page, 'Skip');
 
-  await expect(page.getByRole('img', { name: 'Step 11 of 11' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Step 10 of 10' })).toBeVisible();
   await expect(page.getByText('“Moonlit”')).toBeVisible();
   await expect(page.getByText('Three small islands will make a good first version.')).toBeVisible();
   expect(routes.logoRequests.at(-1)).toMatchObject({
@@ -456,19 +451,7 @@ test('wizard headers follow the viewport layout and clear Back', async ({ page }
   const header = page.locator('.new-game-screen > header, .new-logo-step > header, .ngf > .top');
   const title = header.getByRole('heading', { level: 1 });
   const back = header.getByRole('button', { name: 'Back', exact: true });
-  for (const step of [
-    'genre',
-    'vibe',
-    'family',
-    'world',
-    'players',
-    'adjust',
-    'summary',
-    'fonts',
-    'sound',
-    'logo',
-    'talk',
-  ]) {
+  for (const step of ['genre', 'vibe', 'family', 'world', 'players', 'adjust', 'sound', 'fonts', 'logo', 'talk']) {
     await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
       (key) => (window.__ogmHost?.get('new') as NewGameTestApi | undefined)?.step === key,

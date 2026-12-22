@@ -26,7 +26,7 @@
   },
   "apps/web/src/app/StudioMenu.tsx": {
     "own-modal-sheet": 1,
-    "own-progress-bar": 5
+    "own-progress-bar": 4
   },
   "apps/web/src/app/VolumeCircle.tsx": {
     "own-progress-bar": 1
@@ -90,7 +90,6 @@
     "own-progress-bar": 1
   },
   "apps/web/src/features/game-menu/NeedsYou.tsx": {
-    "own-button": 1,
     "own-modal-sheet": 1
   },
   "apps/web/src/features/game-menu/family/SettingsPages.tsx": {

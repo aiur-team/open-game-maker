@@ -28,9 +28,9 @@ describe('NewGameFrame', () => {
     expect(container.querySelector('section.new-game-screen.cat > header.new-game-head.top > h1')).toHaveTextContent(
       'Look',
     );
-    const dots = screen.getByRole('img', { name: 'Step 3 of 11' });
+    const dots = screen.getByRole('img', { name: 'Step 3 of 10' });
     expect(dots).toHaveClass('dots');
-    expect([...dots.children].map((dot) => dot.className)).toEqual(['done', 'done', 'on', ...Array(8).fill('')]);
+    expect([...dots.children].map((dot) => dot.className)).toEqual(['done', 'done', 'on', ...Array(7).fill('')]);
     for (const [name, classes, handler] of [
       ['Back', ['gb', 'round'], back],
       ['Skip', ['gb'], skip],

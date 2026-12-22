@@ -156,14 +156,13 @@ function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQu
     return;
   if (use !== undefined && use !== 'in-game') return;
   if (Object.values(filters).some((value) => value !== undefined)) return;
-  if (
-    kinds?.length &&
-    !(browse.path[0] === 'audio' && ['music', 'sfx', 'voice'].every((kind) => kinds.some((value) => value === kind)))
-  )
-    return;
   const scope = paths[use === 'in-game' ? 'game' : 'all'];
   const path = browse.path.join('/');
-  return Object.prototype.hasOwnProperty.call(scope, path) ? scope[path] : undefined;
+  const saved = Object.prototype.hasOwnProperty.call(scope, path) ? scope[path] : undefined;
+  if (!saved || !kinds?.length) return saved;
+  // A kinds filter that hides nothing on this path still matches its summary.
+  const hides = ([kind, count]: [string, number]) => count > 0 && !kinds.some((value) => value === kind);
+  return Object.entries(saved.stats.facets.kind ?? {}).some(hides) ? undefined : saved;
 }
 
 /** Answer a represented browse page from its saved summary; Atlas is still merged live. */

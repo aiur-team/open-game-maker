@@ -1,0 +1,83 @@
+.asset-browser-ratings.ogm-dialog {
+  inset: 8px auto auto 8px;
+  width: min(440px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  gap: 8px;
+  padding: 8px;
+  overflow: hidden;
+}
+.asset-browser-ratings-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline-start: 6px;
+}
+.asset-browser-ratings-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 700 calc(15px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
+}
+.asset-browser-ratings-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  border-radius: var(--ogm-radius-lg);
+}
+.asset-browser-ratings .ogm-menu-list::before {
+  inset: 0;
+  background: var(--ogm-component-rim);
+}
+.ogm-menu-list > .asset-browser-rating.ogm-glass-row {
+  gap: 4px;
+  padding: 6px;
+}
+.asset-browser-rating-art {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: 4px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-sm);
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-rating-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.asset-browser-rating-art img:is(.asset-browser-image-contain, .asset-browser-image-pixel) {
+  object-fit: contain;
+}
+.asset-browser-rating-art img.asset-browser-image-pixel {
+  image-rendering: pixelated;
+}
+.asset-browser-rating-text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+/* Takes of one track differ only at the end of their names, so a long name wraps. */
+.asset-browser-rating-name {
+  padding-inline: 8px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
+  overflow-wrap: anywhere;
+}
+.asset-browser-rating-text .ogm-glass-input {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--ogm-radius-xs);
+}
+/* Many rows of live blur stop phone WebKit from finishing a frame. */
+.asset-browser-rating .ogm-glass-orb {
+  flex: none;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.asset-browser-rating .asset-browser-rating-remove {
+  width: 32px;
+  min-width: 32px;
+}

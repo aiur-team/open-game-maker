@@ -93,6 +93,8 @@ export function* rankCatalogMatches(
     total++;
     if (orderedOffset !== undefined) {
       if (total > orderedOffset && rows.length < limit!) rows.push(row(asset));
+      // Only facets need every match. One match past the page is enough to know there is a next page.
+      else if (!count && total > orderedOffset + limit!) break;
     } else if (limit === undefined) rows.push(row(asset));
     else if (limit > 0) {
       // A discarded row has `limit` predecessors from its own pack, even after ties alternate between packs.

@@ -1,9 +1,11 @@
+import { workFacts } from '@ogm/builder';
 import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
 
 import { aiurOff } from '../app/aiur-switch.js';
 import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
 import type { ticketScope } from './scope.js';
+import { plannedStep, taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
 
 type Repository = { owner: string; name: string };
@@ -14,8 +16,6 @@ const LIVE = ['human-review', 'ci-wait', 'merging', 'rework', 'in-progress'] as 
 // Board states the game menu lists; the activity page also lists a stopped or parked open ticket.
 const MENU = new Set(['queued', ...LIVE]);
 const ACTIVITY = new Set([...MENU, 'error', 'parked']);
-// Closed tickets read through the runner per completed-list request; older ones keep the tracker's close reason.
-const COMPLETED_READS = 50;
 // A runner read that has not answered by then counts as failed, so a hung GitHub call never holds a menu poll.
 const READ_TIMEOUT_MS = 10_000;
 const READ_CONCURRENCY = 8;
@@ -70,7 +70,7 @@ export function withTimeout<R>(read: Promise<R>): Promise<R> {
 }
 
 // Runs `read` over items at most READ_CONCURRENCY at a time, keeping each result or failure in place.
-async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+export async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
   const results: PromiseSettledResult<R>[] = new Array(items.length);
   let next = 0;
   const lane = async () => {
@@ -134,25 +134,26 @@ export async function workRows(
 }
 
 /**
- * The outcome for each of a game's closed tickets, in the tracker's wire words the web keys on (`Completed` is Done,
- * anything else Stopped): `Completed` only when the runner reads the work delivered (its PR merged, or closed as
- * completed), else `Cancelled`. Completed says the change merged, never that a build is playable: that needs the
- * served-build proof (#3432). Past the newest COMPLETED_READS, or when a read fails, the tracker's own outcome stays.
+ * A closed ticket's outcome in the tracker's wire words the web keys on (`Completed` is Done, anything else Stopped),
+ * by the runner's own rule: `Completed` only when the work was delivered, else `Cancelled`. GitHub gives every closed
+ * ticket a reason, so its row in the list is enough; without a reason the tracker's word stays. Completed says the
+ * change merged, never that a build is playable: that needs the served-build proof (#3432).
  */
-export async function completedOutcomes(
+export function closedOutcome({ outcome, labels }: TrackerTicket): string {
+  if (outcome === 'Closed') return outcome;
+  const stateReason = outcome === 'Completed' ? 'completed' : 'not_planned';
+  const facts = workFacts({ state: 'closed', stateReason, labels, updatedAt: '', openBlockers: 0 });
+  return facts.outcome === 'delivered' ? 'Completed' : 'Cancelled';
+}
+
+/** Reads tickets through the runner, for what it records about them, and returns the ones it could not read. */
+export async function unreadable(
   runner: Pick<WorkRunner, 'read'>,
   repo: Repository,
-  closed: TrackerTicket[],
-): Promise<Map<string, string>> {
-  const read = [...closed].sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? '')).slice(0, COMPLETED_READS);
-  const results = await settled(read, (ticket) => runner.read(workRef(repo, ticket.ticket)));
-  const outcomes = new Map<string, string>();
-  read.forEach((ticket, index) => {
-    const result = results[index]!;
-    if (result.status === 'fulfilled')
-      outcomes.set(ticket.ticket, result.value.outcome === 'delivered' ? 'Completed' : 'Cancelled');
-  });
-  return outcomes;
+  tickets: string[],
+): Promise<string[]> {
+  const results = await settled(tickets, (ticket) => runner.read(workRef(repo, ticket)));
+  return tickets.filter((_, index) => results[index]!.status === 'rejected');
 }
 
 // The detail panel's status keys (TicketDetail STATUS) for each board state.
@@ -162,20 +163,25 @@ const DETAIL_STATUS: Record<string, string> = {
   'human-review': 'waiting_on_creator',
 };
 
-/** Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup. */
-async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
-  for (const state of ['open', 'closed'] as const) {
-    const snapshot = await deps.registry.trackerTickets!(repo, state).catch(() => null);
-    const found = snapshot?.tickets.find((item) => item.ticket === ticket);
-    if (found) return found;
-  }
-  return deps.registry.trackerTicket ? deps.registry.trackerTicket(repo, ticket).catch(() => null) : null;
+/**
+ * Finds a game-scoped ticket's tracker row for its title, labels and link: in the shared open list, else by itself. The
+ * closed list pages through everything the repository ever finished (about 35 s for 2,000), too long for a screen to wait.
+ * Past its own time limit it answers null, so a slow list costs a ticket its title and lane but not its state.
+ */
+export async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
+  const read = async () => {
+    const open = await deps.registry.trackerTickets!(repo, 'open').catch(() => null);
+    const found = open?.tickets.find((item) => item.ticket === ticket);
+    return found ?? deps.registry.trackerTicket?.(repo, ticket, { includeClosed: true }) ?? null;
+  };
+  return withTimeout(read()).catch(() => null);
 }
 
 /**
- * The detail panel for a ticket the work runner serves: where it stands and its PR. Media, phase and the worker's
- * timeline are aiur's; with aiur off the panel shows none rather than failing. The worker's stills have their own read
- * (`ticket-workflow/stills.ts`), so a slow copy never holds this one. The caller has checked ownership.
+ * The detail panel for a ticket the work runner serves: what its plan asks for, where it stands and its PR. Media,
+ * phase and the worker's timeline are aiur's; with aiur off the panel shows none rather than failing. The worker's
+ * stills have their own read (`ticket-workflow/stills.ts`), so a slow copy never holds this one. The caller has checked
+ * ownership.
  */
 export async function workDetail(
   deps: AppDeps,
@@ -184,10 +190,17 @@ export async function workDetail(
   scope: Scope,
   ticket: string,
 ): Promise<TicketDetailView> {
-  const [facts, row] = await Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]);
-  const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? 'queued';
-  const status =
-    facts.state !== 'closed' && facts.blocked ? 'blocked' : facts.state !== 'closed' && facts.held ? 'held' : board;
+  const job = scope.owned.get(ticket);
+  const [facts, row] = await Promise.all([
+    withTimeout(runner.read(workRef(repo, ticket))),
+    trackerRow(deps, repo, ticket),
+  ]);
+  // Only its labels say whether a ticket that has not started is queued, parked or stopped, so it is never guessed.
+  const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? (row ? 'queued' : 'unknown');
+  const open = facts.state !== 'closed';
+  // Until a planner's step starts, its own request's issue blocks it. It reads as queued or parked, as in Build order.
+  const blocked = facts.blocked && !(facts.state === 'open' && plannedStep(deps.db, job));
+  const status = open && blocked ? 'blocked' : open && facts.held ? 'held' : board;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
@@ -209,5 +222,6 @@ export async function workDetail(
     media: [],
     mediaPending: 0,
     timeline: [],
+    plan: taskPlan(deps.db, job, Number(ticket)),
   };
 }

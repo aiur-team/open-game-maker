@@ -2,7 +2,6 @@ import { GlassBoardOption } from '../../components/glass';
 import { ICONS } from '../../icons';
 
 const ICON_ALIASES: Record<string, string> = {
-  rpg: 'edit',
   space: 'spaceW',
   single: 'solo',
   multi: 'party',

@@ -76,7 +76,7 @@
 +
  def main():
      lk = open(f"{S}/fleet-tick{'.dry' if DRY else ''}.lock", "w")
-@@ -312,6 +383,12 @@
+@@ -313,6 +384,12 @@
          open(QUEUE, "w").write("".join(l + "\n" for l in qlines[:cut] + top + qlines[cut:] + end))
  
 -    # 4. Launch from the queue while the gate passes.
@@ -90,15 +90,27 @@
 +        log(f"APP INTAKE prioritized {len(app_keys)} issue(s)")
      keep, launched = [], 0
      pc_live = None
-@@ -325,4 +402,7 @@
+@@ -326,5 +403,8 @@
              continue
          kind, n, opts = parts[0], parts[1], parts[2:]
+-        if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING:
 +        app_intake = opts == ["--app-intake"]
 +        if app_intake:
 +            opts = []  # The fleet owns this marker; codex-launch never sees it.
-         if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING:
++        if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING + (2 if app_intake else 0):  # 12-22 #3756: a request made in the app never waits for our own work
              keep += lines[i:]; log(f"FULL {MAX_RUNNING} running; {len(lines) - i} queued"); break
-@@ -343,4 +423,9 @@
+         if (kind, n) in units and "--resume" in opts:  # a follow-up run: new notes are on the ticket, start it when this run ends
+@@ -335,7 +415,7 @@
+             log(f"QUEUE drop {kind}-{n}: cloud-owned or nuc-skip"); continue
+         top = {" ".join(l.split()[:2]) for l in open(f"{S}/kevin-six.txt") if l.strip()} if os.path.exists(f"{S}/kevin-six.txt") else set()
+-        if os.path.exists(f"{S}/pr-brake") and "--resume" not in opts and f"{kind} {n}" not in top:  # 12-21: too many open PRs, finish those first (pr-backlog.py)
++        if os.path.exists(f"{S}/pr-brake") and "--resume" not in opts and not app_intake and f"{kind} {n}" not in top:  # 12-21: too many open PRs, finish those first (pr-backlog.py)
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: PR brake on, only PR work and Kevin's priorities launch"); continue
+-        if os.path.exists(f"{S}/freeze-on") and "--resume" not in opts:
++        if os.path.exists(f"{S}/freeze-on") and "--resume" not in opts and not app_intake:
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: freeze on, only --resume drain lines launch"); continue
+         info = gh_json(["issue", "view", n, "-R", REPO[kind], "--json", "state,labels,comments"])
+@@ -347,4 +427,9 @@
          if own and "own:nuc" not in own:  # 12-21: one claim label per ticket across the NUC, the PC and both clouds
              log(f"QUEUE drop {kind}-{n}: claimed by {own[0]}"); continue
 +        labels = {l["name"].lower() for l in info["labels"]}
@@ -108,7 +120,7 @@
 +            log(f"QUEUE drop {kind}-{n}: app work is no longer ready"); continue
          if any("worker is on this ticket on the PC" in c["body"] and c.get("createdAt", "") > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 172800)) for c in info["comments"]):  # 12-21: only a claim from the last 2 days counts; old PC claims held 2882 after the PC stopped
              log(f"QUEUE drop {kind}-{n}: PC-owned (Executor comment)"); continue
-@@ -351,9 +436,13 @@
+@@ -355,9 +440,13 @@
          if kind == "core" and n in pc_live:
              keep.append(line); log(f"QUEUE keep {kind}-{n}: live on the PC"); continue
 -        b = sh(["gh", "api", f"repos/{REPO[kind]}/issues/{n}/dependencies/blocked_by", "-q", '[.[]|select(.state=="open")|.number]|join(" ")'])
@@ -122,14 +134,14 @@
 -        labels = {l["name"] for l in info["labels"]}
 -        threshold = 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
 +        # Creator work may launch up to the existing pause boundary; memory and Zomboid checks still apply.
-+        threshold = 85 if app_ready else 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
++        threshold = 200 if app_ready else 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
          ok, why = gate(threshold)
          if not ok:
-@@ -362,2 +451,3 @@
+@@ -366,2 +455,3 @@
          if DRY:
 +            units[(kind, n)] = NOW
              log(f"would launch {kind}-{n}: {' '.join(shlex.quote(x) for x in cmd)} ({why})"); launched += 1; continue
-@@ -369,6 +459,9 @@
+@@ -373,6 +463,9 @@
          log(f"LAUNCH {kind}-{n} [{be}] {' '.join(opts)}: {tail}")
          if r.returncode == 0:
 +            units[(kind, n)] = NOW

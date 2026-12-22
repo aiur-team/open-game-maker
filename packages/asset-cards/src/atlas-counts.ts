@@ -69,8 +69,21 @@ export function warmAtlasCounts(file: string, persist = true): void {
   }
 }
 
+/**
+ * How many sprites there are, from the first and last row number. The builder numbers them without gaps, because a row's
+ * number is also its place in the picture arrays. Counting them reads a whole index of 1.4 million captions, on the thread
+ * that answers requests: after a restart that kept the API from answering for minutes (#3794).
+ */
+export function atlasSize(db: DatabaseSync): number {
+  const { first, last } = db
+    .prepare('SELECT (SELECT MIN(row_id) FROM sprites) AS first, (SELECT MAX(row_id) FROM sprites) AS last')
+    .get() as { first: number | null; last: number | null };
+  return first === null || last === null ? 0 : last - first + 1;
+}
+
 /** Count exactly; cached FTS vocabulary avoids walking millions of postings for common words. */
 export function countAtlasMatches(db: DatabaseSync, file: string, match: string): number {
+  if (!match) return atlasSize(db);
   const version = signature(file);
   const cached = prepared.get(file);
   const single = /^"([a-z0-9]+)"$/.exec(match)?.[1];
@@ -91,11 +104,9 @@ export function countAtlasMatches(db: DatabaseSync, file: string, match: string)
   const key = `${file}\0${version}\0${match}`;
   const prior = recent.get(key);
   if (prior !== undefined) return prior;
-  const result = match
-    ? (db.prepare('SELECT COUNT(*) AS total FROM sprites_fts WHERE sprites_fts MATCH ?').get(match) as {
-        total: number;
-      })
-    : (db.prepare('SELECT COUNT(*) AS total FROM sprites').get() as { total: number });
+  const result = db.prepare('SELECT COUNT(*) AS total FROM sprites_fts WHERE sprites_fts MATCH ?').get(match) as {
+    total: number;
+  };
   recent.set(key, result.total);
   if (recent.size > 128) recent.delete(recent.keys().next().value!);
   return result.total;
