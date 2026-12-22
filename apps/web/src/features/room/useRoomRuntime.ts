@@ -5,6 +5,7 @@ import type { AuthorityMode, Envelope, ServerMessage } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
 import { createRoomConnection, type RoomConnection } from '../../net';
+import { untilAnswered } from '../../net/room-answer';
 import { roomGrantState, storeRoomGrant, type RoomGrant } from '../../routes/join/grant-store';
 import type { GameFrameController } from '../editor/frame';
 import { fromRoomClient, type RoomSession, type RoomSessionSnapshot } from './session';
@@ -34,11 +35,9 @@ export type RoomRuntime = {
 };
 
 const joiningSnapshot: RoomSessionSnapshot = { status: 'connecting', members: {} };
-const missingGrantSnapshot: RoomSessionSnapshot = {
-  status: 'rejected',
-  rejection: { code: 'GRANT_INVALID' },
-  members: {},
-};
+
+const freshGrant = (roomId: string, wanted: () => boolean) =>
+  untilAnswered(() => api<Omit<RoomGrant, 'expiresAt'>>(`/rooms/${encodeURIComponent(roomId)}/grant`), wanted);
 
 export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
   const { frame, roomId, testMode, canInspect } = options;
@@ -156,15 +155,13 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
       setSession(undefined);
       setSnapshot(joiningSnapshot);
       let active = true;
-      void api<Omit<RoomGrant, 'expiresAt'>>(`/rooms/${encodeURIComponent(roomId)}/grant`)
-        .then((fresh) => {
-          if (!active || fresh.roomId !== roomId) return;
-          storeRoomGrant(fresh);
-          setGrantVersion((version) => version + 1);
-        })
-        .catch(() => {
-          if (active) setSnapshot(missingGrantSnapshot);
-        });
+      void freshGrant(roomId, () => active).then((answer) => {
+        if (!active || answer === undefined) return;
+        if ('refused' in answer) return setSnapshot({ status: 'rejected', rejection: answer.refused, members: {} });
+        if (answer.joined.roomId !== roomId) return;
+        storeRoomGrant(answer.joined);
+        setGrantVersion((version) => version + 1);
+      });
       return () => {
         active = false;
       };
@@ -210,7 +207,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
         if (next.status === 'connected') pending.resolve();
         else {
           latest.current.cancelRoom?.();
-          pending.reject(new Error('Room connection failed'));
+          pending.reject(new Error(JSON.stringify(next.rejection)));
         }
       }
     };

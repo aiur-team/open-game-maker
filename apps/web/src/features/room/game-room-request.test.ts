@@ -1,8 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
+import { notifyState } from '../../lib/notify/slice';
 import { handleGameRoomRequest } from './game-room-request';
 
-vi.mock('../../lib/api/client', () => ({ api: vi.fn() }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
 const mockApi = vi.mocked(api);
 const room = {
   roomId: 'room',
@@ -106,4 +110,27 @@ it('rejects external invitations and requests while already in a room', async ()
   expect(mockApi).not.toHaveBeenCalled();
   expect(send.mock.calls.map(([reply]) => reply.payload.ok)).toEqual([false, false]);
   expect(activate).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['a full room', () => Promise.reject(new Error('{"code":"ROOM_FULL","max":4}')), 'Room is full (4)'],
+  ['a room that ended', () => Promise.reject(new ApiError(410, { error: 'room_ended' })), 'Room ended'],
+  ['a wrong code', () => Promise.reject(new ApiError(404, { error: 'not_found' })), undefined],
+])('says what is wrong with %s, which the game cannot know', async (_case, activate, text) => {
+  mockApi.mockResolvedValueOnce(room);
+  const send = vi.fn();
+  const before = notifyState().toasts.length;
+  await handleGameRoomRequest(message('net.room.join', { requestId: 'five', invite: '0123' }), {
+    gameId: 'game',
+    branchId: 'main',
+    buildId: 'build',
+    send,
+    activate,
+    leave,
+  });
+  expect(send).toHaveBeenCalledWith(
+    expect.objectContaining({ payload: { requestId: 'five', ok: false, error: 'Room request failed' } }),
+  );
+  const said = notifyState().toasts.slice(before);
+  expect(said.map((toast) => toast.text)).toEqual(text ? [text] : []);
 });

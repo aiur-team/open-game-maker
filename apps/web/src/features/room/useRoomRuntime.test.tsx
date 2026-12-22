@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Envelope, RoomState, ServerMessage } from '@ogm/contracts';
 
 import type { OgmHost } from '../../app/testHook';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { createRoomStore } from '../../net/room-store';
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../net', () => ({ createRoomConnection: mocks.createRoomConnection }));
-vi.mock('../../lib/api/client', () => ({ api: vi.fn() }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
 vi.mock('../../routes/join/grant-store', () => ({
   roomGrantState: mocks.roomGrantState,
   storeRoomGrant: mocks.storeRoomGrant,
@@ -77,6 +80,22 @@ it.each([false, true])(
     expect(mocks.createRoomConnection).toHaveBeenCalledWith(expect.objectContaining({ syncDesign: canInspect }));
   },
 );
+
+it('waits for the network after a reload, and says why when the API refuses', async () => {
+  mocks.roomGrantState.mockReturnValue(null);
+  vi.mocked(api)
+    .mockRejectedValueOnce(new TypeError('Load failed'))
+    .mockRejectedValueOnce(new TypeError('Load failed'))
+    .mockRejectedValueOnce(new ApiError(410, { error: 'room_ended' }));
+  const { result } = renderHook(() =>
+    useRoomRuntime({ frame: { sendRoomMessage: vi.fn() }, roomId: 'room-1', testMode: false }),
+  );
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(result.current.snapshot).toMatchObject({ status: 'connecting' });
+  await waitFor(() =>
+    expect(result.current.snapshot).toMatchObject({ status: 'rejected', rejection: { code: 'ROOM_ENDED' } }),
+  );
+});
 
 afterEach(() => {
   delete window.__ogmHost;

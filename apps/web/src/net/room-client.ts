@@ -3,7 +3,6 @@ import {
   RoomClientMessageSchema,
   RoomServerMessageSchema,
   RoomStateV2Schema,
-  JoinRejectionSchema,
   LIMITS,
   PROTOCOL_VERSION,
   type RoomClientMessage,
@@ -15,6 +14,7 @@ import {
 } from '@ogm/contracts/browser';
 
 import { api } from '../lib/api/client';
+import { untilAnswered } from './room-answer';
 import { useRoom, type RoomStoreApi } from './room-store';
 import { roomStateV1From, serverMessageV1 } from './room-state-v1';
 
@@ -81,7 +81,7 @@ export class RoomClient {
   private matchResumeTimer?: ReturnType<typeof setTimeout>;
   private bestPingRtt?: number;
   private pingPhaseUnsubscribe?: () => void;
-  private refreshInFlight?: { operationId: number; promise: Promise<boolean> };
+  private refreshInFlight?: { operationId: number; promise: Promise<void> };
   private consentedLeave = false;
   private reconnectingOperationId?: number;
   private welcomed = false;
@@ -112,7 +112,7 @@ export class RoomClient {
     if (previousRoom !== undefined) await discardRoom(previousRoom);
     if (!this.isCurrent(operationId)) return;
     this.scheduleGrantRefresh(input.expiresAt, operationId);
-    await this.joinCurrent(false, operationId);
+    await this.joinCurrent(operationId, false);
   }
 
   send(message: RoomClientMessage): void {
@@ -162,30 +162,23 @@ export class RoomClient {
     }
   }
 
-  private async joinCurrent(refreshed: boolean, operationId: number): Promise<void> {
-    if (!this.isCurrent(operationId)) return;
-    const credentials = this.credentials;
-    if (credentials === undefined) return;
-    try {
-      const room = await this.transport.joinById(credentials.roomId, {
-        grant: credentials.grant,
-        buildId: credentials.pin.buildId,
-        protocol: PROTOCOL_VERSION,
-      });
-      if (!this.isCurrent(operationId)) {
-        await discardRoom(room);
-        return;
-      }
-      this.attachRoom(room, false, operationId);
-    } catch (error) {
-      if (!this.isCurrent(operationId)) return;
-      const rejection = parseJoinRejection(error);
-      if (rejection.code === 'GRANT_EXPIRED' && !refreshed && (await this.refreshGrant(operationId))) {
-        await this.joinCurrent(true, operationId);
-        return;
-      }
+  private async joinCurrent(operationId: number, needsGrant: boolean): Promise<void> {
+    const answer = await untilAnswered(
+      async (tries) => {
+        if (needsGrant || tries > 0) await this.refreshGrant(operationId);
+        if (!this.isCurrent(operationId) || this.credentials === undefined) throw new Error('Join abandoned');
+        const { roomId, grant, pin } = this.credentials;
+        return this.transport.joinById(roomId, { grant, buildId: pin.buildId, protocol: PROTOCOL_VERSION });
+      },
+      () => this.isCurrent(operationId),
+    );
+    if (answer === undefined) return;
+    if ('joined' in answer) {
+      if (this.isCurrent(operationId)) this.attachRoom(answer.joined, false, operationId);
+      else await discardRoom(answer.joined);
+    } else if (this.isCurrent(operationId)) {
       this.clearTimers();
-      this.store.getState().reject(rejection);
+      this.store.getState().reject(answer.refused);
     }
   }
 
@@ -354,40 +347,37 @@ export class RoomClient {
     this.reconnectingOperationId = operationId;
     this.store.getState().connection('reconnecting');
     try {
-      for (const delay of reconnectDelays) {
-        if (delay > 0) await wait(delay);
-        if (!this.isCurrent(operationId) || this.consentedLeave || this.store.getState().status === 'ended') return;
-        try {
-          const room = await this.transport.reconnect(token);
-          if (!this.isCurrent(operationId) || this.consentedLeave) {
-            await discardRoom(room);
-            return;
-          }
-          this.attachRoom(room, true, operationId);
-          return;
-        } catch {
-          // The bounded retry loop falls back to a fresh grant below.
-        }
-      }
-      if (await this.refreshGrant(operationId)) {
-        this.store.getState().connection('connecting');
-        await this.joinCurrent(true, operationId);
-      } else if (this.isCurrent(operationId)) {
-        this.store.getState().reject({ code: 'GRANT_INVALID' });
-      }
+      // Only a room of protocol 1 honours the token. In the others an ordinary join gives the player his seat back.
+      const resumed = this.store.getState().matchLobby === undefined && (await this.resume(token, operationId));
+      if (!resumed) await this.joinCurrent(operationId, true);
     } finally {
       if (this.reconnectingOperationId === operationId) this.reconnectingOperationId = undefined;
     }
   }
 
+  private async resume(token: string, operationId: number): Promise<boolean> {
+    for (const delay of reconnectDelays) {
+      if (delay > 0) await wait(delay);
+      if (!this.isCurrent(operationId)) return false;
+      try {
+        const room = await this.transport.reconnect(token);
+        if (this.isCurrent(operationId)) this.attachRoom(room, true, operationId);
+        else await discardRoom(room);
+        return true;
+      } catch {
+        // The bounded retry loop falls back to a fresh grant.
+      }
+    }
+    return false;
+  }
+
   private scheduleGrantRefresh(expiresAt: number, operationId: number): void {
     if (this.grantTimer !== undefined) clearTimeout(this.grantTimer);
     const delay = Math.max(0, asEpochMs(expiresAt) - this.now() - 60_000);
-    this.grantTimer = setTimeout(() => void this.refreshGrant(operationId), delay);
+    this.grantTimer = setTimeout(() => void this.refreshGrant(operationId).catch(() => undefined), delay);
   }
 
-  private async refreshGrant(operationId: number): Promise<boolean> {
-    if (!this.isCurrent(operationId)) return false;
+  private async refreshGrant(operationId: number): Promise<void> {
     if (this.refreshInFlight?.operationId === operationId) return this.refreshInFlight.promise;
     const promise = this.performGrantRefresh(operationId).finally(() => {
       if (this.refreshInFlight?.promise === promise) this.refreshInFlight = undefined;
@@ -396,20 +386,14 @@ export class RoomClient {
     return promise;
   }
 
-  private async performGrantRefresh(operationId: number): Promise<boolean> {
-    if (!this.isCurrent(operationId)) return false;
+  private async performGrantRefresh(operationId: number): Promise<void> {
     const current = this.credentials;
-    if (current === undefined) return false;
-    try {
-      const next = await this.fetchGrant(current.roomId);
-      if (!this.isCurrent(operationId)) return false;
-      this.credentials = { roomId: current.roomId, ...next };
-      if (asEpochMs(next.expiresAt) > asEpochMs(current.expiresAt)) {
-        this.scheduleGrantRefresh(next.expiresAt, operationId);
-      }
-      return true;
-    } catch {
-      return false;
+    if (!this.isCurrent(operationId) || current === undefined) return;
+    const next = await this.fetchGrant(current.roomId);
+    if (!this.isCurrent(operationId)) return;
+    this.credentials = { roomId: current.roomId, ...next };
+    if (asEpochMs(next.expiresAt) > asEpochMs(current.expiresAt)) {
+      this.scheduleGrantRefresh(next.expiresAt, operationId);
     }
   }
 
@@ -463,21 +447,6 @@ export class RoomClient {
 
 async function fetchRoomGrant(roomId: string): Promise<RoomGrant> {
   return api<RoomGrant>(`/rooms/${encodeURIComponent(roomId)}/grant`);
-}
-
-function parseJoinRejection(error: unknown) {
-  if (error instanceof Error) {
-    try {
-      const start = error.message.indexOf('{');
-      const end = error.message.lastIndexOf('}');
-      const source = start >= 0 && end >= start ? error.message.slice(start, end + 1) : error.message;
-      const parsed = JoinRejectionSchema.safeParse(JSON.parse(source));
-      if (parsed.success) return parsed.data;
-    } catch {
-      // Deliberately fall through without retaining or reporting the source message.
-    }
-  }
-  return { code: 'GRANT_INVALID' as const };
 }
 
 function exceedsClientLimit(message: RoomClientMessage): boolean {
