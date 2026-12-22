@@ -129,7 +129,8 @@ export function EditWorkspace({
     if (lastSent && (panelChat || barUntilSent)) setOpen(true);
   }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
-  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && (shell || !chatDisabledReason);
+  const composerOnly =
+    editing && (panelChat || firstMessageBar) && !chatOpen && (shell || firstMessageBar || !chatDisabledReason);
   const pinnedChat = usePinnedChat(shell && composerOnly, () => {
     if (!chatDisabledReason) setOpen(true);
   });
@@ -140,6 +141,7 @@ export function EditWorkspace({
         openChat: () => {
           if (!chatDisabledReason) setOpen(true);
         },
+        chatDisabledReason,
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
@@ -301,7 +303,7 @@ export function GameEditWorkspace({
       hasSent={hasSent}
       chat={
         chatDisabledReason ? (
-          shell && <ChatUnavailable reason={chatDisabledReason} />
+          (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
         ) : (
           <EditConversation
             {...conversation}

@@ -4,6 +4,8 @@ import { useId } from 'react';
 import { GlassButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { TicketModel } from '../energy/TicketModel';
+import type { TicketDetailView } from './TicketDetail';
+import { TicketTask } from './TicketTask';
 import { VisualUpdates } from './VisualUpdates';
 import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
 
@@ -66,7 +68,8 @@ export function TicketWorkflow({
   const workflow = useQuery({
     ...options,
     queryKey: ['ticket-workflow', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ workflow: WorkflowView | null }>(`${base}/workflow${query}`, { signal }),
+    queryFn: ({ signal }) =>
+      api<{ workflow: WorkflowView | null; source?: 'off' }>(`${base}/workflow${query}`, { signal }),
     refetchInterval: 30_000,
   });
   const detail = useQuery({
@@ -76,18 +79,32 @@ export function TicketWorkflow({
     refetchInterval: 30_000,
   });
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
+  const failed = workflow.isFetchedAfterMount && workflow.isError;
+  // With aiur off and no workflow recorded, the ticket's own detail says what it asks for and where it stands (#3661).
+  const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
+  const taskRead = useQuery({
+    ...options,
+    enabled: options.enabled && off,
+    queryKey: ['ticket-workflow-task', creatorId, gameId, ticket, activity, viewId],
+    queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
+    refetchInterval: 30_000,
+  });
+  const task = off && taskRead.isFetchedAfterMount && taskRead.isSuccess ? taskRead.data : undefined;
+  const taskFailed = off && taskRead.isFetchedAfterMount && taskRead.isError;
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
+  // With aiur off a start or a finish is noted only when OGM reads the ticket, so no history is not "no activity".
+  const unrecorded = off && history?.length === 0;
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
       <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {!workflow.isFetchedAfterMount && (
+      {((!loaded && !failed) || (off && !task && !taskFailed)) && (
         <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…
         </div>
       )}
-      {workflow.isFetchedAfterMount && workflow.isError && (
+      {failed && (
         <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
           <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
@@ -95,7 +112,17 @@ export function TicketWorkflow({
           </GlassButton>
         </div>
       )}
+      {taskFailed && (
+        <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
+          <p>Could not load this ticket.</p>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void taskRead.refetch()}>
+            Retry
+          </GlassButton>
+        </div>
+      )}
+      {task && <TicketTask task={task} request={request} />}
       {loaded &&
+        !off &&
         (workflow.data.workflow ? (
           <WorkflowProgress workflow={workflow.data.workflow} request={request} />
         ) : (
@@ -104,7 +131,7 @@ export function TicketWorkflow({
           </div>
         ))}
       {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline">
+      <section className="ticket-section" aria-label="Ticket timeline" hidden={unrecorded}>
         <h3 className="section-title">Ticket timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
         {detail.isFetchedAfterMount && detail.isError && (

@@ -387,6 +387,10 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
   :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {
   display: none;
 }
+/* A bar that is off says why, in full: on a phone that takes two lines. */
+.library-composer aiur-composer[disabled]::part(input) {
+  field-sizing: content;
+}
 /* The board shows the composer only while no panel is open (showComposer: !showPanel). */
 body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-workspace-chat.library-composer {
   display: none;
@@ -394,7 +398,10 @@ body:has(.dev-panel-host .ogm-dev-panel, [data-bubble-clear='open']) .edit-works
 
 /* Kevin 2026-12-20 (issue 3499): the open chat keeps the message bar's margins, and its status lines sit inside them too. */
 .edit-workspace-chat:not(.library-composer, .ticket-chat) aiur-composer {
-  margin: 0 12px calc(var(--safe-b) + 14px);
+  margin: 0 12px;
+}
+.edit-workspace-chat:not(.library-composer, .ticket-chat) .build-chat-composer-stack {
+  padding-bottom: calc(var(--safe-b) + 14px);
 }
 /* Chat's admission lines sit in a display: contents wrapper, outside the message log. */
 .edit-workspace-chat:not(.library-composer) .build-chat-chat > p,
