@@ -150,7 +150,7 @@ describe('JobConversationModal', () => {
     });
     const model = within(drawer).getByRole('region', { name: 'Model order' });
     const effort = within(drawer).getByRole('region', { name: 'Effort' });
-    expect(within(model).getByText('Unavailable')).toBeVisible();
+    expect(await within(model).findByText('Unavailable')).toBeVisible();
     expect(within(effort).getByText('Unavailable')).toBeVisible();
     expect(within(effort).queryByRole('button')).not.toBeInTheDocument();
     expect(within(drawer).queryByText('In use')).not.toBeInTheDocument();

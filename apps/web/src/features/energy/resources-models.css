@@ -1,16 +1,17 @@
 /* Minerals by model and the priority order (ticket 2158), ported from docs/design/ux-canvas/project/SettingsModels2158.dc.html
-   lines 36-78 and glass.css .pill, .bar.thin and .ulist (flat: cards carry no gloss). Scoped to .ogm-board; colours from
-   app tokens. The tiles hold each model's logo where the board draws its initial. */
-.ogm-board .bar.thin {
+   lines 36-78 and glass.css .pill, .bar.thin and .ulist (flat: cards carry no gloss). Those shared names are scoped to the
+   Resources pages, as the editor is an .ogm-board too; colours from app tokens. The tiles hold each model's logo where
+   the board draws its initial. */
+:is(.rs-screen, .rs-settings) .bar.thin {
   height: 6px;
 }
-.ogm-board .bar.thin.min > b {
+:is(.rs-screen, .rs-settings) .bar.thin.min > b {
   background: var(--ogm-component-minerals-gradient);
 }
-.ogm-board .bar.unk {
+:is(.rs-screen, .rs-settings) .bar.unk {
   background: repeating-linear-gradient(135deg, var(--rule) 0 6px, transparent 6px 12px);
 }
-.ogm-board .pill {
+:is(.rs-screen, .rs-settings) .pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -85,7 +86,7 @@
 .ogm-board .sm-class-pills .sm-class-2 {
   background: var(--models-class-3);
 }
-.ogm-board .ulist {
+:is(.rs-screen, .rs-settings) .ulist {
   position: relative;
   border-radius: var(--r-lg);
   background: var(--card-fill);

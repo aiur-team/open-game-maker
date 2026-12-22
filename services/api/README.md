@@ -45,8 +45,12 @@ The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_G
 `OGM_VAPID_KEY_FILE`, `OGM_VAPID_SUBJECT`, `OGM_BUILDER_WORKSPACES_ROOT` (optional), and
 `OGM_CHAT_POLL_MS` (default `10000`), and `OGM_COMMAND_POLL_MS` (default `5000`).
 `OGM_AIUR_ENABLED` (default `false` until aiur V1) switches aiur off: the API builds no aiur client and starts no aiur
-poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default) answer 200 with `source: "off"`,
-a game's workers list keeps its tracker half with `aiur: "off"`, and aiur-only writes answer 409 `aiur_off`.
+poller, aiur-only reads (core Commands, the Executor thread) answer 200 with `source: "off"`, a game's workers list
+keeps its tracker half with `aiur: "off"`, and aiur-only writes answer 409 `aiur_off`.
+`OGM_AGENT_ROUTES` (optional) lists what the work launcher runs while aiur is off, in priority order: comma-separated
+`backend[@account][:class]`, such as `claude@<login>:opus-5-6,codex`. Set it only once that launcher follows a ticket's
+`model:` labels. The new-ticket default, a ticket's own model choice and Admin > Resources' priority order come from it;
+unset, they answer `source: "off"` and the app hides them.
 Game creation installs the configured template's prebuilt draft before it returns. The API's `build` script builds
 those starters; a missing or invalid starter is logged and the game waits for its first agent build.
 Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog/style-families` its pack titles and

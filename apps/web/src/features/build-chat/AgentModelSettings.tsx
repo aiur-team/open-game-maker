@@ -6,6 +6,8 @@ import { Icon } from '../../components/Icon';
 import { GlassDialog, GlassOrb, GlassProgress, GlassRow, GlassStatus } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { summary } from '../energy/AgentChoices';
+import { useTicketModel } from '../energy/TicketModel';
 import './agent-model-settings.css';
 
 export function useAgentModelSettings(job?: MemberJob) {
@@ -55,6 +57,10 @@ function AgentModelSettings({
   });
   const routes = models.isFetching ? undefined : models.isError ? null : models.data?.configuredRoutes;
   const used = job.reservationUsedPercent ?? null;
+  // The ticket's own `model:` labels, as its Ticket tab reads them. No options means nothing dispatches by them.
+  const ticket = useTicketModel(job.gameId, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber));
+  const runs = ticket.data?.options ? ticket.data : null;
+  const unread = <GlassStatus tone="wait">{ticket.isLoading ? 'Loading…' : 'Unavailable'}</GlassStatus>;
 
   return (
     <GlassDialog
@@ -74,8 +80,8 @@ function AgentModelSettings({
       <section className="agent-model-settings-section" aria-label="Model order">
         <h3>Model order</h3>
         <GlassRow className="agent-model-settings-row">
-          <span>Active model and chat order</span>
-          <GlassStatus tone="wait">Unavailable</GlassStatus>
+          <span>Active model</span>
+          {runs ? <strong>{runs.value ? summary({ ...runs.value, effort: null }) : 'Not set'}</strong> : unread}
         </GlassRow>
         <h4>Daemon configuration</h4>
         {routes && routes.length > 0 ? (
@@ -106,7 +112,7 @@ function AgentModelSettings({
         <h3>Effort</h3>
         <GlassRow className="agent-model-settings-row">
           <span>Chat effort</span>
-          <GlassStatus tone="wait">Unavailable</GlassStatus>
+          {runs ? <strong>{runs.value?.effort ?? runs.effort ?? 'Not set'}</strong> : unread}
         </GlassRow>
       </section>
       <section className="agent-model-settings-section" aria-label="Job reservation used">

@@ -1,8 +1,10 @@
 import type { AiurClient } from '@ogm/aiur-client';
+import { loadEnv } from '@ogm/config';
 import { AgentPriorityView } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { aiurEnvSpec } from '../../src/app/aiur-env.js';
 import { parseAgentRoutes } from '../../src/energy/agent-routes.js';
 import type { ProviderReading } from '../../src/energy/providers.js';
 import { asUser, makeApp } from '../helpers.js';
@@ -53,6 +55,8 @@ describe("the host's own routes (OGM_AGENT_ROUTES)", () => {
     ]);
     for (const bad of ['', 'claude,', 'claude:', '@login-a', 'claude opus'])
       expect(() => parseAgentRoutes(bad), bad).toThrow(/OGM_AGENT_ROUTES/u);
+    // `ogm-env-init` writes a setting nobody filled in as `NAME=`: that still starts, and offers no choice.
+    expect(parseAgentRoutes(loadEnv('api', aiurEnvSpec, { OGM_AGENT_ROUTES: '' }).OGM_AGENT_ROUTES)).toBeNull();
   });
 
   it('lets a creator pick from them while aiur is off, and never names a login', async () => {

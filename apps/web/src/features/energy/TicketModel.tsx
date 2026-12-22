@@ -7,10 +7,25 @@ import { api } from '../../lib/api/client';
 import { AgentChoices, summary } from './AgentChoices';
 import './agent-defaults.css';
 
+const modelPath = (gameId: string, ticket: string) =>
+  `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/model`;
+const modelKey = (gameId: string, ticket: string) => ['ticket-model', gameId, ticket] as const;
+
+/** What one ticket runs on, from its labels: shared by its Ticket tab and its chat's model sheet. */
+export function useTicketModel(gameId: string, ticket: string | null, activity = false) {
+  return useQuery({
+    queryKey: modelKey(gameId, ticket ?? ''),
+    queryFn: ({ signal }) =>
+      api<TicketAgentView>(`${modelPath(gameId, ticket!)}${activity ? '?activity=1' : ''}`, { signal }),
+    enabled: ticket !== null,
+    retry: false,
+  });
+}
+
 /**
  * The Ticket tab's own Model, Class and Effort (#2158), ported from SettingsModels2158.dc.html `page="ticket"`
- * (`.row.sm-pick.sm-ticket-pick`, lines 90-103). Saving sets the ticket's `model:` labels; aiur reads them when it next
- * dispatches the ticket.
+ * (`.row.sm-pick.sm-ticket-pick`, lines 90-103). Saving sets the ticket's `model:` labels, which whatever dispatches the
+ * ticket next reads.
  */
 export function TicketModel({
   gameId,
@@ -24,17 +39,11 @@ export function TicketModel({
   activity: boolean;
 }) {
   const queryClient = useQueryClient();
-  const path = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}/model`;
-  const key = ['ticket-model', gameId, ticket];
-  const view = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => api<TicketAgentView>(`${path}${activity ? '?activity=1' : ''}`, { signal }),
-    retry: false,
-  });
+  const view = useTicketModel(gameId, ticket, activity);
   const save = useMutation({
     mutationFn: (value: AgentDefault) =>
-      api<TicketAgentView>(path, { method: 'PUT', reauthenticate: true, json: value }),
-    onSuccess: (next) => queryClient.setQueryData(key, next),
+      api<TicketAgentView>(modelPath(gameId, ticket), { method: 'PUT', reauthenticate: true, json: value }),
+    onSuccess: (next) => queryClient.setQueryData(modelKey(gameId, ticket), next),
   });
   const options = view.data?.options;
   // Nothing to choose from (aiur off, a QA ticket, or the routes unreadable): the Ticket tab shows its workflow alone.
