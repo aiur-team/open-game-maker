@@ -66,7 +66,7 @@ async function artDetail(page: Page): Promise<number> {
   const shot = await page.screenshot({
     clip: { x: art.x + art.width / 4, y: art.y + art.height * 0.4, width: art.width / 2, height: art.height / 5 },
   });
-  return (await sharp(shot).greyscale().stats()).channels[0]!.stdev;
+  return (await sharp(shot).stats()).channels[0]!.stdev;
 }
 
 async function expectPictures(page: Page) {
@@ -99,7 +99,7 @@ const phones = [
   { width: 844, height: 390 },
 ];
 for (const viewport of [...phones, { width: 1440, height: 900 }]) {
-  const title = `shows the trailer while its sound plays at ${viewport.width}x${viewport.height}`;
+  const title = `shows the trailer's picture at ${viewport.width}x${viewport.height}`;
   const phone = phones.includes(viewport);
 
   test(title, async ({ page, isMobile }) => {
