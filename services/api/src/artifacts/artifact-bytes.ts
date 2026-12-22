@@ -1,3 +1,4 @@
+import { extname } from 'node:path';
 import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGrant } from './authorized-grant.js';
@@ -6,11 +7,17 @@ import { authorizedLive } from './authorized-live.js';
 import { matchingFrameBinding } from './frame-bindings.js';
 import { allowedArtifactRequest, sessionHeaders } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
+import { artifactFiles } from './artifact-files.js';
+import { artifactResponse } from './artifact-response.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 
 // The response is always an attachment: untrusted game HTML and scripts must never execute on the app origin.
 export async function artifactBytes(c: Context<ApiBindings>): Promise<Response> {
-  return serveArtifactBytes(c, 'build');
+  const more = c.req.method === 'GET' && !c.req.header('range') ? c.req.query('more') : undefined;
+  if (!more) return serveArtifactBytes(c, 'build');
+  // Every file of a batch passes the same checks, before and after it is read, as a request of its own.
+  const own = new URL(c.req.url).pathname.split('/').slice(7).join('/');
+  return artifactFiles([own, ...more.split(',')], (file) => serveArtifactBytes(c, 'build', file));
 }
 
 export async function previewBytes(c: Context<ApiBindings>): Promise<Response> {
@@ -21,7 +28,11 @@ export async function liveBytes(c: Context<ApiBindings>): Promise<Response> {
   return serveArtifactBytes(c, 'live');
 }
 
-async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'preview' | 'live'): Promise<Response> {
+async function serveArtifactBytes(
+  c: Context<ApiBindings>,
+  kind: 'build' | 'preview' | 'live',
+  batchFile?: string,
+): Promise<Response> {
   if (!allowedArtifactRequest(c) || c.req.header('x-ogm-artifact-request') !== '1') return c.notFound();
   const prefix = kind === 'build' ? 'bytes' : `${kind}-bytes`;
   const path = new URL(c.req.url).pathname.slice(`/api/v1/artifacts/${prefix}/`.length);
@@ -36,7 +47,7 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
   const gameId = match[1]!;
   const ticket = kind !== 'build' ? match[2]! : '';
   const buildId = match[kind !== 'build' ? 3 : 2]!;
-  const rawFile = match[kind !== 'build' ? 4 : 3]!;
+  const rawFile = batchFile ?? match[kind !== 'build' ? 4 : 3]!;
   const binding = matchingFrameBinding(c, kind, gameId, buildId, ticket);
   if (!binding) return c.notFound();
   let file: string;
@@ -110,42 +121,6 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
     if (!valid || typeof stillAllowed !== 'string' || stillAllowed === allowed || attempt > 0) return c.notFound();
     allowed = stillAllowed;
   }
-  const output = new Headers({
-    'Content-Type': 'application/octet-stream',
-    'Content-Disposition': 'attachment',
-    'Content-Security-Policy': "default-src 'none'; sandbox",
-    'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'no-store',
-    'Referrer-Policy': 'no-referrer',
-    // The sibling app reads these bytes through credentialed CORS. Disallow no-cors embeddings.
-    'Cross-Origin-Resource-Policy': 'same-origin',
-  });
-  const assetType = response.headers.get('content-type');
-  if (assetType && assetType.length <= 256 && /^[\x20-\x7e]+$/u.test(assetType))
-    output.set('X-OGM-Asset-Content-Type', assetType);
-  const transformed = response.headers.get('x-ogm-transformed-integrity');
-  if (response.status === 200 || response.status === 206) {
-    const valid =
-      transformed === 'identity' ||
-      transformed === 'unverifiable' ||
-      (response.status === 200 &&
-        typeof transformed === 'string' &&
-        /^sha256-[A-Za-z0-9+/]{43}= sha384-[A-Za-z0-9+/]{64} sha512-[A-Za-z0-9+/]{86}==;sha256-[A-Za-z0-9+/]{43}=$/u.test(
-          transformed,
-        ));
-    if (!valid) {
-      await response.body?.cancel();
-      return c.text('Asset unavailable', 502, { 'Cache-Control': 'no-store' });
-    }
-    output.set('X-OGM-Transformed-Integrity', transformed!);
-  }
-  for (const name of ['content-range', 'accept-ranges']) {
-    const value = response.headers.get(name);
-    if (value) output.set(name, value);
-  }
-  if (!response.headers.has('content-encoding')) {
-    const length = response.headers.get('content-length');
-    if (length) output.set('content-length', length);
-  }
-  return new Response(response.body, { status: response.status, headers: output });
+  const plain = batchFile !== undefined;
+  return artifactResponse(response, extname(file), plain ? undefined : c.req.header('accept-encoding'));
 }

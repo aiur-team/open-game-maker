@@ -7,6 +7,7 @@ it('uses the instance game scope while retaining other games for the used-in sca
     'games/blobs',
     'packages',
     'vendor',
+    'scripts',
     'docs/blobs',
     'games/blobs/src',
     'games/blobs/.gm',

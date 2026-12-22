@@ -40,9 +40,8 @@ export function ScopeTranscript({
             <GlassChatMessage
               className={`talk-message msg ${who === 'you' ? 'me' : 'a'}`}
               tone={who === 'you' ? 'self' : 'agent'}
-            >
-              {text}
-            </GlassChatMessage>
+              text={text}
+            />
             {id === latest &&
             who === 'builder' &&
             suggestions?.length &&
