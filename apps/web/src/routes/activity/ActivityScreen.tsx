@@ -351,7 +351,6 @@ export function ActivityScreen() {
       </GlassPinnedNav>
       {creatorId && (
         <div className="activity-content">
-          {loading && <p role="status">Loading activity…</p>}
           {failedGames.map((game) => (
             <ActivityError key={game.id} text={`${game.title} didn’t load`} onRetry={retry} />
           ))}
@@ -410,6 +409,7 @@ export function ActivityScreen() {
           {view === 'list' && entries.length > 0 && moreArtifacts && (
             <GlassButton onClick={() => setArtifactPages((pages) => pages + 1)}>More artifacts</GlassButton>
           )}
+          {loading && <p role="status">Loading activity…</p> /* Below the tickets, so they stay put (#3617). */}
           {conversation &&
             conversation.owner === creatorId &&
             ('source' in conversation.target ||

@@ -37,6 +37,7 @@ export async function restoreGame(
     repository,
     sha: op.sha,
     gamePath: folder,
+    hostFileGrants: op.hostFileGrants,
   });
   if (!verdict.allowed) return { ok: false, verdict };
 

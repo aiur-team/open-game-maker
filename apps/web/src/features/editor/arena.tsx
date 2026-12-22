@@ -68,6 +68,17 @@ function tooLongForBridge(layout: ArenaPlacement[]) {
   return JSON.stringify({ v: 1, id, t: 'editor.arena', payload }).length > BRIDGE_MAX_BYTES;
 }
 
+const newThing = (
+  { id, asset, data }: Enemy & { asset?: string },
+  position: ArenaPlacement['position'],
+): ArenaPlacement => ({
+  id: crypto.randomUUID(),
+  enemy: id,
+  ...(asset === undefined ? {} : { asset }),
+  position,
+  ...(data === undefined ? {} : { data: structuredClone(data) }),
+});
+
 const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
   one.length === other.length && one.every((entry, index) => entry === other[index]);
 
@@ -561,13 +572,7 @@ export function useArena(
             reportPlacementError('Could not place the enemy. Try again.');
             return;
           }
-          const placed = {
-            id: crypto.randomUUID(),
-            enemy: enemy.id,
-            ...(enemy.asset === undefined ? {} : { asset: enemy.asset }),
-            position,
-            ...(enemy.data === undefined ? {} : { data: structuredClone(enemy.data) }),
-          };
+          const placed = newThing(enemy, position);
           return commit([...current.current.layout, placed]) ? placed.id : undefined;
         })
         .catch(() => {

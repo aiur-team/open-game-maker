@@ -36,7 +36,6 @@ export function MoreAssets({
       </GlassBoardButton>
       {opener && !editor.suspendEditorPortals ? (
         <EditorAssetBrowser
-          label="Add assets"
           gameId={gameId}
           game={editor.game}
           opener={opener}

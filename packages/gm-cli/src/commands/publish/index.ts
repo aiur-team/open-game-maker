@@ -44,9 +44,9 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { publishGrants } from '../../file-grants.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
-import { standalonePublishGrants } from '../../standalone-blob-grants.js';
 import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
 import {
   copyPublishNpmCache,
@@ -318,9 +318,9 @@ export const command: GmCommand = {
     };
     const git = (gitArgs: string[]) => exec('git', ['-C', checkout, ...gitArgs], checkout);
     if (!git(['rev-parse', '--git-dir']).ok) throw new UsageError(`not a git checkout: ${checkout}`, 'pass --checkout');
+    const origin = () => git(['remote', 'get-url', 'origin']).out.trim();
     const binding = typeof flags['expected-binding'] === 'string' ? flags['expected-binding'] : undefined;
-    if (binding !== undefined)
-      checkPublishBinding(binding, facts, checkout, git(['remote', 'get-url', 'origin']).out.trim());
+    if (binding !== undefined) checkPublishBinding(binding, facts, checkout, origin());
     const revParse = (ref: string) => {
       const result = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
       const commit = result.out.trim();
@@ -425,10 +425,7 @@ export const command: GmCommand = {
       );
       // Main's games, scanned before the build runs their code; saved as the catalogue's used-in index once built.
       // The repository names the games' source in the index; credentials in its URL never do.
-      const repoSource =
-        git(['remote', 'get-url', 'origin'])
-          .out.trim()
-          .replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
+      const repoSource = origin().replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
       const usedIn =
         assetsRoot && typeof flags.sha !== 'string'
           ? await scanMain(overlay ? game : work, commit, repoSource, ctx.err, overlay ? facts.slug : undefined)
@@ -501,19 +498,20 @@ export const command: GmCommand = {
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
+      let grants: Awaited<ReturnType<typeof publishGrants>>;
       try {
         rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
+        grants = await publishGrants(standalone, home, facts, env, checkout, origin);
         await stagePublishAssets(
           sourceDirectory,
           stagedAssets,
           assetsRoot ?? null,
           blobRoot ?? null,
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone
-            ? await standalonePublishGrants(home, facts, env, checkout, () => git(['remote', 'get-url', 'origin']).out)
-            : await legacyBlobGrants(rightsSnapshot),
+          grants.blobs ?? (await legacyBlobGrants(rightsSnapshot)),
           publishIndexCache,
           rightsSnapshot,
+          grants.files,
         );
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
@@ -739,6 +737,7 @@ export const command: GmCommand = {
         failCheck,
         warn: ctx.err,
         exportBundle: (out) => {
+          if (grants.files?.length) throw new CommandError('a game with host file grants cannot include a Mini export');
           const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
             existsSync,
           );
@@ -767,6 +766,7 @@ export const command: GmCommand = {
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
+        ...grants.record(),
       });
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);

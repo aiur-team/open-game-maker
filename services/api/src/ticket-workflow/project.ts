@@ -1,4 +1,5 @@
 import type { WorkflowInstance } from '@ogm/aiur-client';
+import type { WorkWorkflow } from '@ogm/contracts';
 
 // Only current attempts count: a return can invalidate a previously completed stage.
 export function projectWorkflow(read: WorkflowInstance) {
@@ -18,5 +19,25 @@ export function projectWorkflow(read: WorkflowInstance) {
         round: current?.round ?? null,
       };
     }),
+  };
+}
+
+// Keep the public shape the same for either source, and expose only a gate's associated review.
+export function projectRunnerWorkflow(read: WorkWorkflow) {
+  return {
+    title: read.title,
+    interpretation: read.interpretation,
+    stages: read.stages.map(({ id, lane, needs, kind, status, round, review }) => ({
+      id,
+      lane,
+      needs,
+      kind,
+      status,
+      round,
+      ...(kind === 'gate' && review ? { review: { id: review.id, verdict: review.verdict } } : {}),
+    })),
+    ...(typeof read.etaSeconds === 'number' && Number.isFinite(read.etaSeconds) && read.etaSeconds >= 0
+      ? { etaSeconds: read.etaSeconds }
+      : {}),
   };
 }

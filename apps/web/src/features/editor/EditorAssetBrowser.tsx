@@ -27,7 +27,7 @@ function useOnlySheet(onClose: () => void) {
  * assets. The caller gives its last step: `pick` fills a slot of the game, `onAttach` sends the assets to the chat.
  */
 export function EditorAssetBrowser({
-  label,
+  label = 'Add assets',
   gameId,
   game,
   opener,
@@ -37,7 +37,7 @@ export function EditorAssetBrowser({
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
   /** What the assets are for. */
-  label: string;
+  label?: string;
   gameId: string;
   game?: EditorGame;
   opener?: HTMLButtonElement;

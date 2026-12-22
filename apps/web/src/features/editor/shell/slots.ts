@@ -61,9 +61,9 @@ export function collectSlots(modules: Record<string, SlotModule>): Filled {
   return { ...(filled as Partial<EditorSlots>), layers };
 }
 
-/** The slots other modules fill, by directory scan. */
+/** The slots other modules fill, by directory scan. The type is a cast for Vitest's sake: `app/file-scans.test.ts`. */
 export const editorSlots = collectSlots(
-  import.meta.glob<SlotModule>(['../slots/*.tsx', '!../slots/*.test.tsx'], { eager: true }),
+  import.meta.glob(['../slots/*.tsx', '!../slots/*.test.tsx'], { eager: true }) as Record<string, SlotModule>,
 );
 
 /** The slot that draws a chip: its kind, except that a list of music or effects slots is `sound`. */
