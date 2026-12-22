@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ids, insertBuild, insertManualTransaction, now, publish, setup } from './release-fixtures.js';
+import { ids, insertBuild, insertManualTransaction, now, publish, setGravity, setup } from './release-fixtures.js';
 import { asUser, makeApp } from './helpers.js';
 import { createVersionCounts } from '../src/branches/version-counts.js';
 import { publish as publishRelease } from '../src/releases/service.js';
@@ -177,6 +177,45 @@ it('only keeps canonical ticket links for the game public repository', async () 
     undefined,
     undefined,
   ]);
+});
+
+it.each([
+  ['nothing to say', []],
+  ['a change from the editor', ['Gravity']],
+])('keeps a build’s notes when a release with %s shipped during the build', async (_what, texts) => {
+  const { deps, source } = setup();
+  insertBuild(deps, source);
+  insertBuild(deps, source, { id: ids.build2 });
+  if (texts.length) insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
+  const note = { kind: 'fix', impact: 'patch', source: 'pr:1', text: 'Fixed a gate' };
+  deps.sqlite
+    .prepare('UPDATE builds SET release_notes_json = ? WHERE id = ?')
+    .run(JSON.stringify({ baseReleaseId: null, baseSha: null, entries: [note] }), ids.build2);
+  const { app } = await makeApp(deps);
+  const first = (await (await publish(app, ids.build)).json()) as { changelog: { items: { text: string }[] } };
+  expect(first.changelog.items.map(({ text }) => text)).toEqual(texts);
+  expect(await (await publish(app, ids.build2)).json()).toMatchObject({ changelog: { items: [note] } });
+});
+
+it('refuses a build that was made before a rollback', async () => {
+  const { deps, source } = setup();
+  insertBuild(deps, source);
+  insertBuild(deps, source, { id: ids.build2 });
+  const { app } = await makeApp(deps);
+  const first = (await (await publish(app, ids.build)).json()) as { id: string };
+  const second = (await (await publish(app, ids.build2)).json()) as { id: string };
+  const late = insertBuild(deps, source, { id: 'build_01H7KMW81X8QF3B2N5D6V9C0AZ' });
+  const entries = [{ kind: 'fix', impact: 'patch', source: 'pr:1', text: 'Fixed a gate' }];
+  deps.sqlite
+    .prepare('UPDATE builds SET release_notes_json = ? WHERE id = ?')
+    .run(JSON.stringify({ baseReleaseId: second.id, baseSha: null, entries }), late);
+  const rollback = await app.request(`/api/v1/games/${ids.game}/rollback`, {
+    method: 'POST',
+    headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+    body: JSON.stringify({ releaseId: first.id }),
+  });
+  expect(rollback.status).toBe(201);
+  expect(await (await publish(app, late)).json()).toEqual({ error: 'release_notes_stale' });
 });
 
 it('keeps an updated ticket note when an earlier revision shipped during the build', async () => {

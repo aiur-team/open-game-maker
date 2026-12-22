@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Copies the live version of every game to the asset CDN, then the versions its makers can go back to (#3324). It reads
+# this host's games root, never the CDN, and deletes nothing. Safe to repeat: it sends only what is missing. Run it
+# before games load from the CDN, and after a deploy that changes the frame runtime. See docs/ops/asset-cdn.md.
+# usage: ogm-games-upload [--live] [--dry-run]   needs a built API (pnpm --filter @ogm/api build)
+set -euo pipefail
+exec node --env-file="${OGM_ENV_DIR:-$HOME/.config/ogm/env}/api.env" \
+  "$(dirname -- "${BASH_SOURCE[0]}")/../../services/api/dist/builds/upload-live.js" "$@"
