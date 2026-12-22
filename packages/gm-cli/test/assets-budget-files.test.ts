@@ -123,6 +123,13 @@ describe('editor music limit', () => {
     expect(album(Array(40).fill(2_500_000), SLOT_MUSIC_PHASE)).toMatchObject({ bytes: 100_000_000, exceeded: [] });
   });
 
+  it('takes any number of picked songs, while every other group keeps to 48 files', () => {
+    const songs = Array(100).fill(1_000) as number[];
+    expect(album(songs, SLOT_MUSIC_PHASE)).toMatchObject({ files: 100, exceeded: [] });
+    for (const phase of ['lazy:music', 'boot'])
+      expect(album(songs, phase).exceeded).toEqual([{ metric: 'files', value: 100, limit: 48 }]);
+  });
+
   it('names each song over the limit', () => {
     expect(album([2_500_000, 3_000_001, 3_000_000, 9_000_000], SLOT_MUSIC_PHASE).exceeded).toEqual([
       { metric: 'bytes', id: 't1:pack/song-1@1', value: 3_000_001, limit },
