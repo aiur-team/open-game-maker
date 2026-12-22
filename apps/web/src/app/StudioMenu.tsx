@@ -238,9 +238,9 @@ export function StudioMenu() {
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
   const blocked = canCreate && taskFeed.tasks.some(({ command }) => command.blocking);
   // The menu's unread count and chat previews share the instance owner's Executor thread.
-  const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
+  const threadAccess = useThreadAccess(commandPrincipal, session?.session?.id);
   const dockView = useDock((state) => state.view);
-  useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
+  useThreadPolling(commandPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const menuBadge = gameId
     ? taskFeed.tasks.filter(({ identity }) => identity.source === 'game' && identity.game_id === gameId).length
