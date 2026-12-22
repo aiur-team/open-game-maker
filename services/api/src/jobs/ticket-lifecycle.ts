@@ -42,6 +42,14 @@ export function recordTerminalSnapshot(
   return changed.changes === 0 ? 'legacy' : aggregateTickets(db, jobId);
 }
 
+/** A cancelled job's remaining tickets are cancelled with it. */
+export function cancelOpenTickets(db: Db, jobId: string): void {
+  db.update(schema.jobTickets)
+    .set({ terminalState: 'cancelled' })
+    .where(and(eq(schema.jobTickets.jobId, jobId), isNull(schema.jobTickets.terminalState)))
+    .run();
+}
+
 // Persist each ticket separately: one completed worker does not finish a multi-ticket job.
 export function recordTicketLifecycle(
   db: Db,
