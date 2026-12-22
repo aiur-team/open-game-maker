@@ -111,7 +111,7 @@ test.afterAll(async () => {
 
 // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
 test('the public app reads /api and /auth on its origin and every asset byte from the asset origin', async ({}, testInfo) => {
-  test.setTimeout(600_000);
+  test.setTimeout(240_000);
   const log: string[] = [];
   try {
     let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;

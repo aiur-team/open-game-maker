@@ -105,8 +105,17 @@ API on different days, or deploy Netlify once more with the new `OGM_API_PROXY_O
 
 ### Limits of the free plan
 
-@@ESTIMATE@@
+Cloudflare counts 100,000 Worker requests a day for the whole account, from 4pm to 4pm Pacific (midnight UTC). Files of
+the build are free and don't count. Past the limit, `/api` and `/auth` stop until the next day, so nobody can sign in.
 
+| One player | Requests | Limit reached at about |
+| --- | --- | --- |
+| signs in, opens the list, starts a game (measured in `app-worker.spec.ts`) | 60 | |
+| an evening: five page loads and half an hour of play | 200 | 500 players a day |
+| the same, with a first visit to Blobs through the games Worker | 700 | 140 players a day |
+
+- Anybody with a script can use up the day. The paid plan ($5 a month, 10 million requests included) is the way out; it is
+  Kevin's decision.
 - A request to the app's host can carry at most 100 MB.
 - Static files ignore `Range`, which Safari needs to play audio or video from a URL. The app reads its own sounds whole,
   and videos come from the asset origin. Do not put a file for `<audio>` or `<video>` in `apps/web/public`.
