@@ -28,12 +28,7 @@ test('takes back an edit the game refuses, and goes on working, also after a rel
   expect(await bridgeState(page)).toBe('ready');
 
   /* The refused step is gone from Undo: the next one is the first skeleton. */
-  await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  const menu = page.getByRole('dialog', { name: 'Menu' });
-  await menu.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: 'Undo' }).click();
-  await menu.getByRole('button', { name: 'Back' }).click();
-  await menu.getByRole('button', { name: 'Close menu' }).click();
   await expect.poll(() => shown(page)).toBe('Skeletons: 0');
   await canvas.click({ force: true, position: { x: 200, y: 140 } });
   await expect.poll(() => shown(page)).toBe('Skeletons: 1');

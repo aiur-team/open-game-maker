@@ -243,15 +243,6 @@
   height: 20px;
 }
 
-.mf-more .studio-editor-tools {
-  width: 100%;
-  margin-top: 6px;
-}
-
-.mf-more .studio-editor-tools[hidden] {
-  display: none;
-}
-
 .game-menu-big {
   display: flex;
   align-items: center;
@@ -387,7 +378,7 @@
 }
 
 /* The editor's scoped Requests sheet is already a modal over the playable editor. */
-body:has(.request-screen[data-task-scope='game']) .mf-shade[data-editor-asset-overlay-host] {
+body:has(.request-screen[data-task-scope='game']) .mf-shade.game-menu-shade {
   visibility: hidden;
   pointer-events: none;
 }

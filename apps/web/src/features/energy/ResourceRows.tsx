@@ -1,4 +1,4 @@
-import { GlassBoardButton } from '../../components/glass';
+import { GlassBoardButton, placeholderLooks, type PlaceholderLook } from '../../components/glass';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
 import { apiMediaProps } from '../../lib/api/origin';
@@ -64,20 +64,22 @@ export function ResourceValues({
   return stacked ? <div className="rs-vals">{values}</div> : values;
 }
 
-// No still: a gradient from the work card palette, fixed per task (workcard.css .wk-ph g0..g11).
-export function workPlaceholder(id: string) {
-  let hash = 0;
-  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) % 997;
-  return `wk-img wk-ph g${hash % 12}`;
+/** No picture: a gradient from the work card palette, fixed per task or game. */
+export function Placeholder({ look }: { look?: PlaceholderLook }) {
+  return <span className="wk-img wk-ph" {...look} aria-hidden="true" />;
 }
 
-export function TaskRow({ task }: { task: ResourceTask }) {
+/** The placeholder of each row without a picture. */
+export const rowLooks = (rows: { id: string; imageUrl: string | null }[]) =>
+  placeholderLooks(rows.map(({ id, imageUrl }) => (imageUrl ? undefined : id)));
+
+export function TaskRow({ task, look }: { task: ResourceTask; look?: PlaceholderLook }) {
   return (
     <div className="row wk pic">
       {task.imageUrl ? (
         <img className="wk-img" {...apiMediaProps(task.imageUrl)} alt="" />
       ) : (
-        <span className={workPlaceholder(task.id)} aria-hidden="true" />
+        <Placeholder look={look} />
       )}
       <div className="grow wk-t">
         <div className="t">{task.title}</div>
@@ -99,6 +101,7 @@ export function TaskSections({ active, previous }: { active: ResourceTask[]; pre
 }
 
 export function WorkingNow({ tasks }: { tasks: ResourceTask[] }) {
+  const looks = rowLooks(tasks);
   return (
     <section className="sec" aria-label="Working now">
       <div className="cap">
@@ -109,8 +112,8 @@ export function WorkingNow({ tasks }: { tasks: ResourceTask[] }) {
           No agents working
         </div>
       )}
-      {tasks.map((task) => (
-        <TaskRow key={task.id} task={task} />
+      {tasks.map((task, index) => (
+        <TaskRow key={task.id} task={task} look={looks[index]} />
       ))}
     </section>
   );
@@ -119,6 +122,7 @@ export function WorkingNow({ tasks }: { tasks: ResourceTask[] }) {
 /** The Previous work accordion, closed until opened. */
 export function PreviousWork({ tasks }: { tasks: ResourceTask[] }) {
   const [open, setOpen] = useState(false);
+  const looks = rowLooks(tasks);
   return (
     <>
       <GlassBoardButton className="rs-more" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -139,7 +143,7 @@ export function PreviousWork({ tasks }: { tasks: ResourceTask[] }) {
         </svg>
       </GlassBoardButton>
       {/* The board puts these rows straight in the column, so they join like any other list. */}
-      {open && tasks.map((task) => <TaskRow key={task.id} task={task} />)}
+      {open && tasks.map((task, index) => <TaskRow key={task.id} task={task} look={looks[index]} />)}
     </>
   );
 }

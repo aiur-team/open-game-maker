@@ -247,6 +247,8 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
   await expect(list).toHaveAttribute('data-task-scope', 'game');
+  // The list lies over the game: the menu it was opened from is out of sight.
+  await expect(page.locator('#studio-menu-panel')).toHaveCSS('visibility', 'hidden');
   await expect(list.getByRole('region', { name: 'Requests', exact: true })).toContainText('Which road?');
   await expect(list.getByRole('region', { name: 'Requests', exact: true })).toContainText('Which knight?');
   await expect(list.getByRole('button', { name: /^Which dungeon/ })).toHaveCount(0);

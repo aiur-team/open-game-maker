@@ -48,6 +48,7 @@ export { GlassTaskRows, GlassTaskSection, type GlassTaskListRow } from './GlassT
 export { GlassTaskLinks, GlassTicketWindowHeader, type GlassTicketTone } from './GlassTicket';
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
+export { placeholderLooks, type PlaceholderLook } from './placeholder-gradient';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';

@@ -219,7 +219,15 @@
 }
 .review-task.ogm-work-card-activity.ogm-work-card-illustrated .ogm-work-card-media {
   inset: 0 0 0 auto;
+}
+.review-task.ogm-work-card-activity.ogm-work-card-illustrated img.ogm-work-card-media {
   mask-image: var(--ogm-component-activity-card-image-mask);
+}
+/* The light of a row without a picture comes from the right too, as glass-work-card-gradients.css sets it on phones. */
+.review-task.ogm-work-card-activity .ogm-work-card-media[data-fallback] {
+  --ph-pool: var(--ogm-work-card-percent-pool);
+  --ph-shade: color-mix(in oklab, var(--ph-band) var(--ph-sink), transparent);
+  transform: scaleX(-1);
 }
 .review-task.ogm-work-card-activity .ogm-work-card-copy {
   text-align: start;

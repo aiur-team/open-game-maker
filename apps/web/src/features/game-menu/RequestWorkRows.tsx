@@ -1,5 +1,12 @@
 import { useState, type Ref } from 'react';
-import { GlassStatus, GlassTaskRows, GlassTaskSection, GlassWorkCard } from '../../components/glass';
+import {
+  GlassStatus,
+  GlassTaskRows,
+  GlassTaskSection,
+  GlassWorkCard,
+  placeholderLooks,
+  type PlaceholderLook,
+} from '../../components/glass';
 import { useNearViewport } from '../../lib/useNearViewport';
 import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
@@ -78,27 +85,31 @@ export function RequestWorkRows({
             .filter(({ key }) => !known.has(key)),
         ];
   const detail = (task: Task, note?: string) => (scope === 'all' ? gameTitles.get(task.gameId) : note);
-  const rows = active.map(({ worker, task, requests }) => {
+  const images = active.map(({ task, requests }) => {
     const image = taskImages.get(task.key);
-    return {
-      key: task.key,
-      node: (
-        <TaskRow
-          task={task}
-          image={
-            (image && !image.clip ? image.url : undefined) ??
-            requests.find((card) => card.image && card.imageKind !== 'clip')?.image ??
-            gameCovers.get(task.gameId)
-          }
-          percent={worker.percent}
-          state={worker.percent === 100 ? 'Done' : 'Working'}
-          detail={detail(task, worker.last)}
-          waiting={scope === 'all' ? 0 : requests.length}
-          onOpen={setConversation}
-        />
-      ),
-    };
+    return (
+      (image && !image.clip ? image.url : undefined) ??
+      requests.find((card) => card.image && card.imageKind !== 'clip')?.image ??
+      gameCovers.get(task.gameId)
+    );
   });
+  const looks = placeholderLooks(active.map(({ task }, index) => (images[index] ? undefined : task.ticket)));
+  const pastLooks = placeholderLooks(past.map((task) => (gameCovers.get(task.gameId) ? undefined : task.ticket)));
+  const rows = active.map(({ worker, task, requests }, index) => ({
+    key: task.key,
+    node: (
+      <TaskRow
+        task={task}
+        image={images[index]}
+        look={looks[index]}
+        percent={worker.percent}
+        state={worker.percent === 100 ? 'Done' : 'Working'}
+        detail={detail(task, worker.last)}
+        waiting={scope === 'all' ? 0 : requests.length}
+        onOpen={setConversation}
+      />
+    ),
+  }));
   return (
     <>
       {scope === 'chat' ? (
@@ -110,12 +121,13 @@ export function RequestWorkRows({
           past={{
             label: 'Past Tasks',
             count: past.length,
-            rows: past.map((task) => ({
+            rows: past.map((task, index) => ({
               key: task.key,
               node: (
                 <PastTaskRow
                   task={task}
                   cover={gameCovers.get(task.gameId)}
+                  look={pastLooks[index]}
                   detail={detail(task, task.note)}
                   creatorId={creatorId}
                   onOpen={setConversation}
@@ -137,6 +149,7 @@ export function RequestWorkRows({
 function TaskRow({
   task,
   image,
+  look,
   percent,
   state,
   detail,
@@ -146,6 +159,7 @@ function TaskRow({
 }: {
   task: Task;
   image?: string | null;
+  look?: PlaceholderLook;
   percent?: number | null;
   /** Done, Working, or how it closed. */
   state: string;
@@ -161,7 +175,8 @@ function TaskRow({
       className="review-task"
       title={task.title}
       image={image}
-      fallbackKey={task.key}
+      fallbackKey={task.ticket}
+      fallbackLook={look}
       progress={percent}
       progressTone={percent === 100 ? 'done' : 'work'}
       status={
@@ -180,12 +195,14 @@ function TaskRow({
 function PastTaskRow({
   task,
   cover,
+  look,
   detail,
   creatorId,
   onOpen,
 }: {
   task: PastTask;
   cover?: string | null;
+  look?: PlaceholderLook;
   detail?: string;
   creatorId?: string;
   onOpen(target: ConversationTarget): void;
@@ -200,6 +217,7 @@ function PastTaskRow({
       rowRef={ref}
       task={task}
       image={(image && !image.clip ? image.url : undefined) ?? cover}
+      look={look}
       percent={done ? 100 : undefined}
       state={done ? 'Done' : task.outcome}
       detail={detail}

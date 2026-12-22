@@ -453,7 +453,7 @@ function DevActionsDemo() {
   );
 }
 
-const picks = ['map', 'arena', 'ui', 'visuals', 'characters', 'tuning', 'audio', 'chat'] as const;
+const picks = ['map', 'arena', 'ui', 'visuals', 'characters', 'tuning', 'audio', 'chat', 'settings'] as const;
 
 function PicksDemo() {
   const [pick, setPick] = useState<(typeof picks)[number]>('map');

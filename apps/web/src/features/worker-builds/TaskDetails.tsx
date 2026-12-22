@@ -7,6 +7,7 @@ import {
   GlassTaskRows,
   GlassTaskSection,
   GlassWorkCard,
+  placeholderLooks,
   type GlassTicketTone,
 } from '../../components/glass';
 import { TicketModel } from '../energy/TicketModel';
@@ -119,12 +120,16 @@ function RelatedTasks({
     true,
   );
   if (!tasks.length) return null;
+  const rows = tasks.map(({ number, ...task }) => {
+    const ticket = number == null ? undefined : String(number);
+    const image = images.get(`${gameId}:${ticket}`);
+    return { ...task, ticket, image: image?.clip ? undefined : image?.url };
+  });
+  const looks = placeholderLooks(rows.map(({ id, ticket, image }) => (image ? undefined : (ticket ?? id))));
   return (
     <GlassTaskSection label={label}>
       <GlassTaskRows
-        rows={tasks.map(({ id, number, title, status }) => {
-          const ticket = number == null ? undefined : String(number);
-          const image = images.get(`${gameId}:${ticket}`);
+        rows={rows.map(({ id, ticket, title, status, image }, index) => {
           const state: { tone: GlassTicketTone; label: string } = buildStatus(status);
           return {
             key: id,
@@ -133,8 +138,9 @@ function RelatedTasks({
                 variant="activity"
                 className="review-task"
                 title={title}
-                image={image?.clip ? undefined : image?.url}
+                image={image}
                 fallbackKey={ticket ?? id}
+                fallbackLook={looks[index]}
                 status={<GlassStatus tone={state.tone}>{state.label}</GlassStatus>}
                 onSelect={ticket ? () => onOpen({ gameId, ticket, title }) : undefined}
               />

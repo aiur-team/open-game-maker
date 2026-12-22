@@ -1,6 +1,14 @@
 import { Link } from 'react-router';
 import { useState } from 'react';
-import { GlassPane, GlassProgress, GlassSegmented, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
+import {
+  GlassPane,
+  GlassProgress,
+  GlassSegmented,
+  GlassStatus,
+  GlassTag,
+  GlassWorkCard,
+  placeholderLooks,
+} from '../../components/glass';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
@@ -27,6 +35,10 @@ export type ActivityEntry = {
   canPlay?: boolean;
   open(): void;
 };
+
+/** The placeholder of each row without a picture. */
+export const rowLooks = (rows: ActivityEntry[]) =>
+  placeholderLooks(rows.map(({ image, ticket, key }) => (image ? undefined : (ticket ?? key))));
 
 export function statusTone(entry: ActivityEntry) {
   if (entry.status === 'Stopped' || entry.status === 'Failed') return 'fail';
@@ -126,13 +138,14 @@ export function ActivityWorkViews({
       <section className="activity-board" aria-label="Activity board">
         {visibleColumns.map(([column, label]) => {
           const rows = entries.filter((entry) => columnFor(entry) === column);
+          const looks = rowLooks(rows);
           return (
             <GlassPane className="activity-board-column" surface="card" role="region" aria-label={label} key={column}>
               <h2 className="activity-caption">
                 {label} <GlassTag size="sm">{rows.length}</GlassTag>
               </h2>
               <div className="activity-board-cards">
-                {rows.map((entry) => {
+                {rows.map((entry, index) => {
                   const active = entry.bucket === 'work' || entry.bucket === 'you';
                   const progress = active || entry.status === 'Stopped' ? entry.percent : undefined;
                   const showState = !active || progress == null || entry.status === 'Waiting for checks';
@@ -143,6 +156,7 @@ export function ActivityWorkViews({
                         title={entry.title}
                         image={entry.image}
                         fallbackKey={entry.ticket ?? entry.key}
+                        fallbackLook={looks[index]}
                         variant="board"
                         progress={progress}
                         progressTone={entry.bucket === 'you' ? 'you' : 'work'}
@@ -205,6 +219,7 @@ export function ActivityWorkViews({
       {groups.map(([bucket, label]) => {
         const rows = entries.filter((entry) => entry.bucket === bucket);
         if (rows.length === 0) return null;
+        const looks = rowLooks(rows);
         const heading =
           bucket === 'closed' &&
           rows.some(
@@ -220,7 +235,7 @@ export function ActivityWorkViews({
             <h2 className="activity-caption">
               {heading} <GlassTag size="sm">{rows.length}</GlassTag>
             </h2>
-            {rows.map((entry) => {
+            {rows.map((entry, index) => {
               const active = entry.bucket === 'work' || entry.bucket === 'you';
               return (
                 <div className="activity-work-item" key={entry.key}>
@@ -230,6 +245,7 @@ export function ActivityWorkViews({
                     detail={entry.note ?? entry.gameTitle}
                     image={entry.image}
                     fallbackKey={entry.ticket ?? entry.key}
+                    fallbackLook={looks[index]}
                     variant="activity"
                     progress={active ? entry.percent : undefined}
                     progressTone={entry.bucket === 'you' ? 'you' : 'work'}
@@ -298,7 +314,8 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
           </thead>
           {sections
             .filter(({ rows }) => rows.length > 0)
-            .map(({ label, rows }) => (
+            .map(({ label, rows }) => ({ label, rows, looks: rowLooks(rows) }))
+            .map(({ label, rows, looks }) => (
               <tbody key={label} className="ogm-work-table-group ogm-card-surface">
                 <tr>
                   <th scope="rowgroup" colSpan={7} className="activity-table-section">
@@ -307,7 +324,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                     </span>
                   </th>
                 </tr>
-                {rows.map((entry) => (
+                {rows.map((entry, index) => (
                   <tr key={entry.key} data-tone={statusTone(entry)}>
                     <td>
                       <GlassWorkCard
@@ -315,6 +332,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                         variant="thumbnail"
                         image={entry.image}
                         fallbackKey={entry.ticket ?? entry.key}
+                        fallbackLook={looks[index]}
                       />
                     </td>
                     <td>{entry.queuePosition != null && `Q${entry.queuePosition}`}</td>
