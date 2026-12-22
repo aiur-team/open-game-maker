@@ -229,7 +229,7 @@ it('opens started work from its working line by ID when it has not appeared in t
   fireEvent.click(line);
   expect(await screen.findByText('The build conversation could not load.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
+  expect(await screen.findByRole('heading', { name: `${queued.plan.title} · Main version` })).toBeVisible();
   expect(api).toHaveBeenCalledWith('/jobs/j_queued', expect.objectContaining({ expectedUserId: 'creator' }));
   expect(subscribeChat).toHaveBeenCalledWith('j_queued', 0, expect.any(Function));
 
@@ -240,7 +240,7 @@ it('opens started work from its working line by ID when it has not appeared in t
   expect(lookups).toBe(1);
   const dockKey = [...conversationJobQueryKey(queued.id), 'creator', undefined, 'dock'];
   await waitFor(() => expect(queryClient.getQueryState(dockKey)?.status).toBe('error'));
-  expect(screen.getByRole('heading', { name: `Main version · ${queued.plan.title}` })).toBeVisible();
+  expect(screen.getByRole('heading', { name: `${queued.plan.title} · Main version` })).toBeVisible();
   expect(screen.queryByText('The build conversation could not load.')).not.toBeInTheDocument();
   await act(async () => {
     finishModalLookup(queued);

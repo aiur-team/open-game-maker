@@ -92,7 +92,7 @@ describe('BuildChatDock', () => {
     act(() => useDock.getState().openChat(second.id, [first, second]));
 
     expect(screen.queryByText('Old job message')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Main version · Second build' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Second build · Main version' })).toBeInTheDocument();
   });
 
   it('uses the aiur composer in the dock', () => {
@@ -193,7 +193,7 @@ describe('BuildChatDock', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    expect(screen.getByRole('heading', { name: 'Main version · Goblin Cellar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Goblin Cellar · Main version' })).toBeInTheDocument();
     expect(document.querySelector('aiur-composer')).toBe(composer);
     expect(composer.value).toBe('Make the door glow');
     await send(composer.value);
@@ -607,7 +607,7 @@ describe('BuildChatDock', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(running.plan.title) }));
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    expect(screen.getByRole('heading', { name: `Main version · ${running.plan.title}` })).toBeVisible();
+    expect(screen.getByRole('heading', { name: `${running.plan.title} · Main version` })).toBeVisible();
     await send('Hi');
     expect(api).toHaveBeenCalledWith(`/jobs/${running.id}/chat`, expect.objectContaining({ json: { text: 'Hi' } }));
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
@@ -635,7 +635,7 @@ describe('BuildChatDock', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(finished.plan.title) }));
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    const title = `Main version · ${finished.plan.title}`;
+    const title = `${finished.plan.title} · Main version`;
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
     await send('What happened to the first build?');
@@ -923,7 +923,7 @@ describe('BuildChatDock', () => {
     expect(element).not.toBeNull();
     expect(element).toHaveProperty('scope.conversation', `/api/v1/jobs/${job.id}/chat/messages`);
     expect(element).toHaveProperty('scope.tickets', ['57']);
-    expect(element).toHaveProperty('title', `Main version · ${job.plan.title}`);
+    expect(element).toHaveProperty('title', `${job.plan.title} · Main version`);
     expect(document.querySelector('.build-chat-landscape-list')).not.toBeNull();
   });
 

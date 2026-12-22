@@ -833,6 +833,8 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
   updater patches.
 - `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
+- `ops/bin/ogm-app-deploy <sha>` ships the app itself to Cloudflare Workers, by hand, after the API
+  ([web deploy runbook](web-deploy.md#cloudflare-workers)).
 
 Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
 `OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session

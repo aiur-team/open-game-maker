@@ -235,4 +235,12 @@ describe('games Worker, someone without access (#3324)', () => {
     const request = new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${sign(claims, '')}`);
     expect((await handle(request, bare, NOW)).status).toBe(403);
   });
+
+  // The bare domain is the marketing site: with it here, browsers refuse every game inside the app (#3644).
+  it("lets the app's own address frame a game by default", async () => {
+    const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
+    const canonical = /<link rel="canonical" href="([^"]+)\/"/u.exec(await read('../../../apps/web/index.html'))?.[1];
+    expect(canonical).toMatch(/^https:/u);
+    expect(await read('../wrangler.toml')).toContain(`APP_ORIGINS = "${canonical}"`);
+  });
 });

@@ -81,6 +81,17 @@ export function readProxyOrigins(envDir) {
   return { apiProxy, asset };
 }
 
+// The games Worker (#3324) that serves published games once it holds every live build's files (docs/ops/asset-cdn.md).
+// Empty keeps them on the games host. Only the Cloudflare build of the app reads it (#3644).
+export function readGamesCdnOrigin(envDir) {
+  const file = join(envDir, 'web.env');
+  const name = 'VITE_GAMES_CDN_ORIGIN';
+  if (!existsSync(file) || !readEnvValue(file, name)) return '';
+  const origin = readOrigin(envDir, name);
+  if (origin === readPublicAppOrigin(envDir)) throw new Error(`${name} must name the games Worker, not the app`);
+  return origin;
+}
+
 // The custom domain is deployment configuration, so previews and self-hosted deployments do not bake in this host's URL.
 // It is the one app origin the services trust (#1297): the games host's frame-ancestors, the API's auth origin and the
 // rooms CORS origin must each list it, or a deploy would ship an app whose games show Try again.
@@ -153,10 +164,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     else if (mode === '--private-game-conversation')
       process.stdout.write(`${Number(readPrivateGameConversation(envDir))}\n`);
     else if (mode === '--asset-origin') process.stdout.write(`${readProxyOrigins(envDir).asset}\n`);
+    else if (mode === '--games-cdn-origin') process.stdout.write(`${readGamesCdnOrigin(envDir)}\n`);
     else if (mode === undefined) process.stdout.write(`${readGamesOrigin(envDir)}\n`);
     else
       throw new Error(
-        `usage: ${process.argv[1]} [--asset-origin | --instance-all-assets | --private-game-conversation]`,
+        `usage: ${process.argv[1]} [--asset-origin | --games-cdn-origin | --instance-all-assets | --private-game-conversation]`,
       );
   } catch (error) {
     process.stderr.write(`deploy: ${error.message}\n`);

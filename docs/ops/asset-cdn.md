@@ -101,6 +101,29 @@ token. There is no NUC fallback on this path, and a build published before this 
 has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
 `<root><sha256>.<ext>`.
 
+### Deploy the games Worker
+
+By hand, from the stack checkout, with the token that also deploys the app ([web deploy runbook](web-deploy.md)).
+`APP_ORIGINS` in its `wrangler.toml` must be the app's address, or browsers refuse to show any game.
+
+```bash
+repo=<the stack checkout>; toml=$(mktemp -d)/wrangler.toml
+pnpm --dir "$repo" --filter @ogm/games-cdn build
+sed -e "s#^main = \"#&$repo/services/games-cdn/#" -e 's/REPLACE_WITH_OGM_ASSET_CDN_R2_BUCKET/<bucket>/' \
+  "$repo/services/games-cdn/wrangler.toml" > "$toml"
+export CLOUDFLARE_ACCOUNT_ID=<account id> WRANGLER_SEND_METRICS=false
+export CLOUDFLARE_API_TOKEN=$(< ~/.config/ogm/cloudflare/workers.token)
+wrangler=$repo/services/app-worker/node_modules/.bin/wrangler
+"$wrangler" deploy --config "$toml" --domain games.makeopen.games
+# The same value as the API's OGM_PLAY_TOKEN_SECRET, never printed:
+sed -n 's/^OGM_PLAY_TOKEN_SECRET=//p' ~/.config/ogm/env/api.env | tr -d "\"'\n" |
+  "$wrangler" secret put PLAY_TOKEN_SECRET --config "$toml"
+```
+
+Then set `VITE_GAMES_CDN_ORIGIN=https://games.makeopen.games` in `web.env` and deploy the app. Only `ogm-app-deploy` reads
+it, so `ogm-app-deploy rollback` puts games back on the games host. Every file a player loads is one Worker request, and
+the app's Worker shares the same daily limit ([limits](web-deploy.md#limits-of-the-free-plan)).
+
 ## Not built yet
 
 - Text files (html, js, css, json) and the cache plan still come through the API frame binding, so the NUC stays in the
