@@ -141,6 +141,7 @@ async function editor(built = (doc: DesignDoc) => doc) {
     });
   let store = await open();
   const releases: string[] = [];
+  let builds = 0;
   /** A build starts from the files as they are, and names the release that is live. */
   const start = () => {
     const { live } = deps.db.select({ live: schema.games.publishedReleaseId }).from(schema.games).get()!;
@@ -156,7 +157,7 @@ async function editor(built = (doc: DesignDoc) => doc) {
     start,
     /** The build publisher switches the editor to a build. */
     async nextBuild(made = start(), changed: Partial<GameManifest> = {}) {
-      build = insertBuild(deps, source, { id: `build_01BX5ZZKBKACTAV9WEVGEMMV${files.size}${build.slice(-1)}` });
+      build = insertBuild(deps, source, { id: `build_01BX5ZZKBKACTAV9WEVGEMMVR${++builds}` });
       const releaseNotesJson = JSON.stringify({ baseReleaseId: made.live, baseSha: null, entries: [] });
       const row = { gitSha: made.gitSha, releaseNotesJson };
       deps.db.update(schema.builds).set(row).where(eq(schema.builds.id, build)).run();
@@ -434,6 +435,7 @@ it('leaves what he published to the chat, but not what he changed since', async 
   const next = await world.nextBuild({ ...made, doc: moved });
   expect([mine, goblin, oak].map((id) => next.entities[id]!.props.pose)).toEqual([at(7), at(9), at(7)]);
 
-  const { [mine]: _, ...entities } = moved.entities;
-  expect((await world.nextBuild({ ...made, doc: { ...moved, entities } })).entities[mine]).toBeUndefined();
+  const without = structuredClone(moved);
+  delete without.entities[mine];
+  expect((await world.nextBuild({ ...made, doc: without })).entities[mine]).toBeUndefined();
 });

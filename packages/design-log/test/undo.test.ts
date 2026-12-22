@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type { DesignDoc, Entity, OverrideKey, Transaction } from '@ogm/contracts';
+import type { DesignDoc, Entity, OverrideKey } from '@ogm/contracts';
 
 import type { Edits } from '../src/fold.js';
 import { apply, fold, reapply, reduce, replay } from '../src/index.js';
@@ -71,7 +71,7 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
   const shown = () => shownIn(world.edit().shown());
   /** When he last changed something, where the editor still shows it that way. */
   const his = new Map<string, number>();
-  /** The present build: when it came, and when the files it was made from were written. */
+  /** When the present build came, and when the newest files that he had in any build were written. */
   let present = { arrived: 0, step: 0 };
   /** What the editor showed when the present build came and at each of its releases, the newest first. */
   let seen = [{ shown: shown(), his: new Map(his) }];
@@ -98,8 +98,8 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
         const leftAlone = known && touched.every((other) => his.get(other)! <= from.step);
         if (leftAlone || !touched.length || !from.chat.has(thing)) allowed.shift();
       }
-      // They do not have his change, so it stays. Files that are older than those of the present build may take away
-      // what that build had already. A thing that they do not have stays if he placed it, or moved it on this build.
+      // They do not have his change, so it stays. Files that are older than those of a build he had may take away what
+      // that build had already. A thing that they do not have stays if he placed it, or moved it on this build.
       else if (changed(name) > from.step && (newer || onThis(name))) {
         const placed = newer ? changed(thing) > from.step : onThis(thing) || onThis(`${thing} place`);
         if (files.has(thing) || (placed && (known || !levelGone))) allowed.pop();
@@ -107,7 +107,10 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
       expect(allowed, name).toContainEqual(now);
     }
     for (const name of [...his.keys()]) {
-      if (isDeepStrictEqual(before.get(name), after.get(name))) his.set(name, changed(name));
+      const thing = name.split(' ')[0]!;
+      // With a thing that the build took out, everything he had changed about it is gone.
+      const gone = before.has(thing) && !after.has(thing);
+      if (!gone && isDeepStrictEqual(before.get(name), after.get(name))) his.set(name, changed(name));
       else his.delete(name);
     }
   };
@@ -129,7 +132,7 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
     const made = step.kind === 'build' ? world.build() : step.kind === 'arrive' ? world.build(step.n) : undefined;
     if (made) {
       look(after, made);
-      present = { arrived: count, step: made.from.step };
+      present = { arrived: count, step: Math.max(present.step, made.from.step) };
       seen = [{ shown: shown(), his: new Map(his) }];
     }
     expect(world.edit().shipped()).toEqual(world.edit().shown());
@@ -178,13 +181,31 @@ describe('what the editor shows is what ships', () => {
   });
 });
 
-it('keeps what was placed since in a game he had emptied, published and then brought back', () => {
-  const kinds = ['remove', 'remove', 'release', 'undo', 'monster', 'build'];
+/** Orders too rare for the random tests, which found them in long runs: `kind:n:x`. At `n` 3 the chat takes a thing out. */
+it.each([
+  ['a game he emptied, published and brought back', 'remove remove release undo monster build'],
+  ['a thing removed, also by the chat, and a rollback', 'release remove chat start arrive rollback build'],
+  ['a thing removed before a build that did not have it yet', 'start monster release remove arrive build'],
+  ['the same, with a rollback', 'release monster start release undo arrive build release build'],
+  ['a thing turned back, and once more on an older build', 'start turn release undo arrive move undo build'],
+  ['a value taken back, and once more on an older build', 'start gravity release undo arrive gravity undo build'],
+  ['a value taken back and published, on an older build', 'speed start release undo release arrive rollback build'],
+  ['a parallax taken back before an older build came', 'start parallax release start undo arrive arrive build'],
+  ['a parallax taken back, and two builds with it', 'parallax release undo build start arrive build'],
+  ['a parallax set to what it was, and undone', 'depth build parallax:0:5 build parallax:0:5 release undo build'],
+  ['a depth he published, and the chat set another', 'depth release chat:5 build'],
+  ['a depth of a thing he placed, over two builds', 'tree depth:1 build release build'],
+  ['a depth taken back, and the chat took that thing out', 'grow:1 depth release undo chat:3 build'],
+  ['a thing moved on a build, and one that is older than the thing', 'start monster release build move:2 arrive build'],
+  ['two things brought back, one removed by the chat', 'remove remove undo build chat:33 build'],
+  ['a thing moved before the chat took it out', 'move release chat:3 build monster build'],
+])('stays right in a rare order: %s', (_name, order) => {
+  const all = order.split(' ').map((step, index) => {
+    const [kind, n = 0, x = 2 + (index % 5)] = step.split(':');
+    return { kind: kind!, n: Number(n), x: Number(x) };
+  });
   for (const sceneryFile of [true, false])
-    play(
-      kinds.map((kind, index) => ({ kind, n: 0, x: index + 2 })),
-      sceneryFile,
-    );
+    for (const saysItsRelease of [true, false]) play(all, sceneryFile, saysItsRelease);
 });
 
 describe('an undo', () => {
@@ -248,27 +269,28 @@ it('takes a change made on an earlier build from its commands, because its patch
   expect(fold(base, reduce(input)).doc.entities[goblin]!.props).toEqual({ pose: at(1), 'enemy.speed': 4 });
 });
 
-describe('on a new build', () => {
-  const move = (x: number) => ({
-    ...{ kind: 'create' as const, entityId: goblin, parent: 'main', prefab: 'goblin', txId: ids.tx },
-    props: { pose: at(x), 'enemy.speed': 1 },
-  });
-  type More = { from?: DesignDoc; releases?: Edits[]; targetControls?: string[] };
-  const into = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}) => {
-    const { from: baseDoc = base, releases = [], targetControls = [] } = more;
-    const from = { buildId: ids.build, baseDoc, manifest };
-    return reapply({
-      from,
-      to: { ...from, baseDoc: to },
-      workingSet: {
-        ...{ gameId: ids.game, branchId: ids.branch, buildId: ids.build, headRev: 1 },
-        ...{ entries: {}, entityOps },
-      },
-      earlier: { edits: releases, source: releases.length ? 0 : undefined },
-      targetControls,
-    }).rebased;
-  };
+const move = (x: number) => ({
+  ...{ kind: 'create' as const, entityId: goblin, parent: 'main', prefab: 'goblin', txId: ids.tx },
+  props: { pose: at(x), 'enemy.speed': 1 },
+});
+type More = { from?: DesignDoc; releases?: Edits[]; targetControls?: string[] };
+const into = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}) => {
+  const { from: baseDoc = base, releases = [], targetControls = [] } = more;
+  const from = { buildId: ids.build, baseDoc, manifest };
+  return reapply({
+    from,
+    to: { ...from, baseDoc: to },
+    workingSet: {
+      ...{ gameId: ids.game, branchId: ids.branch, buildId: ids.build, headRev: 1 },
+      ...{ entries: {}, entityOps },
+    },
+    // The build came without edits of his.
+    earlier: { edits: [...releases, { entries: {}, entityOps: {} }], source: releases.length ? 0 : undefined },
+    targetControls,
+  }).rebased;
+};
 
+describe('on a new build', () => {
   it('a moved thing stays where he put it, with the values the build gave it', () => {
     const props = { pose: at(2), 'enemy.speed': 3, 'enemy.health': 9 };
     const next = { ...base, entities: { ...base.entities, [goblin]: thing(goblin, 'goblin', props) } };
@@ -296,8 +318,20 @@ describe('on a new build', () => {
     expect(into(next, {}, { releases }).entityOps).toMatchObject({ [id]: { kind: 'delete' } });
   });
 
-  it('a moved thing stays out when the build removed it', () => {
-    expect(into({ ...base, entities: { [oak]: base.entities[oak]! } }, { [goblin]: move(5) }).entityOps).toEqual({});
+  it('a moved thing that he published stays out when the build removed it', () => {
+    const next = { ...base, entities: { [oak]: base.entities[oak]! } };
+    const releases = [{ entries: {}, entityOps: { [goblin]: move(5) } }];
+
+    expect(into(next, { [goblin]: move(5) }, { releases }).entityOps).toEqual({});
+    expect(into(next, { [goblin]: move(6) }, { releases }).entityOps).toEqual({});
+  });
+
+  it('a thing he removed needs no edit any more once a release has it so', () => {
+    const removal = { [goblin]: { kind: 'delete' as const, entityId: goblin, txId: ids.tx } };
+    const next = { ...base, entities: { [oak]: base.entities[oak]! } };
+
+    expect(into(next, removal).entityOps).toEqual(removal);
+    expect(into(next, removal, { releases: [{ entries: {}, entityOps: removal }] }).entityOps).toEqual({});
   });
 
   it('a placed thing stays in a game that has no things of its own', () => {
@@ -331,7 +365,7 @@ describe('on a new build', () => {
     expect(next.shipped()).toEqual(next.shown());
   });
 
-  it('a value taken back after a release stays taken back, unless the build’s own job was to change it', () => {
+  it('a value taken back after a release stays taken back, unless the chat has changed it', () => {
     const edit = editor();
     edit.set('world.gravity', 4);
     const releases = [edit.edits()];
@@ -339,5 +373,6 @@ describe('on a new build', () => {
 
     expect(Object.values(into(next, {}, { releases }).entries)).toMatchObject([{ value: 9.8, baseValueAtEdit: 4 }]);
     expect(into(next, {}, { releases, targetControls: ['world.gravity'] }).entries).toEqual({});
+    expect(into({ ...base, globals: { 'world.gravity': 6 } }, {}, { releases }).entries).toEqual({});
   });
 });

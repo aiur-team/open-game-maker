@@ -210,14 +210,15 @@ export function game(sceneryFile: boolean, saysItsRelease = true) {
     rollback(n: number) {
       if (releases.length) files = { ...releases[n % releases.length]! };
     },
-    /** The chat moves a thing in the files, or takes it out. */
+    /** The chat takes a thing out of the files, moves it, or sets another depth in the scenery file. */
     chat({ n, x }: { n: number; x: number }) {
       const doc = structuredClone(files.doc);
       const things = Object.values(doc.entities);
       const thing = things[n % things.length];
       if (!thing) return;
-      if (n % 3 || things.length === 1) Object.assign(thing.props.pose as object, at(10 + x));
-      else delete doc.entities[thing.id];
+      if (n % 3 === 0 && things.length > 1) delete doc.entities[thing.id];
+      else if (n % 3 === 2 && sceneryFile && isScenery(thing)) thing.props['scenery.depth'] = 10 + x;
+      else Object.assign(thing.props.pose as object, at(10 + x));
       const name = (thing.props.sceneryItemId as string | undefined) ?? thing.id;
       files = { ...files, doc, chat: new Set([...files.chat, name]) };
     },

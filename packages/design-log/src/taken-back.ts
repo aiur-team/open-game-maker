@@ -17,8 +17,6 @@ function valueIn(doc: DesignDoc, { controlId, targetId }: OverrideEntry): unknow
   return targetId === 'global' ? doc.globals[controlId] : doc.entities[targetId]?.props[controlId];
 }
 
-const place = ({ props }: Entity) => [props.pose, props.scale];
-
 function asPlaced({ id: entityId, level: parent, prefab, props }: Entity, txId: string) {
   return { kind: 'create' as const, entityId, parent, prefab, props, txId };
 }
@@ -59,24 +57,27 @@ export function keepTakenBack(
     entities: Object.fromEntries(Object.entries(from.entities).filter(([id]) => things.has(id))),
   };
   const designs = since.map((had) => fold(known, had).doc);
+  const now = fold(known, edits).doc;
 
   for (const [index, had] of since.entries())
     for (const entry of Object.values(had.entries)) {
-      // A thing the creator placed is placed again with the values it has now.
-      if (entries[entry.key] || (entry.targetId !== 'global' && !from.entities[entry.targetId])) continue;
-      const [own, then, next] = [from, designs[index]!, to].map((doc) => valueIn(doc, entry));
-      const returns = isDeepStrictEqual(next, then) || (source !== 0 && isDeepStrictEqual(next, own));
-      const value = own ?? defaults(entry.controlId);
-      if (returns && !isDeepStrictEqual(then, own) && value !== undefined)
-        entries[entry.key] = { ...entry, value, baseValueAtEdit: next ?? null };
+      const { key, targetId } = entry;
+      // A thing that only one of the builds has is placed again, or gone, with the values it has now.
+      if (entries[key] || (targetId !== 'global' && !(from.entities[targetId] && to.entities[targetId]))) continue;
+      const [shown, then, next] = [now, designs[index]!, to].map((doc) => valueIn(doc, entry));
+      const returns = isDeepStrictEqual(next, then) || (source !== 0 && isDeepStrictEqual(next, shown));
+      const value = shown ?? defaults(entry.controlId);
+      // An undo that ends where such an edit left it takes the edit away, but it still holds.
+      const holds = source === undefined && isDeepStrictEqual(entry.value, shown);
+      if ((holds || (returns && !isDeepStrictEqual(then, shown))) && value !== undefined)
+        entries[key] = { ...entry, value, baseValueAtEdit: next ?? null };
     }
 
   // What he removed stays removed until a release says so, even if only a later build has it again.
   for (const [id, op] of Object.entries(entityOps)) if (op.kind === 'delete') entityOps[id] = { ...op, asShown: true };
-  const now = fold(known, edits).doc.entities;
   const scenery = sceneryOf(to);
   for (const [id, txId] of things) {
-    const shown = now[id];
+    const shown = now.entities[id];
     const [own, op, next] = [from.entities[id], entityOps[id], scenery.get(id) ?? to.entities[id]];
     const before = designs.map(({ entities }) => entities[id]);
     const leftAlone = before.every((then) => isDeepStrictEqual(then, shown));
@@ -97,7 +98,7 @@ export function keepTakenBack(
     } else if (own && before.some((then) => !then)) {
       // He had removed it and brought it back, so it stays, even if the build does not have it.
       entityOps[id] = { ...(op ?? asPlaced(shown, txId)), asShown: !next };
-    } else if (own && !op && before.some((then) => then && !isDeepStrictEqual(place(then), place(shown)))) {
+    } else if (own && !op && since.some((had) => had.entityOps[id])) {
       entityOps[id] = asPlaced(own, txId);
     }
   }

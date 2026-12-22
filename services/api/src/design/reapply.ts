@@ -225,7 +225,7 @@ export async function computeReport(
       baseDocs: { [fromBuildId]: fromDoc, [toBuildId]: toDoc },
       txs,
     });
-  const arrival = transactions.findLastIndex(isBuildSwitch);
+  const arrival = transactions.map(isBuildSwitch).lastIndexOf(true);
   const released = releasedEdits(sqlite, branch.id, fromBuildId, toBuildId);
   const result = reapply({
     from: { buildId: fromBuildId, baseDoc: fromDoc, manifest: fromManifest },
