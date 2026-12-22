@@ -49,7 +49,7 @@
     "own-button": 1
   },
   "apps/web/src/features/commands-inbox/review-deck.css": {
-    "box-shadow": 2
+    "box-shadow": 1
   },
   "apps/web/src/features/commands-inbox/review-glass.css": {
     "box-shadow": 3
