@@ -1,0 +1,13 @@
+[Unit]
+Description=Launch app work from the fleet queue without waiting for the next tick
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=app.slice
+# Taken first: a wake written during this pass starts another, and a failed pass can't loop on the same file.
+ExecStartPre=/bin/rm -f %h/.local/state/ogm/codex-driver/app-wake
+# The tick runs gm, which lives in ~/.local/bin on the host.
+ExecStart=/bin/sh -c 'PATH="%h/.local/bin:$$PATH" exec "%h/.local/state/ogm/scratch/fleet-tick.sh" --app'
+TimeoutStartSec=30min

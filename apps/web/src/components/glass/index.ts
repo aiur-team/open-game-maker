@@ -45,17 +45,19 @@ export {
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice, LookTile } from './GlassMedia';
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
+export { placeholderLooks, type PlaceholderLook } from './placeholder-gradient';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
 export {
+  FontsBoardList,
   FontsBoardPreview,
+  FontsBoardRow,
   FontsBoardScreen,
   FontsBoardSearch,
   FontsBoardSection,
   FontsBoardStyles,
   FontsBoardTabs,
-  FontsBoardTile,
 } from './GlassFontsBoard';
 export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';

@@ -61,8 +61,8 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
 the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
-instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
-staging); standalone forks always run `build`. A signed-in reviewer can open
+instead of `build`, for example to skip the typecheck. Keep every step that writes files the game loads: a clean checkout
+doesn't have staged art. Standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build
@@ -209,12 +209,22 @@ For a review relay, add `--require-session` to verify that the private storage s
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
 creator and explicitly report owner verdicts unchecked; omit the flag for the full owner checks.
-`gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
-jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu.
-For a finished task, use `ticket --terminal-job <job-id>` to check the Activity card and its own chat history.
+`gm qa chat-e2e editor|game|new-game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero
+new jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu, and
+`new-game` opens Talk. For a finished task, use `ticket --terminal-job <job-id|latest>` to check the Activity card and
+its own chat history; for one that has not finished, use `ticket --open-job <job-id|latest>` without `--game`. Add `--slow-reply` to `editor` or `game` to cut the send at the public app's 26-second limit.
 Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
 conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
+`gm qa editor [--game <id, slug or title>]` walks a game's whole editor with the fixed QA maker, at 390×844, 844×390 and
+1440×900. It reads the categories and chips from the running game's manifest. In each one it changes something, waits for
+the save, presses Play, reads the change back from the game's side of the bridge, and puts the old value back with Undo.
+It also picks from the catalogue, rates an asset and takes the rating back, writes in the chat, goes Back, and lays each
+screen next to its approved board. It exits 1 when a step fails. A step it could not do is listed as not covered with the
+reason, never as passed. On a map it places a card on the level and on a draft scene of its own, which it saves, undoes,
+empties with Trash and plays. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+`--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
+board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
@@ -249,8 +259,14 @@ exercise the real signed-in tile-to-pause path; canvas tap steps may use normali
 The iPhone profile uses an emulated DPR of 1 to avoid software WebKit starvation; the report's
 `emulatedDeviceScaleFactor` records the configured value. Verify native-DPR rendering on a physical iPhone separately.
 Tap paths in
-play-check and playtest also accept `host:confirm` and `host:cancel` for the shell's confirm and back controls. In
-`gm qa drive`, use the same values as the `text` of a tap step. Health-check's JSON output and saved report include
+play-check, health-check and playtest also accept `host:confirm` and `host:cancel` for the shell's confirm and back
+controls, and `host:done` to press Done on OGM's name keyboard. In `gm qa drive`, use the same values as the `text` of a
+tap step. Play-check and health-check also accept `type:<text>` and `host:<action>`. `type:` types up to 24 letters,
+digits, spaces, hyphens and apostrophes in the game's own text field, or after the offered name on OGM's keyboard, which
+has only letters and a space for a name. `host:<action>` holds the on-screen button of that declared action. For example,
+`host:confirm>type:Ada>host:done` opens the keyboard, types a name and accepts it. A new game must ask for the name, or
+the step fails. A game that was handed a save may show Continue instead: its `type:` and `host:done` steps then pass
+after 3 s without a keyboard. Health-check's JSON output and saved report include
 `missingQaInvite` when an authenticated session receives an explicit missing-grant denial;
 the matrix verifies the session's role before treating that diagnosis as a skip. The saved report records
 `observedBuildMatches` when, after a load signal, a visible iframe's URL identifies a build on the configured games host,
@@ -363,7 +379,7 @@ gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
-gm work messages <owner/name>#<issue> [--api <url>] [--json]
+gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -401,10 +417,12 @@ other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
+With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
+decide whether a ticket still needs a run.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.

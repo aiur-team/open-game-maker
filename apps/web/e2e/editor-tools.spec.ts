@@ -1,43 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { arenaGame, card, cell, finger, middle, openArena, type Point } from './support/editor-arena';
+import { arenaGame, card, cell, creator, middle, openArena, tool, type Point } from './support/editor-arena';
 
 /* The four tools on what is placed in the arena of a real SDK game (#3015): with real touches, and with the mouse. */
 
 // Each test loads the shell and an SDK game.
 test.describe.configure({ timeout: 180_000 });
 
-const tool = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
 const rings = (page: Page) => page.locator('.ev-canvas .selring');
 const picture = async (page: Page) => (await page.locator('.game-frame iframe').boundingBox())!;
-
-/** The creator's finger, or the mouse. */
-async function creator(page: Page, touch: boolean) {
-  const { mouse } = page;
-  const hand = touch
-    ? await finger(page)
-    : {
-        async down({ x, y }: Point) {
-          await mouse.move(x, y);
-          await mouse.down();
-        },
-        move: ({ x, y }: Point) => mouse.move(x, y, { steps: 4 }),
-        up: () => mouse.up(),
-      };
-  return {
-    ...hand,
-    async tap(at: Point) {
-      await hand.down(at);
-      await hand.up();
-    },
-    async drag(from: Point, to: Point) {
-      await hand.down(from);
-      await hand.move(to);
-      await hand.up();
-    },
-  };
-}
 
 /** A brute and a scout beside each other in the arena, by their cells; each is told apart by its column. */
 async function placed(page: Page, hand: { tap(at: Point): Promise<void> }) {
@@ -160,6 +131,27 @@ test('Space held is Hand on desktop', async ({ page }, { project }) => {
   await page.keyboard.up('Space');
   await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true');
   expect(await picture(page)).toEqual({ ...home, x: home.x + 60, y: home.y + 30 });
+  expect(await layout()).toEqual(BOTH);
+  expect(await selected()).toEqual([brute]);
+});
+
+test('what is typed in the chat stays in the chat, with a thing selected', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'a phone has no keys');
+  const hand = await creator(page, false);
+  const { brute, layout, selected } = await placed(page, hand);
+  await hand.tap(await cell(page, 2, 4));
+  await expect.poll(selected).toEqual([brute]);
+  const box = page.locator('aiur-composer textarea').filter({ visible: true });
+  await box.click();
+  await page.keyboard.type('Paint the brute red');
+  await page.keyboard.press('Backspace');
+  await expect(box).toHaveValue('Paint the brute re');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(box).toHaveValue('Paint the brute red');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Delete');
+  await expect(box).toHaveValue('aint the brute red');
+  await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true');
   expect(await layout()).toEqual(BOTH);
   expect(await selected()).toEqual([brute]);
 });

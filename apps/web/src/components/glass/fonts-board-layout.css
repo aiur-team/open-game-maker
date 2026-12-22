@@ -1,6 +1,7 @@
 /* NgFonts board layout: the boards' inline styles per viewport (see fonts-board.css). */
 /* Screen: the board frame fills the viewport over the app chrome; its .glows replace the shared backdrop here. */
 .ngf.g {
+  --ngf-font-column: 144px;
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -39,12 +40,6 @@
   top: calc(96px + var(--safe-t, 0px));
   height: 188px;
 }
-.ngf.cat .fprev .ttl {
-  font-size: calc(44px * var(--ogm-text-scale, 1));
-}
-.ngf.cat .fprev .sb {
-  font-size: calc(16px * var(--ogm-text-scale, 1));
-}
 .ngf .ngf-body {
   position: absolute;
   left: 14px;
@@ -60,27 +55,11 @@
   padding-right: 14px;
   padding-bottom: 120px;
 }
-.ngf .seg {
-  display: none;
-}
 .ngf.cat .fsel > .lbl {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 0 4px;
-}
-.ngf.cat .tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-/* Keep the game-text picker reachable as more title fonts arrive: each phone grid scrolls past two rows. */
-.ngf.cat .ngf-body .tiles {
-  /* Two board rows (254.5625px at 390px): three 4:3 tiles across the 14px-inset grid, plus name, pack, gap and the 3px ring room. */
-  max-height: calc((100vw - 48px) / 2 + 86.5625px);
-  overflow-y: auto;
-  scrollbar-width: none;
-  /* Room for the picked tile's 3px ring, which the scroller would otherwise clip; the margins keep the board's layout. */
-  padding: 3px 3px 0;
-  margin: -3px -3px 0;
 }
 .ngf .ngf-fade {
   position: absolute;
@@ -116,8 +95,8 @@
   padding: 0 4px;
 }
 
-/* Desktop, NgFontsDesktop.dc.html inline styles (its .wide glows are the copied glass.css:34 rule above). */
-@media (min-width: 1024px) and (min-height: 541px) {
+/* Desktop header, NgFontsDesktop.dc.html inline styles. */
+@media (min-width: 1024px) and (min-height: 541px), (orientation: landscape) and (min-height: 541px) {
   .ngf .top {
     padding: 20px 28px 0 28px;
     height: 92px;
@@ -133,35 +112,6 @@
   .ngf .top .sp {
     flex: 1;
     width: auto;
-  }
-  .ngf.cat .fprev {
-    left: 28px;
-    right: 28px;
-    top: 108px;
-    height: 260px;
-  }
-  .ngf.cat .fprev .ttl {
-    font-size: calc(72px * var(--ogm-text-scale, 1));
-  }
-  .ngf.cat .fprev .sb {
-    font-size: calc(22px * var(--ogm-text-scale, 1));
-  }
-  .ngf .ngf-body {
-    left: 28px;
-    right: 28px;
-    top: 392px;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
-    gap: 40px;
-    padding: 0 0 28px;
-  }
-  .ngf.cat .ngf-body .tiles {
-    max-height: none;
-    overflow: visible;
-  }
-  .ngf .ngf-fade {
-    display: none;
   }
   .ngf .ngf-act {
     left: auto;
@@ -180,7 +130,7 @@
   }
 }
 
-/* Landscape phone, NgFontsLandscape.dc.html inline styles: the preview beside the active picker. */
+/* Landscape phone header, NgFontsLandscape.dc.html inline styles. */
 @media (orientation: landscape) and (max-height: 540px) {
   .ngf .top {
     left: 14px;
@@ -206,45 +156,6 @@
   .ngf .top .sp {
     display: none;
   }
-  .ngf.cat .fprev {
-    left: 14px;
-    right: auto;
-    top: 72px;
-    bottom: 14px;
-    width: 330px;
-    height: auto;
-  }
-  .ngf.cat .fprev .ttl {
-    font-size: calc(40px * var(--ogm-text-scale, 1));
-  }
-  .ngf.cat .fprev .sb {
-    font-size: calc(15px * var(--ogm-text-scale, 1));
-  }
-  .ngf .ngf-body {
-    left: 358px;
-    top: 12px;
-    gap: 10px;
-    padding-bottom: 14px;
-  }
-  .ngf .seg {
-    display: flex;
-    flex: none;
-    margin-right: 58px;
-  }
-  .ngf.cat .fsel[data-active='false'],
-  .ngf.cat .fsel > .lbl {
-    display: none;
-  }
-  .ngf.cat .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .ngf.cat .ngf-body .tiles {
-    max-height: none;
-    overflow: visible;
-  }
-  .ngf .ngf-fade {
-    display: none;
-  }
   .ngf .ngf-act {
     left: auto;
     right: 14px;
@@ -252,7 +163,7 @@
     bottom: auto;
   }
   .ngf.cat .ngf-act .gb:not(.acc) {
-    display: none;
+    height: 44px;
   }
   .ngf.cat .ngf-act .gb.acc {
     width: 44px;
@@ -263,5 +174,87 @@
   .ngf.cat .ngf-act .gb.acc svg {
     width: 20px;
     height: 20px;
+  }
+}
+
+/* Kevin 12-21: on horizontal screens the game preview shares the upper controls' space,
+   leaving the entire lower area available to font rows. */
+@media (orientation: landscape), (min-width: 1024px) and (min-height: 541px) {
+  .ngf.g {
+    --ngf-font-column: 200px;
+  }
+  .ngf {
+    --ngf-edge: 28px;
+    --ngf-picker-top: 108px;
+    --ngf-preview-width: clamp(160px, 24vw, 320px);
+    --ngf-search-height: 52px;
+    --ngf-row-gap: 10px;
+  }
+  .ngf.cat .fprev {
+    left: auto;
+    right: var(--ngf-edge);
+    top: var(--ngf-picker-top);
+    width: var(--ngf-preview-width);
+    height: calc(var(--ngf-search-height) + 44px + var(--ngf-row-gap));
+  }
+  .ngf .ngf-body {
+    left: var(--ngf-edge);
+    right: var(--ngf-edge);
+    top: var(--ngf-picker-top);
+    bottom: var(--ngf-edge);
+    padding: 0;
+    gap: var(--ngf-row-gap);
+  }
+  .ngf.cat .fsel {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: max-content minmax(0, 1fr) var(--ngf-preview-width);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: var(--ngf-row-gap) 16px;
+  }
+  .ngf.cat .fsel > .lbl {
+    align-self: center;
+  }
+  .ngf.cat .fsel > .search {
+    height: var(--ngf-search-height);
+  }
+  .ngf.cat .fsel > .tabs,
+  .ngf .ngf-state {
+    grid-column: 1 / 3;
+  }
+  .ngf .ngf-body > .ngf-state {
+    margin-right: calc(var(--ngf-preview-width) + 16px);
+  }
+  .ngf .fonts {
+    grid-column: 1 / -1;
+    overflow: auto;
+    scrollbar-width: none;
+    border-radius: var(--ogm-radius-lg);
+  }
+  .ngf .ngf-fade {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ngf.g {
+    --ngf-font-column: 160px;
+  }
+  .ngf {
+    --ngf-edge: 14px;
+    --ngf-picker-top: 64px;
+    --ngf-preview-width: clamp(110px, 22vw, 190px);
+    --ngf-search-height: 48px;
+    --ngf-row-gap: 8px;
+  }
+  .ngf.cat .flist > .frow {
+    min-height: 44px;
+    padding-block: 3px;
+  }
+  .ngf.cat .fprev .tx {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
   }
 }

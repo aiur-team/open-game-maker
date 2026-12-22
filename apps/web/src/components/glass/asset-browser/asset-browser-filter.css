@@ -1,0 +1,222 @@
+/* Pack filter, ported from docs/design/ux-canvas/project/asset-browser.css (.ab-ck, .ab-pack-thumb, .ab-filter-*). */
+.asset-browser-pack-checks {
+  display: flex;
+  flex-direction: column;
+}
+.asset-browser-pack-check.ogm-glass-checkbox {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  padding: 4px 6px;
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--ogm-font-body);
+}
+.asset-browser-pack-check.ogm-glass-checkbox > input:not(:checked) {
+  border: 2px solid color-mix(in srgb, var(--ogm-ink-ink) 40%, transparent);
+  background: transparent;
+}
+.asset-browser-pack-check.ogm-glass-checkbox > span {
+  flex: 1;
+  min-width: 0;
+}
+.asset-browser-pack-check-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.asset-browser-pack-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.asset-browser-pack-count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ogm-ink-ink) 14%, var(--ogm-ground-night-2));
+  color: var(--ogm-ink-ink);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+
+.asset-browser-pack-thumb {
+  --asset-browser-thumb-frame: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 45%, transparent);
+  --asset-browser-thumb-fill: color-mix(in srgb, var(--ogm-ink-ink) 10%, var(--ogm-ground-night-2));
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--ogm-ground-night-2);
+  color: var(--ogm-ink-muted);
+}
+.asset-browser-pack-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-pack-thumb img.asset-browser-image-pixel {
+  image-rendering: pixelated;
+}
+.asset-browser-pack-thumb img.asset-browser-image-cover {
+  object-fit: cover;
+}
+.asset-browser-pack-thumb[data-stack] {
+  overflow: visible;
+  background: transparent;
+}
+.asset-browser-pack-thumb[data-stack] img {
+  inset: auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  outline: var(--asset-browser-thumb-frame);
+  background: var(--asset-browser-thumb-fill);
+}
+.asset-browser-pack-thumb[data-stack] img:first-of-type {
+  bottom: 1px;
+  left: 1px;
+}
+.asset-browser-pack-thumb[data-stack] img:nth-of-type(2) {
+  top: 1px;
+  right: 1px;
+}
+
+/* The sheet gives see-through sprites no tile; a stack frames each picture so the front one reads. */
+.asset-browser-filter-sheet .asset-browser-pack-thumb {
+  width: 56px;
+  height: 44px;
+  background: transparent;
+}
+.asset-browser-filter-sheet .asset-browser-audio-art {
+  justify-self: start;
+  width: 44px;
+  border-radius: 10px;
+}
+.asset-browser-filter-sheet .asset-browser-pack-thumb img {
+  inset: 0 auto auto 0;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+}
+.asset-browser-filter-sheet .asset-browser-pack-thumb img[data-opaque] {
+  outline: var(--asset-browser-thumb-frame);
+  background: var(--asset-browser-thumb-fill);
+}
+.asset-browser-filter-sheet .asset-browser-pack-thumb[data-stack] img {
+  inset: auto;
+  width: 36px;
+  height: 36px;
+  outline: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 42%, transparent);
+  background: var(--ogm-ground-night-2);
+}
+.asset-browser-filter-sheet .asset-browser-pack-thumb[data-stack] img:first-of-type {
+  z-index: 1;
+  bottom: -1px;
+  left: -2px;
+}
+.asset-browser-filter-sheet .asset-browser-pack-thumb[data-stack] img:nth-of-type(2) {
+  top: -1px;
+  right: -2px;
+}
+
+.asset-browser-filter-scrim.ogm-glass-scrim {
+  z-index: calc(var(--ogm-component-overlay-z) + 1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.asset-browser-filter-sheet.ogm-dialog {
+  --asset-browser-accent: var(--ogm-role-working);
+  gap: 12px;
+  /* The owner's chat bar floats above every dialog, so the sheet ends clear of it. */
+  padding: 25px 16px max(16px, var(--safe-b, 0px), var(--executor-chat-clearance, 0px));
+  overflow: hidden;
+}
+.asset-browser-filter-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+.asset-browser-filter-head::before {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 44px;
+  height: 5px;
+  border-radius: var(--ogm-radius-pill);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 35%, transparent);
+  translate: -50% 0;
+  content: '';
+}
+.asset-browser-filter-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
+}
+.asset-browser-filter-head .ogm-glass-orb {
+  width: 40px;
+  height: 40px;
+}
+.asset-browser-filter-sheet .asset-browser-facets {
+  flex-wrap: wrap;
+  padding: 0;
+}
+.asset-browser-filter-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+.asset-browser-filter-actions {
+  display: flex;
+  flex: none;
+  gap: 10px;
+}
+.asset-browser-filter-actions .ogm-glass-button {
+  height: 52px;
+  padding: 0 20px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+.asset-browser-filter-actions .ogm-glass-button:last-child {
+  flex: 1;
+  background: var(--ogm-role-working);
+}
+.asset-browser-filter-actions .ogm-glass-button:last-child svg {
+  stroke-width: 3;
+}
+.asset-browser-audio-rail .asset-browser-filter-clear {
+  align-self: flex-start;
+  min-height: 36px;
+  padding-inline: 14px;
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
+}
+
+.asset-browser-filter-results {
+  min-height: 30px;
+  padding: 4px 2px 10px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
+}
+.asset-browser-filter-empty {
+  padding: 8px 2px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1.4 var(--ogm-font-body);
+}
+.asset-browser-filter-empty [data-layout='rail'] {
+  display: none;
+}
+@container (min-width: 650px) {
+  .asset-browser-filter-empty [data-layout='rail'] {
+    display: inline;
+  }
+  .asset-browser-filter-empty [data-layout='sheet'] {
+    display: none;
+  }
+}

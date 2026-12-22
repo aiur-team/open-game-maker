@@ -63,7 +63,7 @@
     "fonts": {
       "type": "object",
       "properties": {
-        "title": {
+        "gameText": {
           "type": "object",
           "properties": {
             "assetId": {
@@ -71,24 +71,7 @@
               "minLength": 1,
               "maxLength": 200
             },
-            "bold": {
-              "type": "boolean"
-            },
-            "italic": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "assetId",
-            "bold",
-            "italic"
-          ],
-          "additionalProperties": false
-        },
-        "gameText": {
-          "type": "object",
-          "properties": {
-            "assetId": {
+            "family": {
               "type": "string",
               "minLength": 1,
               "maxLength": 200
@@ -109,6 +92,95 @@
         }
       },
       "additionalProperties": false
+    },
+    "assetPreferences": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "categoryPath": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "review": {
+                "type": "string",
+                "enum": [
+                  "want",
+                  "avoid"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "review"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "categoryPath": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "review": {
+                "type": "string",
+                "enum": [
+                  "want",
+                  "avoid"
+                ]
+              },
+              "note": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "note"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
     },
     "other": {
       "type": "string",

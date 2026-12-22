@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { Hono } from 'hono';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ApiBindings } from '../src/app/types.js';
@@ -177,4 +178,84 @@ it('accepts safe encoded paths and forwards only supported boot parameters', asy
       })
     ).status,
   ).toBe(404);
+});
+
+it('packs game code and data for the wire, and leaves packed media, parts and errors as they are', async () => {
+  const code = 'export const tile = "grass";\n'.repeat(4_000);
+  const upstream = (status = 200) =>
+    new Response(code, {
+      status,
+      headers: { 'content-length': String(code.length), 'x-ogm-transformed-integrity': 'identity' },
+    });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: URL, init: RequestInit) => upstream(new Headers(init.headers).has('range') ? 206 : 200)),
+  );
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const read = (file: string, headers: Record<string, string> = {}) =>
+    app.request(`/api/v1/artifacts/bytes/game/build/${file}`, {
+      headers: { 'x-ogm-artifact-request': '1', ...headers },
+    });
+
+  const br = await read('assets/main.js', { 'accept-encoding': 'gzip, deflate, br' });
+  const packed = Buffer.from(await br.arrayBuffer());
+  expect(br.headers.get('content-encoding')).toBe('br');
+  expect(br.headers.get('content-length')).toBeNull();
+  expect(br.headers.get('vary')).toContain('Accept-Encoding');
+  expect(br.headers.get('cache-control')).toBe('no-store');
+  expect(packed.length).toBeLessThan(code.length / 10);
+  expect(brotliDecompressSync(packed).toString()).toBe(code);
+
+  const gzip = await read('assets/manifest.json', { 'accept-encoding': 'gzip, br;q=0' });
+  expect(gzip.headers.get('content-encoding')).toBe('gzip');
+  expect(gunzipSync(Buffer.from(await gzip.arrayBuffer())).toString()).toBe(code);
+
+  for (const plain of [
+    await read('assets/main.js'),
+    await read('a/hit.mp3', { 'accept-encoding': 'br' }),
+    await read('assets/main.js', { 'accept-encoding': 'br', range: 'bytes=0-9' }),
+  ]) {
+    expect(plain.headers.get('content-encoding')).toBeNull();
+    expect(await plain.text()).toBe(code);
+  }
+});
+
+it('answers several files at once, each authorized as if asked for alone', async () => {
+  const files: Record<string, string> = {
+    'media/a b.webp': 'first',
+    'a/two.mp3': 'second',
+    'a/private.webp': 'secret',
+  };
+  const fetch = vi.fn(async (url: URL) => {
+    const text = files[decodeURIComponent(url.pathname.slice('/h/game/build/'.length))];
+    return text === undefined
+      ? new Response('no', { status: 404, headers: { 'x-ogm-artifact-status': 'missing' } })
+      : new Response(text, {
+          headers: {
+            'content-type': 'image/webp',
+            'content-length': String(text.length),
+            'x-ogm-transformed-integrity': 'identity',
+          },
+        });
+  });
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  const url = `/api/v1/artifacts/bytes/game/build/media/a%20b.webp?more=${encodeURIComponent('a/two.mp3,a/gone.webp,../../other/build/x.webp')}`;
+  const headers = { 'x-ogm-artifact-request': '1' };
+  const response = await app.request(url, { headers });
+  expect(response.headers.get('x-ogm-asset-content-type')).toBe('application/x-ogm-files');
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  const [head, body] = (await response.text()).split('\n');
+  expect(JSON.parse(head!)).toEqual([
+    { path: 'media/a%20b.webp', size: 5, type: 'image/webp' },
+    { path: 'a/two.mp3', size: 6, type: 'image/webp' },
+  ]);
+  expect(body).toBe('firstsecond');
+  // Before and after each read; the path that leaves the build is refused before either.
+  expect(authorizedGrant).toHaveBeenCalledTimes(6);
+  expect(fetch).toHaveBeenCalledTimes(3);
+
+  vi.mocked(authorizedGrant).mockReset().mockResolvedValueOnce(true).mockResolvedValue(false);
+  expect((await app.request(url, { headers })).status).toBe(404);
+  expect((await app.request(url)).status).toBe(404);
 });

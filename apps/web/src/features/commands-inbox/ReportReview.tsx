@@ -6,6 +6,7 @@ import { GlassOrb, GlassPane } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { queryClient } from '../../app/query';
 import { ApiError } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { answerCommand, creatorCommandsQueryKey, gameCommandsQueryKey } from './commands';
 import { getGame } from '../editor/api';
 import { GlowBackdrop } from './GlowBackdrop';
@@ -100,7 +101,7 @@ export function ReportReview({
           <Icon name="canvasClose" size={18} />
         </GlassOrb>
         {game.data?.logoUrl && !game.data.logoInArt ? (
-          <img className="report-review-logo" src={game.data.logoUrl} alt={game.data.title} />
+          <img className="report-review-logo" {...apiMediaProps(game.data.logoUrl)} alt={game.data.title} />
         ) : (
           <h1>{game.data?.title ?? 'Bug report'}</h1>
         )}

@@ -50,6 +50,7 @@ assert_grep 'games/blobs/release-notes/<ticket>.json' "$tmp/log"
 git switch -qc bump "$base"
 mkdir -p vendor/core/abc
 printf '{}\n' | tee vendor/core.json > vendor/core/abc/core.json
+printf '{}\n' > games/blobs/package.json # The game moves to that core.
 git add -A
 git commit -qm bump
 bump=$(git rev-parse HEAD)

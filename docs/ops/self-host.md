@@ -36,6 +36,7 @@ VITE_API_ORIGIN=
 OGM_API_PROXY_ORIGIN=https://<tailnet-host>:8443
 VITE_ASSET_ORIGIN=https://<tailnet-host>:8443
 VITE_INSTANCE_LOGO_URL=/branding/logo.webp
+VITE_PRIVATE_GAME_CONVERSATION=1
 ```
 
 `OGM_PUBLIC_APP_ORIGIN` is the one app origin (see [App domains](../layers.md#app-domains)): `OGM_APP_ORIGIN` in
@@ -45,6 +46,9 @@ every other domain the Netlify site answers on, space-separated, and deploy redi
 `VITE_INSTANCE_LOGO_URL` is optional: leave it blank for the Open Game Maker logo, or point it at a PNG, WebP or SVG
 (root-relative path or HTTPS URL) to brand this instance. The configured image is fitted into the existing title, sign-in
 and games logo boxes without stretching; favicon and app icons stay separate.
+
+`VITE_PRIVATE_GAME_CONVERSATION=1` makes the [game chat](ingress.md#private-game-chat) answer, with
+`OGM_GAME_CONVERSATION=on` in `api.env`. A public build without it stops.
 
 The deploy load check waits up to 240 seconds for `town-ready` and stops recording as soon as it arrives. Override the
 window for a slower host by exporting `OGM_DEPLOY_LOAD_SECONDS=<seconds>` before running `apps/web/tools/deploy.sh`.

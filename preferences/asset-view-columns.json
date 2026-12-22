@@ -1,0 +1,15 @@
+{
+  "id": "asset-view-columns",
+  "date": "2026-12-21",
+  "quote": "like all aset views, do NOT hard code column count. all it to take up full rows",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "asset-view-columns",
+  "value": "fill-the-row",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "Shared asset grids use auto-fill tracks. Review each asset view at phone, tablet and desktop widths for a fixed column count or a row that stops short."
+  },
+  "status": "active"
+}

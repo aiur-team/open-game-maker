@@ -25,7 +25,7 @@ export type PlaceCard = {
   attachment: AssetBrowserItem;
 };
 
-type Item = NonNullable<AssetsChip['items']>[number];
+export type Item = NonNullable<AssetsChip['items']>[number];
 
 /** The game's own thing in the chat, by where the game declares it: several can have the same picture. */
 export function itemAttachment(

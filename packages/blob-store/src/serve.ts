@@ -1,3 +1,4 @@
+import { byteRange } from './byte-range.js';
 import { FsBlobStore, getFsBlobPathPrefix, type BlobStore } from './fs-store.js';
 import { type BlobHash } from './hash.js';
 import { normalizePathPrefix, verifySignedGet } from './sign.js';
@@ -44,28 +45,50 @@ export async function serveBlob(
   return serveOpenedBlob(store, request.hash, 'public, max-age=31536000, immutable');
 }
 
-/** Call only after the requesting principal has been authorized for this specific hash. */
+/**
+ * Call only after the requesting principal has been authorized for this specific hash. `range` is the request's Range
+ * header: Safari asks for a video in parts, and may not play one from a server that always sends the whole file.
+ */
 export async function serveAuthorizedBlob(
   store: BlobStore,
   hash: BlobHash,
+  range?: string,
 ): Promise<{
-  status: 200 | 404;
+  status: 200 | 206 | 404 | 416;
   headers: Record<string, string>;
   stream?: NodeJS.ReadableStream;
 }> {
-  return serveOpenedBlob(store, hash, 'private, no-store');
+  const blob = await store.head(hash);
+  if (!blob) return { status: 404, headers: {} };
+  const part = range === undefined ? undefined : byteRange(range, blob.bytes);
+  if (range !== undefined && !part)
+    return { status: 416, headers: { 'Accept-Ranges': 'bytes', 'Content-Range': `bytes */${blob.bytes}` } };
+  const served = await serveOpenedBlob(store, hash, 'private, no-store', part);
+  if (served.status === 404) return served;
+  const headers = { ...served.headers, 'Accept-Ranges': 'bytes' };
+  if (!part) return { ...served, headers };
+  return {
+    ...served,
+    status: 206,
+    headers: {
+      ...headers,
+      'Content-Length': String(part.end - part.start + 1),
+      'Content-Range': `bytes ${part.start}-${part.end}/${blob.bytes}`,
+    },
+  };
 }
 
 async function serveOpenedBlob(
   store: BlobStore,
   hash: BlobHash,
   cacheControl: string,
+  part?: { start: number; end: number },
 ): Promise<{
   status: 200 | 404;
   headers: Record<string, string>;
   stream?: NodeJS.ReadableStream;
 }> {
-  const opened = await store.open(hash);
+  const opened = await store.open(hash, part);
   if (!opened) return { status: 404, headers: {} };
 
   return {

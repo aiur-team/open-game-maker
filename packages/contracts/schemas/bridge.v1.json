@@ -4900,6 +4900,11 @@
                 "initial": {
                   "type": "string",
                   "maxLength": 256
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
                 }
               },
               "required": [
@@ -5045,6 +5050,11 @@
                     "initial": {
                       "type": "string",
                       "maxLength": 256
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
                     }
                   },
                   "required": [
@@ -5391,6 +5401,7 @@
                       "minLength": 1,
                       "maxLength": 160
                     },
+                    "credits": {},
                     "tags": {
                       "maxItems": 8,
                       "type": "array",

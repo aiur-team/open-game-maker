@@ -4,9 +4,13 @@ import { createContext, useContext } from 'react';
 export const PanelNavigationContext = createContext<{
   chat(): void;
   openChat?(): void;
+  /** Why the chat is switched off, if it is. */
+  chatDisabledReason?: string;
   closeChat(): void;
   map(): void;
   closeMap(): void;
+  /** Shows a task's chat in the panel. Without it, one opens in a window of its own. */
+  openTask?(jobId: string): void;
   chatOpen: boolean;
   chatVisible?: boolean;
 }>({

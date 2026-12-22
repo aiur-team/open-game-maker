@@ -34,6 +34,10 @@
   color: var(--ink);
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
+/* The board starts the Ticket tab 12px under its tabs (lines 36 and 41); the Edit pane already leaves that room. */
+.build-chat-tabs + .ticket-workflow {
+  margin-top: 12px;
+}
 .ticket-workflow * {
   box-sizing: border-box;
 }
@@ -314,6 +318,20 @@
 .ticket-workflow .event blockquote {
   grid-column: 2;
   margin: 0;
+}
+/* A task's scope and acceptance lines: the timeline well's rows, without its time column. */
+.ticket-workflow .plan-lines {
+  margin: 0;
+  padding: 4px 14px;
+  list-style: none;
+}
+.ticket-workflow .plan-lines li {
+  padding: 9px 0;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  overflow-wrap: anywhere;
+}
+.ticket-workflow .plan-lines li + li {
+  border-top: 1px solid var(--rule);
 }
 .ticket-workflow .state-message {
   padding: 18px;

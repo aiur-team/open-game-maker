@@ -9,6 +9,7 @@ describe('createRateLimiter', () => {
     expect(allow('a', 0)).toBe(true);
     expect(allow('a', 1)).toBe(true);
     expect(allow('a', 2)).toBe(false);
+    expect(allow.resetAt('a')).toBe(1_000);
     expect(allow('a', 1_000)).toBe(true);
   });
 

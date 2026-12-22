@@ -202,7 +202,9 @@ To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.en
 
 `VITE_PRIVATE_GAME_CONVERSATION=1` at web build time connects the editor and the game change dock to the private
 conversation API. Turn it on only for a build whose API runs with `OGM_GAME_CONVERSATION=on` (the headless answer
-path, #3429; see the runbook). An opted-in client shows a retryable error if that API is unavailable. History belongs
+path, #3429; see the runbook). The public app and the preview read the same value, so what is checked on the preview is
+what people get; with it off, every chat message files a work ticket instead of getting an answer, so `deploy.sh`
+stops a public build (#3781). An opted-in client shows a retryable error if that API is unavailable. History belongs
 to the signed-in account and game branch. When the agent takes the owner's message on main as a change request,
 the server starts one job for it (no confirm step); "stop" cancels it, and a refusal is said in the chat.
 
@@ -257,6 +259,16 @@ serving both the app and the preview mints game URLs for one games origin. Movin
    sign-in, and a signed-in account sees only the games it may play.
 
 To turn it off: `systemctl --user disable --now ogm-cloudflared` and remove the tunnel origins from the env files.
+
+## Live previews on the public address
+
+A review card, the chat and Tasks load a preview's frame from the games origin and its files from the asset origin, with
+signed grants and without cookies (#3724). None of them uses the internal preview server. When a device gets no answer
+from `/healthz` on one of the two origins, the card shows a still and "This only works on the private preview."
+
+`apps/web/e2e/live-preview-origins.spec.ts` plays every kind of preview with the app, its files and the games on
+separate sites, and checks that nobody without access gets a preview or one of its files. CI runs it in Chromium. In
+WebKit too: `pnpm --dir apps/web exec playwright test --config playwright.tunnel.config.ts live-preview-origins`.
 
 ## Later, with a domain
 

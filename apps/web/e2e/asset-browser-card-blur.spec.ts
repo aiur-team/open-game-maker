@@ -20,6 +20,7 @@ for (const [name, listing] of [
   ['assets', { assets, categories: [] }],
 ] as const) {
   test(`draws no live blur on the cards of a long list of ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
     await installAuthRoutes(page, { signedIn: true });
     await page.route('**/api/catalog/packs', (route) => route.fulfill({ json: { packs: [] } }));
@@ -32,6 +33,18 @@ for (const [name, listing] of [
     const cards = page.locator('.asset-browser-card-wrap');
     await expect(cards).toHaveCount(24);
     await expect(cards.getByRole('button', { name: /^Review / })).toHaveCount(24);
+    const firstFour = await cards.evaluateAll((wraps) =>
+      wraps.slice(0, 4).map((wrap) => {
+        const { x, y, right } = wrap.getBoundingClientRect();
+        return { x, y, right };
+      }),
+    );
+    expect(firstFour[0]!.y).toBe(firstFour[1]!.y);
+    expect(firstFour[0]!.y).toBe(firstFour[2]!.y);
+    expect(firstFour[0]!.right).toBeLessThan(firstFour[1]!.x);
+    expect(firstFour[1]!.right).toBeLessThan(firstFour[2]!.x);
+    expect(firstFour[2]!.right).toBeLessThanOrEqual(390);
+    expect(firstFour[3]!.y).toBeGreaterThan(firstFour[0]!.y);
     const blurred = await cards.evaluateAll((wraps) =>
       wraps
         .flatMap((wrap) => [...wrap.querySelectorAll('*')])

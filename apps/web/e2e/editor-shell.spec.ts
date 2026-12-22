@@ -116,6 +116,27 @@ for (const size of [portrait, landscape, desktop]) {
   }
 }
 
+test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  await openShell(page, 'Goblin Cellar', {
+    /* The mock knows the main version only, so another one gets its answers. */
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/other/**', (route) =>
+        route.fallback({ url: route.request().url().replace('/branches/other/', '/branches/main/') }),
+      ),
+  });
+  await page.goto('/g/game?mode=edit&v=other&test');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await expect(field).toHaveAttribute('placeholder', 'Agent edits are only available on the main version.');
+  await expect(field).toBeDisabled();
+  const cut = await field.evaluate((node: HTMLTextAreaElement) => {
+    const room = node.clientHeight;
+    node.value = node.placeholder;
+    return node.scrollHeight - room;
+  });
+  expect(cut, 'pixels missing for the whole sentence').toBe(0);
+});
+
 for (const size of [{ width: 1280, height: 720 }, desktop]) {
   test(`a picked thing’s settings leave the cards in view at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -220,8 +241,50 @@ test('the message bar is the conversation itself: its draft stays while the chat
   await expect(navs(page)).toHaveCount(3);
 
   await field.press('Enter');
-  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent.');
   await expect(field).toHaveValue('Make the goblins faster');
+  expect(await instance(page), 'the same game kept running').toBe(running);
+});
+
+/* The app asks every 30 seconds whether the account may still edit. */
+test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.clock.install();
+  let answerSaves = () => {};
+  const slow = new Promise<void>((resolve) => (answerSaves = resolve));
+  const api = await openShell(page, 'Goblin Cellar', {
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/main/transactions', async (route) => {
+        if (route.request().method() === 'POST') await slow;
+        await route.fallback();
+      }),
+  });
+  const running = await instance(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
+  await page.getByRole('slider', { name: 'Hit-stop' }).fill('100');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await field.fill('Make the goblins faster');
+
+  let unanswered = 0;
+  await page.route('**/api/v1/me', (route) => {
+    unanswered += 1;
+    return route.abort('connectionfailed');
+  });
+  /* A check, its second try, and the check after them: by then the app has given up on the first. */
+  for (const request of [1, 2, 3]) {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => unanswered).toBeGreaterThanOrEqual(request);
+  }
+  answerSaves();
+  await expect
+    .poll(() => api.transactions.flatMap(({ commands }) => commands))
+    .toMatchObject([
+      { op: 'set', control: 'combat.damage', value: 1.5 },
+      { op: 'set', control: 'combat.hitstop', value: 100 },
+    ]);
+  await expect(field).toHaveValue('Make the goblins faster');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 

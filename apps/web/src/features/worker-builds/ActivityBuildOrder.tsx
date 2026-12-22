@@ -1,6 +1,6 @@
 import { Fragment, useRef } from 'react';
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassPane, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
+import { GlassPane, GlassStatus, GlassTag, GlassWorkCard, placeholderLooks } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import type { WorkerBuild } from './BuildTracker';
@@ -20,6 +20,8 @@ type Props = {
 };
 
 const incompleteDependency = (state: string | null) => state === 'blocking' || state === 'terminal_unsatisfied';
+// Lane states the plan's own status can't name; a ticket in one shows it as the other Activity views do.
+const LIVE = new Set(['human-review', 'ci-wait', 'error', 'parked']);
 const estimate = (hours: number | null) => (hours == null ? undefined : `~${hours} h`);
 
 function TicketState({ status }: { status: string }) {
@@ -41,6 +43,8 @@ function TicketState({ status }: { status: string }) {
       return <GlassStatus tone="wait">Not planned</GlassStatus>;
     case 'queued':
       return <GlassStatus tone="wait">Queued</GlassStatus>;
+    case 'parked':
+      return <GlassStatus tone="wait">Parked</GlassStatus>;
     case 'planned':
     case 'open':
       return <GlassStatus tone="wait">Planned</GlassStatus>;
@@ -97,6 +101,14 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
     image: media?.get(`${gameId}:${ticket.number}`)?.image,
     fallbackKey: ticket.number == null ? ticket.id : String(ticket.number),
   });
+  const coverLooks = (tickets: BuildOrderTicket[]) =>
+    placeholderLooks(
+      tickets.map((ticket) => {
+        const { image, fallbackKey } = cover(ticket);
+        return image ? undefined : fallbackKey;
+      }),
+    );
+  const criticalLooks = coverLooks(critical);
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
     <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
@@ -104,6 +116,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {[...waves]
         .sort(([left], [right]) => (left ?? Number.MAX_SAFE_INTEGER) - (right ?? Number.MAX_SAFE_INTEGER))
         .map(([index, wave]) => {
+          const looks = coverLooks(wave.tickets);
           const estimates = wave.tickets.flatMap((ticket) =>
             ticket.estimate_hours == null ? [] : [ticket.estimate_hours],
           );
@@ -118,15 +131,15 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 {hours && <small>{hours}</small>}
               </h3>
               <div className="activity-build-cards">
-                {wave.tickets.map((ticket) => {
+                {wave.tickets.map((ticket, row) => {
                   const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
                   const state = running?.state;
-                  const status =
-                    state === 'human-review' || state === 'ci-wait' || state === 'error' ? state : ticket.status;
+                  const status = state && LIVE.has(state) ? state : ticket.status;
                   return (
                     <div key={ticket.id} data-build-ticket={ticket.id}>
                       <GlassWorkCard
                         {...cover(ticket)}
+                        fallbackLook={looks[row]}
                         variant="build-order-wave"
                         title={ticket.title}
                         detail={estimate(ticket.estimate_hours)}
@@ -170,6 +183,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
               )}
               <GlassWorkCard
                 {...cover(ticket)}
+                fallbackLook={criticalLooks[index]}
                 variant="build-order-path"
                 compact
                 title={ticket.title}
@@ -185,6 +199,8 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       </div>
     </GlassPane>
   );
+  // Tasks that don't depend on each other have no path: the pane would be a label with nothing beside it.
+  const hasPath = critical.length > 0 || order.edges.length > 0;
   return (
     <div className="activity-build-order">
       {order.status !== 'known' && (
@@ -202,7 +218,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
           ))}
         </dl>
       </GlassPane>
-      {desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
+      {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );
 }

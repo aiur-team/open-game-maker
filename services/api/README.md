@@ -45,8 +45,9 @@ The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_G
 `OGM_VAPID_KEY_FILE`, `OGM_VAPID_SUBJECT`, `OGM_BUILDER_WORKSPACES_ROOT` (optional), and
 `OGM_CHAT_POLL_MS` (default `10000`), and `OGM_COMMAND_POLL_MS` (default `5000`).
 `OGM_AIUR_ENABLED` (default `false` until aiur V1) switches aiur off: the API builds no aiur client and starts no aiur
-poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default) answer 200 with `source: "off"`,
-a game's workers list keeps its tracker half with `aiur: "off"`, and aiur-only writes answer 409 `aiur_off`.
+poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default, a ticket's workflow when the work
+runner has none) answer 200 with `source: "off"`, a game's workers list keeps its tracker half with `aiur: "off"`, a
+game's build orders are empty apart from `plan`, the steps its planner filed, and aiur-only writes answer 409 `aiur_off`.
 Game creation installs the configured template's prebuilt draft before it returns. The API's `build` script builds
 those starters; a missing or invalid starter is logged and the game waits for its first agent build.
 Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog/style-families` its pack titles and
@@ -94,6 +95,13 @@ go to a context's `src/<context>/outbox.ts`, which exports `type` and `handle(li
 injectable for focused tests. Without an aiur client creator posts stay pending and nothing is polled. The trusted job
 launcher must call `registerWorkspace(sqlite, jobId, workspaceRoot)` before sandbox output is accepted; unregistered
 workspaces and lines naming another job are rejected.
+
+With `OGM_GAME_CONVERSATION=on`, the API itself also answers the game owner's messages in a job's chat from the job's own
+facts, whether or not a worker has started. `POST /api/v1/jobs/:jobId/chat` then returns the reply's message id as
+`answering`, and the reply arrives on the chat stream, in the order the messages were sent. The message still goes to the
+worker. Asking to stop the job stops it, or drops it if it is not filed yet. A message that arrives as the job ends is
+answered too, but never starts new work. A message from the games origin is delivered but not answered, unless paid APIs
+are on during gameplay.
 
 ## Chat attachments
 

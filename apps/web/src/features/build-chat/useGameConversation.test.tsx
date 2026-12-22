@@ -167,6 +167,7 @@ it('echoes a message immediately and retries the original bytes and request id t
     .mockReturnValueOnce(firstSend.promise)
     .mockResolvedValueOnce(history([pending], 42))
     .mockResolvedValueOnce(history([], 42))
+    .mockResolvedValueOnce(history([], 42))
     .mockResolvedValueOnce(response(answered))
     .mockResolvedValue(history([], 42));
   vi.stubGlobal('fetch', fetchChat);

@@ -2037,6 +2037,15 @@
       "minLength": 1,
       "maxLength": 160
     },
+    "credits": {
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
     "tags": {
       "maxItems": 8,
       "type": "array",

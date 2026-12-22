@@ -20,15 +20,15 @@ import {
   sawFirstFrame,
   settledBaseline,
   startsInPlay,
-  stateInputChange,
   updatePlayState,
   type PlayInput,
   type PlayManifest,
   type PlayObservation,
   type PlayTraceEntry,
-  type StateSample,
   tapErrorTail,
 } from '../../qa-play-check.js';
+import { ownControls } from '../../qa-play-controls.js';
+import { stateInputChange, type StateSample } from '../../qa-play-state.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
 import { playContext } from '../../qa-phone-context.js';
@@ -666,19 +666,7 @@ async function runViewport(
       const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
       if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        // The stick moves with the input: measure the game's drawn area only.
-        // Its nub travels up to 22 px past the stick's box (packages/host/src/overlay.ts).
-        const nub = 22;
-        const exclude = stick
-          ? [
-              {
-                left: (stick.x - nub - frame.x) / frame.width,
-                top: (stick.y - nub - frame.y) / frame.height,
-                width: (stick.width + 2 * nub) / frame.width,
-                height: (stick.height + 2 * nub) / frame.height,
-              },
-            ]
-          : [];
+        const exclude = await ownControls(page, frame);
         /* The game's own state, the shell's newest replay keyframe: what a key changed that idling never does (#2143). */
         const gameState = () =>
           page
