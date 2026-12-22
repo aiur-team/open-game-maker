@@ -3,8 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useCanvasView } from '../canvas-view';
 import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
+import { openScene, stubMap } from './scene.testing';
 
-const navigation = vi.hoisted(() => ({ chatDisabledReason: undefined as string | undefined }));
+const navigation = vi.hoisted(() => ({
+  chatDisabledReason: undefined as string | undefined,
+  inView: { current: undefined as { scene?: string } | undefined },
+}));
 vi.mock('../panel-navigation', async (original) => ({
   ...(await original<typeof import('../panel-navigation')>()),
   usePanelNavigation: () => navigation,
@@ -21,6 +25,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   navigation.chatDisabledReason = undefined;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   useCanvasView.setState({ places: new Map() });
 });
@@ -82,4 +88,23 @@ it('goes there as its approved asset, and not at all while the chat cannot chang
   navigation.chatDisabledReason = 'Only the owner can chat.';
   inView(await place(openEditor({ onAttachAssets }), 'Chief'));
   expect(message()).toBeNull();
+});
+
+it.each([
+  ['hall', 'The "dark" <hall>', 'The  dark   hall  (hall)'],
+  ['a'.repeat(64), 'b'.repeat(60), `${'b'.repeat(53)} (${'a'.repeat(64)})`],
+])('tells the chat which scene is open for as long as it is: %s', async (scene, name, told) => {
+  stubMap();
+  const others = fetch;
+  const list = (url: string, init?: RequestInit) =>
+    url.endsWith('/editor/scenes')
+      ? Promise.resolve(Response.json({ scenes: [{ id: scene, name }] }))
+      : others(url, init);
+  vi.stubGlobal('fetch', list);
+  const editor = await openScene({ scene });
+  await waitFor(() => expect(navigation.inView.current).toEqual({ scene: told }));
+  // What the API takes.
+  expect(told).toMatch(/^[^\r\n<>]{1,120}$/u);
+  editor.unmount();
+  expect(navigation.inView.current).toBeUndefined();
 });

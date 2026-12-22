@@ -45,6 +45,8 @@ type ThreadState = {
   /** The server refused this viewer because someone else owns the game. */
   ownerOnly?: boolean;
 };
+/** What the creator had open in the editor when they sent a message. */
+type InView = { scene?: string };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
 const ANSWERING_POLL_MS = 2_000;
@@ -293,6 +295,7 @@ async function deliverTurn(
   turn: GameConversationTurn,
   draft: DraftImage[] | undefined,
   firstSend: FirstSend,
+  view: InView | undefined,
 ) {
   const { store, pending, reload, paths, viewerId } = context;
   const { requestId, message } = turn;
@@ -315,7 +318,7 @@ async function deliverTurn(
       await api<GameConversationTurn>(paths.send, {
         method: 'POST',
         expectedUserId: viewerId,
-        json: { requestId, message, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
+        json: { requestId, message, view, ...(attachmentIds.length ? { attachments: attachmentIds } : {}) },
         // Longer than the server's own turn budget (60 s) plus starting the work.
         signal: AbortSignal.timeout(90_000),
       }),
@@ -363,18 +366,22 @@ function conversationDelivery(context: DeliveryContext) {
       signal: AbortSignal.timeout(90_000),
     });
   const images = draftImages(store, upload);
+  // A retry says what was open when the message was written, not what is open now.
+  const views = new Map<string, InView | undefined>();
 
   function startDelivery(turn: GameConversationTurn, firstSend: FirstSend): Promise<void> {
     const { requestId, message } = turn;
     const draft = images.drafts.get(requestId);
     // Publish the local row before starting any network work, including the uploads.
-    const promise = Promise.resolve().then(() => deliverTurn(context, images, turn, draft, firstSend));
+    const promise = Promise.resolve().then(() =>
+      deliverTurn(context, images, turn, draft, firstSend, views.get(requestId)),
+    );
     pending.set(requestId, { message, promise });
     acceptTurn(context, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
     return promise;
   }
 
-  function send(message: string, requestId: string): Promise<void> {
+  function send(message: string, requestId: string, view?: InView): Promise<void> {
     const { turns, accessDenied } = store.getState();
     if (accessDenied) return Promise.reject(new ApiError(403, { error: 'forbidden' }));
     const current = turns.find((turn) => turn.requestId === requestId);
@@ -383,14 +390,16 @@ function conversationDelivery(context: DeliveryContext) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply && !awaitingWork(current)) return Promise.resolve();
     if (existing) return existing.promise;
+    if (!current) views.set(requestId, view);
     return startDelivery(current ?? optimisticTurn(requestId, message, []), current ? undefined : 'spoken');
   }
 
-  async function sendDraft(message: string, requestId: string, files: readonly File[]) {
+  async function sendDraft(message: string, requestId: string, files: readonly File[], view?: InView) {
     if (store.getState().accessDenied) throw new ApiError(403, { error: 'forbidden' });
     if (store.getState().turns.some((turn) => turn.requestId === requestId))
       throw new ApiError(409, { error: 'conversation_request_conflict' });
     const attachments = files.length ? images.prepare(requestId, files) : [];
+    views.set(requestId, view);
     try {
       await startDelivery(optimisticTurn(requestId, message, attachments), 'typed');
     } catch (error) {

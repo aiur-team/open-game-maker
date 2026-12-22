@@ -5,6 +5,15 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
+import { usePanelNavigation } from '../editor/panel-navigation';
+import {
+  editorAssetDraftKey,
+  readChatAssets,
+  removeChatAssets,
+  restoreChatAssets,
+  splitChatAssets,
+  withChatAssetIds,
+} from './asset-draft';
 import { ChatHead } from './ChatHead';
 import {
   preflightFailureLine,
@@ -20,7 +29,7 @@ import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
 import { attachmentType } from './attachments';
 import { useChatConfirmation } from './useChatConfirmation';
-import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
+import { awaitingWork, firstSendRefused, useGameConversation, type ShownAttachment } from './useGameConversation';
 
 type GameConversationProps = {
   gameId: string;
@@ -101,9 +110,20 @@ export function GameConversation({
         : undefined,
     [voiceEnabled, branchId, gameId, viewerId],
   );
-  const sendVoice = (message: string, requestId: string) => {
+  // What the creator attaches anywhere in the editor waits under this key, whichever of the game's chats is open.
+  const assetDraftKey = editorAssetDraftKey(gameId, branchId ?? '');
+  const { inView } = usePanelNavigation();
+  const sendVoice = async (words: string, requestId: string) => {
     onSent?.();
-    return send(message, requestId);
+    const assets = readChatAssets(assetDraftKey);
+    removeChatAssets(assetDraftKey, assets);
+    try {
+      await send(withChatAssetIds(words, assets, { names: true }), requestId, inView?.current);
+    } catch (error) {
+      // The message's row keeps them for a retry, and a refused message has no row.
+      if (firstSendRefused(error)) restoreChatAssets(assetDraftKey, assets);
+      throw error;
+    }
   };
   const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
     startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
@@ -127,21 +147,25 @@ export function GameConversation({
     const element = draftRef.current;
     if (!element || (!text.trim() && !files.length)) return;
     const requestId = crypto.randomUUID();
+    const assets = readChatAssets(assetDraftKey);
     onSent?.();
     try {
       await withConfirmation(
         () => {
           element.clear();
-          return sendDraft(text, requestId, files);
+          removeChatAssets(assetDraftKey, assets);
+          return sendDraft(text, requestId, files, inView?.current);
         },
         () => {
           // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
           if (element === draftRef.current) restoreComposerDraft(element, originalText, attachments);
+          restoreChatAssets(assetDraftKey, assets);
         },
       );
     } catch (error) {
       // A refused send leaves no retryable turn. Restore the draft once the composer unlocks.
       sendingDraft.current = { element, text: originalText, attachments };
+      restoreChatAssets(assetDraftKey, assets);
       throw error;
     }
   };
@@ -158,6 +182,7 @@ export function GameConversation({
         dictationTarget,
         voiceTarget,
         openGameVoice,
+        assetDraftKey: accessDenied ? undefined : assetDraftKey,
         maxLength: 16_000,
         draftRef,
         sendDisabled: accessDenied,
@@ -198,9 +223,19 @@ export function GameConversation({
         const unsettled = awaitingWork(turn);
         const retryStart = unsettled && !turn.starting;
         const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
+        const { names, text } = splitChatAssets(turn.message);
         return (
           <Fragment key={turn.requestId}>
-            <GlassChatMessage tone="self" className="build-chat-row text creator" text={turn.message}>
+            <GlassChatMessage tone="self" className="build-chat-row text creator" text={text}>
+              {names.length > 0 && (
+                <ul className="build-chat-attachments">
+                  {names.map((name, index) => (
+                    <li key={index}>
+                      <span>{name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
             </GlassChatMessage>
             {(turn.delivery === 'failed' || retryStart) && (

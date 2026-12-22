@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type RefObject } from 'react';
 
 /** The workspace owns the chat sheet; the editor rail can toggle it without duplicating the sheet. */
 export const PanelNavigationContext = createContext<{
@@ -13,6 +13,8 @@ export const PanelNavigationContext = createContext<{
   openTask?(jobId: string): void;
   chatOpen: boolean;
   chatVisible?: boolean;
+  /** What the creator has open in the editor. A message they send beside it says so. */
+  inView?: RefObject<{ scene?: string } | undefined>;
 }>({
   chat: () => {},
   closeChat: () => {},

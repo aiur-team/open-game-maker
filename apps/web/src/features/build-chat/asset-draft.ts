@@ -59,6 +59,15 @@ export function removeChatAssets(draftKey: string, items: readonly ChatAsset[]):
   }, true);
 }
 
+/** Puts back what a send took along and could not deliver, unless it was attached again since. */
+export function restoreChatAssets(draftKey: string, items: readonly ChatAsset[]): void {
+  if (!items.length) return;
+  drafts.setState((state) => {
+    const now = state[draftKey] ?? empty;
+    return { [draftKey]: [...items.filter(({ id }) => !now.some((item) => item.id === id)), ...now] };
+  });
+}
+
 export function resetChatAssetDrafts(): void {
   drafts.setState({}, true);
 }
@@ -67,7 +76,7 @@ export function resetChatAssetDrafts(): void {
 export function withChatAssetIds(
   text: string,
   assets: readonly ChatAsset[],
-  { instructionFirst = false } = {},
+  { instructionFirst = false, names = false } = {},
 ): string {
   if (!assets.length) return text.trim();
   const catalogue = assets.filter((asset) => !asset.categoryPath);
@@ -75,6 +84,7 @@ export function withChatAssetIds(
     categoryPath ? [{ path: categoryPath, name, note, review }] : [],
   );
   const references = catalogue.length && `Asset IDs: ${JSON.stringify(catalogue.map(({ id }) => id))}`;
+  const called = names && catalogue.length && `Asset names: ${JSON.stringify(catalogue.map(({ name }) => name))}`;
   const byNote = new Map<string, string[]>();
   for (const { id, note } of catalogue) {
     if (!note) continue;
@@ -86,6 +96,7 @@ export function withChatAssetIds(
   const reviews = catalogue.flatMap(({ id, review }) => (review ? [{ id, review }] : []));
   const context = [
     references,
+    called,
     notes.length && `Asset notes: ${JSON.stringify(notes)}`,
     reviews.length && `Asset reviews: ${JSON.stringify(reviews)}`,
     categories.length && `Asset categories: ${JSON.stringify(categories)}`,
@@ -93,4 +104,17 @@ export function withChatAssetIds(
     .filter(Boolean)
     .join('\n');
   return (instructionFirst ? [text.trim(), context] : [context, text.trim()]).filter(Boolean).join('\n\n');
+}
+
+/** The names of the assets that a message was sent with, and the message without the two lines that carry them. */
+export function splitChatAssets(message: string): { names: readonly string[]; text: string } {
+  const [lines, list] = /^Asset IDs: \[.*\]\nAsset names: (\[.*\])(?:\n+|$)/u.exec(message) ?? [];
+  try {
+    const names: unknown = list && JSON.parse(list);
+    if (Array.isArray(names) && names.every((name) => typeof name === 'string'))
+      return { names, text: message.slice(lines!.length) };
+  } catch {
+    // Someone wrote such a line themselves.
+  }
+  return { names: [], text: message };
 }

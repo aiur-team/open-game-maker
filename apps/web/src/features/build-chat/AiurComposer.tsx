@@ -290,7 +290,7 @@ export function AiurComposer({
     ) => {
       const executor = voiceTarget.kind === 'executor';
       const journal = executor || voiceTarget.kind === 'game_conversation';
-      const openingAssets = readChatAssets(assetsKey);
+      const openingAssets = journal && !executor ? [] : readChatAssets(assetsKey); // The game's own chat adds them.
       const openingMessage = withChatAssetIds(initialText, openingAssets);
       if (openingAssets.length) checkTaggedMessageLength(openingMessage.length, 8_000);
       setError('');
@@ -518,7 +518,7 @@ export function AiurComposer({
       if (submitDraft) {
         const originalText = element.value.trim() === text ? element.value : text;
         await submitDraft(
-          taggedAssets.length ? withChatAssetIds(text, taggedAssets) : originalText,
+          taggedAssets.length ? withChatAssetIds(text, taggedAssets, { names: true }) : originalText,
           attachments,
           originalText,
         );

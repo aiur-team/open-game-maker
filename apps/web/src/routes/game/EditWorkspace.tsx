@@ -118,6 +118,7 @@ export function EditWorkspace({
   const toggleChat = () => {
     if (!chatDisabledReason) setOpen((was) => !was);
   };
+  const inView = useRef<{ scene?: string }>(undefined);
   const [seen, setSeen] = useState(lastReply);
   const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
   const swipeFrom = useRef<number | undefined>(undefined);
@@ -147,6 +148,7 @@ export function EditWorkspace({
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
         chatVisible: editing && (chatOpen || composerOnly),
+        inView,
       }}
     >
       <div

@@ -60,7 +60,7 @@ function tagPine(composer: ComposerElement) {
 }
 
 it.each(['', '  Add trees\n  '])('sends staged assets immediately with draft %j', async (draft) => {
-  const reference = 'Asset IDs: ["t1:ssi/pine@1.0"]';
+  const reference = 'Asset IDs: ["t1:ssi/pine@1.0"]\nAsset names: ["Pine"]';
   const message = draft ? `${reference}\n\nAdd trees` : reference;
   let finish!: (turn: GameConversationTurn) => void;
   const reply = new Promise<GameConversationTurn>((resolve) => (finish = resolve));
@@ -74,8 +74,10 @@ it.each(['', '  Add trees\n  '])('sends staged assets immediately with draft %j'
   tagPine(composer);
   fireEvent.click(draft ? enterComposerText(draft) : screen.getByRole('button', { name: 'Send tagged assets' }));
   expect(composer.value).toBe('');
-  const sent = [...screen.getByText(/Asset IDs:/u).parentElement!.children].map(({ textContent }) => textContent);
-  expect(sent.join('\n\n')).toBe(message);
+  // The creator reads names and words; the lines that carry them are for the agent.
+  expect(screen.getByRole('listitem')).toHaveTextContent(/^Pine$/u);
+  if (draft) expect(screen.getByText('Add trees')).toBeVisible();
+  expect(document.body).not.toHaveTextContent('Asset');
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`${messages}?branch=main`, expect.objectContaining({ method: 'POST' })),
   );

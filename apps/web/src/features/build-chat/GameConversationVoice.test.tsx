@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
+import { PanelNavigationContext } from '../editor/panel-navigation';
 import { agentsStartText } from '../energy/LimitReached';
+import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { BuildChatDock } from './BuildChatDock';
 import { GameConversation } from './GameConversation';
 import { chatWorkQueryKey } from './chat-work';
@@ -100,6 +102,7 @@ beforeEach(() => {
 afterEach(() => {
   client.clear();
   useDock.getState().reset();
+  resetChatAssetDrafts();
   vi.unstubAllEnvs();
 });
 
@@ -133,14 +136,15 @@ function prepareReply(
   });
 }
 
-async function startCall(composer = document.querySelector<ComposerElement>('aiur-composer')!) {
+/** `words` are what the microphone heard before the call. */
+async function startCall(words = '', composer = document.querySelector<ComposerElement>('aiur-composer')!) {
   await waitFor(() => expect(composer.adapters.voice).toBeDefined());
   const part = (name: string) => composer.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
   fireEvent.click(part('mic'));
   await waitFor(() => expect(part('voice')).toHaveAttribute('aria-label', 'Talk live'));
   expect(part('voice').hidden).toBe(false);
   fireEvent.click(part('voice'));
-  act(() => fake.listeners.get('transcript')?.({ kind: 'final', text: '' }));
+  act(() => fake.listeners.get('transcript')?.({ kind: 'final', text: words }));
   const live = await screen.findByRole('dialog', { name: 'Live voice' });
   act(() => fake.listeners.get('voice:state')?.({ state: 'listening', capabilities: { text: false } }));
   return live;
@@ -182,6 +186,68 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   expect(screen.queryByRole('dialog', { name: 'Live voice' })).not.toBeInTheDocument();
   expect(screen.getByText('Yes, I can hear you.')).toBeVisible();
   expect(fake.cancelSpeech).toHaveBeenCalledTimes(1);
+});
+
+describe('what is attached and open in the editor', () => {
+  const draftKey = editorAssetDraftKey('g_1', 'main');
+  const attach = () => act(() => stageChatAssets(draftKey, [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
+  const view = { scene: 'Crypt hall (hall)' };
+  function openChat(answer: Parameters<typeof prepareReply>[0]) {
+    prepareReply(answer);
+    const editor = { chat() {}, closeChat() {}, map() {}, closeMap() {}, chatOpen: true, inView: { current: view } };
+    render(
+      renderChat(
+        <PanelNavigationContext value={editor}>
+          <GameConversation {...owner} />
+        </PanelNavigationContext>,
+      ),
+    );
+  }
+  const sent = () =>
+    fake.api.mock.calls.flatMap(([path, init]) =>
+      path === `${messagePath}?branch=main` && init?.method === 'POST' ? [init.json] : [],
+    );
+  const words = (text: string) => ({ requestId: expect.any(String), message: text, view });
+  const withThing = (text: string) =>
+    words(`Asset IDs: ["map/crypt/gravestone"]\nAsset names: ["Gravestone"]\n\n${text}`);
+
+  it('goes with the words a call starts with, or with the next ones that are spoken, once', async () => {
+    openChat(async (body) => fixtureReply(body));
+    attach();
+    const live = await startCall('Make this one taller');
+    await waitFor(() => expect(sent()).toEqual([withThing('Make this one taller')]));
+    expect(within(live).getByText('Make this one taller')).toBeInTheDocument();
+    expect(live).not.toHaveTextContent('Asset');
+    expect(readChatAssets(draftKey)).toEqual([]);
+
+    utter('Thank you');
+    attach();
+    utter('And this one red', 'voice-turn-2');
+    await waitFor(() => expect(sent()).toHaveLength(3));
+    expect(sent().slice(1)).toEqual([words('Thank you'), withThing('And this one red')]);
+  });
+
+  it('waits for words when a call starts without any', async () => {
+    openChat(async (body) => fixtureReply(body));
+    attach();
+    await startCall();
+    expect(sent()).toEqual([]);
+    utter('Make this one taller');
+    await waitFor(() => expect(sent()).toEqual([withThing('Make this one taller')]));
+  });
+
+  it.each([
+    ['stays in the box of a message that was refused', new ApiError(403, { error: 'forbidden' }), ['Gravestone'], 0],
+    ['stays with a message that was lost, for its retry', new ApiError(504, {}), [], 1],
+  ])('%s', async (_case, failure, left, retries) => {
+    openChat(() => Promise.reject(failure));
+    attach();
+    await startCall();
+    utter('Make this one taller');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    await waitFor(() => expect(readChatAssets(draftKey).map(({ name }) => name)).toEqual(left));
+    await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Retry message' })).toHaveLength(retries));
+  });
 });
 
 // Voice elsewhere on the page stops this dictation. The creator finishes those words; the chat never sends them alone.
