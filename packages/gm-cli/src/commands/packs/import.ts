@@ -1,5 +1,5 @@
 import { STYLE_FAMILY_IDS } from '@ogm/asset-cards';
-import type { AssetCard } from '@ogm/contracts';
+import { canonicalStyleFamily, type AssetCard } from '@ogm/contracts';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { basename, resolve } from 'node:path';
 
@@ -75,7 +75,7 @@ export const command: GmCommand = {
     ) {
       throw new UsageError('give one input directory/archive, or --from-queue', 'gm help packs import');
     }
-    const style = typeof flags.style === 'string' ? flags.style : undefined;
+    const style = typeof flags.style === 'string' ? canonicalStyleFamily(flags.style) : undefined;
     if (style !== undefined && !STYLE_FAMILY_IDS.some((family) => family === style)) {
       throw new UsageError('unknown style family', 'gm help packs import');
     }

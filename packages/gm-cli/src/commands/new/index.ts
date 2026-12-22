@@ -15,6 +15,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 
 import { loadFamilies } from '@ogm/asset-cards';
+import { canonicalStyleFamily } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { resolveContainedPath } from '../../context.js';
@@ -233,7 +234,7 @@ export const command: GmCommand = {
     if (existsSync(destination) && !isEmptyDirectory(destination)) {
       throw new UsageError(`destination is not empty: ${destination}`, 'choose an empty directory');
     }
-    const family = typeof flags.family === 'string' ? flags.family : undefined;
+    const family = typeof flags.family === 'string' ? canonicalStyleFamily(flags.family) : undefined;
     const set = typeof flags.set === 'string' ? flags.set : undefined;
     const camera = typeof flags.pov === 'string' ? flags.pov : undefined;
     const pov = camera && camera !== 'undetermined' ? (PACK_CAMERA_POV.get(camera) ?? camera) : undefined;
