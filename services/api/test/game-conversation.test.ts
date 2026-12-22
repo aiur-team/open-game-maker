@@ -300,6 +300,21 @@ it('says in the turn when its work could not start for a reason other than a ref
   expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
 });
 
+// Kevin's "remove this limitation" (#3791) was about messages. A started task costs far more, so this limit stays.
+it.each([
+  ['a maker', undefined],
+  ['the instance’s owner', editor],
+])('starts at most ten tasks an hour from the chat, also for %s', async (_name, instanceOwnerId) => {
+  const { deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
+  Object.assign(deps.config, { instanceOwnerId, creatorJobLimit: 20 });
+  const change = async (requestId: string) =>
+    (await post(editPath, editor, { requestId, message: 'Widen the road' })).json();
+  for (let sent = 1; sent <= 10; sent += 1)
+    expect(await change(`change-${sent}`)).toMatchObject({ jobId: expect.any(String), admissionError: null });
+  expect(await change('change-11')).toMatchObject({ reply: 'On it.', jobId: null, admissionError: 'rate_limited' });
+  expect(deps.db.select().from(schema.jobs).all()).toHaveLength(10);
+});
+
 it('refuses a change before admission when the game is not provisioned', async () => {
   const { app, deps, post } = await setup({ answer: vi.fn().mockResolvedValue({ reply: 'On it.', proposal }) });
   deps.db.update(schema.games).set({ githubRepo: null }).run();

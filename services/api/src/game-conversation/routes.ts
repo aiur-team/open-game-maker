@@ -284,9 +284,9 @@ export default new Hono<ApiBindings>()
     const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
-    const { deps, principal, game, thread } = ctx;
-    requireRate(deps, 'burst', principal.userId);
-    if (!hasNoLimit(game, principal)) requireRate(deps, 'pictures', principal.userId);
+    requireMeteredDispatch(c);
+    const { deps, principal, thread } = ctx;
+    if (!hasNoLimit(deps, principal)) requireRate(deps, 'pictures', principal.userId);
     const type = (c.req.header('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase();
     if (!type.startsWith('image/')) throw new HttpError(415, 'unsupported_attachment_type');
     const length = c.req.header('content-length');
@@ -305,12 +305,11 @@ export default new Hono<ApiBindings>()
     const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
-    const { deps, principal, game, scope, thread, adapter } = ctx;
-    const noLimit = hasNoLimit(game, principal);
-    const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
-    requireRate(deps, 'burst', principal.userId);
-    if (!noLimit) requireRate(deps, 'messages', principal.userId);
     requireMeteredDispatch(c);
+    const { deps, principal, scope, thread, adapter } = ctx;
+    const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
+    const noLimit = hasNoLimit(deps, principal);
+    requireRate(deps, noLimit ? 'burst' : 'messages', principal.userId);
     const origin = resourceOrigin(deps.config, c.req.raw);
     // The turn and its images are stored together: a refused image stores no turn. Nor does a new message at a limit:
     // the chat gives it back to its sender.

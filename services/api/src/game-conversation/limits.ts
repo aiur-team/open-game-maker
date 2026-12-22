@@ -1,9 +1,10 @@
 import type { Actor } from '@ogm/policy';
 
+import { accountRoleForUser } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
-import { isAdmin, type GameRow } from '../games/games.js';
+import { isAdmin } from '../games/games.js';
 import { capReachedBy, type Turn } from './store.js';
 
 const MINUTE_MS = 60_000;
@@ -12,15 +13,12 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 const BUSY_ANSWERS = 500;
 
 const createLimiters = () => ({
-  /**
-   * Messages and pictures in one minute, for everybody. Nobody sends this fast; a page that sends by itself does.
-   * Each picture costs the host's processor before its message arrives, so pictures count even if none ever does.
-   */
-  burst: createRateLimiter(20, MINUTE_MS),
-  /** Messages in one hour, for whoever has a limit. */
+  /** Messages in one hour. */
   messages: createRateLimiter(60),
-  /** Pictures in one hour, for whoever has a limit. */
+  /** Pictures in one hour. */
   pictures: createRateLimiter(20),
+  /** Messages in one minute, for whoever has no limit. Nobody writes this fast; a page that sends by itself does. */
+  burst: createRateLimiter(20, MINUTE_MS),
   /** How often the agent was asked in one day, for whoever has no limit. */
   answers: createRateLimiter(BUSY_ANSWERS, DAY_MS),
   /** One line a day in the host's log about each of them who passes that number. */
@@ -33,15 +31,22 @@ function limitersOf(deps: AppDeps) {
   return limiters;
 }
 
-/** A game's owner and admins have no limit in it (Kevin on #3791, 2026-12-22: "remove this limitation"). */
-export const hasNoLimit = (game: Pick<GameRow, 'ownerId'>, person: Actor): boolean =>
-  game.ownerId === person.userId || isAdmin(person);
+/**
+ * The instance's owner and its admins have no limit in any game (Kevin on #3791, 2026-12-22: "remove this
+ * limitation"). Every other maker keeps theirs, in their own games too: each answer costs the instance money.
+ */
+export const hasNoLimit = (deps: AppDeps, person: Actor): boolean =>
+  isAdmin(person) || person.userId === deps.config.instanceOwnerId;
+
+/** The same from the allow list alone: a task's chat answers after its request has ended, or after a restart. */
+export const hasNoLimitNow = (deps: AppDeps, userId: string): boolean =>
+  accountRoleForUser(deps.db, userId) === 'admin' || userId === deps.config.instanceOwnerId;
 
 /** A refusal at a limit. `resetsAt` tells the chat when its sender can send again. */
 const limitReached = (code: string, resetAt?: number) =>
   new HttpError(429, code, undefined, resetAt ? { resetsAt: new Date(resetAt).toISOString() } : undefined);
 
-export function requireRate(deps: AppDeps, name: 'burst' | 'messages' | 'pictures', userId: string): void {
+export function requireRate(deps: AppDeps, name: 'messages' | 'pictures' | 'burst', userId: string): void {
   const allow = limitersOf(deps)[name];
   if (allow(userId)) return;
   throw limitReached(name === 'pictures' ? 'conversation_upload_limit' : 'rate_limited', allow.resetAt(userId));
@@ -60,7 +65,7 @@ export function dailyRoomAt(deps: AppDeps, turn: Turn, noLimit: boolean): number
   }
   const cap = deps.config.gameConversationDailyTurns;
   const since = new Date(Date.now() - DAY_MS).toISOString();
-  const sentAt = cap && capReachedBy(deps.db, turn, since, cap);
+  const sentAt = cap && capReachedBy(deps.db, turn.userId, since, turn.id, cap);
   return sentAt ? Date.parse(sentAt) + DAY_MS : undefined;
 }
 

@@ -84,24 +84,15 @@ export function recentTurns(db: Db, thread: Thread, beforeSeq: number, limit: nu
 }
 
 /**
- * The daily turn cap: when this turn's sender sent the turn that has to age out before another one fits, or nothing
+ * The daily turn cap: when a user (in any game) sent the turn that has to age out before another one fits, or nothing
  * while there is room. A turn counts once claimed, so turns still in flight and turns whose answer failed count too.
- * Turns in games that the sender owns have no limit, so they don't count.
  */
-export function capReachedBy(db: Db, turn: Turn, since: string, cap: number): string | undefined {
-  const { id, ownerId } = schema.games;
+export function capReachedBy(db: Db, userId: string, since: string, exceptId: string, cap: number): string | undefined {
   return db
     .select({ sentAt: turns.sentAt })
     .from(turns)
-    .innerJoin(schema.games, eq(id, turns.gameId))
     .where(
-      and(
-        ne(ownerId, turn.userId),
-        eq(turns.userId, turn.userId),
-        gte(turns.sentAt, since),
-        isNotNull(turns.answerClaim),
-        ne(turns.id, turn.id),
-      ),
+      and(eq(turns.userId, userId), gte(turns.sentAt, since), isNotNull(turns.answerClaim), ne(turns.id, exceptId)),
     )
     .orderBy(desc(turns.sentAt))
     .limit(1)

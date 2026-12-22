@@ -35,7 +35,7 @@ import {
   type ChatRow,
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
-import { requireRate } from '../game-conversation/limits.js';
+import { hasNoLimit, requireRate } from '../game-conversation/limits.js';
 import { answerTask, getsTaskAnswer } from '../game-conversation/task-turns.js';
 import { allowsMeteredDispatch } from '../gameplay/policy.js';
 import { getNarrationRenderer } from '../narration/render.js';
@@ -289,11 +289,12 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
-    const { userId } = requirePrincipal(c, ['user']);
+    const principal = requirePrincipal(c, ['user']);
+    const { userId } = principal;
     // Playing never spends model time, so a message from a game's own page is delivered but gets no answer here.
     const answered = allowsMeteredDispatch(c) && getsTaskAnswer(deps, userId, job.jobId);
     // An answer costs as much here as in the game's other chats, so a page that sends by itself waits here too.
-    if (answered) requireRate(deps, 'burst', userId);
+    if (answered && hasNoLimit(deps, principal)) requireRate(deps, 'burst', userId);
 
     const { row, attachments } = deps.sqlite.transaction(() => {
       requireDraftChatOpen(deps.db, job.jobId);
