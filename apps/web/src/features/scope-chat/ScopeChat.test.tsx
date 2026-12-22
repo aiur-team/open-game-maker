@@ -444,7 +444,7 @@ describe('ScopeChat offers', () => {
     expect(mocks.api).toHaveBeenCalledWith('/jobs/draft%3Ad_1/commands/m_2/answer', {
       method: 'POST',
       json: { option_id: 'turn-based', expected_version: 2 },
-      reauthenticate: true,
+      reauthenticate: false,
     });
   });
 
