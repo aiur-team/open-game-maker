@@ -230,6 +230,7 @@ export function ActivityScreen() {
         status: workerStatus(worker.state),
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
         percent: worker.percent,
+        percentUnread: worker.source === 'failed',
         image: card?.image,
         issueUrl: card?.issueUrl,
         note: card?.question ?? worker.last,

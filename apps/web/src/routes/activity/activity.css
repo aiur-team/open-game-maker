@@ -294,8 +294,10 @@
 .activity-table-progress > .ogm-glass-progress {
   flex: 1;
 }
+/* The edge shows an empty bar on the flat row, as on the cards (glass-work-card.css). */
 .activity-table-progress > .ogm-glass-progress {
   border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--ogm-component-row-edge);
 }
 .activity-table-progress > .activity-number {
   min-width: 42px;

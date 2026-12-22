@@ -27,8 +27,10 @@ type Props = {
     | 'table-action'
     | 'build-order-wave'
     | 'build-order-path';
-  progress?: number | null;
-  progressTone?: 'work' | 'you' | 'done';
+  /** `unknown` when an error hid it: the bar stays empty and the number says N/A. */
+  progress?: number | 'unknown' | null;
+  /** `wait` mutes the number of a task that waits. */
+  progressTone?: 'work' | 'you' | 'done' | 'wait';
   compact?: boolean;
   leading?: ReactNode;
   selected?: boolean;
@@ -112,12 +114,14 @@ export function GlassWorkCard({
     );
   }
 
-  const percent = progress != null && Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : null;
+  const unknown = progress === 'unknown';
+  const known = typeof progress === 'number' && Number.isFinite(progress);
+  const percent = known ? Math.max(0, Math.min(100, progress)) : unknown ? 0 : null;
   const progressLabel = ticketCard ? `${title} progress` : 'Minerals share';
   const percentLabel =
     ticketCard && !compact && percent != null ? (
-      <span className="ogm-work-card-percent" data-tone={progressTone}>
-        {Math.round(percent)}%
+      <span className="ogm-work-card-percent" data-tone={unknown ? 'wait' : progressTone}>
+        {unknown ? 'N/A' : `${Math.round(percent)}%`}
       </span>
     ) : null;
   const contents = (
@@ -138,7 +142,7 @@ export function GlassWorkCard({
           <GlassProgress
             as="span"
             className="ogm-work-card-progress"
-            tone={progressTone ?? (ticketCard ? 'work' : 'minerals')}
+            tone={progressTone === 'wait' ? 'work' : (progressTone ?? (ticketCard ? 'work' : 'minerals'))}
             label={progressLabel}
             value={percent}
             aria-hidden="true"
