@@ -39,6 +39,45 @@ it('reports a failed play check to QA', async () => {
   expect(await screen.findByText('failed')).toBeVisible();
 });
 
+it.each([
+  ['has not run', { state: 'unchecked' }, 'Not checked on iPhone'],
+  ['is running', { state: 'checking' }, 'Checking on iPhone'],
+  ['failed', { state: 'fail' }, 'iPhone check failed'],
+  ['passed without naming the live version', { state: 'pass' }, 'Not checked on iPhone'],
+])('says in its own words that the check %s', async (_name, answer, words) => {
+  fetchStatus.mockResolvedValue(answer);
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CheckedPlayLink gameId="game" url={`${window.location.origin}/live/demo/42`} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('status')).toHaveTextContent(words);
+  expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
+});
+
+it('says nothing while the card is still loading its link', () => {
+  const Words = () => {
+    const gate = useReviewPlayGate('game', undefined);
+    return <p>{gate.checked ? 'ready' : (gate.words ?? 'silent')}</p>;
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Words />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText('silent')).toBeVisible();
+});
+
+it('says a link is not checked when the check cannot be read', async () => {
+  fetchStatus.mockRejectedValue(new Error('offline'));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CheckedPlayLink gameId="game" url={`${window.location.origin}/live/demo/42`} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('status')).toHaveTextContent('Not checked on iPhone');
+});
+
 it('withholds Play until the exact link has a passing WebKit check', async () => {
   let resolve!: (value: { state: 'pass'; generation: string }) => void;
   fetchStatus.mockReturnValue(
@@ -52,7 +91,8 @@ it('withholds Play until the exact link has a passing WebKit check', async () =>
       <CheckedPlayLink gameId="game" url={url} />
     </QueryClientProvider>,
   );
-  expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+  /* The card doesn't yet know, so it doesn't call the link unchecked. */
+  expect(screen.queryByRole('status')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
   resolve({ state: 'pass', generation: '00000000-0000-0000-0000-000000000000' });
   const link = await screen.findByRole('link', { name: 'Play' });
