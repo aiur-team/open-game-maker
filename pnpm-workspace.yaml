@@ -10,3 +10,7 @@ packages:
 
 onlyBuiltDependencies:
   - better-sqlite3
+
+# Wrangler (services/app-worker) brings these types; without this, pnpm adds them to the API's install through Drizzle.
+overrides:
+  'drizzle-orm>@cloudflare/workers-types': '-'

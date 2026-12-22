@@ -122,7 +122,7 @@ export function healthFrameReady(
   );
 }
 
-/** Agent routes a maker or admin health session, which has no agent proof, reads and is refused fresh_sign_in_required. */
+/** Agent routes a creator's health session, which has no agent proof, reads and is refused fresh_sign_in_required. */
 export function healthFreshSignInPath(pathname: string, gameId: string): boolean {
   return (
     [

@@ -26,8 +26,8 @@ type CanvasView = {
 export const useCanvasView = create<CanvasView>()(() => ({ x: 0, y: 0, zoom: 1, places: new Map() }));
 
 /** The boards' box around a thing (V2PlaceDrop, V2CellarArenaDesktop), which stands on the middle of its ring. */
-const BOX_PX: Record<EditorSize, number> = { portrait: 90, landscape: 90, desktop: 150 };
-const RING = 0.83;
+export const BOX_PX: Record<EditorSize, number> = { portrait: 90, landscape: 90, desktop: 150 };
+export const RING = 0.83;
 
 const pictureOf = (stage: HTMLElement | null | undefined) =>
   stage && (stage.querySelector('.game-frame') ?? stage).getBoundingClientRect();
@@ -121,10 +121,14 @@ export function thingAt(stage: HTMLElement, point: PagePoint, size: EditorSize):
   return nearest?.id;
 }
 
-/** The things whose middles are in the rectangle between two page points. */
-export function thingsBetween(stage: HTMLElement, from: PagePoint, to: PagePoint, size: EditorSize): string[] {
+/** Whether a point is in the rectangle between two others. */
+export function isBetween({ x, y }: PagePoint, from: PagePoint, to: PagePoint): boolean {
   const within = (value: number, a: number, b: number) => value >= Math.min(a, b) && value <= Math.max(a, b);
-  return boxes(stage, size)
-    .filter(({ x, y }) => within(x, from.x, to.x) && within(y, from.y, to.y))
-    .map(({ id }) => id);
+  return within(x, from.x, to.x) && within(y, from.y, to.y);
 }
+
+/** The things whose middles are in the rectangle between two page points. */
+export const thingsBetween = (stage: HTMLElement, from: PagePoint, to: PagePoint, size: EditorSize): string[] =>
+  boxes(stage, size)
+    .filter((box) => isBetween(box, from, to))
+    .map(({ id }) => id);
