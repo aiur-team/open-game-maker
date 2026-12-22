@@ -14,18 +14,19 @@ import { expect, it } from 'vitest';
 const shared = /^components\/(?:glass\/)?asset-browser\//;
 
 const listsAssets =
-  /(?<!function )\b(?:browserPage|cataloguePage|useAllowlist)\(|\}\/(?:assets\/allowlist|editor\/library)\b|\/api\/catalog\/(?:assets|browser)\b/;
+  /(?<!function )\b(?:browserPage|cataloguePage|useAllowlist)\(|\}\/(?:assets\/allowlist|editor\/library)\b|["'`](?:\/api)?\/catalog\/(?:assets|browser)\b/;
 const assetPicture = /<(?:CatalogueTile\w*|BrowserImage|BrowserMosaic)\b/;
 // The hooks are the editor's own way to the same assets.
 const knowsAssets =
-  /\bAssetBrowserItem\b|catalogue\/api'|\/api\/catalog\b|\}\/editor\/library\b|\buse(?:ApprovedAssets|ItemPictures|Tracks)\(/;
-const showsChoices = /<(?:img|video)\b|\baria-(?:pressed|selected)=|\brole="(?:option|radio|checkbox)"/;
+  /\bAssetBrowserItem\b|catalogue\/api'|["'`](?:\/api)?\/catalog\b|\}\/editor\/library\b|\buse(?:ApprovedAssets|ItemPictures|Tracks)\(/;
+// Glass buttons take `pressed` for `aria-pressed`.
+const showsChoices = /<(?:img|video)\b|\b(?:aria-)?pressed=|\baria-selected=|\brole="(?:option|radio|checkbox)"/;
 const thumb = /\bname=["'{]*(?:thumb(?!nail)|(?:dis)?like\b)|\b[Tt]humbs (?:up|down)|["'](?:dislike|avoid)["']/;
 
 const signs = {
   'lists assets': (code: string) => listsAssets.test(code),
   'draws assets': (code: string) => assetPicture.test(code) || (knowsAssets.test(code) && showsChoices.test(code)),
-  'rates with thumbs': (code: string) => thumb.test(code) && /\baria-pressed=/.test(code),
+  'rates with thumbs': (code: string) => thumb.test(code) && /\b(?:aria-)?pressed=/.test(code),
 };
 
 const exceptions: Record<keyof typeof signs, string[]> = {

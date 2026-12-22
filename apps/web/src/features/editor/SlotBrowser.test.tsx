@@ -42,6 +42,7 @@ const asset = (id: string, clips: string[], more: Partial<Asset> = {}) =>
   }) as unknown as Asset;
 const character = { kind: 'model', rigId: 'rig:hero', targetRigId: undefined };
 const catalogue = [
+  asset('wolf', ['idle'], { ...character, rigId: 'rig:wolf' }),
   asset('squire', ['idle'], character),
   asset('knight', ['idle', 'slash'], character),
   asset('orc', ['idle', 'roar', 'slash'], character),
@@ -153,15 +154,18 @@ it('holds one asset, with the clip that the creator chose in its window', async 
   expect(onPick).toHaveBeenCalledWith([expect.anything()], { id: 'spells', clip: 'wave' });
 });
 
-it('moves an asset on the character that the game ships', async () => {
-  game = { assets: ['squire', 'orc', 'spells'], used: ['knight'] };
+it.each([
+  ['the character that the game ships', 'knight', ['wolf', 'squire', 'orc', 'spells'], ['knight']],
+  ['one that has the same bones', 'squire', ['wolf', 'squire', 'spells'], []],
+])('moves an asset on %s', async (_, character, assets, used) => {
+  game = { assets, used };
   open();
   await review('spells');
   expect(stage.mock.lastCall![0]).toMatchObject({
     source: media('spells'),
     resources: [{ path: 'spells.bin' }],
-    defaultRigSource: media('knight'),
-    rigResources: [{ path: 'knight.bin' }],
+    defaultRigSource: media(character),
+    rigResources: [{ path: `${character}.bin` }],
   });
 });
 

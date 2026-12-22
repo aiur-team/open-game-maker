@@ -30,6 +30,8 @@ export function AssetField({
   const picks = slotPicks(slot);
   const [opener, setOpener] = useState<HTMLButtonElement>();
   const close = () => setOpener(undefined);
+  // Without edit access the browser closes, and stays closed when that comes back.
+  if (opener && disabled) close();
   const buttons = useRef<HTMLDivElement>(null);
   const known = useAllowlist(gameId, picks.length > 0).data?.assets;
   const nameOf = ({ id, clip }: SlotPick) =>
@@ -69,7 +71,7 @@ export function AssetField({
           ) : null}
         </Fragment>
       ))}
-      {opener && !disabled && !editor.suspendEditorPortals ? (
+      {opener && !editor.suspendEditorPortals ? (
         <SlotBrowser
           slot={slot}
           gameId={gameId}

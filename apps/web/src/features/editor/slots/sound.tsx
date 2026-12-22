@@ -40,6 +40,8 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
 
   const [picking, setPicking] = useState<{ slot: string; opener: HTMLButtonElement }>();
   const target = slots.find(({ control }) => control.id === picking?.slot);
+  // Without edit access the browser closes, and stays closed when that comes back.
+  if (picking && readOnly) setPicking(undefined);
   const set = ({ control, targets }: ControlContext, value: unknown) =>
     editor.onCommand({ op: 'set', control: control.id, targets, value });
 
@@ -66,7 +68,7 @@ export default function Sound({ subcategory: { controls, actions = [] } }: Edito
           />
         ))}
       </div>
-      {target && picking && !readOnly && !editor.suspendEditorPortals ? (
+      {target && picking && !editor.suspendEditorPortals ? (
         <SlotBrowser
           key={picking.slot}
           slot={target}

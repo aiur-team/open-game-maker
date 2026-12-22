@@ -6,6 +6,7 @@ import { editorFieldSchema, type EditorField } from '@ogm/contracts/browser';
 
 import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
 import { api } from '../../../lib/api/client';
+import { useEditorShell } from '../shell';
 import { renderEditor } from '../shell/shell.testing';
 import { EditorFields, fieldDefaults } from './EditorFields';
 
@@ -41,16 +42,19 @@ function Owner({
   fields,
   values,
   onChange,
+  disabled,
 }: {
   fields: EditorField[];
   values?: object;
   onChange(id: string, value: unknown): void;
+  disabled?: boolean;
 }) {
   const [current, setCurrent] = useState<Record<string, unknown>>({ ...values });
   return (
     <EditorFields
       fields={fields}
       values={current}
+      disabled={disabled}
       onChange={(id, value) => {
         onChange(id, value);
         setCurrent((before) => ({ ...before, [id]: value }));
@@ -143,9 +147,12 @@ describe('a catalogue pick', () => {
       ),
     );
     const onChange = vi.fn();
-    const Panel = () => <Owner fields={[declared]} values={values} onChange={onChange} />;
-    renderEditor({ slots: { assets: Panel } });
-    return onChange;
+    const Panel = () => {
+      const { readOnly } = useEditorShell().editor.session;
+      return <Owner fields={[declared]} values={values} onChange={onChange} disabled={readOnly} />;
+    };
+    const { shell, update } = renderEditor({ slots: { assets: Panel } });
+    return { onChange, setReadOnly: (readOnly: boolean) => update({ session: { ...shell.session, readOnly } }) };
   };
   const press = async (name: string) => {
     fireEvent.click(await screen.findByRole('button', { name }));
@@ -153,7 +160,7 @@ describe('a catalogue pick', () => {
   };
 
   it('comes from the shared browser, and gives way to the game’s own when it is removed', async () => {
-    const onChange = show(attack);
+    const { onChange } = show(attack);
     await press('Attack: choose');
     await press('Select Roar');
     await press('Use for Attack');
@@ -163,6 +170,18 @@ describe('a catalogue pick', () => {
     await press('Remove Roar');
     expect(onChange).toHaveBeenLastCalledWith('attack', undefined);
     expect(screen.getByRole('button', { name: 'Attack: choose' })).toHaveFocus();
+  });
+
+  it('closes the shared browser for good when edit access is lost', async () => {
+    const { onChange, setReadOnly } = show(attack);
+    await press('Attack: choose');
+    const browser = () => screen.queryByRole('region', { name: 'Use for Attack' });
+    expect(browser()).toBeVisible();
+    setReadOnly(true);
+    expect(browser()).toBeNull();
+    setReadOnly(false);
+    expect(browser()).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('has a name in words where only its id or a clip is known', async () => {
@@ -175,7 +194,7 @@ describe('a catalogue pick', () => {
   });
 
   it('joins the others in a field that takes several', async () => {
-    const onChange = show(cries, { cries: [{ id: 't1:pack/slash' }] });
+    const { onChange } = show(cries, { cries: [{ id: 't1:pack/slash' }] });
     await press('Cries: choose');
     await press('Select Roar');
     await press('Add to Cries');

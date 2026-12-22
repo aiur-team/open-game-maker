@@ -311,6 +311,18 @@ describe('when nothing can change', () => {
     expect(sounding()).toEqual([media('dark-whispers')]);
   });
 
+  it('closes the asset browser for good when edit access is lost', async () => {
+    const { store, postTransaction } = open('Goblin Cellar');
+    await browse('Floors', 'Add to Floors');
+    const browser = () => screen.queryByRole('region', { name: 'Add to Floors' });
+    expect(browser()).toBeVisible();
+    act(() => store.setState({ readOnly: true }));
+    expect(browser()).toBeNull();
+    act(() => store.setState({ readOnly: false }));
+    expect(browser()).toBeNull();
+    expect(postTransaction).not.toHaveBeenCalled();
+  });
+
   it('puts the tracks back and says why when the server refuses one', async () => {
     const { postTransaction, gamePlays } = open('Goblin Cellar');
     postTransaction.mockResolvedValueOnce({
