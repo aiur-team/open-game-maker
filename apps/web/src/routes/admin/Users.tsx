@@ -56,7 +56,7 @@ export function Users({ people = false }: { people?: boolean }) {
     mutationFn: (user: AdminAllowedUser) =>
       adminRequest(`/admin/users/${encodeURIComponent(user.email)}/invite`, { method: 'POST', json: {} }),
   });
-  if (users.isPending || me.isPending || users.isError || me.isError) {
+  if (users.isPending || !me.data || users.isError || me.isError) {
     return (
       <>
         {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
