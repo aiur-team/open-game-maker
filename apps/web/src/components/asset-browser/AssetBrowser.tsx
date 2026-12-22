@@ -26,7 +26,7 @@ import { countVotes, shared, useLocalReviews } from './local-reviews';
 import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 
-export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image'> & {
+export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId'> & {
   kind?: AssetBrowserVote;
   note?: string;
   at: string;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
-import { saveSoundDislikes } from './sound-review';
+import type { SoundRatings, SoundReview } from '../../components/asset-browser/AssetBrowser';
+import { saveSoundDislikes, soundPacksOf, updatedSoundRatings } from './sound-review';
 
 const dislike = (id: string): SoundReview => ({
   id,
@@ -50,4 +50,14 @@ describe('saveSoundDislikes', () => {
 
     expect(request.mock.calls.map(([, { body }]) => JSON.parse(body).ids)).toEqual([['first'], ['second'], ['second']]);
   });
+});
+
+// A rated album is looked up by its pack, not track by track, and a refresh brings back only the ratings (#3257).
+it('keeps the pack of each rated sound with its rating', () => {
+  const album = ['hum', 'drip'].map((id) => ({ id, name: id, pack: 'Caves', packId: 'caves' }));
+  const kept = JSON.parse(JSON.stringify(updatedSoundRatings({}, album, 'want'))) as SoundRatings;
+  expect([...soundPacksOf(kept)]).toEqual([
+    ['hum', 'caves'],
+    ['drip', 'caves'],
+  ]);
 });

@@ -1,0 +1,103 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { StreamedChatMessage } from '../../features/build-chat/stream';
+import { scopeTransport } from '../../features/scope-chat/transport';
+import { route } from './route';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
+vi.mock('../admin/api', () => ({
+  useAdminMe: () => ({ data: { user: { id: 'creator' }, capability: 'creator' }, attested: true }),
+}));
+
+const conversation = [
+  { id: 'm1', actor: 'agent', text: 'What should the player do first?', at: '2026-12-21T12:00:00Z' },
+  { id: 'm2', actor: 'creator', text: 'Find a lantern.', at: '2026-12-21T12:00:01Z' },
+].map((message) => ({ ...message, job_id: 'draft:d_1', kind: 'text' }) as StreamedChatMessage);
+
+function open(entry: string) {
+  const router = createMemoryRouter(
+    [
+      { path: '/new', element: route.element },
+      { path: '/all', element: <p>Games</p> },
+    ],
+    { initialEntries: [entry] },
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { view, go: (to: string) => act(() => router.navigate(to)) };
+}
+
+/** A browser drops the page without running React's clean-up, so put back what that clean-up removes. */
+function refresh({ view }: ReturnType<typeof open>, entry: string) {
+  const kept = Object.entries(sessionStorage);
+  view.unmount();
+  for (const [key, value] of kept) sessionStorage.setItem(key, value as string);
+  return open(entry);
+}
+
+const pick = (name: string) => screen.getByRole('button', { name });
+
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json([])),
+  );
+  vi.spyOn(scopeTransport, 'createSession').mockResolvedValue({ sessionId: 'd_1', jobId: 'draft:d_1' });
+  vi.spyOn(scopeTransport, 'getSession').mockResolvedValue({
+    sessionId: 'd_1',
+    chatJobId: 'draft:d_1',
+    status: 'open',
+  });
+  vi.spyOn(scopeTransport, 'abandonSession').mockResolvedValue(undefined);
+  vi.spyOn(scopeTransport, 'subscribe').mockImplementation((_job, onMessage) => {
+    for (const message of conversation) onMessage(message, true);
+    return () => undefined;
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+it('comes back to the same Talk conversation and picks after a refresh', async () => {
+  const wizard = open('/new?step=genre');
+  fireEvent.click(pick('Adventure'));
+  await wizard.go('/new?step=talk');
+  await screen.findByText('Find a lantern.');
+
+  refresh(wizard, '/new?step=talk');
+  expect(await screen.findByText('Find a lantern.')).toBeVisible();
+  expect(within(screen.getByRole('group', { name: 'Your picks' })).getByText('Adventure')).toBeVisible();
+  // A second draft would be a new conversation, and one without the picks would make a different game.
+  expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
+});
+
+it('starts empty when New Game is opened again after leaving it', async () => {
+  const wizard = open('/new?step=genre');
+  fireEvent.click(pick('Adventure'));
+  await wizard.go('/new?step=talk');
+  await screen.findByText('Find a lantern.');
+  await wizard.go('/all');
+  await waitFor(() => expect(scopeTransport.abandonSession).toHaveBeenCalledWith('new-draft', 'd_1'));
+  expect(sessionStorage).toHaveLength(0);
+
+  await wizard.go('/new');
+  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('ignores an unfinished wizard when a New Game link is loaded', () => {
+  const wizard = open('/new?step=genre');
+  fireEvent.click(pick('Adventure'));
+  refresh(wizard, '/new');
+  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'false');
+});

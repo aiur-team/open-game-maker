@@ -56,6 +56,11 @@ export function soundReviewNotes(ratings: SoundRatings): string[] {
   return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
 }
 
+/** Which pack each rated sound is in, so a rated album is looked up as a whole. */
+export function soundPacksOf(ratings: SoundRatings): ReadonlyMap<string, string> {
+  return new Map(Object.values(ratings).flatMap(({ id, packId }) => (packId ? [[id, packId] as const] : [])));
+}
+
 export function updatedSoundRatings(
   ratings: SoundRatings,
   items: readonly AssetBrowserItem[],
@@ -64,10 +69,10 @@ export function updatedSoundRatings(
 ): SoundRatings {
   const updated = { ...ratings };
   const at = new Date().toISOString();
-  for (const { id, name, image } of items) {
+  for (const { id, name, image, packId } of items) {
     const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
     const text = note === undefined ? updated[id]?.note : note;
-    if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
+    if (kind || text) updated[id] = { id, name, image, packId, kind, note: text, at, pending: false };
     else delete updated[id];
   }
   return updated;

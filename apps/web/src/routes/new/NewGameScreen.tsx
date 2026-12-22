@@ -29,7 +29,7 @@ import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
-import { saveSoundDislikes, soundReviewNotes, updatedSoundRatings } from './sound-review';
+import { saveSoundDislikes, soundPacksOf, soundReviewNotes, updatedSoundRatings } from './sound-review';
 import { StyleStep } from './StyleStep';
 import { GenreFooter } from './GenreFooter';
 import { TalkStep, talkScopeChoices } from './TalkStep';
@@ -48,6 +48,7 @@ import {
 } from './options';
 import { useCreateGame } from './useCreateGame';
 import { admissionRefusal, admitNewGame, type AdmissionResult } from '../../features/scope-chat/admit';
+import { useKept } from '../../features/scope-chat/wizard-memory';
 import './new-wizard-header.css';
 
 const STEP_COLORS: Record<ChoiceKey, string> = {
@@ -76,13 +77,13 @@ export function NewGameScreen({
 }) {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
-  const [choices, setChoices] = useState<NewGameChoices>({});
-  const [camera, setCamera] = useState<string>();
-  const [lookPickerFamilyId, setLookPickerFamilyId] = useState<string>();
-  const [fonts, setFonts] = useState<NonNullable<ScopeChoices['fonts']>>({});
-  const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
-  const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
+  const [choices, setChoices] = useKept<NewGameChoices>('choices', {});
+  const [camera, setCamera] = useKept<string | undefined>('camera', undefined);
+  const [lookPickerFamilyId, setLookPickerFamilyId] = useKept<string | undefined>('lookPickerFamilyId', undefined);
+  const [fonts, setFonts] = useKept<NonNullable<ScopeChoices['fonts']>>('fonts', {});
+  const [assetPicks, setAssetPicks] = useKept<readonly AssetBrowserItem[]>('assetPicks', []);
+  const [soundPicks, setSoundPicks] = useKept<readonly AssetBrowserItem[]>('soundPicks', []);
+  const [soundRatings, setSoundRatings] = useKept<SoundRatings>('soundRatings', {});
   const soundReviewSnapshot = useRef<SoundRatings | null>(null);
   const settledSoundDislikes = useRef(new Set<string>());
   const [soundReviewsLocked, setSoundReviewsLocked] = useState(false);
@@ -97,7 +98,7 @@ export function NewGameScreen({
     for (const { id, kind } of Object.values(soundRatings)) if (kind) result.asset[id] = kind;
     return result;
   }, [assetPicks, soundPicks, soundRatings]);
-  const soundPacks = useRef(new Map<string, string>());
+  const soundPacks = useMemo(() => soundPacksOf(soundRatings), [soundRatings]);
   const [previewId, setPreviewId] = useState<string>();
   const [summaryReady, setSummaryReady] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -162,7 +163,7 @@ export function NewGameScreen({
     const logoSelection = await logo.finishSelection(title);
     try {
       gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId, draftRevision });
-      const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
+      const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {
         // Retry unresolved dislikes with the same review snapshot.
@@ -292,7 +293,6 @@ export function NewGameScreen({
     const updated = updatedSoundRatings(soundRatings, items, vote, note);
     if ([scopeChoicesFrom(choices).other, ...soundReviewNotes(updated)].filter(Boolean).join('\n').length > 2000)
       return false;
-    for (const { id, packId } of items) if (packId) soundPacks.current.set(id, packId);
     setSoundRatings(updated);
     return true;
   };
@@ -443,7 +443,7 @@ export function NewGameScreen({
           <AdjustSummary
             styles={adjustStyles}
             selection={adjust}
-            assetPacks={soundPacks.current}
+            assetPacks={soundPacks}
             allowAiGenerated={true}
             onEdit={editAdjust}
             onReady={setSummaryReady}

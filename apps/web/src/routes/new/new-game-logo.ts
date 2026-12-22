@@ -1,8 +1,9 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
 import { withDeadline } from '../../lib/api/deadline';
 import { inFlight, logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
+import { newDefaultRequest, useLogoThread, type ImageChoice, type Request } from './logo-thread';
 
 export { logoImage, type LogoImage } from './logo-response';
 
@@ -11,32 +12,12 @@ export type LogoLook = { lookId?: string; vibe?: string; kind?: 'logo' | 'backgr
 export type LogoContext = Partial<Record<'genre' | 'world' | 'players' | 'sound', string>> & {
   assets?: { id: string; name: string }[];
 };
-type ImageChoice = { requestId: string; index: number };
 type LogoFallback = {
   fallbackRequestId?: string;
   fallbackRequestIds?: string[];
   background?: string;
 };
 export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
-type Request = {
-  id: number;
-  requestKey: string;
-  messages: string[];
-  text?: string;
-  image?: LogoImage;
-  /** The image on screen when this message was sent, which it edits, and a background's logo layer. */
-  base?: ImageChoice;
-  logo?: ImageChoice;
-  refresh?: boolean;
-};
-/** A tapped thumbnail shows until a newer image arrives (`ready` counts the finished images when it was tapped). */
-type Pick = ImageChoice & { explicit: boolean; ready?: number };
-type Thread = {
-  key: string;
-  requests: Request[];
-  pick?: Pick;
-  confirmed?: { turnId: number; index?: number; fallbackRequestIds: string[] };
-};
 
 export const LOGO_MESSAGE_LIMIT = 500;
 const LOGO_FALLBACK_LIMIT = 6;
@@ -83,21 +64,11 @@ async function queueLogoForFinish(
   }
 }
 
-function newThread(key: string): Thread {
-  return { key, requests: [newDefaultRequest()] };
-}
-
-function newDefaultRequest(): Request {
-  return { id: 0, requestKey: crypto.randomUUID(), messages: [] };
-}
-
 export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) {
   const wizard = useId();
   const key = JSON.stringify([title, look.lookId, look.vibe]);
   const finishDefaults = useRef(new Map<string, Request>());
-  const [saved, setThread] = useState(() => newThread(key));
-  const thread = saved.key === key ? saved : newThread(key);
-  if (saved !== thread) setThread(thread);
+  const [thread, setThread] = useLogoThread(look.kind ?? 'logo', key);
   const post = useQueries<[LogoBatch, Error][]>({
     queries: thread.requests.map((request): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logos', wizard, key, request.id, request.requestKey],

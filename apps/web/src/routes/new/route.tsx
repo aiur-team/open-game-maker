@@ -1,18 +1,33 @@
 import type { ScreenRoute } from '../../app/screen';
-import { useState } from 'react';
-import { Navigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Navigate, useSearchParams } from 'react-router';
+import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
 import { NewGameScreen } from './NewGameScreen';
 
-function MakerWizard({ waiting, canAnswerCommands }: { waiting: boolean; canAnswerCommands: boolean }) {
+function MakerWizard({
+  userId,
+  waiting,
+  canAnswerCommands,
+}: {
+  userId: string;
+  waiting: boolean;
+  canAnswerCommands: boolean;
+}) {
+  const [search] = useSearchParams();
+  // New Game links carry no step, so only a wizard that was under way picks up where it was.
+  const [memory] = useState(() => wizardMemory(userId, search.has('step')));
+  useEffect(() => memory.forget, [memory]);
   const [opened, setOpened] = useState(!waiting);
   if (!waiting && !opened) setOpened(true);
   if (!opened) return null;
   // Keep the active Talk draft alive while a renewed session is being checked.
   return (
     <div hidden={waiting} style={{ display: waiting ? 'none' : 'contents' }}>
-      <NewGameScreen visible={!waiting} canAnswerCommands={canAnswerCommands} />
+      <WizardMemoryContext.Provider value={memory}>
+        <NewGameScreen visible={!waiting} canAnswerCommands={canAnswerCommands} />
+      </WizardMemoryContext.Provider>
     </div>
   );
 }
@@ -26,7 +41,9 @@ function MakerScreen() {
   if (!userId) return null;
   if (!waiting && (me.data?.user?.id !== userId || me.data?.capability !== 'creator'))
     return <Navigate to="/all" replace />;
-  return <MakerWizard key={userId} waiting={waiting} canAnswerCommands={me.data?.commandOwner === true} />;
+  return (
+    <MakerWizard key={userId} userId={userId} waiting={waiting} canAnswerCommands={me.data?.commandOwner === true} />
+  );
 }
 
 export const route: ScreenRoute = {
