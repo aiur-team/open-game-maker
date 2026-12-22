@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# The whole delivery of production on one machine (#3308): a game's files in storage and through the games Worker, the
+# app from its Worker, the API and rooms from their Railway images, sign-in mail, and the ways back. Stand-ins play
+# Cloudflare and Railway: it needs no account, no token and no live service, and it changes nothing outside this machine.
+# Each layer runs the tests and scripts that already exist for it. The table at the end says what holds, what still
+# fails, and what only the real thing can show.
+#
+# usage: ogm-delivery-dry-run [<layer> ...]
+# layers, in order (default: all): files app images game mail back
+#
+# Needs `pnpm install`, docker with compose, and Playwright's Chromium. It takes about 20 minutes and most of a machine:
+# on a shared host, run it in the heavy slice. Logs stay in ~/.local/state/ogm/delivery-dry-run (OGM_DRY_RUN_DIR).
+# exit 0 every layer holds; 1 something still fails; 64 bad usage; 69 the machine could not run it.
+
+set -uo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+logs=${OGM_DRY_RUN_DIR:-$HOME/.local/state/ogm/delivery-dry-run}
+layers=(files app images game mail back)
+wanted=("$@")
+for name in "$@"; do
+  [[ " ${layers[*]} " == *" $name "* ]] ||
+    { sed -n '/^# usage:/,/^#$/s/^# //p' "${BASH_SOURCE[0]}" >&2; exit 64; }
+done
+mkdir -p "$logs"
+rows=() images_ran=0
+
+# layer <name> <what holds when it passes> <function>
+layer() {
+  local name=$1 what=$2 check=$3 log=$logs/$1.log since=$SECONDS why
+  [[ ${#wanted[@]} -eq 0 || " ${wanted[*]} " == *" $name "* ]] || return 0
+  printf '%s: running, log in %s\n' "$name" "$log"
+  if "$check" > "$log" 2>&1; then
+    rows+=("PASS  $name ($((SECONDS - since)) s): $what")
+  else
+    # The line that names the reason: this script's own, else the first error of the test that failed.
+    why=$(grep -m 1 '^FAIL ' "$log" || grep -m 1 -E '(^|[^a-zA-Z])Error: ' "$log" || tail -n 1 "$log")
+    rows+=("FAIL  $name ($((SECONDS - since)) s): $(sed -e 's/\x1b\[[0-9;]*m//g' -e 's/^FAIL //' -e 's/^ *//' <<< "$why" | cut -c 1-300)")
+  fi
+}
+in_root() { env -C "$root" "$@"; }
+# browser <test title>: one browser test, against the local Workers runtime and the real API code.
+browser() {
+  env -C "$root/apps/web" OGM_DELIVERY_DRY_RUN=1 pnpm exec playwright test --config playwright.delivery.config.ts \
+    --project desktop --reporter line --retries 0 app-worker.spec.ts --grep "$1"
+}
+
+files() {
+  in_root pnpm --filter @ogm/asset-cdn --filter @ogm/games-cdn test &&
+    browser 'a published game comes from the games Worker alone'
+}
+app() {
+  in_root pnpm --filter @ogm/app-worker test &&
+    browser 'the public app reads|an emailed code, a passkey and Google'
+}
+images() {
+  images_ran=1
+  "$root/ops/railway/compose-test.sh"
+}
+game() { browser 'opens and plays with the API from its Railway image'; }
+mail() {
+  ((images_ran)) || images > "$logs/images.log" 2>&1
+  local sender
+  sender=$(sed -n 's/^mail sender: //p' "$logs/images.log" | tail -n 1)
+  [[ $sender == resend ]] ||
+    { echo "FAIL with the settings for Railway the API sends mail by '${sender:-nothing}', and Railway blocks SMTP"; return 1; }
+  in_root pnpm --filter @ogm/api exec vitest run test/mail.test.ts
+}
+back() {
+  local script
+  for script in railway-deploy app-deploy games-cdn-deploy db-tools api-docker-start; do
+    in_root bash "ops/test/$script.sh" || { echo "FAIL ops/test/$script.sh"; return 1; }
+  done
+}
+
+{ in_root pnpm --filter @ogm/web run build:deps && in_root pnpm --filter @ogm/api exec tsc -b; } > "$logs/build.log" 2>&1 ||
+  { tail -n 5 "$logs/build.log"; echo "ogm-delivery-dry-run: the build failed; see $logs/build.log"; exit 69; }
+command -v docker > /dev/null || { echo 'ogm-delivery-dry-run: docker is missing'; exit 69; }
+
+layer files 'a game is stored by hash, checked, and comes from the games Worker alone, only with a token for it.
+        Hashed files are kept for good, and a second visit downloads almost nothing' files
+layer app 'the app comes from its Worker: hashed files kept for good, the start page never, no game byte through it.
+        An emailed code and a passkey sign in on its address' app
+layer images 'the API and rooms build from the 20 MB upload, start with the settings for Railway, take a copy of the
+        database and let two services and a player meet in a room' images
+layer game 'a published game opens and plays in the app with the API from its Railway image, no file through the API' game
+layer mail 'with the settings for Railway a sign-in mail goes to Resend over HTTPS; one it refuses leaves no code behind' mail
+layer back 'a red check brings the version before back, for the API and rooms, the app and the games Worker; a damaged
+        database copy is never used' back
+
+printf '\n'
+printf '%s\n' "${rows[@]}"
+cat << 'LIMITS'
+
+NOT COVERED: only the real rehearsal can show these
+  Railway     its builder, upload limit, SSH, health check and private network; how long going back takes; the bill
+  Cloudflare  the real storage and its key, certificates and the domain, the daily request limit, caching at its edge
+  Phones      Apple and Google push notifications; Safari on an iPhone; a slow phone network
+  Resend      whether it takes the key and the sender's address, and the mail arrives
+  Data        today's real database, and real games: Blobs alone has about 500 files
+LIMITS
+[[ "${rows[*]}" != *'FAIL  '* ]]
