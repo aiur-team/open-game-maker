@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  readGamesCdnOrigin,
   readAppAliasOrigins,
   readGamesOrigin,
   readInstanceAllAssets,
@@ -219,6 +220,20 @@ describe('deploy proxy and asset origins', () => {
   });
 });
 
+describe('games Worker origin', () => {
+  const app = 'OGM_PUBLIC_APP_ORIGIN=https://app.example.test\n';
+  it('is optional, and refuses the app itself or anything but a bare https origin', async () => {
+    expect(readGamesCdnOrigin(await envDir(app))).toBe('');
+    expect(readGamesCdnOrigin(await envDir(`${app}VITE_GAMES_CDN_ORIGIN=\n`))).toBe('');
+    const games = await envDir(`${app}VITE_GAMES_CDN_ORIGIN=https://games.example.test\n`);
+    expect(readGamesCdnOrigin(games)).toBe('https://games.example.test');
+    for (const value of ['https://app.example.test', 'http://games.example.test', 'https://games.example.test/g/']) {
+      const bad = await envDir(`${app}VITE_GAMES_CDN_ORIGIN=${value}\n`);
+      expect(() => readGamesCdnOrigin(bad)).toThrow('VITE_GAMES_CDN_ORIGIN');
+    }
+  });
+});
+
 describe('public app origin', () => {
   it('reads the custom domain from web.env and rejects missing or unsafe values', async () => {
     expect(readPublicAppOrigin(await envDir('OGM_PUBLIC_APP_ORIGIN=https://makeopen.games/\n'))).toBe(
@@ -305,7 +320,7 @@ describe('private game chat', () => {
   it('reaches only the preview stage build, so the public site never turns it on', () => {
     const script = readFileSync(fileURLToPath(new URL('../tools/deploy.sh', import.meta.url)), 'utf8');
     const stage = script.slice(script.indexOf('PRIVATE_GAME_CONVERSATION=0'), script.indexOf('if timed web-build'));
-    expect(stage).toContain('if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
+    expect(stage).toContain('if [[ -n $STAGE_DIR && $WORKER == false && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
     expect(stage).toContain('--private-game-conversation');
     expect(script).toContain('VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION"');
   });

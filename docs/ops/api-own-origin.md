@@ -1,6 +1,7 @@
 # Public app API and asset origins
 
-The public app is a static Netlify build. Netlify carries only the app shell plus a same-site proxy for `/api/*` and
+The public app is a static build on Netlify, or on Cloudflare Workers after the
+[domain switch](web-deploy.md#switch-the-domain); both work as this page describes. Netlify carries only the app shell plus a same-site proxy for `/api/*` and
 `/auth/*`, so session cookies and passkeys stay first-party in Safari. It never carries asset bytes (#3305): game
 bytes, media and blobs come from a separate asset origin. Today that is the API's own Funnel origin on the host; the
 CDN takes over after its publish pipeline lands. The game iframe still navigates to the games host and asks the app to

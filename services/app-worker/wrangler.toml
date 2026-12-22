@@ -1,0 +1,20 @@
+# The public app's Worker (#3644): the apps/web build as static files, plus a same-site proxy for /api and /auth.
+# ops/bin/ogm-app-deploy uploads it and passes the build folder and API_ORIGIN; the domain is attached by hand
+# (docs/ops/web-deploy.md), so no command here can move it.
+name = "ogm-app"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+send_metrics = false
+# No standing workers.dev address. Each uploaded version still gets its own, which the deploy checks before the switch.
+workers_dev = false
+preview_urls = true
+
+[assets]
+binding = "ASSETS"
+# Static files are free and never start the Worker. It runs for these two paths and for a path with no file.
+run_worker_first = ["/api/*", "/auth/*"]
+# "none" for both, on purpose. The default html_handling answers /town/index.html with a redirect, and the app's service
+# worker cannot hand a redirected page to the browser. "single-page-application" answers a missing hashed file with the
+# app page, marked immutable by _headers.
+html_handling = "none"
+not_found_handling = "none"
