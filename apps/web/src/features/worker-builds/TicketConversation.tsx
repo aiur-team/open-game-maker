@@ -189,7 +189,7 @@ export function TicketConversation({
             {tab === 'chat' && chat && history.messages.length === 0 && <p>No messages yet.</p>}
             {tab === 'reviews' && (
               <GlassButton size="sm" onClick={() => setTab(modal ? 'chat' : 'ticket')}>
-                Back to ticket
+                Back to task
               </GlassButton>
             )}
             {canReadReviews && (

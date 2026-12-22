@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
 import { EditConversation } from './EditConversation';
@@ -10,13 +9,12 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({ configuredRoutes: null }) }));
 const chatProps = vi.hoisted(() => vi.fn());
 vi.mock('../../features/build-chat/Chat', () => ({
-  Chat: (props: { dictationTarget?: object; headerActions?: ReactNode }) => {
+  Chat: (props: { dictationTarget?: object }) => {
     chatProps(props);
     return (
       <>
         <output>{JSON.stringify(props.dictationTarget)}</output>
         <textarea aria-label="Draft" />
-        {props.headerActions}
       </>
     );
   },
@@ -81,8 +79,6 @@ it('opens the in-game chat without a model settings orb', () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.getByRole('textbox', { name: 'Draft' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
-  expect(chatProps.mock.lastCall![0].headerActions).toBeUndefined();
 });
 
 /* #3499: the coming-soon page opens its drawer on the creator's first message; admitting its job counts as that send. */

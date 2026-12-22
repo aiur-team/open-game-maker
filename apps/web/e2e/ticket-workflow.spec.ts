@@ -90,7 +90,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await openChat(page, baseURL!, 'Forest backdrop');
     const dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Ticket' }).click();
+    await dialog.getByRole('button', { name: 'Task' }).click();
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
@@ -112,7 +112,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       expect(bounds!.width).toBeLessThanOrEqual(420);
       expect(bounds!.x).toBeGreaterThanOrEqual(size.width - 450);
     }
-    const ticket = dialog.getByLabel('Ticket details');
+    const ticket = dialog.getByLabel('Task details');
     expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
     await expectStills(ticket);

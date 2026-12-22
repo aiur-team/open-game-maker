@@ -10,7 +10,7 @@ const api = vi.hoisted(() => vi.fn(async () => ({ pr: { number: 2168, url: 'http
 vi.mock('../../lib/api/client', () => ({ api }));
 vi.mock('../../features/worker-builds/TicketWorkflow', () => ({
   TicketWorkflow: ({ gameId, ticket, creatorId }: { gameId: string; ticket: string; creatorId?: string }) => (
-    <section aria-label="Ticket timeline">{`${gameId}:${ticket}:${creatorId}`}</section>
+    <section aria-label="Task timeline">{`${gameId}:${ticket}:${creatorId}`}</section>
   ),
 }));
 
@@ -106,9 +106,9 @@ it('shows the ticket header and its build-order neighbours', async () => {
     fireEvent.click(within(header).getByRole('button', { name: 'Close' }));
     expect(onClose).toHaveBeenCalledOnce();
 
-    const side = within(dialog).getByRole('complementary', { name: 'Ticket progress' });
+    const side = within(dialog).getByRole('complementary', { name: 'Task progress' });
     expect(within(side).getByRole('progressbar', { name: 'Forest road progress' })).toBeInTheDocument();
-    expect(within(side).getByRole('region', { name: 'Ticket timeline' })).toHaveTextContent('game:41:owner');
+    expect(within(side).getByRole('region', { name: 'Task timeline' })).toHaveTextContent('game:41:owner');
     expect(within(side).getByRole('region', { name: 'Waits on' })).toHaveTextContent('Roadside camp');
     expect(within(side).getByRole('region', { name: 'Unblocks' })).toHaveTextContent('Merchant stall');
   } finally {
