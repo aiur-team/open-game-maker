@@ -94,8 +94,8 @@
   inset: 0;
   z-index: 60;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  align-items: center;
   background: var(--m-shade);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
@@ -104,12 +104,19 @@
 .mf-shade[hidden] {
   display: none;
 }
+/* The space above the panel. A click on it is a click on the shade. */
+.mf-lead {
+  flex: 0 1 var(--mf-top, 10px);
+  min-height: max(10px, var(--safe-t));
+  pointer-events: none;
+}
 .mf.mf-panel {
   position: relative;
+  flex: none;
   inset: auto;
   width: min(380px, calc(100vw - 20px - var(--safe-l) - var(--safe-r)));
-  max-height: calc(100svh - var(--mf-top, 10px) - 10px - var(--safe-b));
-  margin-top: var(--mf-top, 10px);
+  max-height: calc(100svh - max(10px, var(--safe-t)) - 10px - var(--safe-b));
+  margin-bottom: calc(10px + var(--safe-b));
   overflow: hidden;
 }
 .mf-head {

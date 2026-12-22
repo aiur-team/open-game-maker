@@ -265,3 +265,48 @@ for (const viewport of viewports) {
     await expect.poll(() => fixtureMessages(page)).toContain('lifecycle.resume');
   });
 }
+
+for (const mode of ['play', 'edit'] as const) {
+  test(`More opens downward and shows every row in ${mode}`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
+    test.setTimeout(120_000);
+    await installAuthRoutes(page, { signedIn: true });
+    await installGameApi(page);
+    await installMenuData(page);
+    await installFrameAssetApi(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openGame(page, mode === 'play' ? 'test' : 'mode=edit&test');
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const panel = page.locator('.mf-panel:visible');
+    const hidden = () =>
+      panel.locator('.mf-body').evaluate((body) => Math.max(0, body.scrollHeight - body.clientHeight));
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [820, 1180],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      /* The panel centres itself once it has opened or the screen has turned. */
+      const offCentre = () =>
+        panel.evaluate((element) => {
+          const { top, height: tall } = element.getBoundingClientRect();
+          return Math.abs(top - Math.max(10, (window.innerHeight - tall) / 2));
+        });
+      await expect.poll(offCentre).toBeLessThanOrEqual(1);
+      const root = (await panel.boundingBox())!;
+      await panel.getByRole('button', { name: 'More' }).click();
+      const more = (await panel.boundingBox())!;
+      await artifactShot(page, { path: testInfo.outputPath(`more-${mode}-${width}x${height}.png`), timeout: 400_000 });
+      const bottom = more.y + more.height;
+      expect(bottom).toBeLessThanOrEqual(height - 10);
+      expect(more.y).toBeGreaterThanOrEqual(10);
+      expect(more.height).toBeGreaterThanOrEqual(root.height);
+      if (height > 500) expect(await hidden()).toBe(0);
+      else if ((await hidden()) > 0) expect(more.height).toBe(height - 20);
+      /* The top edge moves only when the list would not fit below it. */
+      if (Math.abs(more.y - root.y) > 1) expect(bottom).toBe(height - 10);
+      await panel.getByRole('button', { name: 'Back' }).click();
+    }
+  });
+}

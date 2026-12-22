@@ -24,7 +24,8 @@ export function MenuShade({ label, ...props }: ComponentPropsWithRef<'div'> & { 
 
 /**
  * The family's panel (ticket 2155). The root is only as big as its rows and is centred; its top edge then stays put, so
- * Sound grows it downward, and every sub-page (`onBack` set) replaces its contents at the same size.
+ * Sound and every sub-page (`onBack` set) grow it downward until all their rows show (ticket 3745). The space above it
+ * gives way only to a list that would not fit below, and a sub-page is never smaller than the root.
  */
 export function MenuPanel({
   label,
@@ -69,35 +70,37 @@ export function MenuPanel({
   const top = rootHeight ? Math.max(10, Math.round((viewport - rootHeight) / 2)) : undefined;
 
   return (
-    <GlassSheet
-      {...props}
-      {...(modal ? dialogAttributes(label) : {})}
-      ref={panel}
-      className={`mf mf-panel${wide ? ' is-wide' : ''}${className ? ` ${className}` : ''}`}
-      data-part={sub ? undefined : 'panel'}
-      data-studio-menu-boundary
-      style={
-        {
-          '--mf-top': top === undefined ? undefined : `${top}px`,
-          height: sub ? rootHeight : undefined,
-        } as React.CSSProperties
-      }
-    >
-      {bare ? (
-        children
-      ) : (
-        <>
-          <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
-            {onBack ? (
-              <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
-                <Icon name="caretLeft" />
-              </GlassOrb>
-            ) : null}
-            <h2>{title}</h2>
-          </GlassPinnedNav>
-          <div className="mf-body">{children}</div>
-        </>
-      )}
-    </GlassSheet>
+    <>
+      <div
+        className="mf-lead"
+        aria-hidden
+        style={top ? ({ '--mf-top': `${top}px` } as React.CSSProperties) : undefined}
+      />
+      <GlassSheet
+        {...props}
+        {...(modal ? dialogAttributes(label) : {})}
+        ref={panel}
+        className={`mf mf-panel${wide ? ' is-wide' : ''}${className ? ` ${className}` : ''}`}
+        data-part={sub ? undefined : 'panel'}
+        data-studio-menu-boundary
+        style={{ minHeight: sub ? rootHeight : undefined }}
+      >
+        {bare ? (
+          children
+        ) : (
+          <>
+            <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
+              {onBack ? (
+                <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
+                  <Icon name="caretLeft" />
+                </GlassOrb>
+              ) : null}
+              <h2>{title}</h2>
+            </GlassPinnedNav>
+            <div className="mf-body">{children}</div>
+          </>
+        )}
+      </GlassSheet>
+    </>
   );
 }
