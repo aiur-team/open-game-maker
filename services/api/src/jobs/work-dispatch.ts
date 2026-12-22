@@ -1,6 +1,7 @@
 import {
   createGitHubWorkRunner,
   createRunLogHistory,
+  createWorkerStop,
   createWorkEventLog,
   githubRequest,
   workRunnerIntake,
@@ -16,7 +17,8 @@ import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
 import { startWorkPoller } from './work-poller.js';
 
 // `github` (default): app-filed work waits in GitHub labels for the NUC fleet tick; `aiur`: per-game daemons dispatch.
-// `OGM_RUN_LOGS_DIR`: the launcher's per-ticket run logs, which the runner reads back as each task's history (#3518).
+// `OGM_RUN_LOGS_DIR`: the launcher's per-ticket state. The runner reads its run logs back as each task's history
+// (#3518) and its unit names to stop a cancelled ticket's worker (#3667).
 const workEnvSpec = {
   OGM_WORK_RUNNER: { kind: 'string', default: 'github' },
   OGM_RUN_LOGS_DIR: { kind: 'path', required: false },
@@ -67,7 +69,7 @@ export function createWorkDispatch(
     issues: input.issues,
     request,
     events: createWorkEventLog(deps.db),
-    ...(runLogs ? { history: createRunLogHistory(runLogs) } : {}),
+    ...(runLogs ? { history: createRunLogHistory(runLogs), stopWorker: createWorkerStop(runLogs, input.log) } : {}),
   });
   deps.registry.workRunner = runner;
   return {
