@@ -1,13 +1,22 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { prepareSandbox } from '../executor/standalone-sandbox.mjs';
+import { prepareSandbox, stageCandidateAssets } from '../executor/standalone-sandbox.mjs';
 import { blobBytes, blobHash, fileGrants, writeBlobFixture } from './standalone-input-fixture.mjs';
 
 async function assertSocketHidden(run, runtime) {
@@ -59,7 +68,6 @@ function assertStagedBlob(sandbox, blobs) {
   assert.equal(GM_ASSET_CACHE_DIR, join(sandbox.scratch, 'asset-cache'));
   assert.notEqual(OGM_BLOB_ROOT, blobs);
   assert.equal(readFileSync(join(OGM_BLOB_ROOT, 'blobs/sha256', blobHash), 'utf8'), blobBytes);
-  assert.deepEqual(JSON.parse(readFileSync(join(OGM_ASSETS_ROOT, '.ogm-file-grants.json'), 'utf8')), fileGrants);
 }
 
 function otherScratch(state, home) {
@@ -89,6 +97,27 @@ function assertSandboxProfiles(run, checkout, otherRoots) {
   }
 }
 
+test('a private candidate build gets the host file grants, a listed one does not', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'standalone-grants-'));
+  try {
+    const [home, tree, blobs] = ['home', 'game', 'blobs'].map((name) => join(root, name));
+    for (const path of [home, tree]) mkdirSync(path);
+    writeBlobFixture(tree, blobs, home, true, fileGrants);
+    const repo = { owner: 'example', name: 'lantern' };
+    const game = { gameId: 'g_lantern', slug: 'lantern', repo, repoVisibility: 'private', instanceAudience: 'private' };
+    const staged = async (listed) => {
+      const scratch = mkdtempSync(join(root, 'scratch-'));
+      await stageCandidateAssets(tree, tree, scratch, home, { OGM_BLOB_ROOT: blobs }, { ...game, listed });
+      const path = join(scratch, 'assets/.ogm-file-grants.json');
+      return existsSync(path) && JSON.parse(readFileSync(path, 'utf8'));
+    };
+    assert.deepEqual(await staged(false), fileGrants);
+    assert.equal(await staged(true), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('real CI profiles hide host inputs and isolate the dependency store', { timeout: 90_000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'standalone-sandbox-'));
   const home = join(root, 'home');
@@ -116,7 +145,7 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   writeFileSync(join(checkout, 'private'), 'unverified checkout content');
   writeFileSync(join(outside, 'private'), 'another game');
   writeFileSync(join(core, 'private'), 'core checkout');
-  writeBlobFixture(tree, blobs, home, true, fileGrants);
+  writeBlobFixture(tree, blobs, home, true);
   const otherRoots = otherScratch(state, home);
   const envDir = join(home, '.config/ogm/env');
   const repoHash = createHash('sha256').update('example/lantern').digest('hex');
@@ -139,8 +168,6 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
         slug: 'lantern',
         repo: { owner: 'example', name: 'lantern' },
         repoVisibility: 'private',
-        listed: false,
-        instanceAudience: 'private',
       };
       sandbox = await prepareSandbox(tree, state, { checkout, repo: 'example/lantern', slug: 'lantern' }, registration);
     } catch (error) {

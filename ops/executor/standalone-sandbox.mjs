@@ -41,7 +41,7 @@ async function sandboxRoots(home, configured, checkout, tree, stateRoot) {
   return roots;
 }
 
-async function stageCandidateAssets(tree, game, scratch, home, configured, registration) {
+export async function stageCandidateAssets(tree, game, scratch, home, configured, registration) {
   const { stagePublishAssets } = await import('../../packages/gm-cli/dist/publish-assets.js');
   const { hostFileGrants, standaloneBlobGrants } = await import('../../packages/asset-cards/dist/host-grants.js');
   const { createPublishMetadataSnapshot } = await import('../../packages/gm-cli/dist/stage-game-manifest.js');

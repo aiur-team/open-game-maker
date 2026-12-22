@@ -107,6 +107,7 @@ again each time, so a revoked grant counts at once. A refusal names the file and
 changes while `gm publish` builds stops the publish. `gm build assets` inside the publish sandbox runs the game's own
 pinned version, which refuses granted files if it is older than this feature. Preview and job builds of the game read no
 grants: they still refuse a library copy, and `gm build assets` in them refuses files that forbid redistribution.
+Changes to the asset lock made in the app read none either, so they stay refused while the lock lists such files.
 
 Add the grants before the pull request opens: a posted check, passed or refused, is final for that head.
 
