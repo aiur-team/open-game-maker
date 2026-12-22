@@ -27,10 +27,21 @@ export type ArenaControls = {
   error?: string;
   select(enemy: Enemy): void;
   remove(id: string): void;
+  /** Move a placed thing or replace its data. The game takes the changed layout at once. */
+  update(id: string, change: Partial<Pick<ArenaPlacement, 'position' | 'data'>>): void;
   play(): void;
   reset(): void;
   close(cancelPending?: boolean): void;
   place(point: { x: number; y: number }): void;
+};
+
+/** A reset or close the game has not answered yet. */
+type PendingOperation = {
+  phase: 'reset' | 'close';
+  session: number;
+  sequence: number;
+  timer?: ReturnType<typeof setTimeout>;
+  timedOut?: boolean;
 };
 
 /** Arena layouts live for the editor session; game data is copied, never interpreted by the host. */
@@ -63,18 +74,7 @@ export function useArena(
     arenaSession: 0,
   });
   const resetRef = useRef<() => void>(() => undefined);
-  const pendingOperations = useRef(
-    new Map<
-      string,
-      {
-        phase: 'reset' | 'close';
-        session: number;
-        sequence: number;
-        timer?: ReturnType<typeof setTimeout>;
-        timedOut?: boolean;
-      }
-    >(),
-  );
+  const pendingOperations = useRef(new Map<string, PendingOperation>());
   const operationSequence = useRef(0);
   const recoverySequence = useRef(0);
   const operation = useRef<
@@ -285,13 +285,7 @@ export function useArena(
     const previous = operation.current;
     const id = current.current.frame?.editorArena?.({ phase, layout: structuredClone(next) });
     if (id && (phase === 'reset' || phase === 'close')) {
-      const entry: {
-        phase: 'reset' | 'close';
-        session: number;
-        sequence: number;
-        timer?: ReturnType<typeof setTimeout>;
-        timedOut?: boolean;
-      } = {
+      const entry: PendingOperation = {
         phase,
         session: current.current.arenaSession,
         sequence: ++operationSequence.current,
@@ -352,6 +346,20 @@ export function useArena(
     } catch {
       reportPlacementError('Could not update the arena. Try again.');
     }
+  };
+  /** Change what is placed, opening the arena for editing if it was closed. */
+  const edit = (change: (layout: ArenaPlacement[]) => ArenaPlacement[]) => {
+    const state = current.current;
+    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
+    state.closing = false;
+    if (!state.active) {
+      state.arenaSession += 1;
+      state.frame.setMode('edit');
+      setPlaying(false);
+      state.active = true;
+      setActive(true);
+    }
+    commit(change(state.layout));
   };
   const resetArena = () => {
     if (
@@ -419,19 +427,9 @@ export function useArena(
       if (!state.recoveryRequired) setError(undefined);
       send('edit', state.layout);
     },
-    remove(id) {
-      const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      state.closing = false;
-      if (!state.active) {
-        state.arenaSession += 1;
-        state.frame.setMode('edit');
-        setPlaying(false);
-        state.active = true;
-        setActive(true);
-      }
-      commit(state.layout.filter((entry) => entry.id !== id));
-    },
+    remove: (id) => edit((layout) => layout.filter((entry) => entry.id !== id)),
+    update: (id, change) =>
+      edit((layout) => layout.map((entry) => (entry.id === id ? { ...entry, ...change } : entry))),
     play() {
       if (
         !current.current.frame ||
