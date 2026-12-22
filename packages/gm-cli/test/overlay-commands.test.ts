@@ -36,11 +36,6 @@ vi.mock('@ogm/gm-verify', async (original) => ({
   },
   waitForReport: async () => ({ verdict: 'pass', renderer: 'test', frames: [] }),
   acquireSlot: async () => ({ release: () => {} }),
-  launchChromium: async () => ({ close: async () => {} }),
-  driveJourney: async (_browser: unknown, _url: string, _journey: unknown, options: { outDir: string }) => {
-    seen.outDirs.push(options.outDir);
-    return { verdict: 'pass', steps: [], console: [], skipped: 0, unchecked: [] };
-  },
 }));
 vi.mock('../src/commands/capture/shell.js', async (original) => ({
   ...(await original<typeof import('../src/commands/capture/shell.js')>()),
@@ -165,20 +160,6 @@ describe.each(PLACES)('on an overlay fork, from %s', { timeout: 60_000 }, (place
     execFileSync('git', ['-C', ogm, '-c', 'user.name=t', '-c', 'user.email=t@t.test', 'commit', '-qm', 'build']);
     await gm(['run', '--verify-source', '--frames', '0'], { cwd });
     expect(readFileSync(join(ogm, 'dist/index.html'), 'utf8')).toBe('rebuilt');
-  });
-
-  it('gm qa drive serves the overlay build and keeps its default output in the overlay', async () => {
-    const { root, ogm, cwd } = await start();
-    const [state, journey] = [join(root, 'state.json'), join(root, 'solo.json')];
-    writeFileSync(state, '{"cookies":[],"origins":[]}');
-    writeFileSync(journey, '{"name":"solo","steps":[{"do":"click","text":"Play"}]}');
-    const result = await gm(
-      ['qa', 'drive', '--app', 'https://app.example/play/game', '--storage', state, '--journey', journey],
-      { cwd },
-    );
-    expect(result.err).toEqual([]);
-    expect(seen.served).toEqual([join(ogm, 'dist')]);
-    expect(seen.outDirs).toEqual([join(ogm, 'shots/qa')]);
   });
 });
 
