@@ -70,7 +70,8 @@ export function useDraft({
     if (!step) return;
     try {
       const change = latest.current.preview?.(step.value);
-      if (change) frame?.applyDesign(headRev, change.doc, change.patches);
+      /* A value refused on the way is taken back when it is saved. */
+      if (change) frame?.applyDesign(headRev, change.doc, change.patches, () => undefined);
     } catch {
       /* A game that is starting again cannot show the step. It gets the value once that is saved. */
     }
