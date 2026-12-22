@@ -46,10 +46,12 @@ const plan = {
     status,
     estimate_hours: 2,
     progress_percent: 0,
+    started_at: '2026-12-22T09:00:00Z',
+    ended_at: '2026-12-22T12:00:00Z',
   })),
 };
 
-async function openActivity(page: Page, view: 'list' | 'kanban' | 'build') {
+async function openActivity(page: Page, view: 'list' | 'kanban' | 'build' | 'gantt') {
   await page.setViewportSize(sizes[0]!);
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
@@ -75,7 +77,7 @@ async function openActivity(page: Page, view: 'list' | 'kanban' | 'build') {
     [`${game}/tickets/completed`, { tickets: [] }],
     [`${game}/tickets/*/detail?activity=1`, { media: [] }],
     [`${game}/review-rounds?*`, { rounds: [] }],
-    [`${game}/build-order`, view === 'build' ? { features: ['plan'] } : { features: [] }],
+    [`${game}/build-order`, view === 'build' || view === 'gantt' ? { features: ['plan'] } : { features: [] }],
     [`${game}/build-order/plan`, plan],
   ];
   for (const [url, json] of answers) await page.route(url, (route) => route.fulfill({ json }));
@@ -153,6 +155,26 @@ for (const view of ['list', 'kanban'] as const)
       });
     }
   });
+
+for (const [view, name] of [
+  ['list', 'Completed work'],
+  ['gantt', 'Unscheduled progress'],
+] as const)
+  test(`the bar over all tasks shows by its edge too: ${view}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'one browser is enough for a style');
+    await openActivity(page, view);
+    await expect(page.getByRole('progressbar', { name })).toHaveCSS('box-shadow', /inset/);
+  });
+
+test('the stripes of a waiting task begin at its edge, as on the board of the Timeline', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'one browser is enough for a style');
+  await openActivity(page, 'gantt');
+  await expect(page.locator('.ogm-glass-timeline-span[data-blocked]')).toHaveCount(2);
+  await expect(page.locator('.ogm-glass-timeline-span[data-blocked]').first()).toHaveCSS(
+    'background-origin',
+    'border-box',
+  );
+});
 
 test('the game picker has the arrow of its board', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'this case sets its own viewport sizes');
