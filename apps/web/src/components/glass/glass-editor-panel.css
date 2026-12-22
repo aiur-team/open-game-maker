@@ -137,7 +137,13 @@
   min-height: 0;
   overflow-y: auto;
 }
-.ev .scr.fade {
+/* A picked card's ring reaches past the card, so it needs that much room at the top of the scroll box. */
+.ev .scr:has(> .tiles) {
+  margin-top: -3px;
+  padding-top: 3px;
+}
+.ev .scr.fade,
+.ev[data-size='landscape'] .scr:has(> .tiles + .set) {
   padding-bottom: 44px;
   -webkit-mask-image: var(--editor-art-12);
   mask-image: var(--editor-art-12);
@@ -158,6 +164,15 @@
   top: calc(var(--safe-t) + 62px);
   bottom: calc(var(--safe-b) + 20px + var(--edit-chat-height, 52px));
   width: 300px;
+}
+/* Cards with their stats under them (V2LokiArenaLandscape). */
+.ev[data-size='landscape'] .rp:has(.tiles + .set) {
+  width: 360px;
+}
+/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. */
+.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
 }
 .ev[data-size='desktop'] .rp {
   right: max(16px, var(--safe-r));
@@ -308,6 +323,9 @@
 }
 .ev .set + .set {
   margin-top: 8px;
+}
+.ev .tiles + .set {
+  padding-top: 10px;
 }
 .ev .set .ogm-dev-control:not([data-changed='true']) {
   background: var(--card-fill-hi);

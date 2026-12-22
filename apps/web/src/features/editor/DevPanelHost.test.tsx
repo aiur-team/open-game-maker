@@ -583,7 +583,15 @@ describe('before/after split', () => {
 
 it('closes the active arena when collapsed, hidden by the game, or made read-only', () => {
   const close = vi.fn();
-  const calls = { select: vi.fn(), remove: vi.fn(), update: vi.fn(), play: vi.fn(), reset: vi.fn(), place: vi.fn() };
+  const calls = {
+    select: vi.fn(),
+    remove: vi.fn(),
+    update: vi.fn(),
+    play: vi.fn(),
+    test: vi.fn(),
+    reset: vi.fn(),
+    place: vi.fn(),
+  };
   const arena = {
     ...calls,
     selected: 'slime',
