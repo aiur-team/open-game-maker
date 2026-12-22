@@ -281,7 +281,7 @@ function readBlock(lines: string[], at: number, depth: number): Block {
 
 function blocks(lines: string[], depth = 0): ReactNode[] {
   const out: ReactNode[] = [];
-  for (let at = 0; at < lines.length;) {
+  for (let at = 0; at < lines.length; ) {
     if (!lines[at]!.trim()) {
       at += 1;
       continue;
@@ -295,8 +295,8 @@ function blocks(lines: string[], depth = 0): ReactNode[] {
 
 /** Closes the mark a message still being written has open on its last line, so its words do not jump when it closes. */
 function settle(lines: string[]): string[] {
-  if (lines.filter((line) => FENCE.test(line)).length % 2) return lines;
   let last = lines.at(-1)!;
+  if (FENCE.test(last) || lines.filter((line) => FENCE.test(line)).length % 2) return lines;
   const open = /(?:^|[\s(>|*])`([^`]*)$/.exec(last.replace(/`[^`]*`/g, ''));
   if (open) last = open[1]!.trim() ? `${last.trimEnd()}\`` : last.replace(/`\s*$/, '');
   else {

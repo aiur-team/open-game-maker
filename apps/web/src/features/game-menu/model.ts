@@ -3,7 +3,12 @@ import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 
 import { isTerminal } from '../build-chat/jobs';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
-import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
+import {
+  commandSource,
+  isRoundVerdictCommand,
+  type ReviewCommand,
+  type ReviewTarget,
+} from '../worker-builds/review-command';
 import { reviewTaskSuffix, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { blobUrl } from '../../lib/blob-url';
 
@@ -32,7 +37,10 @@ const RANK: Record<WorkState, number> = { wait: 0, work: 1, done: 2 };
 /** A finished job stays in the list this long, so the creator sees it land. */
 export const DONE_VISIBLE_MS = 5 * 60 * 1000;
 
-function reviewMedia(review: WorkerReview): { image?: string; imageKind?: 'clip'; imageAt?: string } {
+function reviewMedia(
+  review: WorkerReview,
+  command?: ReviewCommand,
+): { image?: string; imageKind?: 'clip'; imageAt?: string } {
   if (review.kind === 'standalone-preview') return {};
   const candidates = review.round.media.filter(
     (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip') && (item.id || item.url),
@@ -43,11 +51,28 @@ function reviewMedia(review: WorkerReview): { image?: string; imageKind?: 'clip'
     : candidates[0];
   const image = media?.id ? blobUrl(media.id) : apiResourceUrl(media?.url);
   const at = media?.meta?.created_at ?? review.round.postedAt;
+  if (media?.kind === 'clip') {
+    // A linked legacy command may provide a poster for the clip's compact preview.
+    const poster = command?.options.find(
+      (option) => option.media?.poster && (candidates.length === 1 || apiResourceUrl(option.media.url) === image),
+    )?.media?.poster;
+    if (poster) return { image: poster, ...(at ? { imageAt: at } : {}) };
+  }
   return {
     image,
     ...(image && media?.kind === 'clip' ? { imageKind: 'clip' as const } : {}),
     ...(image && at ? { imageAt: at } : {}),
   };
+}
+
+function matchesRoundCommand(review: WorkerReview, command: ReviewCommand): boolean {
+  return (
+    review.kind !== 'standalone-preview' &&
+    review.gameId === commandSource(command) &&
+    review.round.ticket === command.ticket &&
+    command.review_round_id === review.round.id &&
+    (!review.taskCommand || review.taskCommand.decision_id === command.decision_id)
+  );
 }
 
 function commandImage(command: ReviewCommand): { image?: string; imageKind?: 'clip'; imageAt?: string } {
@@ -86,6 +111,11 @@ export function reviewCards(
 ): ReviewCard[] {
   return [
     ...reviews.map((review): ReviewCard => {
+      const command = review.taskCommand ?? commands.find((item) => matchesRoundCommand(review, item));
+      const linked =
+        command && !('source' in command) && isRoundVerdictCommand(command)
+          ? { ...review, taskCommand: command }
+          : review;
       const title =
         review.kind === 'standalone-preview'
           ? firstQuestion(review.preview.question, 'Review this build')
@@ -98,38 +128,32 @@ export function reviewCards(
             : 'Review';
       const id = review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id;
       return {
-        key: `${review.gameId}:${review.kind}:${id}${reviewTaskSuffix(review)}`,
+        key: `${review.gameId}:${review.kind}:${id}${reviewTaskSuffix(linked)}`,
         title,
         sub,
-        ...reviewMedia(review),
-        review,
+        ...reviewMedia(review, command),
+        review: linked,
       };
     }),
     ...commands
-      .filter(
-        (command) =>
-          !reviews.some(
-            (review) =>
-              review.kind !== 'standalone-preview' &&
-              review.gameId === commandSource(command) &&
-              review.round.ticket === command.ticket &&
-              command.review_round_id === review.round.id &&
-              (!review.taskCommand || review.taskCommand.decision_id === command.decision_id),
-          ),
-      )
-      .map((command): ReviewCard => ({
-        key: `${commandSource(command)}:${command.decision_id}`,
-        title: firstQuestion(command.question, 'Review this question'),
-        sub: decisionSub(command),
-        ...commandImage(command),
-        command,
-      })),
-    ...targets.map((target): ReviewCard => ({
-      key: `${'source' in target ? 'core' : target.gameId}:${target.ticket}`,
-      title: target.title,
-      sub: 'Review',
-      target,
-    })),
+      .filter((command) => !reviews.some((review) => matchesRoundCommand(review, command)))
+      .map(
+        (command): ReviewCard => ({
+          key: `${commandSource(command)}:${command.decision_id}`,
+          title: firstQuestion(command.question, 'Review this question'),
+          sub: decisionSub(command),
+          ...commandImage(command),
+          command,
+        }),
+      ),
+    ...targets.map(
+      (target): ReviewCard => ({
+        key: `${'source' in target ? 'core' : target.gameId}:${target.ticket}`,
+        title: target.title,
+        sub: 'Review',
+        target,
+      }),
+    ),
   ];
 }
 

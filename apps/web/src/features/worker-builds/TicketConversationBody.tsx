@@ -1,0 +1,140 @@
+import { useCallback, useState, type ReactNode } from 'react';
+import type { MemberJob } from '@ogm/contracts';
+import { GlassPlayButton, GlassTicketWindowHeader } from '../../components/glass';
+import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
+import { Conversation } from '../build-chat/Conversation';
+import { JobChat } from '../build-chat/JobChat';
+import type { StreamedChatMessage } from '../build-chat/stream';
+import type { ConversationTarget } from './review-conversation-target';
+import { TaskDetails } from './TaskDetails';
+import { TaskLinks } from './TaskLinks';
+import { TaskScope } from './TaskScope';
+import { TaskThread } from './TaskThread';
+import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
+import { useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
+import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { useTaskDetail, useTaskRead } from './useTaskReads';
+import { useTicketConversationData } from './useTicketConversationData';
+
+export function TicketConversationBody({
+  ticket,
+  creatorId,
+  showArtifacts,
+  initialTab,
+  reviewVoice,
+  desktop,
+  job,
+  ready,
+  titleId,
+  onOpen,
+  onClose,
+}: {
+  ticket: ConversationTarget;
+  creatorId?: string;
+  showArtifacts: boolean;
+  initialTab: TaskTab;
+  reviewVoice?: ReactNode;
+  desktop: boolean;
+  job?: MemberJob;
+  /** Whether `job` is final: until then the message bar waits, since the build brings its own. */
+  ready: boolean;
+  titleId: string;
+  onOpen(related: ConversationTarget): void;
+  onClose(): void;
+}) {
+  // Core tickets have messages only.
+  const task = 'source' in ticket ? undefined : ticket;
+  const [openTab, setTab] = useState<TaskTab>(ticket.reviewKey || ticket.replyTo ? 'chat' : initialTab);
+  const tab = desktop || !task ? 'chat' : openTab;
+  const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
+  const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
+  const read = useTaskRead(task, creatorId, showArtifacts);
+  const detail = useTaskDetail(read);
+  const [rows, setRows] = useState<StreamedChatMessage[]>([]);
+  const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
+  const count = useRequestsElsewhere(ticket, creatorId);
+  const picture = useTaskPicture(ticket, creatorId, { detail: detail.data, rows, canRead: data.canReadReviews });
+  const title = detail.data?.title ?? ticket.title;
+  const game = task && `/g/${encodeURIComponent(task.gameId)}`;
+  const links = task && <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />;
+  const details = task && (
+    <TaskDetails
+      task={task}
+      creatorId={creatorId}
+      read={read}
+      detail={detail}
+      refused={data.failed && !data.canReadReviews}
+      onOpen={onOpen}
+    >
+      <div className="ogm-board ogm-task-links">
+        <GlassPlayButton href={game!} />
+        <a className="orb" href={`${game}?mode=edit`} aria-label="Open game conversation">
+          {/* TicketChat.dc.html line 25's own bubble. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 5h16v11H9l-5 4V5z" />
+          </svg>
+        </a>
+        {!desktop && links}
+      </div>
+    </TaskDetails>
+  );
+  return (
+    <TaskScope
+      layout={layout}
+      thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null, settling: !ready }}
+    >
+      {/* TicketChatHistory.dc.html line 39; the desktop board has no glows. */}
+      <div className="ogm-board history-part">
+        <div className="glows" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
+      {desktop ? (
+        <GlassTicketWindowHeader
+          titleId={titleId}
+          ticket={ticket.ticket}
+          title={title}
+          image={picture.image}
+          links={links}
+          menu={<GlassReviewMenuLink count={count} />}
+          onClose={onClose}
+        />
+      ) : (
+        <TicketChatHeader title={title} titleId={titleId} {...picture} requestsElsewhere={count} onBack={onClose} />
+      )}
+      {reviewVoice}
+      {!desktop && task && <TicketChatTabs tab={tab} onTab={setTab} />}
+      {/* One tree on both sizes, so a rotated tablet keeps its draft. */}
+      <div className={desktop ? 'tkm-b rvs' : 'ticket-window-flat'}>
+        {desktop && <aside className="tkm-side">{details}</aside>}
+        {!desktop && tab === 'ticket' && <div className="tab-list">{details}</div>}
+        <div
+          key="chat"
+          hidden={!desktop && tab !== 'chat'}
+          className={desktop ? 'tkm-chat chat' : 'ticket-chat-column'}
+        >
+          {job ? (
+            <JobChat job={job} title={title} onClose={onClose} onMessages={keepRows} />
+          ) : (
+            <Conversation composer={ready ? data.composer : undefined}>
+              <TaskThread />
+            </Conversation>
+          )}
+        </div>
+      </div>
+    </TaskScope>
+  );
+}

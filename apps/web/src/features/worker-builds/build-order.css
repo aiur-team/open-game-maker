@@ -53,12 +53,6 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   text-align: center;
 }
-.build-order-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ogm-space-3);
-  padding: var(--ogm-space-4);
-}
 .build-order-map {
   position: relative;
   min-width: 0;
@@ -120,12 +114,6 @@
   .build-order-connections [data-state='blocking'],
   .build-order-connections [data-state='terminal_unsatisfied'] {
     stroke: var(--ogm-role-danger);
-  }
-  .build-order-content:has(.build-order-detail) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(240px, 30%);
-    gap: var(--ogm-space-4);
-    align-items: start;
   }
 }
 

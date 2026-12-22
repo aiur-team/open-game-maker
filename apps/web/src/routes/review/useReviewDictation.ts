@@ -33,7 +33,10 @@ export function useReviewDictation(
   );
 
   useEffect(() => {
-    if (!dictation) return;
+    if (!dictation) {
+      setPhase('idle');
+      return;
+    }
     const offTranscript = dictation.on('transcript', ({ kind, text }) => {
       heard.current = text.trim();
       if (kind === 'final') finish();

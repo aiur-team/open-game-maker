@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { VisualUpdates } from './VisualUpdates';
@@ -52,17 +52,16 @@ it('shows each still with its capture time, age and lane, in the feed’s order'
   expect(time.textContent).toMatch(/^\d{2}:\d{2}$/);
 });
 
-it('shows the loading, error and empty states of the board', async () => {
+// Kevin 2026-12-22 on a task's details: "Not too much detail here. We do want to keep it relatively concise".
+it('shows the loading and error states of the board, and no section when there are no pictures', async () => {
   show(
     () => Response.json({ error: 'stills_unavailable' }, { status: 503 }),
     () => Response.json({ stills: [], pending: 0 }),
   );
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
   expect(await screen.findByText('Couldn’t load visual updates')).toBeVisible();
-  expect(screen.queryByText('No visual updates yet')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-  expect(await screen.findByText('No visual updates yet')).toBeVisible();
-  expect(screen.queryByRole('status')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Visual updates' })).toBeNull());
 });
 
 it('keeps loading while the first stills are still being copied', async () => {
@@ -70,7 +69,6 @@ it('keeps loading while the first stills are still being copied', async () => {
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.getByRole('status', { name: 'Loading visual updates' })).toBeVisible();
-  expect(screen.queryByText('No visual updates yet')).toBeNull();
 });
 
 it('never shows a prior visit’s stills before a fresh access check', async () => {

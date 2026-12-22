@@ -275,9 +275,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   color: var(--surface-deep);
 }
 
+/* ChatA.dc.html's `.chat-thread`: bubbles stand 14px from the sides, the lines of a live call too once it is over. */
 .edit-workspace-chat .build-chat-messages {
   flex: 1;
   min-height: 0;
+  padding-inline: 14px;
   overflow-y: auto;
 }
 
@@ -401,14 +403,6 @@ body:has(.editor-play-zone.editor-top) .studio-menu-button > .icon svg {
 }
 .library-composer .build-chat-chat {
   background: none;
-}
-/* chat.css .cbox.pane: the board composer's fill is glass.css --glass-fill. */
-.library-composer aiur-composer {
-  --aiur-composer-bg: var(--glass-fill);
-}
-/* chat.css line 27 (.crow .in::placeholder): the board's dark composer placeholder is 0.55, not the token's 0.5. */
-[data-ogm-theme='dark'] .library-composer aiur-composer {
-  --aiur-composer-muted: color-mix(in srgb, var(--ogm-ink-ink) 55%, transparent);
 }
 .library-composer
   :is(.edit-workspace-chat-handle, .build-chat-messages, .build-chat-tabs, .build-chat-edit-cost, .build-chat-paused) {

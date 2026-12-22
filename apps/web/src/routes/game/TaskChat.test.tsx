@@ -46,7 +46,7 @@ function asked({ id, plan }: MemberJob): GameConversationTurn {
 }
 
 /** The editor with its chat open, and a task running that the creator asked for in it. */
-async function openEditor(changes: Partial<MemberJob> = {}) {
+async function openEditor(changes: Partial<MemberJob> = {}, reads: Record<string, unknown> = {}) {
   let job: MemberJob | undefined = task(changes);
   const { id, plan } = job;
   /* What the creator asks for next, in the finished task's own chat. */
@@ -56,6 +56,7 @@ async function openEditor(changes: Partial<MemberJob> = {}) {
     if (path.startsWith('/games/g_1/conversation/messages'))
       return Promise.resolve({ messages: [asked(path.includes(`job=${id}`) ? next : job!)], nextAfter: 1 });
     if (path === `/jobs/${next.id}`) return Promise.resolve(next);
+    if (path in reads) return Promise.resolve(reads[path]);
     if (path !== `/jobs/${id}`) return Promise.reject(new ApiError(503, {}));
     return job ? Promise.resolve(job) : Promise.reject(new ApiError(403, {}));
   });
@@ -134,6 +135,39 @@ it.each([57, null])(
     expect(screen.getByRole('button', { name: 'Minimise' })).toBeVisible();
   },
 );
+
+/* Kevin (#2956): wherever a task is opened, it has the same messages, details and requests. */
+it('has the task’s request over its message box, and where the task stands on its own tab', async () => {
+  const chat = await openEditor(
+    { aiurIssueNumber: 57 },
+    {
+      '/games/g_1/commands': {
+        commands: [
+          {
+            ...{ ticket: '57', job_id: null, command_id: 'c_1', decision_id: 'door', version: 1, title: 'Door' },
+            ...{ question: 'Which door fits the cellar?', blocking: false, opened_at: '2026-12-22T11:00:00Z' },
+            options: [
+              { id: 'a', label: 'Oak' },
+              { id: 'b', label: 'Iron' },
+            ],
+          },
+        ],
+      },
+      '/games/g_1/tickets/57/conversation': { messages: [{ id: 'm_1', text: 'Now I am hanging the door.' }] },
+      '/games/g_1/tickets/57/detail': {
+        ...{ ticket: '57', title: 'Add a cellar door', status: 'working', activity: 'Turning the hinges' },
+        ...{ running: true, media: [], timeline: [] },
+      },
+    },
+  );
+  await chat.open('Add a cellar door');
+  expect(await screen.findByText('Now I am hanging the door.')).toBeVisible();
+  expect(await screen.findByText('Which door fits the cellar?')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  expect(await screen.findByText('Turning the hinges')).toBeVisible();
+  expect(back()).toBeVisible();
+});
 
 it('keeps a half-written message to the task, through Back and through folding', async () => {
   const chat = await openEditor();

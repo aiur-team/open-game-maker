@@ -166,3 +166,13 @@ it('leaves words that only look like such a message as they are', async () => {
   await send('Asset IDs: [1]\nAsset names: [oops]\nHello');
   expect(await screen.findByText(/^Asset IDs: \[1\]\s+Asset names: \[oops\]\s+Hello$/u)).toBeVisible();
 });
+
+it('shows a reply as its quote, its words and the name of what was attached', async () => {
+  const stored = `Reply to [message%3A7]\n> Which one?\n\n${reference}\n\nThis one`;
+  const history = async () => ({ messages: [reply({ requestId: 'stored', message: stored })], nextAfter: 1 });
+  openEditor(async (message) => reply(message), history);
+  expect(await screen.findByText('This one')).toBeVisible();
+  expect(screen.getByRole('listitem')).toHaveTextContent(/^Gravestone$/u);
+  expect(document.body).toHaveTextContent('Which one?');
+  expect(document.body).not.toHaveTextContent(/Asset IDs|Reply to \[/u);
+});

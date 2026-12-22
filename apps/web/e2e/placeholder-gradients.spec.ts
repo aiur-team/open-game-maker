@@ -11,8 +11,6 @@ type Bar = {
   name: string;
   card: string;
   still: string;
-  wrap?: string;
-  beside?: string;
   before?: string;
   after?: string;
   swatch: string;
@@ -33,15 +31,6 @@ const timeline = (tone: string): Bar => ({
   swatch: `<span class="ogm-glass-timeline-span" data-tone="${tone}" style="position:absolute;inset:0;height:auto;border-radius:0"><i style="position:absolute;inset:0;background:var(--ogm-timeline-color)"></i></span>`,
 });
 
-/* The ticket window: the picture in its head, the bar in the column below. */
-const ticketWindow = (tone: string): Bar => ({
-  ...progress(tone),
-  name: `window ${tone}`,
-  before: '',
-  wrap: 'activity-ticket-head',
-  beside: `<aside class="activity-ticket-side" style="display:none"><div class="ogm-glass-progress ogm-progress-${tone}"></div></aside>`,
-});
-
 /** Paints every gradient in one style, both ways round, beside a swatch of the bar it belongs to, and reads the pixels back. */
 async function hueGaps(page: Page, bars: Bar[], style: string) {
   await page.evaluate(
@@ -49,9 +38,9 @@ async function hueGaps(page: Page, bars: Bar[], style: string) {
       /* On grey, which has no hue of its own. */
       const cell = (bar: Bar, column: number, row: number) => `
         <div style="position:absolute;left:${column * (CARD.width + CARD.bar)}px;top:${row * CARD.height}px;width:${CARD.width + CARD.bar}px;height:${CARD.height}px">
-          <div class="${bar.wrap ?? ''}" style="display:contents"><div class="${bar.card}" style="position:absolute;inset:0 ${CARD.bar}px 0 0;min-height:0;padding:0;border:0;border-radius:0;background:#777">
+          <div class="${bar.card}" style="position:absolute;inset:0 ${CARD.bar}px 0 0;min-height:0;padding:0;border:0;border-radius:0;background:#777">
             <span class="${bar.still}" data-style="${style}" data-fallback="${row % 12}" ${row < 12 ? '' : 'data-turned'}></span>${bar.before ?? ''}
-          </div>${bar.after ?? ''}</div>${bar.beside ?? ''}
+          </div>${bar.after ?? ''}
           <div style="position:absolute;inset:0 0 0 ${CARD.width}px;overflow:hidden">${bar.swatch}</div>
         </div>`;
       document.querySelector('#gradients')?.remove();
@@ -142,7 +131,6 @@ for (const theme of ['dark', 'light', 'prism']) {
     await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
     await expectApart(['work', 'you', 'done', 'minerals', 'gas'].map(progress));
     await expectApart(['work', 'you', 'done', 'fail'].map(timeline));
-    await expectApart(['work', 'you', 'done'].map(ticketWindow));
 
     await page.goto('/settings/energy?from=games');
     await expect(page.getByText('Blobs VS Blocks').first()).toBeVisible();

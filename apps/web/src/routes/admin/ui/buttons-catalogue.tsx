@@ -227,7 +227,7 @@ export const BUTTONS_COLLECTION: Collection = {
             <Icon name="plus" />
           </GlassOrb>
           <GlassOrb aria-label="Reviews" badge={3}>
-            <Icon name="reviews" />
+            <Icon name="request" />
           </GlassOrb>
           <GlassOrb aria-label="Filters open" tone="info">
             <Icon name="search" />

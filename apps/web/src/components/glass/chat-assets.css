@@ -9,7 +9,8 @@
   padding-inline: 4px;
   border-radius: 16px;
   background:
-    var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--card-fill-strong, var(--ogm-glass-fill)));
+    var(--ogm-glass-gloss),
+    color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi)));
   box-shadow: var(--ogm-component-shadow-soft);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -35,11 +36,11 @@
   width: 24px;
   height: 24px;
   border: 0;
+  color: var(--ogm-ink-muted);
   background: transparent;
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  color: var(--ogm-ink-muted);
 }
 .ogm-glass-asset-chip > .ogm-glass-orb::after {
   content: none;

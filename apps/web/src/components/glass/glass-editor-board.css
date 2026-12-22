@@ -379,34 +379,9 @@
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
 }
-/* The boards' blended rim (glass.css .pane and .orb) on the bar and its buttons; the other chats keep chat-composer.css's. */
+/* The boards' own rim colours on the bar and its buttons, as on the controls around it. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
-  --card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-component-rim: var(--board-rim);
-}
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach),
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic) {
-  position: relative;
-  border-color: transparent;
-  -webkit-backdrop-filter: blur(14px) saturate(1.35);
-  backdrop-filter: blur(14px) saturate(1.35);
-}
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach)::after,
-.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic)::after {
-  position: absolute;
-  inset: -1px;
-  padding: 1px;
-  border-radius: inherit;
-  pointer-events: none;
-  content: '';
-  background: var(--board-rim);
-  -webkit-mask:
-    var(--rim-mask) content-box,
-    var(--rim-mask);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--rim-mask) content-box exclude,
-    var(--rim-mask);
 }
 /* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
 @media (orientation: landscape) and (max-height: 500px) {

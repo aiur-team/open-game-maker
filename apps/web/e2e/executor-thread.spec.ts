@@ -208,9 +208,9 @@ test('asks the Executor from a game, reads the reply with media, and sees each g
   // #3365: Tasks no longer carries the Executor chat.
   await page.keyboard.press('Escape');
   await openMenu(page);
-  await page.getByRole('button', { name: /^Tasks, \d+ open$/ }).click();
+  await page.getByRole('button', { name: /^Requests, \d+ open$/ }).click();
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
-  await expect(tasks.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+  await expect(tasks.getByRole('button', { name: 'Tasks', exact: true })).toBeVisible();
   await expect(tasks.getByRole('button', { name: 'Open the Executor chat' })).toHaveCount(0);
   await capture(page, testInfo, 'tasks');
 });

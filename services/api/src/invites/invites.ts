@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, ne } from 'drizzle-orm';
 
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -12,11 +12,13 @@ import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
+/** Per person in a rolling day, for invitations to an address. A host's room codes are neither limited nor counted. */
 const INVITE_LIMIT = 10;
 
 // Play and room invitations only; accounts come from the allow list (core#2272).
 export type CreateInvitationInput =
-  { kind: 'play'; email: string; gameId: string } | { kind: 'room'; email?: string; gameId: string; roomId: string };
+  | { kind: 'play'; email: string; gameId: string }
+  | { kind: 'room'; email?: string; gameId: string; roomId: string };
 
 export type CreateInvitationOptions = {
   nowMs?: number;
@@ -26,12 +28,18 @@ export type CreateInvitationOptions = {
 
 export type AcceptResult = { kind: 'play'; gameId: string } | { kind: 'room'; gameId: string; roomId: string };
 
-export function requireInvitationCapacity(db: Pick<AppDeps['db'], 'select'>, inviterId: string, nowMs: number): void {
+function requireInvitationCapacity(db: AppDeps['db'], inviterId: string, nowMs: number): void {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
   const recent = db
     .select({ id: schema.invitations.id })
     .from(schema.invitations)
-    .where(and(eq(schema.invitations.inviterId, inviterId), gte(schema.invitations.createdAt, since)))
+    .where(
+      and(
+        eq(schema.invitations.inviterId, inviterId),
+        gte(schema.invitations.createdAt, since),
+        ne(schema.invitations.email, ''),
+      ),
+    )
     .limit(INVITE_LIMIT)
     .all();
   if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');

@@ -14,6 +14,8 @@ import {
   splitChatAssets,
   withChatAssetIds,
 } from './asset-draft';
+import { decodeReply } from '../worker-builds/ticket-reply';
+import { QuotedReply } from '../worker-builds/TicketConversationMessages';
 import { ChatHead } from './ChatHead';
 import {
   preflightFailureLine,
@@ -223,21 +225,9 @@ export function GameConversation({
         const unsettled = awaitingWork(turn);
         const retryStart = unsettled && !turn.starting;
         const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
-        const { names, text } = splitChatAssets(turn.message);
         return (
           <Fragment key={turn.requestId}>
-            <GlassChatMessage tone="self" className="build-chat-row text creator" text={text}>
-              {names.length > 0 && (
-                <ul className="build-chat-attachments">
-                  {names.map((name, index) => (
-                    <li key={index}>
-                      <span>{name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
-            </GlassChatMessage>
+            <CreatorTurn message={turn.message} attachments={turn.attachments} />
             {(turn.delivery === 'failed' || retryStart) && (
               <GlassChatMessage tone="agent" role="alert">
                 {turn.limit ?? (retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.')}{' '}
@@ -287,6 +277,27 @@ export function GameConversation({
       {content}
     </section>
   );
+}
+
+function CreatorTurn({ message, attachments }: { message: string; attachments: readonly ShownAttachment[] }) {
+  const reply = decodeReply(message);
+  // A reply's quote stands before the lines of what was attached.
+  const { names, text } = splitChatAssets(reply?.text ?? message);
+  const bubble = (
+    <GlassChatMessage tone="self" className="build-chat-row text creator" text={text}>
+      {names.length > 0 && (
+        <ul className="build-chat-attachments">
+          {names.map((name, index) => (
+            <li key={index}>
+              <span>{name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {attachments.length > 0 && <Thumbnails attachments={attachments} />}
+    </GlassChatMessage>
+  );
+  return reply ? <QuotedReply quote={reply.quote}>{bubble}</QuotedReply> : bubble;
 }
 
 function Thumbnails({ attachments }: { attachments: readonly ShownAttachment[] }) {

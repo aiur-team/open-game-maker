@@ -34,7 +34,7 @@ import {
   readJson,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
-import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
+import { PublishFailure, uploadOrServeLocally } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -126,7 +126,9 @@ async function stageArtifactLocked(
 }
 
 export type PublishOutcome =
-  { state: 'done'; buildId: string } | { state: 'failed'; reason: string; errors?: string[] } | null;
+  | { state: 'done'; buildId: string }
+  | { state: 'failed'; reason: string; errors?: string[] }
+  | null;
 
 const publishing = new Set<string>();
 
@@ -193,7 +195,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
+      await uploadOrServeLocally(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({

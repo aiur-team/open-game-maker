@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { Conversation } from './Conversation';
@@ -59,10 +59,13 @@ it('keeps the latest reply visible through a resize unless the reader scrolled a
     scrollable(log, 600);
     fireEvent.scroll(log);
     Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+    // The animation's layout scroll can arrive before the resize observer.
+    fireEvent.scroll(log);
     resize();
     expect(log.scrollTop).toBe(1000);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
 
-    scrollable(log, 100);
+    log.scrollTop = 100;
     fireEvent.scroll(log);
     resize();
     expect(log.scrollTop).toBe(100);
@@ -71,6 +74,101 @@ it('keeps the latest reply visible through a resize unless the reader scrolled a
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('follows asynchronous history rows only while pinned to the latest message', async () => {
+  render(
+    <Conversation>
+      <div data-testid="history">Messages</div>
+    </Conversation>,
+  );
+  const log = screen.getByRole('log');
+  const history = screen.getByTestId('history');
+  scrollable(log, 600);
+  fireEvent.scroll(log);
+
+  await act(async () => {
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+    history.append(document.createElement('p'));
+  });
+  expect(log.scrollTop).toBe(1300);
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+
+  scrollable(log, 100);
+  fireEvent.scroll(log);
+  await act(async () => {
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1400 });
+    history.append(document.createElement('p'));
+  });
+  expect(log.scrollTop).toBe(100);
+  expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
+});
+
+it('returns to the bottom after a successful message send from scrollback', async () => {
+  const { rerender } = render(<Conversation latestRequest={0}>Earlier message</Conversation>);
+  const log = screen.getByRole('log');
+  scrollable(log, 100);
+  fireEvent.scroll(log);
+  expect(screen.getByRole('button', { name: 'Scroll to latest message' })).toBeVisible();
+  rerender(<Conversation latestRequest={0}>Earlier message, new response</Conversation>);
+  expect(log.scrollTop).toBe(100);
+
+  rerender(<Conversation latestRequest={1}>Reply sent</Conversation>);
+  expect(log.scrollTop).toBe(1000);
+  expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+  await act(async () => {
+    Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 1300 });
+    log.append(document.createElement('p'));
+  });
+  expect(log.scrollTop).toBe(1300);
+});
+
+it('releases the latest pin before a requested history jump starts scrolling', async () => {
+  const onJumpResolved = vi.fn();
+  const { rerender } = render(
+    <Conversation jumpTarget="old-review" onJumpResolved={onJumpResolved}>
+      Loading history
+    </Conversation>,
+  );
+  const log = screen.getByRole('log');
+  scrollable(log, 600);
+  fireEvent.scroll(log);
+  const source = document.createElement('div');
+  source.id = 'old-review';
+  source.scrollIntoView = vi.fn();
+  await act(async () => {
+    log.append(source);
+  });
+  await waitFor(() => expect(source.scrollIntoView).toHaveBeenCalledOnce());
+  expect(onJumpResolved).toHaveBeenCalledOnce();
+
+  // Smooth scrolling has started but the first scroll event is still queued.
+  log.scrollTop = 200;
+  // Clearing the request causes a parent commit before the event can mark the reader as away.
+  rerender(<Conversation>History loaded</Conversation>);
+  expect(log.scrollTop).toBe(200);
+});
+
+it('cancels a source jump when the creator returns to the latest message first', async () => {
+  const onJumpResolved = vi.fn();
+  const { rerender } = render(
+    <Conversation jumpTarget="old-review" onJumpResolved={onJumpResolved}>
+      Loading history
+    </Conversation>,
+  );
+  const log = screen.getByRole('log');
+  scrollable(log, 100);
+  fireEvent.scroll(log);
+  rerender(<Conversation latestRequest={1}>Reply sent</Conversation>);
+  const source = document.createElement('div');
+  source.id = 'old-review';
+  source.scrollIntoView = vi.fn();
+  await act(async () => {
+    log.append(source);
+  });
+  expect(source.scrollIntoView).not.toHaveBeenCalled();
+  expect(onJumpResolved).not.toHaveBeenCalled();
+  expect(log.scrollTop).toBe(1000);
 });
 
 it('keeps following when a scroll event arrives after the view shrank', () => {

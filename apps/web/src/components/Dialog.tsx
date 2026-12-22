@@ -4,6 +4,10 @@ import { createPortal } from 'react-dom';
 const FOCUSABLE =
   'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
+/** What Tab reaches: a folded part of a dialog keeps its controls, out of reach. */
+const focusableIn = (dialog: HTMLElement | null) =>
+  [...(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter((element) => !element.closest('[inert]'));
+
 // The prototype's `.modal` + `.sheet-card` pattern (prototypes/studio-v0): a full-screen overlay holding one card, above
 // the studio chrome, that closes on Escape and keeps focus inside until it unmounts. Colours and shape come from the
 // caller's classes so each surface keeps its own look.
@@ -55,7 +59,7 @@ export function Dialog({
     const invoker = invokerRef.current?.isConnected
       ? invokerRef.current
       : (document.activeElement as HTMLElement | null);
-    (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
+    (focusableIn(dialog)[0] ?? dialog)?.focus();
     return () => {
       if (returnFocusRef.current) returnFocusRef.current(invoker);
       else invoker?.focus();
@@ -79,7 +83,7 @@ export function Dialog({
     }
     if (event.key !== 'Tab') return;
     event.stopPropagation();
-    const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
+    const focusable = focusableIn(dialogRef.current);
     if (focusable.length === 0) {
       event.preventDefault();
       dialogRef.current?.focus();

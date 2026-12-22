@@ -21,7 +21,8 @@
   gap: 8px;
 }
 /* Each answered review is a library row with its title above its answer. */
-.worker-review-answers > .worker-review-answered {
+.worker-review-answers > .worker-review-answered,
+.ticket-conversation-dialog .worker-review-answered {
   display: grid;
   gap: 4px;
 }
@@ -42,18 +43,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.review-deck-stage.worker-review-stage {
-  display: block;
-  container-type: normal;
-}
-.review-deck-card.worker-review-swipe {
-  display: block;
-  height: auto;
-  max-height: min(52svh, 520px);
-  overflow-y: auto;
-  padding: 10px;
-  cursor: grab;
-}
 .worker-review-swipe p {
   margin: 10px 4px 2px;
   font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--display);
@@ -62,18 +51,27 @@
   margin-bottom: 8px;
   max-height: 30svh;
 }
-.worker-review-swipe .worker-review-media {
-  touch-action: pan-y pinch-zoom;
-}
-.worker-vote-like {
-  opacity: var(--vote-like, 0);
-}
-.worker-vote-dislike {
-  opacity: var(--vote-dislike, 0);
-}
 .build-review-dialog .review-deck-actions {
   background: transparent;
 }
 .worker-review-option {
   touch-action: pan-y pinch-zoom;
+}
+
+.review-request-frame {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.review-request-frame .decision-deck-body {
+  padding: 0;
+  overflow: visible;
+  gap: 0;
+}
+.review-request-bar {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 44px;
+  align-items: center;
 }

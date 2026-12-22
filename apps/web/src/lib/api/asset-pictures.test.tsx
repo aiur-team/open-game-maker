@@ -8,7 +8,7 @@ import { afterAll, expect, it, vi } from 'vitest';
 import { ReportReview } from '../../features/commands-inbox/ReportReview';
 import { ResourceGames } from '../../features/energy/ResourceGames';
 import { EditMenuTaskRows } from '../../features/game-menu/EditMenuTaskRows';
-import { isPictureReview, PictureReview } from '../../routes/review/PictureReview';
+import { ReviewCommandCard } from '../../features/worker-builds/ReviewCommandCard';
 
 /* Where production differs from a test: the app host answers 404 for every picture, the asset host has them (#3724). */
 const picture = vi.hoisted(() => {
@@ -66,25 +66,8 @@ const report: GameCommand = {
 };
 const nothing = () => {};
 
-function pictureReview() {
-  if (!isPictureReview(command)) throw new Error('not a picture question');
-  return (
-    <PictureReview
-      gameId="g1"
-      command={command}
-      position={1}
-      total={1}
-      voice={null}
-      onClose={nothing}
-      onSkip={nothing}
-      onAnswered={nothing}
-      onCloseConversation={nothing}
-    />
-  );
-}
-
 it.each<[string, number, () => ReactNode]>([
-  ['a picture question', 2, pictureReview],
+  ['a picture question', 2, () => <ReviewCommandCard command={command as CreatorCommand} onAnswered={nothing} />],
   [
     'the tasks in the Edit menu',
     1,

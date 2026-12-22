@@ -64,7 +64,9 @@ async function mockTask(page: Page) {
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
-  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) => route.fulfill({ json: { media: [] } }));
+  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
+    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [] } }),
+  );
   await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
   await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
     route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),
@@ -171,7 +173,7 @@ test('on a computer an open task shows only its own message box', async ({ page,
   await page.goto('/all/activity?game=g_1');
   await expect(page.locator('.executor-chat-bar')).toBeVisible();
   await page.getByText('Jump task', { exact: true }).first().click();
-  await expect(page.locator('.activity-ticket-modal')).toBeVisible();
+  await expect(page.locator('.ticket-conversation-dialog.tkm')).toBeVisible();
   await page.screenshot({ path: info.outputPath('task-on-a-computer.png') });
   await ownMessageBox(page);
   await page.keyboard.press('Escape');

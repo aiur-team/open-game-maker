@@ -16,8 +16,7 @@ import { readSavedRequest, saveRefusedRequest } from '../energy/saved-request';
 import { buildChatJob } from './test-fixtures';
 
 const jobState = vi.hoisted(() => ({ jobs: [] as unknown[] }));
-const api = vi.hoisted(() => vi.fn());
-const estimateApi = vi.hoisted(() => vi.fn());
+const { api, estimateApi } = vi.hoisted(() => ({ api: vi.fn(), estimateApi: vi.fn() }));
 const chatListeners = vi.hoisted(() => new Map<string, (message: Record<string, unknown>, sequence: number) => void>());
 const draftText = 'Make the torches flicker like real flames';
 
@@ -29,11 +28,12 @@ vi.mock('./jobs', async (importOriginal) => ({
 }));
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  // The composer probes live voice on mount; that request stays out of the `api` call counts.
-  api: (path: string, ...args: unknown[]) =>
-    path === '/voice/token'
-      ? Promise.reject(new Error('no voice'))
-      : (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
+  // The composer probes live voice and the task's own thread loads on mount; both stay out of the `api` call counts.
+  api: (path: string, ...args: unknown[]) => {
+    if (path === '/voice/token') return Promise.reject(new Error('no voice'));
+    if (path.endsWith('/conversation')) return Promise.resolve({ messages: [], workerUnavailable: false });
+    return (path === '/budget/estimate' ? estimateApi : api)(path, ...args);
+  },
 }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('./stream', async (importOriginal) => {
@@ -644,7 +644,7 @@ describe('BuildChatDock', () => {
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('keeps finished build settings without a direct-admission quote in the dock header', async () => {
+  it('shows a finished build no model settings and no direct-admission quote in the dock header', async () => {
     const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
     jobState.jobs = [finished];
     const { container } = renderDock();
@@ -653,7 +653,7 @@ describe('BuildChatDock', () => {
     const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     enterDraft(composer, draftText);
 
-    expect(screen.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
     expect(estimateApi).not.toHaveBeenCalled();
   });
 
