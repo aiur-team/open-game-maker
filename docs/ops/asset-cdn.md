@@ -110,13 +110,14 @@ version and that user for ten minutes, after today's game-access check, with `OG
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
 read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
 nobody without access gets a new token. What somebody already has open can go on loading files for up to ten minutes
-(Kevin, 2026-12-22).
+(Kevin, 2026-12-22). For two hours after a newer version came out, somebody who still plays the old one gets another token
+for it by sending the last one (`held`).
 
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
 device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
-the API.
-When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not answer, that
-frame plays from the games host, so a game that is missing on Cloudflare still works while the NUC is up.
+the API. When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not
+answer, that frame plays from the games host. When it stops answering later, a running game gets the rest of its files
+from there. So a game still works without Cloudflare while the NUC is up.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
 ### Upload the live games
