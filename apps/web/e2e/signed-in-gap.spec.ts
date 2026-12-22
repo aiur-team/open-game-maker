@@ -16,8 +16,18 @@ async function startGap(page: Page): Promise<() => void> {
   return () => (away = false);
 }
 
+/** The page and the code it has loaded, as far as the device could not open them without the network yet. */
+const notStored = (page: Page, address: string) =>
+  page.evaluate(async (address) => {
+    const loaded = performance.getEntriesByType('resource').map(({ name }) => name);
+    const files = [address, ...loaded.filter((name) => /\/assets\/.+\.(js|css)$/.test(new URL(name).pathname))];
+    const stored = await Promise.all(files.map((file) => caches.match(file, { ignoreVary: true })));
+    return files.filter((_, index) => !stored[index]);
+  }, address);
+
 for (const { what, address, place } of [
-  { what: 'their games', address: '/all', place: /\/all$/ },
+  // On a wide screen the games open the spotlight by themselves, which adds it to the address.
+  { what: 'their games', address: '/all', place: /\/all(\?spotlight=|$)/ },
   { what: 'an invite', address: '/join/1234', place: /\/g\/game$/ },
   { what: 'a game’s link', address: '/play/goblin-cellar', place: /\/g\/game\?mode=play$/ },
 ]) {
@@ -63,12 +73,16 @@ test.describe('with the app stored on the device', () => {
     await installAuthRoutes(page, { signedIn: true });
     await mockGamesRoutes(page);
     const menu = page.getByRole('button', { name: 'Menu', exact: true });
-    // The first visit brings the service worker, and the second one stores the app.
+    // The first visit brings the service worker. The next ones store the app, in the background. Not by a reload: the
+    // address may have a spotlight by then, and only the address that was asked for is stored.
     await page.goto('/all');
     await expect(menu).toBeVisible(APP_BOOT);
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload();
-    await expect(menu).toBeVisible(APP_BOOT);
+    await expect(async () => {
+      await page.goto('/all');
+      await expect(menu).toBeVisible(APP_BOOT);
+      expect(await notStored(page, '/all')).toEqual([]);
+    }).toPass({ timeout: 90_000 });
     const visited: string[] = [];
     page.on('framenavigated', (frame) => frame === page.mainFrame() && visited.push(frame.url()));
 
