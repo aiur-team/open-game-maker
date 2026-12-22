@@ -1,0 +1,244 @@
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
+import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
+
+vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
+vi.mock('../../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'creator' } }, isPending: false }),
+}));
+const browser = vi.hoisted(() => ({ props: undefined as unknown }));
+vi.mock('../../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: (props: unknown) => ((browser.props = props), null),
+}));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const orc = asset('t1:dungeon/orc@1', 'Orc');
+const bat = asset('t1:dungeon/bat@1', 'Bat');
+const ghost = asset('t1:elsewhere/ghost@1', 'Ghost');
+const card = (name: string) => screen.getByRole('button', { name });
+const names = () =>
+  [...document.querySelectorAll('.tiles .ab-asset')].map((element) => element.getAttribute('aria-label'));
+const type = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+
+describe('the cards', () => {
+  it('are the game’s own things, then what it approved, then the way to the rest', async () => {
+    const requests = stubAssets({ assets: [orc, bat], approved: [orc.id], approvedPacks: ['dungeon'] });
+    openEditor();
+    expect(names()).toEqual(['Scout', 'Chief', 'More from the catalogue']);
+    await screen.findByRole('button', { name: 'Orc' });
+    expect(names()).toEqual(['Scout', 'Chief', 'Orc', 'Bat', 'More from the catalogue']);
+    expect(requests).toContainEqual(
+      expect.objectContaining({
+        path: ['visual', 'lowpoly', 'kenney', 'monsters'],
+        use: 'in-game',
+        allowed: { ids: [orc.id], packs: ['dungeon'], excluded: [] },
+      }),
+    );
+  });
+
+  it('never show an asset outside the game’s scope, approved or searched for', async () => {
+    const requests = stubAssets({
+      // As if the catalogue ignored what it was asked for.
+      assets: [orc, ghost],
+      approved: [orc.id, ghost.id],
+      approvedPacks: ['elsewhere'],
+      scope: ['dungeon'],
+    });
+    openEditor();
+    await screen.findByRole('button', { name: 'Orc' });
+    expect(screen.queryByRole('button', { name: 'Ghost' })).toBeNull();
+
+    fireEvent.click(card('Search assets'));
+    type('ghost');
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ q: 'ghost' }));
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: 'Ghost' })).toBeNull();
+    for (const { allowed } of requests.filter(({ use }) => use === 'in-game'))
+      expect(allowed).toEqual({ ids: [orc.id], packs: [], excluded: [] });
+  });
+
+  it('show only the game’s own things while it is not known what is approved, with a retry', async () => {
+    const answers = { assets: [orc], approved: [orc.id], failing: ['/scope'] };
+    const requests = stubAssets(answers);
+    openEditor();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load game assets.');
+    expect(names()).toEqual(['Scout', 'Chief', 'More from the catalogue']);
+    expect(requests.filter(({ use }) => use === 'in-game')).toEqual([]);
+    answers.failing = [];
+    fireEvent.click(card('Retry'));
+    expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ask nothing of the catalogue when nothing in scope is approved', async () => {
+    const requests = stubAssets({ assets: [ghost], approved: [ghost.id], scope: ['dungeon'] });
+    openEditor();
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading assets' })).toBeNull());
+    expect(names()).toEqual(['Scout', 'Chief', 'More from the catalogue']);
+    expect(requests.filter(({ use }) => use === 'in-game')).toEqual([]);
+  });
+
+  it('picture the game’s own things with their catalogue cards, and those with none by the chip’s icon', async () => {
+    const scout = asset('t1:dungeon/scout@1', 'Goblin scout', { kind: 'model' });
+    stubAssets({ assets: [scout, orc], approved: [scout.id, orc.id] });
+    openEditor();
+    await waitFor(() =>
+      expect(card('Scout').querySelector('img')).toHaveAttribute('src', expect.stringMatching(/scout/)),
+    );
+    expect(card('Scout').querySelector('img')).toHaveClass('mdl');
+    expect(card('Chief').querySelector('.more svg')).not.toBeNull();
+    // The approved asset that pictures the Scout has no second card.
+    await waitFor(() => expect(names()).toEqual(['Scout', 'Chief', 'Orc', 'More from the catalogue']));
+    expect(card('Orc').querySelector('img')).toHaveClass('px');
+    fireEvent.error(card('Orc').querySelector('img')!);
+    expect(card('Orc').querySelector('.more svg')).not.toBeNull();
+  });
+
+  it('are three to a row beside the game and four in the drawer', () => {
+    stubAssets();
+    openEditor({ size: 'desktop' });
+    expect(document.querySelector('.tiles')).toHaveClass('grid3');
+    cleanup();
+    openEditor({ size: 'portrait' });
+    expect(document.querySelector('.tiles')).toHaveClass('tray');
+  });
+});
+
+describe('finding a card', () => {
+  it('searches the game’s own things and the catalogue together', async () => {
+    const requests = stubAssets({
+      assets: ({ q }) => (q ? [] : [orc]),
+      approved: [orc.id],
+    });
+    openEditor();
+    await screen.findByRole('button', { name: 'Orc' });
+    fireEvent.click(card('Search assets'));
+    expect(screen.getByRole('textbox')).toHaveFocus();
+    type('chi');
+    await waitFor(() => expect(names()).toEqual(['Chief', 'More from the catalogue']));
+    expect(requests.at(-1)).toMatchObject({ q: 'chi' });
+    type('zz');
+    expect(await screen.findByText('No assets found.')).toBeVisible();
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await waitFor(() => expect(names()).toEqual(['Scout', 'Chief', 'Orc', 'More from the catalogue']));
+  });
+
+  it('loads the next page when the end of the cards comes into sight', async () => {
+    let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: typeof seen) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    stubAssets({ assets: ({ cursor }) => (cursor ? [bat] : [orc]), approvedPacks: ['dungeon'], nextCursor: 'next' });
+    openEditor();
+    await screen.findByRole('button', { name: 'Orc' });
+    expect(screen.queryByRole('button', { name: 'Bat' })).toBeNull();
+    act(() => seen([{ isIntersecting: true }]));
+    expect(await screen.findByRole('button', { name: 'Bat' })).toBeVisible();
+  });
+});
+
+describe('a pressed card', () => {
+  it('is picked for the arena, by its own id or by its chip’s and its asset', async () => {
+    stubAssets({ assets: [orc], approved: [orc.id] });
+    const { arena } = openEditor();
+    fireEvent.click(card('Scout'));
+    expect(card('Scout')).toHaveAttribute('aria-pressed', 'true');
+    expect(arena()).toMatchObject({ active: true, selected: 'scout' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Orc' }));
+    expect(card('Scout')).toHaveAttribute('aria-pressed', 'false');
+    expect(card('Orc')).toHaveAttribute('aria-pressed', 'true');
+    expect(arena().selected).toBe('monsters');
+
+    fireEvent.click(card('Orc'));
+    expect(card('Orc')).toHaveAttribute('aria-pressed', 'false');
+    expect(arena()).toMatchObject({ active: true, selected: undefined });
+  });
+
+  it('is put down when another chip opens', async () => {
+    stubAssets();
+    const { arena } = openEditor();
+    fireEvent.click(card('Scout'));
+    fireEvent.click(card('Props'));
+    expect(screen.getByRole('button', { name: 'Crate' })).toHaveAttribute('aria-pressed', 'false');
+    expect(arena().selected).toBeUndefined();
+  });
+
+  it('cannot be picked where nothing can be placed', () => {
+    stubAssets();
+    openEditor({ session: { readOnly: true } });
+    expect(card('Scout')).toBeDisabled();
+    expect(card('More from the catalogue')).toBeEnabled();
+  });
+
+  it('offers to go to the chat, by its catalogue id or by what the game calls it', async () => {
+    stubAssets({ assets: [orc], approved: [orc.id] });
+    const onAttachAssets = vi.fn();
+    openEditor({ onAttachAssets });
+    expect(screen.queryByRole('button', { name: 'Attach to the chat' })).toBeNull();
+    fireEvent.click(card('Chief'));
+    fireEvent.click(card('Attach to the chat'));
+    expect(onAttachAssets).toHaveBeenLastCalledWith([{ id: 'arena/monsters/chief', name: 'Chief' }]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Orc' }));
+    fireEvent.click(card('Attach to the chat'));
+    expect(onAttachAssets).toHaveBeenLastCalledWith([expect.objectContaining({ id: orc.id, name: 'Orc' })]);
+  });
+});
+
+describe('More from the catalogue', () => {
+  const props = () => browser.props as ComponentProps<typeof AssetBrowser>;
+
+  it('opens the shared browser at the chip’s place, on the packs in the game’s scope', async () => {
+    stubAssets({ scope: ['dungeon', 'forest'] });
+    openEditor({ game: { id: 'game', title: 'Dusk' } });
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading assets' })).toBeNull());
+    fireEvent.click(card('More from the catalogue'));
+    expect(screen.getByRole('region', { name: 'Add assets' })).toBeVisible();
+    expect(props()).toMatchObject({
+      surface: 'picks',
+      game: { id: 'game', name: 'Dusk' },
+      use: 'in-game',
+      initialScope: 'all',
+      initialPath: ['visual', 'lowpoly', 'kenney', 'monsters'],
+      initialPacks: ['dungeon', 'forest'],
+    });
+    fireEvent.click(card('Back to the editor'));
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+    expect(card('More from the catalogue')).toHaveFocus();
+  });
+
+  it('attaches what is chosen there and closes', async () => {
+    stubAssets();
+    const onAttachAssets = vi.fn();
+    openEditor({ onAttachAssets });
+    fireEvent.click(card('More from the catalogue'));
+    act(() => props().onAttach?.([{ id: ghost.id, name: 'Ghost' }]));
+    expect(onAttachAssets).toHaveBeenCalledWith([{ id: ghost.id, name: 'Ghost' }]);
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+  });
+
+  it('is only there for a chip with a catalogue', () => {
+    stubAssets();
+    openEditor({
+      categories: [{ ...arenaCategories[0]!, subcategories: arenaCategories[0]!.subcategories.slice(1) }],
+    });
+    expect(names()).toEqual(['Crate']);
+    expect(within(document.body).queryByRole('button', { name: 'More from the catalogue' })).toBeNull();
+  });
+});

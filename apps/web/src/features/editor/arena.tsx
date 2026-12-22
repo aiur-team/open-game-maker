@@ -3,7 +3,7 @@ import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/c
 import { FocusZone, useFocusable } from '../../lib/input';
 import { onFrame, setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
-import { normalizeFramePoint } from './canvas';
+import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
 
@@ -553,7 +553,7 @@ export function useArena(
       current.current.pending += 1;
       setPending(current.current.pending);
       return activeFrame
-        .project(point.x, point.y, enemy.id)
+        .project(point.x, point.y, enemy.asset ?? enemy.id)
         .then((position) => {
           if (
             current.current.generation !== generation ||
@@ -618,20 +618,11 @@ function ArenaPlacementSurface({ arena }: { arena: ArenaControls }) {
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onKeyDown={(event) => {
-        const directions: Record<string, [number, number]> = {
-          ArrowLeft: [-1, 0],
-          ArrowRight: [1, 0],
-          ArrowUp: [0, -1],
-          ArrowDown: [0, 1],
-        };
-        const direction = directions[event.key];
-        if (direction) {
+        const moved = stepCursor(cursor, event.key);
+        if (moved) {
           event.preventDefault();
           event.stopPropagation();
-          setCursor((point) => ({
-            x: Math.min(1, Math.max(0, Math.round((point.x + direction[0] * 0.05) * 100) / 100)),
-            y: Math.min(1, Math.max(0, Math.round((point.y + direction[1] * 0.05) * 100) / 100)),
-          }));
+          setCursor(moved);
         } else if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();

@@ -1,0 +1,181 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { vi } from 'vitest';
+import { useStore } from 'zustand';
+
+import type { EditorCategory } from '@ogm/contracts/browser';
+
+import { useArena, type ArenaControls } from '../arena';
+import type { GameFrameController } from '../frame';
+import { EditorShell } from '../shell/EditorShell';
+import { renderEditor } from '../shell/shell.testing';
+import { AssetCards } from './AssetCards';
+import { PlaceLayer } from './PlaceLayer';
+import { usePlacing } from './placing';
+
+/** An arena whose monsters are the game's own Scout and what it approved, and whose props are its own. */
+export const arenaCategories: EditorCategory[] = [
+  {
+    id: 'arena',
+    label: 'Arena',
+    icon: 'swords-crossed',
+    canvas: 'arena',
+    subcategories: [
+      {
+        id: 'monsters',
+        label: 'Monsters',
+        icon: 'monster',
+        kind: 'assets',
+        items: [
+          { id: 'scout', label: 'Scout', asset: 't1:dungeon/scout@1', data: { hp: 7 } },
+          { id: 'chief', label: 'Chief' },
+        ],
+        catalogue: { path: ['visual', 'lowpoly', 'kenney', 'monsters'] },
+      },
+      { id: 'props', label: 'Props', kind: 'assets', items: [{ id: 'crate', label: 'Crate' }] },
+    ],
+  },
+];
+
+export const asset = (id: string, title: string, extra: object = {}) => ({
+  id,
+  title,
+  kind: 'sprite',
+  pack: { id: /:([^/]+)/.exec(id)![1]!, title: 'Pack' },
+  license: 'CC0',
+  rights: { uses: ['in-game'], attribution: null },
+  aiGenerated: false,
+  usedIn: [],
+  previews: { thumb: `/api/catalog/media/${encodeURIComponent(title)}.webp` },
+  ...extra,
+});
+
+type Assets = {
+  /** What the catalogue answers, whatever it was asked. */
+  assets?: ReturnType<typeof asset>[] | ((request: Record<string, unknown>) => ReturnType<typeof asset>[]);
+  approved?: string[];
+  approvedPacks?: string[];
+  /** The packs in the game's asset scope. */
+  scope?: string[];
+  /** Requests whose path ends like this fail. */
+  failing?: string[];
+  nextCursor?: string | null;
+};
+
+/** The approved assets, the asset scope and the catalogue, as the API answers for them. Returns the browse requests. */
+export function stubAssets(answers: Assets = {}) {
+  const requests: Record<string, unknown>[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, 'https://ogm.invalid');
+      if (answers.failing?.some((end) => pathname.endsWith(end))) return Response.json({}, { status: 503 });
+      if (pathname.endsWith('/allowlist'))
+        return Response.json({
+          assets: (answers.approved ?? []).map((id) => ({ id })),
+          packRules: { packs: (answers.approvedPacks ?? []).map((id) => ({ id })), excluded: [] },
+        });
+      if (pathname.endsWith('/scope'))
+        return Response.json({ resolved: { packs: answers.scope ?? ['dungeon'], only: [], excluded: [] } });
+      const all = answers.assets ?? [];
+      if (pathname.endsWith('/browser')) {
+        const request = JSON.parse(String(init?.body)) as Record<string, unknown>;
+        requests.push(request);
+        return Response.json({
+          trail: [],
+          categories: [],
+          packs: {},
+          assets: typeof all === 'function' ? all(request) : all,
+          nextCursor: request.cursor ? null : (answers.nextCursor ?? null),
+        });
+      }
+      const found = Array.isArray(all) && all.find(({ id }) => pathname.endsWith(`/assets/${encodeURIComponent(id)}`));
+      return found ? Response.json(found) : Response.json({}, { status: 404 });
+    }),
+  );
+  return requests;
+}
+
+type Refusal = { phase: 'edit'; operationId: string; message: string };
+
+/**
+ * The editor over a game, with the real arena and a live session. The stage is 400 by 800 at (0, 44), and the panel
+ * covers it from 500 down. The game takes everything unless `project` says no.
+ */
+export function openEditor({
+  project = vi.fn(async (): Promise<[number, number, number] | null> => [2, 0, 3]),
+  ...props
+}: Parameters<typeof renderEditor>[0] & {
+  project?: (x: number, y: number, prefab?: string) => Promise<[number, number, number] | null>;
+} = {}) {
+  usePlacing.setState({}, true);
+  const stage = document.createElement('div');
+  stage.getBoundingClientRect = () => new DOMRect(0, 44, 400, 800);
+  document.body.append(stage);
+  document.elementFromPoint = (_x, y) => (y < 500 ? stage : document.body);
+  let refuse: (failure: Refusal) => void = () => {};
+  let sent = 0;
+  const frame = {
+    editorArena: vi.fn(() => `arena-${++sent}`),
+    onArenaError: (callback: typeof refuse) => ((refuse = callback), () => {}),
+    onArenaApplied: () => () => {},
+    setMode: vi.fn(),
+    select: vi.fn(),
+    project,
+  };
+  const controller = frame as unknown as GameFrameController;
+  // The shell's own helper makes its props; the arena is a hook, so it lives in the tree around the shell.
+  const { shell, sessionStore, unmount } = renderEditor({ categories: arenaCategories, ...props });
+  unmount();
+  sessionStore.setState({ setSelection: (ids) => sessionStore.setState({ selection: [...ids] }) });
+  let arena!: ArenaControls;
+  function Editor() {
+    arena = useArena(controller, 'game', vi.fn());
+    return (
+      <EditorShell
+        {...shell}
+        slots={{ assets: AssetCards, layers: [PlaceLayer] }}
+        session={useStore(sessionStore)}
+        arena={arena}
+        frame={controller}
+        compareRoot={stage}
+      />
+    );
+  }
+  const view = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <Editor />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return {
+    ...view,
+    sessionStore,
+    stage,
+    frame,
+    project,
+    arena: () => arena,
+    /** The game's own arena takes the last change back. */
+    refuse: () => act(() => refuse({ phase: 'edit', operationId: `arena-${sent}`, message: 'no room there' })),
+  };
+}
+
+/** One finger or the mouse, by the page point it is at. */
+export function pointer(element: Element, pointerType: 'touch' | 'mouse' = 'touch') {
+  const at = (x: number, y: number) => ({
+    pointerId: 1,
+    isPrimary: true,
+    button: 0,
+    pointerType,
+    clientX: x,
+    clientY: y,
+  });
+  return {
+    down: (x: number, y: number) => fireEvent.pointerDown(element, at(x, y)),
+    move: (x: number, y: number) => fireEvent.pointerMove(element, at(x, y)),
+    up: (x: number, y: number) => fireEvent.pointerUp(element, at(x, y)),
+    cancel: () => fireEvent.pointerCancel(element, at(0, 0)),
+  };
+}
