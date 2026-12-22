@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { NullRepoProvisioner } from '../../src/games/repo-provisioner.js';
 import { portraitVariantId } from '../../src/new-game/background-portrait.js';
@@ -14,6 +16,14 @@ import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 // background prompt always asks for a calm middle. Check it in code on the result ... and retry once if it fails",
 // and "The saved thumbnail keeps background and logo as separate layers".
 const wizard = '/api/v1/new-game/logos';
+
+let portraitJobsQueued: (() => Promise<void>) | undefined;
+// Reading a game with a background queues its tall variant without waiting for it. A test that ends first would have the
+// queue folder written back after its folders were removed (#3622).
+afterEach(async () => {
+  await portraitJobsQueued?.();
+  portraitJobsQueued = undefined;
+});
 
 async function setup() {
   const deps = makeDeps();
@@ -45,6 +55,14 @@ async function setup() {
     await writeFile(gm('done', `${brokerId}.json`), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
   };
   const queued = async (brokerId: string) => JSON.parse(await readFile(gm('requests', `${brokerId}.json`), 'utf8'));
+  portraitJobsQueued = async () => {
+    const jobs = deps.db
+      .select()
+      .from(schema.newGameLogoRequests)
+      .where(eq(schema.newGameLogoRequests.kind, 'background-portrait'))
+      .all();
+    for (const { id } of jobs) await vi.waitFor(() => queued(id), { timeout: 10_000 });
+  };
   return { deps, get, post, gm, finish, queued };
 }
 

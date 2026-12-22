@@ -13,7 +13,7 @@ const game = '/internal/operator/games/castle-game';
 const headers = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
 
 export function makeUpload(deps: ReturnType<typeof makeDeps>, app: Awaited<ReturnType<typeof makeApp>>['app']) {
-  return async function upload(gitSha: string, bad = false) {
+  return async function upload(gitSha: string, bad = false, status = 201) {
     const dir = builtFiles();
     const current = deps.db
       .select({ id: schema.games.publishedReleaseId })
@@ -52,7 +52,7 @@ export function makeUpload(deps: ReturnType<typeof makeDeps>, app: Awaited<Retur
       body: archive,
     });
     const body = (await staged.json()) as { buildId: string; publishResult: string };
-    expect(staged.status, JSON.stringify(body)).toBe(201);
+    expect(staged.status, JSON.stringify(body)).toBe(status);
     return body;
   };
 }
