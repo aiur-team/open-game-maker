@@ -2113,10 +2113,13 @@ export function GameScreen({
               if (!saved || !(await finishNativeClose())) return;
               suppressMenuStart.current = true;
               setMenuOpen(false);
-              resetAway();
               resetSaveScope();
-              if (isolatedSnapshot) snapshotRun.current.restarted = true;
-              else skipRestore.current = true;
+              // A game that is still loading only loads again, from the same save or moment.
+              if (hudShown) {
+                resetAway();
+                if (isolatedSnapshot) snapshotRun.current.restarted = true;
+                else skipRestore.current = true;
+              }
               setFrameAttempt((attempt) => attempt + 1);
             })
         : undefined,

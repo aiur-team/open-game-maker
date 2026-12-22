@@ -159,10 +159,11 @@ export function useAwayPause({
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      if (!awaitingPersistence.current) clearAway(key);
+      // A menu can close before the game is there to read what this tab kept for it.
+      if (frame && !awaitingPersistence.current) clearAway(key);
     }
     wasOpen.current = menuOpen;
-  }, [key, menuOpen, releaseHold]);
+  }, [frame, key, menuOpen, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;

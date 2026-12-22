@@ -32,12 +32,30 @@ it('leaves a game that is still loading', async () => {
   expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
 });
 
-it('starts a stuck load again', async () => {
-  const menu = await openWhileLoading();
+/* Nobody has played yet, so nothing starts over: without its save the game would begin empty and overwrite it. */
+it.each([
+  ['the player’s save', '/g/game'],
+  ['the moment of its link', '/g/game?build=build&snapshot=snap_3'],
+])('starts a stuck load again, with %s', async (_, entry) => {
+  const menu = await openWhileLoading(entry);
   const mounts = host.mountGameFrame.mock.calls.length;
   fireEvent.click(within(menu).getByRole('button', { name: 'Restart' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  expect(host.mountGameFrame.mock.lastCall?.[0]).toHaveProperty('startupRestore', expect.any(Function));
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('keeps the progress of a tab the phone closed when a stuck load starts again', async () => {
+  const [key, save] = ['ogm.away.player.["owner","game"]', { saveSchemaVersion: 1, data: { coins: 12 } }];
+  const kept = JSON.stringify({ buildId: 'build', userId: 'owner', branch: 'main', save });
+  sessionStorage.setItem(key, kept);
+  renderGame();
+  // The menu is open already: somebody who comes back finds his game paused.
+  const restart = await screen.findByRole('button', { name: 'Restart' });
+  const mounts = host.mountGameFrame.mock.calls.length;
+  fireEvent.click(restart);
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  expect(sessionStorage.getItem(key)).toBe(kept);
 });
 
 it('goes to the editor before the game has loaded', async () => {

@@ -45,6 +45,14 @@ describe('useAwayPause snapshots', () => {
     expect(JSON.parse(sessionStorage.getItem('ogm.away.game')!)).toEqual({ buildId: 'b1' });
   });
 
+  it('keeps the snapshot when the menu closes before the game is there', () => {
+    const kept = JSON.stringify({ buildId: 'b1', save: { saveSchemaVersion: 1, data: { counter: 7 } } });
+    sessionStorage.setItem('ogm.away.game', kept);
+    const { rerender, initial } = mount({ frame: undefined, menuOpen: true });
+    rerender({ ...initial, menuOpen: false });
+    expect(sessionStorage.getItem('ogm.away.game')).toBe(kept);
+  });
+
   it('does not expose an away save to another account or branch', () => {
     const { controller, write } = fakeFrame();
     mount({ frame: controller, scope: { userId: 'user_a', branch: 'main' } });
