@@ -24,8 +24,8 @@ import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.j
 import {
   answeringTurnIds,
   beginTurn,
+  capReachedBy,
   claimAnswer,
-  claimedSince,
   history,
   latestRunning,
   presentTurn,
@@ -81,16 +81,25 @@ const uploadRateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter
 // Job states in which "stop" still has something to stop.
 const RUNNING = ['queued', 'admitted', 'filed', 'running', 'paused_budget'] as const;
 
-function limited(store: typeof rateByApp, deps: AppDeps, perMinute: number, userId: string) {
+/** A refusal at a limit. `resetsAt` tells the chat when its owner can send again. */
+const limitReached = (code: string, resetAt?: number) =>
+  new HttpError(429, code, undefined, resetAt ? { resetsAt: new Date(resetAt).toISOString() } : undefined);
+
+function requireHourly(store: typeof rateByApp, deps: AppDeps, perHour: number, userId: string, code: string) {
   let limiter = store.get(deps);
   if (!limiter) {
-    limiter = createRateLimiter(perMinute);
+    limiter = createRateLimiter(perHour);
     store.set(deps, limiter);
   }
-  return limiter(userId);
+  if (!limiter(userId)) throw limitReached(code, limiter.resetAt(userId));
 }
-const allowTurn = (deps: AppDeps, userId: string) => limited(rateByApp, deps, 60, userId);
-const allowUpload = (deps: AppDeps, userId: string) => limited(uploadRateByApp, deps, 20, userId);
+
+function requireDaily(deps: AppDeps, userId: string, turnId: string) {
+  const cap = deps.config.gameConversationDailyTurns;
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  const sentAt = cap && capReachedBy(deps.db, userId, since, turnId, cap);
+  if (sentAt) throw limitReached('conversation_daily_limit', Date.parse(sentAt) + DAY_MS);
+}
 
 function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: string | undefined) {
   const deps = c.get('deps');
@@ -300,7 +309,7 @@ export default new Hono<ApiBindings>()
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
     const { deps, principal, thread } = ctx;
-    if (!allowUpload(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
+    requireHourly(uploadRateByApp, deps, 20, principal.userId, 'conversation_upload_limit');
     const type = (c.req.header('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase();
     if (!type.startsWith('image/')) throw new HttpError(415, 'unsupported_attachment_type');
     const length = c.req.header('content-length');
@@ -321,14 +330,16 @@ export default new Hono<ApiBindings>()
     requireFreshCreator(c, ctx);
     const { deps, principal, scope, thread, adapter } = ctx;
     const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
-    if (!allowTurn(deps, principal.userId)) throw new HttpError(429, 'rate_limited');
+    requireHourly(rateByApp, deps, 60, principal.userId, 'rate_limited');
     requireMeteredDispatch(c);
     const origin = resourceOrigin(deps.config, c.req.raw);
-    // The turn and its images are stored together: a refused image stores no turn.
+    // The turn and its images are stored together: a refused image stores no turn. Nor does a new message past the
+    // daily cap: the chat gives it back to its sender.
     const turn = deps.sqlite.transaction(() => {
       const begun = beginTurn(deps.db, thread, requestId, message);
       if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
       claimUploads(deps.db, thread, begun.id, attachments);
+      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDaily(deps, principal.userId, begun.id);
       return begun;
     })();
     if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn, view), origin));
@@ -341,10 +352,6 @@ export default new Hono<ApiBindings>()
       if (!done?.reply) throw new HttpError(502, 'conversation_reply_unavailable');
       return c.json(present(deps, await settle(c, ctx, done, view), origin));
     }
-    const cap = deps.config.gameConversationDailyTurns;
-    const since = new Date(Date.now() - DAY_MS).toISOString();
-    if (cap && claimedSince(deps.db, principal.userId, since, turn.id) >= cap)
-      throw new HttpError(429, 'conversation_daily_limit');
     // Reserved before any model call: an answer another API process started may still be spending.
     // The lease covers waiting for the thread's previous turn as well as this turn's own answer.
     if (!claimAnswer(deps.db, thread, turn.id, ANSWER_LEASE_MS))

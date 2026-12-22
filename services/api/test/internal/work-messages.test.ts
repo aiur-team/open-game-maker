@@ -29,12 +29,18 @@ it('records a message as consumed on the first worker read only', async () => {
   events.record(ref, 'message.posted', { key: 'turn-7', text: 'Make it blue' });
   expect(events.list(ref, 'message.consumed')).toEqual([]);
   const { app } = await makeApp(deps);
-  const read = () =>
-    app.request('/internal/work/messages?repo=owner/games&issue=142', {
+  const read = async (more = '') => {
+    const response = await app.request(`/internal/work/messages?repo=owner/games&issue=142${more}`, {
       headers: { 'x-ogm-internal': INTERNAL_TOKEN },
     });
+    return ((await response.json()) as { messages: { key: string }[] }).messages.map(({ key }) => key);
+  };
 
-  await read();
-  await read();
+  // The launcher looks before it starts a worker (#3313): its look must not count as the worker's read.
+  expect(await read('&unread=1')).toEqual(['turn-7']);
+  expect(events.list(ref, 'message.consumed')).toEqual([]);
+  expect(await read()).toEqual(['turn-7']);
+  expect(await read()).toEqual(['turn-7']);
+  expect(await read('&unread=1')).toEqual([]);
   expect(events.list(ref, 'message.consumed').map(({ detail }) => detail.key)).toEqual(['turn-7']);
 });

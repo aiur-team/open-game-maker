@@ -270,10 +270,9 @@ function ThreadRow({ message }: { message: ThreadMessage }) {
         <GlassChatMessage
           tone={actor === 'creator' ? 'self' : actor}
           className={`build-chat-row text ${actor}`}
+          text={text}
           data-waiting={waiting || undefined}
-        >
-          <p>{text}</p>
-        </GlassChatMessage>
+        />
       ) : null}
       {pictures.length > 0 ? (
         <div

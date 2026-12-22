@@ -10,7 +10,7 @@ import { stopFor } from '../jobs/work-routes.js';
 import { workTarget } from '../jobs/work-target.js';
 import type { GameConversationAdapter, TurnImage } from './adapter.js';
 import { APOLOGY } from './headless.js';
-import { beginTurn, claimAnswer, claimedSince, recentTurns, saveAnswer, threadKey, type Turn } from './store.js';
+import { beginTurn, capReachedBy, claimAnswer, recentTurns, saveAnswer, threadKey, type Turn } from './store.js';
 import { taskFacts } from './task-context.js';
 import { inTurn } from './turn-order.js';
 
@@ -82,7 +82,7 @@ function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): voi
 async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): Promise<string> {
   const cap = deps.config.gameConversationDailyTurns;
   const since = new Date(Date.now() - DAY_MS).toISOString();
-  if (cap && claimedSince(deps.db, turn.userId, since, turn.id) >= cap) return TASK_LIMIT_TEXT;
+  if (cap && capReachedBy(deps.db, turn.userId, since, turn.id, cap)) return TASK_LIMIT_TEXT;
   // Counts the turn toward the cap. One process at a time serves task chats, so an older claim is a crash's leftover.
   claimAnswer(deps.db, turn, turn.id, 0);
   const images: TurnImage[] = [];

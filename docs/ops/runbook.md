@@ -102,11 +102,25 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
-app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
-launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
-ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
-the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
-existing options.
+app tickets with `gm work ingest --state <file> --json` after processing fleet requeues and gives them first place in the
+launch queue. App work starts past the PR brake, a freeze and the load limit, and may use two worker places over the cap
+(#3756). The ownership, dependency, memory and Zomboid checks still hold it. Discovery-created rows carry the reserved
+`--app-intake` marker, which the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and
+PR requeues keep their existing options.
+
+App work doesn't wait for that tick (#3313). When the API queues a ticket or posts a message to one, it writes
+`$OGM_RUN_LOGS_DIR/app-wake`. `ogm-app-wake.path` watches for that file in `~/.local/state/ogm/codex-driver` and starts
+`fleet-tick.sh --app`: one launch pass over app work only, under the tick's lock and with the same checks. Fleet rows
+stay in the queue for the tick. If every worker place is taken or memory is low, the pass checks the host every
+15 seconds and starts the work when there is room; after nine minutes the tick takes over.
+
+A creator's "needs changes" answer reaches an open ticket as an app message. Discovery turns new messages into an
+`--app-message` row, which starts the ticket's worker again with them, ahead of new work. The row stays queued while the
+ticket is running or on hold. It is dropped once a worker has read the messages. If three launches fail, or another
+coordinator owns the ticket, the row is dropped and `exec-attention.txt` gets an `app-message` line. `work-ingest.json`
+in the scratch directory records the messages already queued.
+
+The load pause rule skips workers for app requests (#3756).
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
@@ -120,15 +134,16 @@ The API decides who may ask before a ticket exists. It files work only for the g
 a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,
 which only repository collaborators can set, and drops a ticket another coordinator claimed with an `own:` label.
 
-After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
-apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
-lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
-changing the file. If the dry run says the patch was previously applied, it is already installed. If it fails for another
-reason, reconcile the patch with the current host script before installing it.
+After the core deploy, apply the [app intake patch](../../ops/patches/fleet-tick-app-intake.patch) and then the
+[app wake patch](../../ops/patches/fleet-tick-app-wake.patch) from the trusted core checkout, once each. The timer's
+Python script lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work
+finish before changing the file. If the dry run says a patch was previously applied, it is already installed. If it fails
+for another reason, reconcile the patch with the current host script before installing it. The commands below install the
+second; set `fleet_patch` to the first on a host without it.
 
 ```sh
 fleet_state="$HOME/.local/state/ogm/scratch"
-fleet_patch="$PWD/ops/patches/fleet-tick-app-intake.patch"
+fleet_patch="$PWD/ops/patches/fleet-tick-app-wake.patch"
 systemctl --user stop ogm-fleet-tick.timer
 flock "$fleet_state/fleet-tick.lock" bash -s -- "$fleet_state" "$fleet_patch" <<'SH'
 set -eu
@@ -138,20 +153,35 @@ SH
 systemctl --user start ogm-fleet-tick.timer
 ```
 
+Then install the wake units with the tick's own environment, after the patch: without it, a wake runs a whole tick.
+`ops/bin/ogm-host-setup.sh` installs them too, but on a host that runs only some OGM units it would enable the rest.
+
+```sh
+user_units="$HOME/.config/systemd/user"
+grep '^Environment=' "$user_units/ogm-fleet-tick.service" |
+  sed '/^\[Service\]$/r /dev/stdin' ops/systemd/ogm-app-wake.service > "$user_units/ogm-app-wake.service"
+cp ops/systemd/ogm-app-wake.path "$user_units/"
+systemctl --user daemon-reload
+systemctl --user enable --now ogm-app-wake.path
+touch "$HOME/.local/state/ogm/codex-driver/app-wake"
+```
+
+Within a minute `fleet-tick.log` has an `app wake: launched=` line.
+
 Run `gm work ingest --ready-only --json` to inspect pending app work without changing state. On the next tick, check
 `fleet-tick.log` in the scratch directory for `APP INTAKE prioritized` and a launch or a held queue line before regular
 fleet work. From the signed-in preview as a QA maker, complete New Game through Make the plan. Confirm the planner gets
 a worker without a queue edit, closes, leaves its children `agent:parked`, and adds the Build Order to the request parent.
 File an editor-chat change and verify that the new ticket reaches a worker without a queue edit.
 
-To roll back the patch, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
+To roll back, run `systemctl --user disable --now ogm-app-wake.path`, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
 After the reverse patch succeeds, remove discovery-created rows inside the same locked block before restarting the timer.
-Their GitHub tickets remain available for future intake. Preserve every manual and requeue row.
+The tickets stay available for future intake, but a removed `--app-message` row needs a manual `--resume` row. Preserve every manual and requeue row.
 
 ```sh
 queue="$1/nuc-launch-queue.txt"
 if [ -f "$queue" ]; then
-  sed -i -E '/^(og|core) [1-9][0-9]* --app-intake$/d' "$queue"
+  sed -i -E '/^(og|core) [1-9][0-9]* (--app-intake|--resume --app-message)$/d' "$queue"
 fi
 ```
 
@@ -1113,6 +1143,27 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
 
+## Check the whole editor on the preview
+
+Run this on the API host from the repository root, whose approved boards it compares with. `ops/bin/ogm-qa-session` renews
+the QA maker's session in `qa.env`; the game must be one that account may edit, and nobody else may have it open.
+
+```sh
+gm qa editor --game <qa-game-id>
+```
+
+Every change is undone after its step, also when the step fails or the run is stopped with Ctrl+C. `before.json` in the
+output folder holds the design as it was, should a machine crash in between. Three traces stay: the game's history has
+the saves and their undos, the scenes that the check made stay deleted, and a catalogue pick and a rating each leave
+commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
+
+On a map, a card goes onto the level and onto a map scene. The check makes a draft scene for each chip and deletes it
+again, so no scene of the game changes. A card can only stand in a scene when the game's checkout has its asset.
+
+The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
+check's to fix. What a game's manifest or the editor is known to lack is "not covered"
+with its ticket: chips that only the board has (its-everdred/open-games#2089) and saved arena layouts (#3717).
+
 ## Check real chat replies on the preview
 
 Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
@@ -1222,6 +1273,8 @@ Deploy the code with both switches unset. Take a database backup and preserve th
    visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
    continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
    build ID on both sides of the switch.
+   A public game already plays its live release with the gate off. For such a game this step also publishes a newer
+   build and the design changes its owner saved but did not publish, so agree those rows with the owner first.
 3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
    exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
    Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
@@ -1265,13 +1318,17 @@ it again a minute later. An API that never answers, or that has been up since be
 The report records every HTTP error URL with grants and query strings redacted. A request that fails without a
 response is recorded with its Chromium `net::ERR_*` code or as `cancelled`, `timeout`, `connection`, `other` or
 `unknown`, never with the browser's error text. Expected read-only denials for
-player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+owner, player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+For the owner, maker and admin these include `401 fresh_sign_in_required` on the background reads that need agent proof,
+which no health session has. A plain `401 unauthenticated` on the same reads still fails.
 An explicit missing game grant for an authenticated, verified player, maker or admin session is reported once per game as
 `skipped (no QA invite)` and leaves the matrix incomplete (exit 3), without repeatedly alerting or holding the queue.
 The notice rearms after all player, maker and admin legs pass. Unrelated failures and unverified identities are still reported;
 a 404 alone does not establish a missing invite.
 Canvas-only title controls can use `@x,y` in the tap path, where each coordinate is a fraction from 0 to 1 of the
-visible canvas (for example, `@0.5,0.8`).
+visible canvas (for example, `@0.5,0.8`). A game that asks for a name adds `host:done` after the step that opens OGM's
+keyboard, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
+instead (see the [CLI reference](../reference/cli.md)).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 
@@ -1361,7 +1418,10 @@ from its hosted `manifest.json` (the first mode's `tap`, else `playArea.tap`), a
 host's move stick, else a key bound to `move.right`, else a swipe. It fails when the bridge is not ready, the shell
 shows Try again, no first frame arrives, a tap never appears, the frame is blank, or the input changes the frame no
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
-windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). A missing or empty tap path is unchecked. Games that start in play can declare
+windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
+measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
+for a game that reports none or only its save as one string (#3727), and after OGM's keyboard was open, which ends the
+replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and

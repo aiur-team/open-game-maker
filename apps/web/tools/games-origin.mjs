@@ -144,8 +144,7 @@ export function readInstanceAllAssets(envDir) {
   throw new Error(`${name} in ${file} expected true, false, 1, or 0`);
 }
 
-// The private game chat (#2973) is opt-in per host and only for the tailnet preview stage: deploy.sh never reads it for
-// the public site.
+// The private game chat (#2973) is opt-in per host. The public app and the tailnet preview read the same value (#3781).
 export function readPrivateGameConversation(envDir) {
   const name = 'VITE_PRIVATE_GAME_CONVERSATION';
   const file = join(envDir, 'web.env');
