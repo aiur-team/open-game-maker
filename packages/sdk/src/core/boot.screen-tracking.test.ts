@@ -91,6 +91,20 @@ it('follows only the last list, and nothing once it is empty', async () => {
   runtime.dispose();
 });
 
+it('goes on when the game fails to place one of its things', async () => {
+  let x = 0.25;
+  const { runtime, frame } = await start((name) => {
+    if (name === 'dying') throw new Error('no position');
+    return { x, y: 0.5 };
+  });
+  send('editor.track', { ids: ['dying', 'goblin'] });
+  expect(payloads('editor.screen')).toEqual([{ things: [offscreen('dying'), { id: 'goblin', x: 0.25, y: 0.5 }] }]);
+  x = 0.5;
+  expect(() => frame()).not.toThrow();
+  expect(payloads('editor.screen').at(-1)).toEqual({ things: [{ id: 'goblin', x: 0.5, y: 0.5 }] });
+  runtime.dispose();
+});
+
 it('leaves room for the other messages while everything moves', async () => {
   let x = 0;
   const { runtime, frame } = await start(() => ({ x, y: 0 }));

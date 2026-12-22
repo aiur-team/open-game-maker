@@ -18,7 +18,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { loadEditorScene } from './scene-load.js';
-import { createScreenTracker } from './screen-tracker.js';
+import { createScreenTracker, projectPoint } from './screen-tracker.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -743,17 +743,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           );
           return;
         case 'editor.project':
-          send(
-            'editor.projected',
-            {
-              position:
-                (envelope.payload.prefab === undefined
-                  ? active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y)
-                  : active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y, envelope.payload.prefab)) ??
-                null,
-            },
-            envelope.id,
-          );
+          send('editor.projected', projectPoint(active.instance, envelope.payload), envelope.id);
           return;
         case 'editor.validatePlacement':
           send(

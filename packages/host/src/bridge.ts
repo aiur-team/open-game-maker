@@ -324,11 +324,6 @@ export class HostBridge {
     return result.data.payload.targets;
   }
 
-  /** Ask for `editor.screen` about these things from now on, instead of the last ones. False if the build cannot. */
-  track(ids: readonly string[]): boolean {
-    return this.readyPayload?.screenTracking === true && this.send('editor.track', { ids: [...ids] });
-  }
-
   async loadScene(head: SceneHead): Promise<void> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
     if (!canApply(this.options.role())) throw new Error('Scene loading is not allowed for the current role');

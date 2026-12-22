@@ -10,11 +10,25 @@ const INTERVAL_MS = 30;
 const round = (value: number) => Math.round(value * 10_000) / 10_000;
 
 function locate<D, S>(instance: GameInstance<D, S>, id: string) {
-  const at = instance.worldToScreen?.(id);
+  let at: { x: number; y: number } | null | undefined;
+  try {
+    at = instance.worldToScreen?.(id);
+  } catch {
+    /* The game may be taking the thing away. An error from here would end its frame loop. */
+  }
   /* A camera without a size yet divides by zero. */
   return at && Number.isFinite(at.x) && Number.isFinite(at.y)
     ? { id, x: round(at.x), y: round(at.y) }
     : { id, offscreen: true };
+}
+
+/** Answers `editor.project` with the spot in the game under a point of the frame, null where there is none. */
+export function projectPoint<D, S>(
+  instance: GameInstance<D, S>,
+  { x, y, prefab }: { x: number; y: number; prefab?: string },
+) {
+  const position = prefab === undefined ? instance.screenToWorld?.(x, y) : instance.screenToWorld?.(x, y, prefab);
+  return { position: position ?? null };
 }
 
 /**
