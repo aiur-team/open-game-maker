@@ -407,11 +407,11 @@ for (const viewport of [
       await signIn(page, system);
       system.seedChat();
       system.exhaustWeeklyJobs();
-      await page.goto('/settings/energy', { waitUntil: 'domcontentloaded' });
-      await expect(page.getByRole('region', { name: 'Minerals', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Menu', exact: true }).tap();
       await page.getByRole('button', { name: /^Minerals .*Gas/ }).tap();
       await expect(page.getByText(/^0 of 0 left/)).toHaveCount(2);
+      await page.getByRole('link', { name: 'Minerals and Gas settings' }).tap();
+      await expect(page.getByRole('region', { name: 'Minerals', exact: true })).toBeVisible();
       const refusal = await page.evaluate(async () => {
         const response = await fetch('/api/v1/jobs', {
           method: 'POST',
