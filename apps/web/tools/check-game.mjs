@@ -195,18 +195,18 @@ async function checkDelivery(seen, openAgain, say) {
   );
   if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
   say('PASS no file came through the API, and hashed files are kept for good');
-  const first = total(seen.wire);
-  const count = seen.wire.length;
+  const first = [...seen.wire];
+  const had = new Set(first.map(({ path }) => path));
   await openAgain();
   await delay(3_000);
-  const second = seen.wire.slice(count);
-  const twice = second.filter(({ path }) => HASHED.test(path));
-  if (twice.length)
-    throw new Error(`a second visit downloads ${twice.length} hashed files again, such as ${twice[0].path}`);
-  const again = total(second);
-  if (again > Math.max(AGAIN_BYTES, first * AGAIN_SHARE))
-    throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
-  say(`PASS a second visit downloads ${megabytes(again)}`);
+  // A file that the first visit was too short for, such as music that starts later, is no second download.
+  const again = seen.wire.slice(first.length).filter(({ path }) => had.has(path));
+  const kept = again.filter(({ path }) => HASHED.test(path));
+  if (kept.length)
+    throw new Error(`a second visit downloads ${kept.length} hashed files again, such as ${kept[0].path}`);
+  if (total(again) > Math.max(AGAIN_BYTES, total(first) * AGAIN_SHARE))
+    throw new Error(`a second visit downloads ${megabytes(total(again))} of ${megabytes(total(first))} again`);
+  say(`PASS a second visit downloads ${megabytes(total(again))} again`);
 }
 
 /** Throws on the first thing a player would notice. `say` gets one line per step. */
