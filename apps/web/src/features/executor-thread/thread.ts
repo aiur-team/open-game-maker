@@ -103,6 +103,7 @@ export function useThreadAccess(creatorId: string | undefined, sessionId?: strin
         },
       ),
     staleTime: Infinity,
+    gcTime: Infinity,
     retry: false,
   });
   return data === true;

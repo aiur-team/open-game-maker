@@ -1,11 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type Query } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { GlassBoardButton, GlassBoardInput, GlassButton } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage } from '../../lib/api/auth';
 import { forgetRefusals } from '../../lib/api/poll-access';
-import { isPolled } from '../../lib/awake';
 import '../../routes/signin/signin-board.css';
 import { needsChatConfirmation } from './useChatConfirmation';
 import './chat-signin.css';
@@ -13,6 +12,12 @@ import './chat-signin.css';
 function checkAccount(userId: string | undefined, viewerId: string) {
   if (userId !== viewerId)
     throw new Error('The signed-in account changed. Confirm with the account that wrote the message.');
+}
+
+/** What the missing sign-in refused. Some polled reads keep that as data (`denied`, or no job) instead of an error. */
+function wasRefused({ state }: Query): boolean {
+  const data = state.data as { denied?: boolean } | null | undefined;
+  return needsChatConfirmation(state.error) || data === null || data?.denied === true;
 }
 
 /** The existing sign-in methods, scoped to the account that composed this message. */
@@ -67,12 +72,10 @@ export function ChatSignIn({
     checkAccount(userId, viewerId);
     if (!mounted.current) return;
     void refreshAssetPass();
-    // The session stays the same, so nothing reloads what it was refused until now. What loads once stays: reading it
-    // again would restart the game behind the chat.
+    // The session stays the same, so nothing reloads what it was refused until now. The rest stays as it is: reading
+    // the design again would restart the game behind the chat.
     forgetRefusals();
-    void queryClient.invalidateQueries({
-      predicate: (query) => needsChatConfirmation(query.state.error) || isPolled(query),
-    });
+    void queryClient.invalidateQueries({ predicate: wasRefused });
     onFinish(true);
   }
 

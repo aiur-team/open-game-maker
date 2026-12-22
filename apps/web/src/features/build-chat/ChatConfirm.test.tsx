@@ -7,6 +7,7 @@ import { useCreatorCommands } from '../commands-inbox/commands';
 import { useThreadAccess } from '../executor-thread/thread';
 import { BuildChatDock } from './BuildChatDock';
 import { Chat } from './Chat';
+import { useChatWork } from './chat-work';
 import {
   attachImage,
   chatComposer,
@@ -183,21 +184,24 @@ it('asks for a refused live call in the chat and has voice ready for the next ta
   expect(server.signInPage).toBe(0);
 });
 
-it('reads again after confirming what was refused, but nothing the game behind the chat loads once', async () => {
-  const grant = vi.fn(async () => 'grant');
+it('reads again after confirming only what was refused, so the game behind the chat keeps running', async () => {
+  const design = vi.fn(async () => 'design');
+  const started = [{ jobId: 'j_2' }] as Parameters<typeof useChatWork>[0];
   const Behind = () => {
-    useQuery({ queryKey: ['scene-grant'], queryFn: grant });
+    // Like the game's design: it polls only until the first build, and reading it again restarts the game.
+    useQuery({ queryKey: ['design'], queryFn: design, refetchInterval: () => false });
     const executor = useThreadAccess(owner.id, 'session');
     const { denied, isPending } = useCreatorCommands(owner.id, 'session');
-    return <output>{`Executor ${executor}, commands ${!isPending && !denied}`}</output>;
+    const work = useChatWork(started, owner.id).get('j_2');
+    return <output>{`Executor ${executor}, commands ${!isPending && !denied}, work ${work && 'read'}`}</output>;
   };
   openChat({ job, headerActions: <Behind /> });
   fireEvent.click(enterComposerText(draft));
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
-  expect(screen.getByText('Executor false, commands false')).toBeVisible();
+  expect(screen.getByText('Executor false, commands false, work null')).toBeVisible();
   await confirmSignIn('Confirm and send');
-  expect(await screen.findByText('Executor true, commands true')).toBeVisible();
-  expect(grant).toHaveBeenCalledOnce();
+  expect(await screen.findByText('Executor true, commands true, work read')).toBeVisible();
+  expect(design).toHaveBeenCalledOnce();
 });
 
 const pages: Record<string, unknown> = {

@@ -27,7 +27,8 @@ export function useEditConversation(gameId: string, branchId: string, canEdit = 
     refetchInterval: ({ state }) =>
       state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : 30_000,
   });
-  // The chat confirms a missing sign-in in place, so the running task stays open under it.
+  // The chat confirms a missing sign-in in place, so a running task stays open under it. Without one it asks first: a
+  // task started elsewhere since the last read would get a second one beside it.
   const signInMissing = needsChatConfirmation(jobs.error);
   const rows =
     canReadJobs && jobs.isFetchedAfterMount && (jobs.isSuccess || signInMissing) ? jobs.data?.jobs : undefined;
@@ -49,7 +50,7 @@ export function useEditConversation(gameId: string, branchId: string, canEdit = 
     checkingJobs: canReadJobs && !rows && !jobs.isError,
     jobsError:
       (canEdit && !canReadJobs) ||
-      (canReadJobs && jobs.isError && (signInMissing ? !rows && ('sign_in' as const) : true)),
+      (canReadJobs && jobs.isError && (signInMissing ? !job && ('sign_in' as const) : true)),
     retryJobs:
       canReadJobs && !(jobs.error instanceof ApiError && [401, 403].includes(jobs.error.status))
         ? () => void jobs.refetch()

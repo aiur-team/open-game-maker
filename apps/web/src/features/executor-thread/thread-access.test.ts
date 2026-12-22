@@ -5,7 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useThreadAccess } from './thread';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 // While aiur is switched off (#3427) the owner's thread answers `source: "off"`: the pinned chat bar must not offer a
 // thread whose every message would be refused, or poll a daemon that is not there.
@@ -22,4 +25,19 @@ it.each([
   // Let the access check settle: an "off" answer must stay not offered, not flip to offered.
   await new Promise((resolve) => setTimeout(resolve, 50));
   await waitFor(() => expect(result.current).toBe(offered));
+});
+
+it('asks once per page load, however long the menu was away', async () => {
+  vi.useFakeTimers();
+  const fetcher = vi.fn(async () => Response.json({}));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const open = () => renderHook(() => useThreadAccess('u_away', 's_away'), { wrapper });
+  const menu = open();
+  await vi.waitFor(() => expect(menu.result.current).toBe(true));
+  menu.unmount();
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  expect(open().result.current).toBe(true);
+  expect(fetcher).toHaveBeenCalledOnce();
 });

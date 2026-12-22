@@ -124,6 +124,22 @@ it('keeps the composer waiting while a jobs list that was refused is read again'
   expect(result.current.checkingJobs).toBe(false);
 });
 
+it('asks for the sign-in before starting a task once the jobs list can no longer be read', async () => {
+  listJobs
+    .mockResolvedValueOnce({ jobs: [] })
+    .mockRejectedValueOnce(new ApiError(401, { error: 'fresh_sign_in_required' }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useEditConversation('game', 'main', true), { wrapper });
+  await waitFor(() => expect(result.current.checkingJobs).toBe(false));
+  expect(result.current.jobsError).toBe(false);
+  act(() => void result.current.jobs.refetch());
+  // The list is no longer read, so a task started on another device would not show up in it.
+  await waitFor(() => expect(result.current.jobsError).toBe('sign_in'));
+});
+
 it('waits for a fresh jobs read after edit access is removed and restored', async () => {
   const running = buildChatJob({ id: 'private', gameId: 'game', branchId: 'main', creatorId: 'viewer' });
   let finish!: (value: { jobs: (typeof running)[] }) => void;
