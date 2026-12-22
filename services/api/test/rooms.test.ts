@@ -515,13 +515,13 @@ describe('room lifecycle service', () => {
     });
   });
 
-  it('shares the daily mint limit across room links while reusing an existing share at the limit', async () => {
+  it('counts room codes apart from addressed invitations, and reuses a room’s own code at the limit', async () => {
     const deps = setup();
     deps.db
       .insert(schema.rooms)
       .values(
-        ['room-1', 'room-2'].map((id) => ({
-          id,
+        Array.from({ length: 101 }, (_, index) => ({
+          id: `room-${index + 1}`,
           gameId: 'g-1',
           branchId: 'branch-1',
           buildId: 'build-1',
@@ -531,14 +531,17 @@ describe('room lifecycle service', () => {
       )
       .run();
     const existing = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
-    for (let invite = 0; invite < 9; invite += 1) {
+    const limited = { status: 429, code: 'invite_rate_limited' };
+    // Ten addressed ones use up that limit, and an evening of new rooms still gets its codes.
+    for (let invite = 0; invite < 10; invite += 1) {
       await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
     }
+    await expect(createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs)).rejects.toMatchObject(
+      limited,
+    );
+    for (let room = 2; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
+    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).rejects.toMatchObject(limited);
     await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toEqual(existing);
-    await expect(createRoomInvitation(deps, owner, 'room-2', {}, nowMs)).rejects.toMatchObject({
-      status: 429,
-      code: 'invite_rate_limited',
-    });
   });
 
   it('refreshes grants, revokes access downstream-first, and records room end callbacks idempotently', async () => {
@@ -667,6 +670,19 @@ describe('room lifecycle service', () => {
       expect(inviteResponse.headers.get('cache-control')).toBe('no-store');
       expect(invite.code).toMatch(/^\d{4}$/);
       const token = invite.url.split('/').at(-1) ?? '';
+      // A link made on a preview opens that preview; any other host in the header leads to the public app.
+      deps.config.previewOrigins = ['https://preview.example.test'];
+      for (const [host, origin] of [
+        ['preview.example.test', 'https://preview.example.test'],
+        ['elsewhere.example.test', deps.config.appOrigin],
+      ] as const) {
+        const answer = await app.request('/api/v1/rooms/room-1/invites', {
+          method: 'POST',
+          headers: { ...asUser(owner.userId), 'content-type': 'application/json', 'x-forwarded-host': host },
+          body: JSON.stringify({}),
+        });
+        expect(((await answer.json()) as { url: string }).url).toBe(`${origin.replace(/\/$/, '')}/join/${token}`);
+      }
 
       for (const query of [
         'gameId=wrong&branchId=branch-1&buildId=build-1',

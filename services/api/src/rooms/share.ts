@@ -50,7 +50,7 @@ export function openRoomShare(
       if (existing?.code) {
         return { token: shareToken(deps, existing.id), code: existing.code, expiresAt: existing.expiresAt };
       }
-      requireInvitationCapacity(tx, room.ownerId, nowMs);
+      requireInvitationCapacity(tx, room.ownerId, 'roomCode', nowMs);
 
       const used = new Set(
         tx

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq, gte } from 'drizzle-orm';
+import { and, eq, gte, ne } from 'drizzle-orm';
 
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -12,7 +12,9 @@ import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
 const INVITE_TTL_MS = 72 * 60 * 60 * 1000;
-const INVITE_LIMIT = 10;
+// In a rolling day, per person. An addressed invitation can send mail; a room code sends nothing, and every new online
+// room needs one, so an evening of play must not use up the first limit.
+const DAILY_LIMIT = { addressed: 10, roomCode: 100 };
 
 // Play and room invitations only; accounts come from the allow list (core#2272).
 export type CreateInvitationInput =
@@ -26,15 +28,26 @@ export type CreateInvitationOptions = {
 
 export type AcceptResult = { kind: 'play'; gameId: string } | { kind: 'room'; gameId: string; roomId: string };
 
-export function requireInvitationCapacity(db: Pick<AppDeps['db'], 'select'>, inviterId: string, nowMs: number): void {
+export function requireInvitationCapacity(
+  db: Pick<AppDeps['db'], 'select'>,
+  inviterId: string,
+  kind: keyof typeof DAILY_LIMIT,
+  nowMs: number,
+): void {
   const since = new Date(nowMs - 24 * 60 * 60 * 1000).toISOString();
   const recent = db
     .select({ id: schema.invitations.id })
     .from(schema.invitations)
-    .where(and(eq(schema.invitations.inviterId, inviterId), gte(schema.invitations.createdAt, since)))
-    .limit(INVITE_LIMIT)
+    .where(
+      and(
+        eq(schema.invitations.inviterId, inviterId),
+        gte(schema.invitations.createdAt, since),
+        kind === 'roomCode' ? eq(schema.invitations.email, '') : ne(schema.invitations.email, ''),
+      ),
+    )
+    .limit(DAILY_LIMIT[kind])
     .all();
-  if (recent.length >= INVITE_LIMIT) throw new HttpError(429, 'invite_rate_limited');
+  if (recent.length >= DAILY_LIMIT[kind]) throw new HttpError(429, 'invite_rate_limited');
 }
 
 export async function createInvitation(
@@ -67,7 +80,7 @@ export async function createInvitation(
   const email = input.email?.trim().toLowerCase() ?? '';
   if (delivery === 'email' && !email) throw new HttpError(400, 'invite_email_required');
 
-  requireInvitationCapacity(deps.db, actor.userId, nowMs);
+  requireInvitationCapacity(deps.db, actor.userId, 'addressed', nowMs);
 
   const id = `i_${randomUUID()}`;
   const createdAt = new Date(nowMs).toISOString();

@@ -205,6 +205,7 @@ export async function createRoomInvitation(
   roomId: string,
   input: { email?: string },
   nowMs = Date.now(),
+  origin = deps.config.appOrigin,
 ): Promise<{ url: string; expiresAt: string; code?: string }> {
   const room = deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, roomId)).get();
   if (!room) throw new HttpError(404, 'room_not_found');
@@ -225,7 +226,7 @@ export async function createRoomInvitation(
         },
       )
     : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
-  const url = `${deps.config.appOrigin.replace(/\/$/, '')}/join/${created.token}`;
+  const url = `${origin.replace(/\/$/, '')}/join/${created.token}`;
   return { url, expiresAt: created.expiresAt, ...('code' in created ? { code: created.code } : {}) };
 }
 
