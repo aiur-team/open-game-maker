@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
+import { editorSubcategories, type EditorCategory, type EditorSubcategory } from '@ogm/contracts/browser';
 
 import { FocusZone } from '../../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../focus';
@@ -38,6 +38,10 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
 
+/** Whether a category shows the game's map scenes: on its canvas, or in a Scenes chip beside the running level. */
+const showsScenes = (category?: EditorCategory) =>
+  category?.canvas === 'scene' || (!!category && editorSubcategories(category).some(({ kind }) => kind === 'scenes'));
+
 /** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
 function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
   const [categoryId, setCategoryId] = useState<string>();
@@ -49,8 +53,8 @@ function useEditorPlace(categories: readonly EditorCategory[], scene: string | u
   /* A link to a map scene opens a category that shows it. After that the creator picks the category. */
   if (scene !== linked) {
     setLinked(scene);
-    const map = categories.find(({ canvas }) => canvas === 'scene');
-    if (scene && map && category?.canvas !== 'scene') setCategoryId(map.id);
+    const map = categories.find(showsScenes);
+    if (scene && map && !showsScenes(category)) setCategoryId(map.id);
   }
   const [shown, setShown] = useState<string | undefined>(category?.id);
   const show = (id: string | undefined) => {
@@ -100,7 +104,7 @@ export function EditorShell({
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
   const { group, chip, ...place } = useEditorPlace(categories, scene);
   const { category, settings, thing, openProperties } = place;
-  const sceneOpen = category?.canvas === 'scene' && scene !== undefined && slots.sceneSettings !== undefined;
+  const sceneOpen = showsScenes(category) && scene !== undefined && slots.sceneSettings !== undefined;
   const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();

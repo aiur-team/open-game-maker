@@ -150,6 +150,7 @@
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: var(--surface-raised);
+  color: var(--text);
   font-size: calc(13px * var(--ogm-text-scale, 1));
 }
 
