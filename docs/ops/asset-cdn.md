@@ -105,25 +105,9 @@ has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it
 
 ### Deploy the games Worker
 
-**Not before #3324 is merged.** Until then the Worker gives a listed game's files to anybody with the address. #3324 also
-brings a deploy command that replaces the steps below.
-
-By hand, from the stack checkout, with the token that also deploys the app ([web deploy runbook](web-deploy.md)).
-`APP_ORIGINS` in its `wrangler.toml` must be the app's address, or browsers refuse to show any game.
-
-```bash
-repo=<the stack checkout>; toml=$(mktemp -d)/wrangler.toml
-pnpm --dir "$repo" --filter @ogm/games-cdn build
-sed -e "s#^main = \"#&$repo/services/games-cdn/#" -e 's/REPLACE_WITH_OGM_ASSET_CDN_R2_BUCKET/<bucket>/' \
-  "$repo/services/games-cdn/wrangler.toml" > "$toml"
-export CLOUDFLARE_ACCOUNT_ID=<account id> WRANGLER_SEND_METRICS=false
-export CLOUDFLARE_API_TOKEN=$(< ~/.config/ogm/cloudflare/workers.token)
-wrangler=$repo/services/app-worker/node_modules/.bin/wrangler
-"$wrangler" deploy --config "$toml" --domain games.makeopen.games
-# The same value as the API's OGM_PLAY_TOKEN_SECRET, never printed:
-sed -n 's/^OGM_PLAY_TOKEN_SECRET=//p' ~/.config/ogm/env/api.env | tr -d "\"'\n" |
-  "$wrangler" secret put PLAY_TOKEN_SECRET --config "$toml"
-```
+Only with `ops/bin/ogm-games-cdn-deploy`, which comes with #3324. Don't deploy it by hand before that: the Worker still
+gives a listed game's files to anybody with the address. `APP_ORIGINS` in its `wrangler.toml` must be the app's address,
+or browsers refuse to show any game.
 
 Then set `VITE_GAMES_CDN_ORIGIN=https://games.makeopen.games` in `web.env` and deploy the app. Only `ogm-app-deploy` reads
 it, so `ogm-app-deploy rollback` puts games back on the games host. Every file a player loads is one Worker request, and
