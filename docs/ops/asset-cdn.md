@@ -72,8 +72,8 @@ storage estimate and budget alert still run, and the report exits non-zero so th
 
 The app's asset broker reads a planned shared blob (`a/<sha256>.<ext>`, not html, js, mjs, css, json or svg, which the
 games host may rewrite) from `VITE_ASSET_CDN_ROOT` + `<sha256>.<ext>` before asking the NUC. It sends no cookies, checks
-the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal, miss, stall (8 s with no bytes, or
-under 32 KB/s overall) or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
+the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal, miss, stall (under 4 KB in 8 s)
+or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
 streamed by range still comes from the NUC.
 
 Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC). The play-token Worker (#3324) serves only build paths, so
