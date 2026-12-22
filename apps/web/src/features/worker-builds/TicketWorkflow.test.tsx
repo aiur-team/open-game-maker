@@ -1,5 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
@@ -44,7 +44,7 @@ it('ends with the ticket’s stills, read with the same Activity scope as the wo
     </QueryClientProvider>,
   );
   const stills = screen.getByText('Stills from /games/game/tickets/12/stills?activity=1');
-  expect(screen.getByRole('region', { name: 'Ticket timeline' }).nextElementSibling).toBe(stills);
+  expect(screen.getByRole('region', { name: 'Task timeline' }).nextElementSibling).toBe(stills);
 });
 
 it('keeps the timeline available when workflow fails, then retries it', async () => {
@@ -71,7 +71,7 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   // The error is gone and the answer is not here yet, so its place would otherwise be empty.
   expect(await screen.findByText('Loading workflow…')).toBeVisible();
   answer(Response.json({ workflow: null }));
-  expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+  expect(await screen.findByText('No workflow is available for this task yet.')).toBeVisible();
   // aiur is on here: a ticket it has no workflow for keeps this note, and its detail may not exist (#3661).
   expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
   // aiur records every step itself, so here an empty history does mean no activity.
@@ -97,7 +97,7 @@ const whileOff = (detail: () => Response | Promise<Response>) =>
     return detail();
   });
 
-it('shows what a task asks for and where it stands while aiur is off, with no error', async () => {
+it('shows a task’s title and where it stands while aiur is off, and nothing the board does not have', async () => {
   const plan = {
     included: ['One forest clearing', 'Five fireflies to light'],
     excluded: ['A second level'],
@@ -110,13 +110,9 @@ it('shows what a task asks for and where it stands while aiur is off, with no er
   view(new QueryClient());
   expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
   expect(screen.getByText('Parked')).toBeVisible();
-  const lines = (name: string) =>
-    within(screen.getByRole('region', { name }))
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
-  expect(lines('Scope')).toEqual(plan.included);
-  expect(lines('Not included')).toEqual(plan.excluded);
-  expect(lines('Done when')).toEqual(plan.acceptance);
+  for (const line of Object.values(plan).flat()) expect(screen.queryByText(line)).toBeNull();
+  expect(screen.queryByRole('heading', { name: /Scope|Not included|Done when/ })).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('heading', { name: 'Visual updates' })).toBeNull());
   expect(screen.queryByText('Loading workflow…')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
@@ -136,7 +132,7 @@ it('leaves the timeline out while aiur is off until something is recorded', asyn
   view(client);
   expect(await screen.findByText('Stopped')).toBeVisible();
   // A read that really failed still says so.
-  expect(await screen.findByText('Could not load the ticket timeline.')).toBeVisible();
+  expect(await screen.findByText('Could not load the task timeline.')).toBeVisible();
   timeline = () => Response.json({ timeline: [] });
   await readAgain();
   expect(await screen.findByText('No activity yet.')).not.toBeVisible();
@@ -144,18 +140,6 @@ it('leaves the timeline out while aiur is off until something is recorded', asyn
     Response.json({ timeline: [{ at: '2026-12-22T02:30:00Z', kind: 'closed', label: 'Closed', quote: null }] });
   await readAgain();
   expect(await screen.findByText('Closed')).toBeVisible();
-});
-
-it('says a typed request once, though it is also its own scope and acceptance', async () => {
-  const text = 'Make the fireflies brighter';
-  vi.stubGlobal(
-    'fetch',
-    whileOff(() => Response.json(ownDetail({ included: [text], excluded: [], acceptance: [text] }, text))),
-  );
-  view(new QueryClient());
-  expect(await screen.findByText('Parked')).toBeVisible();
-  expect(screen.getAllByText(text)).toHaveLength(1);
-  expect(screen.queryByRole('heading', { name: /Scope|Not included|Done when/ })).toBeNull();
 });
 
 it('reports a task it could not read, then retries it', async () => {
@@ -168,9 +152,9 @@ it('reports a task it could not read, then retries it', async () => {
     ),
   );
   view(new QueryClient());
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this task.');
   expect(screen.queryByText('Loading workflow…')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Retry task' }));
   expect(await screen.findByText('Loading workflow…')).toBeVisible();
   answer(Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }));
   expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
