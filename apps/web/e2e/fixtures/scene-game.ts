@@ -59,6 +59,8 @@ const runtime = await boot(
       return Object.assign(instance, {
         /* Like a real game it needs a moment for each change. */
         liveEdit: { setMode: () => new Promise<void>((done) => setTimeout(done, 300)), applyScene() {} },
+        /* Goblin Cellar's first category is the arena, and the editor opens it at once. */
+        editorArena() {},
         loadScene(head: SceneHead, fields: SceneFields) {
           game.shown = head.doc.scene;
           return check(head, fields);
