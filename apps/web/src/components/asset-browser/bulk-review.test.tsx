@@ -51,10 +51,10 @@ it('shows the whole asset in its review window', { timeout: 30_000 }, async () =
 it('reviews a selection in one window and folds it into the totals', { timeout: 30_000 }, async () => {
   openDrawer({ categories: [], assets: ['Knight', 'Mage', 'Archer'].map(tile) });
   for (const name of ['Knight', 'Mage'])
-    fireEvent.click(await screen.findByRole('button', { name: `${name}, Not yet allowed` }, { timeout: 5000 }));
+    fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
   const bar = screen.getByRole('group', { name: 'Asset selection' });
-  expect(within(bar).queryByRole('button', { name: 'Allow the selection' })).toBeNull();
-  expect(within(bar).queryByRole('button', { name: 'Dislike the selection' })).toBeNull();
+  expect(within(bar).queryByRole('button', { name: 'Thumbs up on the selection' })).toBeNull();
+  expect(within(bar).queryByRole('button', { name: 'Thumbs down on the selection' })).toBeNull();
   fireEvent.click(within(bar).getByRole('button', { name: 'Add a note to the selection' }));
 
   const dialog = screen.getByRole('dialog', { name: '2 selected' });
@@ -72,6 +72,23 @@ it('reviews a selection in one window and folds it into the totals', { timeout: 
   expect(screen.getByRole('status', { name: '0 thumbs up, 2 thumbs down, 2 notes' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Review Knight, thumbs down, has a note' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Review Mage, thumbs down, has a note' })).toBeVisible();
+});
+
+it('keeps the bulk selection while reviewing a separate asset', { timeout: 30_000 }, async () => {
+  openDrawer({ categories: [], assets: ['Knight', 'Mage', 'Archer'].map(tile) });
+  for (const name of ['Knight', 'Mage'])
+    fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review Archer' }));
+  const review = within(screen.getByRole('dialog', { name: 'Archer' }));
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));
+  fireEvent.change(review.getByRole('textbox', { name: 'Note' }), { target: { value: 'For the archers' } });
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  for (const name of ['Knight', 'Mage'])
+    expect(screen.getByRole('button', { name: `Select ${name}` })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Select Archer' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'Review Archer, thumbs up, has a note' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Details for/ })).toBeNull();
 });
 
 it('marks the top categories with line icons instead of pictures', { timeout: 30_000 }, async () => {
@@ -92,6 +109,6 @@ it('marks the top categories with line icons instead of pictures', { timeout: 30
 
 it('shows no licence labels on asset tiles', { timeout: 30_000 }, async () => {
   const { container } = openDrawer({ categories: [], assets: ['Knight', 'Mage'].map(tile) });
-  expect(await screen.findByRole('button', { name: 'Knight, Not yet allowed' }, { timeout: 5000 })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Knight' }, { timeout: 5000 })).toBeVisible();
   expect(container.ownerDocument.querySelector('.catalogue-licence')).toBeNull();
 });

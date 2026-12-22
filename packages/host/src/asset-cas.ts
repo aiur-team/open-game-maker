@@ -5,6 +5,7 @@
 import { BATCH_TYPE, batchable, batchPath, pickBatch, readBatch, type BatchFile } from './asset-batch.js';
 import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
 import type { ReportBytes } from './asset-opening.js';
+import { openStorage } from './asset-storage.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
@@ -163,7 +164,7 @@ async function fetchBatch(
   const settling: Promise<void>[] = [];
   let own: CachedBlob | undefined;
   try {
-    const held = await Promise.all(picked.map(({ hash }, index) => index > 0 && onDevice(hash)));
+    const held = await Promise.all(picked.map(({ hash }, index) => index > 0 && (shelf.has(hash) || onDevice(hash))));
     const files = picked.filter((_file, index) => !held[index]);
     for (const { hash } of picked.filter((_file, index) => held[index])) releases.get(hash)!();
     if (files.length === 1) return undefined;
@@ -236,9 +237,11 @@ export function frameHashStore(
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
     if (!hash) return {};
+    // Looked up before the device answers: a download that ends meanwhile left its file there, and the answer misses it.
+    const before = inflight.get(hash);
     let cached = await held(hash);
     // A range never waits on another request's download: it would sit silent past the idle timeout. It streams instead.
-    const pending = cached || range ? undefined : inflight.get(hash);
+    const pending = cached || range ? undefined : (inflight.get(hash) ?? before);
     if (pending) {
       await waitFor(pending, progress);
       cached = await held(hash);
@@ -352,7 +355,7 @@ export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-const open = () => (typeof caches === 'undefined' ? Promise.resolve(null) : caches.open(CACHE_NAME));
+const open = () => openStorage(CACHE_NAME);
 
 /** A stored blob is re-hashed on every read: a corrupt or expired entry is dropped and fetched again. */
 export async function readBlob(hash: string): Promise<CachedBlob | null> {

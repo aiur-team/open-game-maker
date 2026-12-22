@@ -110,7 +110,7 @@ function sceneSprites(opened: EditorScene, packAdapter: string): Sprites {
   return sprites;
 }
 
-/** Reads the newest head. Unsaved steps stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
+/** Reads the newest head. The steps stay while they are unsaved or the head is still theirs; otherwise the head (perhaps an agent's newer revision) is what opens. */
 export function readScene(gameId: string, scene: string, signal?: AbortSignal): Promise<SceneHead> {
   const key = keyOf(gameId, scene);
   return inTurn(key, async () => {
@@ -121,7 +121,11 @@ export function readScene(gameId: string, scene: string, signal?: AbortSignal): 
     const { rev, doc } = opened;
     const head = { rev, doc };
     const { drawing } = workAt(key);
-    const kept = drawing && !isDrawingSaved({ drawing }) ? drawing : { rev, saved: doc, history: historyOf(doc) };
+    /* Undo still has its steps after Play, unless somebody else saved the scene meanwhile. */
+    const kept =
+      drawing && (drawing.rev === rev || !isDrawingSaved({ drawing }))
+        ? drawing
+        : { rev, saved: doc, history: historyOf(doc) };
     change(key, { drawing: { ...kept, head, sprites: sceneSprites(opened, kept.history.present.packAdapter) } });
     return head;
   });

@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, React
 import { Icon } from '../Icon';
 import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
+import { GlassMessageText } from './GlassMessageText';
 import './chat-assets.css';
 import './talk-board.css';
 
@@ -145,9 +146,16 @@ export function GlassActivityRow({ title, detail, progress, state, status, child
   );
 }
 
-/** `failed`: a message that did not send keeps its text, outlined in danger instead of filled. */
-type MessageProps = HTMLAttributes<HTMLDivElement> & { tone: 'agent' | 'self' | 'system'; failed?: boolean };
-export function GlassChatMessage({ tone, failed, className, ...props }: MessageProps) {
+/**
+ * `failed`: a message that did not send keeps its text, outlined in danger instead of filled.
+ * `text`: words someone wrote, shown with their Markdown formatted above any `children` (#3518).
+ */
+type MessageProps = HTMLAttributes<HTMLDivElement> & {
+  tone: 'agent' | 'self' | 'system';
+  failed?: boolean;
+  text?: string;
+};
+export function GlassChatMessage({ tone, failed, text, className, children, ...props }: MessageProps) {
   return (
     <div
       {...props}
@@ -157,7 +165,10 @@ export function GlassChatMessage({ tone, failed, className, ...props }: MessageP
         failed ? 'ogm-message-failed' : undefined,
         className,
       )}
-    />
+    >
+      {text?.trim() ? <GlassMessageText text={text} /> : null}
+      {children}
+    </div>
   );
 }
 

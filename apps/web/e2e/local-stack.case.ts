@@ -161,18 +161,15 @@ for (const viewport of [
         await tap('Next');
         await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
         await tap('Skip');
-        await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeEnabled({ timeout: 90_000 });
-        await tap('Next');
+        await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
+        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
-        await tap('Next');
-        await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
         const nextLogoRequest = () =>
           page.waitForResponse(
             (response) =>
               new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
           );
-        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
+        await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
         // Kevin, 2026-12-20: the logo step is a chat; nothing is made until the creator sends a message.
         const directed = nextLogoRequest();

@@ -139,13 +139,14 @@ describe('New Game QA receipt recording', () => {
     expect(dictateNewGameTurn).toHaveBeenCalledWith(page, draftChat);
   });
 
-  it('captures the sound choice and Logo before Talk', async () => {
+  it('captures the sound choice, font, logo and background before Talk', async () => {
     const { page } = submission();
     const still = vi.fn();
     await newGameSteps(page, origin, still, vi.fn());
-    expect(still.mock.calls.map(([name]) => name).slice(-9)).toEqual([
+    expect(still.mock.calls.map(([name]) => name).slice(-10)).toEqual([
       'sound',
       'sound-pick',
+      'fonts',
       'logo',
       'logo-selected',
       'background',

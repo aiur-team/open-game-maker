@@ -5,12 +5,14 @@ import { api } from '../../lib/api/client';
 import { canAskForPush, requestPushPermission, subscribePush } from '../../lib/notify';
 import './limit-reached.css';
 
+// "09:00", on the creator's own clock.
+export const clockText = (at: Date): string =>
+  at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+
 // "Thu 09:00": the reset the refusal named, in the creator's own clock (artboard LimitReached).
 export function agentsStartText(resetsAt: string): string {
   const at = new Date(resetsAt);
-  const weekday = at.toLocaleDateString(undefined, { weekday: 'short' });
-  const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  return `${weekday} ${time}`;
+  return `${at.toLocaleDateString(undefined, { weekday: 'short' })} ${clockText(at)}`;
 }
 
 /**

@@ -19,7 +19,7 @@ const TOKENS: RegExp[] = [
   /\b(?:bearer|token|basic)\s+[A-Za-z0-9._~+/=-]{12,}/gi,
 ];
 const ASSIGNMENT =
-  /\b([A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|private[_-]?key|credential|auth)[A-Za-z0-9_-]*)(["']?\s*[=:]\s*["']?)[^\s"'`,;)]+/gi;
+  /\b([A-Za-z0-9_-]*(?:token|secret|password|passwd|api[_-]?key|private[_-]?key|credential|auth)[A-Za-z0-9_-]*)(["'`*_]*\s*[=:][\s"'`*_]*)[^\s"'`,;)]+/gi;
 const OPAQUE = /[A-Za-z0-9+/_=-]{32,}/g;
 const URL_USER = /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi;
 const EMAIL = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
@@ -76,7 +76,7 @@ export function plainWords(text: string, root?: string): string {
   return out;
 }
 
-// The conversation renders text, so keep a heading or list item's words on its own line and the names of links.
+// The words left when formatting is taken away: a heading or list item keeps its own line, a link its name and address.
 function markdownWords(text: string): string {
   let words = text
     .replace(/^[ \t]*(?:>[ \t]*)+/gm, '')
@@ -93,7 +93,7 @@ function markdownWords(text: string): string {
       .replace(/(\*{1,3}|~~)(?=\S)([\s\S]+?)(?<=\S)\1/g, '$2')
       .replace(/(?<![\w./-])(_{1,3})(?=\S)([\s\S]+?)(?<=\S)\1(?![\w/-]|\.\w)/g, '$2');
   } while (words !== previous);
-  return words;
+  return words.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 }
 
 // Ticket states that are useful to the creator, phrased as the task detail describes them.
@@ -133,11 +133,27 @@ function ticketWords(text: string): string {
     .join('');
 }
 
-/** An agent message as the creator reads it: code blocks dropped, filtered, made readable and capped. */
+const LINE_MARK = /^[ \t]*(?:>[ \t]*)*(?:#{1,6}[ \t]+|(?:[-+*]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/;
+
+// Says a line's ticket states in plain words. A line that names one loses its inline marks, so a dropped sentence
+// cannot leave half a pair behind; it keeps its list, heading or quote mark. Every other line is left as written.
+function ticketLine(line: string): string[] {
+  const mark = LINE_MARK.exec(line)![0];
+  const plain = markdownWords(line.slice(mark.length));
+  const words = plain.startsWith('|') ? plain.split('|').map(ticketWords).join('|') : ticketWords(plain);
+  if (words === plain) return [line];
+  return words.trim() ? [mark + words] : [];
+}
+
+/** An agent message as the creator reads it: Markdown kept, code blocks dropped, filtered, made readable and capped. */
 export function messageWords(text: string, root?: string): string {
-  const filtered = plainWords(text.replace(FENCE, ''), root);
-  // Formatting can join previously separated text, so apply the same privacy filter again before capping.
-  const words = plainWords(ticketWords(markdownWords(filtered)), root)
+  const source = text.replace(FENCE, '');
+  const kept = plainWords(source, root);
+  // Formatting can hide a secret from the filter (`ghp_ab**cd**`) that reads whole once formatted: then the message
+  // goes without its Markdown.
+  const plain = plainWords(markdownWords(source), root);
+  const safe = markdownWords(kept) === plain ? kept : plain;
+  const words = plainWords(safe.split('\n').flatMap(ticketLine).join('\n'), root)
     .replace(/\n{3,}/g, '\n\n')
     .trim();
   return words.length > MAX_MESSAGE ? `${words.slice(0, MAX_MESSAGE).trimEnd()}…` : words;

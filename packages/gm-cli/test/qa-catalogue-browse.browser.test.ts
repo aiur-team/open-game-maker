@@ -77,29 +77,27 @@ async function run(
       contentType: 'text/html',
       body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <nav aria-label="Breadcrumbs"><button>Assets</button></nav>
-        <button id="filter" aria-label="Filter by pack" hidden>Filter</button>
-        <div role="group" aria-label="Packs" hidden><button aria-pressed="false">${packLabel}</button></div>
+        <button id="filter" aria-label="Filter" hidden>Filter</button>
+        <div role="dialog" aria-label="Filter" hidden><label><input type="checkbox">${packLabel}</label><button>Apply filters</button></div>
         <div class="asset-browser-body"></div>
         <script>
           const body = document.querySelector('.asset-browser-body');
           const nav = document.querySelector('nav');
-          const filters = document.querySelector('[role=group]');
+          const filters = document.querySelector('[role=dialog]');
           const button = document.querySelector('#filter');
           button.onclick = () => { filters.hidden = false; };
-          filters.firstElementChild.onclick = () => {
-            filters.firstElementChild.setAttribute('aria-pressed', 'true');
-            render(['visual', 'lowpoly'], true);
-          };
+          const list = (body) => fetch('/api/catalog/browser', {
+            method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body),
+          });
+          filters.querySelector('input').onchange = () => list({path: ['visual', 'lowpoly'], packs: ['${packId}'], includeWaveforms: false});
+          filters.querySelector('button').onclick = () => { filters.hidden = true; render(['visual', 'lowpoly'], true); };
           async function render(path, filtered = false, cursor) {
-            const response = await fetch('/api/catalog/browser', {
-              method: 'POST', headers: {'content-type': 'application/json'},
-              body: JSON.stringify({path, packs: filtered ? ['${packId}'] : undefined, cursor}),
-            });
+            const response = await list({path, packs: filtered ? ['${packId}'] : undefined, cursor});
             const {categories, assets, nextCursor} = await response.json();
             if ('${variation}' === 'stale-filter' && filtered) return;
             button.hidden = path.length !== 2;
             if (path.length !== 2) filters.hidden = true;
-            nav.replaceChildren(...['Assets', ...path.map((step) => ({visual:'Visual', lowpoly:'Low poly', '${packId}':'${packLabel}', characters:'Characters'})[step])].map((label) => {
+            nav.replaceChildren(...['Assets', ...path.map((step) => ({visual:'Visual', lowpoly:'Low Poly', '${packId}':'${packLabel}', characters:'Characters'})[step])].map((label) => {
               const crumb = document.createElement('button');
               crumb.textContent = label;
               return crumb;
@@ -109,7 +107,7 @@ async function run(
             body.append(...categories.map(({id, label, count}) => {
               const card = document.createElement('button');
               card.className = 'asset-browser-category';
-              card.setAttribute('aria-label', label + ', ' + count + ' assets');
+              card.setAttribute('aria-label', (id === 'lowpoly' ? 'Low Poly' : label) + ', ' + count + ' assets');
               card.innerHTML = '<span class="asset-browser-child-count">' + count + '</span>';
               if ('${variation}' !== 'no-image' || id !== 'visual') {
                 card.innerHTML += '<img src="${cover}" srcset="${cover} 1x, ${cover2x} 2x" alt="">';
@@ -122,7 +120,7 @@ async function run(
             }), ...assets.map(({title, previews}) => {
               const tile = document.createElement('button');
               tile.className = 'asset-browser-asset';
-              tile.setAttribute('aria-label', title);
+              tile.setAttribute('aria-label', 'Review ' + title);
               tile.innerHTML = '<img src="' + previews.thumb + '" alt="">';
               if ('${variation}' === 'wrong-model-source') {
                 tile.firstElementChild.srcset = previews.thumb + ' 1x, ${otherModelImage} 2x';

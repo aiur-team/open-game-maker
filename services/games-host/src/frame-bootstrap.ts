@@ -144,13 +144,10 @@ const errorResponse = (status: number) =>
     },
   });
 
-/** Tells the app that this page arrived, before the browser starts on the runtime: that can take over 30 s (#3767). */
-const PAGE_ARRIVED = `<script>document.currentScript.remove();window.parent.postMessage({type:'ogm.frame.page'},'*');</script>`;
-
 /** The runtime as its own file, or inline where the games host has no public origin to name it by. */
 function runtimeTag(source: string, url: string | undefined, integrity: string | undefined): string {
   if (url)
-    return `${PAGE_ARRIVED}<script id="ogm-frame-runtime" src="${url}" integrity="${integrity}" crossorigin="anonymous"></script>`;
+    return `<script id="ogm-frame-runtime" src="${url}" integrity="${integrity}" crossorigin="anonymous"></script>`;
   return `<script>(() => {
   document.currentScript.remove();
   const bytes = Uint8Array.from(atob(${JSON.stringify(Buffer.from(source, 'utf8').toString('base64'))}), char => char.charCodeAt(0));

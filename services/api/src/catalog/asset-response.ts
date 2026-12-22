@@ -1,7 +1,9 @@
-import { catalogStyleFamily, type CatalogAsset } from '@ogm/asset-cards';
+import { catalogStyleFamily, type CatalogAsset, type CatalogIndex } from '@ogm/asset-cards';
 import { canonicalStyleFamily } from '@ogm/contracts';
 
 import { tileImage } from './browse-media.js';
+import type { CatalogSource } from './cache.js';
+import { audioRole } from './waveforms.js';
 
 /** The API exposes the curated look while retaining historical tags in the index for saved locks. */
 export function assetResponse(asset: CatalogAsset): CatalogAsset {
@@ -15,6 +17,33 @@ export function assetResponse(asset: CatalogAsset): CatalogAsset {
 /** The in-game grid needs neither detailed previews nor animation and source metadata. */
 export function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string {
   return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
+}
+
+/** A contact sheet is no cover: an audio pack's holds only waveforms, and the app draws its own art instead (#1693). */
+export function audioCover(asset?: CatalogAsset): string | undefined {
+  const { thumb, specimen, diorama } = asset?.previews ?? {};
+  return asset && (thumb ?? specimen ?? diorama) ? tileThumbnail(asset) : undefined;
+}
+
+const packCovers = new WeakMap<CatalogIndex, Map<string, string>>();
+
+/** The cover of a track's album. A saved catalogue already names it for every pack. */
+export function packCover(catalog: CatalogSource, packId: string): string | undefined {
+  if (catalog.snapshot) {
+    const cover = catalog.snapshot.scope.audioArt.get(packId);
+    return cover && audioCover(catalog.snapshot.asset(cover.id));
+  }
+  let covers = packCovers.get(catalog);
+  if (!covers) {
+    covers = new Map();
+    for (const asset of catalog.assets) {
+      if (asset.cardType !== 'collection' && (!audioRole(asset) || covers.has(asset.pack.id))) continue;
+      const cover = audioCover(asset);
+      if (cover) covers.set(asset.pack.id, cover);
+    }
+    packCovers.set(catalog, covers);
+  }
+  return covers.get(packId);
 }
 
 export function tileAsset(asset: CatalogAsset) {

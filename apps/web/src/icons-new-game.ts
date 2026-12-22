@@ -4,6 +4,7 @@ export const NEW_GAME_ICON_BODIES: Record<string, string> = {
   'ng-shooter':
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
   'ng-adventure': '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5z"/>',
+  'ng-rpg': '<path d="M14.5 17.5 21 11V3h-8l-6.5 6.5M5 9l10 10M3 21l6.5-6.5M3 18l3 3"/>',
   'ng-sports': '<circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/>',
   'ng-racing': '<path d="M5 21V4h12l-2 4 2 4H5"/>',
   'ng-strategy':
@@ -13,7 +14,7 @@ export const NEW_GAME_ICON_BODIES: Record<string, string> = {
   'ng-platformer': '<circle cx="14" cy="5" r="2"/><path d="M5 20l4-6 3 2 2-5 5 3M9 14l-2-3 5-3"/>',
   'ng-sim': '<path d="M4 11 12 4l8 7v9H4zM10 20v-5h4v5"/>',
   'ng-roguelike': '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01"/>',
-  'ng-craft': '<path d="M14 4l6 6-3 3-6-6zM11 7 4 20M14 13l-2 2"/>',
+  'ng-craft': '<path d="M3 21 14.5 9.5M6 5c5-3 10-2 13 1s4 8 1 13c-.4-4.2-2-7.4-4.7-10.1S9.8 5.5 6 5Z"/>',
   'ng-tcg': '<rect x="3" y="6" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
   'ng-rhythm': '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   'ng-retro':

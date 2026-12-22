@@ -4,6 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { cancelSpeech, enqueueSpeech } from '../voice-preferences/speech-queue';
 import { chatWorkQueryKey, settledConversationReply } from './chat-work';
+import { chatLimitLine } from './composer-errors';
 import { firstSendRefused, type GameConversationTurn } from './useGameConversation';
 
 export type GameVoiceCallbacks = {
@@ -50,7 +51,7 @@ export function startGameConversationVoice(
       const turn = turns.find((candidate) => candidate.requestId === entry.requestId);
       if (!turn) continue;
       const job = turn.jobId ? queries.getQueryData<MemberJob | null>(chatWorkQueryKey(turn.jobId)) : undefined;
-      const reply = settledConversationReply(turn, job);
+      const reply = turn.limit ?? settledConversationReply(turn, job);
       if (!reply) continue;
       entry.replied = true;
       callbacks.onReply(entry.requestId, reply);
@@ -72,6 +73,8 @@ export function startGameConversationVoice(
     const requestId = `${sessionId}-${requests.size}`;
     requests.set(key, { requestId, replied: false });
     return thread.send(text, requestId).catch((error: unknown) => {
+      // The call and the thread already say that the message waits for the limit.
+      if (chatLimitLine(error)) return;
       if (!closed) {
         callbacks.onError('delivery_unknown', 'The voice turn was not acknowledged.');
         if (firstSendRefused(error)) callbacks.onAccessLost();

@@ -216,6 +216,11 @@ if [[ "$PRIVATE_GAME_CONVERSATION" == 1 ]]; then
   printf '%s\n' 'game chat: answers in the chat'
 else
   printf '%s\n' 'game chat: OFF (VITE_PRIVATE_GAME_CONVERSATION in web.env); every message files a work ticket' >&2
+  if [[ "$WEB_PREVIEW" == 0 ]]; then
+    record_check 'game chat' failed
+    printf '%s\n' 'deploy: refusing to build the public app with the game chat off' >&2
+    exit 1
+  fi
 fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
   VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" VITE_GAMES_CDN_ORIGIN="$GAMES_CDN_ORIGIN" \

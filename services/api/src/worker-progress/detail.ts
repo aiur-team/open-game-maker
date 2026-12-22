@@ -5,6 +5,7 @@ import type { AppDeps } from '../app/types.js';
 import type { MediaSigner } from '../build-chat/store.js';
 import { aiurMediaTiming, capped, MAX_AIUR_MEDIA_BYTES } from '../commands/aiur-media.js';
 import { belongsToGame, type ticketScope } from './scope.js';
+import type { TaskPlan } from './task-plan.js';
 
 type Repository = { owner: string; name: string };
 type MediaKind = 'image' | 'video' | 'audio';
@@ -36,6 +37,8 @@ export type TicketDetailView = {
   mediaPending: number;
   mediaFailed?: boolean;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
+  // Scope and acceptance from OGM's own job plan, sent while aiur is off and has no workflow to show (#3661).
+  plan?: TaskPlan;
 };
 
 const KIND: Record<string, MediaKind> = { image: 'image', animated_image: 'image', video: 'video', audio: 'audio' };

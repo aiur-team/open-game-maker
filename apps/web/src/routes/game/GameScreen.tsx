@@ -2587,7 +2587,7 @@ export function GameScreen({
         {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? <EditPlayBar {...editorBar} /> : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
-          chatDisabledReason={agentEditDisabledReason}
+          chatDisabledReason={askChange.reason}
           suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}

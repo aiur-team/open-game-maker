@@ -1,11 +1,26 @@
 import type { ComposerErrorDetail } from '@aiur/conversation';
 import { apiFetch, ApiError } from '../../lib/api/client';
+import { agentsStartText, clockText } from '../energy/LimitReached';
 
+/** `text` is for the creator; `code` and `message` only go into the report. */
 export type ComposerFailure = { code: string; message: string; text: string };
 
-/** An Error with a stable code the composer can name to the creator and report. */
+/** An Error with a stable code that picks the creator's text and goes into the report. */
 export function codedError(code: string, message: string): Error & { code: string } {
   return Object.assign(new Error(message), { code });
+}
+
+/** What a refusal at a limit says, with the time to come back when the server gave one; nothing for other errors. */
+export function chatLimitLine(error: unknown): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 429) return undefined;
+  const { error: code, details } = (error.body ?? {}) as { error?: string; details?: { resetsAt?: string } };
+  const [limit, again] = code === 'conversation_upload_limit' ? ['Picture', 'send pictures'] : ['Message', 'write'];
+  if (!details?.resetsAt) return `${limit} limit reached. Try again later.`;
+  // The clock shows no seconds: name the next full minute, or a try at that time could still be too early.
+  const at = new Date(Math.ceil(Date.parse(details.resetsAt) / 60_000) * 60_000);
+  const today = at.toDateString() === new Date().toDateString();
+  const time = today ? `at ${clockText(at)}` : agentsStartText(at.toISOString());
+  return `${limit} limit reached. You can ${again} again ${time}.`;
 }
 
 function errorCode(error: unknown): string {
@@ -57,7 +72,8 @@ function creatorText(action: ComposerErrorDetail['action'], code: string): strin
 
 export function describeComposerError({ action, error }: ComposerErrorDetail): ComposerFailure {
   const code = errorCode(error);
-  return { code, message: errorMessage(error), text: `${creatorText(action, code)} (${action}: ${code})` };
+  const limit = action === 'send' ? chatLimitLine(error) : undefined;
+  return { code, message: errorMessage(error), text: limit ?? creatorText(action, code) };
 }
 
 /** Best effort: the report must never surface a second error to the creator. */

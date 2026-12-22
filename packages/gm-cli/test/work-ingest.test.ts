@@ -6,15 +6,15 @@ import { command } from '../src/commands/work/ingest.js';
 import type { GmContext } from '../src/command.js';
 import { testTempDir as tempDir } from '../../../scripts/test/temp-directories.js';
 
-// `gh api --paginate --jq <filter> <url>` answers with the JSON lines the filter would print.
+// `gh api --paginate --jq <filter> <url>` answers with the JSON lines the filter would print; comments go through the
+// command's own filter, printed raw as gh prints strings.
 function fakeGh(root: string, routes: Record<string, string[]>): string {
   const bin = join(root, 'bin');
   mkdirSync(bin, { recursive: true });
   const cases = Object.entries(routes)
     .map(([url, lines]) => {
-      // gh emits string values raw unless the filter explicitly encodes them as JSON.
-      const check = url.includes('/comments?') ? `[ "$4" = '.[].body | tojson' ] || exit 1\n` : '';
-      return `  ${url}) ${check}cat <<'EOF'\n${lines.join('\n')}\nEOF\n  ;;`;
+      const print = url.includes('/comments?') ? 'jq -r "$4"' : 'cat';
+      return `  ${url}) ${print} <<'EOF'\n${lines.join('\n')}\nEOF\n  ;;`;
     })
     .join('\n');
   writeFileSync(join(bin, 'gh'), `#!/bin/sh\ncase "$5" in\n${cases}\n  *) exit 1 ;;\nesac\n`);
@@ -27,8 +27,11 @@ const list = (repo: string) =>
 const comments = (repo: string, n: number) => `'repos/${repo}/issues/${n}/comments?per_page=100'`;
 // The runner's comment carries only a key; the creator's words stay in OGM.
 const pointer = (key: string) => `A message from the app is waiting (\`ogm-msg:${key}\`).\n\n<!-- ogm-msg:${key} -->`;
-const issue = (number: number, labels: string[], comments = 0) =>
-  JSON.stringify({ number, labels, updated_at: '2026-12-18T10:00:00Z', comments, pull: false });
+const posted = (...comments: [body: string, author_association?: string][]) => [
+  JSON.stringify(comments.map(([body, author_association = 'COLLABORATOR']) => ({ body, author_association }))),
+];
+const issue = (number: number, labels: string[], comments = 0, updated_at = '2026-12-18T10:00:00Z') =>
+  JSON.stringify({ number, labels, updated_at, comments, pull: false });
 
 // App-filed work must reach the fleet queue with no hand-written line, and each app message must reach its worker once.
 it('queues app work oldest first, resumes a worker with new messages once, and skips held tickets', async () => {
@@ -44,8 +47,8 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
       issue(11, ['source:app', 'agent:todo', 'pc:todo']),
       issue(13, ['source:app', 'agent:todo', 'hold']),
     ],
-    [comments('o/games', 5)]: [JSON.stringify(pointer('m1'))],
-    [comments('o/games', 6)]: [JSON.stringify('A worker note without a marker'), JSON.stringify(pointer('turn-7'))],
+    [comments('o/games', 5)]: posted([pointer('m1')]),
+    [comments('o/games', 6)]: posted(['A worker note without a marker'], [pointer('turn-7')]),
     [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])],
   });
   const output: string[] = [];
@@ -69,6 +72,36 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
   expect(await command.run(ctx, [], flags)).toBe(0);
   // Still todo until the launcher moves it; the tick drops lines already queued or running. No message repeats.
   expect(output).toEqual(['og 5', 'core 12']);
+});
+
+// The launcher reads this moments after the app posts, when GitHub's list can still miss the comment (#3313). The core
+// repository is public, so a stranger's copy of the marker must not start a worker.
+it("resumes for a comment GitHub listed late, and never for a stranger's marker", async () => {
+  const root = tempDir('gm-work-ingest-late-');
+  const output: string[] = [];
+  const run = (listed: string) => {
+    const bin = fakeGh(root, {
+      [list('o/core')]: [listed],
+      [comments('o/core', 6)]: posted([pointer('forged'), 'NONE'], [pointer('m2')]),
+    });
+    const ctx = {
+      cwd: root,
+      env: { PATH: `${bin}:/usr/bin:/bin` },
+      json: false,
+      out: (line: string) => output.push(line),
+      err() {},
+    } as unknown as GmContext;
+    return command.run(ctx, [], { state: 'ingest.json', repo: ['core=o/core'] });
+  };
+  const labels = ['source:app', 'agent:human-review'];
+  const justNow = new Date(Date.now() - 5_000).toISOString();
+
+  expect(await run(issue(6, labels))).toBe(0);
+  expect(output).toEqual([]);
+  expect(await run(issue(6, labels, 2, justNow))).toBe(0);
+  expect(output).toEqual([
+    `core 6 --resume --note 'New messages from the app (m2): read them with gm work messages o/core#6'`,
+  ]);
 });
 
 it('lists only app work ready for dispatch without reading comments or touching message state', async () => {

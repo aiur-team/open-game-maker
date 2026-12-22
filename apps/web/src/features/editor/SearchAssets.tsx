@@ -11,7 +11,7 @@ import { EditorIcon, PanelTools, useEditorShell } from './shell';
  */
 export function SearchAssets({ path }: { path: readonly string[] }) {
   const { gameId, editor } = useEditorShell();
-  const { openChat } = usePanelNavigation();
+  const { openChat, chatDisabledReason } = usePanelNavigation();
   const [opener, setOpener] = useState<HTMLButtonElement>();
   const { onAttachAssets, agentEditDisabledReason } = editor;
   const close = () => setOpener(undefined);
@@ -36,7 +36,7 @@ export function SearchAssets({ path }: { path: readonly string[] }) {
           readOnly={editor.session.readOnly}
           onClose={close}
           onAttach={
-            onAttachAssets && !agentEditDisabledReason
+            onAttachAssets && !agentEditDisabledReason && !chatDisabledReason
               ? (items) => {
                   onAttachAssets(items);
                   close();

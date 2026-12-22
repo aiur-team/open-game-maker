@@ -15,6 +15,7 @@ import './features/settings/text-scale.css';
 import { installTheme } from './features/settings/theme';
 import { installTelemetry } from './features/telemetry/telemetry';
 import { refreshAssetPass } from './lib/api/asset-pass';
+import { retryRefusedMedia } from './lib/api/refused-media';
 import { watchAwake } from './lib/awake';
 import { initFocus, startGamepadPoller } from './lib/input';
 import { preparePlayDocument, watchPlayDocument } from './routes/game/play-document';
@@ -38,6 +39,7 @@ if (!preparePlayDocument()) {
   if (import.meta.env.PROD) watchForNewDeploy();
   installErrorCapture();
   installTelemetry();
+  retryRefusedMedia();
   void flushQueue();
   initFocus();
   startGamepadPoller();
