@@ -30,7 +30,7 @@ export function AccountResources() {
         )
       ) : (
         <div className={wide ? 'ogm-board rs-settings rs-desk' : 'ogm-board rs-settings'}>
-          <ResourcesBody>
+          <ResourcesBody rows>
             <div className="rs-main">
               <MineralsByModel />
               <ResourceGames wide={wide} />

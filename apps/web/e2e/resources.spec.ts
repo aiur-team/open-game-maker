@@ -50,10 +50,9 @@ test('Settings gives a maker what is left by model and by game, in percentages o
   const shot = await frame(page, info);
   await page.goto('/settings/energy');
 
-  // The tightest model sets the Minerals card: a build stops there, whatever the other has left.
-  const card = page.getByRole('region', { name: 'Minerals', exact: true });
-  await expect(card).toContainText('50%');
-  await expect(page.getByRole('region', { name: 'Gas' })).toContainText(/40%.*Resets .*12:00 AM PST.*Monthly/u);
+  // The tightest model sets the Minerals figure: a build stops there, whatever the other has left.
+  await expect(page.getByRole('region', { name: 'Minerals', exact: true })).toContainText('50% left');
+  await expect(page.getByRole('region', { name: 'Gas' })).toContainText(/40% left.*Resets .*12:00 AM PST · Monthly/u);
   const byModel = page.getByRole('region', { name: 'Minerals by model' });
   await expect(byModel.getByRole('group', { name: 'Claude' })).toContainText(/74%.*Resets .*9:00 AM PST.*Weekly/u);
   await expect(byModel.getByRole('group', { name: 'Codex' })).toContainText(

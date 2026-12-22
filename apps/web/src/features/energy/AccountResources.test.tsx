@@ -136,10 +136,9 @@ describe('Settings > Resources (#2158)', () => {
     serve('none', { ...baseView, sources });
     const minerals = await screen.findByRole('region', { name: 'Minerals' });
     // Codex is stale, so Claude's reading sets the figure and its reset, in the viewer's own named time zone.
-    expect(minerals).toHaveTextContent(/47%left/);
-    expect(minerals).toHaveTextContent(/Resets .*Nov.*\d:\d\d.*(?:UTC|GMT|[A-Z]{2,4}T)/);
-    expect(minerals).toHaveTextContent('Weekly');
-    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent('80%left');
+    expect(minerals).toHaveTextContent('47% left');
+    expect(minerals).toHaveTextContent(/Resets .*Nov.*\d:\d\d.*(?:UTC|GMT|[A-Z]{2,4}T).* · Weekly/);
+    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent('80% left');
 
     const models = screen.getByRole('region', { name: 'Minerals by model' });
     const claude = within(models).getByRole('group', { name: 'Claude' });
@@ -175,7 +174,7 @@ describe('Settings > Resources (#2158)', () => {
   it('treats a stale provider percentage as unknown on the page and the ring', async () => {
     const view = { ...baseView, sources: [{ ...sources[0]!, usedPercent: 90, stale: true }] };
     serve('none', view);
-    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('—left');
+    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent(/^Minerals—$/);
     const { energyLeftPercent } = await import('./api');
     expect(energyLeftPercent(view)).toBeNull();
   });

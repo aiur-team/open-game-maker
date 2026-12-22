@@ -2,7 +2,7 @@ import type { EnergyResource } from '@ogm/contracts/browser';
 import { useEnergyAdmin } from './api';
 import { amount } from './EnergyAdmin';
 import { periodText, resetText } from './resource-format';
-import { ResourcesError } from './ResourceRows';
+import { Meter, ResourcesError } from './ResourceRows';
 
 // Admin Sources (Resources.dc.html:121-150): every provider allowance behind the two cards. On a phone Gas follows
 // Minerals in one list; wide screens show Gas in the second column.
@@ -17,7 +17,7 @@ export function Sources({ gas }: { gas: boolean }) {
         Minerals
       </div>
       {coding.map((source) => (
-        <Meter key={`${source.id}:${source.account}`} source={source} tone="min" />
+        <SourceMeter key={`${source.id}:${source.account}`} source={source} tone="min" />
       ))}
       {gas && <GasMeters resources={admin.data.resources} capPadding="8px 6px 0" />}
     </div>
@@ -42,31 +42,19 @@ function GasMeters({ resources, capPadding }: { resources: EnergyResource[]; cap
         Gas
       </div>
       {paid.map((source) => (
-        <Meter key={`${source.id}:${source.account}`} source={source} tone="gas" />
+        <SourceMeter key={`${source.id}:${source.account}`} source={source} tone="gas" />
       ))}
     </>
   );
 }
 
-function Meter({ source, tone }: { source: EnergyResource; tone: 'min' | 'gas' }) {
+function SourceMeter({ source, tone }: { source: EnergyResource; tone: 'min' | 'gas' }) {
   const left =
     source.left !== null && source.limit
       ? Math.round((Math.min(source.left, source.limit) / source.limit) * 100)
       : null;
-  const note = sourceNote(source);
   const label = source.account ? `${source.label} · ${source.account}` : source.label;
-  return (
-    <div className="meter">
-      <div className="hd">
-        {label}
-        <b>{left === null ? '—' : `${left}% left`}</b>
-      </div>
-      <div className={`bar ${tone}`}>
-        <b style={{ width: `${left ?? 0}%` }} />
-      </div>
-      <div className="r">{note}</div>
-    </div>
-  );
+  return <Meter label={label} left={left} tone={tone} note={sourceNote(source)} />;
 }
 
 // The board's note line: "Resets Thu 17 Dec, 09:00 · weekly · measured", "$3.00 of $5.00 · resets Fri 1 Jan · ledger".

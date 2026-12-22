@@ -4,21 +4,31 @@ import { useEnergy, useEnergyAdmin } from './api';
 import { amount } from './EnergyAdmin';
 import { periodText, resetText } from './resource-format';
 import { bindingReading, remainingPercent, resourceReadings, type Resource } from './resource-readings';
-import { RESOURCE_ICONS } from './ResourceRows';
+import { Meter, RESOURCE_ICONS } from './ResourceRows';
 
-/** The two cards every context opens with (Resources.dc.html:27-40): % left, the reset and its period. */
-export function ResourceBalances({ admin = false }: { admin?: boolean }) {
+/**
+ * The two balances every context opens with: % left, the reset and its period. Cards (Resources.dc.html:27-40), or the
+ * rows of Settings' own board (SettingsModels2158.dc.html:147-150).
+ */
+export function ResourceBalances({ admin = false, rows = false }: { admin?: boolean; rows?: boolean }) {
   const { data } = useEnergy();
-  // Nothing until the readings arrive: a loading card must not read as an unknown balance.
+  // Nothing until the readings arrive: a loading balance must not read as an unknown one.
   if (!data) return null;
   // Bundles written before #1217 carry no sources (EnergyWindows reads them the same way).
   const sources = data.sources ?? [];
+  if (rows)
+    return (
+      <div className="rs-top">
+        <BalanceRow resource="minerals" sources={sources} />
+        <BalanceRow resource="gas" sources={sources} />
+      </div>
+    );
   return (
     <div className="rs-top">
-      <Balance resource="minerals" sources={sources} />
-      <Balance resource="gas" sources={sources}>
+      <BalanceCard resource="minerals" sources={sources} />
+      <BalanceCard resource="gas" sources={sources}>
         {admin && <GasDollars />}
-      </Balance>
+      </BalanceCard>
     </div>
   );
 }
@@ -31,7 +41,35 @@ function GasDollars() {
   return <span>{`${amount(fal.left, 'usd')} of ${amount(fal.limit, 'usd')} left`}</span>;
 }
 
-function Balance({
+const NAMES = { minerals: 'Minerals', gas: 'Gas' } as const;
+const TONES = { minerals: 'min', gas: 'gas' } as const;
+
+function balance(sources: EnergySource[], resource: Resource) {
+  const readings = resourceReadings(sources, resource);
+  const binding = bindingReading(readings);
+  return {
+    left: remainingPercent(readings),
+    reset: binding?.resetsAt ? `Resets ${resetText(binding.resetsAt)}` : null,
+    period: binding ? periodText(binding) : null,
+  };
+}
+
+function BalanceRow({ resource, sources }: { resource: Resource; sources: EnergySource[] }) {
+  const { left, reset, period } = balance(sources, resource);
+  return (
+    <div role="region" aria-label={NAMES[resource]}>
+      <Meter
+        label={NAMES[resource]}
+        icon={RESOURCE_ICONS[resource]}
+        left={left}
+        tone={TONES[resource]}
+        note={[reset, period].filter(Boolean).join(' · ')}
+      />
+    </div>
+  );
+}
+
+function BalanceCard({
   resource,
   sources,
   children,
@@ -40,16 +78,12 @@ function Balance({
   sources: EnergySource[];
   children?: ReactNode;
 }) {
-  const name = resource === 'minerals' ? 'Minerals' : 'Gas';
-  const readings = resourceReadings(sources, resource);
-  const left = remainingPercent(readings);
-  const binding = bindingReading(readings);
-  const period = binding ? periodText(binding) : null;
+  const { left, reset, period } = balance(sources, resource);
   return (
-    <div role="region" aria-label={name} className={`pane rs-card ${resource === 'minerals' ? 'min' : 'gas'}`}>
+    <div role="region" aria-label={NAMES[resource]} className={`pane rs-card ${TONES[resource]}`}>
       <div className="hd">
         <img src={RESOURCE_ICONS[resource]} alt="" />
-        <span className="h3">{name}</span>
+        <span className="h3">{NAMES[resource]}</span>
       </div>
       <div className="rs-pct">
         <b>{left === null ? '—' : `${left}%`}</b>
@@ -59,7 +93,7 @@ function Balance({
         <b style={{ width: `${left ?? 0}%` }} />
       </div>
       <div className="rs-reset">
-        {binding?.resetsAt && `Resets ${resetText(binding.resetsAt)}`}
+        {reset}
         {period && <span>{period}</span>}
         {children}
       </div>

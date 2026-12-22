@@ -71,8 +71,16 @@ export function ResourcesScreen(props: ResourcesProps) {
   );
 }
 
-/** What every Resources page holds: the two cards, then its own lists, whose Minerals shares follow the cards. */
-export function ResourcesBody({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
+/** What every Resources page holds: the two balances, then its own lists, whose Minerals shares follow them. */
+export function ResourcesBody({
+  admin = false,
+  rows = false,
+  children,
+}: {
+  admin?: boolean;
+  rows?: boolean;
+  children: ReactNode;
+}) {
   const { data } = useEnergy();
   // Row shares are of this week's recorded use, so scale them by the weekly window only.
   const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
@@ -80,7 +88,7 @@ export function ResourcesBody({ admin = false, children }: { admin?: boolean; ch
   return (
     <MineralsUsed.Provider value={left === null ? null : 100 - left}>
       <div className="rs-body">
-        <ResourceBalances admin={admin} />
+        <ResourceBalances admin={admin} rows={rows} />
         {children}
       </div>
     </MineralsUsed.Provider>

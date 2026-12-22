@@ -36,7 +36,7 @@
   --studio-orb-right: max(40px, var(--safe-r));
 }
 
-/* Ticket 2158: Minerals by model leads the lists; the priority order and Build quality sit under the cards on a desktop. */
+/* Ticket 2158: Minerals by model leads the lists; the priority order and Build quality sit under the balances on a desktop. */
 .ogm-board.rs-desk .rs-body {
   grid-template-rows: auto minmax(0, 1fr);
 }
@@ -81,6 +81,18 @@
 .ogm-board.rs-settings :is(.rs-col, .rs-aside) {
   max-height: none;
   overflow: visible;
+}
+/* Its board stacks the balances as rows, 16px apart (SettingsModels2158.dc.html:22-23), and gives them 560px of the
+   desktop's 1328 (:81), a share here so narrower desktops keep room for the lists. */
+.ogm-board.rs-settings :is(.rs-body, .rs-top, .rs-main) {
+  row-gap: 16px;
+}
+.ogm-board.rs-settings .rs-top {
+  grid-template-columns: minmax(0, 1fr);
+}
+.ogm-board.rs-settings.rs-desk .rs-body {
+  grid-template-columns: minmax(0, 560fr) minmax(0, 768fr);
+  column-gap: 32px;
 }
 .ogm-board .rs-quality {
   flex-wrap: wrap;

@@ -29,6 +29,35 @@ export function BackIcon() {
   );
 }
 
+/** The boards' .meter: a name, what is left of it with its bar, and a note under it. */
+export function Meter({
+  label,
+  icon,
+  left,
+  tone,
+  note,
+}: {
+  label: string;
+  icon?: string;
+  left: number | null;
+  tone: 'min' | 'gas';
+  note: string;
+}) {
+  return (
+    <div className="meter">
+      <div className="hd">
+        {icon && <img src={icon} alt="" style={{ width: 20, height: 20 }} />}
+        {label}
+        <b>{left === null ? '—' : `${left}% left`}</b>
+      </div>
+      <div className={`bar ${tone}`}>
+        <b style={{ width: `${left ?? 0}%` }} />
+      </div>
+      {note && <div className="r">{note}</div>}
+    </div>
+  );
+}
+
 function Value({ resource, percent, dim }: { resource: 'minerals' | 'gas'; percent: number | null; dim?: boolean }) {
   return (
     <span className={dim ? 'rs-v none' : 'rs-v'}>
