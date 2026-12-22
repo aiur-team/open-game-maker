@@ -31,11 +31,12 @@ export class ViewportTracker {
     this.dpr = options.dpr ?? (() => devicePixelRatio);
     this.visualViewport = options.visualViewport === undefined ? window.visualViewport : options.visualViewport;
     this.probe = document.createElement('div');
+    /* The page can lay its own bar over the game: `--game-cover-top` on the container is how far down that reaches. */
     Object.assign(this.probe.style, {
       position: 'fixed',
       visibility: 'hidden',
       pointerEvents: 'none',
-      paddingTop: 'env(safe-area-inset-top)',
+      paddingTop: 'calc(env(safe-area-inset-top, 0px) + var(--game-cover-top, 0px))',
       paddingRight: 'env(safe-area-inset-right)',
       paddingBottom: 'env(safe-area-inset-bottom)',
       paddingLeft: 'env(safe-area-inset-left)',
@@ -89,6 +90,8 @@ export class ViewportTracker {
     if (typeof ResizeObserver === 'undefined') return () => undefined;
     const observer = new ResizeObserver(callback);
     observer.observe(element);
+    /* Its padding is the insets, which can change while the container stays as it is. */
+    observer.observe(this.probe, { box: 'border-box' });
     return () => observer.disconnect();
   };
 
