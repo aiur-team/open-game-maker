@@ -10,6 +10,7 @@ import {
   latestTerminalJob,
   requireChatAvailable,
   requireQaChatIdentity,
+  resolveOpenTask,
   resolveTerminalChat,
 } from '../../qa-chat-access.js';
 import { chatWorkSnapshot, qaChatGameOwner, talkWorkSnapshot, withChatAuditLocks } from '../../qa-chat-audit.js';
@@ -28,7 +29,9 @@ const SESSION_KEYS = [
   'OGM_QA_SESSION_COOKIE',
   'OGM_QA_SESSION_EXPIRES',
 ];
-type ChatSelection = ChatTarget | { surface: 'ticket'; gameId: string; terminalJobId: string };
+type ChatSelection =
+  ChatTarget | { surface: 'ticket'; gameId: string; terminalJobId: string } | { surface: 'ticket'; openJobId: string };
+const JOB = /^(?:latest|j_[A-Za-z0-9_-]+)$/u;
 
 function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelection {
   const [surface] = args;
@@ -46,18 +49,21 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelecti
   if (flags['slow-reply'] && (flags.voice || (surface !== 'editor' && surface !== 'game')))
     throw new UsageError('--slow-reply is only for typed editor or game chat', HELP);
   const terminalJobId = flags['terminal-job'];
-  if (terminalJobId !== undefined && surface !== 'ticket')
-    throw new UsageError('--terminal-job is only for ticket chat', HELP);
+  const openJobId = flags['open-job'];
+  if ((terminalJobId !== undefined || openJobId !== undefined) && surface !== 'ticket')
+    throw new UsageError('--terminal-job and --open-job are only for ticket chat', HELP);
   if (surface === 'executor' || surface === 'new-game') return { surface };
+  if (openJobId !== undefined) {
+    const others = [terminalJobId, flags.ticket, flags.game];
+    if (typeof openJobId !== 'string' || !JOB.test(openJobId) || others.some((flag) => flag !== undefined))
+      throw new UsageError('use --open-job <job id|latest> without --game, --ticket or --terminal-job', HELP);
+    return { surface: 'ticket', openJobId };
+  }
   const gameId = flags.game;
   if (typeof gameId !== 'string' || !gameId.trim()) throw new UsageError('--game is required', HELP);
   if (surface === 'editor' || surface === 'game') return { surface, gameId };
   if (terminalJobId !== undefined) {
-    if (
-      typeof terminalJobId !== 'string' ||
-      !/^(?:latest|j_[A-Za-z0-9_-]+)$/u.test(terminalJobId) ||
-      flags.ticket !== undefined
-    )
+    if (typeof terminalJobId !== 'string' || !JOB.test(terminalJobId) || flags.ticket !== undefined)
       throw new UsageError('use --terminal-job <job id|latest> without --ticket', HELP);
     return { surface, gameId, terminalJobId };
   }
@@ -80,14 +86,18 @@ async function availableTarget(
     const jobId =
       terminalJobId === 'latest' ? await latestTerminalJob(origin, gameId, ownerId, qa, request) : terminalJobId;
     target = await resolveTerminalChat(origin, gameId, jobId, ownerId, qa, request);
-  } else target = selected;
+  } else if ('openJobId' in selected) target = await resolveOpenTask(origin, selected.openJobId, ownerId, qa, request);
+  else target = selected;
   await requireChatAvailable(origin, target, qa, request);
   return target;
 }
 
-/** Talk has no game yet and the Executor serves every game; the other chats belong to the QA game. */
+/**
+ * Talk has no game yet, an unfinished task may be in any of the QA maker's games and the Executor serves every game;
+ * the other chats belong to the QA game.
+ */
 async function workSnapshot(target: ChatTarget, db: string, repos: string[], gameId: string, ownerId: string) {
-  if (target.surface === 'new-game') return talkWorkSnapshot(db, ownerId);
+  if (target.surface === 'new-game' || 'openJob' in target) return talkWorkSnapshot(db, ownerId);
   return chatWorkSnapshot(db, repos, target.surface === 'executor' ? undefined : gameId);
 }
 
@@ -95,7 +105,7 @@ export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
   usage:
-    'editor|game|executor|new-game|ticket --sha <deployed sha> [--game <id>] [--ticket <number> | --terminal-job <id|latest>] [--voice | --slow-reply] [--out <dir>]',
+    'editor|game|executor|new-game|ticket --sha <deployed sha> [--game <id>] [--ticket <number> | --terminal-job <id|latest> | --open-job <id|latest>] [--voice | --slow-reply] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
     sha: { type: 'string', help: 'the 40-character SHA served by the preview' },
@@ -104,6 +114,10 @@ export const command: GmCommand = {
     'terminal-job': {
       type: 'string',
       help: 'existing done, failed or cancelled QA job, or latest for the newest one; opens its Activity card',
+    },
+    'open-job': {
+      type: 'string',
+      help: 'unfinished job of the QA maker in any of its games, or latest for the newest one; opens its Activity card',
     },
     voice: { type: 'boolean', help: 'check a spoken question and completed reply playback on the private editor' },
     'slow-reply': {

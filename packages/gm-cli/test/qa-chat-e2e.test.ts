@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import { newChatWork } from '../src/qa-chat-audit.js';
 import { chatSendPath, chatWriteGuard } from '../src/qa-chat-e2e.js';
-import { matchesChatScope, type ChatTarget, type TerminalChatTarget } from '../src/qa-chat-surfaces.js';
+import {
+  matchesChatScope,
+  type ChatTarget,
+  type OpenTaskTarget,
+  type TerminalChatTarget,
+} from '../src/qa-chat-surfaces.js';
 import { editorReplyWasSpoken, isEditorVoicePhrase } from '../src/qa-editor-voice.js';
 
 const origin = 'https://preview.example.test';
@@ -13,6 +18,7 @@ const terminal: TerminalChatTarget = {
   gameId: 'qa-game',
   terminalJob: { id: 'j_closed', branchId: 'branch-old', title: 'Finished task' },
 };
+const open: OpenTaskTarget = { surface: 'ticket', gameId: 'qa-game', openJob: { id: 'j_open', title: 'Open task' } };
 
 describe('preview chat write guard', () => {
   const surfaces = [
@@ -21,6 +27,7 @@ describe('preview chat write guard', () => {
     [{ surface: 'executor' }, '', { text: prompt }],
     [{ surface: 'ticket', gameId: 'qa-game', ticket: '12' }, '', { text: prompt }],
     [terminal, '?branch=branch-old&job=j_closed', { message: prompt }],
+    [open, '', { text: prompt }],
   ] satisfies [ChatTarget, string, Record<string, string>][];
 
   it.each(surfaces)('allows only one intended turn on %o', (target, query, body) => {
@@ -127,6 +134,18 @@ it('keeps New Game Talk to one draft and one message in it', () => {
 });
 
 describe('preview private conversation voice guard', () => {
+  // The chat of a task without a ticket probes as an edit bound to its job, one with a ticket as its build.
+  it.each([
+    { kind: 'edit', session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd' },
+    { kind: 'build', ticket: '12' },
+  ])('allows the token probe of only the selected unfinished task: %o', (probe) => {
+    const url = new URL('/api/v1/voice/token', origin);
+    const guard = chatWriteGuard(origin, open, prompt, sha);
+    const target = { ...probe, game_id: 'qa-game', creator_id: 'qa-owner', job_id: 'j_open' };
+    expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...target, job_id: 'j_other' } }, sha)).toBe(false);
+  });
+
   it.each(['editor', 'game'] as const)(
     'allows a private %s voice probe only for the selected game and branch',
     (surface) => {

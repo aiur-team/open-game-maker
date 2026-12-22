@@ -10,13 +10,20 @@ export type ChatTarget =
   | { surface: 'executor' }
   | { surface: 'new-game' }
   | { surface: 'ticket'; gameId: string; ticket: string }
-  | TerminalChatTarget;
+  | TerminalChatTarget
+  | OpenTaskTarget;
 
 export type TerminalChatTarget = {
   surface: 'ticket';
   gameId: string;
   terminalJob: { id: string; branchId: string; title: string };
 };
+
+/** A task that has not finished: its chat is the job's own thread, not a game conversation (#3257). */
+export type OpenTaskTarget = { surface: 'ticket'; gameId: string; openJob: { id: string; title: string } };
+
+/** These threads are read as a stream that stays open. */
+export const isStreamedChat = (target: ChatTarget) => target.surface === 'new-game' || 'openJob' in target;
 
 export function gameChatScope(target: ChatTarget): { branch: string; job?: string } | undefined {
   if ('terminalJob' in target) return { branch: target.terminalJob.branchId, job: target.terminalJob.id };
@@ -28,6 +35,7 @@ export function gameChatScope(target: ChatTarget): { branch: string; job?: strin
 export function chatSendPath(target: ChatTarget, draftId = ''): string {
   if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
   if (target.surface === 'new-game') return `/api/v1/jobs/${encodeURIComponent(`draft:${draftId}`)}/chat`;
+  if ('openJob' in target) return `/api/v1/jobs/${encodeURIComponent(target.openJob.id)}/chat`;
   const game = encodeURIComponent(target.gameId);
   if (target.surface === 'editor' || target.surface === 'game' || 'terminalJob' in target)
     return `/api/v1/games/${game}/conversation/messages`;
@@ -82,18 +90,22 @@ function chatSurfacePath(target: ChatTarget): string {
     case 'new-game':
       return '/new?step=talk';
     case 'ticket':
-      if ('terminalJob' in target) return `/all/activity?game=${encodeURIComponent(target.gameId)}`;
+      if (!('ticket' in target)) return `/all/activity?game=${encodeURIComponent(target.gameId)}`;
       return `/all/activity?ticket=${encodeURIComponent(`${target.gameId}#${target.ticket}`)}`;
   }
 }
 
-async function revealTerminalJob(page: Page, target: TerminalChatTarget): Promise<Locator> {
+async function revealJob(page: Page, target: TerminalChatTarget | OpenTaskTarget): Promise<Locator> {
   const chat = page.locator('.job-conversation-models .build-chat-chat');
   if (!(await chat.isVisible())) {
-    const completed = page.getByRole('region', { name: /^(Completed|Done today)$/u });
-    const card = completed
+    const [groups, { title }] =
+      'openJob' in target
+        ? [/^(Needs you|Working|Next)$/u, target.openJob]
+        : [/^(Completed|Done today)$/u, target.terminalJob];
+    const card = page
+      .getByRole('region', { name: groups })
       .getByRole('button')
-      .filter({ has: page.getByText(target.terminalJob.title, { exact: true }) });
+      .filter({ has: page.getByText(title, { exact: true }) });
     await card.scrollIntoViewIfNeeded({ timeout: ACTION_TIMEOUT });
     await tapChatButton(page, card);
   }
@@ -151,9 +163,9 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       break;
     case 'ticket':
       chat =
-        'terminalJob' in target
-          ? await revealTerminalJob(page, target)
-          : page.getByRole('dialog').and(page.locator('.ticket-conversation-dialog'));
+        'ticket' in target
+          ? page.getByRole('dialog').and(page.locator('.ticket-conversation-dialog'))
+          : await revealJob(page, target);
       break;
   }
   await chat.getByRole('log', { name: '', exact: true }).waitFor({ state: 'visible', ...timeout });

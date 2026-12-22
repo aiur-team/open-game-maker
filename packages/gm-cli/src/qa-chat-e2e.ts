@@ -9,6 +9,7 @@ import { newChatWork, type ChatWork } from './qa-chat-audit.js';
 import {
   chatSendPath,
   gameChatScope,
+  isStreamedChat,
   matchesChatScope,
   openChatSurface,
   revealChatSurface,
@@ -69,9 +70,10 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
   if (target.surface === 'editor' || target.surface === 'game')
     return voice.kind === 'game_conversation' && voice.game_id === target.gameId && voice.branch_id === 'main';
   if (target.surface === 'new-game') return voice.kind === 'scope';
+  if ('openJob' in target)
+    return (voice.kind === 'build' || voice.kind === 'edit') && voice.job_id === target.openJob.id;
   return (
-    target.surface === 'ticket' &&
-    !('terminalJob' in target) &&
+    'ticket' in target &&
     voice.kind === 'ticket' &&
     !voice.daemon &&
     voice.game_id === target.gameId &&
@@ -190,8 +192,8 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
       method === 'GET' &&
       url.origin === config.origin &&
       (request.isNavigationRequest() ||
-        // Talk's thread is a stream that stays open, so it cannot be fetched whole.
-        (url.pathname === guard.path && config.target.surface !== 'new-game') ||
+        // A stream stays open, so it cannot be fetched whole.
+        (url.pathname === guard.path && !isStreamedChat(config.target)) ||
         url.pathname === '/api/v1/me');
     const apiWrite = url.pathname.startsWith('/api/v1/') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
     if (!previewRead && !apiWrite) return route.continue();
@@ -359,7 +361,9 @@ export async function chatE2e(browser: Browser, config: Config) {
   const prompt =
     'terminalJob' in config.target
       ? `Just a question, please don't retry or change anything. Can you explain how this task ended? Include ${marker} in your reply.`
-      : `Can you read this message? Please reply with just ${marker}.`;
+      : 'openJob' in config.target
+        ? `Just a question, please don't change anything. Has this task started yet? Include ${marker} in your reply.`
+        : `Can you read this message? Please reply with just ${marker}.`;
   const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha, config.voice);
   let before: ChatWork | undefined;
   let work: ReturnType<typeof newChatWork> | undefined;
@@ -415,6 +419,7 @@ export async function chatE2e(browser: Browser, config: Config) {
     ...(config.voice ? { voice: true } : {}),
     ...(config.proxyLimitMs ? { cutAtMs: config.proxyLimitMs } : {}),
     ...('terminalJob' in config.target ? { terminalJobId: config.target.terminalJob.id } : {}),
+    ...('openJob' in config.target ? { openJobId: config.target.openJob.id } : {}),
     sha: config.sha,
     replyMs,
     work,

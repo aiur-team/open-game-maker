@@ -1119,8 +1119,8 @@ Run the WebKit text checks against the private shared preview as the fixed QA ma
 `ops/bin/ogm-qa-session` renews that account's session. `ops/bin/ogm-qa-chat-session` derives a mode-0600
 `qa-chat.env` from the current QA session and host preview/API configuration. The MVP post-deploy check runs
 both scripts automatically. For a manual check, run both before invoking `gm qa chat-e2e`. The host needs read
-access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs either an existing QA
-ticket with a worker listening for messages or a finished QA job. The pinned Executor chat requires instance ownership; a refused QA
+access to its configured trackers through `gh`, WebKit and ffmpeg. The ticket check needs an existing QA ticket with a
+worker listening for messages, a finished QA job or an unfinished one. The pinned Executor chat requires instance ownership; a refused QA
 session is reported as unchecked, as is a game conversation whose answerer is explicitly unavailable.
 
 ```sh
@@ -1130,6 +1130,7 @@ gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
+gm qa chat-e2e ticket --sha <deployed-sha> --open-job <job-id|latest>
 gm qa chat-e2e new-game --sha <deployed-sha>
 gm qa chat-e2e editor --slow-reply --sha <deployed-sha> --game <qa-game-id>
 ```
@@ -1139,7 +1140,9 @@ the pinned Executor chat on Games, and the ticket conversation permalink in Acti
 main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
 card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
 own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
-finished job with no tracker issue and is unchecked when there is none. Each sends one question, waits up to
+finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
+not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
+also stays on the task for the worker, so the post-deploy check leaves this one out. Each sends one question, waits up to
 60 seconds for the unique answer in the visible part of its thread, and refreshes the
 page to check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,

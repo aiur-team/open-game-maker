@@ -49,11 +49,22 @@ const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
     };
   </script>`;
 
+/** A job's own thread: a stream to read and a place to send. */
+const thread = `
+  const chatOf = (job) => '/api/v1/jobs/' + encodeURIComponent(job) + '/chat';
+  const read = (job) => new EventSource(chatOf(job) + '?since=0').addEventListener('message', (event) => {
+    const { actor, text } = JSON.parse(event.data);
+    line(actor === 'agent' ? 'ogm-message-agent' : 'ogm-message-self', text);
+  });
+  const send = (job) => fetch(chatOf(job), {
+    method: 'POST', headers: ${json}, body: JSON.stringify({ text: document.querySelector('textarea').value })
+  });`;
+
 /** New Game Talk: a draft, a greeting and a stream. `keeps` remembers the draft for this tab, as the wizard must. */
 const talkPage = (keeps: boolean) => `<!doctype html>${style}
   <section aria-label="Scope conversation"><div role="log"></div>${composer}</section>
   <script>
-    ${line}
+    ${line}${thread}
     let job;
     void (async () => {
       job = ${keeps} && sessionStorage.getItem('draft');
@@ -62,14 +73,23 @@ const talkPage = (keeps: boolean) => `<!doctype html>${style}
         job = 'draft:' + (await opened.json()).draftId;
         sessionStorage.setItem('draft', job);
       }
-      new EventSource('/api/v1/jobs/' + encodeURIComponent(job) + '/chat?since=0').addEventListener('message', (event) => {
-        const { actor, text } = JSON.parse(event.data);
-        line(actor === 'agent' ? 'ogm-message-agent' : 'ogm-message-self', text);
-      });
+      read(job);
     })();
-    document.querySelector('aiur-composer button').onclick = () => fetch('/api/v1/jobs/' + encodeURIComponent(job) + '/chat', {
-      method: 'POST', headers: ${json}, body: JSON.stringify({ text: document.querySelector('textarea').value })
-    });
+    document.querySelector('aiur-composer button').onclick = () => send(job);
+  </script>`;
+
+/** Activity: the cards of a finished and an unfinished task with the same title. Only the second one opens a chat. */
+const activityPage = `<!doctype html>${style}
+  <section aria-label="Next"><button><b>Light the trail</b></button></section>
+  <section aria-label="Done today"><button><b>Light the trail</b></button></section>
+  <div class="job-conversation-models"><section class="build-chat-chat" hidden><div role="log"></div>${composer}</section></div>
+  <script>
+    ${line}${thread}
+    document.querySelector('[aria-label=Next] button').onclick = () => {
+      document.querySelector('.build-chat-chat').hidden = false;
+      read('j_1');
+    };
+    document.querySelector('aiur-composer button').onclick = () => send('j_1');
   </script>`;
 
 async function readJson(request: IncomingMessage) {
@@ -104,7 +124,8 @@ function talkApi(page: string) {
   const streams = new Set<() => void>();
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
     const url = new URL(request.url!, 'http://fixture');
-    if (url.pathname === '/new') return void response.setHeader('content-type', 'text/html').end(page);
+    if (['/new', '/all/activity'].includes(url.pathname))
+      return void response.setHeader('content-type', 'text/html').end(page);
     if (url.pathname === '/api/v1/game-drafts') {
       const draftId = `d_${drafts.size + 1}`;
       drafts.set(`draft:${draftId}`, [{ actor: 'agent', text: 'What shall we make?' }]);
@@ -194,6 +215,15 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
     expect(result).toMatchObject({ ok: true, surface: 'new-game', failures: [] });
     expect([...drafts.keys()]).toEqual(['draft:d_1']);
     expect(closeDraft).toHaveBeenCalledExactlyOnceWith('d_1');
+  });
+
+  it('gets an answer in the chat of a task that is not finished, before and after a refresh', async () => {
+    const { serve, drafts } = talkApi(activityPage);
+    drafts.set('j_1', [{ actor: 'creator', text: 'An older question nobody answered' }]);
+    const target = { surface: 'ticket', gameId: 'g_qa', openJob: { id: 'j_1', title: 'Light the trail' } } as const;
+    const result = await check(target, serve, {});
+    expect(result).toMatchObject({ ok: true, openJobId: 'j_1', failures: [] });
+    expect(drafts.get('j_1')).toHaveLength(3);
   });
 
   it('fails New Game Talk when a refresh starts a new conversation', async () => {

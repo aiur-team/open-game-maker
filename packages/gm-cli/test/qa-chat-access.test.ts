@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { closeQaDraft, latestTerminalJob, requireChatAvailable, requireQaChatIdentity } from '../src/qa-chat-access.js';
+import {
+  closeQaDraft,
+  latestTerminalJob,
+  requireChatAvailable,
+  requireQaChatIdentity,
+  resolveOpenTask,
+} from '../src/qa-chat-access.js';
 import { CheckUnavailable } from '../src/qa-executor-access.js';
 
 const origin = 'https://preview.example.test';
@@ -57,17 +63,18 @@ describe('chat reply availability on shared preview', () => {
   });
 });
 
+const job = (id: string, over: object = {}) => ({
+  id,
+  creatorId: 'qa-owner',
+  gameId: 'qa-game',
+  branchId: 'main',
+  state: 'failed',
+  aiurIssueNumber: null,
+  plan: { title: `Task ${id}` },
+  ...over,
+});
+
 describe('newest finished task', () => {
-  const job = (id: string, over: object = {}) => ({
-    id,
-    creatorId: 'qa-owner',
-    gameId: 'qa-game',
-    branchId: 'main',
-    state: 'failed',
-    aiurIssueNumber: null,
-    plan: { title: `Task ${id}` },
-    ...over,
-  });
   const latest = (jobs: object[]) => latestTerminalJob(origin, 'qa-game', 'qa-owner', qa, response({ jobs }));
 
   it('takes the newest task that Activity shows as its own card', async () => {
@@ -85,6 +92,41 @@ describe('newest finished task', () => {
 
   it('is unchecked, not failed, when the QA game has no finished task', async () => {
     await expect(latest([job('j_running', { state: 'running' })])).rejects.toBeInstanceOf(CheckUnavailable);
+  });
+});
+
+describe('unfinished task', () => {
+  const open = (id: string, jobs: object[]) => resolveOpenTask(origin, id, 'qa-owner', qa, response({ jobs }));
+  const jobs = [
+    job('j_first', { state: 'running' }),
+    job('j_newest', { state: 'queued', gameId: 'other-qa-game', aiurIssueNumber: 7 }),
+    job('j_other_maker', { state: 'running', creatorId: 'someone-else' }),
+  ];
+
+  it('takes the newest one of the QA maker, in whichever of its games it is', async () => {
+    await expect(open('latest', jobs)).resolves.toEqual({
+      surface: 'ticket',
+      gameId: 'other-qa-game',
+      openJob: { id: 'j_newest', title: 'Task j_newest' },
+    });
+    await expect(open('j_first', jobs)).resolves.toMatchObject({ openJob: { id: 'j_first' } });
+  });
+
+  it('never opens the task of another maker', async () => {
+    await expect(open('j_other_maker', jobs)).rejects.toThrow('must be an unfinished job of the QA maker');
+  });
+
+  it('is unchecked, not failed, when there is none', async () => {
+    await expect(open('latest', [])).rejects.toBeInstanceOf(CheckUnavailable);
+  });
+
+  it('is unchecked while game chat answering is off, without opening its stream', async () => {
+    const request = response({ error: 'conversation_unavailable' }, 503);
+    const target = { surface: 'ticket', gameId: 'qa-game', openJob: { id: 'j_1', title: 'Trail' } } as const;
+    await expect(requireChatAvailable(origin, target, qa, request)).rejects.toBeInstanceOf(CheckUnavailable);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      `${origin}/api/v1/games/qa-game/conversation/messages?branch=main`,
+    ]);
   });
 });
 

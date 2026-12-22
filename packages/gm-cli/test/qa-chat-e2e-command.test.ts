@@ -68,7 +68,8 @@ function serveChat(history: Response, job?: unknown) {
     if (url === `${origin}/api/v1/me`) return Response.json({ user: { id: 'qa-owner', email }, capability: 'creator' });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=main`) return history;
     if (url === `${origin}/api/v1/jobs/j_failed`) return Response.json(job);
-    if (url === `${origin}/api/v1/jobs?gameId=g_qa`) return Response.json({ jobs: [job] });
+    if (url === `${origin}/api/v1/jobs?gameId=g_qa` || url === `${origin}/api/v1/jobs?state=active`)
+      return Response.json({ jobs: [job] });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=branch-old&job=j_failed`) return history;
     throw new Error('unexpected URL');
   });
@@ -124,6 +125,21 @@ it('asks about the newest finished task without being given its ID', async () =>
   expect(await setup().runTerminal('latest')).toBe(EXIT.ok);
   const [, config] = chatE2e.mock.calls[0]!;
   expect(config.target).toMatchObject({ gameId: 'g_qa', terminalJob: { id: 'j_failed' } });
+});
+
+it('asks about an unfinished task in any game of the QA maker, and audits all of its work', async () => {
+  serveChat(Response.json({ messages: [] }), job);
+  const { ctx, runWith } = setup();
+  expect(await runWith('ticket', { 'open-job': 'latest' })).toBe(EXIT.ok);
+  expect(chatE2e.mock.calls[0]![1].target).toEqual({
+    surface: 'ticket',
+    gameId: 'g_qa',
+    openJob: { id: job.id, title: job.plan.title },
+  });
+  expect(talkWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), 'qa-owner');
+  expect(chatWorkSnapshot).not.toHaveBeenCalled();
+  await expect(runWith('ticket', { 'open-job': 'latest', ticket: '7' })).rejects.toThrow('use --open-job');
+  await expect(runWith('editor', { game: 'g_qa', 'open-job': 'latest' })).rejects.toThrow('only for ticket chat');
 });
 
 it('cuts only a slow-reply check, at the public proxy limit', async () => {
