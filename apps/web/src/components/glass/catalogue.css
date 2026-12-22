@@ -101,7 +101,7 @@
   padding: 0 14px;
   border-radius: 26px;
   background: var(--ogm-component-field-fill);
-  border: 1px solid var(--ogm-component-button-edge);
+  border: 1px solid var(--ogm-ink-rule);
   font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 

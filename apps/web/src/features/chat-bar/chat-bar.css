@@ -16,6 +16,13 @@
   gap: 8px;
   padding: 5px;
 }
+/* The closed message box: flat, as every input box, on the strong fill it needs over a scrolling page. */
+.executor-chat-bar.ogm-glass-pane {
+  box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
+}
+.executor-chat-bar.ogm-glass-pane::before {
+  content: none;
+}
 .executor-chat-bar[hidden] {
   display: none;
 }
