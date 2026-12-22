@@ -220,7 +220,8 @@ async function switchToProduction(
 ) {
   const api = images
     ? await startRailwayImages(system.saveDatabase, {
-        OGM_APP_ORIGIN: images.publicAppOrigin,
+        // As in a rehearsal: this app is not the public one, but a test address that the API allows.
+        OGM_PREVIEW_ORIGINS: images.publicAppOrigin,
         OGM_GAMES_ORIGIN: images.gamesCdnOrigin,
         ...system.playerSecrets(),
       })
