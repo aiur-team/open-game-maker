@@ -172,8 +172,6 @@ export function StudioMenu() {
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
-  // Somebody who only plays has no editor, so the games list's menu is theirs on every other screen too (#3827).
-  const listMenu = libraryMenu || !fullMenu;
   const catalogueState = { from: `${location.pathname}${location.search}` };
   const gameId = game?.params.gameId;
   useEffect(() => {
@@ -304,8 +302,8 @@ export function StudioMenu() {
     };
   }, [open, setOpen]);
   useEffect(() => {
-    if (open && listMenu) libraryClose.current?.focus();
-  }, [open, listMenu]);
+    if (open && libraryMenu) libraryClose.current?.focus();
+  }, [open, libraryMenu]);
 
   useEffect(() => {
     if (pausePanelVisible) {
@@ -385,7 +383,7 @@ export function StudioMenu() {
   const circles: ReactElement[] = [];
   // Inside the pause panel's More page, actions the panel itself offers (Leave, Edit) and Sound are not repeated.
   const inPause = moreHost !== null;
-  const trayOpen = (open && (fullMenu || listMenu)) || inPause;
+  const trayOpen = (open && (fullMenu || libraryMenu)) || inPause;
   if (controls) {
     circles.push(
       ...controls.actions
@@ -471,7 +469,13 @@ export function StudioMenu() {
   // the tray is folded. The rest of the menu keeps its original open-only DOM lifetime.
   // The pause panel's More page carries only the game's own extras: play mode shows no tickets or agent context (#1326).
   const renderedCircles =
-    inPause || !trayOpen ? (fullMenu ? (controls?.extras ?? []) : []) : listMenu ? circles : (controls?.extras ?? []);
+    inPause || !trayOpen
+      ? fullMenu
+        ? (controls?.extras ?? [])
+        : []
+      : libraryMenu
+        ? circles
+        : (controls?.extras ?? []);
   if (session) {
     circles.push(<MenuLink key="settings" label="Settings" icon="settings" to="/settings" close={close} />);
     circles.push(
@@ -672,11 +676,6 @@ export function StudioMenu() {
       }}
     />
   );
-  const catalogueRow = (
-    <Link className={MENU_ITEM_LINK} to="/all/catalogue" state={catalogueState} onClick={close}>
-      <Icon name="games" /> Catalogue
-    </Link>
-  );
   const accountRows = (
     <AccountRows
       admin={requireAdmin(admin.data ?? null) === 'ok'}
@@ -688,24 +687,24 @@ export function StudioMenu() {
   );
   const tray = (
     <div className="studio-menu-tray" data-gm-overlay-allowed hidden={!trayOpen}>
-      <div className="studio-menu-row" role="group" aria-label="Menu" hidden={listMenu}>
+      <div className="studio-menu-row" role="group" aria-label="Menu" hidden={libraryMenu}>
         {renderedCircles.map((circle, index) => (
           <span key={circle.key} className="studio-menu-slot" style={{ '--i': index } as CSSProperties}>
             {circle}
           </span>
         ))}
       </div>
-      {open && listMenu ? (
+      {open && libraryMenu ? (
         <div
-          id={listMenu ? 'studio-menu-panel' : undefined}
-          className={listMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
-          role={listMenu ? 'dialog' : undefined}
-          aria-label={listMenu ? 'Menu' : undefined}
-          onKeyDown={listMenu ? activateGlassOnEnter : undefined}
+          id={libraryMenu ? 'studio-menu-panel' : undefined}
+          className={libraryMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
+          role={libraryMenu ? 'dialog' : undefined}
+          aria-label={libraryMenu ? 'Menu' : undefined}
+          onKeyDown={libraryMenu ? activateGlassOnEnter : undefined}
         >
-          {listMenu && (
+          {libraryMenu && (
             <header className="studio-library-sheet-head">
-              {session ? <ResourceChip onToggle={() => toggleSheet('energy')} /> : null}
+              {session && canCreate ? <ResourceChip onToggle={() => toggleSheet('energy')} /> : null}
               <GlassOrb ref={libraryClose} size="sm" aria-label="Close menu" onClick={close}>
                 <Icon name="close" />
               </GlassOrb>
@@ -745,7 +744,9 @@ export function StudioMenu() {
                 </GlassMenuItem>
                 {libraryMenu && session ? (
                   <>
-                    {catalogueRow}
+                    <Link className={MENU_ITEM_LINK} to="/all/catalogue" state={catalogueState} onClick={close}>
+                      <Icon name="games" /> Catalogue
+                    </Link>
                     {threadAccess ? (
                       <GlassMenuItem
                         className="ogm-studio-menu-item"
@@ -763,10 +764,7 @@ export function StudioMenu() {
               </div>
             </>
           ) : session ? (
-            <div className="studio-library-places">
-              {catalogueRow}
-              {accountRows}
-            </div>
+            <div className="studio-library-places">{accountRows}</div>
           ) : null}
           {sheetContent}
         </div>
@@ -851,8 +849,8 @@ export function StudioMenu() {
       <span className="sr" role="status" aria-live="polite">
         {announcement}
       </span>
-      {(libraryMenu || !fullMenu || inPause) && <div ref={traySlot} style={{ display: 'contents' }} />}
-      {!inPause && fullMenu && !libraryMenu ? (
+      {(libraryMenu || inPause) && <div ref={traySlot} style={{ display: 'contents' }} />}
+      {!inPause && !libraryMenu ? (
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
           open={open || suspendEditorMenu}
