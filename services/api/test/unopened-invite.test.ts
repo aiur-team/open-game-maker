@@ -18,7 +18,7 @@ const person = (name: string, capability: TestUser['capability'] = 'player'): Te
 const host = person('host', 'creator');
 const friend = person('friend');
 const stranger = person('stranger');
-const { gameAccess, gameGrants, games, invitations, roomMembers, rooms, user } = schema;
+const { allowedUsers, gameAccess, gameGrants, games, invitations, roomMembers, rooms, user } = schema;
 
 /** The room of a private game, and a friend who is signed in but may not play that game yet. */
 async function setup() {
@@ -105,5 +105,61 @@ describe('a room link opened before the invitation in the email (#3963)', () => 
       .values({ ...hidden, updatedAt: new Date().toISOString() })
       .run();
     expect(await byLink()).toEqual({ status: 403, body: { error: 'game_hidden' } });
+  });
+});
+
+describe('the people a game was offered to by email, in its access list (#3967)', () => {
+  /** The addresses the owner's Access page shows as invited, and how often it lists the friend with a switch. */
+  const access = async ({ deps }: World, reader = host) => {
+    const { app } = await makeApp(deps);
+    const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(reader.userId) });
+    const body = (await response.json()) as { users?: { email: string }[]; invited?: string[] };
+    const listed = body.users?.filter(({ email }) => email === friend.email).length;
+    return { status: response.status, invited: body.invited, listed };
+  };
+
+  it('names an invited friend from the moment the email is sent until it is opened', async () => {
+    const world = await setup();
+    expect(await access(world)).toEqual({ status: 200, invited: [], listed: 0 });
+    await world.invite({ email: 'Friend@example.com ' });
+    const { token } = await world.invite();
+    expect(await access(world)).toEqual({ status: 200, invited: [friend.email], listed: 0 });
+
+    await acceptInvitation(world.deps, token, friend.userId);
+    expect(await access(world)).toEqual({ status: 200, invited: [], listed: 1 });
+  });
+
+  it.each<[string, (world: World) => unknown]>([
+    ['the invitation is for another game', ({ invite }) => invite({ gameId: 'g-2' })],
+    ['it has expired', ({ invite }) => invite({ nowMs: Date.now() - 73 * 60 * 60 * 1000 })],
+    [
+      'it was withdrawn',
+      async ({ db, invite }) => {
+        const { id } = await invite();
+        db.update(invitations).set({ revokedAt: new Date().toISOString() }).where(eq(invitations.id, id)).run();
+      },
+    ],
+  ])('leaves an address out when %s', async (_name, prepare) => {
+    const world = await setup();
+    await prepare(world);
+    expect(await access(world)).toMatchObject({ invited: [] });
+  });
+
+  it('does not name an address twice that the list already holds', async () => {
+    const world = await setup();
+    world.db
+      .insert(allowedUsers)
+      .values({ email: friend.email, role: 'player', addedBy: host.userId, addedAt: new Date().toISOString() })
+      .run();
+    await world.invite();
+    expect(await access(world)).toEqual({ status: 200, invited: [], listed: 1 });
+  });
+
+  it('tells nobody but the owner', async () => {
+    const world = await setup();
+    await world.invite();
+    const refused = await access(world, stranger);
+    expect(refused.status).not.toBe(200);
+    expect(refused.invited).toBeUndefined();
   });
 });

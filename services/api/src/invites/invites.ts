@@ -181,6 +181,18 @@ export async function acceptInvitation(
   });
 }
 
+/** Invitations to play this game that nobody has opened yet, and that would still open. */
+function unopened(gameId: string, nowMs: number) {
+  const { invitations } = schema;
+  return and(
+    eq(invitations.kind, 'play'),
+    eq(invitations.gameId, gameId),
+    isNull(invitations.acceptedAt),
+    isNull(invitations.revokedAt),
+    gt(invitations.expiresAt, new Date(nowMs).toISOString()),
+  );
+}
+
 /**
  * Whether the invitation that gives this account the game still waits in its own confirmed mailbox (#3963). It opens
  * nothing and lets nobody in: a refusal only words itself by it, for the person that email was sent to.
@@ -191,19 +203,21 @@ export function hasUnopenedInvitation(db: AppDeps['db'], userId: string, gameId:
     .select({ id: invitations.id })
     .from(invitations)
     .innerJoin(user, eq(sql`lower(${user.email})`, sql`lower(${invitations.email})`))
-    .where(
-      and(
-        eq(user.id, userId),
-        eq(user.emailVerified, true),
-        eq(invitations.kind, 'play'),
-        eq(invitations.gameId, gameId),
-        isNull(invitations.acceptedAt),
-        isNull(invitations.revokedAt),
-        gt(invitations.expiresAt, new Date(nowMs).toISOString()),
-      ),
-    )
+    .where(and(eq(user.id, userId), eq(user.emailVerified, true), unopened(gameId, nowMs)))
     .get();
   return waiting !== undefined;
+}
+
+/** Each address such an invitation waits for, once, the oldest first: for the game's owner (#3967). */
+export function invitedAddresses(db: AppDeps['db'], gameId: string, nowMs = Date.now()): string[] {
+  const { invitations } = schema;
+  const waiting = db
+    .select({ email: invitations.email })
+    .from(invitations)
+    .where(and(ne(invitations.email, ''), unopened(gameId, nowMs)))
+    .orderBy(invitations.createdAt)
+    .all();
+  return [...new Set(waiting.map(({ email }) => email.toLowerCase()))];
 }
 
 function isTestInvitation(db: AppDeps['db'], gameId: string): boolean {
