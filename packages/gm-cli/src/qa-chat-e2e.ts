@@ -69,11 +69,12 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
   if (!request.success || request.data.executor_point || request.data.executor_resume) return false;
   const voice = request.data.target;
   if (target.surface === 'executor') return voice.kind === 'executor' && !voice.session_id;
-  if (target.surface === 'editor' || target.surface === 'game')
-    return voice.kind === 'game_conversation' && voice.game_id === target.gameId && voice.branch_id === 'main';
   if (target.surface === 'new-game') return voice.kind === 'scope';
   if ('openJob' in target)
     return (voice.kind === 'build' || voice.kind === 'edit') && voice.job_id === target.openJob.id;
+  const scope = gameChatScope(target);
+  if (scope)
+    return voice.kind === 'game_conversation' && voice.game_id === target.gameId && voice.branch_id === scope.branch;
   return (
     'ticket' in target &&
     voice.kind === 'ticket' &&
@@ -113,7 +114,8 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
           request.success && !request.data.executor_point && !request.data.executor_resume && request.data.target;
         return Boolean(
           dictation &&
-          target.surface === 'editor' &&
+          gameConversation &&
+          'gameId' in target &&
           dictation.kind === 'edit' &&
           dictation.game_id === target.gameId &&
           !dictation.job_id,

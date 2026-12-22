@@ -56,8 +56,10 @@ export function useActivityJobs(
 
 export type Bucket = 'you' | 'work' | 'next';
 
-export const workerBucket = ({ state }: Pick<WorkerBuild, 'state'>): Bucket =>
-  state === 'human-review' ? 'you' : state === 'todo' || state === 'parked' || state === 'error' ? 'next' : 'work';
+/* A task that waits is `queued` from the work runner and `todo` from aiur. */
+const WAITING = ['queued', 'todo', 'parked', 'error'];
+export const workerBucket = ({ state = '' }: Pick<WorkerBuild, 'state'>): Bucket =>
+  state === 'human-review' ? 'you' : WAITING.includes(state) ? 'next' : 'work';
 
 export const jobBucket = (job: MemberJob): Bucket =>
   ['queued', 'admitted', 'filed'].includes(job.state) ||

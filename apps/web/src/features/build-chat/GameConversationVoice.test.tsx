@@ -4,11 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
 import { agentsStartText } from '../energy/LimitReached';
+import { BuildChatDock } from './BuildChatDock';
 import { GameConversation } from './GameConversation';
 import { chatWorkQueryKey } from './chat-work';
+import { useDock } from './dock';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
 
@@ -23,6 +26,12 @@ const fake = vi.hoisted(() => ({
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
   api: fake.api,
+}));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
+vi.mock('./jobs', async (original) => ({
+  ...(await original<typeof import('./jobs')>()),
+  useMyJobs: () => ({ jobs: [] }),
+  useBudgetUnitLabel: () => 'Minerals',
 }));
 vi.mock('@ogm/voice-client', async (original) => ({
   ...(await original<typeof import('@ogm/voice-client')>()),
@@ -88,7 +97,11 @@ beforeEach(() => {
   fake.speech.mockReset().mockReturnValue({ cancel: fake.cancelSpeech });
   fake.cancelSpeech.mockClear();
 });
-afterEach(() => client.clear());
+afterEach(() => {
+  client.clear();
+  useDock.getState().reset();
+  vi.unstubAllEnvs();
+});
 
 function fixtureReply(body: { requestId: string; message: string }): GameConversationTurn {
   return {
@@ -106,19 +119,21 @@ function fixtureReply(body: { requestId: string; message: string }): GameConvers
   };
 }
 
-function prepareReply(reply: (body: { requestId: string; message: string }) => Promise<GameConversationTurn>) {
+function prepareReply(
+  reply: (body: { requestId: string; message: string }) => Promise<GameConversationTurn>,
+  threadPath = `${messagePath}?branch=main`,
+) {
   fake.api.mockImplementation(async (path, init) => {
     if (path === '/voice/token') return { token: 'token', url: 'wss://example.test/ws/voice', expires_at: at };
-    if (path === `${messagePath}?branch=main` && init?.method === 'POST')
+    if (path === threadPath && init?.method === 'POST')
       return reply(init.json as { requestId: string; message: string });
-    if (path.startsWith(`${messagePath}?branch=main&after=`)) return { messages: [], nextAfter: 0 };
+    if (path.startsWith(`${threadPath}&after=`)) return { messages: [], nextAfter: 0 };
     if (path === '/jobs/j_1') return { ...buildChatJob(), id: 'j_1', state: 'admitted' };
     throw new Error(`Unexpected request ${path}`);
   });
 }
 
-async function startCall() {
-  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+async function startCall(composer = document.querySelector<ComposerElement>('aiur-composer')!) {
   await waitFor(() => expect(composer.adapters.voice).toBeDefined());
   const part = (name: string) => composer.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
   fireEvent.click(part('mic'));
@@ -167,6 +182,25 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   expect(screen.queryByRole('dialog', { name: 'Live voice' })).not.toBeInTheDocument();
   expect(screen.getByText('Yes, I can hear you.')).toBeVisible();
   expect(fake.cancelSpeech).toHaveBeenCalledTimes(1);
+});
+
+// Voice elsewhere on the page stops this dictation. The creator finishes those words; the chat never sends them alone.
+it('keeps the words of a dictation that something else stopped, and sends nothing', async () => {
+  prepareReply(async (body) => fixtureReply(body));
+  render(renderChat(<GameConversation {...owner} />));
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  fireEvent.click(composer.shadowRoot!.querySelector('[part="mic"]')!);
+  await waitFor(() => expect(fake.listeners.has('transcript')).toBe(true));
+  act(() => fake.listeners.get('transcript')?.({ kind: 'partial', text: 'Add a door' }));
+  await act(async () => fake.listeners.get('error')?.({ code: 'dictation_interrupted', message: 'Stopped' }));
+  expect(await screen.findByText(/^Dictation stopped. Review the draft./)).toBeVisible();
+  expect(composer).not.toHaveAttribute('data-recording');
+  expect(composer.value).toBe('Add a door');
+  expect(fake.api).not.toHaveBeenCalledWith(
+    expect.stringContaining(messagePath),
+    expect.objectContaining({ method: 'POST' }),
+  );
 });
 
 it('keeps listening until work passes preflight and speaks the actual refusal when startup fails', async () => {
@@ -226,16 +260,82 @@ it('ends a hidden call and never speaks its late saved response when another vie
   expect(fake.speech).not.toHaveBeenCalled();
 });
 
-it('preserves dictation without starting a game live call in a finished-task conversation', async () => {
-  fake.api.mockImplementation(async (path) => {
-    if (path.startsWith(`${messagePath}?branch=main&job=j_task&after=`))
-      return { messages: [fixtureReply({ requestId: 'saved-task-turn', message: 'Task follow-up' })], nextAfter: 1 };
-    throw new Error(`Unexpected request ${path}`);
-  });
+it('talks live in a finished task, in that task’s own thread', async () => {
+  const taskPath = `${messagePath}?branch=main&job=j_task`;
+  prepareReply(async (body) => fixtureReply(body), taskPath);
   render(renderChat(<GameConversation {...owner} taskJobId="j_task" />));
-  expect(await screen.findByText('Task follow-up')).toBeVisible();
+  const live = await startCall();
+  expect(fake.voiceOptions?.target).toMatchObject({ kind: 'game_conversation', branch_id: 'main' });
+  utter('Can you hear me?');
+  await waitFor(() =>
+    expect(live.querySelector('[data-speaker="assistant"]')).toHaveTextContent('Yes, I can hear you.'),
+  );
+  expect(fake.speech).toHaveBeenCalledExactlyOnceWith('Yes, I can hear you.', expect.anything());
+  expect(fake.api.mock.calls.filter(([, init]) => init?.method === 'POST').map(([path]) => path)).toEqual(
+    expect.arrayContaining([taskPath]),
+  );
+});
+
+it('keeps a call through a failed history read, and ends it once access is lost', async () => {
+  prepareReply(async (body) => fixtureReply(body));
+  const answer = fake.api.getMockImplementation()!;
+  let historyFailure: ApiError | undefined;
+  fake.api.mockImplementation(async (path, init) => {
+    if (historyFailure && path.startsWith(`${messagePath}?branch=main&after=`)) throw historyFailure;
+    return answer(path, init);
+  });
+  render(renderChat(<GameConversation {...owner} />));
+  const live = await startCall();
+  // The API restarts on every deploy, and a phone changes networks: the call must outlive one failed poll.
+  historyFailure = new ApiError(502, 'bad gateway');
+  await act(async () => void window.dispatchEvent(new Event('online')));
+  expect(await screen.findByText('Conversation history could not load.')).toBeInTheDocument();
+  expect(live).toBeInTheDocument();
+  utter('Can you hear me?');
+  await waitFor(() => expect(fake.speech).toHaveBeenCalledWith('Yes, I can hear you.', expect.anything()));
+
+  historyFailure = new ApiError(403, { error: 'forbidden' });
+  await act(async () => void window.dispatchEvent(new Event('online')));
+  await waitFor(() => expect(live).not.toBeInTheDocument());
+});
+
+/** The chat "Ask for a change" opens in the dock, in a router that can put a review over it. */
+function renderDockChat() {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+  prepareReply(async (body) => fixtureReply(body));
+  useDock.getState().startEdit({ gameId: 'g_1', branchId: 'main', title: 'Forest' });
+  const router = createMemoryRouter([{ path: '*', element: <BuildChatDock /> }], { initialEntries: ['/forest'] });
+  render(renderChat(<RouterProvider router={router} />));
+  return router;
+}
+
+// review-screen.css hides the dock. A call left running there would listen with nothing on screen to show or end it.
+it.each(['/forest/review/3', '/game/g_1/review/c_1'])(
+  'ends a call in the dock when %s covers it, and keeps the chat for afterwards',
+  async (review) => {
+    const router = renderDockChat();
+    await startCall();
+    const composer = document.querySelector('aiur-composer');
+    expect(composer).toHaveAttribute('data-live-call');
+
+    await act(() => router.navigate(review));
+    expect(composer).not.toHaveAttribute('data-live-call');
+    expect(composer).toBeInTheDocument();
+  },
+);
+
+it('does not start a call that was still waiting for its first words when a review covered the chat', async () => {
+  const router = renderDockChat();
   const composer = document.querySelector<ComposerElement>('aiur-composer')!;
-  expect(composer.adapters.dictation).toBeDefined();
-  expect(composer.adapters.voice).toBeUndefined();
-  expect(fake.api.mock.calls.some(([path]) => path === '/voice/token')).toBe(false);
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  const part = (name: string) => composer.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}"]`)!;
+  fireEvent.click(part('mic'));
+  await waitFor(() => expect(part('voice')).toHaveAttribute('aria-label', 'Talk live'));
+  act(() => fake.listeners.get('transcript')?.({ kind: 'partial', text: 'Add a door' }));
+  fireEvent.click(part('voice'));
+
+  await act(() => router.navigate('/forest/review/3'));
+  await waitFor(() => expect(composer).not.toHaveAttribute('data-recording'));
+  expect(screen.queryByRole('dialog', { name: 'Live voice' })).not.toBeInTheDocument();
+  expect(composer.value).toBe('Add a door');
 });

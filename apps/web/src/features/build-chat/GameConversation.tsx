@@ -86,7 +86,8 @@ export function GameConversation({
     box.setAttribute('disabled', '');
     return () => box.removeAttribute('disabled');
   }, [closed, draftRef]);
-  const voiceEnabled = Boolean(dictationTarget && branchId && !taskJobId && !loading && !historyError && !accessDenied);
+  // A failed history read must not end a call in progress; only lost access does.
+  const voiceEnabled = Boolean(dictationTarget && branchId && !loading && !accessDenied);
   const voiceTarget = useMemo<VoiceTarget | undefined>(
     () =>
       voiceEnabled && branchId

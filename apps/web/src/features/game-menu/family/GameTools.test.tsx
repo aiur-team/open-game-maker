@@ -12,6 +12,7 @@ vi.mock('../../worker-builds/useWorkers', () => ({
       { ticket: 'g1:41', title: 'Forest road', percent: 55, etaSeconds: null, state: 'in-progress' },
       { ticket: 'g1:73', title: 'Boss door', percent: 20, etaSeconds: null, state: 'parked' },
       { ticket: 'g1:16', title: 'UI kit', percent: null, etaSeconds: null, state: 'human-review' },
+      { ticket: 'g1:52', title: 'Cave entrance', percent: null, etaSeconds: null, state: 'queued' },
     ],
     loading: false,
     error: false,
@@ -173,6 +174,9 @@ it('opens Activity and Versions in place, with Back and Escape returning', () =>
   expect(screen.getByRole('button', { name: /UI kit/ })).toHaveTextContent('Needs you');
   // An open decision stops even a parked ticket: it must read as waiting, not hide in Build order.
   expect(screen.getByRole('button', { name: /Boss door/ })).toHaveTextContent('Needs you');
+  // A task that waits is not being worked on (#3759).
+  fireEvent.click(screen.getByRole('button', { name: /^Build order\s*1 next/ }));
+  expect(screen.getByRole('button', { name: /Cave entrance/ })).toHaveTextContent('Next');
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: /^Versions/ }));
   expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();

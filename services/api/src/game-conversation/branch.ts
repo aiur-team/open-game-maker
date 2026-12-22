@@ -11,3 +11,15 @@ export function conversationBranch(db: Db, gameId: string, branch: string): stri
     .get();
   return row ? (row.name === 'main' ? 'main' : branch) : null;
 }
+
+/** Voice opens where text can: a finished task keeps its chat after its version is deleted. Each turn is checked again. */
+export function hasConversationBranch(db: Db, gameId: string, branch: string): boolean {
+  if (conversationBranch(db, gameId, branch) !== null) return true;
+  const { jobs } = schema;
+  const task = db
+    .select({ id: jobs.id })
+    .from(jobs)
+    .where(and(eq(jobs.gameId, gameId), eq(jobs.branchId, branch)))
+    .get();
+  return task !== undefined;
+}
