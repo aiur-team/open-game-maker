@@ -17,10 +17,14 @@ it resolves. Without the capability it resolves false at once: show the game's o
 ## Editor asset slots
 
 Games may declare a control with `widget: { kind: 'asset', assetKind: 'animation' | 'music' | 'sfx' }`.
-Animation values are `{ id, clip }`; music and SFX values are `{ id }`. The game must declare the same shape in its
-design schema and apply it when the design changes and when play starts. Selected assets must be available to the game
-build: adding a card to the allowlist does not include its media. An animation slot may declare `rigId` to filter cards
-by their target rig.
+Animation values are `{ id, clip }`; music and SFX values are `{ id }`. Add `list: true` for a pool, such as the songs a
+floor shuffles: its value is a list of different picks. The creator can take the last track out of a sound slot, so the
+game must accept `null` in a single music or SFX slot and `[]` in a pool, and play nothing there. The controls check of
+`gm-sdk check` sets both. An animation slot always has a pick.
+
+The game must declare the same shape in its design schema and apply it when the design changes and when play starts.
+Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
+animation slot may declare `rigId` to filter cards by their target rig.
 
 ## UI sprite measurements
 
