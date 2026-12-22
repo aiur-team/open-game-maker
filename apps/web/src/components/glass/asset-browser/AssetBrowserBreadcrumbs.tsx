@@ -1,6 +1,7 @@
 import type { FocusEvent, KeyboardEvent, Ref } from 'react';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton } from '../Glass';
+import { categoryTitle } from './category-title';
 import type { GlassAssetBrowserProps } from './types';
 
 function revealFocusedBreadcrumb(event: FocusEvent<HTMLButtonElement>) {
@@ -46,7 +47,7 @@ export function AssetBrowserBreadcrumbs({
           <GlassButton
             className="asset-browser-crumb"
             aria-current={index === breadcrumbs.length - 1 ? 'page' : undefined}
-            aria-label={crumb.label}
+            aria-label={categoryTitle(crumb.label)}
             tone="ghost"
             size="sm"
             embedded
@@ -70,7 +71,7 @@ export function AssetBrowserBreadcrumbs({
                     : undefined
               }
             >
-              {crumb.label === 'SSI (SmallScaleInt)' ? 'SSI' : crumb.label}
+              {crumb.label === 'SSI (SmallScaleInt)' ? 'SSI' : categoryTitle(crumb.label)}
             </span>
           </GlassButton>
         </span>

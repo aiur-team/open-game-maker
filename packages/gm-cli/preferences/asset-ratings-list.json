@@ -1,0 +1,15 @@
+{
+  "id": "asset-ratings-list",
+  "date": "2026-12-21",
+  "quote": "add a pop over where if i click my chosen bottom left ratings, it opens a popover list i can scroll through to re-rate, update or add notes, or remove from selection",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "asset-ratings-list",
+  "value": "totals-open-an-editable-list",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared browser tests cover opening the list from the totals and changing a rating, note or entry. Review any other place that shows rating totals."
+  },
+  "status": "active"
+}
