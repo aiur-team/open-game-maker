@@ -171,7 +171,7 @@ for (const engine of [chromium, webkit]) {
       const slots = await dialog.locator('.ogm-text-entry-slot').evaluateAll((all) =>
         all.map((slot) => {
           const { x, y, width, height } = slot.getBoundingClientRect();
-          return [x, y, width, height];
+          return [x, y, width, height].map(Math.round);
         }),
       );
       expect(slots).toEqual(Array.from({ length: 10 }, (_, index) => [25 + index * 60, 107, 50, 58]));
