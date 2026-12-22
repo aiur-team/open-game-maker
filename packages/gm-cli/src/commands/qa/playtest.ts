@@ -4,6 +4,7 @@ import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SCENARIO_NAME } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import type { PlaytestRun } from '@ogm/gm-verify';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
@@ -59,7 +60,8 @@ export const command: GmCommand = {
       throw new UsageError('--seconds must be between 0 and 600', 'gm help qa playtest');
     if (!Number.isInteger(seed)) throw new UsageError('--seed must be an integer', 'gm help qa playtest');
     if (!Number.isFinite(timeout) || timeout <= 0) throw new UsageError('invalid timeout', 'gm help qa playtest');
-    const game = resolve(ctx.cwd, args[0]!);
+    const named = resolve(ctx.cwd, args[0]!);
+    const game = overlayDirectory(named) ?? named;
     let plan;
     try {
       plan = readPlaytestPlan(game, {

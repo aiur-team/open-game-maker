@@ -6,14 +6,14 @@ import { gameManifestSchema, profileSchema } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { withBrowser } from '../../qa.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
 
 const usage = 'gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>]';
 
 function locateGame(cwd: string, requested?: string): string {
-  if (!requested) return existsSync(join(cwd, 'gm.manifest.json')) ? cwd : gameDir(cwd);
+  if (!requested) return existsSync(join(cwd, 'gm.manifest.json')) ? cwd : gameMetadataDir(cwd, workspaceRoot(cwd));
   const direct = resolve(cwd, requested);
   if (existsSync(join(direct, 'gm.manifest.json'))) return direct;
   return resolve(workspaceRoot(cwd), 'games', requested);
