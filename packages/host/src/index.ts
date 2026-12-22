@@ -1,4 +1,5 @@
 export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Role } from './bridge.js';
+export { SceneRefusedError } from './scene-opening.js';
 export { serveAssetPort } from './asset-broker.js';
 export { navigateAssetFrame } from './asset-navigate.js';
 export { createAssetClient } from './asset-client.js';

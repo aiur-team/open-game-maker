@@ -105,6 +105,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Logo option | `GlassLogoOption` | A selectable generated logo image, with a blue selection border. |
 | Logo loading | `GlassLogoLoading` | Holds the place of a logo option while it generates, with a pulsing AI sparkle. |
 | Slider reset | `GlassSlider` | Editor setting sliders can show a changed marker and an accessible reset button. |
+| Range | `GlassRange` | A slider with two ends for a span such as floors 2–3. An end moved past the other takes it along. |
 | Dev panel controls | `GlassDevControl`, `GlassDevControlGroup`, `GlassDevSwatches`, `GlassDevAction` | Grouped settings with an optional changed marker and reset action, using the library inputs. |
 | Dev panel and actions | `GlassDevPanel`, `GlassDevPanelActions` | Header with an unsaved change count, grouped body and Revert / Save as default footer. The Save button can display why saving is unavailable. |
 | Editor picks rail | `GlassEditorPicks`, `GlassEditorPick` | Labelled icon buttons for the tools a game exposes, in the editor's established order. |

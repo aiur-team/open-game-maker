@@ -266,9 +266,8 @@ describe('no-build scenery source', () => {
     expect((await app.request(scenesUrl, { headers: asUser(ids.other) })).status).toBe(404);
     const scenes = await app.request(scenesUrl, { headers: asUser(ids.creator) });
     expect(scenes.status).toBe(200);
-    expect(await scenes.json()).toEqual({
-      scenes: [{ id: 'graveyard', rev: 1, author: 'kevin', updatedAt: '2026-11-01T00:00:00.000Z', agents: {} }],
-    });
+    const graveyard = { id: 'graveyard', rev: 1, author: 'kevin', updatedAt: '2026-11-01T00:00:00.000Z', agents: {} };
+    expect(await scenes.json()).toEqual({ scenes: [{ ...graveyard, fields: {}, inPool: true, checked: false }] });
     const url = `/api/v1/games/${ids.game}/scenery/source`;
     expect((await app.request(url)).status).toBe(401);
     expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(404);

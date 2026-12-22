@@ -18,7 +18,7 @@ import { createLiveEditSession } from './live-edit.js';
 import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
-import { loadEditorScene } from './scene-load.js';
+import { loadEditorScene, sceneSupport } from './scene-load.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -449,7 +449,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       firstFrameSignal: true,
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       manualAutoSave: true,
-      ...(instance.loadScene ? { sceneLoading: true } : {}),
+      ...sceneSupport(instance),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.

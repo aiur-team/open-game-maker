@@ -18,6 +18,7 @@ import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 import { api, ApiError, apiFetch, optionalApi, sse, type OptionalCapability } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { saveAccountHeaders } from './save-api';
+import type { ListedScene } from './scenes/scene-api';
 
 export function requestArtifactAccess(
   gameId: string,
@@ -169,19 +170,7 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 }
 
 /** The game's scene documents, each with who wrote its head revision. */
-export function getEditorScenes(
-  gameId: string,
-  signal?: AbortSignal,
-): Promise<{
-  scenes: {
-    id: string;
-    rev: number;
-    author: string;
-    updatedAt: string;
-    ticket?: string;
-    agents: Record<string, number>;
-  }[];
-}> {
+export function getEditorScenes(gameId: string, signal?: AbortSignal): Promise<{ scenes: ListedScene[] }> {
   return api(`/games/${segment(gameId)}/editor/scenes`, { signal });
 }
 

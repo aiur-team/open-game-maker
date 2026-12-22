@@ -49,6 +49,7 @@ import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
 import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadGameSettings } from '../../features/settings/useGameSettings';
+import { openInGame } from '../../features/editor/scenes/open-in-game';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
 import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
@@ -1607,14 +1608,17 @@ export function GameScreen({
     scopePending: playScope.pending,
     freezeScope: playScope.freeze ? freezeSaveScope : undefined,
   });
+  const usesShell = useMemo(() => usesEditorShell(frameState.manifest), [frameState.manifest]);
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
     if (currentArena.active && !currentArena.playing) currentArena.play();
+    /* Editor v2 plays an open scene where it is, so Edit goes straight back to it. */
+    else if (sceneSelection !== null && usesShell) setEditorPlaying(true);
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
       void requestMode('play');
     else setEditorPlaying(true);
-  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
+  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection, usesShell]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -2038,26 +2042,25 @@ export function GameScreen({
   useEffect(() => {
     if (sceneLoading && liveHead === null) pushToast('Could not read scene');
     if (!sceneLoading || !liveHead || !frameController?.loadScene || frameRef.current !== frameController) return;
-    let current = true;
+    const opening = new AbortController();
+    const { signal } = opening;
     // Isolate the frame from player saves as soon as a load can change the live game.
     setSceneFrame({ frame: frameController, head: liveHead, status: 'loading' });
-    void frameController.loadScene(liveHead).then(
+    void openInGame({ client: queryClient, frame: frameController, gameId, signal }, liveHead).then(
       () => {
-        if (current && frameRef.current === frameController) {
+        if (!signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'loaded' });
         }
       },
       () => {
-        if (current && frameRef.current === frameController) {
+        if (!signal.aborted && frameRef.current === frameController) {
           setSceneFrame({ frame: frameController, head: liveHead, status: 'failed' });
           pushToast('Could not open scene in the game');
         }
       },
     );
-    return () => {
-      current = false;
-    };
-  }, [frameController, liveHead, sceneLoading]);
+    return () => opening.abort();
+  }, [frameController, gameId, liveHead, queryClient, sceneLoading]);
   useEffect(() => {
     if (!playtestHead || frameRef.current !== frameController) return;
     const unsupported = frameState.bridgeState === 'ready' && !sceneLoading;
@@ -2117,10 +2120,7 @@ export function GameScreen({
     (room.snapshot?.matchPause !== undefined || awayHold.current);
   const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
-  const editorShell = useMemo(
-    () => mode === 'edit' && usesEditorShell(frameState.manifest),
-    [mode, frameState.manifest],
-  );
+  const editorShell = mode === 'edit' && usesShell;
   const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
@@ -2167,25 +2167,28 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
-        <SceneStrip
-          gameId={gameId}
-          dimension={frameState.manifest?.dimension}
-          canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
-          onReselect={
-            sceneLoading && scenePreviewFailed
-              ? () => {
-                  setSavedScene(undefined);
-                  setSceneReadAttempt((attempt) => attempt + 1);
-                }
-              : undefined
-          }
-          build={runningBuildId}
-          scenarios={frameState.manifest?.scenarios}
-          panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={editorShell ? !!sessionView : mapPanel && hasDesign}
-        />
-      )}
+      {mode === 'edit' &&
+        !(editorShell && sessionView) &&
+        !externalEmptyEditor &&
+        frameState.editorPanels?.map?.visible !== false && (
+          <SceneStrip
+            gameId={gameId}
+            dimension={frameState.manifest?.dimension}
+            canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
+            onReselect={
+              sceneLoading && scenePreviewFailed
+                ? () => {
+                    setSavedScene(undefined);
+                    setSceneReadAttempt((attempt) => attempt + 1);
+                  }
+                : undefined
+            }
+            build={runningBuildId}
+            scenarios={frameState.manifest?.scenarios}
+            panelOpen={mapPanel ? panelMapOpen : undefined}
+            hideToggle={!editorShell && mapPanel && hasDesign}
+          />
+        )}
       {mode === 'edit' && !editorShell && !mapOpen && (
         <Hd2dPanel
           report={frameState.hd2d}
@@ -2221,7 +2224,7 @@ export function GameScreen({
           !mapOpen &&
           !externalGame &&
           !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && !externalEmptyEditor && openScene ? (
+        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && editorPlaying) ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
