@@ -7,6 +7,9 @@ import { gameFrame } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
+/* A save makes the editor read its defaults again. A test that is done does not wait for that answer. */
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
 const pick = (name: string) => ({ id: `t1:example-pack/${name}@1` });
 /* The catalogue: each album, and the tracks the game approved from it. */
 const albums = {
@@ -79,9 +82,7 @@ const button = (where: Locator, name: string | RegExp) => where.getByRole('butto
 const progress = (row: Locator) =>
   row.locator('clipPath rect').evaluate((played) => Number(played.getAttribute('width')));
 
-test('takes back a change to a pool, with Undo and with Revert', async ({ page, hasTouch }) => {
-  /* The boards' phone. On a shorter one the shell's panel lies over Undo (its-everdred/open-game-maker#3013). */
-  if (hasTouch) await page.setViewportSize({ width: 390, height: 844 });
+test('takes back a change to a pool, with Undo and with Revert', async ({ page }) => {
   await openSound(page, 'Goblin Cellar');
   const floors = page.getByRole('region', { name: 'Floors', exact: true });
   const names = floors.locator('.ab-tname');
