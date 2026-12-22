@@ -254,9 +254,7 @@ describe('GET /api/catalog/style-families', () => {
     const now = vi.spyOn(Date, 'now');
     try {
       version = 'two';
-      const deps = makeDeps();
-      installUsers(deps, [CREATOR]);
-      const app = createApp(deps);
+      const app = createApp(appWith(undefined).deps);
       app.route(prefix, catalogRoutes({ styleCache: () => cache }));
       const response = await get(app);
       expect(response.status).toBe(200);
