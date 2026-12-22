@@ -22,8 +22,8 @@ function fakeGh(root: string, routes: Record<string, string[]>): string {
   return bin;
 }
 
-const list = (repo: string) =>
-  `'repos/${repo}/issues?labels=source:app&state=open&sort=created&direction=asc&per_page=100'`;
+const list = (repo: string, label = 'source:app') =>
+  `'repos/${repo}/issues?labels=${label}&state=open&sort=created&direction=asc&per_page=100'`;
 const comments = (repo: string, n: number) => `'repos/${repo}/issues/${n}/comments?per_page=100'`;
 // The runner's comment carries only a key; the creator's words stay in OGM.
 const pointer = (key: string) => `A message from the app is waiting (\`ogm-msg:${key}\`).\n\n<!-- ogm-msg:${key} -->`;
@@ -47,6 +47,8 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
     [comments('o/games', 5)]: [JSON.stringify(pointer('m1'))],
     [comments('o/games', 6)]: [JSON.stringify('A worker note without a marker'), JSON.stringify(pointer('turn-7'))],
     [list('o/core')]: [issue(12, ['source:app', 'agent:todo'])],
+    [list('o/games', 'agent:human-review')]: [],
+    [list('o/core', 'agent:human-review')]: [],
   });
   const output: string[] = [];
   const ctx = {
@@ -69,6 +71,36 @@ it('queues app work oldest first, resumes a worker with new messages once, and s
   expect(await command.run(ctx, [], flags)).toBe(0);
   // Still todo until the launcher moves it; the tick drops lines already queued or running. No message repeats.
   expect(output).toEqual(['og 5', 'core 12']);
+});
+
+// An in-app review card answers a ticket the app did not file (#3441): its message must still resume the worker, while
+// the ticket itself is never queued from here.
+it('resumes a human-review ticket the app did not file when it gets an app message, and never queues one', async () => {
+  const root = tempDir('gm-work-ingest-');
+  const bin = fakeGh(root, {
+    [list('o/core')]: [issue(6, ['source:app', 'agent:human-review'], 1)],
+    [list('o/core', 'agent:human-review')]: [
+      issue(6, ['source:app', 'agent:human-review'], 1),
+      issue(20, ['agent:human-review'], 2),
+      issue(21, ['agent:human-review', 'agent:todo'], 0),
+    ],
+    [comments('o/core', 6)]: [JSON.stringify(pointer('m6'))],
+    [comments('o/core', 20)]: [JSON.stringify(pointer('review-card-abc'))],
+  });
+  const output: string[] = [];
+  const ctx = {
+    cwd: root,
+    env: { PATH: `${bin}:/usr/bin:/bin` },
+    json: false,
+    out: (line: string) => output.push(line),
+    err() {},
+  } as unknown as GmContext;
+
+  expect(await command.run(ctx, [], { state: 'ingest.json', repo: ['core=o/core'] })).toBe(0);
+  expect(output).toEqual([
+    `core 6 --resume --note 'New messages from the app (m6): read them with gm work messages o/core#6'`,
+    `core 20 --resume --note 'New messages from the app (review-card-abc): read them with gm work messages o/core#20'`,
+  ]);
 });
 
 it('lists only app work ready for dispatch without reading comments or touching message state', async () => {

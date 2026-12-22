@@ -29,6 +29,7 @@ export const contextRoles: Readonly<Record<string, readonly ApiRole[]>> = {
   'build-chat': studio,
   'build-order': studio,
   builds: studio,
+  'card-reviews': studio,
   catalog: studio,
   commands: studio,
   'commit-boundary': studio,

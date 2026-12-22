@@ -57,6 +57,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
   },
   { name: 'OGM_WORK_RUNNER', unit: 'api', kind: 'string', doc: 'github (label queue, default) or aiur dispatch' },
   {
+    name: 'OGM_REVIEW_CARDS_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: "the relay's review card folders (<dir>/<round>/card.json); the owner's Reviews screen shows them",
+  },
+  {
     name: 'OGM_RUN_LOGS_DIR',
     unit: 'api',
     kind: 'path',

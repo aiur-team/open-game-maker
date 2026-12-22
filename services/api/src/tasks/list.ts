@@ -11,6 +11,7 @@ import { isTaskRetired, linkObservedReviewCommand } from '../review-rounds/task-
 import { getRound } from '../review-rounds/store.js';
 import { readTaskSource } from '../review-rounds/task-provenance.js';
 import { coreEntries, listCoreCommands } from './core-commands.js';
+import { listCardCommands } from '../card-reviews/commands.js';
 
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type CreatorPage = Awaited<ReturnType<typeof listCreatorCommands>>;
@@ -203,6 +204,16 @@ export async function listTasks(deps: AppDeps, user: UserPrincipal, origin?: str
     }
   } catch {
     incomplete = true;
+  }
+  // The relay's review cards (#3441); `/me/tasks` is the instance owner's alone, like the core daemon's Commands.
+  const cards = await listCardCommands(deps, origin);
+  incomplete ||= cards.incomplete;
+  for (const { repo, ...command } of cards.commands) {
+    const parsed = TaskItem.safeParse({
+      identity: { source: 'core', daemon: 'core', repo, ticket: command.ticket, command_id: command.decision_id },
+      command,
+    });
+    if (parsed.success) tasks.push(parsed.data);
   }
   const seen = new Set<string>();
   return {

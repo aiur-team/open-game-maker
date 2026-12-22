@@ -49,6 +49,10 @@
   font: inherit;
   color: inherit;
 }
+/* The reset above ties the library's pressed segment and loads later; keep its dark label on the light pill. */
+.task-screen.g .ogm-glass-segmented > button[aria-pressed='true'] {
+  color: var(--ogm-ink-dark);
+}
 .task-screen.g button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
