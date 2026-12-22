@@ -56,3 +56,10 @@ it('leaves intake stopped in aiur mode while aiur is off', () => {
   result.start(intake, true);
   expect(intake.start).toHaveBeenCalledOnce();
 });
+
+it('reads worker stills from the launcher’s folder, when the host names one (#2955)', () => {
+  vi.stubEnv('OGM_RUN_LOGS_DIR', '/tmp/ogm-no-such-run-logs');
+  expect(dispatch('github').deps.registry.workRunner!.stills).toBeTypeOf('function');
+  vi.stubEnv('OGM_RUN_LOGS_DIR', '');
+  expect(dispatch('github').deps.registry.workRunner!.stills).toBeUndefined();
+});
