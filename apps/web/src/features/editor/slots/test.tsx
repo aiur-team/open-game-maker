@@ -5,6 +5,8 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import { GlassButton } from '../../../components/glass';
 import { ItemCard } from '../cards/ItemCard';
 import { EditorFields, fieldDefaults } from '../fields/EditorFields';
+import { useItemPictures } from '../place/approved-assets';
+import { itemAttachment } from '../place/cards';
 import { useEditorShell, type EditorPanelProps } from '../shell';
 
 /** A chip's picked card, and by card the stats the creator changed. */
@@ -35,9 +37,10 @@ function goAcross(event: KeyboardEvent<HTMLElement>) {
  * game's.
  */
 export default function TestPanel({ category, subcategory }: EditorPanelProps<'test'>) {
-  const { size, editor, sessionStore } = useEditorShell();
+  const { gameId, size, editor, sessionStore } = useEditorShell();
   const { arena, session } = editor;
   const { items, fields = [] } = subcategory;
+  const pictures = useItemPictures(gameId, items);
   const setups = setupsOf(sessionStore);
   const chip = `${category.id}/${subcategory.id}`;
   const setup = useStore(setups, (all) => all[chip]);
@@ -54,7 +57,7 @@ export default function TestPanel({ category, subcategory }: EditorPanelProps<'t
         {items.map((entry) => (
           <ItemCard
             key={entry.id}
-            item={entry}
+            item={itemAttachment(category.id, subcategory.id, entry, pictures)}
             icon={subcategory.icon ?? category.icon}
             aria-pressed={entry === item}
             disabled={session.readOnly}

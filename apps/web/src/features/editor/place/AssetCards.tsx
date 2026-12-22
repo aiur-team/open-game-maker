@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 
 import { CatalogueIcon, CatalogueSearch, GlassBoardButton } from '../../../components/glass';
-import { CatalogueTileImage } from '../../../components/glass/Catalogue';
 import '../../../components/glass/glass-editor-place.css';
+import { CardPicture } from '../cards/CardPicture';
 import { useOpenMap } from '../map/open-map';
 import { EditorIcon, PanelChips, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import { useApprovedAssets, useItemPictures } from './approved-assets';
@@ -25,7 +25,7 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
   const [search, setSearch] = useState<string>();
   const words = useSettled(search?.trim() ?? '');
   const approved = useApprovedAssets(gameId, subcategory.catalogue, words);
-  const pictures = useItemPictures(subcategory.items);
+  const pictures = useItemPictures(gameId, subcategory.items);
   const cards = usePlaceCards(category, subcategory, pictures, approved.assets, words);
   const picked = target?.card;
 
@@ -133,8 +133,6 @@ function AssetCard({
   onPress(event: PointerEvent): void;
   onClick(event: MouseEvent): void;
 }) {
-  const { image, imageMode } = attachment;
-  const [broken, setBroken] = useState<string>();
   return (
     <div className="ab-cell">
       <GlassBoardButton
@@ -145,20 +143,7 @@ function AssetCard({
         onPointerDown={onPress}
         onClick={onClick}
       >
-        <span className="im">
-          {image && image !== broken ? (
-            <CatalogueTileImage
-              key={image}
-              src={image}
-              className={imageMode === 'pixel' ? 'px' : 'mdl'}
-              onError={() => setBroken(image)}
-            />
-          ) : (
-            <span className="more">
-              <EditorIcon name={icon} size={28} />
-            </span>
-          )}
-        </span>
+        <CardPicture image={attachment.image} imageMode={attachment.imageMode} icon={icon} />
         <span className="nm">{label}</span>
       </GlassBoardButton>
     </div>
