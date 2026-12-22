@@ -46,6 +46,7 @@ local function touch(kind)
   return function(_, x, y) log('touch', kind, math.floor(x + 0.5), math.floor(y + 0.5)) end
 end
 love.touchpressed, love.touchmoved, love.touchreleased = touch('start'), touch('move'), touch('end')
+function love.mousepressed(_, _, _, istouch) if not istouch then log('mouse') end end
 function love.update()
   local now = tostring(#love.touch.getTouches())
   for _, key in ipairs({'up', 'down', 'left', 'right', 'space', 'escape'}) do
@@ -257,10 +258,113 @@ test('puts a touch under the finger when the canvas keeps clear of safe areas', 
   try {
     const canvas = await player.on(0, 0, 0);
     expect(canvas.x).toBeGreaterThanOrEqual(47);
-    const finger = await player.on(300, 160, 1);
+    const finger = await player.on(20, 160, 1);
     await player.touches('touchStart', [finger]);
     await player.touches('touchEnd', []);
-    await player.sees('touch|start|300|160');
+    await player.sees('touch|start|20|160');
+  } finally {
+    await player.page.close();
+  }
+});
+
+const presses = (log: string[]) => log.filter((line) => line.startsWith('press|'));
+
+test('drives the arrow keys from the host stick and Escape from its Back button, once per press', async () => {
+  const player = await Player.open('stick', true);
+  try {
+    const rest = await player.center('[data-ogm-stick-zone="move"]', 1);
+    await player.touches('touchStart', [rest]);
+    await player.touches('touchMove', [{ ...rest, x: rest.x + 60 }]);
+    await player.sees('held|0,right');
+    await player.touches('touchMove', [{ ...rest, x: rest.x + 45, y: rest.y - 45 }]);
+    await player.sees('held|0,up,right');
+    await player.touches('touchEnd', []);
+    await player.sees('release|up');
+    await player.sees('release|right');
+    await player.touches('touchStart', [await player.center('[data-action="back"]', 2)]);
+    await player.touches('touchEnd', []);
+    await player.sees('release|escape');
+    expect(presses(await player.log())).toEqual(['press|right', 'press|up', 'press|escape']);
+    expect(await player.host()).toMatchObject({ pauses: 0, errors: [] });
+  } finally {
+    await player.page.close();
+  }
+});
+
+test('passes touches on the game beside a held stick, and lets go of them all when the host pauses', async () => {
+  const player = await Player.open('stick', true);
+  try {
+    const rest = await player.center('[data-ogm-stick-zone="move"]', 1);
+    const stick = { ...rest, x: rest.x + 60 };
+    await player.touches('touchStart', [rest]);
+    await player.touches('touchMove', [stick]);
+    await player.sees('held|0,right');
+    const first = await player.on(200, 60, 2);
+    await player.touches('touchStart', [stick, first]);
+    await player.touches('touchStart', [stick, first, await player.on(240, 90, 3)]);
+    await player.sees('held|2,right');
+    await player.touches('touchMove', [stick, await player.on(180, 50, 2), await player.on(260, 100, 3)]);
+    await player.sees('touch|move|260|100');
+    const played = await player.log();
+    expect(played).toEqual(expect.arrayContaining(['touch|start|200|60', 'touch|start|240|90', 'touch|move|180|50']));
+    expect(played).not.toContain('release|right');
+
+    /* The game cannot see the fingers lift during the pause, so nothing may still be held when it goes on. */
+    await player.clear();
+    await player.page.evaluate(() => window.loveHost.pause());
+    await player.touches('touchEnd', []);
+    await player.page.evaluate(() => window.loveHost.resume());
+    await player.sees('held|0');
+    await player.page.waitForTimeout(500);
+    const resumed = await player.log();
+    expect(resumed.filter((line) => line.startsWith('touch|end'))).toHaveLength(2);
+    expect(resumed.filter((line) => !line.startsWith('touch|end')).sort()).toEqual(['held|0', 'release|right']);
+  } finally {
+    await player.page.close();
+  }
+});
+
+test('types on a physical keyboard without pressing bound keys, and keeps Escape for the host pause', async () => {
+  const player = await Player.open('stick', false);
+  const { keyboard } = player.page;
+  try {
+    await player.game.locator('canvas').click();
+    await player.sees('mouse');
+    await keyboard.press('KeyM');
+    await player.sees('release|escape');
+    await keyboard.press('Escape');
+    await expect.poll(async () => (await player.host()).pauses).toBe(1);
+    await player.page.evaluate(() => window.loveHost.resume());
+
+    /* The fixture asks for text on Space and stops on Return. */
+    await keyboard.press('Space');
+    await player.sees('release|space');
+    expect(presses(await player.log())).toEqual(['press|escape', 'press|space']);
+    await player.clear();
+    await keyboard.type('mM 7');
+    await keyboard.press('Control+KeyM');
+    await keyboard.press('Backspace');
+    await keyboard.press('Escape');
+    await expect.poll(async () => (await player.host()).pauses).toBe(2);
+    await player.page.evaluate(() => window.loveHost.resume());
+    await keyboard.press('Enter');
+    await player.sees('release|return');
+    expect(await player.log()).toEqual([
+      ...['text|m', 'text|M', 'text| ', 'text|7'],
+      ...['press|backspace', 'release|backspace', 'press|return', 'release|return'],
+    ]);
+
+    /* A key held over the pause is let go, and counts again once it was really released. */
+    await player.clear();
+    await keyboard.down('ArrowRight');
+    await player.sees('held|0,right');
+    await player.page.evaluate(() => window.loveHost.pause());
+    await player.page.evaluate(() => window.loveHost.resume());
+    await player.sees('held|0');
+    await keyboard.up('ArrowRight');
+    await keyboard.press('ArrowRight');
+    await expect.poll(async () => presses(await player.log())).toEqual(['press|right', 'press|right']);
+    expect(await player.host()).toMatchObject({ pauses: 2, rawKeys: [], errors: [] });
   } finally {
     await player.page.close();
   }
