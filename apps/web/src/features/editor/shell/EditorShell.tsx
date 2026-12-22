@@ -184,6 +184,7 @@ export function EditorShell({
           data-tools={toolsCollapsed ? undefined : 'open'}
           data-shows={shows}
           data-framed={framed || undefined}
+          data-playing={bar.playing || undefined}
           onFocus={focusFirstControl}
         >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
