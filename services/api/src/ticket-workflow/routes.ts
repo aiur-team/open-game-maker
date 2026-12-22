@@ -35,8 +35,8 @@ export default new Hono<ApiBindings>()
     if (aiurOff(deps)) {
       const ref = scopedRef(project, ticket);
       const runner = workReader(deps);
-      // Told why there is no workflow, the tab shows the ticket's own detail in its place (#3661).
-      if (!runner?.workflow) return c.json({ workflow: null, ...AIUR_OFF });
+      // Told why there is no workflow, the tab shows the ticket's own detail, which only a runner can read (#3661).
+      if (!runner?.workflow) return c.json({ workflow: null, ...(runner && AIUR_OFF) });
       const read = await runnerRead(() => runner.workflow!(ref), 'workflow_unavailable');
       if (
         read &&
