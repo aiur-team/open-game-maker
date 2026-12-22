@@ -108,6 +108,7 @@ describe('Select on an open map scene', () => {
     finger.down(...middle(2, 1));
     finger.move(...middle(3, 1));
     second.down(...middle(1, 2));
+    expect(foot()).toEqual(near(middle(2, 1)));
     second.up(...middle(1, 2));
     finger.up(...middle(3, 1));
     expect(pieces()).toContain('floor 2,1');
@@ -197,6 +198,26 @@ describe('the one selected piece of an open map scene', () => {
   });
 });
 
+it('keeps its handles and its card’s name in a scene of tiles, which are known by their cells', async () => {
+  const tiles = { '1,1': { asset: 'wall', facing: 'E' }, '2,1': { asset: 'wall', facing: 'E' } };
+  stubMap({ packAdapter: 'smallscaleint', layers: { wall: { kind: 'tiles', order: 1, tiles } } });
+  const items = [{ id: 'rampart', label: 'Rampart', asset: 'wall' }];
+  await open({
+    categories: [{ ...mapCategory, subcategories: [{ id: 'walls', label: 'Walls', kind: 'assets', items }] }],
+  });
+  await press([2, 1]);
+  const mouse = pointer(canvas(), 'mouse');
+  mouse.down(...middle(2, 1));
+  mouse.move(...middle(3, 1));
+  expect(foot()).toEqual(near(middle(3, 1)));
+  mouse.up(...middle(3, 1));
+  expect(Object.keys(present().layers.wall!.tiles!)).toEqual(['1,1', '3,1']);
+  expect(selected()).toEqual(['3,1']);
+  tool('edit');
+  await press([3, 1]);
+  expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Rampart');
+});
+
 describe('the other tools on an open map scene', () => {
   it('Trash deletes the piece that is tapped, and what is let go on it', async () => {
     await open();
@@ -240,6 +261,14 @@ it('takes the place of the map’s own tools, but for Save and the layers', asyn
   // What is hidden is not there to press, and a press beside the list closes it.
   expect(selected()).toEqual([]);
   expect(screen.queryByRole('list', { name: 'Layers' })).toBeNull();
+});
+
+it('selects nothing in the next category', async () => {
+  await open({ categories: [mapCategory, { ...mapCategory, id: 'town', label: 'Town' }] });
+  await press([2, 1]);
+  expect(selected()).toEqual(['right']);
+  fireEvent.click(button('Town'));
+  expect(selected()).toEqual([]);
 });
 
 it('leaves Undo to the game in a category that has nothing to place, and in a category’s settings', async () => {

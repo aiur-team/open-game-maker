@@ -1,11 +1,8 @@
 import { boot } from '@gm/sdk/core';
 import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, PlacementResult, Vec3 } from '@ogm/contracts';
+import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
 
-import {
-  createCounterGame,
-  type CounterDesign,
-  type CounterSave,
-} from '../../../../packages/sdk/src/test/fixtures/counter-game';
+import { createCounterGame, type CounterSave } from '../../../../packages/sdk/src/test/fixtures/counter-game';
 
 /*
  * An SDK game with an arena, for Editor v2's specs. Its run counts its steps. The arena is 8 by 16 cells inside walls,
@@ -17,19 +14,26 @@ const ROWS = 16;
 const WALL_ROWS = 3;
 const isWall = (x: number, z: number) => x === 0 || x === COLUMNS - 1 || z < WALL_ROWS || z === ROWS - 1;
 
+type Design = Partial<DesignDoc>;
 let arena: ArenaPlacement[] | undefined;
+let level: string[] = [];
 let playing = false;
 let selected: string[] = [];
 
 const { module } = createCounterGame();
 const manifest = await (await fetch('./manifest.json')).json();
-const game: GameModule<CounterDesign, CounterSave> = {
+const game: GameModule<Design, CounterSave> = {
   ...module,
   manifest,
+  designSchema: DesignDocSchema.partial(),
   controls: manifest.controls,
-  async mount(...args) {
-    const instance: GameInstance<CounterDesign, CounterSave> = await module.mount(...args);
+  async mount(host, _design, save) {
+    const instance: GameInstance<never, CounterSave> = await module.mount(host, { speed: 1, entities: {} }, save);
     return Object.assign(instance, {
+      applyDesign({ entities = {} }: Design) {
+        level = Object.values(entities).map(({ prefab }) => prefab);
+        return 'live' as const;
+      },
       liveEdit: { setMode() {}, applyScene() {} },
       editorArena({ phase, layout }: ArenaUpdate) {
         if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
@@ -63,7 +67,7 @@ runtime.onStep(() => {
   save.data.counter += 1;
   runtime.instance.restore(save);
 });
-const state = () => ({ run: runtime.instance.serialize().data.counter, arena, playing, selected });
+const state = () => ({ run: runtime.instance.serialize().data.counter, arena, level, playing, selected });
 export type ArenaGameState = ReturnType<typeof state>;
 Object.assign(window, { __arenaGame: state });
 

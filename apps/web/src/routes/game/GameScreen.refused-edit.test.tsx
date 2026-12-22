@@ -48,7 +48,7 @@ async function revertAndTryAgain(editorCategories: unknown, openPanel: () => voi
   await waitFor(openPanel);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Revert' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Revert' }));
-  await waitFor(() => expect(host.controller.applyDesign).toHaveBeenLastCalledWith(5, doc(), []));
+  await waitFor(() => expect(host.controller.applyDesign).toHaveBeenLastCalledWith(5, doc(), [], expect.any(Function)));
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
   return container;

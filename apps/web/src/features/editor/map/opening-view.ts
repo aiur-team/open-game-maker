@@ -15,10 +15,13 @@ export type Inset = {
 
 const PAD = 12;
 
-/** What is drawn, with room for a cell around it and for what is tall. */
-function around(pieces: readonly SceneDrawPiece[], across: number) {
-  const xs = pieces.map(({ center }) => center.x);
-  const ys = pieces.map(({ center }) => center.y);
+/** What is drawn, or the floor of an empty scene, with room for a cell around it and for what is tall. */
+function around(pack: MapPack, doc: SceneDoc, pieces: readonly SceneDrawPiece[], across: number) {
+  const { width = 1, height = 1 } = doc.bounds ?? {};
+  const corners = [0, width - 1].flatMap((x) => [0, height - 1].map((y) => pack.cellCenter(doc, { x, y })));
+  const centers = pieces.length ? pieces.map(({ center }) => center) : corners;
+  const xs = centers.map(({ x }) => x);
+  const ys = centers.map(({ y }) => y);
   const [left, top] = [Math.min(...xs) - across, Math.min(...ys) - across];
   return { left, top, width: Math.max(...xs) + across - left, height: Math.max(...ys) + across / 2 - top };
 }
@@ -36,7 +39,7 @@ export function openingView(
     height: Math.max(80, size.height - top - bottom - 2 * PAD),
   };
   const across = cell ? cellWidth(pack, doc) : 0;
-  const extent = cell && pieces.length ? around(pieces, across) : pack.extent(doc);
+  const extent = cell ? around(pack, doc, pieces, across) : pack.extent(doc);
   const fit = Math.min(room.width / extent.width, room.height / extent.height, 1.5);
   const scale = cell ? Math.max(cell[0] / across, Math.min(fit, cell[1] / across)) : fit;
   return {

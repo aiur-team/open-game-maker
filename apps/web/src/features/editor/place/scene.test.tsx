@@ -113,10 +113,12 @@ describe('a card on an open scene', () => {
 
   it('is refused where there is one already, and lands where there is another', async () => {
     await openScene();
-    for (const cell of [2, 2, 3]) {
-      if (button('Floor').getAttribute('aria-pressed') === 'false') fireEvent.click(button('Floor'));
-      await press([cell, 1]);
-    }
+    fireEvent.click(button('Floor'));
+    await press([2, 1]);
+    fireEvent.click(button('Floor'));
+    await press([2, 1]);
+    expect(ghost()).toHaveAttribute('data-refused');
+    await press([3, 1]);
     expect(pieces()).toEqual(['floor 2,1', 'floor 3,1']);
     fireEvent.click(button('Props'));
     fireEvent.click(button('Crate'));

@@ -47,10 +47,10 @@ describe('the view a map opens with', () => {
     const alone = opened(scene([2, 9]), { width: 1440, height: 900 }, inset);
     expect(alone.across).toBeCloseTo(96);
     expect(alone.at(2, 9).x).toBeCloseTo(720);
-    /* An empty one opens on its own middle. */
+    /* An empty one opens on its own middle, with less room below it than above. */
     const empty = opened(scene(), phone, inset);
     expect(empty.across).toBeCloseTo(44);
-    expect(empty.at(8, 8).x).toBeCloseTo(195);
+    expect(empty.at(7.5, 7.5)).toEqual({ x: expect.closeTo(195), y: expect.closeTo((188 + 844 - 390) / 2 + 11) });
   });
 
   it('stays in sight on a short phone, where the bars leave nothing', () => {

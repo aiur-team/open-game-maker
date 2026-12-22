@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
-import { card, cell as levelCell, creator, middle, openArena, type Point } from './support/editor-arena';
+import { arenaGame, card, cell as levelCell, creator, middle, openArena, type Point } from './support/editor-arena';
 import { model, openNewScene } from './support/scene-editor';
 
 /*
@@ -118,4 +118,6 @@ test('a card on the level becomes a thing in the game’s design', async ({ page
     value: { prefab: 'crate', origin: 'creator', props: { pose: { position: [3, 0, 4] } } },
   });
   await expect(card(page, 'Crate')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await arenaGame(page)).level).toEqual(['crate']);
+  expect(transactions).toHaveLength(1);
 });
