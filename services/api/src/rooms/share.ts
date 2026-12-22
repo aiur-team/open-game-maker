@@ -1,14 +1,15 @@
 import { createHmac, randomInt, randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
-import { and, eq, isNotNull, lte, or } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { requireInvitationCapacity } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 
 const CODE_COUNT = 10_000;
+/** One host can't use up the codes: sharing another room gives one of his older codes back, and never fails for it. */
+const CODES_PER_HOST = 20;
 
 function shareToken(deps: AppDeps, invitationId: string): string {
   // Recover the share URL on retries without storing the bearer token.
@@ -50,7 +51,20 @@ export function openRoomShare(
       if (existing?.code) {
         return { token: shareToken(deps, existing.id), code: existing.code, expiresAt: existing.expiresAt };
       }
-      requireInvitationCapacity(tx, room.ownerId, nowMs);
+
+      // Rooms that nobody joined go first, then the oldest. By rowid, because two shares can have the same time. The link
+      // of such a room goes on working; only its four digits stop.
+      const joined = sql`EXISTS (SELECT 1 FROM ${schema.roomMembers} WHERE ${schema.roomMembers.roomId} = ${schema.invitations.roomId}
+        AND ${schema.roomMembers.userId} <> ${room.ownerId} AND ${schema.roomMembers.revokedAt} IS NULL)`;
+      const held = tx
+        .select({ id: schema.invitations.id })
+        .from(schema.invitations)
+        .where(and(eq(schema.invitations.inviterId, room.ownerId), isNotNull(schema.invitations.roomCode)))
+        .orderBy(joined, sql`${schema.invitations}.rowid`)
+        .all();
+      const spare = held.slice(0, Math.max(0, held.length - CODES_PER_HOST + 1)).map(({ id }) => id);
+      if (spare.length)
+        tx.update(schema.invitations).set({ roomCode: null }).where(inArray(schema.invitations.id, spare)).run();
 
       const used = new Set(
         tx
