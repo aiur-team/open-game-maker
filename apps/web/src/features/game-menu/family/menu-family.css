@@ -123,12 +123,11 @@
 .mf-head h2 {
   grid-column: 2;
   margin: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--m-ink);
   font: 700 calc(30px * var(--ogm-text-scale, 1)) / 1.1 var(--m-display);
   text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-wrap: balance;
 }
 .mf-head.is-sub h2 {
   font-size: calc(24px * var(--ogm-text-scale, 1));
