@@ -58,6 +58,7 @@ async function installApp(page: Page) {
   await installGameApi(page, undefined, game.title);
   await installMenuData(page);
   await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: [game] } }));
+  await page.route('**/api/v1/games/game', (route) => route.fulfill({ json: game }));
   await page.route('**/api/v1/games/game/cover.png', (route) =>
     route.fulfill(boardPicture('a131695640ad1f3d6bef0ab38ad78371', 'image/jpeg')),
   );
@@ -95,6 +96,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function visitAssets(page: Page, shot: (name: string) => Promise<void>) {
   await button(page, 'Assets').click();
   await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
+  await expect(page.getByText(game.title, { exact: true })).toBeVisible();
   await expect(page.getByText('Knight').first()).toBeVisible();
   await shot('assets');
   await button(page, 'Asset scope').click();
@@ -146,6 +148,7 @@ for (const [width, height] of sizes) {
       'Assets',
       'Settings',
     ]);
+    await button(page, 'Assets').scrollIntoViewIfNeeded();
     await shot('grid');
     /* The editor waits behind both pages with the game it had, so nothing in it is lost or loaded again. */
     const frame = page.locator('.game-frame iframe');
