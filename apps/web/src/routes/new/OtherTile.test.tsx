@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { OtherTile } from './OtherTile';
@@ -20,6 +21,20 @@ describe('OtherTile dictation', () => {
     expect(onChange).toHaveBeenLastCalledWith('Harbour puzz');
     fireEvent.change(field, { target: { value: '' } });
     expect(onChange).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('keeps the field open while a genre saved earlier is cleared and retyped', () => {
+    function SavedGenre() {
+      const [genre, setGenre] = useState<string | undefined>('Harbour puzzle');
+      return <OtherTile title="Genre" full={false} value={genre} onChange={setGenre} />;
+    }
+    render(<SavedGenre />);
+    const field = screen.getByRole('textbox', { name: 'Your own genre' });
+    expect(field).not.toHaveFocus();
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.change(field, { target: { value: 'Rally' } });
+    expect(screen.getByRole('textbox', { name: 'Your own genre' })).toBe(field);
+    expect(field).toHaveValue('Rally');
   });
 
   it('marks a picked Other tile for limit feedback', () => {

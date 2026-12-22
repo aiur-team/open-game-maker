@@ -55,6 +55,8 @@ function GenreOtherTile({ value, maxLength, full, disabled, onChange, onFull }: 
         value={draft}
         onChange={(event) => {
           const next = event.target.value.slice(0, maxLength);
+          // Without this, clearing a genre saved earlier would close the box being typed in.
+          setOpened(true);
           setDraft(next);
           onChange(next.trim() || undefined);
         }}
