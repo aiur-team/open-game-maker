@@ -2,7 +2,8 @@
 
 The public app serves static files on the app origin and proxies `/api/*` and `/auth/*` through Netlify to the API,
 same-site. Asset bytes come from a separate asset origin; the [public app origins runbook](api-own-origin.md) covers
-the settings.
+the settings. After the move to Cloudflare Workers ([web deploy runbook](web-deploy.md#cloudflare-workers)) the Worker
+does the same on the same host, so every value below stays the same.
 
 ## Values to copy
 
@@ -77,8 +78,9 @@ The web app reduces requests when nobody is looking (`apps/web/src/lib/awake.ts`
 
 ## Rate limits
 
-Magic-link sends allow 10 an hour per client address (`x-nf-client-connection-ip`, then the first `x-forwarded-for`
-entry) and 10 an hour per email. A caller hitting 8443 directly through Funnel can set those headers itself, so the
+Magic-link sends allow 10 an hour per client address (`x-nf-client-connection-ip`, which Netlify and the Cloudflare
+Worker both set, then the first `x-forwarded-for` entry) and 10 an hour per email. Better Auth's own short limits count
+by the same address. A caller hitting 8443 directly through Funnel can set those headers itself, so the
 per-email limit is the one that holds against it.
 
 ## Age-check removal rollout

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
+  readGamesCdnOrigin,
   readAppAliasOrigins,
   readGamesOrigin,
   readInstanceAllAssets,
@@ -216,6 +217,20 @@ describe('deploy proxy and asset origins', () => {
     expect(preview.status).toBe(1);
     expect(preview.stderr).toMatch(/^deploy: required host-local directory is missing:/m);
     expect(readFileSync(script, 'utf8')).toContain(`VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN"`);
+  });
+});
+
+describe('games Worker origin', () => {
+  const app = 'OGM_PUBLIC_APP_ORIGIN=https://app.example.test\n';
+  it('is optional, and refuses the app itself or anything but a bare https origin', async () => {
+    expect(readGamesCdnOrigin(await envDir(app))).toBe('');
+    expect(readGamesCdnOrigin(await envDir(`${app}VITE_GAMES_CDN_ORIGIN=\n`))).toBe('');
+    const games = await envDir(`${app}VITE_GAMES_CDN_ORIGIN=https://games.example.test\n`);
+    expect(readGamesCdnOrigin(games)).toBe('https://games.example.test');
+    for (const value of ['https://app.example.test', 'http://games.example.test', 'https://games.example.test/g/']) {
+      const bad = await envDir(`${app}VITE_GAMES_CDN_ORIGIN=${value}\n`);
+      expect(() => readGamesCdnOrigin(bad)).toThrow('VITE_GAMES_CDN_ORIGIN');
+    }
   });
 });
 
