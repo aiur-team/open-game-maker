@@ -112,6 +112,7 @@ function AudioBrowserDemo() {
       ratings={{
         entries: rating.vote || rating.note ? [{ item: demoTrack, ...rating }] : [],
         onChange: (_, vote, note) => rate(vote, note),
+        onRemove: () => rate(null, ''),
       }}
       onToggle={toggle}
       onClear={() => setSelected(false)}

@@ -19,6 +19,8 @@ const sources: Record<AssetBrowserSurface, string> = {
   allowlist: 'Game assets',
 };
 
+const goneText = 'No longer in the catalogue, so not saved';
+
 /** Saves reviews of single assets to the game. A review of a whole category, or a note on its own, is for its agent. */
 async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]): Promise<Refused> {
   const path = `/games/${encodeURIComponent(gameId)}/assets`;
@@ -76,7 +78,7 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
       const refused = await save(batch);
       // With a chat, the agent still gets all of it.
       if (refused.notes.length) onNotice('Saved without the note, which looks like personal details');
-      if (refused.assets.length) onNotice('No longer in the catalogue, so not saved');
+      if (refused.assets.length) onNotice(goneText);
       return refused;
     });
     if (outcome === 'sent') await saveNow();
@@ -85,7 +87,7 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
 
   /** Sends the unsent reviews to the chat, with any picks in the same message. */
   async function sendToChat(picks: readonly AssetBrowserItem[] = []) {
-    let attached = 0;
+    let notice = 'Reviews saved';
     const outcome = await local.send(async (batch) => {
       const refused = await save(batch);
       // A rating that was only taken away leaves nothing to say about the asset.
@@ -95,11 +97,14 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
         ...said.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
         ...picks.filter(({ id }) => !saidOf.has(id)).map(local.withReview),
       ];
-      attached = items.length;
-      if (attached) onAttach?.(items);
+      if (items.length) {
+        onAttach?.(items);
+        notice = 'Reviews attached to chat';
+      }
+      if (refused.assets.length) notice = goneText;
       return refused;
     });
-    if (outcome === 'sent') onNotice(attached ? 'Reviews attached to chat' : 'Reviews saved');
+    if (outcome === 'sent') onNotice(notice);
     if (outcome === 'failed') onNotice('Could not save reviews. Try again.');
     return outcome === 'sent';
   }

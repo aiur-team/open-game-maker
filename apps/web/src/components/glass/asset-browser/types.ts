@@ -106,6 +106,8 @@ export type AssetBrowserRatings = {
   /** Set where a note can only be kept with a thumbs-down. */
   noteOnDislike?: boolean;
   onChange(item: AssetBrowserItem, vote: AssetBrowserVote | null | undefined, note?: string): void;
+  /** Takes the thumb and the note away. */
+  onRemove(item: AssetBrowserItem): void;
 };
 /** Everything the open view lists, for the one control that selects it all. */
 export type AssetBrowserView = {

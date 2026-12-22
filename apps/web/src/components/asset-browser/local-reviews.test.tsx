@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { ComposerAssetDrawer } from '../../features/build-chat/ComposerAssetDrawer';
 import { AssetBrowser } from './AssetBrowser';
-import { resetLocalReviewDrafts } from './local-reviews';
+import { resetLocalReviewDrafts, useLocalReviews } from './local-reviews';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 afterEach(() => {
@@ -244,4 +244,32 @@ it('keeps the totals in place while the last rating is being changed', { timeout
   fireEvent.click(ratings().getByRole('button', { name: 'Thumbs down on Knight' }));
   fireEvent.click(ratings().getByRole('button', { name: 'Close ratings' }));
   expect(await screen.findByRole('button', { name: 'Send 1 review to the agent' })).toBeVisible();
+});
+
+it('holds no more removals for the chat than one request can take', () => {
+  const { result } = renderHook(() =>
+    useLocalReviews({ draftKey: 'chat', limit: 2, saved: () => ({ vote: 'want' }), hasGame: true }),
+  );
+  const takeBack = (...ids: string[]) => {
+    let taken: boolean | undefined;
+    const items = ids.map((id) => ({ id, name: id }));
+    act(() => void (taken = result.current.apply(items, null)));
+    return taken;
+  };
+  expect(takeBack('a', 'b')).toBe(true);
+  expect(takeBack('c')).toBe(false);
+  expect(result.current.pending.map(({ item }) => item.id)).toEqual(['a', 'b']);
+});
+
+it('still shows the rating of a category when it opens again, because the game has none', async () => {
+  const openHook = () =>
+    renderHook(() => useLocalReviews({ draftKey: 'chat', limit: 2, saved: () => ({}), hasGame: true }));
+  const { result, unmount } = openHook();
+  const category = { id: 'category:visual', name: 'Visual', categoryPath: ['visual'] };
+  act(() => void result.current.apply([{ id: 'a', name: 'a' }, category], 'avoid'));
+  await act(() => result.current.send(async () => ({ notes: [], assets: [] })));
+  unmount();
+  expect(Object.values(openHook().result.current.reviews)).toEqual([
+    expect.objectContaining({ item: category, vote: 'avoid', pending: false }),
+  ]);
 });

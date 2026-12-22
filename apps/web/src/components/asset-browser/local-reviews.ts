@@ -94,7 +94,7 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
         editedVote =
           hasGame && !item.categoryPath ? takenBack(before, inGame, !!draft.sending?.has(item.id)) : undefined;
       // A thumb leaves the note as it is. The game's own goes along, because a rating without it would erase it.
-      const editedNote = note ?? before?.note ?? (editedVote ? inGame.note : undefined);
+      const editedNote = note ?? before?.note ?? (editedVote === null ? '' : editedVote && inGame.note);
       // Removing a thumb together with its note says nothing about the note that the game has.
       const newNote =
         editedNote !== undefined && editedNote !== (inGame.note ?? '') && !(vote === null && editedNote === '');
@@ -107,6 +107,16 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
     }
     if (waiting(next).length > limit) return false;
     write({ reviews: next, sending: draft.sending });
+    return true;
+  }
+
+  /** Drops the unsent review of an asset. False when there is none, or when it is already on its way. */
+  function forget({ id }: AssetBrowserItem) {
+    const draft = read();
+    if (!draft.reviews[id]?.pending || draft.sending?.has(id)) return false;
+    const reviews = { ...draft.reviews };
+    delete reviews[id];
+    write({ ...draft, reviews });
     return true;
   }
 
@@ -141,5 +151,5 @@ export function useLocalReviews({ draftKey, limit, saved, hasGame }: Options) {
     return 'sent' as const;
   }
 
-  return { reviews, pending: waiting(reviews), sending: !!sending, failed: !!failed, apply, withReview, send };
+  return { reviews, pending: waiting(reviews), sending: !!sending, failed: !!failed, apply, forget, withReview, send };
 }

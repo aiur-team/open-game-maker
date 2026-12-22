@@ -29,8 +29,8 @@ export function AssetBrowserRatingsDialog({
     const row = button.closest('.asset-browser-rating');
     const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
     neighbour?.querySelector<HTMLElement>('.asset-browser-rating-remove')?.focus();
-    // A note on its own leaves the rating that the game has.
-    ratings.onChange(item, entries.get(item.id)?.vote ? null : undefined, '');
+    // A row that already lost its rating only goes away.
+    if (entries.has(item.id)) ratings.onRemove(item);
     const rest = items.filter(({ id }) => id !== item.id);
     if (rest.length) setItems(rest);
     else onClose();

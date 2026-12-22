@@ -124,6 +124,10 @@ export function useAssetRatings(options: Options) {
     readOnly: locked,
     noteOnDislike: goesTo === 'game',
     onChange: (item, vote, note) => void apply([item], vote, note),
+    onRemove: (item) => {
+      // One that was not sent is only forgotten, so the rating that the game has shows again.
+      if (draft || !local.forget(item)) apply([item], null, '');
+    },
   };
 
   return {

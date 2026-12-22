@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AssetBrowserItem } from '../glass/asset-browser/types';
 import { AssetBrowser } from './AssetBrowser';
-import { resetLocalReviewDrafts, useLocalReviews } from './local-reviews';
+import { resetLocalReviewDrafts } from './local-reviews';
 import { packAssets, press, selectionBar } from './new-game-browser.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
@@ -182,17 +182,38 @@ it.each(ways)('takes back a thumb whose note was changed before that, %s', slow,
   await waitFor(() => expect(onRecord()).toEqual({}));
 });
 
-it.each(ways)('shows the rating of the game behind a thumb that it never got, %s', slow, async (_, onAttach) => {
+it.each(ways)('shows the rating of the game again once an unsent one is removed, %s', slow, async (_, onAttach) => {
   game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
   onSave = unavailable;
   open(onAttach);
-  await review('Knight 1', 'up');
-  await screen.findByRole('button', { name: /^Send 1 review/ });
-  await press(/^Edit ratings, 1 thumbs up/);
+  const isAsBefore = async () => {
+    expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down, has a note' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+  };
+  const rate = async (thumb?: 'up', note?: string) => {
+    await review('Knight 1', thumb, note);
+    await screen.findByRole('button', { name: /^Send 1 review/ });
+    await press(/^Edit ratings/);
+  };
+  await rate('up');
   await press('Remove Knight 1');
-  expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs down, has a note' })).toBeVisible();
-  // Sent again, it would lose its note.
-  expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
+  await isAsBefore();
+  await rate(undefined, 'Too big');
+  await press('Remove Knight 1');
+  await isAsBefore();
+  // A row whose thumb was already taken back has nothing left to remove.
+  await rate('up');
+  await press('Thumbs up on Knight 1');
+  await press('Remove Knight 1');
+  await isAsBefore();
+});
+
+it('gives a new thumb no note that was taken away with the last one', slow, async () => {
+  game.set('knight-1', { vote: 'avoid', note: 'Too dark' });
+  open(() => {});
+  await review('Knight 1', 'down');
+  await review('Knight 1', 'up');
+  expect(await screen.findByRole('button', { name: 'Review Knight 1, thumbs up' })).toBeVisible();
 });
 
 it('keeps a new note on an asset that the game dislikes when its new thumb is taken back', slow, async () => {
@@ -374,24 +395,27 @@ it('keeps a thumbs-down and its note when another save was first', slow, async (
   await waitFor(() => expect(onRecord()).toEqual({ 'knight-1': { vote: 'avoid', note: 'Too dark' } }));
 });
 
-it.each([
-  ['a thumbs-up', 'up', {}, { 'knight-2': liked }],
-  ['a thumbs-down', 'down', {}, { 'knight-2': { vote: 'avoid' } }],
-  ['a removal', 'up', { 'knight-1': liked, 'knight-2': liked }, { 'knight-1': liked }],
-] as const)('saves %s, except for an asset that has left the catalogue', slow, async (_, thumb, before, after) => {
-  game = new Map(Object.entries(before));
-  onSave = async ({ ids }) =>
-    ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
-  open();
-  await press('Select Knight 1');
-  await press('Select Knight 2');
-  fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
-  fireEvent.click(bar('Apply to the selection'));
-  expect(await screen.findByText('No longer in the catalogue, so not saved')).toBeVisible();
-  expect(onRecord()).toEqual(after);
-  // Its card shows what the game has, not a thumb that is saved nowhere.
-  const label = game.has('knight-1') ? 'Review Knight 1, thumbs up' : 'Review Knight 1';
-  expect(await screen.findByRole('button', { name: label })).toBeVisible();
+describe.each(ways)('%s', (_, onAttach) => {
+  it.each([
+    ['a thumbs-up', 'up', {}, { 'knight-2': liked }],
+    ['a thumbs-down', 'down', {}, { 'knight-2': { vote: 'avoid' } }],
+    ['a removal', 'up', { 'knight-1': liked, 'knight-2': liked }, { 'knight-1': liked }],
+  ] as const)('saves %s, except for an asset that has left the catalogue', slow, async (_, thumb, before, after) => {
+    game = new Map(Object.entries(before));
+    onSave = async ({ ids }) =>
+      ids.includes('knight-1') ? Response.json({ error: 'unknown_asset' }, { status: 400 }) : undefined;
+    open(onAttach);
+    await press('Select Knight 1');
+    await press('Select Knight 2');
+    fireEvent.click(bar(`Thumbs ${thumb} on the selection`));
+    fireEvent.click(bar('Apply to the selection'));
+    await sendIfItWaits(onAttach);
+    expect(await screen.findByText('No longer in the catalogue, so not saved')).toBeVisible();
+    expect(onRecord()).toEqual(after);
+    // Its card shows what the game has, not a thumb that is saved nowhere.
+    const label = game.has('knight-1') ? 'Review Knight 1, thumbs up' : 'Review Knight 1';
+    expect(await screen.findByRole('button', { name: label })).toBeVisible();
+  });
 });
 
 it('lists a note only for as long as the game has it', slow, async () => {
@@ -423,32 +447,4 @@ it('takes the thumb of a whole selection back, on the second tap that follows', 
   expect([after('up'), after('up'), after('up')]).toEqual([[], ['up'], []]);
   fireEvent.click(selectionBar().getByRole('button', { name: 'Apply to the selection' }));
   await waitFor(() => expect(onRecord()).toEqual({}));
-});
-
-it('holds no more removals for the chat than one request can take', () => {
-  const { result } = renderHook(() =>
-    useLocalReviews({ draftKey: 'chat', limit: 2, saved: () => ({ vote: 'want' }), hasGame: true }),
-  );
-  const takeBack = (...ids: string[]) => {
-    let taken: boolean | undefined;
-    const items = ids.map((id) => ({ id, name: id }));
-    act(() => void (taken = result.current.apply(items, null)));
-    return taken;
-  };
-  expect(takeBack('a', 'b')).toBe(true);
-  expect(takeBack('c')).toBe(false);
-  expect(result.current.pending.map(({ item }) => item.id)).toEqual(['a', 'b']);
-});
-
-it('still shows the rating of a category when it opens again, because the game has none', async () => {
-  const openHook = () =>
-    renderHook(() => useLocalReviews({ draftKey: 'chat', limit: 2, saved: () => ({}), hasGame: true }));
-  const { result, unmount } = openHook();
-  const category = { id: 'category:visual', name: 'Visual', categoryPath: ['visual'] };
-  act(() => void result.current.apply([{ id: 'a', name: 'a' }, category], 'avoid'));
-  await act(() => result.current.send(async () => ({ notes: [], assets: [] })));
-  unmount();
-  expect(Object.values(openHook().result.current.reviews)).toEqual([
-    expect.objectContaining({ item: category, vote: 'avoid', pending: false }),
-  ]);
 });
