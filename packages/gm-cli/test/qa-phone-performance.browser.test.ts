@@ -39,7 +39,7 @@ it('measures a cold and warm shell and game through a real browser bridge', asyn
           : `<script src="/frame-asset.js"></script><canvas width="100" height="100"></canvas><button id="step">Play</button><script>
           fetch('http://127.0.0.1:${address.port}/api/v1/games/blobs/saves', {method:'POST', mode:'no-cors'}).catch(() => {});
           navigator.serviceWorker.register('/sw.js').catch(() => {});
-          const names = ['Endless', 'Blobs', 'Play', 'Play', 'Playing']; let n = 0;
+          const names = ['Endless', 'Blobs', 'Ready', 'Playing']; let n = 0;
           document.querySelector('#step').onclick = (event) => { event.target.textContent = names[n++]; };
         </script>`,
     );
@@ -85,7 +85,7 @@ it('leaves the time before the game frame navigates out of the game load', async
           }, ${shellDelayMs});
         </script>`
           : `<button id="step">Play</button><script>
-          const names = ['Endless', 'Blobs', 'Play', 'Play', 'Playing']; let n = 0;
+          const names = ['Endless', 'Blobs', 'Ready', 'Playing']; let n = 0;
           document.querySelector('#step').onclick = (event) => { event.target.textContent = names[n++]; };
         </script>`,
     );
@@ -148,14 +148,15 @@ it('reaches gameplay on the warm load although the shell paused the reload as aw
         ? '<div data-game-id="blobs"><button>Blobs</button></div>'
         : req.url === '/g/blobs'
           ? `<div class="game-frame"><iframe src="/frame"></iframe></div><script>
-          addEventListener('pagehide', () => sessionStorage.setItem('ogm.away.blobs', '{"buildId":""}'));
-          if (sessionStorage.getItem('ogm.away.blobs') !== null) document.body.insertAdjacentHTML('beforeend',
+          const away = 'ogm.away.player.["u_player","blobs"]'; // away-storage.ts names it per player
+          addEventListener('pagehide', () => sessionStorage.setItem(away, '{"buildId":""}'));
+          if (sessionStorage.getItem(away) !== null) document.body.insertAdjacentHTML('beforeend',
             '<div class="platform-pause-shade" style="position:fixed;inset:0;z-index:9"></div>');
           const channel = new MessageChannel(); channel.port1.onmessage = () => {};
           document.querySelector('iframe').onload = () => channel.port2.postMessage({t:'load.frame'});
         </script>`
           : `<button id="step">Play</button><script>
-          const names = ['Endless', 'Blobs', 'Play', 'Play', 'Playing']; let n = 0;
+          const names = ['Endless', 'Blobs', 'Ready', 'Playing']; let n = 0;
           document.querySelector('#step').onclick = (event) => { event.target.textContent = names[n++]; };
         </script>`,
     );
