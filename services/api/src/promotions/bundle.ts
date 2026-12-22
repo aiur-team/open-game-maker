@@ -122,7 +122,7 @@ export function putGame(
  * Prod: makes the release live. Call it inside a transaction: a game whose pointer moved before its rows arrived does
  * not open.
  */
-export function applyBundle(db: Db, bundle: PromotionBundle): void {
+export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
   const { branches, builds, games, overrideSnapshots, publishedDesigns, releases } = schema;
   const { build, snapshot, release } = bundle;
   const { id } = bundle.game;
@@ -137,16 +137,17 @@ export function applyBundle(db: Db, bundle: PromotionBundle): void {
       .onConflictDoUpdate({ target: branches.id, set: { headRev, latestBuildId, status } })
       .run();
   }
-  // The path of a folder on the studio's host says nothing here.
-  const stored = { ...build, artifactPath: '', artifact: 'present' as const };
+  // The path of a folder on the studio's host says nothing here. The times are those of prod: a running game keeps its
+  // files for two hours after a newer version came, and the studio may have made that one days ago.
+  const stored = { ...build, artifactPath: '', artifact: 'present' as const, createdAt: now.toISOString() };
   db.insert(builds)
     .values(stored)
     .onConflictDoUpdate({ target: builds.id, set: { status: stored.status, artifact: stored.artifact } })
     .run();
   db.insert(overrideSnapshots).values(snapshot).onConflictDoNothing({ target: overrideSnapshots.id }).run();
-  // A running game keeps its files for a while when its version is the one before the live one. Prod may have skipped some.
+  // Prod may have skipped versions, so the one before is the one that is live here.
   db.insert(releases)
-    .values({ ...release, predecessorReleaseId: live ?? null })
+    .values({ ...release, publishedAt: now.toISOString(), predecessorReleaseId: live ?? null })
     .onConflictDoNothing({ target: releases.id })
     .run();
   const design = { gameId: id, releaseId: release.id, buildId: build.id, designJson: bundle.design };

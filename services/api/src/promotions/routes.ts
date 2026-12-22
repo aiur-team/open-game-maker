@@ -76,8 +76,9 @@ export default new Hono<ApiBindings>()
       deps.log({ event: 'promotion_refused', gameId: body.gameId, version: body.version, reason: error.reason });
       throw new HttpError(409, 'build_not_verified', error.reason);
     }
-    const recorded = recordPromotion(deps.db, { ...body, bundle }, live?.seq ?? 0, new Date(), (tx) =>
-      applyBundle(tx, bundle),
+    const now = new Date();
+    const recorded = recordPromotion(deps.db, { ...body, bundle }, live?.seq ?? 0, now, (tx) =>
+      applyBundle(tx, bundle, now),
     );
     // Another promotion of this game landed while this one was being verified: the caller retries against it.
     if (!recorded) throw new HttpError(409, 'promotion_conflict');
