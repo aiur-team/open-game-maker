@@ -70,14 +70,17 @@ function useTaskDraft(panel: Panel, key: string) {
   useEffect(() => {
     const box = messageBox(panel);
     const draft = drafts.get(key);
+    if (!box || !draft) return;
     drafts.delete(key);
-    if (box && draft) restoreComposerDraft(box, draft.text, draft.attachments);
+    restoreComposerDraft(box, draft.text, draft.attachments);
   }, [panel, key]);
-  /* A layout cleanup still finds the box on the page. A message on its way is no draft any more. */
+  /* A layout cleanup still finds the box on the page. A message on its way is no draft any more, unless it waits for
+     the creator to confirm the sign-in. */
   useLayoutEffect(
     () => () => {
       const box = messageBox(panel);
-      if (box && !box.hasAttribute('aria-busy')) drafts.set(key, { text: box.value, attachments: box.attachments });
+      const sent = box?.hasAttribute('aria-busy') && !panel.current?.querySelector('.chat-signin');
+      if (box && !sent) drafts.set(key, { text: box.value, attachments: box.attachments });
     },
     [panel, key],
   );

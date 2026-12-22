@@ -51,7 +51,8 @@ async function openEditor(changes: Partial<MemberJob> = {}) {
   const { id, plan } = job;
   /* What the creator asks for next, in the finished task's own chat. */
   const next = task({ plan: { ...plan, title: 'Paint the door red' } });
-  api.mockReset().mockImplementation((path: string) => {
+  api.mockReset().mockImplementation((path: string, request?: { method?: string }) => {
+    if (request?.method === 'POST') return Promise.reject(new ApiError(401, { error: 'fresh_sign_in_required' }));
     if (path.startsWith('/games/g_1/conversation/messages'))
       return Promise.resolve({ messages: [asked(path.includes(`job=${id}`) ? next : job!)], nextAfter: 1 });
     if (path === `/jobs/${next.id}`) return Promise.resolve(next);
@@ -167,6 +168,20 @@ it('has the task and its message still there after playing, and leaves the focus
   back().focus();
   fireEvent.click(back());
   expect(screen.getByRole('button', { name: 'Minimise' })).toHaveFocus();
+});
+
+it('keeps a message that waits for the creator to confirm the sign-in', async () => {
+  const chat = await openEditor();
+  await chat.open();
+  const running = chat.boxes()[0]!;
+  await chat.answer({ state: 'done' });
+  await waitFor(() => expect(running).not.toBeInTheDocument());
+  chat.type('Now make it creak');
+  fireEvent.click(chat.boxes()[0]!.shadowRoot!.querySelector('[part="send"]')!);
+  await screen.findByRole('group', { name: 'Confirm your sign-in' });
+  chat.playAndReturn();
+  expect(screen.queryByRole('group', { name: 'Confirm your sign-in' })).toBeNull();
+  expect(chat.field()).toHaveValue('Now make it creak');
 });
 
 it('goes back on Escape, unless the message box or something else takes the key', async () => {
