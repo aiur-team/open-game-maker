@@ -21,19 +21,31 @@ type Session = {
  * edit leaves it, and leaves Undo. Only steps the game itself refused go: one that is just busy may refuse any design.
  */
 export function takeBackRefused({ store, enqueue, lastStep, drop }: Session): (edit: EditorIntent) => DesignRefused {
-  const refused = new WeakSet<DesignDoc>();
+  /** Each refused design, and the one its edit was made on. */
+  const refused = new WeakMap<DesignDoc, DesignDoc | undefined>();
+  /**
+   * Shows this design, less the refused edits on top of it that could not be saved either. They are no steps: only this
+   * copy of the design has them.
+   */
+  const show = (doc: DesignDoc) => {
+    const before = doc === lastStep()?.doc ? undefined : refused.get(doc);
+    if (before) show(before);
+    else store.setState({ doc });
+  };
   return (edit) => (reason, kept) => {
     if (canonical(kept) === canonical(edit.doc)) return;
-    refused.add(edit.doc);
+    refused.set(edit.doc, edit.beforeDoc);
     void enqueue(async () => {
       const { doc, readOnly, saved, ephemeral } = store.getState();
       if (readOnly || doc !== edit.doc) return;
       pushToast(reason);
-      // An edit that could not be saved either is no step: only this copy of the design has it.
       if (saved === 'not-saved' && !ephemeral && lastStep()?.doc !== doc)
-        store.setState({ doc: apply(doc, edit.inverse) });
+        show(edit.beforeDoc ?? apply(doc, edit.inverse));
       // An edit made on top of a refused one, before the game had answered, is refused with it.
-      for (let step = lastStep(); step && refused.delete(step.doc); step = lastStep()) await drop(step);
+      for (let step = lastStep(); step && refused.delete(step.doc); step = lastStep()) {
+        await drop(step);
+        if (step.beforeDoc && canonical(step.beforeDoc) === canonical(store.getState().doc)) show(step.beforeDoc);
+      }
       if (!store.getState().error) store.setState({ error: reason });
     });
   };

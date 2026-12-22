@@ -1,13 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import type { DesignDoc } from '@ogm/contracts/browser';
+import type { DesignDoc, EditorCommand } from '@ogm/contracts/browser';
 import { apply } from '@ogm/design-log/browser';
 
 import { dismissToast, notifyState } from '../../lib/notify/slice';
 import type { DesignRefused } from './frame-designs';
 import { createEditorSession } from './session';
 import { buildId, doc, entityId, intent } from './session-test-fixtures';
-import { createIntent } from './transactions';
+import { createIntent, deleteEntityIntent } from './transactions';
 
 const FULL = 'The cellar is too small for that';
 const speedIn = (design: DesignDoc) => design.entities[entityId]?.props['enemy.speed'];
@@ -60,7 +60,9 @@ function open(refuses: (design: DesignDoc) => string | undefined, save = () => t
     }
   };
   const setSpeed = (value: number) => session.getState().submit(intent(session.getState().doc, value));
-  return { session, game, posts, answer, setSpeed, savedSpeed: () => speedIn(saved) };
+  const dark: EditorCommand = { op: 'set', control: 'world.dark', targets: 'global', value: true };
+  const darken = () => session.getState().submit(createIntent(session.getState().doc, [dark], 'Darken'));
+  return { session, game, posts, answer, setSpeed, darken, savedSpeed: () => speedIn(saved) };
 }
 const toasts = () => notifyState().toasts.map(({ text }) => text);
 
@@ -99,8 +101,7 @@ it('takes a refused redo back too', async () => {
 it('takes back an edit made on top of a refused one before the game had answered', async () => {
   const editor = open(tooFast);
   await editor.setSpeed(9);
-  const { doc: design, submit } = editor.session.getState();
-  await submit(createIntent(design, [{ op: 'set', control: 'world.dark', targets: 'global', value: true }], 'Darken'));
+  await editor.darken();
   await editor.answer();
   expect(editor.posts).toEqual(['Change speed', 'Darken', 'Undo Darken', 'Undo Change speed']);
   expect(editor.savedSpeed()).toBe(1);
@@ -140,4 +141,33 @@ it('drops a refused edit that could not be saved either, so the next one works',
   await editor.answer();
   expect(editor.posts).toEqual(['Change speed', 'Change speed']);
   expect([editor.savedSpeed(), speedIn(editor.game.shows)]).toEqual([3, 3]);
+});
+
+it.each([
+  ['neither', [false, false]],
+  ['only the second', [false, true]],
+])('drops two refused edits when %s could be saved, so the next one works', async (_which, answers) => {
+  const editor = open(tooFast, () => answers.shift() ?? true);
+  await editor.setSpeed(9);
+  await editor.darken();
+  await editor.answer();
+  expect(editor.session.getState().doc).toEqual(doc());
+  expect(toasts()).toEqual([FULL]);
+
+  await editor.darken();
+  await editor.answer();
+  expect(editor.posts.at(-1)).toBe('Darken');
+  expect(editor.game.shows).toEqual({ ...doc(), globals: { 'world.dark': true } });
+});
+
+it('brings back a thing the game needs when its removal could not be saved either', async () => {
+  const editor = open(
+    (design) => (design.entities[entityId] ? undefined : 'The cellar needs its skeleton'),
+    () => false,
+  );
+  const { doc: design, submit } = editor.session.getState();
+  await submit(deleteEntityIntent(design, entityId, 'Removed skeleton'));
+  await editor.darken();
+  await editor.answer();
+  expect(editor.session.getState().doc).toEqual(doc());
 });
