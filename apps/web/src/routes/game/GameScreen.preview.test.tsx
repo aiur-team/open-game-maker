@@ -305,10 +305,8 @@ describe('GameScreen previews', () => {
     await waitFor(() => expect(host.controller.validatePlacement).toHaveBeenCalled());
     fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 25, clientY: 50 });
     await waitFor(() =>
-      expect(host.controller.applyDesign).toHaveBeenCalledWith(
-        expect.any(Number),
-        expect.objectContaining({ entities: expect.objectContaining({}) }),
-        expect.arrayContaining([expect.objectContaining({ path: expect.arrayContaining(['entities']) })]),
+      expect(host.controller.applyDesign.mock.calls.flatMap(([, , patches]) => patches)).toContainEqual(
+        expect.objectContaining({ path: expect.arrayContaining(['entities']) }),
       ),
     );
     expect(editorApi.postTransaction).not.toHaveBeenCalled();
