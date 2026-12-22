@@ -72,3 +72,17 @@ it('says so when the build’s shipped design does not load, since nothing can b
   await openEditor(testCategories);
   expect(await screen.findByText(/^Could not load editor defaults/)).toBeVisible();
 });
+
+it.each([
+  ['the build’s design did not load', 'getBuildDesign', 'Games', 'Scenes'],
+  ['there is no design to edit yet', 'getDesignSnapshot', 'Scenes', 'Games'],
+] as const)('never draws Back over the Scenes button while %s (#3658)', async (_, fails, shown, hidden) => {
+  fill({ ...every, properties: Module, settings: Module });
+  editorApi.getBuildDesign.mockRejectedValue(new Error('api_500'));
+  editorApi[fails].mockRejectedValue(new Error('api_500'));
+  editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
+  await openEditor(testCategories);
+  expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: shown })).toBeVisible();
+  expect(screen.queryByRole('button', { name: hidden })).toBeNull();
+});

@@ -2115,9 +2115,8 @@ export function GameScreen({
     roomId !== undefined &&
     room.snapshot?.status !== 'connected' &&
     (room.snapshot?.matchPause !== undefined || awayHold.current);
-  const panelEditor =
-    !!frameState.manifest?.editorPanels?.length &&
-    !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = useMemo(
     () => mode === 'edit' && usesEditorShell(frameState.manifest),
     [mode, frameState.manifest],
@@ -2184,7 +2183,7 @@ export function GameScreen({
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={mapPanel && !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)}
+          hideToggle={mapPanel && (hasDesign || (editorShell && !!sessionView))}
         />
       )}
       {mode === 'edit' && !editorShell && !mapOpen && (
@@ -2403,7 +2402,8 @@ export function GameScreen({
     playing: previewPlaying,
     onEdit: () => [arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
-    onBack: panelEditor || editorShell ? () => void navigate('/all') : undefined,
+    /* Before the shell is up, this bar's Back would cover the Scenes button. */
+    onBack: panelEditor || (editorShell && sessionView) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
   };
   const editorChrome =

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { gamesResources } from './fixtures/energy';
 import { openShell } from './support/editor-shell';
@@ -37,6 +37,81 @@ for (const size of [portrait, landscape, desktop]) {
   });
 }
 
+for (const size of [portrait, landscape, desktop]) {
+  for (const design of ['with its design', 'without its design']) {
+    test(`Scenes opens its strip in the editor, clear of Back, ${design} at ${size.width}x${size.height} (#3658)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      const scenes = ['cellar', 'crypt', 'kitchen', 'yard', 'tower'].map((id) => ({ id, rev: 1, author: 'agent:12' }));
+      const failed = { status: 500, json: { error: 'internal' } };
+      await openShell(page, 'Goblin Cellar', {
+        routes: async () => {
+          await page.route('**/api/v1/games/game/editor/scenes', (route) => route.fulfill({ json: { scenes } }));
+          if (design === 'without its design')
+            await page.route('**/api/v1/games/game/builds/*/design', (route) => route.fulfill(failed));
+        },
+      });
+      await showGameBack(page);
+      await page.getByRole('button', { name: 'Map', exact: true }).click();
+      const tools = page.getByRole('button', { name: /show the tools$/ });
+      if (await tools.isVisible()) await tools.click();
+      const strip = page.locator('.scene-strip');
+      await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
+      await expect(strip).toHaveCSS('opacity', '0');
+      await expectClear(page, size);
+      await page.getByRole('button', { name: 'Scenes', exact: true }).click();
+      await expect(strip).toHaveCSS('opacity', '1');
+      await expectClear(page, size);
+      await strip.getByRole('button', { name: /^Crypt/ }).click();
+      await expect(page).toHaveURL(/\/g\/game\?mode=edit.*scene=crypt/);
+      await expect(page.locator('.ogm-board.ev')).toBeVisible();
+    });
+  }
+
+  for (const { close, ...job } of [
+    { close: 'Minimise', aiurIssueNumber: null },
+    { close: 'Back', aiurIssueNumber: 57 },
+  ]) {
+    test(`the open chat holds its ${close}, clear of the messages, at ${size.width}x${size.height} (#3659, #3662)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize(size);
+      await openShell(page, 'Goblin Cellar', { routes: () => converse(page, job) });
+      const chat = page.locator('#edit-chat');
+      const log = chat.getByRole('log');
+      await chat.locator('aiur-composer textarea').click();
+      await expect(log.getByText('Message 23')).toBeVisible();
+      await expectClear(page, size);
+
+      /* On the right, in the panel's place, or across an upright phone. */
+      const button = chat.getByRole('button', { name: close, exact: true });
+      const [sheet, on] = [(await chat.boundingBox())!, (await button.boundingBox())!];
+      expect(sheet.width).toBe(size === portrait ? size.width : 420);
+      expect(sheet.x + sheet.width).toBeGreaterThanOrEqual(size.width - 16);
+      expect(on.x).toBeGreaterThanOrEqual(sheet.x);
+      expect(on.y).toBeGreaterThanOrEqual(sheet.y);
+      expect(on.x + on.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+
+      await log.evaluate((node) => (node.scrollTop = 150));
+      const head = (await chat.locator('.chat-head, .ticket-chat-tabs').boundingBox())!;
+      expect((await log.boundingBox())!.y, 'the messages end under the header').toBeGreaterThanOrEqual(
+        head.y + head.height,
+      );
+      if (job.aiurIssueNumber !== null) {
+        const title = chat.locator('.ticket-chat-header').getByRole('heading');
+        await expect(title).toHaveText(task);
+        expect((await title.boundingBox())!.width, 'room for the task’s own name').toBeGreaterThanOrEqual(200);
+      }
+      expect(await contrast(log.getByText('4-games.png'))).toBeGreaterThanOrEqual(4.5);
+
+      await button.click();
+      await expect(chat).toHaveClass(/library-composer/);
+      await expectClear(page, size);
+    });
+  }
+}
+
 test('the most categories and chips a game can have stay clear of each other on small screens', async ({ page }) => {
   const controls = Array.from({ length: 20 }, (_, index) => ({
     ...{ id: `fixture.c${index}`, label: `Control ${index + 1}`, scope: 'global', path: `/globals/fixture.c${index}` },
@@ -49,12 +124,7 @@ test('the most categories and chips a game can have stay clear of each other on 
     ...{ id: `category${index}`, label: `Category ${index + 1}`, icon: 'sliders', canvas: 'arena', subcategories },
   }));
   await openShell(page, 'Goblin Cellar', { manifest: { editorCategories, controls } });
-  /* The game's own Back is on screen too. */
-  await gameFrame(page)!.evaluate(() => {
-    const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: unknown): void } };
-    fixture.send('host.back', { enabled: true });
-  });
-  const back = page.getByRole('button', { name: 'Back', exact: true });
+  const back = await showGameBack(page);
   const panel = page.locator('[data-editor-nav="bottom"], [data-editor-nav="right"]');
   await expect(panel.getByRole('slider', { name: 'Control 1', exact: true })).toBeEnabled();
   for (const [width, height] of [
@@ -177,32 +247,89 @@ const navs = (page: Page) => page.locator('[data-editor-nav]').filter({ visible:
 const instance = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __fixture: { instance: string } }).__fixture.instance);
 
-/** What can be pressed outside the game: at most three navs, all on the page and none over another. */
+/** The game's own Back button is on screen too. */
+async function showGameBack(page: Page) {
+  await gameFrame(page)!.evaluate(() => {
+    const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: unknown): void } };
+    fixture.send('host.back', { enabled: true });
+  });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await expect(back).toBeVisible();
+  return back;
+}
+
+const task = 'Restyle the goblin review title so it reads well on a small phone';
+
+/** A job whose conversation is longer than the chat, with a file in the creator's first message. */
+async function converse(page: Page, job: { aiurIssueNumber: number | null }) {
+  const plan = { title: task, summary: '', scope: { included: [], excluded: [] }, tickets: [] };
+  const running = { id: 'j_1', gameId: 'game', branchId: 'main', creatorId: 'u1', state: 'running', plan };
+  const messages = Array.from({ length: 24 }, (_, index) => ({
+    ...{ id: `m_${index}`, job_id: 'j_1', at: '2026-11-01T09:12:30Z', kind: 'text' },
+    actor: index % 3 ? 'agent' : 'creator',
+    text: `Message ${index}, with enough words to fill the width of the conversation on a phone and on a desk`,
+    ...(index === 0 && { attachments: [{ id: 'a_1', name: '4-games.png' }] }),
+  }));
+  const body = messages.map((message, id) => `id: ${id + 1}\nevent: message\ndata: ${JSON.stringify(message)}\n\n`);
+  await page.route('**/api/v1/jobs?gameId=*', (route) =>
+    route.fulfill({ json: { jobs: [{ ...running, ...job, updatedAt: '2026-11-01T09:01:00Z' }] } }),
+  );
+  await page.route('**/api/v1/games/game/tickets/57/workflow*', (route) => route.fulfill({ json: { workflow: null } }));
+  await page.route('**/api/v1/jobs/j_1/chat*', (route) =>
+    route.fulfill({ contentType: 'text/event-stream', body: body.join('') }),
+  );
+}
+
+/** WCAG contrast of a text with the nearest fill behind it. */
+const contrast = (text: Locator) =>
+  text.evaluate((node) => {
+    const light = (color: string) => {
+      const [red, green, blue] = color
+        .match(/[\d.]+/g)!
+        .map((part) => Number(part) / 255)
+        .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue! + 0.05;
+    };
+    let behind: Element = node;
+    while (getComputedStyle(behind).backgroundColor === 'rgba(0, 0, 0, 0)') behind = behind.parentElement!;
+    const [ink, fill] = [light(getComputedStyle(node).color), light(getComputedStyle(behind).backgroundColor)];
+    return Math.max(ink, fill) / Math.min(ink, fill);
+  });
+
+/** At most three navs, and everything that can be pressed outside the game in full on the page, none of it over another. */
 async function expectClear(page: Page, size: { width: number; height: number }) {
   expect(await navs(page).count()).toBeLessThanOrEqual(3);
-  const parts = await page.evaluate(() =>
-    [
-      '[data-editor-nav]',
-      '.ctop .mode',
-      '.ctop .res',
-      '.ctop > .r > .orb',
-      '.studio-menu-button',
-      '#edit-chat',
-    ].flatMap((selector) =>
-      [...document.querySelectorAll(selector)]
-        .filter((node) => node.getClientRects().length > 0)
+  const faults = () =>
+    page.evaluate(({ width, height }) => {
+      const parts = [
+        ...document.querySelectorAll(
+          '[data-editor-nav], #edit-chat, .scene-strip, .ctop .mode, button, a[href], input',
+        ),
+      ]
+        .filter((node) => !node.closest('[inert]'))
+        .filter((node) => node.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         .map((node) => {
-          const { left, top, right, bottom } = node.getBoundingClientRect();
-          return { name: node.getAttribute('aria-label') ?? selector, left, top, right, bottom };
-        }),
-    ),
-  );
-  for (const [index, a] of parts.entries()) {
-    const inside = a.left >= 0 && a.top >= 0 && a.right <= size.width && a.bottom <= size.height;
-    expect(inside, `${a.name} is on the page: ${JSON.stringify(a)}`).toBe(true);
-    for (const b of parts.slice(index + 1)) {
-      const over = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      expect(over, `${a.name} covers ${b.name}`).toBe(false);
-    }
-  }
+          let { left, top, right, bottom } = node.getBoundingClientRect();
+          /* In a list that scrolls, the part in view. */
+          for (let list = node.parentElement; list; list = list.parentElement) {
+            if (getComputedStyle(list).overflow === 'visible') continue;
+            const view = list.getBoundingClientRect();
+            [left, top] = [Math.max(left, view.left), Math.max(top, view.top)];
+            [right, bottom] = [Math.min(right, view.right), Math.min(bottom, view.bottom)];
+          }
+          const name = node.getAttribute('aria-label') ?? (node.textContent || node.className);
+          return { node, name, left, top, right, bottom };
+        })
+        .filter(({ left, top, right, bottom }) => right - left > 1 && bottom - top > 1);
+      return parts.flatMap((a, index) => [
+        ...(a.left < 0 || a.top < 0 || a.right > width || a.bottom > height ? [`${a.name} leaves the page`] : []),
+        ...parts
+          .slice(index + 1)
+          .filter((b) => !a.node.contains(b.node) && !b.node.contains(a.node))
+          .filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1)
+          .filter((b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1)
+          .map((b) => `${a.name} and ${b.name} overlap`),
+      ]);
+    }, size);
+  await expect.poll(faults).toEqual([]);
 }

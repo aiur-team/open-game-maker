@@ -417,10 +417,73 @@
     --aiur-composer-text-size: 16px;
   }
 }
-/* ChatA.dc.html's .chat-head: Minimise ends the row, 14px in. */
-.edit-workspace-chat > .chat-minimise {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  right: 14px;
+/* ChatA.dc.html's .chat-head, over the messages. It starts 13px down there (.chat-grab); the handle here is 22px. */
+.edit-workspace-chat > .chat-head {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  margin-top: -9px;
+  padding: 8px 12px 8px 18px;
+}
+
+/* The open conversation is ChatA's sheet across an upright phone. Elsewhere it takes the right panel's place, on the
+   side where a task's own chat opens. */
+.edit-workspace:has(> .ogm-board.ev) > .edit-workspace-chat:not(.library-composer, .ticket-chat) {
+  width: 100%;
+}
+.edit-workspace:has(> .ogm-board.ev:not([data-size='portrait']))
+  > .edit-workspace-chat:not(.library-composer, .ticket-chat) {
+  inset: calc(var(--safe-t) + 62px) max(8px, var(--safe-r)) calc(var(--safe-b) + 10px) auto;
+  width: 420px;
+  height: auto;
+  border-radius: var(--ogm-radius-xl);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) > .edit-workspace-chat:not(.library-composer, .ticket-chat) {
+  inset: calc(var(--safe-t) + 84px) max(16px, var(--safe-r)) calc(var(--safe-b) + 16px) auto;
+}
+.edit-workspace:has(> .ogm-board.ev:not([data-size='portrait'])) > .edit-workspace-chat > .edit-workspace-chat-handle {
+  display: none;
+}
+.edit-workspace:has(> .ogm-board.ev:not([data-size='portrait'])) > .edit-workspace-chat > .chat-head {
+  margin-top: 0;
+}
+
+/* What it covers is gone until it closes: nothing shows through it or takes focus under it. */
+.edit-workspace-chat:not(.library-composer) ~ .ogm-board.ev :is([data-editor-nav='right'], [data-editor-nav='bottom']),
+.edit-workspace-chat:not(.library-composer, .ticket-chat)
+  ~ .ogm-board.ev[data-size='portrait']
+  [data-editor-nav='left'],
+.app-chrome:has(.edit-workspace-chat.ticket-chat ~ .ogm-board.ev:not([inert] *)) > .studio-menu-control {
+  visibility: hidden;
+}
+/* A task's chat stands over the whole right side, so the top bar ends before it; below 700px it is the whole page. */
+.edit-workspace-chat.ticket-chat ~ .ogm-board.ev .ctop {
+  padding-right: calc(max(14px, var(--safe-r)) + 428px);
+}
+.edit-workspace-chat.ticket-chat ~ .ogm-board.ev .ctop .sp ~ * {
+  display: none;
+}
+@media (max-width: 699px) {
+  .edit-workspace-chat.ticket-chat ~ .ogm-board.ev {
+    visibility: hidden;
+  }
+}
+
+/* The v1 scene chips, which stand in for the Scenes place, lie between the navs and under the game's own Back. */
+.edit-workspace:has(> .ogm-board.ev) .scene-strip {
+  --from: calc(max(10px, var(--safe-l)) + 62px);
+  --to: max(12px, var(--safe-r));
+  top: calc(var(--safe-t) + 188px);
+  left: var(--from);
+  right: var(--to);
+  max-width: calc(100% - var(--from) - var(--to));
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .scene-strip {
+  --to: calc(max(8px, var(--safe-r)) + 308px);
+  top: calc(var(--safe-t) + 118px);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) .scene-strip {
+  --from: calc(max(16px, var(--safe-l)) + 118px);
+  --to: calc(max(16px, var(--safe-r)) + 408px);
+  top: calc(var(--safe-t) + 84px);
 }
