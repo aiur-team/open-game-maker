@@ -4,7 +4,7 @@ import { posix, relative, resolve, sep } from 'node:path';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 
 // A media path the body names: in backticks, bold or quotes, as a markdown or <img src> target, in a table cell, or bare.
 // A `?query` or `#fragment` after the extension is not part of the path. URLs are skipped (their host keeps them).
@@ -58,7 +58,7 @@ export const command: GmCommand = {
     const bodyFile = resolve(ctx.cwd, flags.body);
     if (!existsSync(bodyFile)) throw new UsageError(`no body at ${flags.body}`, 'gm look evidence --body <file>');
     const root = workspaceRoot(ctx.cwd);
-    const game = relative(root, gameDir(ctx.cwd, root)).split(sep).join('/');
+    const game = relative(root, gameMetadataDir(ctx.cwd, root)).split(sep).join('/');
     const committed = committedFiles(root);
     const linked = linkedEvidence(readFileSync(bodyFile, 'utf8'));
     // A path counts when HEAD holds it from the repository root or from the game's folder (`review/210/a.png`).

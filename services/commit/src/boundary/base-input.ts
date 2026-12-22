@@ -22,6 +22,7 @@ export function baseInput(input: {
   unchangedPinnedFiles?: PinnedFile[];
   vendoredTotalBytes?: number;
   invalidPinnedPaths?: string[];
+  coreFiles?: BoundaryFile[];
   profileNames: string[];
   visibility: Visibility;
   mode: 'diff' | 'tree';

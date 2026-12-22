@@ -131,22 +131,39 @@ it('checks vendored assets from the repository root against the overlay lock', a
   });
 });
 
+function sourceProblem(checkout: string, sha: string, overlay: '' | 'ogm') {
+  return publishSourceIntegrityProblem(
+    (args) => {
+      const result = spawnSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
+      return { ok: result.status === 0, out: result.stdout ?? '' };
+    },
+    sha,
+    '.cache',
+    true,
+    overlay,
+  );
+}
+
+it('allows the staged output of a root game and still refuses other ignored files', () => {
+  const game = tempDir('publish-root-');
+  git(game, 'init', '-q');
+  writeFileSync(join(game, '.gitignore'), 'generated/\nlocal.txt\n');
+  git(game, 'add', '-A');
+  git(game, 'commit', '-qm', 'fixture');
+  const sha = git(game, 'rev-parse', 'HEAD');
+  mkdirSync(join(game, 'generated'));
+  writeFileSync(join(game, 'generated/engine.js'), 'staged');
+  expect(sourceProblem(game, sha, '')).toBeUndefined();
+  writeFileSync(join(game, 'local.txt'), 'unexpected ignored input');
+  expect(sourceProblem(game, sha, '')).toContain('left ignored files outside');
+});
+
 it('allows only the overlay output paths while checking the entire fork for source changes', () => {
   const f = fixture();
   writeFileSync(join(f.overlay, '.gitignore'), 'generated/\n');
   writeFileSync(join(f.checkout, '.gitignore'), 'game/local.txt\n');
   const sha = f.commit();
-  const check = () =>
-    publishSourceIntegrityProblem(
-      (args) => {
-        const result = spawnSync('git', ['-C', f.checkout, ...args], { encoding: 'utf8' });
-        return { ok: result.status === 0, out: result.stdout ?? '' };
-      },
-      sha,
-      '.cache',
-      true,
-      'ogm',
-    );
+  const check = () => sourceProblem(f.checkout, sha, 'ogm');
   mkdirSync(join(f.overlay, 'generated'));
   writeFileSync(join(f.overlay, 'generated/data.txt'), 'output');
   expect(check()).toBeUndefined();

@@ -10,10 +10,10 @@ import { expect, it, vi } from 'vitest';
 import { gm, tempDir } from './helpers.js';
 import { git } from './publish-game-fixture.js';
 
-function fixture() {
+function fixture(standalone = false) {
   const root = tempDir('publish-check-regression-');
   const repo = join(root, 'repo');
-  const game = join(repo, 'games', 'blobs');
+  const game = standalone ? repo : join(repo, 'games', 'blobs');
   const data = join(root, 'data');
   const envDir = join(root, 'env');
   const blobs = join(root, 'blobs');
@@ -24,12 +24,20 @@ function fixture() {
   writeFileSync(join(data, 'blocklist.txt'), '');
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec(`
-    CREATE TABLE games (slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT);
+    CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT);
     CREATE TABLE user (name TEXT, email TEXT);
     CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT);
     CREATE TABLE qa_users (email TEXT PRIMARY KEY);
-    INSERT INTO games VALUES ('blobs', 'games/blobs', NULL, NULL, 'private', 'private');
   `);
+  db.prepare('INSERT INTO games VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    'g_blobs',
+    'blobs',
+    standalone ? '' : 'games/blobs',
+    standalone ? 'owner' : null,
+    standalone ? 'games' : null,
+    'private',
+    'private',
+  );
   db.close();
   git(repo, 'init', '-q');
   git(repo, 'remote', 'add', 'origin', 'https://github.com/owner/games.git');
@@ -84,6 +92,72 @@ it('refuses a committed asset whose host blob is missing, with the publish stagi
   const result = await f.check().finally(() => vi.unstubAllEnvs());
   expect(result.code).toBe(1);
   expect(result.err.join('\n')).toContain('audio/example.ogg is missing from the blob source');
+});
+
+it('checks standalone blob pins using only the registered game’s host grants', async () => {
+  const f = fixture(true);
+  const bytes = 'synthetic standalone fixture audio';
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  const rights = { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null };
+  const license = 'CC0-1.0';
+  const blobDir = join(f.blobs, 'blobs', 'sha256');
+  mkdirSync(blobDir, { recursive: true });
+  writeFileSync(join(blobDir, hash), bytes);
+  writeFileSync(
+    join(f.game, 'assets.lock.json'),
+    JSON.stringify({
+      version: 1,
+      family: 'any',
+      pov: 'side',
+      assets: [
+        {
+          id: 't3:blobs/audio',
+          sha256: hash,
+          path: 'audio/example.ogg',
+          source: 'blob',
+          license,
+          rights,
+          credit: {
+            pack: 'fixture',
+            title: 'Fixture',
+            licenseSource: 'synthetic fixture',
+            attribution: 'none',
+            source: { label: 'fixture' },
+          },
+          added: '2026-12-06',
+        },
+      ],
+    }),
+  );
+  f.commit();
+  writeFileSync(join(f.envDir, 'api.env'), `OGM_INSTANCE_REPO=owner/other-repo\nOGM_BLOB_ROOT=${f.blobs}\n`);
+  const denied = await f.check();
+  expect(denied.code).toBe(1);
+  expect(denied.err.join('\n')).toContain('has no trusted per-game authorization');
+
+  const grantDir = join(f.root, '.config/ogm/blob-grants', createHash('sha256').update('owner/games').digest('hex'));
+  mkdirSync(grantDir, { recursive: true, mode: 0o700 });
+  const document = {
+    version: 1,
+    gameId: 'g_blobs',
+    slug: 'blobs',
+    repo: 'owner/games',
+    blobs: [{ sha256: hash, license, rights }],
+  };
+  const saveGrant = (grant: object) =>
+    writeFileSync(join(grantDir, 'g_blobs.json'), JSON.stringify(grant), { mode: 0o600 });
+  saveGrant(document);
+  expect(await f.check()).toMatchObject({ code: 0, err: [] });
+
+  saveGrant({ ...document, blobs: [{ ...document.blobs[0], license: 'different' }] });
+  expect(await f.check()).toMatchObject({ code: 1 });
+  saveGrant({ ...document, gameId: 'g_another_game' });
+  expect(await f.check()).toMatchObject({ code: 75 });
+  saveGrant(document);
+  rmSync(join(blobDir, hash));
+  const missing = await f.check();
+  expect(missing.code).toBe(1);
+  expect(missing.err.join('\n')).toContain('audio/example.ogg is missing from the blob source');
 });
 
 it('does not echo secret-like asset references from CSS in the refusal', async () => {
@@ -226,10 +300,7 @@ it('fails closed on non-UTF-8 committed paths', async () => {
 });
 
 it('refuses a directory where a standalone build recipe is expected', async () => {
-  const f = fixture();
-  const db = new DatabaseSync(join(f.data, 'ogm.sqlite3'));
-  db.exec("UPDATE games SET github_path = ''");
-  db.close();
+  const f = fixture(true);
   writeFileSync(join(f.repo, 'package.json'), JSON.stringify({ scripts: { build: 'build', test: 'test' } }));
   mkdirSync(join(f.repo, '.ogm-build.json'));
   writeFileSync(join(f.repo, '.ogm-build.json', 'entry'), 'not a recipe');
@@ -251,10 +322,7 @@ it('ignores standalone-only metadata links in a monorepo game', async () => {
 });
 
 it('refuses an npm fork using gm test without a test build script', async () => {
-  const f = fixture();
-  const db = new DatabaseSync(join(f.data, 'ogm.sqlite3'));
-  db.exec("UPDATE games SET github_path = ''");
-  db.close();
+  const f = fixture(true);
   writeFileSync(join(f.repo, 'package.json'), JSON.stringify({ scripts: { build: 'build', test: 'gm test' } }));
   writeFileSync(join(f.repo, '.ogm-build.json'), JSON.stringify({ version: 1, packageManager: 'npm' }));
   writeFileSync(join(f.repo, 'package-lock.json'), '{}');

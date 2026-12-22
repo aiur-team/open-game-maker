@@ -1,5 +1,6 @@
 import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { CommandError } from './command.js';
 
 function workspaceRoots(workspaces: string[]): string[] {
@@ -87,6 +88,44 @@ export function publishChildEnv(
   return child;
 }
 
+/** Hide the registry and all registered checkouts from a standalone game's scripts. */
+export function registeredPublishRoots(data: string | undefined): string[] {
+  if (!data || !isAbsolute(data)) throw new CommandError('host game registry is unavailable');
+  let db: DatabaseSync | undefined;
+  try {
+    const root = realpathSync(data);
+    db = new DatabaseSync(join(root, 'ogm.sqlite3'), { readOnly: true });
+    const checkouts = db
+      .prepare('select checkout_path from game_daemons')
+      .all()
+      .map(({ checkout_path: path }) => {
+        if (typeof path !== 'string' || !isAbsolute(path)) throw new Error();
+        return existsSync(path) ? realpathSync(path) : resolve(path);
+      });
+    return [...new Set([root, ...checkouts])];
+  } catch {
+    throw new CommandError('host game registry is unavailable');
+  } finally {
+    db?.close();
+  }
+}
+
+export function publishProtectedRoots(
+  assetRoots: (string | null | undefined)[],
+  checkout: string | false,
+  env: { OGM_DATA_DIR?: string | undefined },
+  requireRegistry = false,
+): string[] {
+  const roots = assetRoots
+    .filter((root): root is string => !!root)
+    .flatMap((root) => (existsSync(root) ? [root, realpathSync(root)] : [root]));
+  if (checkout) {
+    roots.push(realpathSync(checkout));
+    if (env.OGM_DATA_DIR || requireRegistry) roots.push(...registeredPublishRoots(env.OGM_DATA_DIR));
+  }
+  return roots;
+}
+
 /**
  * Create network-off check profiles which hide host credentials and other daemon workspaces.
  * `gamebuilder` (builds and tests) may write only the pnpm store's `projects` registry, where pnpm links each project.
@@ -126,7 +165,10 @@ export function writePublishSandbox(
     '.aiur/repo',
     '.local/share/ogm/daemons',
     '.local/state/ogm/prototype-review-posts',
+    '.local/state/ogm/standalone',
+    '.local/state/ogm/publish',
     '.cache/ogm/assets',
+    '.cache/ogm/publish-assets',
   ].map((part) => join(home, part));
   denied.push(...assetRoots);
   // A nested deny requires bubblewrap to create a mount point inside the
