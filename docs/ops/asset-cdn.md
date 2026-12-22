@@ -105,6 +105,9 @@ has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it
 
 ### Deploy the games Worker
 
+**Not before #3324 is merged.** Until then the Worker gives a listed game's files to anybody with the address. #3324 also
+brings a deploy command that replaces the steps below.
+
 By hand, from the stack checkout, with the token that also deploys the app ([web deploy runbook](web-deploy.md)).
 `APP_ORIGINS` in its `wrangler.toml` must be the app's address, or browsers refuse to show any game.
 

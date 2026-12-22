@@ -87,7 +87,7 @@ Only after Kevin's go, and with the certificate Active.
    ```
 
 4. Check within about five minutes: `curl -sSI https://weaver.makeopen.games/ogm-build.json` says `server: cloudflare`,
-   and the body names the new commit. Sign in with Google, an emailed code and a passkey, open a game, and reload.
+   and the body names the new commit. Sign in with an emailed code, an emailed link and a passkey, open a game, and reload.
    `http://` must redirect to `https://`.
 
 To go back, turn the proxy off again. Players are on Netlify's last version within about five minutes. That version keeps
