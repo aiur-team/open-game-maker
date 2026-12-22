@@ -82,11 +82,14 @@ it("wakes the launcher for a queued ticket and records the launcher's start time
   vi.stubGlobal('fetch', async (url: string) =>
     Response.json(url.includes('/timeline') ? [] : { state: 'open', labels, updated_at: '2026-12-22T00:00:00Z' }),
   );
-  const { deps } = dispatch('github');
+  const { deps, result } = dispatch('github');
   const runner = deps.registry.workRunner!;
   const ref = { repo: 'owner/game', issue: 12 };
 
   await runner.start(ref, 'intake-1');
+  expect(existsSync(join(dir, 'app-wake'))).toBe(true);
+  rmSync(join(dir, 'app-wake'));
+  await (await result.intake.aiurForGame('qa-game')).refresh();
   expect(existsSync(join(dir, 'app-wake'))).toBe(true);
 
   mkdirSync(join(dir, 'og-12'));

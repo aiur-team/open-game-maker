@@ -120,7 +120,7 @@ ticket is running or on hold. It is dropped once a worker has read the messages.
 coordinator owns the ticket, the row is dropped and `exec-attention.txt` gets an `app-message` line. `work-ingest.json`
 in the scratch directory records the messages already queued.
 
-The load pause rule never stops a worker for an app request (#3756).
+The load pause rule skips workers for app requests (#3756).
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a

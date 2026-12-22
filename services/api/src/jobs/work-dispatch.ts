@@ -71,6 +71,7 @@ export function createWorkDispatch(
     };
   }
   const request = githubRequest(env.OGM_INTAKE_GITHUB_TOKEN);
+  const wakeWorker = runLogs ? createWorkerWake(runLogs, input.log) : undefined;
   const github = createGitHubWorkRunner({
     issues: input.issues,
     request,
@@ -79,7 +80,7 @@ export function createWorkDispatch(
       ? {
           history: createRunLogHistory(runLogs),
           stopWorker: createWorkerStop(runLogs, input.log),
-          wakeWorker: createWorkerWake(runLogs, input.log),
+          wakeWorker,
           workerStartedAt: createWorkerStartedAt(runLogs),
         }
       : {}),
@@ -92,6 +93,7 @@ export function createWorkDispatch(
       input.issues,
       request,
       `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
+      wakeWorker,
     ),
     // The label queue needs no daemon: intake files app jobs even with aiur off, or they are accepted but never filed.
     start: (intake, aiurOn) => {
