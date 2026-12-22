@@ -1351,8 +1351,9 @@ host's move stick, else a key bound to `move.right`, else a swipe. It fails when
 shows Try again, no first frame arrives, a tap never appears, the frame is blank, or the input changes the frame no
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
 windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
-measured without OGM's own buttons and stick. A game that reports its state must change that too; one that reports none,
-or only its save as one string, is judged by the frame alone (#3727). A missing or empty tap path is unchecked. Games that start in play can declare
+measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
+for a game that reports none or only its save as one string (#3727), and after OGM's keyboard was open, which ends the
+replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and

@@ -73,8 +73,8 @@ export async function walkBackScreens(
   const results: ScreenResult[] = [];
   const game = page.frameLocator('.game-frame iframe');
   for (const { id, tap } of screens) {
-    /* A path ending on the host's own control opens a host screen, not a game screen. Done closes one. */
-    if (/^(?:host:(?!done$)|type:)/u.test(tap.at(-1)!)) continue;
+    /* A path ending on the host's own Confirm, Back or keyboard opens a host screen, not a game screen. */
+    if (/^(?:host:(?:confirm|cancel)$|type:)/u.test(tap.at(-1)!)) continue;
     if (Date.now() >= options.deadline) {
       results.push({ id, back: null, why: 'out of time' });
       continue;

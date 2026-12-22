@@ -11,8 +11,8 @@ import { tapGameStep } from '../src/qa-tap-path.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
 type Setup = {
-  /** The shell hands the game a save, as it does for a player who comes back. */
-  saved?: boolean;
+  /** The shell hands the game a save, as it does for a player who comes back; an imported game's save is bytes. */
+  saved?: true | 'bytes';
   /** The game never asks for a name, asks even with a save, or asks in its own field or an imported game's. */
   asks?: 'never' | 'anyway' | 'field' | 'imported';
 };
@@ -29,7 +29,8 @@ const frame = createGameFrame({
     '<!doctype html><body><p></p><script>window.__gmOfflineExport = ' + JSON.stringify(identity) + '; window.__setup = ' +
     JSON.stringify({ asks: window.__setup.asks }) + '</script><script type="module">' + game + '</script></body>',
   onReady: async () => {
-    if (saved) await frame.restoreSave({ saveSchemaVersion: 1, data: {} });
+    const data = saved === 'bytes' ? new TextEncoder().encode('OGMSAV01') : {};
+    if (saved) await frame.restoreSave({ saveSchemaVersion: 1, data });
     window.__started = true;
   },
 });
@@ -170,18 +171,23 @@ it('fails a new game that never asks for the name, as a tap that timed out', asy
 it('passes the name steps of a saved game that continues, but answers one that asks anyway', async () => {
   const path = 'host:confirm>type:Kevin>host:done>host:confirm';
   expect(await walk(await open({ saved: true }), `${path}>host:done`)).toBe('continued');
+  expect(await walk(await open({ saved: 'bytes' }), `${path}>host:done`)).toBe('continued');
   expect(await walk(await open({ saved: true, asks: 'anyway' }), `${path}>host:done`)).toBe('AdaKEVIN,Ben');
 }, 60_000);
 
-it('looks for Back on the screen after Done, not behind the keyboard', async () => {
+it("looks for Back on the screen after Done or a game's own button, not behind the keyboard", async () => {
   const page = await open();
   const screens = [
     { id: 'keyboard', tap: ['host:confirm'] },
     { id: 'typing', tap: ['host:confirm', 'type:Kevin'] },
     { id: 'named', tap: ['host:confirm', 'host:done'] },
+    { id: 'shot', tap: ['host:a'] },
   ];
   const options = { reload: () => start(page, {}), deadline: Date.now() + 60_000, timeoutMs: 10_000 };
-  expect(await walkBackScreens(page, screens, options)).toEqual([{ id: 'named', back: true }]);
+  expect(await walkBackScreens(page, screens, options)).toEqual([
+    { id: 'named', back: true },
+    { id: 'shot', back: true },
+  ]);
 });
 
 it('holds the live button of a declared action, whatever its label (#3151)', async () => {

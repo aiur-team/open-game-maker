@@ -485,7 +485,9 @@ export function installPlayTrace(stallMs = 0): void {
   const note = (dir: PlayTraceEntry['dir'], data: unknown): string | undefined => {
     let type: unknown;
     try {
-      type = (typeof data === 'string' ? (JSON.parse(data) as { t?: unknown }) : (data as { t?: unknown } | null))?.t;
+      const message = (typeof data === 'string' ? JSON.parse(data) : data) as Record<string, unknown> | null;
+      /* A save of bytes travels in its own form (packages/iframe-bridge/src/binary-save.ts). */
+      type = message?.kind === 'ogm.save.binary.v1' ? message.type : message?.t;
     } catch {
       return undefined;
     }
