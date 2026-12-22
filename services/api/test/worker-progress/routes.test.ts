@@ -283,6 +283,7 @@ describe('worker progress route', () => {
     expect(plain(await reviewedConversation.json()).messages).toContainEqual({
       text: 'Liked Option A: Favorite\nMore contrast',
       actor: 'creator',
+      decision: { id: expect.any(String), notes: 'Favorite\nMore contrast' },
     });
     deps.db.delete(schema.commandReviews).where(eq(schema.commandReviews.gameId, game)).run();
     deps.db
@@ -530,7 +531,6 @@ describe('worker progress route', () => {
       .run();
     expect((await app.request(missing, { method: 'POST', headers: asUser(user) })).status).toBe(409);
     expect(message).toHaveBeenCalledOnce();
-    // Restore the tracker snapshot for the unavailable-daemon check below.
     tracker.mockImplementation(async () => ({
       stale: false,
       tickets: [
