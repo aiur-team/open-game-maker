@@ -276,6 +276,8 @@ export async function play(
   pages,
   { match: index = 0, reload = false, players = pages.length, first = 0, touch = index > 0 } = {},
 ) {
+  /* A page that stays for a rematch still lists the first match's garbage, which says nothing about this one. */
+  for (const page of pages) await (await gameFrame(page)).evaluate(() => window.__gmQaAttacks?.splice(0));
   const winner = index % players;
   const started = Date.now();
   const crossed = pages.map(() => undefined);

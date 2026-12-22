@@ -141,3 +141,17 @@ it('compares only the results that more than one player saw', async () => {
   const split = await playWith(sees(round, over(1)), sees(over(2)));
   expect((await split.match).problems).toContain(disagree);
 });
+
+it("does not take the first match's garbage for the rematch's", async () => {
+  const stayed = () => {
+    const window = { __gmQaAttacks: [{ id: '1:0:5:landed', from: 1, to: 0, landed: true }] };
+    return {
+      evaluate: async (read: () => unknown) =>
+        String(read).includes('__gmQaAttacks')
+          ? runInNewContext(`(${String(read)})()`, { window })
+          : { screen: 'results', heading: 'Match over', result: 'Side 1 wins' },
+    };
+  };
+  const { match } = await playWith(stayed(), stayed());
+  expect((await match).problems).toContain('no garbage landed on player 1');
+});
