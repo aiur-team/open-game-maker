@@ -65,10 +65,10 @@ async function walkSize(run: EditorRun, boards: Boards | undefined, only?: strin
   keepBefore(run.out, run.gameId, before);
   const manifest = await run.step('Editor', 'open', async () => {
     await openEditor(run);
+    await requireShell(run);
     return editorManifest((await run.game.ready())?.manifest);
   });
   if (!manifest) return undefined;
-  await requireShell(run);
   const all = editorPlaces(manifest.categories, manifest.controls);
   const asked = (label: string) => !only || label.toLowerCase().startsWith(only.toLowerCase());
   const places = all.filter(({ label }) => asked(label));
@@ -117,27 +117,11 @@ async function attempt(run: EditorRun, place: string, act: () => Promise<void>) 
   }
 }
 
-/** While a game's screens are not all built, only the preview switch shows the new editor for it. */
+/** The app keeps the old editor for a game that declares no categories, or one with a screen that is not built. */
 async function requireShell(run: EditorRun) {
-  const shown = () =>
-    run.board.waitFor({ timeout: 8_000 }).then(
-      () => true,
-      () => false,
-    );
-  if (await shown()) return;
-  const reason =
-    'players still get the old editor for this game; the check turned the preview switch on in its own browser';
-  await run.page.evaluate(() => localStorage.setItem('ogm.editor.shell', 'preview'));
-  await openEditor(run);
-  if (await shown())
-    run.add({ place: 'Editor', step: 'new editor without the preview switch', status: 'not covered', reason });
-  else
-    run.add({
-      place: 'Editor',
-      step: 'new editor',
-      status: 'failed',
-      reason: 'the app opened the old editor, also with the preview switch',
-    });
+  await run.board.waitFor({ timeout: run.waitMs }).catch(() => {
+    throw new Error('the app opened the old editor for this game');
+  });
 }
 
 async function leftAsFound(run: EditorRun, before: { doc: unknown }) {

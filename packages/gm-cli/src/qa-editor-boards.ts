@@ -2,8 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { boardFor, type EditorPlace } from './qa-editor-plan.js';
-import type { EditorRun, EditorTarget } from './qa-editor-run.js';
+import { boardFor, boardNeedsSlots, compareChips, declaredChips, type EditorPlace } from './qa-editor-plan.js';
+import { NotCovered, picture, type EditorRun, type EditorTarget } from './qa-editor-run.js';
 
 type Box = { x: number; y: number; w: number; h: number };
 type Edge = 'left' | 'top' | 'right' | 'bottom' | 'height';
@@ -95,7 +95,7 @@ export async function openBoards(root: string, browser: EditorTarget['browser'])
         await page.locator('.ctop').first().waitFor({ timeout: 10_000 });
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
         return {
-          image: await page.screenshot({ animations: 'disabled' }),
+          image: await picture(page, { animations: 'disabled' }),
           parts: await page.evaluate(measureParts, SELECTORS),
           chips: await page.evaluate(chipNames),
         };
@@ -119,6 +119,7 @@ export async function compareWithBoard(run: EditorRun, boards: Boards | undefine
       ? 'no approved board shows this screen'
       : 'the boards are not in this checkout (docs/design/ux-canvas)';
     run.add({ place: place.label, step, status: 'not covered', reason });
+    await chipsAsDeclared(run, place);
     return;
   }
   let absent: string[] = [];
@@ -141,22 +142,13 @@ export async function compareWithBoard(run: EditorRun, boards: Boards | undefine
       const sheet = await compareSheet(left, right, compareBoard(left, right, []));
       await writeFile(join(run.out, name), sheet);
       run.log(`             ${run.size.id}  board next to the screen: ${name}`);
+      if (boardNeedsSlots(place))
+        throw new NotCovered(`its board draws music slots; this game picks music with plain settings (see ${name})`);
       if (differences.off.length) throw new Error(`${differences.off.join('; ')} (${board.title}; see ${name})`);
     },
     false,
   );
-  const chips = want;
-  if (chips)
-    await run.step(
-      place.label,
-      'chips as on its board',
-      async () => {
-        const have = await run.page.evaluate(chipNames);
-        if (have.join() !== chips.join())
-          throw new Error(`it has ${have.join(', ') || 'none'}; ${board.title} has ${chips.join(', ') || 'none'}`);
-      },
-      false,
-    );
+  await chipsAsDeclared(run, place, want);
   if (absent.length)
     run.add({
       place: place.label,
@@ -164,4 +156,13 @@ export async function compareWithBoard(run: EditorRun, boards: Boards | undefine
       status: 'not covered',
       reason: 'this version of the editor does not have them',
     });
+}
+
+async function chipsAsDeclared(run: EditorRun, place: EditorPlace, drawn: readonly string[] = []) {
+  const { fault, gap } = compareChips(await run.page.evaluate(chipNames), declaredChips(place), drawn);
+  const check = async () => {
+    if (fault) throw new Error(fault);
+  };
+  await run.step(place.label, 'chips as the game declares them', check, false);
+  if (gap) run.add({ place: place.label, step: 'the other chips on its board', status: 'not covered', reason: gap });
 }

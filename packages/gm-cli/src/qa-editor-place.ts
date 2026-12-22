@@ -1,7 +1,7 @@
 import { gameArena, gameDesign, type Locator } from './qa-editor-game.js';
 import type { EditorPlace } from './qa-editor-plan.js';
-import { NotCovered, openEditor, press, restoreDesign, until, type EditorRun } from './qa-editor-run.js';
-import { backToEdit, dragSlider, playShows } from './qa-editor-walk.js';
+import { NotCovered, PRESS_MS, openEditor, press, restoreDesign, until, type EditorRun } from './qa-editor-run.js';
+import { backToEdit, playShows } from './qa-editor-walk.js';
 
 const NOT_BUILT = 'this version of the editor lacks the asset tools and cards for it';
 
@@ -34,7 +34,7 @@ export async function placeAsset(run: EditorRun, place: EditorPlace): Promise<vo
         shots: [await run.shot(`${place.label} cards`)],
       });
     else skip('place a thing and Play', built ? 'it shows no cards' : NOT_BUILT);
-    skip('properties of a placed thing', 'nothing could be placed');
+    skip('change a placed thing and Play', 'nothing could be placed');
     return;
   }
   const from = run.saves.length;
@@ -51,10 +51,10 @@ export async function placeAsset(run: EditorRun, place: EditorPlace): Promise<vo
         throw built ? error : new NotCovered(NOT_BUILT);
       });
     });
-    if (!placed) return skip('properties of a placed thing', 'nothing could be placed');
+    if (!placed) return skip('change a placed thing and Play', 'nothing could be placed');
     await run.step(place.label, 'Play has the placed thing', () => playShows(run, () => missingThing(run, from, had)));
     await run.step(place.label, 'back to Edit', () => backToEdit(run), false);
-    await run.step(place.label, 'properties of a placed thing', () => changePlaced(run, spot));
+    await run.step(place.label, 'change a placed thing and Play', () => changePlaced(run, spot));
   } finally {
     const takeAway = async () => {
       await restoreDesign(run, before, from);
@@ -78,24 +78,23 @@ async function missingThing(run: EditorRun, from: number, had: number): Promise<
   return arena?.phase === 'play' && arena.layout.length > had ? undefined : 'the fight lacks the placed thing';
 }
 
-/** Opens the properties of the thing at a spot with the Edit tool, and changes its first slider. */
+/** Opens the properties of the thing at a spot with the Edit tool, moves it a little there and follows that into Play. */
 async function changePlaced(run: EditorRun, spot: { x: number; y: number }): Promise<void> {
   const { page, panel } = run;
   const tool: Locator = page.locator('.tools').getByRole('button', { name: 'Edit', exact: true });
-  if (await tool.isVisible()) await press(tool);
+  if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Edit tool');
+  await press(tool);
   await page.mouse.click(spot.x, spot.y);
-  const open = async () => (await run.board.getAttribute('data-shows')) === 'properties';
-  if (!(await until('closed', 5_000, open).catch(() => false)))
-    throw new NotCovered('pressing it with the Edit tool opened no properties in this version');
-  const slider = panel.getByRole('slider').first();
-  if (!(await slider.isVisible())) throw new NotCovered('its properties have no slider to change');
+  const across = panel.getByRole('spinbutton', { name: 'Position X', exact: true });
+  await until('pressing it with the Edit tool opened no properties', PRESS_MS, () => across.isVisible());
   const from = run.saves.length;
-  await dragSlider(run, slider);
-  const value = Number(await slider.inputValue());
-  await until('the new value was not in the game', run.waitMs, async () => {
+  const value = Number(await across.inputValue()) + 0.25;
+  await across.fill(String(value));
+  await across.press('Enter');
+  await playShows(run, async () => {
     const log = await run.game.messages();
     const held = run.saves[from] ? gameDesign(log) : gameArena(log).arena?.layout;
-    return hasNumber(held, value) || `the game has no ${value} for it`;
+    return hasNumber(held, value) ? undefined : `the game has no ${value} for its position`;
   });
 }
 

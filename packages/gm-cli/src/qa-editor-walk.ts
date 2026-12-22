@@ -88,7 +88,7 @@ const operable = (controls: readonly ControlDecl[]) =>
     .sort((a, b) => EASY.indexOf(a.widget.kind) - EASY.indexOf(b.widget.kind));
 
 /** Drags a slider like a finger does, far enough that the value certainly changes. */
-export async function dragSlider(run: EditorRun, slider: Locator): Promise<void> {
+async function dragSlider(run: EditorRun, slider: Locator): Promise<void> {
   await slider.scrollIntoViewIfNeeded();
   const read = async () => Number(await slider.inputValue());
   const [min, max] = await Promise.all(['min', 'max'].map(async (name) => Number(await slider.getAttribute(name))));
@@ -371,6 +371,15 @@ export async function walkPlace(run: EditorRun, place: EditorPlace, compare: () 
   else if (place.kind === 'scenes') await walkScenes(run, place);
   else if (place.kind === 'assets') await placeAsset(run, place);
   else await walkControls(run, place);
+  if (place.kind === 'gear' && place.category.canvas === 'arena') {
+    const built = await button(run.panel, 'Save layout').isVisible();
+    run.add({
+      place: place.label,
+      step: 'Load layout and Save layout',
+      status: 'not covered',
+      reason: built ? 'the check has no step for them yet' : 'the editor does not have them yet (#3717)',
+    });
+  }
   for (const action of place.actions)
     run.add({
       place: place.label,

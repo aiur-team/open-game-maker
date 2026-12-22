@@ -88,6 +88,29 @@ export function editorPlaces(categories: readonly EditorCategory[], controls: re
   });
 }
 
+/** The chips next to an open place, as the game's manifest names them. */
+export function declaredChips({ category, chips }: EditorPlace): string[] {
+  const [group, inside] = chips;
+  const entry = inside && category.subcategories.find(({ kind, label }) => kind === 'group' && label === group);
+  const row = entry && entry.kind === 'group' ? entry.subcategories : category.subcategories;
+  return row.map(({ label }) => label);
+}
+
+/**
+ * What the chips on the screen say. The editor must show what the game declares: anything else is its fault. A chip
+ * that only the board has is the game's to declare.
+ */
+export function compareChips(shown: readonly string[], declared: readonly string[], drawn: readonly string[]) {
+  const names = (chips: readonly string[]) => chips.join(', ') || 'none';
+  const missing = drawn.filter((chip) => !declared.includes(chip));
+  return {
+    fault: same(shown, declared) ? undefined : `it has ${names(shown)}; the game declares ${names(declared)}`,
+    gap: missing.length
+      ? `the game's manifest doesn't declare ${names(missing)} yet (its-everdred/open-games#2089)`
+      : undefined,
+  };
+}
+
 type Doc = { globals?: Record<string, unknown>; entities?: Record<string, { props?: Record<string, unknown> }> };
 export type SetCommand = { op: string; control: string; targets: 'global' | string[]; value?: unknown };
 
@@ -145,6 +168,10 @@ export function boardFor(boards: readonly Board[], game: string, place: EditorPl
     );
   });
 }
+
+/** Every Sound board draws music slots in a wider panel. A game that picks its music with plain settings has no slots. */
+export const boardNeedsSlots = ({ category, kind }: EditorPlace) =>
+  plain(category.label) === 'sound' && kind === 'controls';
 
 function firstChip({ subcategories: [first] }: EditorCategory): Chip | undefined {
   return first?.kind === 'group' ? first.subcategories[0] : first;

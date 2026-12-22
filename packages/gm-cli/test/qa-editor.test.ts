@@ -5,7 +5,10 @@ import { gameArena, gameMode, missingChange, notRestored, type GameMessage } fro
 import { editorWriteGuard } from '../src/qa-editor-guard.js';
 import {
   boardFor,
+  boardNeedsSlots,
+  compareChips,
   countRows,
+  declaredChips,
   dragTarget,
   editorManifest,
   editorPlaces,
@@ -13,7 +16,7 @@ import {
   EDITOR_SIZES,
   type EditorRow,
 } from '../src/qa-editor-plan.js';
-import { landed, plainReason } from '../src/qa-editor-run.js';
+import { landed, NotCovered, picture, plainReason } from '../src/qa-editor-run.js';
 
 const track = { kind: 'asset', assetKind: 'music', list: true };
 const manifest = {
@@ -190,9 +193,44 @@ describe('what the check reports', () => {
     });
   });
 
+  it('blames the editor for a chip it hides and the game for one it never declared', () => {
+    const board = ['Monsters', 'Items'];
+    expect(compareChips(['Monsters'], ['Monsters'], board)).toEqual({
+      fault: undefined,
+      gap: expect.stringMatching(/Items yet .*open-games#2089/u),
+    });
+    expect(compareChips(['Monsters'], board, board)).toEqual({
+      fault: 'it has Monsters; the game declares Monsters, Items',
+      gap: undefined,
+    });
+  });
+
+  it('knows the chips next to a place, in a group too', () => {
+    expect(places.map(declaredChips)).toEqual([['Cave'], ['Set dressing'], ['Music'], ['Music']]);
+  });
+
+  it('holds no game without music slots against a Sound board', () => {
+    const [music] = places.filter(({ label }) => label === 'Sound > Music');
+    expect(boardNeedsSlots(music!)).toBe(false);
+    expect(boardNeedsSlots({ ...music!, kind: 'controls' })).toBe(true);
+    expect(boardNeedsSlots({ ...places[0]!, kind: 'controls' })).toBe(false);
+  });
+
   it('counts only saves the server kept', () => {
     const save = (status?: number) => ({ status, baseBuildId: 'b', commands: [], patches: [], inverse: [] });
     expect(landed([save(200), save(409), save(0), save(), save(201)], 1)).toHaveLength(1);
+  });
+
+  it('asks again for a picture the browser refused, and blames no editor when it never comes', async () => {
+    const page = (refusals: number) => ({
+      waitForTimeout: async () => undefined,
+      screenshot: async () => {
+        if ((refusals -= 1) >= 0) throw new Error('Unable to capture screenshot');
+        return Buffer.from('png');
+      },
+    });
+    await expect(picture(page(2))).resolves.toBeInstanceOf(Buffer);
+    await expect(picture(page(9))).rejects.toBeInstanceOf(NotCovered);
   });
 
   it('says what a press waited for', () => {

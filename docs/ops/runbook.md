@@ -1124,6 +1124,10 @@ output folder holds the design as it was, should a machine crash in between. Thr
 the saves and their undos, the scene that the check made stays deleted, and a catalogue pick and a rating each leave
 commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
 
+The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
+check's to fix. What a game's manifest or the editor is known to lack is "not covered"
+with its ticket: chips that only the board has (its-everdred/open-games#2089) and saved arena layouts (#3717).
+
 ## Check real chat replies on the preview
 
 Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.

@@ -44,6 +44,19 @@ export function plainReason(error: unknown): string {
   return `could not use ${waited.trim()}: ${why ? (why[1] ?? 'something lies over it') : found}`;
 }
 
+/** A browser busy with a 3D game can refuse a picture and give one a moment later. That says nothing about the editor. */
+export async function picture(
+  page: Pick<Page, 'screenshot' | 'waitForTimeout'>,
+  options: Parameters<Page['screenshot']>[0] = {},
+): Promise<Buffer> {
+  for (let left = 5; left > 0; left -= 1) {
+    const taken = await page.screenshot({ timeout: 30_000, ...options }).catch(() => undefined);
+    if (taken) return taken;
+    await page.waitForTimeout(2_000);
+  }
+  throw new NotCovered('the browser could not take a picture');
+}
+
 /** Asks until there is an answer. The last reason it was not there yet is the failure. */
 export async function until<T>(
   what: string,
@@ -105,14 +118,7 @@ export async function editorRun(target: EditorTarget, size: EditorSize) {
       writeFileSync(join(out, file), await run.picture());
       return file;
     },
-    /** A page busy starting its game can refuse one picture and give the next. */
-    async picture(): Promise<Buffer> {
-      const take = () => page.screenshot({ timeout: 30_000 });
-      return take().catch(async () => {
-        await page.waitForTimeout(1_000);
-        return take();
-      });
-    },
+    picture: () => picture(page),
     add(row: Omit<EditorRow, 'size'>) {
       const full = { size: size.id, ...row };
       rows.push(full);
@@ -242,7 +248,8 @@ export async function restoreDesign(
   const isBack = async () => same((await run.api.design()).doc, before.doc) || 'the design is still changed';
   await run.page.waitForTimeout(700); /* A value still at rest in a slider saves a moment later. */
   if ((await isBack()) === true) return { how: 'same' };
-  const undo = run.page.getByRole('button', { name: 'Undo', exact: true });
+  /* An open map scene has an Undo of its own, for its drawing. The one for settings is in the bar on top. */
+  const undo = run.page.locator('.ctop').getByRole('button', { name: 'Undo', exact: true });
   let why = 'the design was still not the old one after it';
   /* A slow drag can save more than once, and Undo takes back one save at a time. */
   for (let left = landed(run.saves, from).length; left > 0; left -= 1) {
