@@ -90,6 +90,15 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
   });
 }
 
+async function closeAsNotPlanned(request: GitHubRequest, ref: WorkRef): Promise<void> {
+  await request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
+    ...split(ref),
+    issue_number: ref.issue,
+    state: 'closed',
+    state_reason: 'not_planned',
+  });
+}
+
 /** Files one issue per key: an existing or unacknowledged create is found by its marker, never posted twice. */
 async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner['file']>[0]): Promise<WorkRef> {
   const marker = workMarker(input.key);
@@ -185,12 +194,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
           if (view.state === 'closed') return false;
           await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
           await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
-          await deps.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
-            ...split(ref),
-            issue_number: ref.issue,
-            state: 'closed',
-            state_reason: 'not_planned',
-          });
+          await closeAsNotPlanned(deps.request, ref);
           // After the close, so the launcher cannot start the ticket again.
           await deps.stopWorker?.(ref);
           return true;
