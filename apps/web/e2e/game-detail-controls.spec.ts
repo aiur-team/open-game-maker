@@ -364,7 +364,7 @@ for (const size of [
       const after = await actionBoxes(page);
       if (reviews === 0) expect(after).toEqual(before);
       else {
-        await expect(requestButton(page)).toHaveText(String(reviews));
+        await expect(requestButton(page)).toHaveText('');
         // Play keeps its left edge, the cog its place, and the row its line: only the pills get narrower.
         expect(after.at(0)).toMatchObject({ x: before[0]!.x, y: before[0]!.y, height: before[0]!.height });
         expect(after.at(-1)).toEqual(before.at(-1));
@@ -446,7 +446,7 @@ test('requests the menu already knows are in the row from its first frame', asyn
   await page.locator(`[data-game-id="${id}"] .game-tile`).focus();
   await page.keyboard.press('Enter');
   // The game's own answer never comes in this test: the count is the menu's, and nothing slides.
-  await expect(requestButton(page)).toHaveText('2', { timeout: 30_000 });
+  await expect(requestButton(page)).toHaveAccessibleName('2 reviews waiting for Goblin Cellar', { timeout: 30_000 });
   await expect(page.locator('.games-request')).not.toHaveClass(/is-late/);
 });
 

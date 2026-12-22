@@ -10,11 +10,9 @@
 
 /* Two classes outrank the lg pill's padding in glass.css whatever the import order. */
 .ogm-request > .ogm-glass-button.ogm-size-lg {
-  gap: 2px;
   min-width: 0;
   padding: 0 4px;
   box-shadow: var(--ogm-component-button-shadow);
-  container-type: inline-size;
 }
 
 .ogm-request .icon,
@@ -23,17 +21,6 @@
   flex: none;
   width: 26px;
   height: 26px;
-}
-
-.ogm-request-count {
-  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
-}
-
-/* The largest text in the thinnest column leaves room for the number alone. */
-@container (max-width: 44px) {
-  .ogm-request .icon {
-    display: none;
-  }
 }
 
 /* The box keeps the light from adding scroll height; --ogm-request-foot is the free space below the button. */

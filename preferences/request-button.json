@@ -5,11 +5,12 @@
   "source": "https://github.com/its-everdred/open-game-maker/issues/3893#issuecomment-7964526534",
   "scope": "role:ui",
   "topic": "request-button",
-  "value": "glowing-orange-exclamation-in-line-with-play",
+  "value": "glowing-orange-in-line-with-play",
   "owner_ticket": 3893,
   "check": {
     "kind": "review-only",
-    "reason": "RequestButton.test.tsx and game-detail-controls.spec.ts hold the opened game's button. Review other request surfaces for the shared exclamation icon."
+    "reason": "RequestButton.test.tsx and game-detail-controls.spec.ts hold the opened game's button. Review its glow by eye."
   },
-  "status": "active"
+  "status": "active",
+  "compatible_with": ["review-alert-icon"]
 }

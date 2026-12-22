@@ -239,8 +239,7 @@ export function GameDetail({
           <GlassPlayButton
             wide
             fill
-            aria-label="Play"
-            label=""
+            label="Play"
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}

@@ -8,7 +8,7 @@ type EditButtonProps = Omit<
   'tone' | 'size' | 'accent' | 'rim' | 'shape' | 'material'
 > & {
   size?: ComponentProps<typeof GlassOrb>['size'];
-  /** The opened game's gold glass pill (GamesOpen.dc.html), as wide as Play beside it. */
+  /** The opened game's filled yellow pill, as wide as Play beside it (Kevin, 2026-12-22). */
   wide?: boolean;
 };
 
@@ -17,7 +17,7 @@ export function GlassEditButton({ children, wide, size, ...props }: EditButtonPr
   const label = props['aria-label'] ?? 'Edit';
   if (wide)
     return (
-      <GlassButton {...props} tone="glassy" accent="create" rim="tone" size="lg" aria-label={label}>
+      <GlassButton {...props} tone="create" size="lg" aria-label={label}>
         {children}
         <Icon name="edit" />
       </GlassButton>

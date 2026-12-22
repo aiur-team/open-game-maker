@@ -30,9 +30,15 @@
   padding: 0 10px;
 }
 
-/* The board's Play is its triangle alone, drawn 1.5 of 24 units right of the middle (:153). */
-.games-screen .games-play > svg {
-  transform: translateX(1.75px);
+.games-screen .games-spotlight-actions > .games-play {
+  gap: 10px;
+}
+
+/* Without room for the word (the limit in play-fill.css), the board's triangle sits 1.5 of 24 units right of the middle. */
+@container (max-width: calc(38px + 2.1em)) {
+  .games-screen .games-play > svg {
+    transform: translateX(1.75px);
+  }
 }
 
 .games-screen :is(.games-edit, .games-request) .icon,

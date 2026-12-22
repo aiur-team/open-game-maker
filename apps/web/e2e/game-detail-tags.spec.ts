@@ -109,11 +109,14 @@ for (const { width, height, wraps } of [
         expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
-      // GamesOpen.dc.html: Play is the triangle alone and Edit the pencil alone.
-      for (const name of ['Play', 'Edit']) {
+      // Kevin 12-22: the word Play wherever it has room; Edit is the pencil alone.
+      for (const [name, text] of [
+        ['Play', 'Play'],
+        ['Edit', ''],
+      ]) {
         const button = page.getByRole('button', { name, exact: true });
         await expect(button.locator('svg')).toBeVisible();
-        await expect(button).toHaveText('');
+        await expect(button).toHaveText(text);
       }
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCSS(
         'box-shadow',

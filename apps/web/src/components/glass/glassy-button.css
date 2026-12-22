@@ -8,17 +8,3 @@
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded) {
   box-shadow: var(--ogm-component-glassy-shadow);
 }
-/*
- * rim="tone" draws the board's glassy pill: its tone edge over the border box and no white glass rim
- * (docs/design/ux-canvas/project/glass.css:46, :83, :240). The transparent border keeps it as wide as a ringed pill.
- */
-.ogm-glass-button.ogm-tone-glassy.ogm-rim-tone:not(.ogm-embedded) {
-  border: 1px solid transparent;
-}
-.ogm-glass-button.ogm-tone-glassy.ogm-rim-tone:not(.ogm-embedded)::before {
-  inset: -1px;
-  content: '';
-}
-.ogm-glass-button.ogm-tone-glassy.ogm-rim-tone:not(.ogm-embedded)::after {
-  content: none;
-}

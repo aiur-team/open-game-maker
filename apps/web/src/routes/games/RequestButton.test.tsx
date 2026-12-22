@@ -63,12 +63,12 @@ it('stays away without requests and reports once per opening that the row is fin
 it.each([
   ['creator', '/blobs/review'],
   ['player', '/all?menu=reviews'],
-])('counts the requests and leads a %s to a list of them', async (capability, destination) => {
+])('names the requests without a number on it and leads a %s to a list of them', async (capability, destination) => {
   account.capability = capability;
   show();
   answer(commands(commandFixture(), commandFixture({ command_id: 'm_4', decision_id: 'm_4' })));
   const button = await screen.findByRole('button', { name: '2 reviews waiting for Blobs' });
-  expect(button).toHaveTextContent('2');
+  expect(button).toHaveTextContent(/^$/);
   expect(button.closest('.games-request')).toHaveClass('is-late');
   fireEvent.click(button);
   expect(screen.getByText(destination)).toBeInTheDocument();

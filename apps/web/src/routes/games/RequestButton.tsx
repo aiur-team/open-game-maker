@@ -58,7 +58,6 @@ export function RequestButton({
   return (
     <GlassRequestButton
       className={late ? 'games-request is-late' : 'games-request'}
-      count={count}
       label={`${count} ${count === 1 ? 'review' : 'reviews'} waiting for ${game.title}`}
       disabled={disabled}
       onClick={() => void navigate(list)}

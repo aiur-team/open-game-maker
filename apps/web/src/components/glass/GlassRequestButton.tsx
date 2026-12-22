@@ -8,22 +8,20 @@ type RequestButtonProps = Omit<
   ComponentProps<typeof GlassButton>,
   'tone' | 'size' | 'accent' | 'rim' | 'shape' | 'material' | 'children' | 'aria-label'
 > & {
-  count: number;
   /** What waits, in words, for a screen reader: "3 reviews waiting for Blobs". */
   label: string;
 };
 
 /**
- * Requests that wait for the viewer: the orange pill with the request icon and their number, over a drifting light
- * (GamesOpenRequest.dc.html; Kevin 2026-12-22). `className` styles the box that holds the pill and its light.
+ * Requests that wait for the viewer: the orange pill with the warning triangle, over a drifting light
+ * (GamesOpenRequest.dc.html; Kevin 2026-12-22). Their number stands on the menu button only. `className` styles the box that holds the pill and its light.
  */
-export function GlassRequestButton({ count, label, className, ...props }: RequestButtonProps) {
+export function GlassRequestButton({ label, className, ...props }: RequestButtonProps) {
   return (
     <span className={['ogm-request', className].filter(Boolean).join(' ')}>
       <i className="ogm-request-light" aria-hidden="true" />
       <GlassButton {...props} tone="warn" size="lg" aria-label={label}>
         <Icon name="request" />
-        <span className="ogm-request-count">{count}</span>
       </GlassButton>
     </span>
   );

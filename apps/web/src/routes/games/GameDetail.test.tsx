@@ -93,11 +93,11 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    // GamesOpen.dc.html: a green Play pill and a gold glass Edit pill share the row with the round settings cog.
+    // GamesOpen.dc.html: a green Play pill and a yellow Edit pill share the row with the round settings cog.
     const play = screen.getByRole('button', { name: /^Play$/ });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
     expect(play).toHaveClass('ogm-glass-button', 'ogm-glass-play', 'ogm-tone-go');
-    expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-glassy', 'ogm-rim-tone');
+    expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-create');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))
@@ -231,7 +231,8 @@ describe('game detail', () => {
     expect(plays).toHaveClass('ogm-glass-tag');
     const play = screen.getByRole('button', { name: 'Play' });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
-    for (const action of [play, edit]) expect(action).toHaveTextContent(/^$/);
+    expect(play).toHaveTextContent(/^Play$/);
+    expect(edit).toHaveTextContent(/^$/);
     for (const action of [play, edit]) expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
