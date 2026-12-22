@@ -5,6 +5,7 @@ import { GlassBoardButton, GlassBoardInput } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage, getAuthCapabilities, safeNext, useSession } from '../../lib/api/auth';
 import { CheckEmail, readSentEmail, storeSentEmail } from './CheckEmail';
+import { InviteSignIn } from './InviteSignIn';
 import { PasskeyOffer } from './PasskeyOffer';
 import './signin.css';
 import './signin-board.css';
@@ -158,18 +159,18 @@ export function SignInScreen() {
     );
   }
 
+  const signInWithPasskey = () =>
+    void run('passkey', async () => {
+      const result = await authClient.signIn.passkey();
+      if (reauth && !result.error) finish();
+      return result;
+    });
   const passkeyButton = passkeyAvailable && (
     <GlassBoardButton
       className="btn lg block light"
       type="button"
       disabled={pending !== null}
-      onClick={() =>
-        void run('passkey', async () => {
-          const result = await authClient.signIn.passkey();
-          if (reauth && !result.error) finish();
-          return result;
-        })
-      }
+      onClick={signInWithPasskey}
     >
       {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
     </GlassBoardButton>
@@ -188,6 +189,19 @@ export function SignInScreen() {
       {errorMessage}
     </p>
   );
+
+  if (fromInvite && !reauth) {
+    return (
+      <InviteSignIn
+        email={email}
+        pending={pending}
+        error={errorMessage}
+        onEmail={setEmail}
+        onSubmit={sendMagicLink}
+        onPasskey={passkeyAvailable ? signInWithPasskey : undefined}
+      />
+    );
+  }
 
   // SignIn.dc.html:27-40: the default theme is this board; Sunrise and Prism swap its tokens (signin-board.css).
   if (googleAvailable && !fromInvite && !reauth) {

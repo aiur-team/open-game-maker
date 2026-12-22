@@ -163,7 +163,7 @@ for (const viewport of [
           expect(new URL(peer.url()).searchParams.get('next')).toBe(invitePath);
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;
-          await peer.getByRole('button', { name: 'Send sign-in link' }).tap();
+          await peer.getByRole('button', { name: 'Join', exact: true }).tap();
           await expect(peer.getByRole('heading', { name: 'Check your email' })).toBeVisible();
           const magic = system.outbox()[beforeSignIn]?.text.match(/https?:\/\/\S+/)?.[0];
           if (!magic) throw new Error('missing sign-in link');
