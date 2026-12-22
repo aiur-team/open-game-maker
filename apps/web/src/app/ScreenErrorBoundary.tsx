@@ -11,8 +11,8 @@ type BoundaryProps = {
 
 type BoundaryState = { crashed: boolean };
 
-/** Resources opens over a game's editor (`routes/game/GameResources`), which stays as it was behind it. */
-const screenOf = (pathname: string) => pathname.replace(/^(\/g\/[^/]+)\/resources$/u, '$1');
+/** Resources and the game's assets open over its editor (`routes/game`), which stays as it was behind them. */
+const screenOf = (pathname: string) => pathname.replace(/^(\/g\/[^/]+)\/(?:resources|assets(?:\/scope)?)$/u, '$1');
 
 export function ScreenErrorBoundary({ children }: { children: ReactNode }) {
   const location = useLocation();
