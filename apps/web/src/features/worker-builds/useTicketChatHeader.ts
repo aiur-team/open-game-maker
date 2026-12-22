@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
+import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import type { ConversationTarget } from './review-conversation-target';
 import type { TicketDetailView } from './TicketDetail';
 import { workflowPercent, type WorkflowView } from './WorkflowProgress';
@@ -23,10 +24,15 @@ export function useTicketChatHeader(target: ConversationTarget, creatorId: strin
     ...options,
     queryKey: ['ticket-chat-detail', creatorId, base, activity],
     queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
+    refetchInterval: untilAnswered,
   });
-  const stages = workflow.isFetchedAfterMount && workflow.isSuccess ? workflow.data.workflow?.stages : undefined;
+  // The chat stays open when a refresh gets no answer, and so do its progress and its link (#3825).
+  const scope = JSON.stringify([creatorId, base, activity]);
+  const progressStands = useCheckStands(scope, workflow, workflow.isFetchedAfterMount && workflow.isSuccess);
+  const linkStands = useCheckStands(scope, detail, detail.isFetchedAfterMount && detail.isSuccess);
+  const stages = progressStands ? workflow.data?.workflow?.stages : undefined;
   return {
     percent: stages?.some((stage) => stage.status !== 'skipped') ? workflowPercent(stages) : undefined,
-    issueUrl: (detail.isFetchedAfterMount && detail.isSuccess && detail.data.issueUrl) || undefined,
+    issueUrl: (linkStands && detail.data?.issueUrl) || undefined,
   };
 }

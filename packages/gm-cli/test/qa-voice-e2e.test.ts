@@ -14,7 +14,6 @@ import {
   installFakeMic,
   LABELS,
   openNewGameChat,
-  playedReplySeconds,
   startVoiceConversation,
   tallyFrames,
   twoWayFailure,
@@ -27,7 +26,10 @@ afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
 const greetingAudio = { type: 'agent_audio', turn_id: 'greeting', format: 'pcm_16000', data_b64: 'AAABAA==' };
-const replyAudio = { type: 'agent_audio', turn_id: 'reply', format: 'pcm_16000', data_b64: 'AQAAAA==' };
+/** 1.2 s, as long as the page says it played. */
+const replyAudio = { ...greetingAudio, turn_id: 'reply', data_b64: Buffer.alloc(38_400, 1).toString('base64') };
+/** Two seconds of the same reply that the app never starts. */
+const lostAudio = { ...replyAudio, data_b64: Buffer.alloc(64_000, 1).toString('base64') };
 const playedAudio = (audio: typeof replyAudio) => ({ [`${audio.format}:${audio.data_b64}`]: 1.2 });
 
 it('records the PCM contents only when the started buffer is connected to the speakers', () => {
@@ -223,7 +225,16 @@ it('fails the two-way check when the end voice control is unavailable', async ()
   );
 });
 
-it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation and %s audio', async (playback) => {
+// A reply on a reconnected socket has no creator turn before it, so it cannot prove that the reply played.
+const playbackFailures = {
+  reply: undefined,
+  'cut-off': 'the reply was cut off: the app played 1.2 s of 3.2 s',
+  greeting: 'no finalized reply with matching audio playback after the prompt',
+  reconnect: 'no finalized reply with matching audio playback after the prompt',
+  dropped: 'the call dropped and reconnected after the question',
+};
+
+it.each(Object.entries(playbackFailures))('checks ticket dictation and %s audio', async (playback, failure) => {
   type FakeResponse = {
     url(): string;
     request(): { method(): string; postDataJSON(): { text: string } };
@@ -247,20 +258,18 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
   const locator = {
     and: () => locator,
     click: async () => {},
+    count: async () => 1,
     dispatchEvent: async () => {},
     getAttribute: async () => 'true',
     getByRole: (_role: string, options: { pressed?: boolean }) =>
-      options.pressed === true
-        ? {
-            or: () => ({ first: () => ({ waitFor: startCall }) }),
-          }
-        : locator,
+      options.pressed === true ? { or: () => ({ first: () => ({ waitFor: startCall }) }) } : locator,
     filter: () => locator,
     first: () => locator,
     innerText: async () => 'Hello, can you hear me?',
     isVisible: async () => true,
     last: () => locator,
     locator: () => locator,
+    or: () => locator,
     page: () => page,
     tap: async () => {},
     waitFor: async () => {},
@@ -306,6 +315,8 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
           } else {
             emitLive({ payload: frame({ type: 'agent_text', turn_id: 'reply', final: true, text: 'Yes.' }) });
             emitLive({ payload: frame(replyAudio) });
+            if (playback === 'cut-off') emitLive({ payload: frame(lostAudio) });
+            if (playback === 'dropped') connect({ url: () => `${origin}/ws/voice`, on: () => {} });
           }
         })
         // The greeting may start playing during the input clip, even if the reply itself never plays.
@@ -345,10 +356,8 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
   });
   expect(waitForResponse).toHaveBeenCalledOnce();
   expect(result.steps[1]).toEqual({ name: 'dictation', ok: true, detail: text });
-  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: playback === 'reply' });
-  // A reply on a reconnected socket has no creator turn before it, so neither case proves the reply played.
-  if (playback !== 'reply')
-    expect(result.steps[2]?.failure).toBe('no finalized reply with matching audio playback after the prompt');
+  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: !failure });
+  expect(result.steps[2]?.failure).toBe(failure);
 });
 
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {
@@ -488,41 +497,9 @@ describe('verdicts', () => {
     expect(twoWayFailure(tally, 1.2)).toBe('no agent audio streamed back after the creator spoke');
   });
 
-  it('requires actual reply playback and a final caption before hanging up', () => {
-    const greeting = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi', final: false });
-    const greetingAudio = frame({
-      type: 'agent_audio',
-      turn_id: 'greeting',
-      format: 'pcm_16000',
-      data_b64: 'AQABAA==',
-    });
-    const greetingFinal = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi there.', final: true });
-    const partialReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes', final: false });
-    const finalReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes, I can.', final: true });
-    const frames = [greeting, greetingAudio, creatorTurn, greetingFinal, audio, partialReply];
-    const greetingPlayback = { 'pcm_16000:AQABAA==': 1 };
-    const bothPlayed = { ...greetingPlayback, 'pcm_16000:AAAA': 0.8 };
-
-    expect(playedReplySeconds(frames, bothPlayed)).toBe(0);
-    expect(playedReplySeconds([...frames, finalReply], greetingPlayback)).toBe(0);
-    expect(playedReplySeconds([...frames, finalReply], bothPlayed)).toBe(0.8);
-  });
-
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
   it('fails two-way when audio frames arrived but the app played none of them', () => {
     expect(twoWayFailure(heard, 0)).toBe('agent audio arrived but the app played none after the prompt');
-  });
-
-  it('ignores fresh audio chunks from a greeting that continues after the final transcript', () => {
-    const greetingStart = frame(greetingAudio);
-    const greetingText = frame({ type: 'agent_text', turn_id: greetingAudio.turn_id, final: true, text: 'Hello!' });
-    const greetingTail = { ...greetingAudio, data_b64: 'AQABAA==' };
-    for (const greeting of [greetingStart, greetingText]) {
-      const replyText = frame({ type: 'agent_text', turn_id: replyAudio.turn_id, final: true, text: 'Yes.' });
-      const frames = [greeting, creatorTurn, frame(greetingTail), replyText, reply];
-      expect(playedReplySeconds(frames, playedAudio(greetingTail))).toBe(0);
-      expect(playedReplySeconds(frames, playedAudio(replyAudio))).toBe(1.2);
-    }
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {

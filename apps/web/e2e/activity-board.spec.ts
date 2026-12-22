@@ -19,7 +19,7 @@ test('keeps both Activity board columns in view and pages through the other pair
         workers: [
           { ticket: '969', title: 'Dusk and torch', state: 'human-review', percent: 80 },
           { ticket: '41', title: 'Forest road', state: 'in-progress', percent: 55 },
-          { ticket: '51', title: 'Cave entrance', state: 'todo' },
+          { ticket: '51', title: 'Cave entrance', state: 'queued' },
         ],
       },
     }),

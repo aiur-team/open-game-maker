@@ -6,6 +6,7 @@ import { GlassBoardButton, type EditorAssetSelection } from '../../../components
 import { editorAssetCatalogueUrl } from '../asset-picker-navigation';
 import { EditorAssetPicker, useEditorAssets } from '../EditorAssetPicker';
 import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from '../EditorAssetPickerOverlay';
+import { readable } from '../hd2d/controls';
 import { useEditorShell } from '../shell';
 import { fieldContext } from './field-context';
 
@@ -35,7 +36,10 @@ export function AssetField({
   useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : open?.opener, close);
   const known = useEditorAssets(gameId, picks.length > 0).data?.assets;
   const nameOf = ({ id, clip }: EditorAssetSelection) =>
-    clip ?? known?.find((entry) => entry.id === id)?.asset?.title ?? id.slice(id.lastIndexOf('/') + 1);
+    clip === undefined
+      ? (known?.find((entry) => entry.id === id)?.asset?.title ??
+        readable(id.slice(id.lastIndexOf('/') + 1).replace(/@.*$/u, '')))
+      : readable(clip);
 
   /* A list without picks is no value at all, as one pick taken away is. */
   const swap = (index: number, pick?: EditorAssetSelection) => {
