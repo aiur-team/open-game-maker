@@ -166,7 +166,7 @@ describe('a page that nobody looks at, but that stays connected', () => {
     await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
     expect(seatOf(room, 'guest')).toMatchObject({ forfeited: true });
     await waitFor(() => room.state.matchResumeAt > 0, 'countdown for the others');
-    expect(await rejectionCode(enter(room, 'guest'))).toBe('SEAT_TAKEN');
+    expect(await rejectionCode(enter(room, 'guest'))).toBe('ROOM_FULL');
   });
 });
 
