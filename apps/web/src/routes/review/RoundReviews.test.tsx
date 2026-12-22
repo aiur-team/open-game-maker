@@ -14,20 +14,32 @@ afterEach(() => {
   queryClient.clear();
 });
 
-it('shows the unchecked state without a Play link or slice', () => {
+it.each([
+  ['unchecked', 'Not checked on iPhone'],
+  ['checking', 'Checking on iPhone'],
+  ['fail', 'iPhone check failed'],
+] as const)('says a round is %s without a Play link or slice', (playCheck, words) => {
   render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>
         <RoundReviews
           gameId="game"
           rounds={[
-            { id: 'round', ticket: '42', buildId: 'live-round', playUnchecked: true, question: null, media: [] },
+            {
+              id: 'round',
+              ticket: '42',
+              buildId: 'live-round',
+              playUnchecked: true,
+              playCheck,
+              question: null,
+              media: [],
+            },
           ]}
         />
       </QueryClientProvider>
     </MemoryRouter>,
   );
-  expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+  expect(screen.getByText(words)).toBeVisible();
   expect(screen.queryByRole('link', { name: /^Play\b/ })).toBeNull();
   expect(screen.queryByTitle('Play the build for ticket 42')).toBeNull();
 });
