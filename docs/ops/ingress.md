@@ -18,6 +18,7 @@ https://<tailnet-host>/ (443) and :80  untouched (pre-existing tailnet-only serv
 
 Cookie-based requests stay on the app host through its proxy; the asset origin authorizes with signed tokens.
 Sockets connect to the 8443 ingress with short-lived tokens (OGM-011, OGM-052).
+[Which server answers the app](which-server-answers.md) lists it per feature, also for Cloudflare and Railway.
 
 ## Netlify routes
 
