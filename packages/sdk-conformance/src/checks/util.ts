@@ -26,7 +26,10 @@ export async function withSession<T>(
   }
 }
 
-/** The values a control must accept: slider/count min, max and default; both toggles; every choice. */
+/**
+ * The values a control must accept: slider/count min, max and default; both toggles; every choice; and a music or sfx
+ * slot with nothing in it, since the editor can take its last track out.
+ */
 export function controlValues(control: ControlDecl): unknown[] {
   const widget = control.widget;
   switch (widget.kind) {
@@ -37,6 +40,8 @@ export function controlValues(control: ControlDecl): unknown[] {
       return [true, false, control.default];
     case 'choice':
       return [...widget.options.map((option) => option.value), control.default];
+    case 'asset':
+      return widget.assetKind === 'animation' ? [control.default] : [control.default, widget.list ? [] : null];
     default:
       return [control.default];
   }

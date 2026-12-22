@@ -13,6 +13,7 @@ import {
   GlassSwitch,
 } from '../../components/glass';
 import { FocusZone } from '../../lib/input';
+import { isSoundSlot } from './asset-slots';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { InstanceCountChange } from './instanceCount';
 
@@ -143,7 +144,8 @@ export function ControlWidget({
       return (
         <GlassButton
           size="sm"
-          disabled={disabled || !onPickAsset}
+          // The picker changes one asset. A pool has a list of them.
+          disabled={disabled || !onPickAsset || control.widget.list}
           onClick={(event) => onPickAsset?.(context, event.currentTarget)}
         >
           {control.label}
@@ -276,6 +278,11 @@ export function ControlWidget({
   }
 }
 
+/** What a control is set to, or its default. Silence is a choice too, in a slot that may be silent. */
+function savedValue(control: ControlDecl, saved: unknown): unknown {
+  return saved === null && isSoundSlot(control) ? null : (saved ?? control.default);
+}
+
 export function controlContext(
   control: ControlDecl,
   doc: DesignDoc,
@@ -285,7 +292,7 @@ export function controlContext(
     return {
       control,
       targets: 'global',
-      value: doc.globals[control.id] ?? control.default,
+      value: savedValue(control, doc.globals[control.id]),
       scopeLabel: 'Game',
     };
   }
@@ -297,10 +304,10 @@ export function controlContext(
     return {
       control,
       targets: [selected.id],
-      value:
-        selected.props[control.id] ??
-        (control.id === 'scenery.depth' ? pose?.position?.[2] : undefined) ??
-        control.default,
+      value: savedValue(
+        control,
+        selected.props[control.id] ?? (control.id === 'scenery.depth' ? pose?.position?.[2] : undefined),
+      ),
       scopeLabel: `This ${selected.prefab}`,
       prefab: selected.prefab,
     };
@@ -312,7 +319,7 @@ export function controlContext(
     return {
       control,
       targets,
-      value: selected.props[control.id] ?? control.default,
+      value: savedValue(control, selected.props[control.id]),
       scopeLabel: `All ${selected.prefab}s`,
       prefab: selected.prefab,
     };
@@ -321,7 +328,7 @@ export function controlContext(
   return {
     control,
     targets,
-    value: selected.props[control.id] ?? control.default,
+    value: savedValue(control, selected.props[control.id]),
     scopeLabel: 'Matching',
     prefab: selected.prefab,
   };

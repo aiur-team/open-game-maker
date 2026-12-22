@@ -1,0 +1,332 @@
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { SceneRefusedError } from '@gm/host';
+import type { EditorCategory } from '@ogm/contracts/browser';
+
+const api = vi.hoisted(() => vi.fn());
+const pushToast = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>()), api }));
+vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
+vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
+
+import type { ListedScene } from '../scenes/scene-api';
+import { readScene, setSceneDeleted, setSceneDrawing, sceneWork, watchScene } from '../scenes/scene-work';
+import { renderEditor } from '../shell/shell.testing';
+import ScenesPanel from './scenes';
+
+const map: EditorCategory = {
+  id: 'map',
+  label: 'Map',
+  icon: 'map-folded',
+  canvas: 'scene',
+  subcategories: [
+    {
+      id: 'scenes',
+      label: 'Scenes',
+      kind: 'scenes',
+      pool: { label: 'Dungeon pool', note: 'Floors 1–9' },
+      fields: [
+        {
+          id: 'type',
+          label: 'Type',
+          kind: 'choice',
+          options: [
+            { value: 'room', label: 'Room' },
+            { value: 'start', label: 'Start' },
+          ],
+          default: 'room',
+        },
+        {
+          id: 'theme',
+          label: 'Theme',
+          kind: 'choice',
+          options: [
+            { value: 'cave', label: 'Cave' },
+            { value: 'crypt', label: 'Crypt' },
+          ],
+          default: 'cave',
+        },
+        { id: 'floors', label: 'Floors', kind: 'range', min: 1, max: 9, default: [1, 9] },
+        { id: 'chance', label: 'How often', kind: 'slider', min: 0, max: 100, unit: '%', default: 35 },
+      ],
+    },
+  ],
+};
+const scene = (id: string, more: Partial<ListedScene> = {}): ListedScene => ({
+  ...{ id, rev: 1, author: 'kevin', updatedAt: '2026-12-21T10:00:00.000Z', agents: {}, fields: {} },
+  ...{ inPool: false, checked: true, ...more },
+});
+const doc = (id: string) => ({
+  ...{ schemaVersion: 1 as const, game: 'game', scene: id, packAdapter: 'models-3d', hd2d: {}, objects: {} },
+  layers: { objects: { kind: 'objects' as const, order: 0 } },
+});
+
+/** The scene routes: what is listed, and every request that changes something. */
+let listed: ListedScene[];
+let sent: { method: string; path: string; json: unknown }[];
+let refuse: string | undefined;
+const root = '/games/game/editor/scenes';
+async function answer(url: string, { method = 'GET', json }: { method?: string; json?: object } = {}) {
+  const [id, rest] = url.slice(root.length + 1).split('/');
+  if (method !== 'GET') {
+    sent.push({ method, path: url.slice(root.length), json });
+    if (refuse === method) throw new Error('offline');
+  }
+  if (rest === 'history')
+    return {
+      revisions: [
+        { rev: 2, author: 'agent:1208', label: 'Torches', createdAt: '2026-12-21T10:00:00.000Z', changes: 3 },
+        { rev: 1, author: 'kevin', label: 'New scene', createdAt: '2026-12-21T09:00:00.000Z', changes: 1 },
+      ],
+    };
+  if (rest === 'restore') return { rev: 3 };
+  if (method === 'POST') {
+    listed = [...listed, scene('scene-9', { name: (json as { name?: string }).name ?? '', checked: false })];
+    return { rev: 1, doc: doc('scene-9') };
+  }
+  if (method === 'PATCH') {
+    const { deleted, ...next } = json as { deleted?: boolean };
+    const changed = { ...(listed.find((entry) => entry.id === id) ?? scene(id!)), ...next };
+    listed = [...listed.filter((entry) => entry.id !== id), ...(deleted ? [] : [changed])];
+    return changed;
+  }
+  return id ? { rev: 1, doc: doc(id), author: null, sprites: {} } : { scenes: listed };
+}
+
+let search: string;
+let navigate: NavigateFunction;
+function Panel(props: Parameters<typeof ScenesPanel>[0]) {
+  search = useLocation().search;
+  navigate = useNavigate();
+  return <ScenesPanel {...props} />;
+}
+const play = vi.fn();
+const loadScene = vi.fn();
+type Options = NonNullable<Parameters<typeof renderEditor>[0]>;
+function renderScenes({ open, state, ...more }: Options & { open?: string; state?: object } = {}) {
+  return renderEditor({
+    categories: [map],
+    slots: { scenes: Panel },
+    manifest: { dimension: '3d' } as Options['manifest'],
+    frame: { loadScene, state: () => ({ sceneLoading: true, sceneTry: true, ...state }) } as never,
+    editorSearch: open === undefined ? '' : `scene=${open}`,
+    bar: { onPlay: play },
+    ...more,
+  });
+}
+const album = (name: string) => screen.findByRole('region', { name });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+
+beforeEach(() => {
+  localStorage.clear();
+  listed = [
+    scene('crypt-hall', {
+      name: 'Crypt hall',
+      inPool: true,
+      fields: { type: 'room', theme: 'crypt', floors: [2, 3], chance: 60 },
+    }),
+    scene('goblin-cave', { inPool: true, checked: false, updatedAt: '2026-12-20T10:00:00.000Z' }),
+    scene('well', { name: 'Well', inPool: true, refused: 'door not connected' }),
+    scene('attic', { name: 'Attic', updatedAt: '2026-12-22T10:00:00.000Z' }),
+  ];
+  sent = [];
+  refuse = undefined;
+  api.mockImplementation(answer);
+  loadScene.mockResolvedValue(undefined);
+});
+afterEach(() => {
+  cleanup();
+  setSceneDeleted('game', 'attic', undefined);
+  vi.resetAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('the list', () => {
+  it('shows what plays in the pool, and why anything else does not', async () => {
+    renderScenes();
+    const pool = within(await album('Dungeon pool'));
+    expect(await pool.findByRole('button', { name: /^Crypt hall/u })).toHaveTextContent('Crypt · floors 2–3 · 60%');
+    expect(pool.getByRole('button', { name: /^Goblin cave/u })).toHaveTextContent('Not checked yet');
+    expect(pool.getByText('Floors 1–9')).toBeVisible();
+    expect(pool.queryByText('Well')).toBeNull();
+
+    const drafts = within(await album('Draft scenes'));
+    const rows = drafts.getAllByRole('button', { name: /Draft(?!.*draft$)/u });
+    expect(rows.map((row) => row.textContent)).toEqual(['AtticDraft', 'WellDraft: door not connected']);
+  });
+
+  it('opens a scene, without the revision or scenario another one was opened at', async () => {
+    renderScenes({ open: 'attic' });
+    expect(await screen.findByRole('button', { name: /^Attic/u })).toHaveAttribute('aria-current', 'true');
+    act(() => void navigate('?mode=edit&v=b_side&scene=attic&rev=3&scenario=boss'));
+    await press(/^Crypt hall/u);
+    expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall');
+  });
+
+  it('reads the open scene again when its row is pressed', async () => {
+    const onHead = vi.fn();
+    const stop = watchScene('game', 'attic', { onHead, onSaving: vi.fn() });
+    renderScenes({ open: 'attic' });
+    await press(/^Attic/u);
+    await waitFor(() => expect(onHead).toHaveBeenCalledWith({ rev: 1, doc: doc('attic') }));
+    stop();
+  });
+
+  it('starts the scenarios of the running build that no scene shows', async () => {
+    renderScenes({ manifest: { dimension: '3d', scenarios: ['attic', 'boss/king'] } as Options['manifest'] });
+    await screen.findByRole('button', { name: /^Attic/u });
+    const scenarios = within(await album('Scenarios'));
+    expect(scenarios.getAllByRole('button').map((row) => row.textContent)).toEqual(['Boss king']);
+    fireEvent.click(scenarios.getByRole('button'));
+    expect(search).toBe('?mode=edit&v=b_side&scenario=boss%2Fking');
+  });
+
+  it('says when it could not be read, and makes no scene meanwhile', async () => {
+    api.mockRejectedValue(new Error('offline'));
+    renderScenes();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the scenes');
+    expect(button('New scene')).toBeDisabled();
+  });
+});
+
+describe('a new scene', () => {
+  it('opens as an unnamed draft whose name is saved when the creator is done typing', async () => {
+    listed = [];
+    const view = renderScenes();
+    await waitFor(() => expect(button('New scene')).toBeEnabled());
+    await press('New scene');
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=scene-9'));
+    view.update({ editorSearch: 'scene=scene-9' });
+    const input = await screen.findByRole('textbox', { name: 'Scene name' });
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Try it' })).toBeNull();
+
+    fireEvent.change(input, { target: { value: ' Mine shaft ' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(await screen.findByRole('button', { name: /^Mine shaft/u })).toHaveTextContent('Draft');
+    expect(sent.at(-1)).toEqual({ method: 'PATCH', path: '/scene-9', json: { name: 'Mine shaft' } });
+    expect(screen.queryByRole('textbox', { name: 'Scene name' })).toBeNull();
+  });
+
+  it('can be a copy of the open one', async () => {
+    renderScenes({ open: 'crypt-hall' });
+    await press('Duplicate Crypt hall');
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=scene-9'));
+    expect(sent).toEqual([{ method: 'POST', path: '', json: { from: 'crypt-hall', name: 'Crypt hall copy' } }]);
+  });
+
+  it('is told apart from one that could not be made', async () => {
+    refuse = 'POST';
+    renderScenes();
+    await waitFor(() => expect(button('New scene')).toBeEnabled());
+    await press('New scene');
+    await waitFor(() => expect(pushToast).toHaveBeenCalledWith('Scene not created'));
+    expect(search).toBe('?mode=edit&v=b_side');
+  });
+
+  it('is only for a 3D game whose build opens scenes, outside a room', async () => {
+    renderScenes({ state: { sceneLoading: undefined } });
+    await screen.findByRole('button', { name: /^Attic/u });
+    expect(screen.queryByRole('button', { name: 'New scene' })).toBeNull();
+    cleanup();
+    renderScenes({ manifest: { dimension: '2d' } as Options['manifest'] });
+    await screen.findByRole('button', { name: /^Attic/u });
+    expect(screen.queryByRole('button', { name: 'New scene' })).toBeNull();
+    cleanup();
+    renderScenes({ editorSearch: 'room=ABCD' });
+    await screen.findByRole('button', { name: /^Attic/u });
+    expect(screen.queryByRole('button', { name: 'New scene' })).toBeNull();
+  });
+});
+
+describe('taking a scene away', () => {
+  it('takes a pooled scene out of the pool and keeps it as a draft', async () => {
+    renderScenes();
+    await press('Remove Crypt hall from the pool');
+    expect(await within(await album('Draft scenes')).findByRole('button', { name: /^Crypt hall/u })).toBeVisible();
+    expect(sent).toEqual([{ method: 'PATCH', path: '/crypt-hall', json: { inPool: false } }]);
+  });
+
+  it('deletes a draft, brings it back, and opens another scene in place of an open one', async () => {
+    renderScenes({ open: 'attic' });
+    await press('Delete Attic draft');
+    await screen.findByText('Deleted');
+    expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall');
+    expect(screen.queryByRole('button', { name: /^Attic/u })).toBeNull();
+    await press('Bring Attic back');
+    expect(await screen.findByRole('button', { name: /^Attic/u })).toBeVisible();
+    expect(sent.map(({ json }) => json)).toEqual([{ deleted: true }, { deleted: false }]);
+  });
+
+  it('closes the map with the last scene', async () => {
+    listed = [scene('attic', { name: 'Attic' })];
+    renderScenes({ open: 'attic' });
+    await press('Delete Attic draft');
+    await screen.findByText('Deleted');
+    expect(search).toBe('?mode=edit&v=b_side');
+  });
+
+  it('changes nothing when the choice could not be saved', async () => {
+    refuse = 'PATCH';
+    renderScenes();
+    await press('Delete Attic draft');
+    await waitFor(() => expect(pushToast).toHaveBeenCalledWith('Not saved'));
+    expect(button(/^Attic/u)).toBeVisible();
+  });
+});
+
+describe('the history', () => {
+  it('shows who changed the scene, and goes back to an older revision', async () => {
+    renderScenes({ open: 'attic' });
+    await press('History');
+    const history = within(await album('Attic'));
+    await history.findByText('Revision 2');
+    expect(history.getByText(/^Torches · /u)).toBeVisible();
+    expect(history.queryByRole('button', { name: 'Go back to revision 2' })).toBeNull();
+    fireEvent.click(history.getByRole('button', { name: 'Go back to revision 1' }));
+    await waitFor(() => expect(sent).toEqual([{ method: 'POST', path: '/attic/restore', json: { rev: 1 } }]));
+
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByText('Attic'));
+    expect(await album('Draft scenes')).toBeVisible();
+  });
+});
+
+describe('Try it', () => {
+  beforeEach(async () => void (await readScene('game', 'crypt-hall')));
+
+  it('starts a run with the scene as it is drawn now, and its values', async () => {
+    const { drawing } = sceneWork('game', 'crypt-hall');
+    const drawn = { ...doc('crypt-hall'), bounds: { width: 4, height: 4 } };
+    setSceneDrawing('game', 'crypt-hall', { ...drawing!, history: { ...drawing!.history, present: drawn } });
+    renderScenes({ open: 'crypt-hall' });
+    await press('Try it');
+    await waitFor(() => expect(play).toHaveBeenCalledOnce());
+    const { fields } = listed[0]!;
+    expect(loadScene).toHaveBeenCalledExactlyOnceWith({ rev: 1, doc: drawn, fields, try: true });
+  });
+
+  it('stays in the editor and says why when the game refuses the scene', async () => {
+    const onHead = vi.fn();
+    const stop = watchScene('game', 'crypt-hall', { onHead, onSaving: vi.fn() });
+    renderScenes({ open: 'crypt-hall' });
+    loadScene.mockResolvedValueOnce('no doorway');
+    await press('Try it');
+    await waitFor(() => expect(pushToast).toHaveBeenLastCalledWith('Crypt hall: no doorway'));
+    expect(onHead).toHaveBeenCalledOnce();
+    loadScene.mockRejectedValueOnce(new SceneRefusedError('TypeError: x is undefined'));
+    await waitFor(() => expect(button('Try it')).toBeEnabled());
+    await press('Try it');
+    await waitFor(() => expect(pushToast).toHaveBeenLastCalledWith("Crypt hall: the game can't open it"));
+    expect(play).not.toHaveBeenCalled();
+    stop();
+  });
+
+  it('is only there for a build that can do it', async () => {
+    renderScenes({ open: 'crypt-hall', state: { sceneTry: undefined } });
+    expect(await screen.findByRole('button', { name: 'History' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try it' })).toBeNull();
+  });
+});

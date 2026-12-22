@@ -33,7 +33,15 @@ export { GlassSaveButton, GlassSaveEntry, GlassSaveHistory, GlassSaveSheet, Glas
 export { GlassComposerCost } from './GlassComposerCost';
 export { GlassHostPointerPreview } from './GlassHostPointerPreview';
 export { GlassSelectionDots } from './GlassSelectionDots';
-export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
+export {
+  GlassCheckbox,
+  GlassField,
+  GlassNoteField,
+  GlassRange,
+  GlassSegmented,
+  GlassSelect,
+  GlassSlider,
+} from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice, LookTile } from './GlassMedia';
 export { GlassTaskContext } from './GlassTaskContext';
 export { GlassTaskRows, GlassTaskSection, type GlassTaskListRow } from './GlassTaskSection';
@@ -91,6 +99,7 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {
   AssetBrowserCategory,

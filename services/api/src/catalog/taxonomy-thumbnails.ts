@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { readTaxonomyThumbnailManifest, taxonomyThumbnailEligibility } from '@ogm/asset-cards';
 import { Hono } from 'hono';
 
@@ -36,8 +38,14 @@ export function catalogThumbnailRoutes(
             thumbnails[key] = { url: `${c.req.path}/${entry.digest}`, url2x: `${c.req.path}/${entry.digest2x}` };
         }
       }
-      c.header('Cache-Control', 'private, no-store');
-      return c.json({ version: 1, thumbnails });
+      // The list is about 0.3 MB and rarely changes. A proxy that compresses it marks its ETag weak (`W/`).
+      const body = JSON.stringify({ version: 1, thumbnails });
+      const etag = `"${createHash('sha256').update(body).digest('hex')}"`;
+      c.header('Cache-Control', 'private, no-cache');
+      c.header('ETag', etag);
+      if (c.req.header('if-none-match')?.replace(/^W\//u, '') === etag) return c.body(null, 304);
+      c.header('Content-Type', 'application/json');
+      return c.body(body);
     })
     .get('/taxonomy/thumbnails/:digest', async (c) => {
       requirePrincipal(c, ['user']);

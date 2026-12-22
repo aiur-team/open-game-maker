@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
+import { getDesignRuntime } from '../src/design/routes.js';
 import { appendTransaction } from '../src/design/store.js';
 import { asUser, installUsers, makeApp } from './helpers.js';
 import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
@@ -53,4 +54,38 @@ it('loads the requested live release design for QA without changing ordinary bui
   expect((await app.request(route(ids.build2, release.id), { headers })).status).toBe(404);
   expect((await app.request(`${route(ids.build, release.id)}&snapshot=snapshot_1`, { headers })).status).toBe(400);
   expect((await app.request(route(ids.build, release.id))).status).toBe(401);
+});
+
+it('publishes and serves an edit to a control the build design holds no value for', async () => {
+  const { deps, source } = setup();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+  insertBuild(deps, source);
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
+  installUsers(deps, [
+    { kind: 'user', userId: 'u-player', email: 'player@example.test', platformRole: 'none', capability: 'player' },
+  ]);
+  const { app } = await makeApp(deps);
+  getDesignRuntime(deps).source = source;
+  appendTransaction(deps.sqlite, {
+    gameId: ids.game,
+    branchId: ids.main,
+    baseRev: 0,
+    leaseToken: 0,
+    actor: ids.user,
+    kind: 'system',
+    label: 'Tune start floor',
+    baseBuildId: ids.build,
+    commands: [{ op: 'set', control: 'tuning.startfloor', targets: 'global', value: 2 }],
+    patches: [{ op: 'add', path: ['globals', 'tuning.startfloor'], value: 2 }],
+    inverse: [{ op: 'remove', path: ['globals', 'tuning.startfloor'] }],
+  });
+
+  const response = await publish(app);
+  expect(response.status).toBe(201);
+  const release = (await response.json()) as { id: string };
+  const played = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design?release=${release.id}`, {
+    headers: asUser('u-player'),
+  });
+  expect(played.status).toBe(200);
+  expect(await played.json()).toMatchObject({ doc: { globals: { 'world.gravity': 9.8, 'tuning.startfloor': 2 } } });
 });
