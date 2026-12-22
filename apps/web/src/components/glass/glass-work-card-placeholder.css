@@ -1,5 +1,6 @@
 @import './glass-work-card-gradients-a.css';
 @import './glass-work-card-gradients-b.css';
+@import './glass-work-card-gradients-c.css';
 
 /* Three candidate looks for a row or card with no picture (#3744), off unless <html data-placeholder="a|b|c">. This file
    holds what they share: colours, where the light falls per ticket, and the long fade. Each look only paints. */
