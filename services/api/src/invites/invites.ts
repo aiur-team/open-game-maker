@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq, gte, ne } from 'drizzle-orm';
+import { and, eq, gt, gte, isNull, ne, sql } from 'drizzle-orm';
 
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -179,6 +179,31 @@ export async function acceptInvitation(
     if (!fresh.roomId) throw new HttpError(410, 'invite_gone');
     return { kind: 'room', gameId: fresh.gameId, roomId: fresh.roomId };
   });
+}
+
+/**
+ * Whether the invitation that gives this account the game still waits in its own confirmed mailbox (#3963). It opens
+ * nothing and lets nobody in: a refusal only words itself by it, for the person that email was sent to.
+ */
+export function hasUnopenedInvitation(db: AppDeps['db'], userId: string, gameId: string, nowMs: number): boolean {
+  const { invitations, user } = schema;
+  const waiting = db
+    .select({ id: invitations.id })
+    .from(invitations)
+    .innerJoin(user, eq(sql`lower(${user.email})`, sql`lower(${invitations.email})`))
+    .where(
+      and(
+        eq(user.id, userId),
+        eq(user.emailVerified, true),
+        eq(invitations.kind, 'play'),
+        eq(invitations.gameId, gameId),
+        isNull(invitations.acceptedAt),
+        isNull(invitations.revokedAt),
+        gt(invitations.expiresAt, new Date(nowMs).toISOString()),
+      ),
+    )
+    .get();
+  return waiting !== undefined;
 }
 
 function isTestInvitation(db: AppDeps['db'], gameId: string): boolean {

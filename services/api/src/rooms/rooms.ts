@@ -8,7 +8,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { canPlayBuild } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
-import { createInvitation } from '../invites/invites.js';
+import { createInvitation, hasUnopenedInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame, requireGameVisibility } from '../games/games.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
@@ -226,6 +226,17 @@ export async function createRoomInvitation(
   return { url, expiresAt: created.expiresAt, ...('code' in created ? { code: created.code } : {}) };
 }
 
+/** As `requirePlayAccess`, but a friend who has not opened the invitation in their email yet is told so (#3963). */
+function requireJoinAccess(deps: AppDeps, principal: RoomPrincipal, game: GameRow, nowMs: number): void {
+  try {
+    requirePlayAccess(deps, principal, game);
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.code !== 'private_game') throw error;
+    if (!hasUnopenedInvitation(deps.db, principal.userId, game.id, nowMs)) throw error;
+    throw new HttpError(403, 'invite_unopened');
+  }
+}
+
 export async function joinRoom(
   deps: AppDeps,
   principal: RoomPrincipal,
@@ -261,7 +272,7 @@ export async function joinRoom(
   }
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
   if (!game) throw new HttpError(410, 'invite_gone');
-  requirePlayAccess(deps, principal, game);
+  requireJoinAccess(deps, principal, game, nowMs);
 
   if (invitation.email) {
     const directory = deps.registry.userDirectory;
