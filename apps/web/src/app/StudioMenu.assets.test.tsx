@@ -9,10 +9,10 @@ import { AssetScopeScreen } from '../routes/game/asset-scope/AssetScopeScreen';
 import { GameMenuProvider, useGameMenuControls } from './GameMenu';
 import { StudioMenu } from './StudioMenu';
 
-const listed = vi.hoisted(() => ({ canEdit: true }));
+const listed = vi.hoisted(() => ({ canEdit: true, title: 'Castle', id: 'g1' }));
 vi.mock('../components/asset-browser/AssetBrowser', () => ({ AssetBrowser: () => null }));
 vi.mock('../routes/games/useGames', () => ({
-  useGames: () => ({ data: [{ id: 'g1', title: 'Castle', ownerId: 'me', canManageAccess: true, ...listed }] }),
+  useGames: () => ({ data: [{ ownerId: 'me', canManageAccess: true, ...listed }] }),
 }));
 vi.mock('../features/build-chat/jobs', () => ({
   isTerminal: () => false,
@@ -56,7 +56,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  listed.canEdit = true;
+  Object.assign(listed, { canEdit: true, id: 'g1' });
 });
 
 /** The editor keeps running behind the assets pages, which render inside it. */
@@ -98,13 +98,11 @@ function openEditor(...entries: InitialEntry[]) {
 
 const editor = '/g/g1?mode=edit&v=b_boss';
 const grid = () => within(screen.getByRole('dialog', { name: 'Menu' }));
-/** The studio's own Menu button; the assets pages have one too. */
-const openMenu = () => fireEvent.click(document.querySelector('.studio-menu-button')!);
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 it('opens the allowed assets from the editor menu, and Back opens that menu again after a look at the scope', async () => {
   openEditor(editor);
-  openMenu();
+  press('Menu');
   fireEvent.click(grid().getByRole('button', { name: 'Assets' }));
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
@@ -115,6 +113,7 @@ it('opens the allowed assets from the editor menu, and Back opens that menu agai
   expect(screen.getByText('/g/g1/assets/scope?mode=edit&v=b_boss')).toBeVisible();
   press('Back');
   expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
+  expect(screen.getByText('/g/g1/assets?mode=edit&v=b_boss')).toBeVisible();
   press('Back');
   expect(screen.getByText(editor)).toBeVisible();
   expect(grid().getByRole('button', { name: 'Assets' })).toBeVisible();
@@ -129,14 +128,13 @@ it('leaves the menu closed when browser history returns to the page Back once la
   expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
 });
 
-it('shows Assets after Access, and not for a game that can no longer be edited', () => {
-  const tiles = () => [...document.querySelectorAll('.mf-tile')].map((tile) => tile.textContent);
+it.each([
+  ['after Access', {}, ['Activity', 'Versions', 'Forks', 'Access', 'Assets']],
+  ['to an editor whose games list does not hold this game', { id: 'g2' }, ['Activity', 'Versions', 'Forks', 'Assets']],
+  ['not for a game that can no longer be edited', { canEdit: false }, ['Activity', 'Versions', 'Forks', 'Access']],
+])('shows Assets %s', (_, game, tiles) => {
+  Object.assign(listed, game);
   openEditor(editor);
-  openMenu();
-  expect(tiles()).toEqual(['Activity', 'Versions', 'Forks', 'Access', 'Assets']);
-  cleanup();
-  listed.canEdit = false;
-  openEditor(editor);
-  openMenu();
-  expect(tiles()).toEqual(['Activity', 'Versions', 'Forks', 'Access']);
+  press('Menu');
+  expect([...document.querySelectorAll('.mf-tile')].map((tile) => tile.textContent)).toEqual(tiles);
 });

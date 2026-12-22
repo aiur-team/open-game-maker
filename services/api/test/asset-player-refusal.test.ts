@@ -10,19 +10,23 @@ import { asUser, installUsers, makeDeps } from './helpers.js';
 
 const owner = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
 const player = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X8';
+const qa = 'u_01K8Z6Y7X8P9Q0R1S2T3V4W5X6';
 const game = 'g_01K8Z6Y7X8P9Q0R1S2T3V4W5X9';
 
-/* The app hides the Assets tile from players (#3645); the API is what keeps them out. */
-it('refuses a game’s assets and scope to a player who may play it', async () => {
+/* The app hides the Assets tile from players and QA (#3645); the API is what keeps them out. */
+it.each([
+  ['a player who may play it', player],
+  ['QA, who may read its builds and reviews', qa],
+])('refuses a game’s assets and scope to %s', async (_, viewer) => {
   const deps = makeDeps();
   installUsers(
     deps,
-    ([owner, player] as const).map((userId) => ({
+    [owner, player, qa].map((userId) => ({
       kind: 'user' as const,
       userId,
       email: `${userId.toLowerCase()}@example.test`,
       displayName: 'Person',
-      platformRole: 'none' as const,
+      platformRole: userId === qa ? ('qa' as const) : ('none' as const),
       capability: userId === owner ? ('creator' as const) : ('player' as const),
     })),
   );
@@ -66,10 +70,10 @@ it('refuses a game’s assets and scope to a player who may play it', async () =
   expect(await status(owner, '/assets/allowlist')).toBe(200);
   expect(await status(owner, '/assets/scope')).toBe(200);
   execute.mockClear();
-  // 403, not 404: the player can see this listed game, so only their role keeps them out.
-  expect(await status(player, '/assets/allowlist')).toBe(403);
-  expect(await status(player, '/assets/allowlist', 'POST', { ids: ['asset-a'] })).toBe(403);
-  expect(await status(player, '/assets/scope')).toBe(403);
-  expect(await status(player, '/assets/scope', 'PUT', { scope: EMPTY_ASSET_SCOPE })).toBe(403);
+  // 403, not 404: they can see this listed game, so only their role keeps them out.
+  expect(await status(viewer, '/assets/allowlist')).toBe(403);
+  expect(await status(viewer, '/assets/allowlist', 'POST', { ids: ['asset-a'] })).toBe(403);
+  expect(await status(viewer, '/assets/scope')).toBe(403);
+  expect(await status(viewer, '/assets/scope', 'PUT', { scope: EMPTY_ASSET_SCOPE })).toBe(403);
   expect(execute).not.toHaveBeenCalled();
 });

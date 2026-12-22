@@ -81,6 +81,12 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
   expect(screen.queryByText('src/other.ts')).toBeNull();
 });
 
+it('goes back to the game when the page was opened by its address', () => {
+  visit();
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByText('Editor')).toBeVisible();
+});
+
 it('opens Add links in All assets and stages IDs on the canonical main branch before opening chat', async () => {
   visit('/g/game/assets?add=1&v=b_main', false, 'main');
   const tile = await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 });
