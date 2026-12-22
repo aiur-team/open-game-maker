@@ -67,7 +67,7 @@ function slowFrame(files: Record<string, { bytes: number; headers?: Record<strin
   return {
     openings,
     /** The runtime asks for the game's page itself, before there is a game. */
-    open: (page: string) => void client.request(page),
+    open: (page: string) => void client.request(page, {}),
     get(path: string) {
       const events: [loaded: number, total: number][] = [];
       const xhr = new XMLHttpRequest();
