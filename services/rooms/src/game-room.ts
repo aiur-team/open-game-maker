@@ -19,7 +19,8 @@ import { RateTable, validateDesignTx, validateInputFrame, verifyGrant, zeroPriva
 import { deviceRefusal, heldByDevice, isDeviceRevoked, markDeviceRevoked } from './device-grant.js';
 import { canStart, mintEpoch, pauseAt, privateSeedFor, resumeAt, tickAt } from './epoch.js';
 import { KeptSeats, onlySeatOf } from './kept-seats.js';
-import { type EndReason, postEnded, rejoinWaitMs, roomTimings, type RoomTimings, shortWaitMs } from './lifecycle.js';
+import { awayTooLong, type EndReason, postEnded, rejoinWaitMs, roomTimings } from './lifecycle.js';
+import { type RoomTimings, shortWaitMs } from './lifecycle.js';
 import { normalizePayload, payloadOf, restamp, withoutType } from './messages.js';
 import { recordDropped } from './metrics.js';
 import { type DropCode, type SeatRecord, recipientsFor } from './routing.js';
@@ -790,9 +791,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       for (const peer of this.anySeatOffline() ? [] : this.clients) {
         const peerSeat = this.seatFor(peer);
         if (peerSeat === undefined || peerSeat.forfeited || this.matchPauseAcks.has(peer.sessionId)) continue;
-        // A page that nobody looks at draws no frame, so its game stands still. It has as long as a missing player.
-        const hiddenMs = Date.now() - (this.matchAwayHolds.get(peerSeat.userId) ?? 0);
-        if (hiddenMs < this.timings.seatReconnectSec * 1_000) continue;
+        if (!awayTooLong(this.timings, this.state.startAt, this.matchAwayHolds.get(peerSeat.userId))) continue;
         this.matchLateUsers.add(peerSeat.userId);
         peer.leave(4004);
       }
