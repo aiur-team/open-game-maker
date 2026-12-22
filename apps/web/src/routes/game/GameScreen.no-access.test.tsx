@@ -1,9 +1,10 @@
-import { act, screen, waitFor } from '@testing-library/react';
-import { useLocation } from 'react-router';
-import { expect, it } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router';
+import { expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../lib/api/client';
 import { capability, editorApi, host, renderGame, session } from './GameScreen.test.fixture';
+import { PlayFailure } from './PlayFailure';
 
 function Address() {
   const { pathname, search } = useLocation();
@@ -35,6 +36,19 @@ it('keeps Try again when the server fails instead of refusing', async () => {
   open('/g/game?mode=edit');
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
   expect(screen.queryByText(/access to this game/)).toBeNull();
+});
+
+it('changes from a failure to a refusal and back when the server does', () => {
+  const failure = (error?: Error) => (
+    <MemoryRouter>
+      <PlayFailure accessError={error} onRetry={vi.fn()} />
+    </MemoryRouter>
+  );
+  const view = render(failure());
+  view.rerender(failure(new ApiError(403, { error: 'private_game' })));
+  expect(screen.getByText('You don’t have access to this game.')).toBeVisible();
+  view.rerender(failure());
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
 it.each([
