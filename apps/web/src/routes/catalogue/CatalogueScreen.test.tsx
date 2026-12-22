@@ -314,8 +314,10 @@ it("offers no way to the private chat of somebody else's game (#3791)", async ()
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
   onTestFinished(() => void vi.unstubAllEnvs());
   browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
-  fireEvent.click(await screen.findByRole('button', { name: 'Orc, Allowed' }));
-  expect(screen.getByRole('button', { name: 'Allow the selection' })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
+  expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
+  // A review of one asset and a note on several both go to the chat.
+  expect(screen.queryByRole('button', { name: /^Review Orc/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
 });
 
