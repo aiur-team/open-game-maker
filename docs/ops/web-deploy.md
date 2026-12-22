@@ -117,8 +117,8 @@ the build are free and don't count. Past the limit, `/api` and `/auth` stop unti
 
 Measured on 2026-12-21 with a maker's account in the browser test system; a player who can't edit the game sends fewer.
 
-- Anybody with a script can use up the day. The paid plan ($5 a month, 10 million requests included) is the way out; it is
-  Kevin's decision.
+- Kevin expects 3 to 10 players a day, so the free plan stays (#3308). Anybody with a script can still use up a day. The
+  hourly storage report warns from 70,000 requests on ([asset CDN](asset-cdn.md#storage-report-and-budget-alert)).
 - A request to the app's host can carry at most 100 MB.
 - Static files ignore `Range`, which Safari needs to play audio or video from a URL. The app reads its own sounds whole,
   and videos come from the asset origin. Do not put a file for `<audio>` or `<video>` in `apps/web/public`.
