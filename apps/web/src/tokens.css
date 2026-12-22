@@ -1,18 +1,11 @@
 :root,
 [data-ogm-theme='dark'] {
-  /* Pinned nav fade (#3365): full for the top fifth, then a smoothstep to zero, so the band leaves no line. */
-  --ogm-pinned-nav-fade: linear-gradient(
-    to bottom,
-    rgb(0 0 0) 20%,
-    rgb(0 0 0 / 0.957) 30%,
-    rgb(0 0 0 / 0.844) 40%,
-    rgb(0 0 0 / 0.684) 50%,
-    rgb(0 0 0 / 0.5) 60%,
-    rgb(0 0 0 / 0.316) 70%,
-    rgb(0 0 0 / 0.156) 80%,
-    rgb(0 0 0 / 0.043) 90%,
-    transparent 100%
-  );
+  /* The soft band of a pinned edge (#3365): full for the outer fifth, then a smoothstep to zero, so it leaves no line. */
+  --ogm-pinned-fade-stops:
+    rgb(0 0 0) 20%, rgb(0 0 0 / 0.957) 30%, rgb(0 0 0 / 0.844) 40%, rgb(0 0 0 / 0.684) 50%, rgb(0 0 0 / 0.5) 60%,
+    rgb(0 0 0 / 0.316) 70%, rgb(0 0 0 / 0.156) 80%, rgb(0 0 0 / 0.043) 90%, transparent 100%;
+  --ogm-pinned-nav-fade: linear-gradient(to bottom, var(--ogm-pinned-fade-stops));
+  --ogm-pinned-foot-fade: linear-gradient(to top, var(--ogm-pinned-fade-stops));
   /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
      a flat dark and a flat light grey. */
   --ui-specimen-colour:

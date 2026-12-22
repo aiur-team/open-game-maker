@@ -173,6 +173,14 @@
   justify-content: space-between;
   padding: 8px;
 }
+.ui-demo-pinned-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
 .ui-demo-asset-browser {
   height: 384px;
 }

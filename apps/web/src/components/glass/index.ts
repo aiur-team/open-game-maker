@@ -70,7 +70,7 @@ export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
 export { GlassChatStep, GlassEmptyState, GlassWorkingLine } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
-export { GlassPinnedNav } from './GlassPinnedNav';
+export { GlassPinnedFoot, GlassPinnedNav } from './GlassPinnedNav';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
 export { GlassLoadingRows } from './GlassLoadingRows';
 export {

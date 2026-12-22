@@ -21,6 +21,30 @@
   z-index: 2;
 }
 
+/* A long page keeps the root's top edge until its button opens it to the full height (#3833). */
+.mf.mf-panel:has(> .is-long:not(.is-open)) {
+  max-height: calc(100svh - max(var(--mf-top, 10px), var(--safe-t)) - 10px - var(--safe-b));
+}
+.mf.mf-panel:has(> .is-open) {
+  transition: max-height 0.28s var(--m-ease);
+}
+.mf .mf-body.is-long {
+  scroll-padding: 84px 0 96px;
+}
+.mf-foot {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  display: grid;
+  place-content: end center;
+  height: 96px;
+  padding-bottom: 14px;
+  transition: opacity 0.2s;
+}
+.mf-foot.is-end {
+  opacity: 0;
+}
+
 @media (orientation: landscape) and (max-height: 500px) {
   .mf .mf-body {
     margin-top: -66px;
