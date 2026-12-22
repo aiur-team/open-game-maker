@@ -6,12 +6,12 @@ import { withDeadline } from '../../lib/api/deadline';
 import { pushToast } from '../../lib/notify/slice';
 import { replayChecked, selectsCatalogueAsset } from './asset-selection';
 import type { DesignRefused } from './frame-designs';
+import type { KeptEdits, LeftEdits } from './kept-edits';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
 import { intentSfx, type EditorSfx } from './sfx';
 import { answerOf, isUnanswered, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
-
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
 import { coalesceIntents, toTransactionBody, type EditorIntent } from './transactions';
 
@@ -44,8 +44,10 @@ export type EditorSessionState = {
   rewind?(state: unknown): Promise<void>;
   receive(transaction: Transaction): void;
   loseLease(holder?: string): Promise<void>;
-  /** The editor closes. */
-  leave(): void;
+  /** Goes on with the edits that an earlier session left on this device. */
+  resume(left: LeftEdits): void;
+  /** The editor closes. The result comes with the answer to the last save, which still needs the lease. */
+  leave(): Promise<unknown>;
   setSelection(ids: readonly string[]): void;
   setTool(tool: string): void;
 };
@@ -68,6 +70,8 @@ export type EditorSessionOptions = {
   snapshot: DesignSnapshot;
   ephemeral?: boolean;
   isActive?(): boolean;
+  /** Keeps what waits for the server on this device. False when it cannot. */
+  keep?(kept: KeptEdits): boolean;
   api: SessionApi;
   applyDesign?(doc: DesignDoc, patches: readonly Patch[], rev: number, refused?: DesignRefused): void;
   retryDelayMs?: number;
@@ -86,8 +90,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   let history: HistoryEntry[] = [];
   let redoHistory: HistoryEntry[] = [];
   let pending: Pick<UnsentEdit, 'intent' | 'logged'> | undefined;
+  let lastPost: Promise<TransactionPostResult> | undefined;
   let writeQueue = Promise.resolve();
   let queueGeneration = 0;
+  let hasLeft = false;
   const sleep =
     options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
   const store = createStore<EditorSessionState>((set, get) => ({
@@ -103,33 +109,8 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     canRedo: false,
     selection: [],
     tool: 'select',
-    submit: (intent) => {
-      cueIntent(intent);
-      return enqueue(async () => {
-        if (get().readOnly) return;
-        let current: EditorIntent;
-        try {
-          current = intent.beforeDoc === get().doc ? intent : replayChecked(intent, get().doc);
-        } catch {
-          return refuse([intent]);
-        }
-        await persist(current, { kind: 'normal' });
-      });
-    },
-    commitStroke: (intents, label) => {
-      cueIntent({ commands: intents.flatMap((intent) => intent.commands) });
-      return enqueue(async () => {
-        if (get().readOnly) return;
-        let stroke: EditorIntent;
-        try {
-          const combined = coalesceIntents(intents, label);
-          stroke = combined.beforeDoc === get().doc ? combined : replayChecked(combined, get().doc);
-        } catch {
-          return refuse(intents);
-        }
-        await persist(stroke, { kind: 'normal' });
-      });
-    },
+    submit: (intent) => change([intent], () => intent),
+    commitStroke: (intents, label) => change(intents, () => coalesceIntents(intents, label)),
     resetInstances: (input) =>
       enqueue(async () => {
         const before = get();
@@ -164,16 +145,9 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           const now = get();
           if (now.headRev !== before.headRev && now.headRev !== result.transaction.rev)
             throw new Error('The design changed. Review it and try again.');
-          const intent: EditorIntent = {
-            label: result.transaction.label,
-            commands: result.transaction.commands,
-            inverseCommands: result.inverseCommands,
-            patches: result.transaction.patches,
-            inverse: result.transaction.inverse,
-            doc: result.doc,
-            strictBefore: before.doc,
-            strictBuildId: before.buildId,
-          };
+          const { label, commands, patches, inverse } = result.transaction;
+          const reset = { label, commands, patches, inverse, inverseCommands: result.inverseCommands, doc: result.doc };
+          const intent: EditorIntent = { ...reset, strictBefore: before.doc, strictBuildId: before.buildId };
           set({ doc: result.doc, headRev: result.transaction.rev, saved: 'saved', error: undefined });
           recordSuccess(intent, { kind: 'normal' });
           options.applyDesign?.(result.doc, result.transaction.patches, result.transaction.rev, takeBack(intent, true));
@@ -266,7 +240,20 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       options.applyDesign?.(doc, transaction.patches, transaction.rev);
     },
     loseLease: async (holder) => becomeReadOnly(holder),
-    leave: () => unsent.drop(),
+    resume: ({ intents, isAnyLost, forget }) => {
+      for (const intent of intents) goInLine(intent, { kind: 'normal' });
+      forget();
+      if (isAnyLost) refuse([]);
+    },
+    leave: async () => {
+      // A game that starts now must not show what is lost.
+      if (!unsent.isKept) unsent.drop();
+      // What is queued is saved too, or joins the line, also the last step of a setting that closes with the editor.
+      for (let last; last !== writeQueue;) await (last = writeQueue);
+      hasLeft = true;
+      unsent.drop();
+      return lastPost;
+    },
     setSelection: (ids) => set({ selection: [...ids] }),
     setTool: (tool) => set({ tool }),
   }));
@@ -308,10 +295,22 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     endEditing: becomeReadOnly,
   });
 
-  function cueIntent(intent: Pick<EditorIntent, 'commands'>): void {
-    if (store.getState().readOnly) return;
-    const action = intentSfx(intent);
-    if (action) options.sound?.(action);
+  /** One edit that makes these changes. */
+  function change(intents: readonly EditorIntent[], combine: () => EditorIntent): Promise<void> {
+    const action = intentSfx({ commands: intents.flatMap(({ commands }) => commands) });
+    if (action && !store.getState().readOnly) options.sound?.(action);
+    return enqueue(async () => {
+      const { readOnly, doc } = store.getState();
+      if (readOnly) return;
+      let intent: EditorIntent;
+      try {
+        intent = combine();
+        if (intent.beforeDoc !== doc) intent = replayChecked(intent, doc);
+      } catch {
+        return refuse(intents);
+      }
+      await persist(intent, { kind: 'normal' });
+    });
   }
 
   /** These changes no longer fit the design. */
@@ -341,22 +340,28 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     const { leaseToken, sessionId, api } = options;
     const { buildId: baseBuildId } = store.getState();
     const body = toTransactionBody(intent, { baseRev, leaseToken, baseBuildId, sessionId });
-    return answerOf(picksAsset ? postAsset(api, body) : api.postTransaction(body));
+    return (lastPost = answerOf(picksAsset ? postAsset(api, body) : api.postTransaction(body)));
+  }
+
+  /** The edit on its way to the server. This device has it too, but not a picked asset: only its answer can allow it. */
+  function setPending(intent?: EditorIntent, isKept = true): void {
+    pending = intent && { intent };
+    const { headRev: rev, buildId } = store.getState();
+    options.keep?.({ rev, buildId, edits: intent && isKept ? [intent] : [] });
   }
 
   /** The edit waits for the server. Undo and Redo go on as if it were saved. `saved` is the design it was made on. */
-  function wait(
-    intent: EditorIntent,
-    mode: HistoryMode,
-    saved: DesignDoc,
-    sent?: Partial<UnsentEdit>,
-    behind?: boolean,
-  ) {
+  function wait(intent: EditorIntent, mode: HistoryMode, saved: DesignDoc, sent?: Partial<UnsentEdit>, behind = false) {
     // If the game refuses it, an Undo goes in line behind it, as for a saved edit.
     takeBack(intent, true);
     const step = recordSuccess(intent, mode);
     const undoes = mode.kind === 'undo' && !isLocal(mode.entry) ? mode.entry : undefined;
     unsent.add({ ...sent, intent, step, undoes }, saved, behind);
+  }
+
+  function goInLine(intent: EditorIntent, mode: HistoryMode): void {
+    wait(intent, mode, store.getState().doc);
+    applyOptimistic(intent, 'retrying');
   }
 
   async function persist(initialIntent: EditorIntent, mode: HistoryMode): Promise<void> {
@@ -370,13 +375,9 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       if (!isActive() || store.getState().readOnly) return;
       if (!isSettled || store.getState().doc !== beforeDoc) return refuse([intent], false);
     }
-    if (unsent.waiting) {
-      wait(intent, mode, beforeDoc);
-      applyOptimistic(intent, 'retrying');
-      return;
-    }
+    if (unsent.waiting) return goInLine(intent, mode);
     let conflictRetried = false;
-    pending = { intent };
+    setPending(intent, !picksAsset());
     applyOptimistic(intent);
 
     for (;;) {
@@ -394,7 +395,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       if (!isActive() || store.getState().readOnly) return;
       if (!result || (!selectsAsset && needsLonger(result, conflictRetried))) return waitWithAnswer();
       if (result.ok) {
-        pending = undefined;
+        setPending();
         if (result.inverseCommands !== undefined) intent = { ...intent, inverseCommands: result.inverseCommands };
         // Old servers cannot describe prior override presence. Never offer an undo that would silently keep an override.
         if (
@@ -432,7 +433,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           : {};
         // Replaying an undo after a conflict would invent a new inverse and restore the wrong state.
         if (mode.kind !== 'normal') {
-          pending = undefined;
+          setPending();
           forgetSteps();
           showSnapshot(snapshot, {
             saved: options.ephemeral ? 'not-saved' : 'saved',
@@ -442,7 +443,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           return;
         }
         if (initialIntent.strictBefore || (initialIntent.baseValues && snapshot.buildId !== buildId)) {
-          pending = undefined;
+          setPending();
           showSnapshot(snapshot, {
             saved: 'not-saved',
             ...recoveredAsset,
@@ -455,9 +456,9 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         } catch {
           return selectsAsset ? fenceAsset(ASSET_NOT_SAVED) : waitWithAnswer();
         }
-        pending = { intent };
         beforeDoc = snapshot.doc;
         store.setState({ doc: intent.doc, headRev: snapshot.rev, buildId: snapshot.buildId, saved: 'saving' });
+        setPending(intent, !selectsAsset);
         options.applyDesign?.(intent.doc, intent.patches, snapshot.rev, takeBack(intent));
         continue;
       }
@@ -467,12 +468,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         return;
       }
       if (result.kind === 'asset-unavailable') {
-        pending = undefined;
+        setPending();
         forgetSteps();
         try {
-          const snapshot = await withDeadline(new AbortController().signal, (signal) =>
-            options.api.getSnapshot(signal),
-          );
+          const snapshot = await withDeadline(undefined, (signal) => options.api.getSnapshot(signal));
           if (!isActive()) return;
           if (!store.getState().readOnly) {
             if (snapshot.rev < store.getState().headRev) throw new Error('stale snapshot');
@@ -499,7 +498,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         return fenceAsset(isUnanswered(result) ? uncertain : ASSET_NOT_SAVED);
       }
       if (store.getState().headRev !== baseRev) return waitWithAnswer();
-      pending = undefined;
+      setPending();
       // The change leaves the screen, or the next one that is saved would make this one look saved too.
       store.setState({ doc: beforeDoc, saved: options.ephemeral ? 'not-saved' : 'saved', error: REFUSED });
       options.applyDesign?.(beforeDoc, [], baseRev, () => undefined);
@@ -578,7 +577,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   }
 
   function isActive(): boolean {
-    return options.isActive?.() !== false;
+    return !hasLeft && options.isActive?.() !== false;
   }
 
   return store;
