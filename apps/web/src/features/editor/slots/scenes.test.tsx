@@ -254,7 +254,7 @@ describe('taking a scene away', () => {
     renderScenes({ open: 'attic' });
     await press('Delete Attic draft');
     await screen.findByText('Deleted');
-    expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall');
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall'));
     expect(screen.queryByRole('button', { name: /^Attic/u })).toBeNull();
     await press('Bring Attic back');
     expect(await screen.findByRole('button', { name: /^Attic/u })).toBeVisible();
@@ -264,9 +264,11 @@ describe('taking a scene away', () => {
   it('closes the map with the last scene', async () => {
     listed = [scene('attic', { name: 'Attic' })];
     renderScenes({ open: 'attic' });
+    await screen.findByRole('button', { name: /^Attic/u });
+    act(() => void navigate('?mode=edit&v=b_side&scene=attic'));
     await press('Delete Attic draft');
     await screen.findByText('Deleted');
-    expect(search).toBe('?mode=edit&v=b_side');
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side'));
   });
 
   it('changes nothing when the choice could not be saved', async () => {
