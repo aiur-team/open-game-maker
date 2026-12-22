@@ -1,6 +1,6 @@
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { currentPublishedBuild, recentlySupersededBuild } from '../src/artifacts/published.js';
 import { FsBaseDocSource } from '../src/design/base-doc.js';
@@ -19,11 +19,13 @@ const people = {
   member: { platformRole: 'none', capability: 'player' },
   guest: { platformRole: 'none', capability: 'player' },
   hidden: { platformRole: 'none', capability: 'player' },
+  qa: { platformRole: 'qa', capability: 'creator' },
 } as const;
 const accounts = Object.entries(people).map(([name, access]): TestUser => ({
   kind: 'user',
   userId: `u-${name}`,
   email: `${name}@example.test`,
+  displayName: name,
   ...access,
 }));
 const signedIn = (id: string) => ({ ...asUser(id), authorization: `Bearer ${id}-token` });
@@ -47,6 +49,7 @@ type Answer = {
   doc?: { globals: Record<string, unknown> };
   snapshotPermit?: string;
   error?: string;
+  url?: string;
 };
 
 async function releasedGame() {
@@ -85,7 +88,7 @@ async function releasedGame() {
   };
   const ask = async (name: string, path: string, json?: unknown) => {
     const response = await app.request(path.startsWith('/api') ? path : `/api/v1/games/${ids.game}${path}`, {
-      headers: { ...visitors[name], 'content-type': 'application/json' },
+      headers: { ...(visitors[name] ?? signedIn(name)), 'content-type': 'application/json' },
       ...(json ? { method: 'POST', body: JSON.stringify(json) } : {}),
     });
     return { status: response.status, body: (await response.json().catch(() => ({}))) as Answer };
@@ -130,6 +133,8 @@ const answers = async ({ ask }: World, name: string, build: string) => ({
   scenes: (await ask(name, `/scene-access?build=${build}`)).status,
   source: (await ask(name, `/builds/${build}/provenance`)).status,
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('after a refused release', () => {
   it.each([
@@ -192,8 +197,25 @@ describe('after a refused release', () => {
       const room = await world.ask(name, '/rooms', { branchId: 'main', buildId: refused, initialPhase: 'playing' });
       expect([room.status, room.body.error]).toEqual([409, 'room_build_unavailable']);
     }
-    for (const name of editors)
-      expect([name, await answers(world, name, refused)]).toEqual([name, { ...every(200), scenes: 404 }]);
+  });
+
+  it('leaves the refused version open to the people who work on the game', async () => {
+    const world = await releasedGame();
+    const refused = await world.refuse();
+    world.deps.reviewPlayGate = () => ({ state: 'pass' });
+    let rooms = 0;
+    vi.stubGlobal('fetch', async () => Response.json({ roomId: `room_${++rooms}` }));
+    for (const name of editors) {
+      expect([name, await answers(world, name, refused)]).toEqual([name, every(200)]);
+      const room = await world.ask(name, '/rooms', { branchId: 'main', buildId: refused, initialPhase: 'playing' });
+      expect([name, room.status]).toEqual([name, 201]);
+      const link = encodeURIComponent(`${world.deps.config.appOrigin}/g/${ids.game}`);
+      const review = await world.ask(name, `/review-play-check?url=${link}`);
+      expect([name, review.body.url]).toEqual([name, expect.stringContaining(`build=${refused}`)]);
+    }
+    // The host's play check opens it with this account.
+    expect((await world.ask('u-qa', `/scenes?build=${refused}`)).status).toBe(200);
+    expect((await world.ask('a member', `/scenes?build=${refused}`)).status).toBe(404);
   });
 
   it('keeps a private game’s newest version open to the people it is shared with, and to nobody else', async () => {
@@ -208,21 +230,37 @@ describe('after a refused release', () => {
 });
 
 describe('the version players have', () => {
-  it('keeps an open game’s files for a while after the next release, however long ago the refused one was', async () => {
-    const { deps, clock, refuse, released, upload } = await releasedGame();
-    const keeps = (build: string) => recentlySupersededBuild(deps, ids.game, build, clock.now);
+  it.each(['released' as const, 'coming_soon' as const])(
+    'keeps an open %s game’s files for a while after the next release, however old the refused one is',
+    async (releaseState) => {
+      const { deps, clock, change, refuse, released, upload } = await releasedGame();
+      change({ releaseState });
+      const keeps = (build: string) => recentlySupersededBuild(deps, ids.game, build, clock.now);
+      clock.now += HOUR;
+      const refused = await refuse();
+      clock.now += 3 * HOUR;
+      expect(currentPublishedBuild(deps, ids.game)).toBe(released);
+      const next = await upload('c'.repeat(40));
+      expect(next.publishResult).toBe('published');
+      expect(currentPublishedBuild(deps, ids.game)).toBe(next.buildId);
+      clock.now += HOUR;
+      expect(keeps(released)).toBe(true);
+      clock.now += 2 * HOUR;
+      expect(keeps(released)).toBe(false);
+      expect(keeps(refused)).toBe(false);
+    },
+  );
+
+  it('closes a version at once when its owner goes back to an earlier one, with a refused one after it', async () => {
+    const { deps, clock, ask, refuse, released, upload } = await releasedGame();
+    const first = deps.db.select().from(schema.releases).get()!;
     clock.now += HOUR;
-    const refused = await refuse();
-    clock.now += 3 * HOUR;
+    const second = (await upload('c'.repeat(40))).buildId;
+    clock.now += HOUR;
+    await refuse();
+    expect((await ask('the owner', '/rollback', { releaseId: first.id })).status).toBe(201);
     expect(currentPublishedBuild(deps, ids.game)).toBe(released);
-    const next = await upload('c'.repeat(40));
-    expect(next.publishResult).toBe('published');
-    expect(currentPublishedBuild(deps, ids.game)).toBe(next.buildId);
-    clock.now += HOUR;
-    expect(keeps(released)).toBe(true);
-    clock.now += 2 * HOUR;
-    expect(keeps(released)).toBe(false);
-    expect(keeps(refused)).toBe(false);
+    expect(recentlySupersededBuild(deps, ids.game, second, clock.now)).toBe(false);
   });
 
   it('falls back to main when the live release itself was marked as failed', async () => {
