@@ -14,9 +14,9 @@ and local dry runs use it, and it exercises the same publish, GC and report path
 | R2        | `OGM_ASSET_CDN_R2_ACCOUNT_ID`, `OGM_ASSET_CDN_R2_BUCKET`, `OGM_ASSET_CDN_R2_ACCESS_KEY_ID`, `OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY` |
 | Directory | `OGM_ASSET_CDN_DIR`                                                                                                       |
 
-The R2 token needs Object Read & Write on the bucket only. Keep the bucket private (no r2.dev or custom-domain public
-access) until the play-token Worker (#3324) guards it: private and paid-pack objects are uploaded too, and a hash is not
-authorisation. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
+The R2 token needs Object Read & Write on the bucket only. The bucket itself stays private for good (no r2.dev address, no
+domain of its own): private and paid-pack objects are in it, and a hash is not authorisation. Only the games Worker
+(#3324) reads it for players, and it asks for a play token. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
 with `Content-Type` from the extension and `Cache-Control: public, max-age=31536000, immutable`. A HEAD reads the
 checksum back.
 
