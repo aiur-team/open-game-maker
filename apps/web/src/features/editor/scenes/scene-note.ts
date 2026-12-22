@@ -1,4 +1,4 @@
-import type { EditorField } from '@ogm/contracts/browser';
+import { isEmptyScene, type EditorField } from '@ogm/contracts/browser';
 
 import { fieldDefaults } from '../fields/EditorFields';
 import type { ListedScene } from './scene-api';
@@ -39,6 +39,10 @@ export function settingsNote(fields: readonly EditorField[] = [], scene: Pick<Li
 
 /** What a draft's row says: that it is one, and why the game keeps it out of the pool. */
 export const draftNote = (refused?: string) => (refused === undefined ? 'Draft' : `Draft: ${refused}`);
+
+/** Whether nothing is on a scene yet: on its canvas once that is known here, before that in its newest revision. */
+export const isBlank = ({ empty }: Pick<ListedScene, 'empty'>, { drawing }: SceneWork) =>
+  drawing ? isEmptyScene(drawing.history.present) : empty === true;
 
 /**
  * Why the game refuses a scene, as far as that still goes for its canvas. The game checks a scene each time it is saved,

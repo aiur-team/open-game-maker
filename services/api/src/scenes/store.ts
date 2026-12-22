@@ -68,8 +68,8 @@ export function listScenes(db: Db, gameId: string): SceneSummary[] {
     .orderBy(asc(schema.sceneHeads.scene))
     .all();
   return heads.flatMap(({ scene }) => {
-    const log = readScene(db, gameId, scene)?.log ?? [];
-    return log.length > 0 ? [sceneSummary(scene, log)] : [];
+    const store = readScene(db, gameId, scene);
+    return store?.log.length ? [sceneSummary(scene, store)] : [];
   });
 }
 

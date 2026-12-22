@@ -14,6 +14,8 @@ export type ListedScene = {
   updatedAt: string;
   ticket?: string;
   agents: Record<string, number>;
+  /** Nothing is on it yet. */
+  empty?: true;
   /** Missing for a scene that goes by its id, empty until the creator names a new one. */
   name?: string;
   /** By the id of a field the game declares. Empty until the creator saves the scene's settings. */

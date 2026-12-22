@@ -6,13 +6,19 @@
   border-color: var(--rule);
   box-shadow: none;
 }
-/* Its ring, inside the panel's scrolling body, which would cut it off at the top. */
-.ev .set > .ogm-glass-input:first-child {
-  margin-top: 3px;
+/* The name's ring reaches past it, so it needs that much room at the top of the scroll box, as a picked card's does. */
+.ev .scr:has(.set > .ogm-glass-input:first-child) {
+  margin-top: -3px;
+  padding-top: 3px;
 }
 .ev .set > .ogm-glass-input:focus {
   outline: 3px solid var(--acc);
   outline-offset: 0;
+}
+/* V2SceneSettings.dc.html: the buttons stand right under the last row. The place for a game's reason stays in the page,
+   so that a new one is read out, and takes room only when it has one. */
+.ev .set > .scene-refused:empty {
+  position: absolute;
 }
 .ev .scene-name {
   padding-bottom: 10px;
@@ -20,12 +26,17 @@
 .ev .scene-actions {
   padding-top: 10px;
 }
+/* The game's test scenes, after everything the boards have. */
+.ev .scene-scenarios {
+  margin-top: 12px;
+}
 .ev .scene-refused,
 .ev .ab-art .scene-refused {
   color: var(--orange);
 }
-/* A game's reason is never cut off: it is what the creator has to fix. */
+/* A game's reason is never cut off: it is what the creator has to fix. On one line it stands where the board has it. */
 .ev .ab-tsub:has(> .scene-refused) {
+  margin-block: -0.1em;
   line-height: 1.2;
   white-space: normal;
 }

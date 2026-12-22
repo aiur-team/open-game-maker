@@ -7,7 +7,7 @@ import { agentSceneRoutes } from '../src/internal/agent-scenes.js';
 import type { listedScene } from '../src/scenes/settings.js';
 import { ids, insertJob } from './budget/fixture.js';
 import { asUser, makeApp } from './helpers.js';
-import { cave, checkout, cleanupSceneRoots, GROUND, setup } from './scenes-fixture.js';
+import { cave, checkout, CHEST, cleanupSceneRoots, GROUND, setup } from './scenes-fixture.js';
 
 afterEach(cleanupSceneRoots);
 
@@ -60,6 +60,23 @@ it('starts a new scene as an unnamed draft that plays once it is in the pool', a
   expect(await pool('?fields=1')).toEqual([expect.objectContaining({ scene: 'goblin-cave' }), { ...ref, fields }]);
   /* A web tab from before this passes the list on to a game that drops a message with a key it doesn't know. */
   expect((await pool())[1]).toEqual(ref);
+});
+
+it('says which scenes have nothing on them yet', async () => {
+  const { call, listed } = await editor();
+  const { doc } = (await call<Head>('POST', '/editor/scenes', {})).body;
+  expect(await listed('scene-1')).toMatchObject({ empty: true });
+  expect(await listed('goblin-cave')).not.toHaveProperty('empty');
+
+  /* These answers take the scene's place in a list that is open. */
+  const check = { rev: 1, fields: {}, refused: 'empty' };
+  expect((await call('PUT', '/editor/scenes/scene-1/check', check)).body).toMatchObject({ empty: true });
+  expect((await call('PATCH', '/editor/scenes/scene-1', { name: 'Crypt' })).body).toMatchObject({ empty: true });
+
+  const objects = { chest: { asset: CHEST, layer: 'objects', pose: { x: 1, y: 1 } } };
+  const drawn = { baseRev: 1, doc: { ...doc, objects } };
+  expect((await call('POST', '/editor/scenes/scene-1/revisions', drawn)).status).toBe(200);
+  expect(await listed('scene-1')).not.toHaveProperty('empty');
 });
 
 it('keeps a scene the game refused out of the pool until a later check accepts it', async () => {

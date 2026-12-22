@@ -93,21 +93,22 @@ export const editorSceneRoutes = new Hono<ApiBindings>()
     const game = authorizedGame(c, 'game.edit');
     const scene = sceneParam(c);
     const decision = await parseBody(c, DecisionBody);
-    const { log } = saved(await (decision.deleted === false ? sharedScene : openableScene)(c, game, scene));
+    const store = saved(await (decision.deleted === false ? sharedScene : openableScene)(c, game, scene));
     const settings = decideScene(c.get('deps').db, game.id, scene, decision);
     c.header('Cache-Control', 'private, no-store');
-    return c.json(listedScene(sceneSummary(scene, log), settings));
+    return c.json(listedScene(sceneSummary(scene, store), settings));
   })
   /* The editor asked the running game about this revision. Only an answer about what is saved now counts. */
   .put('/games/:gameId/editor/scenes/:scene/check', async (c) => {
     const game = authorizedGame(c, 'game.edit');
     const scene = sceneParam(c);
     const check = await parseBody(c, CheckBody);
-    const { head, log } = saved(await openableScene(c, game, scene));
-    const settings = head.rev === check.rev ? recordSceneCheck(c.get('deps').db, game.id, scene, check) : undefined;
+    const store = saved(await openableScene(c, game, scene));
+    const current = store.head.rev === check.rev;
+    const settings = current ? recordSceneCheck(c.get('deps').db, game.id, scene, check) : undefined;
     if (!settings) throw new HttpError(409, 'scene_revision_changed');
     c.header('Cache-Control', 'private, no-store');
-    return c.json(listedScene(sceneSummary(scene, log), settings));
+    return c.json(listedScene(sceneSummary(scene, store), settings));
   })
   .get('/games/:gameId/editor/scenes/:scene/history', async (c) => {
     const game = authorizedGame(c, 'game.edit');

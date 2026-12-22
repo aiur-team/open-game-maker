@@ -8,6 +8,7 @@ import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import type { BlobStore } from '@ogm/blob-store';
 import {
   AssetsLockSchema,
+  isEmptyScene,
   parseScenery,
   SceneIdSchema,
   SceneRevisionSchema,
@@ -153,12 +154,14 @@ export type SceneSummary = {
   ticket?: string;
   /** Each agent ticket that wrote a revision, with the latest revision it wrote: what its review card opens. */
   agents: Record<string, number>;
+  /** Nothing is on it yet. */
+  empty?: true;
   /** Content identity for a repository head, used by runtime enumeration. */
   hash?: string;
 };
 
-/** A scene's list entry from its committed log (revisions 1..rev in order). */
-export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSummary {
+/** A scene's list entry from its committed head and log (revisions 1..rev in order). */
+export function sceneSummary(id: string, { head, log }: SceneFiles): SceneSummary {
   const last = log.at(-1)!;
   const agents: Record<string, number> = {};
   for (const revision of log) {
@@ -172,6 +175,7 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
     updatedAt: last.createdAt,
     ...(first.startsWith('agent:') ? { ticket: first.slice('agent:'.length) } : {}),
     agents,
+    ...(isEmptyScene(head.doc) ? { empty: true as const } : {}),
   };
 }
 export type SceneFiles = { head: SceneHead; log: SceneRevision[] };
@@ -278,7 +282,7 @@ export async function listSceneDocs(
     if (exclude.has(id)) continue;
     const files = await readSceneIn(dir, id, game, strict);
     if (!files) continue;
-    const summary = sceneSummary(id, files.log);
+    const summary = sceneSummary(id, files);
     scenes.push(withHash ? { ...summary, hash: sha256Canonical(files.head.doc) } : summary);
   }
   return scenes;

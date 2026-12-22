@@ -21,7 +21,7 @@ import {
   type ListedScene,
   type SceneDecision,
 } from './scene-api';
-import { draftNote, refusedNow, settingsNote } from './scene-note';
+import { draftNote, isBlank, refusedNow, settingsNote } from './scene-note';
 import { canCreateScene, sceneTitle } from './scene-source';
 import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
 import { TryScene } from './TryScene';
@@ -79,7 +79,10 @@ export function SceneList({
   const opened = scenes.find(({ id }) => id === openId);
   const inPool = scenes.filter((scene) => scene.inPool && scene.refused === undefined);
   const drafts = [...scenes.filter((scene) => !inPool.includes(scene)), ...deleted].sort(newestFirst);
-  const scenarios = (manifest.scenarios ?? []).filter((name) => scenes.every(({ id }) => id !== name));
+  /* Which of them no scene shows is known once the scenes are. */
+  const scenarios = list.isPending
+    ? []
+    : (manifest.scenarios ?? []).filter((name) => scenes.every(({ id }) => id !== name));
   const canCreate =
     canCreateScene(manifest.dimension) && frame?.state().sceneLoading === true && shown.get('room') === null;
   const canStart = canCreate && list.isSuccess && !start.isPending;
@@ -203,19 +206,6 @@ export function SceneList({
             )}
           </GlassEditorAlbum>
         ) : null}
-        {scenarios.length > 0 ? (
-          <GlassEditorAlbum label="Scenarios">
-            {scenarios.map((name) => (
-              <GlassEditorTrack
-                key={name}
-                name={sceneTitle(name.replace('/', ' '))}
-                current={name === shown.get('scenario')}
-                art={<span className="ab-art">{picture}</span>}
-                onOpen={() => go({ scenario: name })}
-              />
-            ))}
-          </GlassEditorAlbum>
-        ) : null}
       </div>
       {opened && opened.name !== '' ? (
         <>
@@ -241,6 +231,59 @@ export function SceneList({
           ) : null}
         </>
       ) : null}
+      {scenarios.length > 0 ? (
+        <Scenarios
+          names={scenarios}
+          current={shown.get('scenario')}
+          picture={picture}
+          onOpen={(scenario) => go({ scenario })}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The build's own test scenes. The boards have none, so they stand behind one closed row after everything else. */
+function Scenarios({
+  names,
+  current,
+  picture,
+  onOpen,
+}: {
+  names: readonly string[];
+  current: string | null;
+  picture: ReactNode;
+  onOpen(name: string): void;
+}) {
+  const [open, setOpen] = useState(current !== null);
+  return (
+    <div className="ab-albums scene-scenarios">
+      <GlassEditorAlbum
+        label="Scenarios"
+        count={names.length}
+        action={
+          <GlassBoardButton
+            className="gb round"
+            aria-label={open ? 'Hide the scenarios' : 'Show the scenarios'}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            <EditorIcon name={open ? 'up' : 'down'} size={18} />
+          </GlassBoardButton>
+        }
+      >
+        {open
+          ? names.map((name) => (
+              <GlassEditorTrack
+                key={name}
+                name={sceneTitle(name.replace('/', ' '))}
+                current={name === current}
+                art={<span className="ab-art">{picture}</span>}
+                onOpen={() => onOpen(name)}
+              />
+            ))
+          : null}
+      </GlassEditorAlbum>
     </div>
   );
 }
@@ -261,14 +304,17 @@ function SceneRow({
   onOpen?(): void;
 }) {
   const work = useSceneWork(useEditorShell().gameId, scene.id);
-  const why = refusedNow(scene.refused, scene, work);
+  const blank = isBlank(scene, work);
+  /* One only just started is a plain draft (V2SceneNew.dc.html). It needs a reason once it should be in the pool. */
+  const why = blank && !scene.inPool ? undefined : refusedNow(scene.refused, scene, work);
   const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
+  const art = refused ? <Refused /> : blank ? null : picture;
   return (
     <GlassEditorTrack
       {...track}
       name={sceneName(scene)}
       dimmed={!onOpen || refused}
-      art={<span className="ab-art">{refused ? <Refused /> : picture}</span>}
+      art={<span className="ab-art">{art}</span>}
       onOpen={onOpen}
     >
       <span className="ab-tsub">

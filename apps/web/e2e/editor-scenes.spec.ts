@@ -50,9 +50,8 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   await pool.getByRole('button', { name: 'New scene' }).click();
   await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
   await page.keyboard.press('Enter');
-  await expect(drafts.getByRole('button', { name: /^Crypt hall/u })).toContainText('Draft: empty');
-
   const row = (list: typeof pool) => list.getByRole('button', { name: /^Crypt hall/u });
+  await expect(row(drafts).locator('.ab-tsub')).toHaveText('Draft');
   const tryIt = page.getByRole('button', { name: 'Try it' });
 
   await place(page, 'Wall', -2);
@@ -72,6 +71,10 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   expect(await inPool()).toEqual([]);
 
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  /* V2SceneSettings.dc.html: 8px between two rows, and as much above the buttons. */
+  const [last, buttons] = [page.locator('.ev .set > .ogm-dev-control').last(), page.locator('.ev .set > .two')];
+  const [above, below] = [(await last.boundingBox())!, (await buttons.boundingBox())!];
+  expect(below.y - above.y - above.height).toBeCloseTo(8, 0);
   await page.getByRole('button', { name: 'Crypt', exact: true }).click();
   await page.getByRole('slider', { name: 'Floors from' }).press('ArrowLeft');
   await page.getByRole('switch', { name: 'In the pool' }).click();
@@ -124,5 +127,11 @@ test('a creator copies, deletes and goes back in time', async ({ page }) => {
   await button('Go back to revision 1').click();
   await expect(history).toContainText('Revision 3Back to revision 1');
   await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('button', { name: 'Crypt hall' }).click();
-  await expect(row('Crypt hall')).toContainText('Draft: empty');
+  await expect(row('Crypt hall').locator('.ab-tsub')).toHaveText('Draft');
+
+  /* Nothing is on it any more, so it is a plain draft on a page that hasn't opened it as well. */
+  await row('Crypt hall copy').click();
+  await expect(row('Crypt hall copy')).toHaveAttribute('aria-current', 'true');
+  await page.reload();
+  await expect(row('Crypt hall').locator('.ab-tsub')).toHaveText('Draft');
 });

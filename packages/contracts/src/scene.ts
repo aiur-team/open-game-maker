@@ -93,6 +93,10 @@ export const SceneDocSchema = z
   });
 export type SceneDoc = z.infer<typeof SceneDocSchema>;
 
+/** Whether nothing is on a scene yet: no object, and no tile on any layer. */
+export const isEmptyScene = ({ layers, objects }: Pick<SceneDoc, 'layers' | 'objects'>): boolean =>
+  Object.keys(objects).length === 0 && Object.values(layers).every(({ tiles = {} }) => Object.keys(tiles).length === 0);
+
 /** `kevin` (any creator slug) or `agent:<ticket>`. */
 export const SceneAuthorSchema = z.string().regex(/^(?:agent:[1-9][0-9]{0,15}|[a-z][a-z0-9-]{0,31})$/);
 export const SceneSourceSchema = z.enum(['editor', 'cli', 'migration']);
