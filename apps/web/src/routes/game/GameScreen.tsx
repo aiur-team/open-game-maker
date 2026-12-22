@@ -426,7 +426,7 @@ export function GameScreen({
   const snapshotGeneration = useRef(0);
   const snapshotResumeGeneration = useRef<number | undefined>(undefined);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
-  const skipRestore = useRef(false);
+  const restarting = useRef(false);
   const menuOpenRef = useRef(menuOpen);
   const editMenuOpen = menuOpen || globalOpen;
   const editMenuOpenRef = useRef(editMenuOpen);
@@ -1313,7 +1313,6 @@ export function GameScreen({
       snapshotId === undefined &&
       roomId === undefined &&
       !framePreview &&
-      !skipRestore.current &&
       !freshStart;
     const openSnapshot =
       isolatedSnapshot && playtestHead === undefined && !framePreview && !snapshotRun.current.restarted
@@ -1328,6 +1327,7 @@ export function GameScreen({
       reportError: reportRestoreError,
       recover: recovery?.options,
       restorePlayer: restoreOnStart,
+      restart: restarting.current,
       snapshotId: openSnapshot,
       onSnapshotRestored: (id) => {
         if (snapshotGeneration.current !== generation) return;
@@ -1335,7 +1335,7 @@ export function GameScreen({
         setSnapshotLoaded({ id, generation });
       },
     });
-    skipRestore.current = false;
+    restarting.current = false;
     let controller: GameFrameController;
     try {
       controller = createFrame(prepared, faults, startup);
@@ -2291,7 +2291,7 @@ export function GameScreen({
                       resetAway();
                       resetSaveScope();
                       if (isolatedSnapshot) snapshotRun.current.restarted = true;
-                      else skipRestore.current = true;
+                      else restarting.current = true;
                       setFrameAttempt((attempt) => attempt + 1);
                     })
                 : undefined
