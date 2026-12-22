@@ -793,6 +793,15 @@
                           "hash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "additionalProperties": {}
                           }
                         },
                         "required": [
@@ -1480,6 +1489,19 @@
                     "hd2d"
                   ],
                   "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {}
+                },
+                "try": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -1545,6 +1567,10 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 64
+                      },
+                      "asset": {
+                        "type": "string",
+                        "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
                       },
                       "position": {
                         "type": "array",
@@ -1803,6 +1829,54 @@
               "required": [
                 "prefab",
                 "pose"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.track"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              },
+              "required": [
+                "ids"
               ],
               "additionalProperties": {}
             },
@@ -5026,6 +5100,10 @@
                     "kind": {
                       "type": "string",
                       "const": "list"
+                    },
+                    "fields": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -6422,6 +6500,15 @@
                 },
                 "sceneLoading": {
                   "type": "boolean"
+                },
+                "sceneFields": {
+                  "type": "boolean"
+                },
+                "sceneTry": {
+                  "type": "boolean"
+                },
+                "screenTracking": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -7085,6 +7172,11 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "refused": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
                     }
                   },
                   "required": [
@@ -7433,45 +7525,57 @@
               "const": "editor.screen"
             },
             "payload": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "number"
-                    },
-                    "y": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "x",
-                    "y"
-                  ],
-                  "additionalProperties": {}
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "offscreen": {
-                      "type": "boolean",
-                      "const": true
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "offscreen"
-                  ],
-                  "additionalProperties": {}
+              "type": "object",
+              "properties": {
+                "things": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "offscreen": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "offscreen"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
                 }
-              ]
+              },
+              "required": [
+                "things"
+              ],
+              "additionalProperties": {}
             },
             "replyTo": {
               "type": "string",
