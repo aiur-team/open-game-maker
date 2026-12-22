@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 
 import { GAMES_ROOT, ROOT_GAME_PATH, gameFolder, isReservedGameSlug } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
@@ -7,7 +6,7 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { findGame, type GameRow } from './games.js';
-import { assertListable } from './listing.js';
+import { assertListable, lockDir } from './listing.js';
 import { isSlugAvailable } from './slug.js';
 
 // Registering a game whose repository already exists — a game living in an Open-Games monorepo, say — writes the
@@ -139,7 +138,7 @@ export function registerExistingGame(db: Db, input: RegisterGameInput): GameRow 
     throw new HttpError(409, 'daemon_port_taken');
   }
 
-  if (input.visibility === 'listed') assertListable(input.instanceAudience, join(input.daemon.checkoutPath, path));
+  if (input.visibility === 'listed') assertListable(input.instanceAudience, lockDir(input.daemon.checkoutPath, path));
   const id = `g_${randomUUID()}`;
   const createdAt = new Date().toISOString();
   db.transaction((tx) => {
