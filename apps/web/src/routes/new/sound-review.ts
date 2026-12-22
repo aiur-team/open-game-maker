@@ -1,13 +1,15 @@
 import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
 import { api, ApiError } from '../../lib/api/client';
-import { sendKnownAssets } from './adjust-save';
+import { sendKnownAssets } from './adjust-resolve';
 
 async function saveDislikeBatch(path: string, ids: string[], note: string, settled: Set<string>): Promise<void> {
   try {
-    await sendKnownAssets(ids, settled, async (known) => {
+    await sendKnownAssets(ids, async (known) => {
       await api(path, { method: 'POST', json: { ids: known, source: 'New Game', ...(note ? { note } : {}) } });
       for (const id of known) settled.add(id);
     });
+    // An asset that has left the catalogue cannot get a dislike.
+    for (const id of ids) settled.add(id);
   } catch (error) {
     // The repository refuses a note that reads like personal details. The planner still gets it from the draft.
     const refused =
