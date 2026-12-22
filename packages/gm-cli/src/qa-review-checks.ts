@@ -113,6 +113,9 @@ async function openedReview(page: Page, timeout: number): Promise<Locator> {
 
 type ReviewTitle = string | readonly string[];
 
+/** The seeded Command's row: its title, or its question on screens that show that. */
+export const COMMAND_ROW = ['QA review', 'QA: which one?'] as const;
+
 const titleText = (title: ReviewTitle) =>
   typeof title === 'string'
     ? title
@@ -226,6 +229,27 @@ export async function swipeDeckFailures(page: Page, dialog: Locator): Promise<st
 }
 
 /**
+ * How much of the media under `root` the creator can see: drawn, and not transparent, hidden or covered. A choice's own
+ * marks, its letter and a clip's play sign, may sit on its picture.
+ */
+export function mediaOnScreen(root: Element) {
+  const all = [...root.querySelectorAll('img, video, audio')];
+  const seen = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return false;
+    for (let node: Element | null = element; node && node !== root.parentElement; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+    }
+    const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return (
+      hit !== null && (element === hit || element.contains(hit) || element.closest('.cell')?.contains(hit) === true)
+    );
+  };
+  return { count: all.length, shown: all.filter(seen).length };
+}
+
+/**
  * The Command's options: as many on screen as the Command carries, each one showing its media (scrolled to, drawn,
  * not transparent, hidden or covered) and its pick button.
  */
@@ -244,20 +268,7 @@ export async function optionFailures(dialog: Locator, expected: number): Promise
       failures.push(...(await mediaFailures(option, `option ${letter}`)));
     }
     await option.scrollIntoViewIfNeeded({ timeout: 5_000 }).catch(() => undefined);
-    const media = await option.evaluate((root) => {
-      const all = [...root.querySelectorAll('img, video, audio')];
-      const seen = (element: Element) => {
-        const box = element.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0) return false;
-        for (let node: Element | null = element; node && node !== root.parentElement; node = node.parentElement) {
-          const style = getComputedStyle(node);
-          if (style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
-        }
-        const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-        return hit !== null && (element === hit || element.contains(hit));
-      };
-      return { count: all.length, shown: all.filter(seen).length };
-    });
+    const media = await option.evaluate(mediaOnScreen);
     if (media.count === 0) failures.push(`option ${letter} shows no media`);
     else if (media.shown < media.count) failures.push(`option ${letter} media is not on screen`);
     if (!(await option.getByRole('button', { name: new RegExp(`^Pick ${letter}`, 'u') }).isVisible()))

@@ -64,6 +64,12 @@ export async function ticketDetailSteps(page: Page, origin: string, still: (labe
     }
     const dialog = page.getByRole('dialog', { name: title });
     await summary(dialog).waitFor(timeout);
+    // The task window reads the timeline, with the verdict on it, apart from the details.
+    await dialog
+      .locator('blockquote')
+      .first()
+      .waitFor(timeout)
+      .catch(() => undefined);
     await settleMedia(dialog);
     await still(label);
     failures.push(...(await detailFailures(dialog, `the ${label.replace('ticket-', '')} ticket`, NOTES[title])));
