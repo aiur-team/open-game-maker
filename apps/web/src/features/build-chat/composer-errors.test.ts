@@ -1,5 +1,5 @@
 import { VoiceClientError } from '@ogm/voice-client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
 import { agentsStartText } from '../energy/LimitReached';
 import { codedError, describeComposerError } from './composer-errors';
@@ -40,14 +40,17 @@ describe('describeComposerError', () => {
     expect(failure.text).not.toContain(code);
   });
 
+  const nextDay = agentsStartText(new Date(2026, 11, 25, 14, 5).toISOString());
   it.each([
-    ['rate_limited', '09:20:00.000', 'Message limit reached. You can write again', '09:20'],
-    ['conversation_daily_limit', '09:20:00.001', 'Message limit reached. You can write again', '09:21'],
-    ['conversation_upload_limit', '09:20:59.000', 'Picture limit reached. You can send pictures again', '09:21'],
-  ])('says that %s is a limit, and the first full minute after it (#3791)', (code, reset, text, shown) => {
-    const error = new ApiError(429, { error: code, details: { resetsAt: `2026-12-24T${reset}Z` } });
-    const until = agentsStartText(`2026-12-24T${shown}:00.000Z`);
-    expect(describeComposerError({ action: 'send', error }).text).toBe(`${text} ${until}.`);
+    ['rate_limited', [24, 14, 5, 0, 0], 'Message limit reached. You can write again at 14:05.'],
+    ['conversation_upload_limit', [24, 14, 4, 0, 1], 'Picture limit reached. You can send pictures again at 14:05.'],
+    ['conversation_daily_limit', [25, 14, 4, 59, 0], `Message limit reached. You can write again ${nextDay}.`],
+  ] as const)('says that %s is a limit, and from which full minute on it is over (#3791)', (code, reset, text) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 13, 50), toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const resetsAt = new Date(2026, 11, ...reset).toISOString();
+    const error = new ApiError(429, { error: code, details: { resetsAt } });
+    expect(describeComposerError({ action: 'send', error }).text).toBe(text);
   });
 
   it('says that a limit without a time is a limit', () => {

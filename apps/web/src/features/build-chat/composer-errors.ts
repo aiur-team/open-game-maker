@@ -1,6 +1,6 @@
 import type { ComposerErrorDetail } from '@aiur/conversation';
 import { apiFetch, ApiError } from '../../lib/api/client';
-import { agentsStartText } from '../energy/LimitReached';
+import { agentsStartText, clockText } from '../energy/LimitReached';
 
 /** `text` is for the creator; `code` and `message` only go into the report. */
 export type ComposerFailure = { code: string; message: string; text: string };
@@ -17,8 +17,10 @@ export function chatLimitLine(error: unknown): string | undefined {
   const [limit, again] = code === 'conversation_upload_limit' ? ['Picture', 'send pictures'] : ['Message', 'write'];
   if (!details?.resetsAt) return `${limit} limit reached. Try again later.`;
   // The clock shows no seconds: name the next full minute, or a try at that time could still be too early.
-  const resetsAt = new Date(Math.ceil(Date.parse(details.resetsAt) / 60_000) * 60_000).toISOString();
-  return `${limit} limit reached. You can ${again} again ${agentsStartText(resetsAt)}.`;
+  const at = new Date(Math.ceil(Date.parse(details.resetsAt) / 60_000) * 60_000);
+  const today = at.toDateString() === new Date().toDateString();
+  const time = today ? `at ${clockText(at)}` : agentsStartText(at.toISOString());
+  return `${limit} limit reached. You can ${again} again ${time}.`;
 }
 
 function errorCode(error: unknown): string {
