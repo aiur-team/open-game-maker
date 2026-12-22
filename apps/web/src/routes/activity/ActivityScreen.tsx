@@ -438,7 +438,7 @@ const workerStatus = (state: string | undefined) =>
         ? 'Stopped'
         : state === 'ci-wait'
           ? 'Waiting for checks'
-          : state === 'todo'
+          : state === 'queued' || state === 'todo'
             ? 'Queued'
             : 'Working';
 
