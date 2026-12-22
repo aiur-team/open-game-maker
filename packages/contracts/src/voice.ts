@@ -35,6 +35,14 @@ export const VoiceTarget = z.discriminatedUnion('kind', [
     // Edit jobs run on main. Reject explicit version targets so an instruction cannot fall through to main.
     branch_id: z.literal('main').optional(),
   }),
+  // A live call in the creator's private, branch-scoped game conversation.
+  z.object({
+    kind: z.literal('game_conversation'),
+    game_id: z.string().min(1),
+    creator_id: z.string().min(1),
+    session_id: z.string().uuid(),
+    branch_id: z.string().min(1).max(128),
+  }),
   // A ticket's Conversation (#2275): `game_id` is the game, or `core` for a core ticket (`daemon: 'pc'` for the PC's).
   z.object({
     kind: z.literal('ticket'),
@@ -87,7 +95,7 @@ export const VoiceTokenResponse = z.object({
 });
 // API → voice host: POST /internal/briefing, keyed "scope:<session_id>" or "build:<job_id>".
 export const BriefingPush = z.object({
-  target_key: z.string().regex(/^(scope|build|questions|edit|ticket|executor):.+$/),
+  target_key: z.string().regex(/^(scope|build|questions|edit|game_conversation|ticket|executor):.+$/),
   observed_at: IsoTime,
   summary: z.string().optional(),
   current_task: z.string().optional(),

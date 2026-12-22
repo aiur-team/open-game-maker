@@ -73,7 +73,7 @@ export async function checkLocalBoundary(options: {
     });
   const commit = git('rev-parse', '--verify', '--end-of-options', `${options.ref}^{commit}`).toString().trim();
   const gamePath = normalizeGamePath(options.gamePath);
-  const entries = git('ls-tree', '-r', '-z', '--full-tree', commit, ...(gamePath ? ['--', `${gamePath}/`] : []))
+  const entries = git('ls-tree', '-r', '-t', '-z', '--full-tree', commit, ...(gamePath ? ['--', `${gamePath}/`] : []))
     .toString('utf8')
     .split('\0')
     .filter(Boolean)

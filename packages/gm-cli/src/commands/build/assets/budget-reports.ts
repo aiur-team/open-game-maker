@@ -1,0 +1,60 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { AssetManifest, CachePlan, Tier } from '@ogm/contracts';
+import { budgetReport } from './budget.js';
+import type { BuiltFileInfo } from './types.js';
+
+export async function assetBudgetReports(
+  cwd: string,
+  tiers: Tier[],
+  manifest: AssetManifest,
+  cachePlan: CachePlan,
+  details: Record<string, BuiltFileInfo>,
+) {
+  let lazyBudgets: Record<string, { mobile?: number; desktop?: number }> = {};
+  try {
+    const game = JSON.parse(await readFile(join(cwd, 'gm.manifest.json'), 'utf8')) as {
+      assetBudgets?: { lazy?: typeof lazyBudgets };
+    };
+    lazyBudgets = game.assetBudgets?.lazy ?? {};
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const phases = [
+    'boot',
+    ...new Set(
+      Object.values(manifest.assets)
+        .map((asset) => asset.phase ?? 'boot')
+        .filter((phase) => phase !== 'boot'),
+    ),
+  ];
+  return tiers
+    .filter((tier) => tier !== 'mini')
+    .flatMap((tier) =>
+      phases.map((phase) => {
+        const group = phase.slice('lazy:'.length);
+        const groupKey = lazyBudgets[group] ? group : group.split('-')[0]!;
+        const configured = lazyBudgets[groupKey];
+        const groupEntries = cachePlan.entries.filter((entry) =>
+          entry.ids?.some((id) => manifest.assets[id]?.phase === phase),
+        );
+        const streamOnly =
+          groupEntries.some((entry) => entry.phase === 'stream') &&
+          !groupEntries.some((entry) => entry.phase === 'ready');
+        const ceiling = streamOnly ? (tier === 'desktop' ? 64 : 32) : tier === 'desktop' ? 4 : 1.5;
+        const defaultLimit = tier === 'desktop' ? 4 : 1.5;
+        const limit =
+          phase === 'boot'
+            ? undefined
+            : (configured?.[tier === 'desktop' ? 'desktop' : 'mobile'] ?? defaultLimit * 1024 * 1024);
+        if (limit !== undefined && (!Number.isFinite(limit) || limit < 0 || limit > ceiling * 1024 * 1024))
+          throw new Error(
+            `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
+          );
+        const report = budgetReport(manifest, details, tier, phase, limit, cachePlan);
+        if (phase === 'boot') return report;
+        const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
+        return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };
+      }),
+    );
+}

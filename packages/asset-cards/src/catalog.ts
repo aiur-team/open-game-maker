@@ -10,7 +10,16 @@ import { clipMedia } from './catalog-clip-media.js';
 import { matchesRigQuery } from './catalog-rig-filter.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { randomUUID } from 'node:crypto';
-import { catalogStyle, generatedSets, rememberCatalogTaxonomy, searchableStatus, sourceTop } from './catalog-state.js';
+import {
+  catalogStyle,
+  catalogStyleFamilies,
+  catalogStylesMatch,
+  generatedSets,
+  inGameLock,
+  searchableStatus,
+  sourceTop,
+} from './catalog-state.js';
+import { rememberCatalogTaxonomy } from './catalog-taxonomy.js';
 
 import { assetScopeMatcher, scopeHasWholePack, type AssetScopePack, type ResolvedAssetScope } from '@ogm/contracts';
 
@@ -23,7 +32,7 @@ import {
 import { catalogRank, compareCatalogRank, rankCatalogMatches, type CatalogRank } from './catalog-ranking.js';
 import { atlasRow } from './catalog-ids.js';
 import type { RecoveredMedia } from './catalog-recover.js';
-import { packOf, setFor } from './families.js';
+import { loadFamilies, packOf, setFor } from './families.js';
 import { loadPackTags, tagsOfPack } from './pack-tags.js';
 import {
   kindsOf,
@@ -520,12 +529,6 @@ export type CatalogQuery = {
 };
 
 const toolStyles = new WeakMap<CatalogAsset, readonly string[] | null>();
-function inGameLock(query: CatalogQuery, packId: string, style: string | null, ownSet?: string): boolean {
-  if (query.gameFamily && style !== query.gameFamily && style !== 'any') return false;
-  if (!query.gameSets?.length || style === 'any') return true;
-  const set = setFor(packId)?.id ?? ownSet;
-  return (!!set && query.gameSets.includes(set)) || !!query.gamePacks?.includes(packId);
-}
 
 const searchableText = new WeakMap<CatalogAsset, string>();
 const rankDocuments = new WeakMap<CatalogAsset, PreparedSearchRank>();
@@ -578,9 +581,6 @@ function catalogType(kind: string | undefined, subkind: string | undefined): str
   }
   return top || undefined;
 }
-
-/** The style value that selects and counts assets with no style family. */
-const NO_STYLE = 'none';
 
 function anyOf<T>(one: T | undefined, many: readonly T[] | undefined): readonly T[] | undefined {
   return many?.length ? many : one ? [one] : undefined;
@@ -670,6 +670,7 @@ function packsTagged(tag: string): Set<string> {
 }
 
 function catalogFilter(query: CatalogQuery, words: string[]) {
+  loadFamilies();
   const allowedIds =
     query.allowedIds === undefined && query.allowedPacks === undefined ? undefined : new Set(query.allowedIds ?? []);
   const allowedPacks = new Set(query.allowedPacks ?? []);
@@ -702,12 +703,7 @@ function catalogFilter(query: CatalogQuery, words: string[]) {
     }
     if (packs && !packs.includes(asset.pack.id)) return false;
     const declaredToolStyles = tool ? toolStyles.get(asset) : undefined;
-    if (
-      styles &&
-      !styles.includes(asset.style ?? NO_STYLE) &&
-      !declaredToolStyles?.some((style) => styles.includes(style))
-    )
-      return false;
+    if (styles && !catalogStylesMatch(asset, styles, declaredToolStyles)) return false;
     if (types && (asset.cardType === 'collection' || !types.includes(asset.type as string))) return false;
     if (genres && !asset.genres?.some((genre) => genres.includes(genre))) return false;
     if (query.license && asset.license !== query.license) return false;
@@ -767,6 +763,7 @@ type Facets = Record<string, Record<string, number>>;
 export type CatalogBrowseStats = { facets: Facets; matches: Record<string, number>; total: number };
 
 export function catalogBrowseStats(existing?: CatalogBrowseStats) {
+  loadFamilies();
   const stats: CatalogBrowseStats = existing
     ? structuredClone(existing)
     : { facets: emptyFacets(), matches: Object.create(null) as Record<string, number>, total: 0 };
@@ -787,8 +784,7 @@ export function catalogBrowseStats(existing?: CatalogBrowseStats) {
     if (asset.kind) add('kind', asset.kind);
     add('pack', asset.pack.id);
     const toolStyle = asset.kind === 'tool' ? toolStyles.get(asset) : undefined;
-    if (toolStyle?.length) for (const style of new Set([...toolStyle, asset.style ?? NO_STYLE])) add('style', style);
-    else add('style', asset.style ?? NO_STYLE);
+    for (const style of catalogStyleFamilies(asset, toolStyle)) add('style', style);
     if (asset.type) add('type', asset.type);
     for (const genre of asset.genres ?? []) add('genre', genre);
     add('license', asset.license);
@@ -909,7 +905,7 @@ function* searchCatalogPageSteps(
     // The collection omits the item subkind assigned to each Atlas row.
     if (browse) exemplar.type = 'item';
     if (
-      (!styles || styles.includes(exemplar.style ?? NO_STYLE)) &&
+      (!styles || catalogStylesMatch(exemplar, styles)) &&
       (!query.license || exemplar.license === query.license) &&
       matchesCatalogRights(exemplar, query.rightsFilter) &&
       inGameLock(query, pack.id, exemplar.style) &&
