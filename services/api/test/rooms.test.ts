@@ -515,7 +515,7 @@ describe('room lifecycle service', () => {
     });
   });
 
-  it('counts room codes apart from addressed invitations, and reuses a room’s own code at the limit', async () => {
+  it('never limits a host’s room codes, and does not count them as invitations to an address', async () => {
     const deps = setup();
     deps.db
       .insert(schema.rooms)
@@ -531,16 +531,17 @@ describe('room lifecycle service', () => {
       )
       .run();
     const existing = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
-    const limited = { status: 429, code: 'invite_rate_limited' };
-    // Ten addressed ones use up that limit, and an evening of new rooms still gets its codes.
+    for (let room = 2; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
     for (let invite = 0; invite < 10; invite += 1) {
       await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
     }
-    await expect(createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs)).rejects.toMatchObject(
-      limited,
-    );
-    for (let room = 2; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
-    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).rejects.toMatchObject(limited);
+    await expect(createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs)).rejects.toMatchObject({
+      status: 429,
+      code: 'invite_rate_limited',
+    });
+    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toMatchObject({
+      code: expect.stringMatching(/^\d{4}$/),
+    });
     await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toEqual(existing);
   });
 

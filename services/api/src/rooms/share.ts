@@ -5,7 +5,6 @@ import { and, eq, isNotNull, lte, or } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { requireInvitationCapacity } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
 
 const CODE_COUNT = 10_000;
@@ -50,7 +49,6 @@ export function openRoomShare(
       if (existing?.code) {
         return { token: shareToken(deps, existing.id), code: existing.code, expiresAt: existing.expiresAt };
       }
-      requireInvitationCapacity(tx, room.ownerId, 'roomCode', nowMs);
 
       const used = new Set(
         tx
