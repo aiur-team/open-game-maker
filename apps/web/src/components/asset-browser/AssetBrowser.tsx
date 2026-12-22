@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SLOT_ASSET_LIMIT } from '@ogm/contracts/browser';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
 import { ApiError, api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
@@ -20,8 +21,8 @@ import type {
   AssetBrowserSurface,
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
-import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
-import { useLocalReviews } from './local-reviews';
+import { asBrowserItem, browserAllowed, browserPage, isAllowed, type AllowlistResult, type BrowseParams } from './data';
+import { countVotes, useLocalReviews } from './local-reviews';
 import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 
@@ -52,6 +53,8 @@ type Props = {
   onPathChange?: (path: readonly string[]) => void;
   onSelectionChange?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
+  /** Fills a slot of the game, or a `single` one, with assets it approved. A returned text says why nothing changed. */
+  pick?: { label: string; single?: boolean; onPick(items: readonly AssetBrowserItem[]): string | void };
   onOpenAsset?: (asset: Asset, camera?: Camera) => void;
   readOnly?: boolean;
   footer?: ReactNode;
@@ -113,7 +116,7 @@ const sorts = { pack: 'az', az: 'za', za: 'pack' } as const;
 const titleOf = (id: string) => names[id] ?? id.replace(/-/g, ' ').replace(/^./, (initial) => initial.toUpperCase());
 const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
-const selectionLimit = 100;
+const selectionLimit = SLOT_ASSET_LIMIT; // One change to a game can take the whole selection.
 type AlbumMembership = { generation?: string; ids: ReadonlySet<string> };
 
 export function AssetBrowser({
@@ -135,6 +138,7 @@ export function AssetBrowser({
   onPathChange,
   onSelectionChange,
   onAttach,
+  pick,
   onOpenAsset,
   readOnly,
   footer,
@@ -197,10 +201,12 @@ export function AssetBrowser({
   const approved = allowlist.data && browserAllowed(allowlist.data);
   const localReviewEnabled = !!onAttach && !onSoundRate && !readOnly;
   const withAudioLayout = audioLayout ?? path[0] === 'audio';
+  /* What the game approved for a slot is one list: a tile per genre would split its albums. */
+  const listed = !!editorKind && (scope === 'allowed' || path.length === 0);
   const showAlbums =
     withAudioLayout &&
     path[0] === 'audio' &&
-    (path.length >= 3 || !!query.trim() || packs.length > 0 || assetTypes.length > 0);
+    (listed || path.length >= 3 || !!query.trim() || packs.length > 0 || assetTypes.length > 0);
   const browseInput: BrowseParams = {
     path,
     q: query.trim().slice(0, 200) || undefined,
@@ -215,7 +221,7 @@ export function AssetBrowser({
     editorKind,
     editorRig,
     editorStyle,
-    results: editorKind || showAlbums || query.trim() || assetTypes.length || tag ? true : undefined,
+    results: listed || showAlbums || query.trim() || assetTypes.length || tag ? true : undefined,
   };
   const queryKey = ['asset-browser', user, game?.id, browseInput];
   const enabled = !game || !!approved || scope === 'all';
@@ -354,7 +360,7 @@ export function AssetBrowser({
         client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', user, game?.id, 'allowed'] }),
       ]);
       const resolved = new Set(items.map(({ id }) => id));
-      choose(selectedRef.current.filter(({ id }) => !resolved.has(id)));
+      if (!pick || action === 'dislike') choose(selectedRef.current.filter(({ id }) => !resolved.has(id)));
       setNotice(action === 'allow' ? 'Allowed for this game' : 'Marked as disliked');
       if (action === 'allow') onApproved?.();
     },
@@ -497,7 +503,7 @@ export function AssetBrowser({
       selected: pressed,
       selecting: selectingAlbum === album.id,
       onOpen: path.length === 3 && !query.trim() ? () => open([...path, album.id]) : undefined,
-      onToggle,
+      onToggle: pick?.single ? undefined : onToggle,
       review:
         onSoundRate || localReviewEnabled
           ? {
@@ -640,6 +646,7 @@ export function AssetBrowser({
           }
         : undefined;
   const canRate = !!allowlistPath && allowlist.isSuccess && !readOnly && !rating.isPending && !sendingReviews;
+  const canPick = !!pick && !rating.isPending && selected.every((item) => isAllowed(approved, item));
   const canReviewSelection = localReviewEnabled && (surface === 'newgame' || !!game);
   const hasSelectionVotes = (onSoundRate && !soundReviewsLocked) || canRate || (canReviewSelection && !game);
   const siblingOptions = siblings.data?.categories.map(({ id, label }) => ({
@@ -674,14 +681,10 @@ export function AssetBrowser({
         if (asset) onOpenAsset(asset, path[1] === 'lowpoly' ? camera : undefined);
       }
     : undefined;
-  const reviewTotals = { up: 0, down: 0 };
-  for (const kind of [
+  const reviewTotals = countVotes([
     ...Object.values(reviews).map(({ vote }) => vote),
     ...Object.values(soundRatings ?? {}).map(({ kind }) => kind),
-  ]) {
-    if (kind === 'want') reviewTotals.up++;
-    if (kind === 'avoid') reviewTotals.down++;
-  }
+  ]);
   const pendingReviews = local.pending;
   async function sendLocalReviews(picks?: readonly AssetBrowserItem[]) {
     if (!onAttach || (game && !canRate)) return false;
@@ -823,6 +826,7 @@ export function AssetBrowser({
       onToggle={(item) => {
         albumRequest.current?.abort();
         if (selected.some(({ id }) => id === item.id)) choose(selected.filter(({ id }) => id !== item.id));
+        else if (pick?.single) choose([item]);
         else if (selected.length < selectionLimit)
           choose([...selected, item], item.audio && item.packId ? albumScope : undefined);
       }}
@@ -830,10 +834,11 @@ export function AssetBrowser({
         albumRequest.current?.abort();
         choose([]);
       }}
-      onAllow={hasSelectionVotes ? (items) => rateSelection(items, 'want') : undefined}
+      onAllow={hasSelectionVotes && !canPick ? (items) => rateSelection(items, 'want') : undefined}
       onRestore={canRate ? (items) => rating.mutate({ action: 'allow', items }) : undefined}
       onDislike={hasSelectionVotes ? (items) => rateSelection(items, 'avoid') : undefined}
       onAttach={attachPicks && ((items) => void attachPicks(items))}
+      pick={pick && { ...pick, disabled: !canPick, onPick: (items) => setNotice(pick.onPick(items) ?? '') }}
       onOpenAsset={openAsset}
       loadWaveform={catalogueWaveform}
       status={status}

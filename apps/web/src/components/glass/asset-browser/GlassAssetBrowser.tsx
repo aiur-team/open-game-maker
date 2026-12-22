@@ -69,6 +69,7 @@ export function GlassAssetBrowser({
   onRestore = onAllow,
   onDislike,
   onAttach,
+  pick,
   onOpenAsset,
   loadWaveform,
   status,
@@ -331,6 +332,16 @@ export function GlassAssetBrowser({
                     }}
                   >
                     <CatalogueIcon name="message" size={20} />
+                  </GlassOrb>
+                )}
+                {pick && (
+                  <GlassOrb
+                    tone="info"
+                    aria-label={pick.label}
+                    disabled={pick.disabled}
+                    onClick={() => pick.onPick(selected)}
+                  >
+                    <CatalogueIcon name="check" size={20} />
                   </GlassOrb>
                 )}
               </>
