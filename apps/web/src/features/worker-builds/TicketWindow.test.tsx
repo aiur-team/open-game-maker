@@ -161,7 +161,7 @@ it('shows a task’s messages, details and requests side by side on desktop', as
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   show(true);
-  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
+  const dialog = await screen.findByRole('dialog', { name: '#41 Forest road' });
   expect(dialog).toHaveClass('tkm');
   expect(dialog.parentElement).toHaveClass('history-desk', 'tk-scrim');
   expect(within(dialog).getByRole('log')).toHaveClass('thread', 'history-thread');
@@ -198,7 +198,7 @@ it('shows a task’s messages, details and requests side by side on desktop', as
 
 /** The window of task 41, and of the stall it unblocks once that is opened over it. */
 async function openRelated() {
-  const road = await screen.findByRole('dialog', { name: '#41Forest road' });
+  const road = await screen.findByRole('dialog', { name: '#41 Forest road' });
   const bar = await within(road).findByLabelText('Message');
   const unblocks = within(await within(road).findByRole('region', { name: 'Unblocks' }));
   return {
@@ -217,7 +217,7 @@ it('opens a related task over this one, and closing it returns here', async () =
   const stall = await openStall();
   fireEvent.click(within(stall).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
-  expect(screen.getByRole('dialog', { name: '#41Forest road' })).toBe(road);
+  expect(screen.getByRole('dialog', { name: '#41 Forest road' })).toBe(road);
 });
 
 // Tasks point at each other, so following them round must not stack a second window with an empty message bar.

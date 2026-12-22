@@ -109,8 +109,7 @@ export function GlassTicketWindowHeader({
       {image && <img className="th" {...apiMediaProps(image)} alt="" />}
       <div className="tt">
         <h2 id={titleId} className="h2">
-          <span>#{ticket}</span>
-          {title}
+          <span>#{ticket}</span> {title}
         </h2>
       </div>
       <div className="tkm-act">

@@ -9,18 +9,19 @@ export type GlassTaskListRow = { key: string; open?: boolean; node: ReactNode };
  * creator: orange behind the whole list, on its rim and in its glow. An opened row stands on its own between them.
  */
 export function GlassTaskRows({ attention, rows }: { attention?: boolean; rows: readonly GlassTaskListRow[] }) {
-  const runs: GlassTaskListRow[][] = [];
+  const runs: { key: string; rows: GlassTaskListRow[] }[] = [];
+  /* A run is known by the opened row above it, so its rows stay as they are when another arrives or goes. */
   for (const row of rows) {
-    const run = runs.at(-1);
-    if (run && !row.open && !run[0]!.open) run.push(row);
-    else runs.push([row]);
+    const last = runs.at(-1);
+    if (last && !row.open && !last.rows[0]!.open) last.rows.push(row);
+    else runs.push({ key: row.open ? row.key : `below ${last?.key ?? ''}`, rows: [row] });
   }
   return runs.map((run) =>
-    run[0]!.open ? (
-      <Fragment key={run[0]!.key}>{run[0]!.node}</Fragment>
+    run.rows[0]!.open ? (
+      <Fragment key={run.key}>{run.rows[0]!.node}</Fragment>
     ) : (
-      <div key={run[0]!.key} className={attention ? 'task-rows attention' : 'task-rows'}>
-        {run.map(({ key, node }) => (
+      <div key={run.key} className={attention ? 'task-rows attention' : 'task-rows'}>
+        {run.rows.map(({ key, node }) => (
           <Fragment key={key}>{node}</Fragment>
         ))}
       </div>

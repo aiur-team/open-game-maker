@@ -217,7 +217,7 @@ export function ReviewCard(props: ReviewCardProps) {
         )}
         {(footer || playControl || playUrl || onPlay) && (
           <div className="rv-bt">
-            {playControl ?? ((playUrl || onPlay) && <GlassReviewPlay url={playUrl} onPlay={onPlay} />)} {footer}
+            {playControl ?? ((playUrl || onPlay) && <GlassReviewPlay to={playUrl} onPlay={onPlay} />)} {footer}
           </div>
         )}
         {!answer && advanceLabel && (

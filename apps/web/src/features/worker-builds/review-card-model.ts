@@ -9,8 +9,6 @@ export type ReviewCardItem = {
   video?: string;
   audio?: string;
   audioClips?: string[];
-  playUrl?: string;
-  onPlay?(): void;
   playable?: ReactNode;
   original?: boolean;
   group?: string;

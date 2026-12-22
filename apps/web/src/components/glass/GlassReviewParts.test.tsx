@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
@@ -51,6 +55,30 @@ it('stands an opened request on its own between the lists that wait', () => {
   ]);
 });
 
+// A request can arrive while the creator holds a row or its focus: the rows already there must not be made again.
+it('keeps the rows it shows when another arrives above them or opens', () => {
+  const field = (key: string, open = false) => ({ key, open, node: <input aria-label={key} /> });
+  const { rerender } = render(<GlassTaskRows attention rows={[field('A'), field('B'), field('C')]} />);
+  const [b, c] = [screen.getByLabelText('B'), screen.getByLabelText('C')];
+  b.focus();
+  rerender(<GlassTaskRows attention rows={[field('New'), field('A'), field('B'), field('C')]} />);
+  expect(screen.getByLabelText('B')).toBe(b);
+  expect(b).toHaveFocus();
+  rerender(<GlassTaskRows attention rows={[field('B'), field('C')]} />);
+  expect([screen.getByLabelText('B'), screen.getByLabelText('C')]).toEqual([b, c]);
+  expect(b).toHaveFocus();
+});
+
+// The Tasks screen's own cards share this component and do not take the request row's look.
+it('leaves a task card without options as it was', () => {
+  render(<GlassTaskCard kind="Image" question="Which bend?" age="5m" openLabel="Open task" onOpen={() => {}} />);
+  const open = screen.getByRole('button', { name: 'Open task' });
+  expect(open.closest('article')!.className).toBe('task-card');
+  expect(open).not.toHaveAttribute('aria-expanded');
+  expect(within(open).getByText('5m')).toHaveClass('task-age');
+  expect(open.querySelector('.request-options, .pill')).toBeNull();
+});
+
 it('names a request row and its options, and says it opens', () => {
   render(
     <GlassTaskCard
@@ -65,7 +93,7 @@ it('names a request row and its options, and says it opens', () => {
   const open = screen.getByRole('button', { name: 'Open request: Which torch fits?' });
   expect(open).toHaveAttribute('aria-expanded', 'false');
   expect(within(open).getByText('Round 1')).toBeVisible();
-  expect(within(open).getByText('B')).toBeVisible();
+  expect([...open.querySelectorAll('.request-options > span')].map((letter) => letter.textContent)).toEqual(['A', 'B']);
 });
 
 // The picture opens large and the letter votes, so neither can be pressed for the other.
@@ -89,6 +117,18 @@ it('opens an option with its picture and votes with its letter', () => {
   const vote = screen.getByRole('button', { name: 'A, thumbs up' });
   expect(vote).toHaveAttribute('aria-pressed', 'false');
   expect(vote).toHaveAccessibleDescription('Current vote: thumbs down');
+});
+
+it('shows a thumb on an answered picture only when one was given', () => {
+  const answered = (verdict?: 'up') => (
+    <GlassReviewChoice single answered letter="A" label="Door" verdict={verdict} onOpen={() => {}} onPick={() => {}}>
+      <span>Door</span>
+    </GlassReviewChoice>
+  );
+  const { container, rerender } = render(answered('up'));
+  expect(screen.getByRole('img', { name: 'A, thumbs up' })).toBeVisible();
+  rerender(answered());
+  expect(container.querySelector('.k')).toBeNull();
 });
 
 it('says a thumb without words, and the other verdicts with them', () => {
@@ -118,6 +158,23 @@ it('keeps the message bar out of reach while a request is open over it', () => {
   expect(screen.getByLabelText('Message').closest('[inert]')).toBeNull();
 });
 
+it('hides the bar on the other tab, even while a request is open in it', () => {
+  const style = document.createElement('style');
+  style.textContent = readFileSync(resolve(import.meta.dirname, 'glass-review-thread.css'), 'utf8');
+  document.head.append(style);
+  const dock = (hidden: boolean) => (
+    <GlassReviewDock active open hidden={hidden} dockRef={() => {}}>
+      <textarea aria-label="Message" />
+    </GlassReviewDock>
+  );
+  const { container, rerender } = render(dock(false));
+  const display = () => getComputedStyle(container.querySelector('.fixbar')!).display;
+  expect(display()).toBe('flex');
+  rerender(dock(true));
+  expect(display()).toBe('none');
+  style.remove();
+});
+
 it('leads from a reply to what it answers, only where the chat holds it', () => {
   const onSource = vi.fn();
   const reply = (source?: () => void) => (
@@ -126,7 +183,9 @@ it('leads from a reply to what it answers, only where the chat holds it', () => 
     </GlassReplyMessage>
   );
   const { rerender } = render(reply(onSource));
-  fireEvent.click(screen.getByRole('button', { name: 'Show what this answers' }));
+  const source = screen.getByRole('button', { name: 'Show what this answers' });
+  expect(source).toHaveAccessibleDescription('The doors sit now.');
+  fireEvent.click(source);
   expect(onSource).toHaveBeenCalledOnce();
   rerender(reply());
   expect(screen.queryByRole('button')).toBeNull();
@@ -146,12 +205,23 @@ it('shows one bar with its percent, and none while the progress is unknown', () 
   expect(screen.queryByText(/%$/u)).toBeNull();
 });
 
-it('plays a build of another site in a tab of its own that cannot reach this one', () => {
-  const { rerender } = render(<GlassReviewPlay url="https://games.example/live/1" />);
-  const link = screen.getByRole('link', { name: 'Play' });
-  expect([link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
-  rerender(<GlassReviewPlay url="/g/blobs" />);
-  expect(screen.getByRole('link', { name: 'Play' })).not.toHaveAttribute('target');
+// Loading the app again would lose the chat behind the game, so only a page the server answers is a plain link.
+it('plays a page of the app without loading the app again', () => {
+  const onPlay = vi.fn();
+  render(
+    <MemoryRouter initialEntries={['/review']}>
+      <Routes>
+        <Route path="/review" element={<GlassReviewPlay to="/g/blobs?build=1" onPlay={onPlay} />} />
+        <Route path="/g/blobs" element={<p>Blobs</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Play' }));
+  expect(onPlay).toHaveBeenCalledOnce();
+  expect(screen.getByText('Blobs')).toBeVisible();
+  cleanup();
+  render(<GlassReviewPlay href="/live/blobs/42?generation=2" />);
+  expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/live/blobs/42?generation=2');
 });
 
 it('closes an opened request on Escape without closing the list behind it', () => {
@@ -169,4 +239,19 @@ it('closes an opened request on Escape without closing the list behind it', () =
   fireEvent.keyDown(detail, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledOnce();
   expect(closeList).not.toHaveBeenCalled();
+});
+
+it('keeps Tab in an opened request whose last controls are folded away', () => {
+  render(
+    <GlassReviewDetail title="Which torch fits?" onClose={() => {}}>
+      <button>Close</button>
+      <button>Send review</button>
+      <div inert>
+        <button>Record</button>
+      </div>
+    </GlassReviewDetail>,
+  );
+  screen.getByRole('button', { name: 'Send review' }).focus();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Send review' }), { key: 'Tab' });
+  expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
 });

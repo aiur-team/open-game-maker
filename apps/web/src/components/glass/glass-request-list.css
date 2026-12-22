@@ -104,6 +104,17 @@
 .task-screen .request-card .request-options:has(> :nth-child(2):last-child) {
   grid-template-columns: repeat(2, 24px);
 }
+/* From the tenth option on, a fourth column keeps the letters inside the row. */
+.task-screen .request-card:has(.request-options > :nth-child(10)) {
+  --request-options-width: 108px;
+}
+.task-screen .request-card .request-options:has(> :nth-child(10)) {
+  grid-template-columns: repeat(4, 24px);
+}
+.task-screen .task-list[data-scope] .request-card:has(.request-options > :nth-child(10)) .task-copy,
+:is(.task-screen .task-list, .task-screen.task-list) .request-card:has(.request-options > :nth-child(10)) .task-copy {
+  max-width: calc(100% - var(--request-options-width) - 8px);
+}
 .task-screen .request-options > span {
   width: 24px;
   height: 24px;

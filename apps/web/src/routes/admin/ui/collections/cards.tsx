@@ -192,7 +192,7 @@ export const CARDS_COLLECTION: Collection = {
                         requestPast
                         requestBadge={<GlassReviewOutcome verdict="up" />}
                         age="1h"
-                        openLabel="Open past request: Do the doors sit right now?"
+                        openLabel="Open past request: Do the doors sit right now?, Thumbs up"
                         onOpen={() => {}}
                       />
                     ),

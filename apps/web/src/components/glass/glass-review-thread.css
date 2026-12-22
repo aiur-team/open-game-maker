@@ -21,6 +21,8 @@
 .past-w > .past {
   width: 100%;
   padding-right: 54px;
+}
+button.past {
   text-align: left;
 }
 .past-w > .reb {
@@ -110,9 +112,6 @@
   z-index: 3;
   min-width: 0;
 }
-.fixbar[hidden] {
-  display: none;
-}
 .fixbar.on {
   border-radius: 28px;
   background: color-mix(in srgb, var(--ogm-ground-night-2) 50%, var(--ogm-ground-night-3));
@@ -123,6 +122,9 @@
   display: flex;
   flex-direction: column;
   max-height: calc(100% - 26px);
+}
+.fixbar[hidden] {
+  display: none;
 }
 /* A request can have twelve options, comparisons or audio. Keep its heading and the collapse control fixed
    in the dock while the body scrolls if it needs more space than this chat's available height. */

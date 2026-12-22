@@ -84,7 +84,13 @@ export function GlassReplyMessage({
   return (
     <div className="re">
       {onSource ? (
-        <button type="button" className="re-l" aria-label="Show what this answers" onClick={onSource}>
+        <button
+          type="button"
+          className="re-l"
+          aria-label="Show what this answers"
+          aria-description={quote.text}
+          onClick={onSource}
+        >
           <QuoteContent quote={quote} />
         </button>
       ) : (
@@ -136,7 +142,7 @@ export function GlassReviewMenuLink({ count, compact = false }: { count: number;
         'ogm-size-' + size,
         'review-menu-link',
       ].join(' ')}
-      aria-label={count ? 'Menu, ' + count + ' requests' : 'Menu'}
+      aria-label={count ? `Menu, ${count} ${count === 1 ? 'request' : 'requests'}` : 'Menu'}
     >
       <svg
         viewBox="0 0 24 24"

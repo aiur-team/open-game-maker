@@ -50,6 +50,6 @@ export function CheckedPlayLink({
   reviewCard?: boolean;
 }) {
   const gate = useReviewPlayGate(gameId, url);
-  if (gate.checked) return reviewCard ? <GlassReviewPlay url={gate.url} /> : <GlassPlayButton href={gate.url} />;
+  if (gate.checked) return reviewCard ? <GlassReviewPlay href={gate.url} /> : <GlassPlayButton href={gate.url} />;
   return gate.words ? <p role="status">{gate.words}</p> : null;
 }

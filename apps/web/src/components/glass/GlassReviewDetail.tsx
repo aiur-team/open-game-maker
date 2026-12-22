@@ -43,7 +43,7 @@ export function GlassReviewDetail({
             ...(detail.current?.querySelectorAll<HTMLElement>(
               'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
             ) ?? []),
-          ];
+          ].filter((element) => !element.closest('[inert]'));
           const first = focusable[0];
           const last = focusable.at(-1);
           if (!first || !last) {

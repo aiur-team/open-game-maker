@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { Icon } from '../Icon';
 import { GlassBoardButton } from './GlassBoard';
 import { GlassDialog } from './GlassDialog';
@@ -56,7 +57,7 @@ export function ReviewGlyph({
         <path d="M4 9h10a6 6 0 0 1 6 6v4" />
       </>
     ),
-    play: <path d="M7 4.5v15L19 12Z" />,
+    play: <path d="M7 4.5v15L19 12Z" fill="currentColor" />,
     mic: (
       <>
         <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -109,23 +110,24 @@ export function GlassReviewOrb({
   );
 }
 
-export function GlassReviewPlay({ onPlay, url }: { onPlay?(): void; url?: string }) {
+/** Play goes to a page of the app (`to`), to a page the server answers (`href`), or starts the build in the card. */
+export function GlassReviewPlay({ to, href, onPlay }: { to?: string; href?: string; onPlay?(): void }) {
   const label = (
     <>
       <ReviewGlyph name="play" />
       Play
     </>
   );
-  if (url) {
-    const external = new URL(url, window.location.href).origin !== window.location.origin;
+  if (to !== undefined) {
     return (
-      <a
-        className="btn sm"
-        href={url}
-        onClick={onPlay}
-        target={external ? '_blank' : undefined}
-        rel={external ? 'noopener noreferrer' : undefined}
-      >
+      <Link className="btn sm" to={to} onClick={onPlay}>
+        {label}
+      </Link>
+    );
+  }
+  if (href !== undefined) {
+    return (
+      <a className="btn sm" href={href}>
         {label}
       </a>
     );
@@ -211,17 +213,20 @@ export function GlassReviewChoice({
         {children}
       </GlassBoardButton>
       {original ? (
-        <span className="k original" aria-label="Original">
+        <span className="k original" role="img" aria-label="Original">
           {letter}
         </span>
       ) : answered ? (
-        <span
-          className={`k ${verdict ?? ''}`}
-          role={verdict ? 'img' : undefined}
-          aria-label={verdict ? `${letter}, ${verdictName[verdict]}` : undefined}
-        >
-          {face}
-        </span>
+        /* A lone picture answered with only a note got no thumb to show. */
+        (verdict || !single) && (
+          <span
+            className={`k ${verdict ?? ''}`}
+            role={verdict ? 'img' : undefined}
+            aria-label={verdict ? `${letter}, ${verdictName[verdict]}` : undefined}
+          >
+            {face}
+          </span>
+        )
       ) : (
         <GlassBoardButton
           className={`k ${verdict ?? ''}`}

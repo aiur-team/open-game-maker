@@ -83,16 +83,14 @@ export function ReviewCardViewer({
         <ReviewAudio item={item} />
         {item.detail}
       </div>
-      {(items.length > 1 || item.playUrl || item.onPlay || item.playable) && (
+      {(items.length > 1 || item.playable) && (
         <div className="vw-nav">
           {items.length > 1 && (
             <GlassReviewOrb large className="vw-s prev" aria-label="Previous" onClick={() => step(-1)}>
               <ReviewGlyph name="back" size={22} />
             </GlassReviewOrb>
           )}
-          {(item.playUrl || item.onPlay || (item.playable && !playing)) && (
-            <GlassReviewPlay url={item.playUrl} onPlay={item.playable ? () => setPlaying(true) : item.onPlay} />
-          )}
+          {item.playable && !playing && <GlassReviewPlay onPlay={() => setPlaying(true)} />}
           {items.length > 1 && (
             <GlassReviewOrb large className="vw-s next" aria-label="Next" onClick={() => step(1)}>
               <ReviewGlyph name="next" size={22} />
