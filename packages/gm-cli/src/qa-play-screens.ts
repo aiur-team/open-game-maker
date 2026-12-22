@@ -3,6 +3,7 @@
  * menu has Leave game.
  */
 import { tapGameStep } from './qa-tap-path.js';
+import { reachTitle, SETTLE_MS } from './qa-title.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
 
@@ -11,7 +12,6 @@ export type ScreenResult = { id: string; back: boolean | null; why?: string; unr
 
 const BACK = '.studio-back-button';
 const MENU = '.studio-menu-button:not(.studio-back-button)';
-const SETTLE_MS = 1_200;
 const BACK_WAIT_MS = 10_000;
 
 const shown = (page: Page, selector: string, timeout: number) =>
@@ -23,16 +23,6 @@ const shown = (page: Page, selector: string, timeout: number) =>
       () => true,
       () => false,
     );
-
-/** Runs in the page before the shell boots: drop the held game a previous page left for this tab to resume. */
-export function forgetAway(): void {
-  /* It runs in the game's frame too, whose sandbox refuses storage; that must not count as a game error. */
-  try {
-    for (const key of Object.keys(sessionStorage)) if (key.startsWith('ogm.away.')) sessionStorage.removeItem(key);
-  } catch {
-    return;
-  }
-}
 
 /** WebKit's error for a fetch the page's own navigation cancelled ("Fetch API cannot load <url> due to access control checks."). */
 export function navigationAbort(message: string): boolean {
@@ -68,7 +58,7 @@ export function reloadFaults(page: Page) {
 export async function walkBackScreens(
   page: Page,
   screens: readonly { id: string; tap: string[] }[],
-  options: { reload(): Promise<void>; deadline: number; timeoutMs: number },
+  options: { reload(): Promise<void>; deadline: number; timeoutMs: number; titleMs: number },
 ): Promise<ScreenResult[]> {
   const results: ScreenResult[] = [];
   const game = page.frameLocator('.game-frame iframe');
@@ -82,6 +72,15 @@ export async function walkBackScreens(
     let step = '';
     try {
       await options.reload();
+      if (!(await reachTitle(page, tap[0]!, Math.min(options.titleMs, options.deadline - Date.now())))) {
+        const late = Date.now() >= options.deadline;
+        results.push(
+          late
+            ? { id, back: null, why: 'out of time' }
+            : { id, back: null, unreached: true, why: 'the title did not appear' },
+        );
+        continue;
+      }
       for (step of tap) {
         await tapGameStep(page, game, step, options.timeoutMs);
         await page.waitForTimeout(SETTLE_MS);

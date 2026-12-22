@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { env } from 'node:process';
-import { forgetAway } from '../../packages/gm-cli/src/qa-play-screens.ts';
+import { forgetAway, reachTitle } from '../../packages/gm-cli/src/qa-title.ts';
 import { watchTransfer, type QaTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
 import { MUTE_AUDIO_ARGS } from '../../packages/gm-verify/src/mute.ts';
@@ -171,6 +171,8 @@ async function runSurface(
     }
     if (game) {
       const frame = page.frameLocator('.game-frame iframe');
+      step = 'journey: title';
+      if (!(await reachTitle(page, 'Play', 60_000))) throw new Error('the title did not appear');
       for (const label of ['Play', 'Endless', 'Blobs', 'Ready']) {
         step = `journey: tap ${label}`;
         await frame.getByText(label, { exact: true }).filter({ visible: true }).first().tap({ timeout: 30_000 });

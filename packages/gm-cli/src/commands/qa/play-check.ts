@@ -36,7 +36,8 @@ import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
-import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
+import { menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
+import { forgetAway } from '../../qa-title.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
 import {
@@ -795,7 +796,9 @@ async function runViewport(
       progress(`Back on ${screens.length} screen(s)`);
       const walked = await walkBackScreens(page, screens, {
         deadline: deadline - SCREEN_MS,
-        timeoutMs: 15_000,
+        /* On a loaded host one tap took up to 18 s with nothing over the button. */
+        timeoutMs: SCREEN_MS,
+        titleMs: 60_000,
         reload: () =>
           faults!.reload(async () => {
             await page.goto(`${opening}&fresh=1`, { timeout: left(30_000) });
@@ -813,7 +816,6 @@ async function runViewport(
               null,
               { timeout: left(SCREEN_MS) },
             );
-            await page.waitForTimeout(1_200);
           }),
       });
       if (viewport.name === 'phone') observation.screens = walked;

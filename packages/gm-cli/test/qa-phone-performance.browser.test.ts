@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { afterAll, expect, it } from 'vitest';
 import { mkdtempSync, existsSync } from 'node:fs';
@@ -8,6 +9,13 @@ import { collectPhoneReport } from '../../../ops/bin/qa-phone-performance-budget
 
 let server: Server | undefined;
 afterAll(() => server?.close());
+
+it('starts under plain Node, as the deploy hook runs it', () => {
+  /* Vitest resolves imports that Node refuses, so the other tests here can't see a check that never starts. */
+  const script = new URL('../../../ops/bin/qa-phone-performance-browser.ts', import.meta.url).href;
+  const args = ['--input-type=module', '-e', `await import(${JSON.stringify(script)})`];
+  expect(() => execFileSync(process.execPath, args, { stdio: 'pipe' })).not.toThrow();
+}, 60_000);
 
 it('measures a cold and warm shell and game through a real browser bridge', async () => {
   const requests: string[] = [];
