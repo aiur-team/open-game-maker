@@ -14,7 +14,7 @@ import type { GameRow } from '../games/games.js';
 import { releaseDesign } from '../published-design/store.js';
 
 /** One row of `table`, held to its own columns: a missing or wrong value is refused, an unknown column dropped. */
-function rowOf<T extends Table>(table: T): z.ZodType<T['$inferInsert']> {
+export function rowOf<T extends Table>(table: T): z.ZodType<T['$inferInsert']> {
   const kinds: Record<string, z.ZodType> = { string: z.string(), number: z.number(), boolean: z.boolean() };
   const shape = Object.entries(getTableColumns(table)).map(([name, column]) => {
     const value = column.enumValues?.length
@@ -98,23 +98,36 @@ export function bundleFits(bundle: PromotionBundle, gameId: string, version: str
 }
 
 /**
+ * Prod: the game as the studio lists it; `keep` names columns (as undefined) that stay as they are here. A game that prod
+ * delisted stays delisted, whatever the studio says.
+ */
+export function putGame(
+  db: Db,
+  row: typeof schema.games.$inferInsert,
+  keep: { visibility?: undefined; releaseState?: undefined } = {},
+): void {
+  const { games } = schema;
+  // Undefined leaves a column alone: the pointer moves last, and a logo that is still being chosen stays in the studio.
+  const game = { ...row, publishedReleaseId: undefined, newGameLogo: undefined };
+  db.insert(games)
+    .values(game)
+    .onConflictDoUpdate({
+      target: games.id,
+      set: { ...game, ...keep, delistedAt: sql`coalesce(${games.delistedAt}, excluded.delisted_at)` },
+    })
+    .run();
+}
+
+/**
  * Prod: makes the release live. Call it inside a transaction: a game whose pointer moved before its rows arrived does
- * not open. A game that prod delisted stays delisted, whatever the studio says.
+ * not open.
  */
 export function applyBundle(db: Db, bundle: PromotionBundle): void {
   const { branches, builds, games, overrideSnapshots, publishedDesigns, releases } = schema;
   const { build, snapshot, release } = bundle;
   const { id } = bundle.game;
   const live = db.select({ releaseId: games.publishedReleaseId }).from(games).where(eq(games.id, id)).get()?.releaseId;
-  // Undefined leaves a column alone: the pointer moves last, and a logo that is still being chosen stays in the studio.
-  const game = { ...bundle.game, publishedReleaseId: undefined, newGameLogo: undefined };
-  db.insert(games)
-    .values(game)
-    .onConflictDoUpdate({
-      target: games.id,
-      set: { ...game, delistedAt: sql`coalesce(${games.delistedAt}, excluded.delisted_at)` },
-    })
-    .run();
+  putGame(db, bundle.game);
   for (const branch of bundle.branches) {
     // Prod has no drafts. Where the release gate is off, main's latest build is what players get.
     const row = { ...branch, latestBuildId: branch.name === 'main' ? build.id : null };

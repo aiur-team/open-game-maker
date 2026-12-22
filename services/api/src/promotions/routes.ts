@@ -1,4 +1,5 @@
 import { loadEnv } from '@ogm/config';
+import type { Db } from '@ogm/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -9,6 +10,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { authorizedGame } from '../games/authorize.js';
 import { playTokenSecret } from '../play-tokens/token.js';
 import { applyBundle, bundleFits, PromotionBundle } from './bundle.js';
+import { applyListing, ListingBody } from './listing.js';
 import {
   earlierPromotion,
   liveManifest,
@@ -82,6 +84,12 @@ export default new Hono<ApiBindings>()
     const { row, created } = recorded;
     deps.log({ event: 'promoted', gameId: body.gameId, version: row.version, created });
     return c.json({ liveVersion: promotionResponse(row), changed: created }, created ? 201 : 200);
+  })
+  .put('/internal/sync/games', async (c) => {
+    requirePromotionToken(c);
+    const { games } = await parseBody(c, ListingBody);
+    c.get('deps').db.transaction((tx) => applyListing(tx as unknown as Db, games));
+    return c.json({ games: games.length });
   })
   .get('/internal/promotions', (c) => {
     requirePromotionToken(c);

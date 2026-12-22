@@ -2,6 +2,7 @@ import { warmStyleFamilies } from './catalog/routes.js';
 import { createPlannerTerminals } from './jobs/planner-terminals.js';
 import { createWorkDispatch } from './jobs/work-dispatch.js';
 import { startPreviewRelay } from './previews/relay.js';
+import { startGameListing } from './promotions/listing.js';
 import { startPublishedDesigns } from './published-design/store.js';
 import { currentLiveVersion } from './previews/live.js';
 import { reviewPlayGate } from './review-rounds/play-gate.js';
@@ -290,6 +291,7 @@ const stopAppCheckQueue = startAppCheckQueue(deps);
 const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
 const stopTaskRetirements = startTaskRetirementSweep(deps);
 const publishedDesigns = env.OGM_API_ROLE === 'prod' ? null : startPublishedDesigns(deps);
+const gameListing = env.OGM_API_ROLE === 'prod' ? null : startGameListing(deps);
 // Tickets parked on a decision start as soon as it is answered, with no Executor step (#680).
 const syncReviewRounds = createReviewSync({
   db,
@@ -459,7 +461,7 @@ publicServer.once('listening', logListening(publicServer as Server, 'public_list
 process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
-      for (const timer of [resourceMailTimer, energyReminderTimer, publishedDesigns]) timer?.stop();
+      for (const timer of [resourceMailTimer, energyReminderTimer, publishedDesigns, gameListing]) timer?.stop();
       stopWork();
       stopDraftCleanup();
       stopAnalyticsRetention();

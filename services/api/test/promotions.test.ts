@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
 import { FsCdnTarget } from '@ogm/asset-cdn';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // The Worker that players read games from: prod has to find a version there before it makes it live.
 import { handle, type Env } from '../../games-cdn/src/index.js';
@@ -14,6 +14,7 @@ import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import { uploadBuildObjects } from '../src/builds/publish-failure.js';
 import type { PromotionBundle } from '../src/promotions/bundle.js';
+import { startGameListing } from '../src/promotions/listing.js';
 import { asUser, installUsers, INTERNAL_TOKEN, makeApp, makeDeps, type TestUser } from './helpers.js';
 import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
 
@@ -61,6 +62,10 @@ beforeAll(async () => {
   gamesOrigin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 /** A studio with two released versions of a listed game on the games Worker, and a prod that knows only the accounts. */
 async function world() {
@@ -182,6 +187,75 @@ describe('game version promotion', () => {
     prod.sqlite.prepare('UPDATE games SET delisted_at = ?').run('2026-12-24T00:00:00.000Z');
     expect((await promote(v2)).status).toBe(201);
     expect(await open(v2)).toEqual({ title: undefined, design: 404, pass: 404 });
+  });
+});
+
+describe('how prod lists games between promotions', () => {
+  /** The studio's minute, with `fetch` leading to prod. */
+  const synced = async ({ studio, app }: Pick<Awaited<ReturnType<typeof world>>, 'studio' | 'app'>) => {
+    Object.assign(studio.config, {
+      identitySource: 'prod',
+      prodApiUrl: 'https://prod.example.test',
+      promotionToken: TOKEN,
+    });
+    const answers: Promise<Response>[] = [];
+    vi.stubGlobal('fetch', (url: URL, init: RequestInit) => {
+      answers.push(Promise.resolve(app.request(url.pathname, init)));
+      return answers.at(-1)!;
+    });
+    startGameListing(studio).stop();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    vi.unstubAllGlobals();
+    return (await answers[0]!).status;
+  };
+
+  it("takes a game that its maker made private out of everybody's list, and renames it", async () => {
+    const w = await world();
+    await w.promote(w.v1);
+    w.studio.sqlite.exec("UPDATE games SET title = 'Renamed'");
+    expect(await synced(w)).toBe(200);
+    expect(await w.open(w.v1)).toEqual({ title: 'Renamed', design: 200, pass: 200 });
+    w.studio.sqlite.exec("UPDATE games SET visibility = 'private'");
+    await synced(w);
+    expect(await w.open(w.v1)).toEqual({ title: undefined, design: 404, pass: 404 });
+  });
+
+  it('shows a coming game, but not one whose version has not arrived', async () => {
+    const w = await world();
+    await synced(w);
+    expect((await w.open(w.v1)).title).toBeUndefined();
+    w.studio.sqlite.exec("UPDATE games SET release_state = 'coming_soon'");
+    await synced(w);
+    expect(await w.open(w.v1)).toEqual({ title: 'Game', design: 404, pass: 404 });
+    // Out in the studio: here it stays "coming soon" until the version is there.
+    w.studio.sqlite.exec("UPDATE games SET release_state = 'released', title = 'Castle'");
+    await synced(w);
+    expect(w.prod.sqlite.prepare('SELECT title, release_state FROM games').all()).toEqual([
+      { title: 'Castle', release_state: 'coming_soon' },
+    ]);
+    await w.promote(w.v2);
+    expect(await w.open(w.v2)).toEqual({ title: 'Castle', design: 200, pass: 200 });
+  });
+
+  it('sends the list again only when it changed, and not while the studio keeps the accounts', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const { studio } = await world();
+    const sent = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', sent);
+    const listing = startGameListing(studio, 1_000);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sent).not.toHaveBeenCalled();
+    Object.assign(studio.config, {
+      identitySource: 'prod',
+      prodApiUrl: 'https://prod.example.test',
+      promotionToken: TOKEN,
+    });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sent).toHaveBeenCalledOnce();
+    studio.sqlite.exec("UPDATE games SET title = 'Again'");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(sent).toHaveBeenCalledTimes(2);
+    listing.stop();
   });
 });
 
