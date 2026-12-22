@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 
 import type { Page, Route } from '@playwright/test';
 
-import type { DesignDoc, Patch } from '@ogm/contracts/browser';
+import type { DesignDoc, EditorCommand, Patch, WorkingSet } from '@ogm/contracts/browser';
 
+import { inverseCommandsForControls } from '../../../../services/api/src/design/inverse-commands';
 import type { TransactionBody } from '../../src/features/editor/api';
 import { bridgeOrigin } from './visibility';
 
@@ -29,6 +30,8 @@ export async function installGameApi(
 ): Promise<GameApiFixture> {
   let rev = 4;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
+  const baseline = doc;
+  const working = { entries: {} } as WorkingSet;
   const attempts: TransactionBody[] = [];
   const transactions: TransactionBody[] = [];
   const scripted: ScriptedTransactionResult[] = [];
@@ -66,6 +69,8 @@ export async function installGameApi(
     if (path === '/games/game/branches/main/design' && request.method() === 'GET') {
       return json(route, { rev, buildId, doc });
     }
+    if (path === '/games/game/branches/main/editor/baseline')
+      return json(route, { rev, doc: baseline, overrides: Object.keys(working.entries).sort() });
     if (path === '/games/game/branches/main/lease') {
       if (request.method() === 'POST' || request.method() === 'DELETE') {
         return json(route, { token: 7, expiresAt: '2026-11-02T03:00:00.000Z' });
@@ -88,10 +93,11 @@ export async function installGameApi(
         return json(route, { headRev: rev }, 409);
       }
       if (result === 'lease-lost') return json(route, { holder: 'other-device' }, 423);
+      const inverseCommands = overrideControls(working, body.commands);
       doc = applyPatches(doc, body.patches);
       rev += 1;
       transactions.push(body);
-      return json(route, { rev });
+      return json(route, { rev, ...(inverseCommands ? { inverseCommands } : {}) });
     }
     return json(route, { error: 'not_mocked', path, method: request.method() }, 404);
   });
@@ -153,6 +159,21 @@ export async function installFrameAssetApi(page: Page): Promise<void> {
       body: request.method() === 'HEAD' ? '' : body,
     });
   });
+}
+
+/** Keep the creator's overrides as the API does, and answer the commands that put back what was there. */
+function overrideControls(working: WorkingSet, commands: readonly EditorCommand[]) {
+  const { entries } = working;
+  const inverse = inverseCommandsForControls(commands, working);
+  for (const command of commands) {
+    if (command.op === 'invoke') continue;
+    for (const target of command.targets === 'global' ? ['global'] : command.targets) {
+      const key = `${command.control}@${target}` as const;
+      if (command.op === 'set') entries[key] = { ...entries[key]!, value: command.value };
+      else delete entries[key];
+    }
+  }
+  return inverse;
 }
 
 function applyPatches(doc: DesignDoc, patches: readonly Patch[]): DesignDoc {

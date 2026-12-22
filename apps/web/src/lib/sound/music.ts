@@ -74,6 +74,27 @@ function end(layer: Track, s: number): void {
   );
 }
 
+/* Someone who plays a track, such as a row of the asset browser, hears only that: the app's own music waits for it. */
+export const soundtrack = node(musicBus, 1);
+const YIELD_FADE_S = 0.4;
+const heard = new Set<EventTarget>();
+function yieldTo({ target }: Event): void {
+  if (!(target instanceof HTMLAudioElement)) return;
+  if (target.paused || target.error) heard.delete(target);
+  else heard.add(target);
+  ramp(soundtrack, heard.size > 0 ? 0 : 1, YIELD_FADE_S);
+}
+document.addEventListener(
+  'play',
+  (event) => {
+    if (!(event.target instanceof HTMLAudioElement)) return;
+    // A list that closes takes its player out of the page before pausing it, so listen on the player itself.
+    for (const type of ['pause', 'error', 'emptied']) event.target.addEventListener(type, yieldTo);
+    yieldTo(event);
+  },
+  true,
+);
+
 let track: Track | null = null;
 const introDone = new Set<string>(); // tracks whose intro has played: coming back to them starts at the loop
 
@@ -97,7 +118,7 @@ async function playMusic(def: MusicDef | null, fade: number, request: number): P
   }
   if (generation !== request || !buf) return;
   const previous = track;
-  const me: Track = (track = { name, g: node(musicBus, 0) });
+  const me: Track = (track = { name, g: node(soundtrack, 0) });
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.loop = true;

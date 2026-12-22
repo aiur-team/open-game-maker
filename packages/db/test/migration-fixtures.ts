@@ -96,4 +96,5 @@ export const expectedMigrations = [
   '20261220182749_draft_turn_charges.sql',
   '20261221021119_new_game_backgrounds.sql',
   '20261221045427_game_promotions.sql',
+  '20261222011029_scene_settings.sql',
 ];

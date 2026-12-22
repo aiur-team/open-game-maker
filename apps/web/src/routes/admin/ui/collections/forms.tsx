@@ -10,6 +10,7 @@ import {
   GlassInput,
   GlassNoteField,
   GlassPane,
+  GlassRange,
   GlassSelect,
   GlassSwitch,
   GlassTextarea,
@@ -64,6 +65,20 @@ function NoteFieldDemo() {
     >
       <GlassCheckbox label="Re-review" checked={again} onChange={(event) => setAgain(event.target.checked)} />
     </GlassNoteField>
+  );
+}
+
+function RangeDemo() {
+  const [[low, high], setFloors] = useState<[number, number]>([2, 5]);
+  return (
+    <GlassRange
+      label="Floors"
+      min={1}
+      max={9}
+      value={[low, high]}
+      displayValue={low === high ? low : `${low}–${high}`}
+      onValueChange={setFloors}
+    />
   );
 }
 
@@ -224,5 +239,15 @@ export const FORMS_COLLECTION: Collection = {
       ),
     },
     SLIDER_ENTRY,
+    {
+      id: 'glass-range',
+      name: 'GlassRange',
+      status: 'use',
+      rule: 'A slider with two ends, for a span such as the floors a scene plays on.',
+      importLine: lib('GlassRange'),
+      exports: ['GlassRange'],
+      material: 'flat',
+      demo: () => <RangeDemo />,
+    },
   ],
 };
