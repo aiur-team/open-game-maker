@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
 import { BrowserImage, BrowserSelectionCircle, browserStateLabels, itemArtKey, reviewLabel } from './AssetBrowserCards';
 import { SelectAllCircle } from './AssetBrowserSelectAll';
+import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import type {
   AssetBrowserAlbum,
   AssetBrowserItem,
@@ -13,8 +13,6 @@ import type {
   AssetBrowserWaveformLoader,
 } from './types';
 
-const emptyWaveform: readonly number[] = [];
-
 function trackTime(duration: number | undefined, shortEffect: boolean) {
   if (duration === undefined || !Number.isFinite(duration) || duration < 0) return undefined;
   if (shortEffect && duration < 10) return `${Number(duration.toFixed(1))} s`;
@@ -22,62 +20,6 @@ function trackTime(duration: number | undefined, shortEffect: boolean) {
 }
 
 type Playback = { id: string; progress: number; playing: boolean; failed: boolean };
-
-function RemoteTrackWaveform({
-  url,
-  load,
-  progress,
-  playing,
-}: {
-  url: string;
-  load: AssetBrowserWaveformLoader;
-  progress?: number;
-  playing?: boolean;
-}) {
-  const row = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [peaks, setPeaks] = useState<readonly number[]>();
-  useEffect(() => {
-    const element = row.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)), {
-      rootMargin: '100px',
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  const shouldLoad = (visible || playing) && !peaks;
-  useEffect(() => {
-    if (!shouldLoad) return;
-    const controller = new AbortController();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const fetchPeaks = () => {
-      void load(url, controller.signal)
-        .then((result) => {
-          if (controller.signal.aborted) return;
-          if (result.pending) timeout = setTimeout(fetchPeaks, result.retryAfterMs ?? 3000);
-          else setPeaks(result.peaks ?? emptyWaveform);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setPeaks(emptyWaveform);
-        });
-    };
-    fetchPeaks();
-    return () => {
-      controller.abort();
-      clearTimeout(timeout);
-    };
-  }, [load, shouldLoad, url]);
-  return (
-    <span ref={row}>
-      <CatalogueWaveform peaks={peaks ?? emptyWaveform} progress={progress} className="asset-browser-track-wave" />
-    </span>
-  );
-}
 
 export function AssetBrowserTracks({
   tracks,
@@ -205,21 +147,13 @@ export function AssetBrowserTracks({
             : {})}
         >
           <span className="asset-browser-track-name">{item.name}</span>
-          {!item.audio?.waveform && item.audio?.waveformUrl && loadWaveform ? (
-            <RemoteTrackWaveform
-              key={item.audio.waveformUrl}
-              url={item.audio.waveformUrl}
-              load={loadWaveform}
-              progress={active?.progress}
-              playing={active?.playing}
-            />
-          ) : (
-            <CatalogueWaveform
-              peaks={item.audio?.waveform ?? emptyWaveform}
-              progress={active?.progress}
-              className="asset-browser-track-wave"
-            />
-          )}
+          <AssetBrowserWaveform
+            audio={item.audio}
+            load={loadWaveform}
+            progress={active?.progress}
+            playing={active?.playing}
+            className="asset-browser-track-wave"
+          />
           <span className="asset-browser-track-sub">
             {!albums && item.pack && <span>{item.pack}</span>}
             {duration && <span id={durationId}>{duration}</span>}
@@ -268,6 +202,23 @@ export function AssetBrowserTracks({
   );
 }
 
+const albumGap = 14;
+/** `grid-auto-rows` of the wide album grid. */
+const albumRow = 4;
+
+/** Albums hold from one track to dozens. Each takes the rows its height needs, so the next one starts right under it. */
+function fitAlbum(album: HTMLElement | null) {
+  if (!album || typeof ResizeObserver === 'undefined') return;
+  const fit = () => {
+    const rows = Math.ceil((album.offsetHeight + albumGap) / albumRow);
+    album.style.setProperty('--asset-browser-album-rows', String(rows));
+  };
+  fit();
+  const observer = new ResizeObserver(fit);
+  observer.observe(album);
+  return () => observer.disconnect();
+}
+
 function Album({
   album,
   renderTrack,
@@ -291,7 +242,7 @@ function Album({
     </>
   );
   return (
-    <GlassPane className="asset-browser-album" role="group" aria-label={album.title}>
+    <GlassPane ref={fitAlbum} className="asset-browser-album" role="group" aria-label={album.title}>
       <header className="asset-browser-album-head">
         {album.onOpen || (review && onReview) ? (
           <GlassButton

@@ -201,6 +201,7 @@ export function GlassAssetBrowser({
                   <BrowserCategoryCard
                     key={category.id}
                     category={category}
+                    loadWaveform={loadWaveform}
                     onReview={openReview}
                     onOpen={(event) => {
                       focusBreadcrumb.current = event.detail === 0;

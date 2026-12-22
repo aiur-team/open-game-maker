@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { startingAssets } from './browser-categories';
+import { artistName, browserCategory, startingAssets } from './browser-categories';
 import type { BrowserCategory } from './data';
 
 const category = (id: string, samples: number): BrowserCategory => ({
@@ -21,6 +21,26 @@ const category = (id: string, samples: number): BrowserCategory => ({
   })),
 });
 const ids = (...categories: BrowserCategory[]) => startingAssets(categories).map(({ id }) => id);
+
+it('gives an audio category its first sound, so the tile can load the wave', () => {
+  const jazz = category('jazz', 1);
+  jazz.samples = [{ ...jazz.samples[0]!, kind: 'music', waveform: { url: '/api/catalog/assets/jazz-1/waveform' } }];
+  const tile = browserCategory(jazz, {
+    path: ['audio', 'music'],
+    taxonomy: undefined,
+    revision: '1',
+    browseThumbnails: false,
+    thumbnailPending: false,
+    scope: 'all',
+    open: () => {},
+  });
+  expect(tile.audio?.waveformUrl).toBe('/api/catalog/assets/jazz-1/waveform');
+});
+
+it('shows a pack’s vendor as a name', () => {
+  expect(artistName('humble-audio')).toBe('Humble Audio');
+  expect(artistName(undefined)).toBe('');
+});
 
 it('takes one starting pick from each category in turn, so a short row still shows all of them', () => {
   expect(ids(category('heroes', 3), category('trees', 1), category('doors', 2))).toEqual([

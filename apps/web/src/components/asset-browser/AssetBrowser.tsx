@@ -23,7 +23,7 @@ import type {
 } from '../glass/asset-browser/types';
 import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
 import { useLocalReviews } from './local-reviews';
-import { browserCategory, categoryItem, startingAssets } from './browser-categories';
+import { artistName, browserCategory, categoryItem, startingAssets } from './browser-categories';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
@@ -434,7 +434,8 @@ export function AssetBrowser({
         const { id, title } = asset.pack;
         let album = albumGroups.get(id);
         if (!album) {
-          album = { id, title, artist: packMetadata.get(id)?.vendor, count: first?.packs[id] ?? 0, tracks: [] };
+          const artist = artistName(packMetadata.get(id)?.vendor);
+          album = { id, title, artist, count: first?.packs[id] ?? 0, tracks: [] };
           albumGroups.set(id, album);
         }
         album.tracks.push(item);

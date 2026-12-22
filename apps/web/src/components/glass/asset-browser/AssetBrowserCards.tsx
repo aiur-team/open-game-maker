@@ -1,9 +1,10 @@
 import { useState, type MouseEvent } from 'react';
-import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform } from '../Catalogue';
+import { CatalogueTileFrame, CatalogueTileImage } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
+import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import { categoryTitle } from './category-title';
 import type {
   AssetBrowserCategory,
@@ -11,6 +12,7 @@ import type {
   AssetBrowserItem,
   AssetBrowserOpenReview,
   AssetBrowserReview,
+  AssetBrowserWaveformLoader,
 } from './types';
 import './asset-browser.css';
 import './asset-browser-card-orbs.css';
@@ -118,10 +120,12 @@ export function itemArtKey(item: AssetBrowserItem): string | undefined {
 
 export function BrowserCategoryCard({
   category,
+  loadWaveform,
   onOpen,
   onReview,
 }: {
   category: AssetBrowserCategory;
+  loadWaveform?: AssetBrowserWaveformLoader;
   onOpen(event: MouseEvent<HTMLButtonElement>): void;
   onReview: AssetBrowserOpenReview;
 }) {
@@ -143,7 +147,7 @@ export function BrowserCategoryCard({
   const thumb = category.thumb && !failedImages?.has(category.thumb.src) ? category.thumb : undefined;
   const mosaic = category.varied
     ? images.length > 1
-    : !thumb && !category.waveform && category.count > 4 && images.length >= 4;
+    : !thumb && !category.audio && category.count > 4 && images.length >= 4;
   const image = thumb ?? images[0];
   const title = categoryTitle(category.label);
   return (
@@ -176,9 +180,9 @@ export function BrowserCategoryCard({
                 onError={image && (() => missing(image.src))}
               />
             )}
-            {category.waveform && (
+            {category.audio && (
               <span className="asset-browser-category-wave">
-                <CatalogueWaveform peaks={category.waveform} />
+                <AssetBrowserWaveform audio={category.audio} load={loadWaveform} />
               </span>
             )}
             <span className="asset-browser-child-count">{category.count}</span>

@@ -278,6 +278,10 @@
   padding: 4px 6px;
   background: var(--ogm-component-asset-browser-wave-shade);
 }
+.asset-browser-category-wave > span {
+  display: block;
+  height: 100%;
+}
 .asset-browser-category-wave .catalogue-waveform,
 .glass-asset-browser .asset-browser-track-wave {
   position: static;
@@ -683,7 +687,7 @@
     grid-column: 1;
     grid-row: 2;
     gap: 14px;
-    padding: 2px 0 72px 14px;
+    padding: 2px 0 calc(72px + var(--ab-foot, 0px)) 14px;
     flex: none;
     overflow-y: auto;
     scrollbar-width: none;
@@ -718,7 +722,11 @@
   }
   .glass-asset-browser [data-albums='true'] {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-    gap: 14px;
+    grid-auto-rows: 4px;
+    gap: 0 14px;
+  }
+  .glass-asset-browser .asset-browser-album {
+    grid-row-end: span var(--asset-browser-album-rows, 1);
   }
 }
 

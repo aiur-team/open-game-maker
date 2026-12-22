@@ -118,6 +118,49 @@ test('assets that scroll under the selection bar never take its taps', async ({ 
   expect(taken).toBe(false);
 });
 
+test('short albums leave no hole beside long ones, and the last pack clears the totals', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const packs = { Short: 2, Long: 12, Next: 3 } as Record<string, number>;
+  for (let index = 1; index <= 24; index++) packs[`Single ${index}`] = 1;
+  const assets = Object.entries(packs).flatMap(([pack, count]) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `e2e:${pack}-${index + 1}`,
+      title: `${pack} track ${index + 1}`,
+      kind: 'music',
+      pack: { id: pack, title: pack },
+      license: 'CC0',
+      rights: { uses: ['in-game'], attribution: null },
+      aiGenerated: false,
+      previews: {},
+      usedIn: [],
+    })),
+  );
+  await page.route('**/api/catalog/browser', (route) =>
+    route.fulfill({ json: { trail: [], categories: [], packs, assets, nextCursor: null } }),
+  );
+  await page.goto('/new?step=sound');
+
+  const albumBox = async (name: string) => (await page.getByRole('group', { name, exact: true }).boundingBox())!;
+  await expect(page.getByRole('group', { name: 'Next', exact: true })).toBeVisible();
+  const [short, long, next] = [await albumBox('Short'), await albumBox('Long'), await albumBox('Next')];
+  expect(long.x).toBeGreaterThan(short.x + short.width);
+  expect(next.x).toBe(short.x);
+  expect(next.y).toBeGreaterThan(short.y + short.height);
+  expect(next.y - short.y - short.height).toBeLessThan(24);
+
+  await page.getByRole('button', { name: 'Review Short track 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const filters = page.getByRole('complementary', { name: 'Sound filters' });
+  await filters.evaluate((rail) => (rail.scrollTop = rail.scrollHeight));
+  const lastPack = (await filters.getByRole('checkbox').last().boundingBox())!;
+  const totals = (await page.getByRole('group', { name: 'Sound reviews' }).boundingBox())!;
+  expect(lastPack.y + lastPack.height).toBeLessThan(totals.y);
+});
+
 test('Assets and Music and sound retain independent review choices', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
   await page.setViewportSize({ width: 390, height: 844 });

@@ -38,7 +38,8 @@ export type AssetBrowserCategory = {
   thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;
-  waveform?: readonly number[];
+  /** Shows the wave of the category's first sound. */
+  audio?: AssetBrowserItem['audio'];
   /** Picks the generated art for audio without a cover. */
   artKey?: string;
   review?: AssetBrowserReview;

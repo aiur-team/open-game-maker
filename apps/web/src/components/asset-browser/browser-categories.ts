@@ -39,6 +39,11 @@ export function categoryItem(
   };
 }
 
+/** Packs name their vendor by its slug, such as `humble-audio`. */
+export function artistName(vendor = ''): string {
+  return categoryTitle(vendor.replaceAll('-', ' '));
+}
+
 type CategoryContext = {
   path: readonly string[];
   catalogue?: CatalogFamily[];
@@ -82,7 +87,7 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
     thumbnailPending: Boolean(art && thumbnailPath && thumbnailPending),
     images: samples.flatMap((item) => (art && item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
     varied: !art,
-    waveform: art && sample?.audio ? (sample.audio.waveform ?? []) : undefined,
+    audio: art ? sample?.audio : undefined,
     artKey: art ? itemArtKey(item) : undefined,
     review: review?.(item),
     onClick: () => open(categoryPath),
