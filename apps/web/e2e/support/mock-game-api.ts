@@ -18,7 +18,7 @@ export type GameApiFixture = {
   script(...results: ScriptedTransactionResult[]): void;
 };
 
-type Logged = TransactionBody & { rev: number };
+type Logged = TransactionBody & { rev: number; inverseCommands?: EditorCommand[] };
 const since = (log: Logged[], query: URLSearchParams) => log.filter(({ rev }) => rev > Number(query.get('after')));
 
 export const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -102,12 +102,13 @@ export async function installGameApi(
       }
       leaseTaken = result === 'lease-lost';
       if (leaseTaken) return json(route, { holder: 'other-device' }, 423);
+      if (body.baseRev !== rev) return json(route, ...answerAgain(log, body, rev));
       const inverseCommands = overrideControls(working, body.commands);
       doc = applyPatches(doc, body.patches);
       rev += 1;
       transactions.push(body);
-      log.push({ ...body, rev });
-      return json(route, { rev, ...(inverseCommands ? { inverseCommands } : {}) });
+      log.push({ ...body, rev, inverseCommands });
+      return json(route, { rev, inverseCommands });
     }
     return json(route, { error: 'not_mocked', path, method: request.method() }, 404);
   });
@@ -169,6 +170,15 @@ export async function installFrameAssetApi(page: Page): Promise<void> {
       body: request.method() === 'HEAD' ? '' : body,
     });
   });
+}
+
+/** As in the API, only one change can follow a revision. The same one, sent again, gets the same answer. */
+function answerAgain(log: Logged[], sent: TransactionBody, headRev: number): [object, number?] {
+  const saved = log.find(({ baseRev }) => baseRev === sent.baseRev);
+  const content = ({ leaseToken, commands, patches }: TransactionBody) =>
+    JSON.stringify([leaseToken, commands, patches]);
+  if (saved && content(saved) === content(sent)) return [{ rev: saved.rev, inverseCommands: saved.inverseCommands }];
+  return [{ headRev }, 409];
 }
 
 /** Keep the creator's overrides as the API does, and answer the commands that put back what was there. */

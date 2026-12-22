@@ -38,23 +38,6 @@ describe('an answer that takes long', () => {
     expect(store.getState().doc).toEqual(doc());
   });
 
-  it('may come after the change itself, on the stream', async () => {
-    const { server, store, edit, postTransaction, saved, allSaved } = open();
-    const save = postTransaction.getMockImplementation()!;
-    postTransaction.mockImplementationOnce(async (body) => {
-      await save(body);
-      store.getState().receive(server.log.at(-1)!);
-      server.is = 'away';
-      throw new Error('offline');
-    });
-    await edit('light', 'night');
-    server.is = 'well';
-    await allSaved();
-    expect(postTransaction).toHaveBeenCalledOnce();
-    expect(saved()).toEqual(['light night']);
-    expect(store.getState().headRev).toBe(5);
-  });
-
   it('is of no use once somebody else has saved before it', async () => {
     vi.useFakeTimers();
     const { store, edit, another, postTransaction, saved, server } = open();
@@ -89,6 +72,77 @@ describe('an answer that takes long', () => {
     await allSaved();
     store.getState().receive(another('fog', true));
     expect(store.getState()).toMatchObject({ headRev: 7, saved: 'saved', doc: server.doc });
+  });
+});
+
+describe('a tab that another one has taken over from', () => {
+  it('shows what that one saves, also while its own last save has no answer', async () => {
+    vi.useFakeTimers();
+    const { server, store, game, edit, another, postTransaction } = open();
+    postTransaction.mockReturnValueOnce(new Promise(() => undefined));
+    void edit('light', 'night');
+    await vi.advanceTimersByTimeAsync(2_100);
+    await store.getState().loseLease('other-session');
+    expect(toasts()).toEqual(['Not saved']);
+    for (const light of ['night', 'cave']) {
+      store.getState().receive(another('light', light));
+      expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: server.rev, doc: server.doc });
+      expect(game.shows).toEqual(server.doc);
+    }
+  });
+
+  it('shows it also when that one saves while this one reads the design', async () => {
+    const { server, store, another } = open();
+    const lost = store.getState().loseLease('other-session');
+    store.getState().receive(another('light', 'cave'));
+    await lost;
+    expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: 5, doc: server.doc });
+  });
+});
+
+describe('an answer that gets lost after the stream has brought the change', () => {
+  async function streamFirst() {
+    const editor = open();
+    const { server, store, edit, postTransaction } = editor;
+    const save = postTransaction.getMockImplementation()!;
+    postTransaction.mockImplementationOnce(async (body) => {
+      await save(body);
+      store.getState().receive(server.log.at(-1)!);
+      server.is = 'away';
+      throw new Error('offline');
+    });
+    await edit('light', 'night');
+    return editor;
+  }
+
+  it('is asked for again, as only the answer says how to undo it', async () => {
+    const { server, store, saved, allSaved } = await streamFirst();
+    server.is = 'well';
+    await allSaved();
+    expect(saved()).toEqual(['light night']);
+    expect(store.getState()).toMatchObject({ headRev: 5, canUndo: true });
+    await store.getState().undo();
+    expect(server.doc).toEqual(doc());
+  });
+
+  it('holds nothing up when the server fails on it', async () => {
+    const { server, store, edit, postTransaction, saved, allSaved } = await streamFirst();
+    const answer = postTransaction.getMockImplementation()!;
+    postTransaction.mockImplementation(async (body) =>
+      body.baseRev === 4 ? { ok: false, kind: 'failure', status: 500, message: 'api 500' } : answer(body),
+    );
+    server.is = 'well';
+    await edit('fog', true);
+    await allSaved();
+    expect(saved()).toEqual(['light night', 'fog true']);
+    expect(store.getState().doc).toEqual(server.doc);
+  });
+
+  it('is not missed when the editor closes, as the change is saved', async () => {
+    const { server, store } = await streamFirst();
+    store.getState().leave();
+    expect(toasts()).toEqual([]);
+    expect(store.getState()).toMatchObject({ doc: server.doc, saved: 'saved', headRev: 5 });
   });
 });
 

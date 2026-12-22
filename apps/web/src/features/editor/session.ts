@@ -10,7 +10,7 @@ import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
 import { intentSfx, type EditorSfx } from './sfx';
-import { answerOf, isUnanswered, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
+import { answerOf, isUnanswered, newest, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
 import { coalesceIntents, toTransactionBody, type EditorIntent } from './transactions';
@@ -257,7 +257,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         return;
       }
       if (pending !== undefined && samePatches(transaction.patches, pending.intent.patches)) {
-        pending.logged = transaction.rev;
+        if (transaction.leaseToken === options.leaseToken) pending.logged = transaction.rev; // or it is another tab's
         set({ headRev: transaction.rev });
         return;
       }
@@ -337,10 +337,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     return next;
   }
 
-  function post(intent: EditorIntent, picksAsset = false): Promise<TransactionPostResult> {
-    const { headRev, buildId } = store.getState();
+  function post(intent: EditorIntent, baseRev = store.getState().headRev, picksAsset = false) {
     const { leaseToken, sessionId, api } = options;
-    const body = toTransactionBody(intent, { baseRev: headRev, leaseToken, baseBuildId: buildId, sessionId });
+    const { buildId: baseBuildId } = store.getState();
+    const body = toTransactionBody(intent, { baseRev, leaseToken, baseBuildId, sessionId });
     return answerOf(picksAsset ? postAsset(api, body) : api.postTransaction(body));
   }
 
@@ -383,7 +383,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       if (!isActive() || store.getState().readOnly) return;
       const { headRev: baseRev, buildId } = store.getState();
       const selectsAsset = picksAsset();
-      const answer = post(intent, selectsAsset);
+      const answer = post(intent, baseRev, selectsAsset);
       const waitWithAnswer = () => {
         const logged = pending?.logged;
         const changedMeanwhile = store.getState().headRev !== (logged ?? baseRev);
@@ -570,7 +570,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     const readOnly = { saved: 'read-only', readOnly: true, error } as const;
     store.setState(readOnly);
     try {
-      const snapshot = await options.api.getSnapshot();
+      const snapshot = await newest(options.api.getSnapshot, store);
       if (isActive()) showSnapshot(snapshot, readOnly);
     } catch {
       if (isActive()) store.setState(readOnly);

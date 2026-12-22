@@ -17,12 +17,15 @@ export const toasts = () => notifyState().toasts.map(({ text }) => text);
 
 /**
  * An editor on a server that saves each edit once at most and keeps a log, as the design API does. The server can be
- * `away`, save an edit without its answer arriving (`unheard`) or answer with a status of its own.
+ * `away`, save an edit without its answer arriving (`unheard`) or answer with a status of its own. An `old` one does
+ * not know an edit again that it has saved, so that only its log can tell.
  */
 export function open({
   renewLease,
   sleep,
+  old = false,
 }: {
+  old?: boolean;
   renewLease?: () => Promise<LeaseResult | undefined>;
   /** What happens between two tries. */
   sleep?: () => Promise<void>;
@@ -38,36 +41,41 @@ export function open({
   };
   const overrides = new Map<string, unknown>();
   const save = (body: Pick<TransactionBody, 'label' | 'commands' | 'patches' | 'inverse'>, leaseToken: number) => {
-    const inverseCommands = body.commands.map((command): EditorCommand => {
-      if (command.op === 'invoke') throw new Error('unexpected invoke');
+    const inverseCommands = body.commands.flatMap((command): EditorCommand[] => {
+      if (command.op === 'invoke') return [];
       const { control, targets } = command;
       const before = overrides.has(control)
         ? { op: 'set' as const, control, targets, value: overrides.get(control) }
         : { op: 'reset' as const, control, targets };
       if (command.op === 'set') overrides.set(control, command.value);
       else overrides.delete(control);
-      return before;
+      return [before];
     });
     server.doc = apply(server.doc, body.patches);
     server.rev += 1;
     server.log.push({ ...body, rev: server.rev, leaseToken } as Transaction);
-    return inverseCommands;
+    return inverseCommands.length > 0 ? inverseCommands : undefined;
   };
   const reach = async <Answer>(answer: Answer): Promise<Answer> => {
     if (server.is === 'away') throw new Error('offline');
     if (typeof server.is === 'number') throw new ApiError(server.is, {});
     return answer;
   };
+  const answers = new Map<string, TransactionPostResult>();
   const postTransaction = vi.fn(async (body: TransactionBody): Promise<TransactionPostResult> => {
     server.tries.push(body.label);
     if (typeof server.is === 'number') return { ok: false, kind: 'failure', status: server.is, message: 'api' };
     await reach(undefined);
+    const again = old ? undefined : answers.get(JSON.stringify(body));
+    if (again) return again;
     if (body.baseRev !== server.rev) return { ok: false, kind: 'conflict', headRev: server.rev };
     if (body.label === server.refuses) return { ok: false, kind: 'failure', status: 422, message: 'api 422' };
     if (body.leaseToken !== server.lease) return { ok: false, kind: 'lease-lost', holder: 'other-session' };
     const inverseCommands = save(body, body.leaseToken);
+    const answer = { ok: true as const, rev: server.rev, inverseCommands };
+    answers.set(JSON.stringify(body), answer);
     if (server.is === 'unheard') throw new Error('offline');
-    return { ok: true, rev: server.rev, inverseCommands };
+    return answer;
   });
   /** What the running game was sent last, and how it can refuse it. */
   const game = { shows: doc(), refused: undefined as DesignRefused | undefined };

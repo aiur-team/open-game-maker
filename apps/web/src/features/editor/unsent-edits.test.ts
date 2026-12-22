@@ -62,7 +62,7 @@ describe('edits made while the server is away', () => {
     },
   );
 
-  it('are not saved twice when only the answer got lost', async () => {
+  it('are not saved twice when only the answer got lost, and can be undone', async () => {
     const { server, store, edit, saved, allSaved } = open();
     server.is = 'unheard';
     await edit('light', 'night');
@@ -71,7 +71,11 @@ describe('edits made while the server is away', () => {
     server.is = 'well';
     await allSaved();
     expect(saved()).toEqual(['light night', 'fog true']);
-    expect(store.getState()).toMatchObject({ headRev: 6, canUndo: true });
+    expect(store.getState().headRev).toBe(6);
+    await store.getState().undo();
+    await store.getState().undo();
+    expect(server.doc).toEqual(doc());
+    expect(saved().slice(2)).toEqual(['Undo fog true', 'Undo light night']);
   });
 
   it('are made again on what another tab has saved meanwhile', async () => {
@@ -92,19 +96,22 @@ describe('edits made while the server is away', () => {
     expect(server.doc.globals).toEqual({ light: 'cave', music: 'calm' });
   });
 
-  it('are not saved twice either when another tab has saved after the lost answer', async () => {
-    const { server, store, edit, another, saved, allSaved } = open();
-    server.is = 'unheard';
-    await edit('light', 'night');
-    server.is = 'away';
-    await edit('fog', true);
-    another('light', 'cave');
-    server.is = 'well';
-    await allSaved();
-    expect(saved()).toEqual(['light night', 'other light', 'fog true']);
-    expect(server.doc.globals).toEqual({ light: 'cave', fog: true });
-    expect(store.getState().doc).toEqual(server.doc);
-  });
+  it.each([true, false])(
+    'are not saved twice when another tab has saved after the lost answer (old: %s)',
+    async (old) => {
+      const { server, store, edit, another, saved, allSaved } = open({ old });
+      server.is = 'unheard';
+      await edit('light', 'night');
+      server.is = 'away';
+      await edit('fog', true);
+      another('light', 'cave');
+      server.is = 'well';
+      await allSaved();
+      expect(saved()).toEqual(['light night', 'other light', 'fog true']);
+      expect(server.doc.globals).toEqual({ light: 'cave', fog: true });
+      expect(store.getState().doc).toEqual(server.doc);
+    },
+  );
 });
 
 describe('edits that wait when', () => {

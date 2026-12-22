@@ -5,13 +5,13 @@ import type { StoreApi } from 'zustand/vanilla';
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { holdToast, pushToast } from '../../lib/notify/slice';
-import type { TransactionPostResult } from './api';
+import type { DesignSnapshot, TransactionPostResult } from './api';
 import { replayChecked } from './asset-selection';
 import type { EditorSessionOptions, EditorSessionState } from './session';
 import { inverseIntent } from './session-history';
 import type { EditorIntent } from './transactions';
 
-/** An answer that takes longer no longer holds up the next edit. */
+/** An answer that takes longer no longer holds up the next edit. The request goes on, and nothing is sent again yet. */
 const PATIENCE_MS = 2_000;
 const FIRST_PAUSE_MS = 500;
 /** Also after a long gap an edit is saved soon after the server is back. */
@@ -40,8 +40,11 @@ type Session = {
   store: StoreApi<EditorSessionState>;
   options: Pick<EditorSessionOptions, 'api' | 'leaseToken' | 'retryDelayMs'>;
   isActive(): boolean;
-  /** Every try has the same revision to go on, so the server can save an edit once at most. */
-  post(intent: EditorIntent): Promise<TransactionPostResult>;
+  /**
+   * Every try names the revision the edit was made on, the newest one if none is given. Only one change can follow a
+   * revision, so the server saves an edit once at most, and gives a second try the answer of the first.
+   */
+  post(intent: EditorIntent, baseRev?: number): Promise<TransactionPostResult>;
   sleep(milliseconds: number): Promise<void>;
   /** Brings the running game to the design on the screen, which `last` made, or `isBack` after a refusal. */
   show(last?: EditorIntent, isBack?: boolean): void;
@@ -93,19 +96,20 @@ export class UnsentEdits {
   /** Editing has ended, and the edits in line are lost with it. A game that starts now must not show them. */
   drop(): void {
     if (this.line.length > 0) {
-      this.line = [];
+      const { logged } = this.line[0]!;
+      if (logged !== undefined) this.confirm(logged);
+      if (this.line.splice(0).length > 0) pushToast('Not saved');
       this.session.store.setState({ doc: this.saved!, saved: 'saved' });
       this.session.show(undefined, true);
-      pushToast('Not saved');
     }
     this.behind = false;
     this.wake();
     this.letGo();
   }
 
-  /** Takes a change of the saved design, unless nothing waits. */
+  /** Takes a change of the saved design, unless nothing waits any more, though the last answer may still be on its way. */
   receive(transaction: Transaction): boolean {
-    if (!this.sending) return false;
+    if (!this.sending || !this.open) return false;
     const isFirst = this.isFirst(transaction);
     if (isFirst) this.line[0]!.logged = transaction.rev;
     // The server's answer to a second try, that it has a newer design, was about this edit itself.
@@ -151,15 +155,17 @@ export class UnsentEdits {
   /** False when the server gave no answer. */
   private async sendFirst(): Promise<boolean> {
     const first = this.line[0]!;
-    if (first.logged !== undefined && !first.answer) return this.confirm(first.logged);
-    const result = await (first.answer ?? this.session.post(withUndoCommands(first)));
+    const madeOn = first.logged === undefined ? undefined : first.logged - 1;
+    const result = await (first.answer ?? this.session.post(withUndoCommands(first), madeOn));
     first.answer = undefined;
     if (this.line[0] !== first) return true;
     if (result.ok) return this.confirm(result.rev, result.inverseCommands);
-    if (first.logged !== undefined) return this.confirm(first.logged);
+    const isError = result.kind === 'failure' && result.status === 500;
+    // It is saved. Only the server's answer says how to undo it, so it is asked for again.
+    if (first.logged !== undefined) return (isError || !isUnanswered(result)) && this.confirm(first.logged);
     if (isUnanswered(result)) {
       first.renewed = false;
-      first.errors = (first.errors ?? 0) + (result.kind === 'failure' && result.status === 500 ? 1 : 0);
+      first.errors = (first.errors ?? 0) + (isError ? 1 : 0);
       return first.errors >= ERRORS_TO_REFUSE && this.failed(first);
     }
     if (result.kind === 'lease-lost') return this.renewLease(first, result.holder);
@@ -286,6 +292,13 @@ function sayNotSavedYet(): () => void {
 /** The server knows how to undo a step once it has saved it, so an Undo made in the gap learns it late. */
 function withUndoCommands({ intent, undoes }: UnsentEdit): EditorIntent {
   return undoes ? { ...intent, commands: undoes.inverseCommands ?? [] } : intent;
+}
+
+/** The saved design, read again if somebody else has saved while it was read. */
+export async function newest(read: () => Promise<DesignSnapshot>, store: StoreApi<EditorSessionState>) {
+  let snapshot = await read();
+  for (let again = 0; again < 5 && snapshot.rev < store.getState().headRev; again += 1) snapshot = await read();
+  return snapshot;
 }
 
 const isAway = (status: number) => status >= 500 || status === 408 || status === 429;
