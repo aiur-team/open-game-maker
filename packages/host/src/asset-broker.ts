@@ -119,9 +119,7 @@ export function serveAssetPort(
     throw new TypeError('invalid live preview');
   if (limits.snapshotId !== undefined && (!limits.frameBinding || limits.previewTicket || limits.liveTicket))
     throw new TypeError('unexpected snapshot');
-  const maxAssetBytes = limits.maxAssetBytes ?? MAX_BYTES;
-  const maxBufferedBytes = limits.maxBufferedBytes ?? MAX_BUFFERED_BYTES;
-  const idleTimeoutMs = limits.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
+  const { maxAssetBytes = MAX_BYTES, maxBufferedBytes = MAX_BUFFERED_BYTES, idleTimeoutMs = IDLE_TIMEOUT_MS } = limits;
   if (
     !Number.isSafeInteger(maxAssetBytes) ||
     maxAssetBytes < 1 ||
@@ -253,7 +251,8 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
+  const scope = { ...limits, gameId, buildId, maxBytes: maxAssetBytes, waiting: queue };
+  const hashStore = frameHashStore(scope, (path, headers, signal) =>
     fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
   );
   let active = 0;
