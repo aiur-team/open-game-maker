@@ -15,10 +15,14 @@ export const boardAsset = (path: string) => readFileSync(new URL(path, board));
 export async function openShell(
   page: Page,
   game: keyof typeof outlines,
-  { stage, manifest: extra }: { stage?: string; manifest?: Record<string, unknown> } = {},
+  {
+    stage,
+    manifest: extra,
+    preview = true,
+  }: { stage?: string; manifest?: Record<string, unknown>; preview?: boolean } = {},
 ) {
   /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
-  await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
+  if (preview) await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page, undefined, game);
   await page.route('**/api/v1/energy', (route) => route.fulfill({ json: energy }));
@@ -53,7 +57,7 @@ export async function openShell(
   }
   await page.goto('/g/game?mode=edit&test');
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  if (preview) await expect(page.locator('.ogm-board.ev')).toBeVisible();
 }
 
 /* The boards' bar shows Minerals 62 and Gas 40. */

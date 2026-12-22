@@ -2664,6 +2664,7 @@ export function GameScreen({
             accessUnavailable: game.isError,
             retryAccess: () => game.refetch(),
             jobBranch,
+            title: game.data?.title,
           }}
         />
       ) : null}

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type FocusEvent,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
@@ -14,7 +23,7 @@ import { EditorHostsContext } from './panel-parts';
 import { defaultTrail, PanelContent } from './PanelContent';
 import { PanelNav } from './PanelNav';
 import { useEditorSize } from './size';
-import { editorSlots, type EditorSlots } from './slots';
+import { editorSlots, panelSlot, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 import { ToolNav } from './ToolNav';
 import { TopBar } from './TopBar';
@@ -52,6 +61,12 @@ function useEditorPlace(categories: readonly EditorCategory[], leave: (category:
     openSettings,
     openProperties,
   };
+}
+
+/** The shoulder buttons focus a whole nav, which has no box of its own to steer from: its first control takes over. */
+function focusFirstControl({ target }: FocusEvent<HTMLElement>) {
+  if (target.matches('[data-focus-zone]'))
+    target.querySelector<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)')?.focus();
 }
 
 /**
@@ -132,11 +147,28 @@ export function EditorShell({
     size === 'portrait' &&
     (dragging || (nav.collapsed.tools ?? (chip?.kind !== 'assets' || settings !== undefined || thing !== undefined)));
   const toolsCollapsed = size === 'portrait' ? toolsFolded : (nav.collapsed.tools ?? false);
+  const shows = settings ? 'settings' : thing && size !== 'desktop' ? 'properties' : chip && panelSlot(chip, controls);
+  /* The boards fill the page with the game, except one whose picture has a fixed, wide shape (V2RestoreBound). */
+  const { fit, minLogical } = manifest.presentation;
+  const framed = fit === 'fixed' && minLogical.w > minLogical.h && !bar.playing;
+  const stage = editor.compareRoot;
+  useLayoutEffect(() => {
+    if (!framed) return;
+    stage?.style.setProperty('--stage-ratio', `${minLogical.w} / ${minLogical.h}`);
+    return () => void stage?.style.removeProperty('--stage-ratio');
+  }, [framed, stage, minLogical.w, minLogical.h]);
 
   return (
     <EditorShellContext.Provider value={shell}>
       <EditorHostsContext.Provider value={hosts}>
-        <div className="ogm-board cat ev" data-size={size} data-tools={toolsCollapsed ? undefined : 'open'}>
+        <div
+          className="ogm-board cat ev"
+          data-size={size}
+          data-tools={toolsCollapsed ? undefined : 'open'}
+          data-shows={shows}
+          data-framed={framed || undefined}
+          onFocus={focusFirstControl}
+        >
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="ctop">
             <TopBar
               bar={bar}
@@ -145,14 +177,14 @@ export function EditorShell({
             />
           </FocusZone>
           {category && places && !bar.playing ? (
-            <FocusZone id={EDITOR_FOCUS_ZONES.rail} className="zone">
+            <FocusZone id={EDITOR_FOCUS_ZONES.rail}>
               <ToolNav collapsed={toolsCollapsed} onCollapse={(collapsed) => nav.setCollapsed('tools', collapsed)}>
                 <Tools />
               </ToolNav>
             </FocusZone>
           ) : null}
           {category && !bar.playing ? (
-            <FocusZone id={EDITOR_FOCUS_ZONES.palette} className={size === 'portrait' ? 'stack' : 'zone'}>
+            <FocusZone id={EDITOR_FOCUS_ZONES.palette} className={size === 'portrait' ? 'stack' : undefined}>
               <PanelNav
                 collapsed={(nav.collapsed.panel ?? false) && !thing}
                 onCollapse={(collapsed) => {
@@ -172,7 +204,7 @@ export function EditorShell({
           ) : null}
           <div className="overlay" ref={setOverlay} />
         </div>
-        {editor.compareRoot
+        {stage
           ? createPortal(
               <>
                 <Canvas />
@@ -180,7 +212,7 @@ export function EditorShell({
                   <Layer key={index} />
                 ))}
               </>,
-              editor.compareRoot,
+              stage,
             )
           : null}
       </EditorHostsContext.Provider>

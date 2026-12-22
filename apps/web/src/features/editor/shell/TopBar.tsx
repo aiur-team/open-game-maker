@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { useEnergy } from '../../energy/api';
@@ -128,13 +128,20 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
   );
 }
 
+/** Resources for this game. The address keeps its search, so the editor behind it stays the same one. */
 function ResourcesLink() {
+  const { gameId } = useEditorShell();
+  const { search } = useLocation();
   const sources = useEnergy().data?.sources ?? [];
   const minerals = remainingPercent(resourceReadings(sources, 'minerals'));
   const gas = remainingPercent(resourceReadings(sources, 'gas'));
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value} percent`);
   return (
-    <Link className="res top48" to="/settings/energy" aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}>
+    <Link
+      className="res top48"
+      to={{ pathname: `/g/${encodeURIComponent(gameId)}/resources`, search }}
+      aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}
+    >
       <img src="/resources/minerals.svg" alt="" />
       {minerals ?? '–'}
       <span className="sep" />

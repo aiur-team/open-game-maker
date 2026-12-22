@@ -73,6 +73,23 @@ describe('the navs', () => {
     expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
   });
 
+  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', () => {
+    renderEditor({ slots: { assets: () => <p>Cards</p> } });
+    const drawer = () => screen.getByRole('region', { name: 'Catalogue' });
+    const swipe = (from: Element, ...[x, y]: number[]) => {
+      fireEvent.pointerDown(from, { clientX: 100, clientY: 600 });
+      fireEvent.pointerUp(from, { clientX: 100 + x!, clientY: 600 + y! });
+    };
+    swipe(screen.getByText('Cards'), 0, 90);
+    swipe(drawer().querySelector('.grab')!, 0, 30);
+    swipe(chips().getByRole('button', { name: 'Environment' }), -120, 60);
+    expect(screen.getByText('Cards')).toBeVisible();
+    swipe(drawer().querySelector('.grab')!, 0, 90);
+    expect(screen.queryByText('Cards')).toBeNull();
+    swipe(chips().getByRole('button', { name: 'Environment' }), 0, -90);
+    expect(screen.getByText('Cards')).toBeVisible();
+  });
+
   it('opens a folded category nav from its one tile', () => {
     renderEditor({ size: 'landscape' });
     press('Collapse the categories');
@@ -146,6 +163,46 @@ describe('snap and grid', () => {
     fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
     expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
   });
+});
+
+it('gives a canvas that shows the running level the tools and the grid, and no arena', () => {
+  const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
+  const close = vi.fn();
+  /* `level` joins the contract with #3015. */
+  const level = { ...arena, id: 'level', label: 'Level', canvas: 'level' } as unknown as typeof arena;
+  renderEditor({ categories: [level, sound], arena: { close, active: false } as never });
+  expect(navs()).toEqual(['top', 'left', 'bottom']);
+  fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('switch', { name: 'Snap' })).toBeVisible();
+  fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
+  expect(close).not.toHaveBeenCalled();
+});
+
+it('opens Resources for the edited game, keeping the version it is on', () => {
+  renderEditor();
+  expect(screen.getByRole('link', { name: /^Minerals unknown/ })).toHaveAttribute(
+    'href',
+    '/g/game/resources?mode=edit&v=b_side',
+  );
+});
+
+it('frames a game with a fixed, wide shape between the navs until it is played', () => {
+  const stage = document.createElement('div');
+  const ratio = () => stage.style.getPropertyValue('--stage-ratio');
+  const presentation = (fit: string, w: number, h: number) =>
+    ({ manifest: { presentation: { orientation: 'any', minLogical: { w, h }, fit } }, compareRoot: stage }) as never;
+  const wide = renderEditor(presentation('fixed', 240, 160));
+  expect(ratio()).toBe('240 / 160');
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed');
+  wide.update({ bar: { ...wide.shell.bar, playing: true } });
+  expect(ratio()).toBe('');
+  expect(document.querySelector('.ev')).not.toHaveAttribute('data-framed');
+  wide.unmount();
+  for (const shape of [presentation('fixed', 160, 240), presentation('responsive', 240, 160)]) {
+    const { unmount } = renderEditor(shape);
+    expect(ratio()).toBe('');
+    unmount();
+  }
 });
 
 describe('slots', () => {
