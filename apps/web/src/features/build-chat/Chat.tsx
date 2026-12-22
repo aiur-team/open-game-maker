@@ -91,7 +91,7 @@ export function Chat({
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const scopedGameId = draft?.scopeKey ? target.gameId : undefined;
   const { messages, thinking, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
-  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, ticketHeaderVisible, messages);
+  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, ticketHeaderVisible, messages, onBack);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -232,7 +232,7 @@ export function Chat({
   return (
     <TaskScope layout={ticketViews.layout} thread={ticketViews.thread}>
       <section className="build-chat-chat" aria-label={`${title} build chat`}>
-        <ChatHead title={title} onBack={onBack} costPills={costPills} heading={heading} />
+        <ChatHead title={title} onBack={onBack} costPills={costPills} heading={heading && !ticketViews.ticketChat} />
         {ticketViews.navigation}
         {paused && (
           <p className="build-chat-paused" role="status">

@@ -67,8 +67,8 @@ afterEach(() => {
   auth.sessionId = 'session-1';
 });
 
-function Example({ heading = false, visible = true }: { heading?: boolean; visible?: boolean }) {
-  const views = useJobTicketViews(buildChatJob(), heading, visible, []);
+function Example({ inPlay = false, visible = true, onBack = () => {} }: ExampleProps) {
+  const views = useJobTicketViews(buildChatJob(), inPlay, inPlay ? undefined : visible, [], onBack);
   return (
     <TaskScope layout={views.layout} thread={views.thread}>
       {views.navigation}
@@ -77,11 +77,12 @@ function Example({ heading = false, visible = true }: { heading?: boolean; visib
     </TaskScope>
   );
 }
-function show() {
+type ExampleProps = { inPlay?: boolean; visible?: boolean; onBack?(): void };
+function show(props?: ExampleProps) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (visible: boolean) => (
     <QueryClientProvider client={client}>
-      <Example visible={visible} />
+      <Example {...props} visible={visible} />
     </QueryClientProvider>
   );
   const view = render(tree(true));
@@ -101,6 +102,16 @@ it('heads the editor chat with the task’s title over the picture of its work',
   expect(screen.queryByRole('progressbar')).toBeNull();
   // The editor's own menu is on screen beside this pane.
   expect(screen.queryByRole('link', { name: /^Menu/u })).toBeNull();
+});
+
+// Kevin 2026-12-22: "the user knows which chat theyre talking to", with the same header while playing.
+it('heads the in-play chat the same way, and its Back leaves that chat', async () => {
+  const onBack = vi.fn();
+  show({ inPlay: true, onBack });
+  expect(await screen.findByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  expect(picture()).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(onBack).toHaveBeenCalledOnce();
 });
 
 it('shows where the task stands and its links on the Task tab, with no Reviews control', async () => {

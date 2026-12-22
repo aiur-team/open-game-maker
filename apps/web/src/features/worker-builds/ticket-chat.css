@@ -2,7 +2,7 @@
  * The approved PR 3149 ticket chat, copied from docs/design/ux-canvas/project/TicketChat.dc.html (helmet line 16:
  * .ticket-title, .chat-switch) and WorkflowProgress.dc.html (lines 30-40: .chat-pane, .chat-header, .pane-tabs,
  * .chat-thread, .chat-composer; lines 77 and 82: the 420px pane from 700px up), with chat.css's .ticket-image-nav
- * and .chat .msg fills. `.ticket-chat` marks the host: the Edit chat pane and the Activity ticket dialog.
+ * and .chat .msg fills. `.ticket-chat` marks the host: the Edit chat pane, the in-play chat and the task window.
  */
 .ticket-chat-header {
   position: relative;
@@ -105,7 +105,7 @@
   min-height: 0;
 }
 
-.ticket-chat .build-chat-messages {
+.ticket-chat .build-chat-messages:not(.build-chat-voice) {
   flex: 1;
   min-height: 0;
   max-height: none;
@@ -114,13 +114,13 @@
 }
 
 /* The board's pane has a plain rule edge on wide screens and no edge on phones. */
-.ogm-glass-sheet.ticket-chat::before {
+:is(.ogm-glass-sheet, .ogm-glass-pane).ticket-chat::before {
   display: none;
 }
 
 /* WorkflowProgress.dc.html lines 30 and 82: `.chat-pane` has no shadow and no blur of its own (Activity's desktop
    ticket modal is a strong glass pane, Activity.dc.html line 259). */
-.ogm-glass-sheet.ticket-chat {
+:is(.ogm-glass-sheet, .ogm-glass-pane).ticket-chat {
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -273,19 +273,18 @@
 .ticket-chat-column[hidden] {
   display: none;
 }
-.ticket-chat-column .history-thread {
+:is(.ticket-chat-column, .build-chat-dock) .history-thread {
   margin: 0 12px 10px;
   padding: 4px 2px 6px;
 }
 .ticket-chat .fixbar {
   margin: 0 12px 18px;
 }
-.review-ticket-dialog:has(.ticket-chat-column:not([hidden])) .ticket-chat-tabs {
+.review-ticket-dialog:has(.ticket-chat-column:not([hidden])) .ticket-chat-tabs,
+.build-chat-dock .build-chat-chat:not(:has(> .tab-list)) .ticket-chat-tabs {
   margin-bottom: 6px;
 }
-.review-ticket-dialog .history-thread,
-.review-ticket-dialog .tab-list,
-.review-ticket-dialog .tkm-side {
+:is(.review-ticket-dialog, .build-chat-dock) :is(.history-thread, .tab-list, .tkm-side) {
   scrollbar-width: none;
 }
 .ticket-chat .fixbar .ogm-glass-composer {
@@ -293,6 +292,19 @@
 }
 .tkm-chat .fixbar {
   margin: 0 16px 16px;
+}
+/* What the chat says about itself stands outside its log, as wide as the bar. Chat's own wrapper has no class. */
+:is(.build-chat-panel, .job-conversation-models)
+  :is(.build-chat-chat, .build-chat-chat > div:not([class]))
+  > :is(p, .ogm-glass-button, .scope-offers, .scope-allowance) {
+  margin: 4px 12px 8px;
+}
+/* The sign-in step's card is as wide as the bar under it. */
+.ticket-chat .chat-signin {
+  padding-inline: 12px;
+}
+.tkm-chat .chat-signin {
+  padding-inline: 16px;
 }
 /* The gutter is padding, so the glow of the requests that wait is not cut at the sides. */
 :is(.ticket-chat, .build-chat-chat) .tab-list {
@@ -357,15 +369,15 @@
   }
 }
 @media (max-width: 999px) and (max-height: 500px) {
-  .review-ticket-dialog .ticket-chat-tabs {
+  :is(.review-ticket-dialog, .build-chat-dock) .ticket-chat-tabs {
     position: absolute;
-    right: 66px;
-    top: 10px;
+    right: calc(var(--safe-r) + 66px);
+    top: calc(var(--safe-t) + 10px);
     width: 260px;
     margin: 0;
     z-index: 3;
   }
-  .review-ticket-dialog .ticket-chat-header::after {
+  :is(.review-ticket-dialog, .build-chat-dock) .ticket-chat-header:has(~ .ticket-chat-tabs)::after {
     order: 1;
     flex: 0 0 260px;
     content: '';
@@ -376,7 +388,7 @@
   .review-ticket-dialog .ticket-chat-column {
     margin-top: -2px;
   }
-  .review-ticket-dialog .tab-list {
+  :is(.review-ticket-dialog, .build-chat-dock) .tab-list {
     padding-top: 14px;
   }
 }

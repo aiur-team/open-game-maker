@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { GlassButton, GlassPinnedNav } from '../../components/glass';
+import { TicketChatHeader } from '../worker-builds/TicketChatHeader';
 
-/** A build chat's pinned head: Back, the title, then any cost pills. A window that names the chat itself needs only
+/** A build chat's head: the task window's header with any cost pills. A place that names the chat itself needs only
     the pills. */
 export function ChatHead({
   title,
@@ -17,12 +17,8 @@ export function ChatHead({
 }) {
   if (!heading) return costPills && <div className="build-chat-edit-cost">{costPills}</div>;
   return (
-    <GlassPinnedNav className="build-chat-chat-head">
-      <GlassButton className="build-chat-back" size="sm" onClick={onBack}>
-        Back
-      </GlassButton>
-      <h3>{title}</h3>
+    <TicketChatHeader title={title} onBack={onBack}>
       {costPills}
-    </GlassPinnedNav>
+    </TicketChatHeader>
   );
 }

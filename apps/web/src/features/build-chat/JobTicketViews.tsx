@@ -24,6 +24,7 @@ export function useJobTicketViews(
   heading: boolean,
   visible: boolean | undefined,
   messages: readonly StreamedChatMessage[],
+  onBack: () => void,
 ) {
   const outerLayout = useReviewLayout();
   const outerThread = useTaskThread();
@@ -56,15 +57,16 @@ export function useJobTicketViews(
 
   const thread: TaskThreadData | undefined = task && { target: task, creatorId, data };
   const tabs = task && <TicketChatTabs tab={tab} onTab={setTab} />;
-  const navigation =
-    task && editorHeader ? (
-      <>
-        <TicketChatHeader title={detail.data?.title ?? task.title} {...picture} onBack={closeChat} />
-        {tabs}
-      </>
-    ) : (
-      tabs && <GlassPinnedNav className="build-chat-tabs">{tabs}</GlassPinnedNav>
-    );
+  // A plain window has its own header, so a job that gets its task there adds only the tabs.
+  const named = task && (heading || editorHeader);
+  const navigation = named ? (
+    <>
+      <TicketChatHeader title={detail.data?.title ?? task.title} {...picture} onBack={heading ? onBack : closeChat} />
+      {tabs}
+    </>
+  ) : (
+    tabs && <GlassPinnedNav className="build-chat-tabs">{tabs}</GlassPinnedNav>
+  );
   return {
     layout: outerLayout ?? layout,
     thread: outerThread ?? thread,
@@ -87,6 +89,6 @@ export function useJobTicketViews(
       </div>
     ),
     showChat: !task || tab === 'chat',
-    ticketChat: Boolean(editorHeader && task),
+    ticketChat: Boolean(named),
   };
 }

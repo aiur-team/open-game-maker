@@ -21,7 +21,7 @@ test('a paused build reason stays above scrolling messages', async ({ page }) =>
   );
   await page.goto('/all?test');
   await openBuildChat(page);
-  await expect(page.locator('.build-chat-chat-head')).toHaveClass(/ogm-pinned-nav/);
+  await expect(page.locator('.build-chat-dock .ticket-chat-header')).toHaveClass(/ogm-pinned-nav/);
   const status = page.locator('.build-chat-paused');
   await expect(status).toHaveText('Paused: budget used up');
   await expect(status).toBeVisible();
@@ -43,23 +43,22 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toHaveAttribute('data-building', 'true');
   await openBuildChat(page);
 
-  const nav = page.locator('.build-chat-chat-head');
+  const nav = page.locator('.build-chat-dock .ticket-chat-header');
   await expect(nav).toHaveClass(/ogm-pinned-nav/);
   expect(await nav.evaluate((el) => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
   const log = page.getByRole('log');
   await log.evaluate((el) => (el.scrollTop = 140));
   expect(
     await log.evaluate((el) => {
-      const nav = document.querySelector('.build-chat-chat-head')!.getBoundingClientRect();
+      const nav = document.querySelector('.build-chat-dock .ticket-chat-header')!.getBoundingClientRect();
       return [...el.querySelectorAll('.build-chat-row')].some((message) => {
         const row = message.getBoundingClientRect();
         return row.top < nav.bottom && row.bottom > nav.top;
       });
     }),
   ).toBe(true);
-  const title = page.locator('.build-chat-chat-head h3');
-  await expect(title).toHaveText('Add the moonlit door · Main version');
-  await expect(title).toHaveCSS('text-overflow', 'ellipsis');
+  const title = nav.getByRole('heading');
+  await expect(title).toHaveText('Add the moonlit door');
   const titleBox = await title.boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();
   expect(titleBox).not.toBeNull();
@@ -77,9 +76,6 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   const panel = page.locator('.build-chat-panel');
   await expect(panel).toBeVisible();
   expect((await panel.boundingBox())!.height).toBeCloseTo(page.viewportSize()!.height, 4);
-  expect(
-    Number.parseFloat(await panel.evaluate((element) => getComputedStyle(element).paddingBottom)),
-  ).toBeGreaterThanOrEqual(12);
 
   await expect(page.locator('.build-chat-row.media img')).toHaveCount(2);
   const clip = page.locator('.build-chat-row.media video');
@@ -92,6 +88,8 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
 
   const postedText = 'Make the moonlight warmer';
   const composer = page.locator('aiur-composer');
+  const field = (await composer.boundingBox())!;
+  expect(field.y + field.height).toBeLessThanOrEqual(page.viewportSize()!.height - 12);
   await composer.locator('textarea').fill(postedText);
   await composer.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText(postedText, { exact: true })).toHaveCount(1);
@@ -119,10 +117,13 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(panelBox!.y + panelBox!.height);
   await expect(composer).toBeInViewport();
 
+  // On its side a phone has little height: the switch stands in the header's row and the chat has the whole width.
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator('.build-chat-landscape-list')).toBeVisible();
-  await expect(page.locator('.build-chat-chat-layout')).toHaveCSS('display', 'grid');
-  await expect(page.locator('.build-chat-panel')).toHaveCSS('height', '390px');
+  await expect(panel).toHaveCSS('height', '390px');
+  const [back, turned] = [await nav.getByRole('button', { name: 'Back' }).boundingBox(), await tabs.boundingBox()];
+  expect(turned!.y).toBeLessThan(back!.y + back!.height);
+  expect(turned!.x + turned!.width).toBeLessThan((await page.locator('.studio-menu-control').boundingBox())!.x);
+  expect((await composer.boundingBox())!.width).toBeGreaterThan(800);
 });
 
 // Kevin (#2954 r3): the in-game chat sheet has no sun (model settings) button.

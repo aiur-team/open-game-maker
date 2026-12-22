@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { GlassOrb, GlassPinnedNav, GlassSegmented } from '../../components/glass';
 import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
@@ -18,6 +18,7 @@ export function TicketChatHeader({
   cover,
   requestsElsewhere,
   onBack,
+  children,
 }: {
   title: string;
   titleId?: string;
@@ -26,6 +27,8 @@ export function TicketChatHeader({
   cover?: boolean;
   requestsElsewhere?: number;
   onBack(): void;
+  /** What stands beside the title, such as a request's cost. */
+  children?: ReactNode;
 }) {
   return (
     <GlassPinnedNav
@@ -39,6 +42,7 @@ export function TicketChatHeader({
       <h2 id={titleId} className="ticket-chat-title h3">
         <span>{title}</span>
       </h2>
+      {children}
       {image && cover && <span className="ticket-chat-cover" />}
       {requestsElsewhere !== undefined && <GlassReviewMenuLink count={requestsElsewhere} compact />}
     </GlassPinnedNav>

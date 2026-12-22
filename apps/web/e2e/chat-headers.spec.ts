@@ -40,7 +40,7 @@ test('the in-play chat names the task and keeps messages out of its header', asy
   await page.goto('/all?test');
   await openBuildChat(page);
   const chat = page.locator('.build-chat-dock .build-chat-chat');
-  await expectClearHeader(chat, '.build-chat-chat-head', '.build-chat-tabs', job.plan.title);
+  await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-tabs', job.plan.title);
 });
 
 // Kevin, 2026-12-22: "pin message chats to the bottom in all contexts", and the switch "to take up full width".
@@ -94,7 +94,7 @@ test('Ask for a change while playing keeps messages out of its header', async ({
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Ask for a change' }).first().click();
   const chat = page.locator('.build-chat-dock .build-chat-chat');
-  await expectClearHeader(chat, '.build-chat-chat-head', '.build-chat-chat-head', 'Moon Gate');
+  await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-header', 'Moon Gate');
 });
 
 test('a live call keeps its transcript clear of the messages in the in-play chat', async ({ page }) => {
