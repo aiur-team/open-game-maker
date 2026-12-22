@@ -175,11 +175,9 @@ it('is back in a running match before its time is up, and the others play on', a
   await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause'])));
   sleeper.restore();
   await vi.waitFor(() => expect(heard).toEqual(others.map(() => ['net.pause', 'net.resume'])), 3_000);
-  expect(sleeper.store.getState()).toMatchObject({
-    status: 'connected',
-    epochAtWelcome: epoch,
-    you: { playerIndex: 1 },
-  });
+  // The others hear of the resume a moment before his own page is welcomed.
+  const inHisSeat = { status: 'connected', epochAtWelcome: epoch, you: { playerIndex: 1 } };
+  await vi.waitFor(() => expect(sleeper.store.getState()).toMatchObject(inHisSeat));
   expect(room.state.seats[1]).toMatchObject({ userId: 'sleeper', connected: true, forfeited: false });
   expect(room.state).toMatchObject({ epoch, pausedAt: 0 });
 }, 20_000);

@@ -835,7 +835,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const occupied = [...this.state.seats].filter((row) => row.userId !== '' && !row.forfeited);
     const pauserSeated = occupied.some((row) => row.userId === this.state.matchPausedBy);
     const allowed = seat.userId === this.state.matchPausedBy || occupied.length === 2 || !pauserSeated;
-    this.matchAwayHolds.delete(seat.userId);
+    // He looks at the page again, and his game still has to run up to the common stop.
+    if (this.matchAwayHolds.delete(seat.userId) && this.state.pausedAt !== 0) this.armMatchAckTimeout();
     if (allowed) this.matchResumeRequested = true;
     if (this.matchAwayHolds.size > 0) return;
     if (occupied.some((row) => !row.connected)) return;
