@@ -81,13 +81,12 @@ published builds read their blobs through `VITE_GAMES_CDN_ORIGIN` instead (below
 
 Publish also uploads what a frame needs besides the build's own objects:
 
-- the frame runtime (`<sha256>.runtime`, the `@gm/host` frame bundle) and the frame's entry page (`<sha256>.html`), which
-  pins the runtime by SRI;
+- the frame runtime (the `@gm/host` frame bundle) and the frame's entry page, which runs only the runtime it names by hash;
 - the cache plan, the files the games host rewrites for a frame, and the host's own scripts
   (`services/games-host/src/frame-files.ts`). Nothing rewrites a file on the CDN, so a build keeps the scripts it was
   uploaded with;
 - the file list (`<sha256>.json`): which object answers which path;
-- last, the build's ref, `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`, which names the list, the entry and the runtime.
+- last, the build's ref, `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`, which names the list and the entry.
 
 The keys go in the build's `.ogm-cdn-frame`, and GC keeps them while the build is kept. A host without the built bundle
 fails the publish with `cdn_frame_runtime_missing`. Publish reads and hashes every object's local file, even when the store
@@ -98,14 +97,13 @@ after a failed check. If that upload fails, the live version stays and the calle
 
 The games Worker (`services/games-cdn`) serves, below its own address:
 
-| Path | What | Token | Cache |
-| --- | --- | --- | --- |
-| `/g/<game>/<build>/index.html` | the frame's entry page | yes | `no-store` |
-| `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | yes | `no-store` |
-| `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | yes | `private`, kept for good |
-| `/frame-runtime/<sha256>.js` | the frame runtime, the same for every game | no | `public`, kept for good |
+| Path | What | Cache |
+| --- | --- | --- |
+| `/g/<game>/<build>/index.html` | the frame's entry page | `no-store` |
+| `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | `no-store` |
+| `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
 
-The token goes in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that version and that
+All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that version and that
 user for an hour, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds the same value as
 `PLAY_TOKEN_SECRET`. Whoever has the token can use it until it ends. Without a valid one, every address below `/g/`
 answers 403 before anything is read. That includes listed games: their files hold paid packs.

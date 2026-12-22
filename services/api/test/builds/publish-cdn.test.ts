@@ -146,7 +146,6 @@ describe('publishing the CDN game frame', () => {
       manifest: readFileSync(join(root, '.ogm-cdn-manifest'), 'utf8').trim(),
       files: expect.any(String),
       entry: entry.key,
-      runtime: runtime.key,
     });
     // The frame's first page is the one the games host serves, with the host's scripts in it, and all of them are there.
     const { files } = JSON.parse(readFileSync(join(dir, ref.files), 'utf8')) as FrameList;

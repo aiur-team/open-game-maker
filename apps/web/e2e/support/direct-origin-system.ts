@@ -212,6 +212,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
   let gamesWorker: Awaited<ReturnType<typeof startLocalGamesWorker>> | undefined;
+  let game: Awaited<ReturnType<NonNullable<typeof system>['seedEditor']>> | undefined;
   let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
@@ -281,9 +282,11 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
       gamesOrigin,
       system,
+      /** The one game of this system; a second call finds it published. */
       async publishGame() {
+        if (game) return game;
         system!.seedChat();
-        const game = await system!.seedEditor();
+        game = await system!.seedEditor();
         system!.publishListed();
         upstreams.set(gamesHost, game.origin);
         return game;
