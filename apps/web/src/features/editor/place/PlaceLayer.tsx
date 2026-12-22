@@ -16,7 +16,7 @@ import { useMapPresses } from './map-presses';
 import { aimAt, emptyHand, usePlacing, type Spot } from './placing';
 import { usePlaceTarget, type PlaceTarget } from './target';
 
-/** The bridge takes 120 messages a second from a game, and a drag is not all it reports. */
+/** A game on an older core gets 120 messages a second through, and a drag is not all it reports. */
 const ASK_MS = 33;
 
 /**

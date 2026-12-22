@@ -1,4 +1,5 @@
 import type { CatalogAsset } from './catalog.js';
+import { catalogSourceTileKind } from './catalog-media.js';
 
 export const LEAN_REDUCED = ['tags', 'previews', 'usedIn', 'clips', 'pack'];
 
@@ -22,6 +23,12 @@ export function leanOf(asset: CatalogAsset): CatalogAsset {
     rigId,
     targetRigId,
   } = asset;
+  const { thumb, specimen, diorama, sheet } = asset.previews;
+  // Recovered cards can have only a raster source. Keep it for live browser sample selection.
+  const source =
+    !unindexed || (catalogSourceTileKind(kind) && !(thumb || specimen || diorama || sheet))
+      ? asset.previews.source
+      : undefined;
   return {
     id,
     title,
@@ -41,11 +48,12 @@ export function leanOf(asset: CatalogAsset): CatalogAsset {
     ...(type ? { type } : {}),
     tags: [],
     previews: {
-      thumb: asset.previews.thumb,
-      specimen: asset.previews.specimen,
-      diorama: asset.previews.diorama,
-      sheet: asset.previews.sheet,
-      ...(unindexed ? {} : { source: asset.previews.source, loop: asset.previews.loop, clip: asset.previews.clip }),
+      thumb,
+      specimen,
+      diorama,
+      sheet,
+      source,
+      ...(unindexed ? {} : { loop: asset.previews.loop, clip: asset.previews.clip }),
     },
     usedIn: [],
     clips: asset.clips.slice(0, 1),

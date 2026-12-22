@@ -46,15 +46,25 @@ helper_out=$(node --no-warnings "$helper" "$scratch/missing.db" "$scratch/x.sqli
 assert_grep 'no database yet' <(printf '%s\n' "$helper_out")
 [[ ! -e $scratch/x.sqlite ]] || fail 'helper wrote a snapshot for a missing database'
 
-sql "$OGM_DATA_DIR/ogm.db" 'PRAGMA journal_mode=WAL' > /dev/null
-sql "$OGM_DATA_DIR/ogm.db" 'CREATE TABLE t (n INTEGER)' > /dev/null
-for n in 1 2 3; do sql "$OGM_DATA_DIR/ogm.db" "INSERT INTO t VALUES ($n)" > /dev/null; done
+# The backup reads the file the API writes, and is red when it is not there: a set of blobs alone restores no game.
+database=$(sed -n "s/.*openDb(join(env.OGM_DATA_DIR, '\([^']*\)')).*/\1/p" "$repo/services/api/src/main.ts")
+assert_eq ogm.sqlite3 "$database" 'the API database has another name; change backup.sh and restore.sh too'
+set +e
+OGM_BACKUP_STATE=$scratch/state0 OGM_BACKUP_TARGET=local:$scratch/target0 "$backup" > /dev/null 2> "$scratch/nodb.err"
+status=$?
+set -e
+assert_eq 1 "$status" 'a backup without a database should fail'
+assert_grep "no database at $OGM_DATA_DIR/ogm.sqlite3" "$scratch/nodb.err"
+
+sql "$OGM_DATA_DIR/ogm.sqlite3" 'PRAGMA journal_mode=WAL' > /dev/null
+sql "$OGM_DATA_DIR/ogm.sqlite3" 'CREATE TABLE t (n INTEGER)' > /dev/null
+for n in 1 2 3; do sql "$OGM_DATA_DIR/ogm.sqlite3" "INSERT INTO t VALUES ($n)" > /dev/null; done
 for content in alpha beta gamma; do add_blob "$content" > /dev/null; done
 
 # The helper refuses to overwrite an existing snapshot.
 touch "$scratch/exists.sqlite"
 set +e
-node --no-warnings "$helper" "$OGM_DATA_DIR/ogm.db" "$scratch/exists.sqlite" 2> /dev/null
+node --no-warnings "$helper" "$OGM_DATA_DIR/ogm.sqlite3" "$scratch/exists.sqlite" 2> /dev/null
 status=$?
 set -e
 assert_eq 2 "$status" 'the helper should refuse an existing output'
@@ -80,7 +90,7 @@ assert_grep '"api.env"' "$set_dir/manifest-$stamp1.json"
 grep -rqF 'do-not-ship' "$set_dir" && fail 'an env value reached the backup set'
 
 hex4=$(add_blob delta)
-sql "$OGM_DATA_DIR/ogm.db" 'INSERT INTO t VALUES (4)' > /dev/null
+sql "$OGM_DATA_DIR/ogm.sqlite3" 'INSERT INTO t VALUES (4)' > /dev/null
 "$backup" > "$scratch/run2.out"
 stamp2=$(< "$OGM_BACKUP_STATE/last-stamp")
 [[ $stamp2 != "$stamp1" ]] || fail 'second backup reused the first stamp'
@@ -91,7 +101,7 @@ assert_grep "\"previous\": \"$stamp1\"" "$set_dir/manifest-$stamp2.json"
 restored=$scratch/restored
 "$restore" "$stamp2" --to "$restored" > "$scratch/restore.out"
 assert_grep "restored 4 blobs" "$scratch/restore.out"
-assert_eq 4 "$(sql "$restored/data/ogm.db" 'SELECT count(*) FROM t')" 'restored DB has every row'
+assert_eq 4 "$(sql "$restored/data/ogm.sqlite3" 'SELECT count(*) FROM t')" 'restored DB has every row'
 assert_eq "$(source_sums "$OGM_BLOB_ROOT/blobs")" "$(source_sums "$restored/blobs/blobs")" 'restored blobs match the source'
 
 # restore.sh never writes into a non-empty directory.

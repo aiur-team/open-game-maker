@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { browserMatches, catalogBrowserPath } from '../src/catalog-browser.js';
+import { catalogBrowserAggregate } from '../src/catalog-browser-aggregate.js';
 import { rememberRecoveredTaxonomy } from '../src/catalog-taxonomy.js';
 import { searchCatalogPage, type CatalogAsset, type CatalogIndex } from '../src/catalog.js';
 
@@ -142,4 +143,18 @@ it('samples four distinct visual looks rather than filling top-level art with th
   };
   const top = searchCatalogPage(index, { browse: { path: [], mode: 'categories' } }, 4).browser;
   expect(top?.categories[0]?.samples.map((item) => item.id)).toEqual(['a', 'f', 'g', 'h']);
+});
+
+it('prefers explicit preview art when a source-only sample may not decode as a tile', () => {
+  const sources = ['a', 'b', 'c', 'd'].map((id) =>
+    model('pack', { id, kind: 'texture', style: 'pixel-art', previews: { source: '/source' } }),
+  );
+  const preview = model('pack', { id: 'preview', kind: 'sprite', style: 'pixel-art', previews: { thumb: '/thumb' } });
+  for (const path of [[], ['visual', 'pixel']]) {
+    const aggregate = catalogBrowserAggregate({ path });
+    for (const candidate of [...sources, preview]) aggregate.add(candidate, 1);
+    expect(aggregate.result().categories[0]?.samples.map(({ id }) => id)).toEqual(
+      path.length ? ['preview', 'a', 'b', 'c'] : ['preview'],
+    );
+  }
 });
