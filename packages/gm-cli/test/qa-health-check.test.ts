@@ -94,7 +94,7 @@ describe('health check diagnostics', () => {
     expect(intervals[2048]?.startedAtMs).toBe(2052);
     expect(intervals.at(-1)?.startedAtMs).toBe(4099);
   });
-  it('recognizes only verified maker and admin fresh-sign-in denials for read-only agent routes', () => {
+  it('recognizes only verified fresh-sign-in denials for read-only agent routes', () => {
     const app = 'https://app.example.test';
     const check = (
       role: string,
@@ -104,7 +104,7 @@ describe('health check diagnostics', () => {
       actual: string | undefined,
       error: string,
     ) => expectedHealthHttpError(role, method, `${app}${path}`, app, status, 'g1', false, actual, error);
-    // Maker and admin health sessions have no agent proof, so agent routes answer fresh_sign_in_required.
+    // Owner, maker and admin health sessions have no agent proof, so agent routes answer fresh_sign_in_required.
     expect(check('maker', 'GET', '/api/v1/me/commands', 403, 'maker', 'forbidden')).toBe(false);
     for (const path of [
       '/api/v1/jobs',
@@ -113,14 +113,14 @@ describe('health check diagnostics', () => {
       '/api/v1/me/executor/thread',
       '/api/v1/games/g1/commands',
     ]) {
-      for (const role of ['maker', 'admin']) {
+      for (const role of ['owner', 'maker', 'admin']) {
         expect(check(role, 'GET', path, 401, role, 'fresh_sign_in_required')).toBe(true);
         expect(check(role, 'GET', path, 401, role, 'unauthenticated')).toBe(false);
         expect(check(role, 'GET', path, 401, undefined, 'fresh_sign_in_required')).toBe(false);
         expect(check(role, 'POST', path, 401, role, 'fresh_sign_in_required')).toBe(false);
       }
       expect(check('maker', 'GET', path, 401, 'admin', 'fresh_sign_in_required')).toBe(false);
-      expect(check('owner', 'GET', path, 401, 'owner', 'fresh_sign_in_required')).toBe(true);
+      expect(check('owner', 'GET', path, 401, 'qa', 'fresh_sign_in_required')).toBe(false);
       expect(check('player', 'GET', path, 401, 'player', 'fresh_sign_in_required')).toBe(false);
     }
     expect(check('maker', 'GET', '/api/v1/games/g2/commands', 401, 'maker', 'fresh_sign_in_required')).toBe(false);
