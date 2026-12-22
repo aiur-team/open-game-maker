@@ -58,7 +58,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
     }),
   ).toBe(true);
   const title = page.locator('.build-chat-chat-head h3');
-  await expect(title).toHaveText('Main version · Add the moonlit door');
+  await expect(title).toHaveText('Add the moonlit door · Main version');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   const titleBox = await title.boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();

@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { buildGrantFlag, closedByFileGrants } from '../games/file-grants.js';
 import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
@@ -19,13 +20,26 @@ export function privateInstanceDelivery(deps: AppDeps, game: ReleasePolicy): boo
   return game.visibility === 'listed' && catalogueAssetAccess(deps.config.instanceAudience) === 'signed-in';
 }
 
+/** What the commit service's release gate may take into account for this build. */
+export function releaseGateFlags(
+  deps: AppDeps,
+  game: ReleasePolicy,
+  build: Parameters<typeof buildGrantFlag>[1],
+): { privateInstance?: true; hostFileGrants?: true } {
+  return { ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}), ...buildGrantFlag(deps, build) };
+}
+
 export async function requireReleasePolicy(
   deps: AppDeps,
   runtime: ReleaseRuntime,
-  artifactPath: string,
+  { id, artifactPath }: Pick<typeof schema.builds.$inferSelect, 'id' | 'artifactPath'>,
   game: ReleasePolicy & Pick<typeof schema.games.$inferSelect, 'githubPath'>,
   paidApisAllowed?: boolean,
 ): Promise<void> {
+  if (closedByFileGrants(deps.db, id)) {
+    const detail = 'a listed game cannot use a build that may hold files the host granted it; run gm publish again';
+    throw new ReleaseError('rights', 422, { rights: [{ code: 'rights', detail }] });
+  }
   const integrations = await scanBuild(artifactPath);
   if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
   if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))

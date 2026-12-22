@@ -259,7 +259,6 @@ export function EditorChrome({
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
         addingAssets ? (
           <EditorAssetBrowser
-            label="Add assets"
             gameId={gameId}
             game={game}
             host={assetOverlayHost ?? undefined}

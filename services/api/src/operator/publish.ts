@@ -7,15 +7,12 @@ import { and, eq, type SQL } from 'drizzle-orm';
 import { budgetDefaults } from '../budget/accounts.js';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
+import { PUBLISH_ACTOR } from '../app/internal-auth.js';
 import { type PublishOutcome, publishStaged, stageArtifact } from '../builds/publish.js';
 import { BadArchive } from '../builds/untar.js';
 import type { GameRow } from '../games/games.js';
 import { markTerminal } from '../jobs/spend-cap.js';
 import { assertPublishBinding, parsePublishBinding } from './publish-binding.js';
-
-// The operator's publish job carries this creator id. It is shaped like a user id (`Id`) so the job reads like any
-// other in the game's history, and no user row carries it, so it never matches a member filter or an inbox.
-export const PUBLISH_ACTOR = 'u_00000000-0000-4000-8000-000000000000';
 
 /** A checked operator upload can finish before its staged build advances the release. */
 export function hasPendingOperatorRelease(db: Db, scope: SQL): boolean {
