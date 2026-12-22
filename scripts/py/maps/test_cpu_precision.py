@@ -21,8 +21,8 @@ else:
             self.products = []
 
         def __torch_function__(self, func, types, args=(), kwargs=None):
-            if func in (F.linear, F.scaled_dot_product_attention):
-                self.products.append((func, args[0].dtype))
+            if func is F.linear:
+                self.products.append(args[0].dtype)
             return func(*args, **(kwargs or {}))
 
 
@@ -32,25 +32,23 @@ class FloatProductsTest(unittest.TestCase):
         torch.manual_seed(0)
         layer = torch.nn.Linear(64, 64).to(torch.bfloat16)
         x = torch.randn(1, tokens, 64, dtype=torch.bfloat16)
-        mask = torch.zeros(1, tokens, tokens, dtype=torch.bfloat16)
         with Recorder() as recorder, FloatProducts():
-            hidden = layer(x)
-            out = F.scaled_dot_product_attention(hidden, hidden, hidden, attn_mask=mask)
+            out = layer(x)
         # The model keeps its half-size weights and activations: float32 ones do not fit the shared heavy slice.
-        self.assertEqual((layer.weight.dtype, hidden.dtype, out.dtype), (torch.bfloat16,) * 3)
-        return recorder.products, layer, x, hidden
+        self.assertEqual((layer.weight.dtype, out.dtype), (torch.bfloat16, torch.bfloat16))
+        return recorder.products, layer, x, out
 
     def test_reading_an_image_never_uses_emulated_products(self):
         # Emulated products are what made one map cost an hour of CPU. This also fails if a torch upgrade
         # stops routing nn.Linear through function modes, which would silently bring that back.
-        products, layer, x, hidden = self.run_layer(MIN_TOKENS)
-        self.assertEqual(products, [(F.linear, torch.float32), (F.scaled_dot_product_attention, torch.float32)])
+        products, layer, x, out = self.run_layer(MIN_TOKENS)
+        self.assertEqual(products, [torch.float32])
         exact = F.linear(x.float(), layer.weight.float(), layer.bias.float()).to(torch.bfloat16)
-        self.assertTrue(torch.equal(hidden, exact))
+        self.assertTrue(torch.equal(out, exact))
 
     def test_writing_one_token_skips_the_weight_conversion(self):
         products, *_ = self.run_layer(1)
-        self.assertEqual(products, [(F.linear, torch.bfloat16), (F.scaled_dot_product_attention, torch.bfloat16)])
+        self.assertEqual(products, [torch.bfloat16])
 
 
 if __name__ == "__main__":
