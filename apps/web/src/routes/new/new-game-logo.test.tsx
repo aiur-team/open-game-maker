@@ -129,7 +129,7 @@ it('asks for the photo again when a refresh came before the service had it', asy
   unmount();
 
   const missing = () => Response.json({ error: 'logo_request_not_found' }, { status: 404 });
-  const refreshed = mount((_path, body) => (body ? batch('no-photo') : missing()), wizardMemory('creator', true));
+  const refreshed = mount((_path, body) => (body ? batch('words') : missing()), wizardMemory('creator', true));
   await waitFor(() =>
     expect(refreshed.result.current.turns.at(-1)).toMatchObject({
       text: 'Like this.',
@@ -138,6 +138,15 @@ it('asks for the photo again when a refresh came before the service had it', asy
     }),
   );
   expect(refreshed.requests.map(({ body }) => body)).toEqual([undefined]);
+
+  // Finish still needs a logo. Made under the photo message's key, it would later show as the answer to the photo.
+  act(() => refreshed.result.current.confirm('skip'));
+  await expect(refreshed.result.current.finishSelection('Lantern Bay')).resolves.toEqual({ requestId: 'words' });
+  const lost = refreshed.requests[0]!.path.split('/').at(-1);
+  const made = refreshed.requests.flatMap(({ body }) => body ?? []);
+  expect(made).toEqual([
+    expect.objectContaining({ messages: ['Like this.'], requestKey: expect.not.stringMatching(lost!) }),
+  ]);
 });
 
 it('clears a prior confirmation and its chat after the title or look changes', async () => {

@@ -58,9 +58,10 @@ const readLogoRequest = (id: string, signal: AbortSignal) =>
   logoBatch(`/new-game/logos/${encodeURIComponent(id)}`, { signal });
 
 /** Sent again without its photo, a message would make another image, so only what the service already has counts. */
-async function photoRequest(requestKey: string, signal: AbortSignal) {
+async function sendLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
+  if (!request.photoDropped) return postLogoRequest(title, look, request, signal);
   try {
-    return await readLogoRequest(requestKey, signal);
+    return await readLogoRequest(request.requestKey, signal);
   } catch (error) {
     throw error instanceof ApiError && error.status === 404 ? new PhotoLost() : error;
   }
@@ -75,11 +76,13 @@ async function queueLogoForFinish(
 ): Promise<LogoSelection> {
   try {
     const { id, status } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
-      postLogoRequest(title, look, request, signal),
+      sendLogoRequest(title, look, request, signal),
     );
     if (status === 'failed') onFailed?.();
     return { requestId: id, ...(status === 'ready' ? {} : fallback) };
-  } catch {
+  } catch (error) {
+    // Nothing was made of a message whose photo is gone, so an earlier image stands in, or the caller makes one.
+    if (error instanceof PhotoLost && !Object.keys(fallback).length) throw error;
     // Game creation can still link a request the server reserved before the connection was lost.
     return { requestKey: request.requestKey, ...fallback };
   }
@@ -99,11 +102,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       retry: false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
       queryFn: ({ signal }) =>
-        withDeadline(signal, (requestSignal) =>
-          request.photoDropped
-            ? photoRequest(request.requestKey, requestSignal)
-            : postLogoRequest(title, look, request, requestSignal),
-        ),
+        withDeadline(signal, (requestSignal) => sendLogoRequest(title, look, request, requestSignal)),
     })),
   });
   const progress = useQueries<[LogoBatch, Error][]>({
@@ -213,17 +212,21 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         },
       }));
     },
-    finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
+    finishSelection: async (agreedTitle: string): Promise<LogoSelection> => {
       if (agreedTitle === title) {
         if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestIds.length > 0)) {
-          return Promise.resolve({
+          return {
             requestId: confirmedBatch.id,
             ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
             ...fallback,
-          });
+          };
         }
         if (confirmedRequest && !confirmedBatch) {
-          return queueLogoForFinish(title, look, confirmedRequest, fallback);
+          try {
+            return await queueLogoForFinish(title, look, confirmedRequest, fallback);
+          } catch {
+            // Its photo is gone: the words alone make a logo below, under a key of its own.
+          }
         }
       }
       // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.
