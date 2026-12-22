@@ -169,6 +169,7 @@ class QwenTagger:
     def __init__(self, torch):
         from transformers import AutoTokenizer, Qwen3VLForConditionalGeneration, StoppingCriteria, StoppingCriteriaList
         from transformers.models.qwen2_vl.image_processing_qwen2_vl import Qwen2VLImageProcessor
+        from cpu_precision import FloatProducts
 
         class StopRepeating(StoppingCriteria):
             def __init__(self, input_length):
@@ -182,6 +183,7 @@ class QwenTagger:
                 return self.repeated
 
         self.stop_repeating = StopRepeating
+        self.float_products = FloatProducts
         self.criteria_list = StoppingCriteriaList
         self.torch = torch
         self.device = os.environ.get("OGM_MAP_TAG_DEVICE", "cpu")
@@ -206,7 +208,7 @@ class QwenTagger:
             inp = self.tok(text, return_tensors="pt").to(self.device)
             tin = int(inp["input_ids"].shape[1])
             stop = self.stop_repeating(tin)
-            with self.torch.no_grad():
+            with self.torch.no_grad(), self.float_products():
                 ids = self.model.generate(**inp, pixel_values=pixels, image_grid_thw=grid, max_new_tokens=limit,
                                           do_sample=False, repetition_penalty=1.05,
                                           stopping_criteria=self.criteria_list([stop]))
