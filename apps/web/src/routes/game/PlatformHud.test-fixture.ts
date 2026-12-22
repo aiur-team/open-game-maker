@@ -27,6 +27,7 @@ export function frameHarness() {
     confirmSaveRecovery: vi.fn(),
     resume: vi.fn(),
     setSettings: vi.fn(),
+    state: vi.fn(() => ({ bridgeState: 'ready', dropped: 0 })),
   } as unknown as GameFrameController;
   return {
     event: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => event?.(kind, payload),

@@ -18,9 +18,15 @@ const initials = document.createElement('output');
 initials.id = 'initials-result';
 if (params.has('textEntry')) document.body.append(initials);
 
-async function enterInitials() {
+const naming = params.get('textEntry') === 'name';
+
+async function enterText() {
   initials.textContent = '';
-  const value = await host?.textEntry?.open({ kind: 'initials', maxLength: 3 });
+  const value = await host?.textEntry?.open(
+    naming
+      ? { kind: 'name', maxLength: 10, initial: 'Marigold', title: "Your ship's name" }
+      : { kind: 'initials', maxLength: 3 },
+  );
   initials.textContent = value === null ? 'Cancelled' : (value ?? 'Text entry unavailable');
 }
 
@@ -53,7 +59,7 @@ const game: GameModule<Record<string, never>, Record<string, never>> = {
         if (value === true) initials.dataset.attacked = 'true';
       });
     }
-    if (params.get('textEntry') === 'mount') await enterInitials();
+    if (params.get('textEntry') === 'mount') await enterText();
     return {
       pause() {},
       resume() {},
@@ -82,10 +88,10 @@ title.querySelector('#play')!.addEventListener('click', () => {
   title.hidden = true;
   if (titleControls) host?.controls?.set({ layout: 'gameplay' });
 });
-if (params.get('textEntry') === '1') {
+if (naming || params.get('textEntry') === '1') {
   const entry = title.querySelector<HTMLButtonElement>('#settings')!;
-  entry.textContent = 'Enter initials';
-  entry.addEventListener('click', enterInitials);
+  entry.textContent = naming ? 'Enter name' : 'Enter initials';
+  entry.addEventListener('click', enterText);
 }
 /* A DOM title has no canvas for the games host to observe, so the game reports its first frame itself. */
 window.__drawFirstFrame = () => window.dispatchEvent(new Event('gm-frame-ready'));
