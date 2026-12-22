@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { expectedMigrations } from './migration-fixtures.js';
+import { migrationsFrom } from './migration-fixtures.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -64,7 +64,7 @@ it('drops family_id from games, jobs, drafts, abuse flags and activity events wi
       );
     const before = rows();
 
-    expect(migrate({ sqlite }).applied).toEqual(expectedMigrations.slice(expectedMigrations.indexOf(migration)));
+    expect(migrate({ sqlite }).applied).toEqual(migrationsFrom(migration));
 
     for (const table of TABLES) {
       const columns = (sqlite.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);

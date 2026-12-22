@@ -11,3 +11,4 @@ export * from './validate.js';
 export * from './version.js';
 export * from './scene.js';
 export * from './scene-migrate.js';
+export * from './scene-restore.js';

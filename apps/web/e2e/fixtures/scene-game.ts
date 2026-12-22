@@ -1,0 +1,71 @@
+import { boot } from '@gm/sdk/core';
+import type { GameManifest, SceneEntry, SceneFields, SceneHead } from '@ogm/contracts';
+
+import { createCounterGame } from '../../../../packages/sdk/src/test/fixtures/counter-game';
+
+/*
+ * A dungeon with one room: the pool's newest scene that belongs on this floor, or with Try it the scene the creator
+ * tries, whatever its floors say. Its check goes by the drawing and by the settings, as Goblin Cellar's does: a scene
+ * needs a doorway, and only a Room may have more than two pieces.
+ */
+export type SceneGameState = {
+  mode: 'play' | 'edit';
+  /** The scene on the editor's canvas. */
+  shown?: string;
+  /** The room this floor was made with. */
+  room?: string;
+  pool: readonly SceneEntry[];
+};
+
+const FLOOR = 1;
+const { module } = createCounterGame();
+/** What the editor sees of the game is the spec's: its categories, controls, palette, shape and dimension. */
+const declared = (await (await fetch('./manifest.json')).json()) as GameManifest;
+const game: Omit<SceneGameState, 'mode'> = { pool: [] };
+
+function check({ doc }: SceneHead, fields: SceneFields) {
+  const pieces = Object.values(doc.objects);
+  if (pieces.length === 0) return { refused: 'empty' };
+  if (!pieces.some(({ asset }) => asset.endsWith('/doorway'))) return { refused: 'no doorway' };
+  if (pieces.length > 2 && fields.type !== 'room') return { refused: 'too big for dressing' };
+  return undefined;
+}
+
+const runtime = await boot(
+  {
+    ...module,
+    manifest: {
+      ...module.manifest,
+      dimension: declared.dimension,
+      presentation: declared.presentation,
+      palette: declared.palette,
+      editorCategories: declared.editorCategories,
+    },
+    controls: declared.controls ?? [],
+    async mount(host, design, save) {
+      const instance = await module.mount(host, design, save);
+      game.pool = (await host.scenes?.list()) ?? [];
+      const here = ({ fields }: SceneEntry) => {
+        const [first, last] = (fields?.floors ?? [1, 9]) as [number, number];
+        return first <= FLOOR && FLOOR <= last;
+      };
+      game.room = game.pool.filter(here).at(-1)?.scene;
+      return Object.assign(instance, {
+        loadScene(head: SceneHead, fields: SceneFields) {
+          game.shown = head.doc.scene;
+          return check(head, fields);
+        },
+        tryScene(head: SceneHead, fields: SceneFields) {
+          const verdict = check(head, fields);
+          if (!verdict) game.room = head.doc.scene;
+          return verdict;
+        },
+      });
+    },
+  },
+  { hostOrigin: new URL(document.referrer).origin, build: 'test' },
+);
+document.body.style.background = 'dimgray';
+Object.assign(window, { __sceneGame: (): SceneGameState => ({ ...game, mode: runtime.mode }) });
+/* As in solo-sdk-game.ts: a game that draws nothing reports its own first frame. */
+window.dispatchEvent(new Event('gm-frame-ready'));

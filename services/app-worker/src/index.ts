@@ -1,0 +1,75 @@
+export type Env = {
+  /** The uploaded build. */
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  /** The one origin /api and /auth go to: OGM_API_PROXY_ORIGIN in web.env. */
+  API_ORIGIN: string;
+};
+
+const PROXIED = /^\/(?:api|auth)\//u;
+
+// Game bytes, media and blobs come from the asset origin (#3305); one that reaches this host fails loudly.
+const BYTES = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
+
+// The folders public/_headers marks immutable. A stale tab that asks for a file of an older build must get a 404: the
+// app page would run as code, and the browser would keep it for a year.
+const HASHED = /^\/(?:assets|town-bake)\//u;
+
+// Names a client could use to claim another address, host or scheme.
+const FORWARDED = /^(?:forwarded|true-client-ip|x-real-ip|x-forwarded-.*|x-nf-.*|cf-.*)$/u;
+
+const refusal = (status: 404 | 502, text: string) =>
+  new Response(`${text}\n`, {
+    status,
+    headers: { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+  });
+
+/** The path as the API's router reads it, or undefined when an escape would make it a different path there. */
+function decodedPath(pathname: string): string | undefined {
+  try {
+    const path = decodeURIComponent(pathname);
+    return /[\\/]\.{1,2}(?:[\\/]|$)/u.test(path) ? undefined : path;
+  } catch {
+    return undefined;
+  }
+}
+
+function proxy(request: Request, url: URL, apiOrigin: string): Promise<Response> {
+  // Only the path and query come from the client; the origin is ours.
+  const target = new URL(apiOrigin);
+  target.pathname = url.pathname;
+  target.search = url.search;
+
+  // Cloudflare sets CF-Connecting-IP itself, whatever the client sent.
+  const client = request.headers.get('cf-connecting-ip');
+  const headers = new Headers(request.headers);
+  for (const name of [...headers.keys()]) if (FORWARDED.test(name)) headers.delete(name);
+  if (client) {
+    // The API reads this name first (services/api/src/auth/rate-limit.ts); hosts in between may rewrite the other.
+    headers.set('x-nf-client-connection-ip', client);
+    headers.set('x-forwarded-for', client);
+  }
+  headers.set('x-forwarded-host', url.host);
+  headers.set('x-forwarded-proto', url.protocol.slice(0, -1));
+
+  // The response goes back as it is: several Set-Cookie headers, redirects for the browser to follow, open streams.
+  return fetch(target, {
+    method: request.method,
+    headers,
+    body: request.body,
+    redirect: 'manual',
+    // Cloudflare caches some file extensions by default, even without a Cache-Control header.
+    cache: 'no-store',
+  }).catch(() => refusal(502, 'API unavailable'));
+}
+
+export async function handle(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const path = decodedPath(url.pathname);
+  if (path === undefined || BYTES.test(path)) return refusal(404, 'Not Found');
+  if (PROXIED.test(url.pathname)) return proxy(request, url, env.API_ORIGIN);
+  if (HASHED.test(path)) return refusal(404, 'Not Found');
+  // No file has this name, so it is a screen of the app.
+  return env.ASSETS.fetch(new Request(new URL('/index.html', url), request));
+}
+
+export default { fetch: handle };
