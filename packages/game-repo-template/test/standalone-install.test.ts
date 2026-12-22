@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -17,7 +18,7 @@ import { verifyStandaloneVendoredLock } from '@ogm/core-release';
 import { gameManifestSchema } from '@ogm/contracts';
 import { afterAll, expect, it } from 'vitest';
 
-import { assembleCorePin } from '../src/core-pin.js';
+import { assembleCorePin, type CorePinBundle } from '../src/core-pin.js';
 import { readTemplate, WORKSPACE_ROOT } from '../src/files.js';
 import { renderStandaloneTemplate } from '../src/index.js';
 
@@ -30,8 +31,52 @@ const uncommitted =
   !process.env.CI &&
   execFileSync('git', ['status', '--porcelain', '--', 'packages', 'third_party'], { cwd: WORKSPACE_ROOT }).length > 0;
 
+async function checkOverlay(pin: CorePinBundle) {
+  const fork = join(work, 'fork');
+  const upstream = join(fork, 'game');
+  const packageDir = join(fork, 'ogm');
+  const gameFile = 'return {}\n';
+  mkdirSync(upstream, { recursive: true });
+  writeFileSync(join(upstream, 'main.lua'), gameFile);
+  writeFileSync(join(fork, 'package.json'), '{"name":"original","private":true}\n');
+  writeFileSync(join(fork, 'pnpm-workspace.yaml'), 'packages:\n  - game\n');
+  const { files } = renderStandaloneTemplate({
+    slug: 'overlay-fixture',
+    title: 'Overlay Fixture',
+    repo: 'example/overlay-fixture',
+    port: 4211,
+    pin,
+    layout: 'overlay',
+    upstream: {
+      repository: 'https://example.test/original',
+      revision: 'b'.repeat(40),
+      path: 'game',
+      license: 'CC0-1.0',
+      files: { 'game/main.lua': createHash('sha256').update(gameFile).digest('hex') },
+    },
+  });
+  for (const file of files) {
+    const path = join(fork, file.path);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, file.content);
+    if (file.mode === '100755') chmodSync(path, 0o755);
+  }
+  const run = (args: string[]) =>
+    execFileSync('pnpm', args, { cwd: packageDir, env: { ...process.env, CI: 'true' }, encoding: 'utf8' });
+  run(['install', '--frozen-lockfile', '--ignore-workspace']);
+  await verifyStandaloneVendoredLock(packageDir, pin.sha);
+  run(['run', 'typecheck']);
+  run(['run', 'build']);
+  expect(run(['run', 'test'])).toContain('8 passed');
+  expect(JSON.parse(readFileSync(join(packageDir, 'dist/manifest.json'), 'utf8'))).toMatchObject({
+    id: 'overlay-fixture',
+  });
+  expect(readFileSync(join(upstream, 'main.lua'), 'utf8')).toBe(gameFile);
+  expect(readFileSync(join(fork, 'package.json'), 'utf8')).toBe('{"name":"original","private":true}\n');
+}
+
 it.skipIf(uncommitted)(
-  'a fresh root game installs, passes conformance and bumps (needs a committed tree)',
+  'fresh root and overlay games install, pass conformance and root bumps (needs a committed tree)',
   async () => {
     const pin = await assembleCorePin({
       coreRoot: WORKSPACE_ROOT,
@@ -91,6 +136,7 @@ it.skipIf(uncommitted)(
     expect(existsSync(join(game, stale))).toBe(false);
     expect(pin.files.filter((file) => !existsSync(join(game, file.path)))).toEqual([]);
     await verifyStandaloneVendoredLock(game, pin.sha);
+    await checkOverlay(pin);
   },
   1_800_000,
 );

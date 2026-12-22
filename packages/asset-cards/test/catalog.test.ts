@@ -72,16 +72,16 @@ describe('asset catalogue projection', () => {
     const cards = await buildIndex(FIXTURE);
     const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
     const collection = cards.collections[card.collection!]!;
-    card.kind = 'sprite';
+    Object.assign(card, { id: card.id.replace('kenney-mini-dungeon', 'example-drawn-pack'), kind: 'sprite' });
     delete card.resolved.style_family;
     delete card.sprite;
     collection.collection_info = { ...collection.collection_info!, drawn_view: 'iso' };
     const project = () =>
       catalogTaxonomy(
-        buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!,
+        buildCatalog(cards, [{ id: 'example-drawn-pack' }]).assets.find((entry) => entry.id === card.id)!,
       );
     expect(project().views).toEqual(['iso']);
-    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    const catalogue = buildCatalog(cards, [{ id: 'example-drawn-pack' }]);
     expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
       card.id,
     );
@@ -99,11 +99,11 @@ describe('asset catalogue projection', () => {
   it('keeps SmallScaleInt game searches working without inventing an isometric view', async () => {
     const cards = await buildIndex(FIXTURE);
     const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
-    card.kind = 'sprite';
+    Object.assign(card, { id: card.id.replace('kenney-mini-dungeon', 'example-drawn-pack'), kind: 'sprite' });
     card.resolved.set = 'smallscaleint';
     delete card.resolved.style_family;
     delete card.sprite;
-    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    const catalogue = buildCatalog(cards, [{ id: 'example-drawn-pack' }]);
     const asset = catalogue.assets.find((entry) => entry.id === card.id)!;
     expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
       card.id,
