@@ -74,6 +74,23 @@
 .build-review-dialog .review-deck-actions {
   background: transparent;
 }
+/* A phone held sideways has no room under the card: the thumbs stand beside it and leave its title free. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .build-review-dialog .review-deck:has(> .worker-review-stage) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .build-review-dialog .review-deck:has(> .worker-review-stage) > :not(.worker-review-stage, .review-deck-actions) {
+    grid-column: 1 / -1;
+  }
+  .build-review-dialog .worker-review-stage + .review-deck-actions {
+    position: static;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+  }
+}
 .worker-review-option {
   touch-action: pan-y pinch-zoom;
 }
