@@ -229,8 +229,16 @@ export function PreviewCard({
       }
     >
       <div className="review-deck-playable-frame" ref={setContainer} />
-      {!gate.checked && !design.isError ? <p role="status">Not checked on iPhone</p> : null}
-      {frameError || design.isError ? <p role="status">The game did not load.</p> : null}
+      {!gate.checked && gate.words && !design.isError ? (
+        <p className="review-deck-playable-state" role="status">
+          {gate.words}
+        </p>
+      ) : null}
+      {frameError || design.isError ? (
+        <p className="review-deck-playable-state" role="status">
+          The game did not load.
+        </p>
+      ) : null}
     </div>
   );
   const items = roundCardItems(media);
@@ -288,7 +296,7 @@ export function PreviewCard({
         version={pending ? 2 : 1}
         initialDraft={pendingDraft ?? initialDraft}
       >
-        {playing ? playable : !gate.checked ? <p role="status">Not checked on iPhone</p> : null}
+        {playing ? playable : !gate.checked && gate.words ? <p role="status">{gate.words}</p> : null}
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">

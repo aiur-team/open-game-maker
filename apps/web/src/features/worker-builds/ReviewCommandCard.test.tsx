@@ -66,7 +66,8 @@ it('shows the approved Play pill only after the exact live generation is checked
   const url = `${window.location.origin}/live/demo/42?scenario=yard`;
   const generation = '00000000-0000-0000-0000-000000000000';
   render(card({ command: { ...command, play_url: url } }));
-  expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+  /* The card doesn't yet know, so it doesn't call the link unchecked. */
+  expect(screen.queryByRole('status')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Play' })).toBeNull();
   await waitFor(() => expect(api).toHaveBeenCalledWith(`/games/g/review-play-check?url=${encodeURIComponent(url)}`));
   finish({ state: 'pass', generation });

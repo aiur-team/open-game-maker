@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { GlassPlayButton, GlassReviewPlay } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { playCheckWords } from './play-check-words';
 
 type Status = { state: 'unchecked' | 'checking' | 'fail' | 'pass'; generation?: string; url?: string };
 
@@ -21,10 +22,17 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
   const pending =
     Boolean(url) && (session.isPending || Boolean(sessionId && (query.isPending || query.data?.state === 'checking')));
   const failed = query.isError || query.data?.state === 'fail';
-  if (!url || !sessionId || failed || query.data?.state !== 'pass') return { checked: false as const, pending, failed };
+  if (!url || !sessionId || failed || query.data?.state !== 'pass') {
+    const state = query.data?.state;
+    /* Silent until the first answer: a card that turns out to be checked must not say otherwise first. */
+    if (!url || (pending && !state)) return { checked: false as const, pending, failed, words: undefined };
+    const words = playCheckWords[state === 'checking' || state === 'fail' ? state : 'unchecked'];
+    return { checked: false as const, pending, failed, words };
+  }
   const target = new URL(query.data.url ?? url, window.location.origin);
   if (target.pathname.startsWith('/live/')) {
-    if (!query.data.generation) return { checked: false as const, pending: false, failed: false };
+    if (!query.data.generation)
+      return { checked: false as const, pending: false, failed: false, words: playCheckWords.unchecked };
     target.searchParams.set('generation', query.data.generation);
   }
   return { checked: true as const, pending: false, failed: false, url: target.href };
@@ -40,6 +48,6 @@ export function CheckedPlayLink({
   reviewCard?: boolean;
 }) {
   const gate = useReviewPlayGate(gameId, url);
-  if (!gate.checked) return <p role="status">Not checked on iPhone</p>;
-  return reviewCard ? <GlassReviewPlay url={gate.url} /> : <GlassPlayButton href={gate.url} />;
+  if (gate.checked) return reviewCard ? <GlassReviewPlay url={gate.url} /> : <GlassPlayButton href={gate.url} />;
+  return gate.words ? <p role="status">{gate.words}</p> : null;
 }

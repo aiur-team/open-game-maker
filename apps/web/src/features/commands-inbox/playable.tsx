@@ -141,9 +141,9 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
 
   return (
     <div className="review-deck-playable-frame" ref={container}>
-      {!gate.checked && !design.isError ? (
+      {!gate.checked && gate.words && !design.isError ? (
         <p className="review-deck-playable-state" role="status">
-          Not checked on iPhone
+          {gate.words}
         </p>
       ) : null}
       {design.isError || state === 'error' ? (

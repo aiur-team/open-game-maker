@@ -14,9 +14,9 @@ import {
 
 describe('playable review cards', () => {
   it('does not mount a playable option before its iPhone check passes', async () => {
-    gate.checked = false;
+    Object.assign(gate, { checked: false, words: 'Checking on iPhone' });
     await renderDeck();
-    expect(screen.getByText('Not checked on iPhone')).toBeVisible();
+    expect(screen.getByText('Checking on iPhone')).toBeVisible();
     expect(mounts).toHaveLength(0);
   });
   it('plays the first option’s scenario, pauses after its seconds and lets the creator judge and play the next', async () => {

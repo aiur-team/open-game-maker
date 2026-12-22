@@ -8,7 +8,7 @@ import type { GameFrameState, MountGameFrameOptions } from '../editor/frame';
 import { resetReviewDrafts } from './drafts';
 import { ReviewDeck } from './ReviewDeck';
 
-const gate = vi.hoisted(() => ({ checked: true }));
+const gate = vi.hoisted(() => ({ checked: true, words: undefined as string | undefined }));
 export { gate };
 vi.mock('./review-play-gate', () => ({ useReviewPlayGate: () => gate, CheckedPlayLink: () => null }));
 
@@ -60,7 +60,7 @@ export function fallSpeedCommand(): GameCommand {
 export const designUrls: string[] = [];
 
 beforeEach(() => {
-  gate.checked = true;
+  Object.assign(gate, { checked: true, words: undefined });
   mounts.length = 0;
   designUrls.length = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
