@@ -88,7 +88,7 @@ describe('shared design tokens', () => {
   }, 60_000);
 
   it('meets WCAG AA for the base theme’s shared text and primary-action pairs', () => {
-    const base = readFileSync(tokenPath, 'utf8').match(/^:root\s*\{([^}]+)\}/)?.[1];
+    const base = readFileSync(tokenPath, 'utf8').match(/^:root(?:,[^{]*)?\s*\{([^}]+)\}/)?.[1];
     expect(base).toBeDefined();
     const tokens = parseColors(base!);
 
