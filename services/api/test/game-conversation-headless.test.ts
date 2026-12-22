@@ -124,15 +124,16 @@ describe('createHeadlessConversation', () => {
     expect(prompt).not.toContain('/home/worker/file');
   });
 
-  it('tells an unfinished task who does the work, and offers stop only when it can be stopped', async () => {
-    const transport = replying('{"reply":"Nobody is on it yet."}', '{"reply":"Stopping it.","stop":true}');
+  it('tells a task’s own chat who does the work, and offers only what it can do there', async () => {
+    const transport = replying(...Array.from({ length: 3 }, () => '{"reply":"Nobody is on it yet."}'));
     const { conversation } = adapter([transport]);
     const task = { title: 'Trail', summary: 'Add a trail', state: 'queued', failureReasons: [], history: [] } as const;
-    await conversation.answer(input({ message: 'is anyone on this?', task }));
-    await conversation.answer(
-      input({ turnId: 'turn-2', message: 'stop it', task: { ...task, state: 'running' }, running: 'Trail' }),
-    );
-    const [waiting, running] = transport.run.mock.calls.map(([prompt]) => prompt as string);
+    const ask = (turnId: string, over: Partial<Input>) =>
+      conversation.answer(input({ turnId, task, replyOnly: true, ...over }));
+    await ask('turn-1', { message: 'is anyone on this?' });
+    await ask('turn-2', { message: 'stop it', task: { ...task, state: 'running' }, running: 'Trail' });
+    await ask('turn-3', { message: 'make it wider', task: { ...task, state: 'done' } });
+    const [waiting, running, ended] = transport.run.mock.calls.map(([prompt]) => prompt as string);
     expect(waiting).toContain('no agent has started on it yet');
     expect(waiting).toContain('You cannot stop this task from here');
     // The message reaches the task's own worker, so a proposal here would file the same change twice. The model uses
@@ -143,6 +144,10 @@ describe('createHeadlessConversation', () => {
     expect(running).toContain('an agent has started on it');
     expect(running).not.toContain('"proposal": {');
     expect(running).toContain('{"reply": "...", "stop": true}');
+    // Asked as the task ended. The finished task's own chat starts work, but nothing does here.
+    expect(ended).toContain('asking again here starts a new one');
+    expect(ended).toContain('never include a "proposal"');
+    expect(ended).not.toContain('"proposal": {');
   });
 
   it('grounds the prompt in the game, the thread so far and the view, and charges the turn', async () => {

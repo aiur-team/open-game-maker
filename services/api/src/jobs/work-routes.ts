@@ -83,6 +83,8 @@ export function stopFor(deps: AppDeps, row: JobRow): (() => Promise<Job>) | unde
   const runner = deps.registry.workRunner;
   if (runner && filedAndLive(deps, row)) return () => cancelWork(deps, runner, row.id);
   if (row.aiurIssueNumber !== null || !['queued', 'admitted'].includes(row.state)) return undefined;
+  // One of a plan's tickets may already be open on GitHub without its job saying so; only the cancel route closes that.
+  if (row.idempotencyKey?.startsWith('planner:')) return undefined;
   return () =>
     withJobDispatchLock(row.id, async () =>
       cancelBeforeFiling(deps, row.id, ({ id }) => markTerminal(lifecycle(deps), id, 'cancelled')),

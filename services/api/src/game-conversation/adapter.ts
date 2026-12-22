@@ -54,6 +54,8 @@ export interface GameConversationAdapter {
     images?: TurnImage[];
     /** The title of what "stop" would stop, if anything: work this chat started, or the unfinished task it is about. */
     running?: string;
+    /** The answer cannot start work: in a task's own chat, a change request is for that task's worker. */
+    replyOnly?: boolean;
     signal: AbortSignal;
   }): Promise<z.output<typeof ConversationAnswer>>;
 }

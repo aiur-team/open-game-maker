@@ -23,15 +23,13 @@ const TASK_NOW: Partial<Record<JobState, string>> = {
   paused_budget: 'it is paused until there is allowance again',
 };
 
-const isOpenTask = ({ task }: Input) => task !== undefined && !isTerminal(task.state);
-
 function scopeRules(input: Input): string[] {
   if (input.scope.kind === 'play')
     return [
       'You are talking with a player of this game, not its creator.',
       'Never include a "proposal". If they report a problem or wish for a change, thank them and say you noted it.',
     ];
-  if (input.task && isOpenTask(input))
+  if (input.task && !isTerminal(input.task.state))
     return [
       `You are talking with the game's creator about a task that is not finished: ${TASK_NOW[input.task.state] ?? 'no agent has started on it yet'}.`,
       'Another agent does the task and gets every message here: right away once it has started, or else when it ' +
@@ -49,6 +47,13 @@ function scopeRules(input: Input): string[] {
       creator,
       'Work can only be started from the main version. If they ask for a change, say so in a few plain words.',
       'Never include a "proposal".',
+    ];
+  if (input.replyOnly)
+    return [
+      creator,
+      'It ended before you could answer, so nobody is working on it and this message cannot start work. If they ask ' +
+        'for a change, say the task has ended and that asking again here starts a new one. Never say you are ' +
+        'starting on it and never include a "proposal".',
     ];
   return [
     creator,
@@ -72,7 +77,7 @@ function scopeRules(input: Input): string[] {
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {
   const stop = (what: string) => `, or to stop ${what} {"reply": "...", "stop": true}`;
-  if (isOpenTask(input)) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
+  if (input.replyOnly) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
   return `{"reply": "..."}, for a change request {"reply": "...", ${PROPOSAL_SHAPE}}${stop('running work')}`;
 }
 

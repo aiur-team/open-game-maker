@@ -1,6 +1,7 @@
 import { createWorkEventLog } from '@ogm/builder';
 import type { JobState, WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
@@ -16,8 +17,8 @@ const job = 'j_18000000-0000-4000-8000-000000000002';
 const ticket = { repo: 'example/games', issue: 42 };
 const question = 'Just a question, change nothing: what is this game called?';
 
-/** `parked`: a ticket that waits behind another one, with no worker of its own yet. */
-type Filing = 'unfiled' | 'parked' | 'filed';
+/** `parked`: a ticket that waits behind another one, with no worker of its own yet. `planned`: one of a plan's own. */
+type Filing = 'unfiled' | 'planned' | 'parked' | 'filed';
 
 async function setup(
   answer: GameConversationAdapter['answer'],
@@ -39,8 +40,9 @@ async function setup(
       createdAt: NOW.toISOString(),
     })
     .run();
-  const filed = filing === 'unfiled' ? {} : { aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue };
-  insertJob(deps, { id: job, state, ...filed });
+  const filed = { aiurRepo: ticket.repo, aiurIssueNumber: ticket.issue };
+  const planned = { idempotencyKey: `planner:${ids.running}:trail` };
+  insertJob(deps, { id: job, state, ...{ unfiled: {}, planned, parked: filed, filed }[filing] });
   const runner = {
     message: vi.fn().mockResolvedValue(undefined),
     cancel: vi.fn().mockResolvedValue({ applied: true }),
@@ -53,18 +55,20 @@ async function setup(
     { kind: 'user', userId: ids.admin, platformRole: 'admin', capability: 'creator', email: 'admin@example.test' },
   ]);
   const { app } = await makeApp(deps);
-  const send = async (text: string, user = ids.creator) => {
-    const response = await app.request(`/api/v1/jobs/${job}/chat`, {
+  const post = (body: object, headers: Record<string, string> = asUser(ids.creator)) =>
+    app.request(`/api/v1/jobs/${job}/chat`, {
       method: 'POST',
-      headers: { ...asUser(user), 'content-type': 'application/json' },
-      body: JSON.stringify({ text }),
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
     });
+  const send = async (text: string, user = ids.creator) => {
+    const response = await post({ text }, asUser(user));
     expect(response.status).toBe(201);
     return (await response.json()) as Record<string, unknown>;
   };
   const chat = () => listSince(deps.sqlite, job, 0).map(({ actor, text }) => [actor, text]);
   const jobs = () => deps.db.select({ state: schema.jobs.state }).from(schema.jobs).all();
-  return { deps, runner, send, chat, jobs };
+  return { app, deps, runner, post, send, chat, jobs };
 }
 
 it('answers a question on a task nobody has started, in its own chat, and starts nothing', async () => {
@@ -103,13 +107,73 @@ it('still hands the message to a running worker, and answers from what it did la
   );
 });
 
+// The steps are the owner's alone (#3518), and everyone who may edit the game reads this chat.
+it('answers without the worker’s steps in a game that others may edit', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'An agent has started on it.' });
+  const { deps, send, chat } = await setup(answer, 'running', 'filed');
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: 'editor@example.test', access: 'edit', updatedBy: 'test', updatedAt: 'now' })
+    .run();
+  await send('How is it going?');
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'An agent has started on it.']));
+  expect(answer.mock.calls[0]![0].task).toMatchObject({ state: 'running' });
+  expect(answer.mock.calls[0]![0].task).not.toHaveProperty('latestSteps');
+});
+
+it('shows the model a picture sent without words, and says when it cannot see a file', async () => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'I see it.' });
+  const { app, post, chat } = await setup(answer);
+  const attach = async (type: string, body: BodyInit) => {
+    const headers = { ...asUser(ids.creator), 'content-type': type };
+    const response = await app.request(`/api/v1/jobs/${job}/chat/attachments`, { method: 'POST', headers, body });
+    return ((await response.json()) as { id: string }).id;
+  };
+  const picture = sharp({ create: { width: 4, height: 3, channels: 3, background: 'red' } }).png();
+  await post({ attachments: [await attach('image/png', new Uint8Array(await picture.toBuffer()))] });
+  await post({ attachments: [await attach('text/markdown', '# Trail')] });
+  await vi.waitFor(() => expect(chat().filter(([actor]) => actor === 'agent')).toHaveLength(2));
+  const [seen, unseen] = answer.mock.calls.map(([input]) => input);
+  expect(seen).toMatchObject({ message: '', images: [{ mime: 'image/webp', bytes: expect.any(Uint8Array) }] });
+  expect(unseen).toMatchObject({ message: '(sent a file you cannot see)' });
+  expect(unseen).not.toHaveProperty('images');
+});
+
+// Asked together, the second would spend its own time waiting for the first and get an apology.
+it('answers quick messages one at a time, each knowing the answer before it', async () => {
+  const first = Promise.withResolvers<{ reply: string }>();
+  const answer = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue({ reply: 'Blue it is.' });
+  const { send, chat } = await setup(answer);
+  await send('Can it glow?');
+  await send('In blue?');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+  expect(answer).toHaveBeenCalledOnce();
+  first.resolve({ reply: 'It can glow.' });
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Blue it is.']));
+  expect(answer.mock.calls[1]![0].recent).toEqual([{ message: 'Can it glow?', reply: 'It can glow.' }]);
+});
+
+// The app shows the unfinished task's chat until its next check of the task, up to half a minute later.
+it('answers a message sent as the task ends, and starts nothing', async () => {
+  const proposal = { kind: 'feature', complexity: 1, plan };
+  const answer = vi.fn().mockResolvedValue({ reply: 'That task has ended. Ask again here.', proposal });
+  const { send, chat, jobs } = await setup(answer, 'done', 'filed');
+  await send('Make the trail wider.');
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'That task has ended. Ask again here.']));
+  expect(answer).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ replyOnly: true, task: expect.objectContaining({ state: 'done' }) }),
+  );
+  expect(jobs()).toEqual([{ state: 'done' }]);
+});
+
 it('stops a running task when its owner asks, and says so when it could not', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
-  const { runner, send, chat, jobs } = await setup(answer, 'running', 'filed');
+  const { deps, runner, send, chat, jobs } = await setup(answer, 'running', 'filed');
   runner.cancel.mockRejectedValueOnce(new Error('GitHub is down'));
   await send('Stop this, please.');
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', STOP_FAILED_TEXT]));
   expect(jobs()).toEqual([{ state: 'running' }]);
+  expect(deps.lines).toContainEqual(expect.objectContaining({ event: 'task-stop-failed', jobId: job }));
   await send('Stop it.');
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Stopping it.']));
   expect(jobs()).toEqual([{ state: 'cancelled' }]);
@@ -133,13 +197,29 @@ it('drops a task that is not filed yet when its owner says never mind, twice if 
   expect(runner.cancel).not.toHaveBeenCalled();
 });
 
-it('never says it stopped a task the chat cannot stop', async () => {
-  const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
-  const { send, chat, jobs } = await setup(answer, 'queued', 'parked');
+// A plan's own ticket may already be on GitHub without its job saying so: dropping the job would leave it for an agent.
+it.each(['parked', 'planned'] as const)(
+  'never says it stopped a %s task, which the chat cannot stop',
+  async (filing) => {
+    const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
+    const { send, chat, jobs } = await setup(answer, 'queued', filing);
+    await send('Stop this, please.');
+    await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', STOP_FAILED_TEXT]));
+    expect(answer.mock.calls[0]![0]).not.toHaveProperty('running');
+    expect(jobs()).toEqual([{ state: 'queued' }]);
+  },
+);
+
+it('stops nothing for someone who gave the game away before the answer came', async () => {
+  const thinking = Promise.withResolvers<{ reply: string; stop: true }>();
+  const answer = vi.fn(() => thinking.promise);
+  const { deps, runner, send, chat } = await setup(answer, 'running', 'filed');
   await send('Stop this, please.');
+  await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+  deps.db.update(schema.games).set({ ownerId: ids.admin }).run();
+  thinking.resolve({ reply: 'Stopping it.', stop: true });
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', STOP_FAILED_TEXT]));
-  expect(answer.mock.calls[0]![0]).not.toHaveProperty('running');
-  expect(jobs()).toEqual([{ state: 'queued' }]);
+  expect(runner.cancel).not.toHaveBeenCalled();
 });
 
 it('says so when no answer could be made or the day’s answers are used up', async () => {
@@ -161,11 +241,23 @@ it('leaves a message from anyone but the owner to the worker', async () => {
   expect(answer).not.toHaveBeenCalled();
 });
 
+it('refuses a message sent from a game’s own page, where playing never spends model time', async () => {
+  const answer = vi.fn();
+  const { deps, post, chat } = await setup(answer);
+  const response = await post({ text: question }, { ...asUser(ids.creator), origin: deps.config.gamesOrigin });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({ error: 'paid_apis_off_during_gameplay' });
+  expect(chat()).toEqual([]);
+  expect(answer).not.toHaveBeenCalled();
+});
+
 it('answers after a restart what the previous process left without a reply', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'It is called Firefly Night.' });
   const { deps, chat } = await setup(answer);
   const thread = { gameId: ids.game, userId: ids.creator, scope: `task:${job}` };
   beginTurn(deps.db, thread, 'm_asked-before-the-restart', question);
+  // Whoever owned the game before gets nothing more from it.
+  beginTurn(deps.db, { ...thread, userId: ids.admin }, 'm_asked-by-a-former-owner', question);
   deps.db
     .update(schema.gameConversationTurns)
     .set({ answerClaim: `previous-process ${new Date().toISOString()}` })
@@ -177,10 +269,13 @@ it('answers after a restart what the previous process left without a reply', asy
 });
 
 // Nobody waits for these answers, and an error that nobody catches ends the API process.
-it('survives an answer it cannot store', async () => {
-  const { deps, send } = await setup(vi.fn().mockResolvedValue({ reply: 'It is called Firefly Night.' }));
+it('survives an answer it cannot store, and gives it after the next start', async () => {
+  const { deps, send, chat } = await setup(vi.fn().mockResolvedValue({ reply: 'It is called Firefly Night.' }));
   deps.sqlite.exec(`CREATE TRIGGER refuse BEFORE INSERT ON build_chat_messages WHEN new.actor = 'agent'
     BEGIN SELECT RAISE(ABORT, 'disk full'); END`);
   await send(question);
   await vi.waitFor(() => expect(deps.lines).toContainEqual(expect.objectContaining({ event: 'task-answer-failed' })));
+  deps.sqlite.exec('DROP TRIGGER refuse');
+  resumeTaskAnswers(deps);
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'It is called Firefly Night.']));
 });
