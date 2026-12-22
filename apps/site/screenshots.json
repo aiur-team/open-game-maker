@@ -52,52 +52,39 @@
         "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
       }
     },
-    "public/home/match-1-320.webp": {
-      "sha256": "9a2d868417c01a6e310e8f589d85d046e3d6538ce90fa0d227ef0f40b3846084",
+    "public/home/match-1-352.webp": {
+      "sha256": "05425031c21a2ab40028d07c1937a84ef3d635f35c5062c8d6dfd722f9420254",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-1-520.webp": {
-      "sha256": "7f4fe9273ffe984f9640a4e753d07c31c6793ca12077d3fea21f0f886edccf43",
+    "public/home/match-2-352.webp": {
+      "sha256": "d4492fe0ee9c3d2fb29bd57be128579eb7dad85b43e563d34215f27760941487",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-2-320.webp": {
-      "sha256": "018bc257b9d7772892dcd91866980742b614f832dad889d2e9c4923e91722dd9",
+    "public/home/match-3-352.webp": {
+      "sha256": "0b785ab6a56ab240e01841364da85575066e7e9f1b7e326cb6a89564b120c340",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-2-520.webp": {
-      "sha256": "9b7bb4b6e505be26aa60ad7f26471eef9ece4730b7dcca03c19bde75df3a2b4f",
+    "public/home/match-4-352.webp": {
+      "sha256": "3109889e44db843e87439167e5730cac8a7bfb9b5463d205cdfa64c499e8d31f",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-3-320.webp": {
-      "sha256": "ecb611d3c3bf3a8b6496762d81650799d81b1093233129c19dad40105b938217",
+    "public/home/match-loop.mp4": {
+      "sha256": "411452c5a453c8c396dff3fb1ed966ab7b07bf6e6520dc5af97b270a4769948d",
       "builds": {
-        "blobs": null
-      }
-    },
-    "public/home/match-3-520.webp": {
-      "sha256": "e1a50cea589fcb2e42a2c4eeb29efe327f7b6402a2f5c0ce3d9de68818456fb8",
-      "builds": {
-        "blobs": null
-      }
-    },
-    "public/home/match-4-320.webp": {
-      "sha256": "d11fe9c555128db2b708f2807ecc38483da75b9cecbe22093df1d87759addaf0",
-      "builds": {
-        "blobs": null
-      }
-    },
-    "public/home/match-4-520.webp": {
-      "sha256": "585317d4cdfafd96fc2d1499daadb5ce9772f0808b8075cdedf2c4fc3db0d3c9",
-      "builds": {
-        "blobs": null
+        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
+        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
+      },
+      "buildShas": {
+        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
+        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
       }
     },
     "public/home/option-a-480.webp": {

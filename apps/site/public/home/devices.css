@@ -19,12 +19,18 @@
   background: var(--hv-night);
 }
 .hv-shot img,
-.hv-shot video {
+.hv-shot canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.hv-shot video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
 }
 .hv-phone {
   --max: 290px;

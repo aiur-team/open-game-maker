@@ -93,3 +93,29 @@ test('nothing moves when motion is reduced', async ({ page }) => {
   await page.goto(origin, { waitUntil: 'load' });
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
+
+test('the four phones play one film while they are in view', async ({ page }) => {
+  const films: string[] = [];
+  page.on('request', (request) => request.url().endsWith('.mp4') && films.push(request.url()));
+  await page.goto(origin, { waitUntil: 'load' });
+  expect(films).toEqual([]);
+  await page.locator('#live').scrollIntoViewIfNeeded();
+  const screens = page.locator('#live .hv-shot canvas');
+  await expect(screens).toHaveCount(4);
+  const picture = () => screens.first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+  await page.locator('#splash').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const stopped = await picture();
+  await page.waitForTimeout(500);
+  expect(await picture()).toBe(stopped);
+});
+
+test('the match keeps its stills when motion is reduced', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(origin, { waitUntil: 'load' });
+  await page.locator('#live').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
+  await expect(page.locator('#live canvas')).toHaveCount(0);
+});

@@ -22,7 +22,7 @@ describe('home page', () => {
       ['games', 'Pick a game'],
       ['edit', 'Edit while you play'],
       ['editor', 'Get your hands dirty'],
-      ['factory', 'Software factory'],
+      ['factory', 'Oversee the Software Factory'],
       ['review', 'Continuous review'],
       ['live', 'Play\u00a0together, live'],
       ['devices', 'Every screen'],
@@ -31,8 +31,8 @@ describe('home page', () => {
 
   it('keeps the bullets the creator named, and at most three per section', () => {
     expect(items('assets')).toContain('Generate assets that match the rest of your game.');
-    expect(items('games')).toContain('Import open source games into the engine and play them from the launcher.');
-    expect(items('games').some((item) => item?.startsWith('Export'))).toBe(true);
+    expect(items('games')).toContain('Import an open source game into the engine and play it from the launcher.');
+    expect(items('games')).toContain('Play your games on Steam Deck.');
     for (const list of page.querySelectorAll('.hv-copy ul:not(.hv-styles), .hv-more ul'))
       expect(list.children.length).toBeLessThanOrEqual(3);
   });
@@ -49,8 +49,10 @@ describe('home page', () => {
     for (const picture of pictures) {
       expect(picture.getAttribute('alt')).toMatch(/\S/);
       expect(picture.getAttribute('loading')).toBe('lazy');
-      const files = picture.getAttribute('srcset')!.split(',');
-      expect(files.length).toBeGreaterThan(1);
+      /* The match's stills are its film's first picture, at the film's own size. */
+      const film = picture.closest('#live');
+      const files = (film ? picture.getAttribute('src')! : picture.getAttribute('srcset')!).split(',');
+      if (!film) expect(files.length).toBeGreaterThan(1);
       for (const file of files) expect(existsSync(`${dist}${file.trim().split(' ')[0]}`), file).toBe(true);
     }
   });
