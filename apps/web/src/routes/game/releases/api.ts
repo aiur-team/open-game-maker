@@ -12,6 +12,8 @@ export type PublishPreview = {
   changelog: { summary: string; items: ChangeNote[] };
   /** Songs picked in the editor, in bytes: new since the live release, all of them, and what one upload can hold. */
   music?: { added: number; total: number; limit: number; estimated: boolean };
+  /** A finished map scene isn't in this build, or not as it is now, so players get it only with another build. */
+  scenesWaiting?: true;
 };
 
 export type RollbackPreview = { affectedSaves: number | null };

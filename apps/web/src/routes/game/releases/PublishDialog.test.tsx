@@ -69,6 +69,25 @@ describe('PublishDialog', () => {
     expect(screen.queryByText(/Music added/u)).toBeNull();
   });
 
+  it('says that new scenes wait for the next build only when the server says so', async () => {
+    const preview = { version: '3.0.0', changelog: { summary: 'Updates', items: [] } };
+    const notes = async (body: object) => {
+      cleanup();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(json(body))),
+      );
+      renderDialog({ publicRepo: false });
+      /* It is news, not a reason to wait. */
+      expect(await screen.findByRole('button', { name: 'Publish 3.0.0' })).toBeEnabled();
+      return [...screen.getByRole('dialog').querySelectorAll('p')].map((note) => note.textContent);
+    };
+    expect(await notes(preview)).toEqual([]);
+    expect(await notes({ ...preview, scenesWaiting: true })).toEqual([
+      'New scenes reach players with the next build, not this one.',
+    ]);
+  });
+
   it('keeps a gate refusal and the dialog visible verbatim', async () => {
     vi.stubGlobal(
       'fetch',
