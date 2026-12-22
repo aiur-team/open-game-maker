@@ -23,14 +23,13 @@ const OPEN_MS = 150_000;
 const STEP_MS = 30_000;
 /** The whole check. A deploy waits for it, so it may never hang. */
 const LIMIT_MS = 8 * 60_000;
-/** How long a file that has begun to arrive may still take before its size counts as zero. */
-const SETTLE_MS = 10_000;
 /** "Try again" stays this long before it counts: the app retries a slow start once by itself. */
 const FAILED_MS = 8_000;
 /** The least of the picture that one input has to change, and how far above the game's own movement. */
 const ANSWER_SHARE = 0.005;
 const OVER_IDLE = 2;
-/** A second visit may download this share of the first: a start page and a file list are never kept. */
+/** A second visit may download this much, or this share of the first: a start page and a file list are never kept. */
+const AGAIN_BYTES = 500_000;
 const AGAIN_SHARE = 0.05;
 /** The click comes first: like a player's, it gives the game the keyboard. */
 const INPUTS = ['click', 'ArrowRight', 'ArrowLeft', 'Space', 'ArrowDown', 'Enter'];
@@ -39,6 +38,8 @@ const THROUGH_API = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview
 const GAME_FILE = /^\/(?:g\/[^/]+\/[^/]+|a|d|frame-bootstrap)\/./u;
 /** Named by its hash: the game's files, and what Vite builds for the app. */
 const HASHED = /\/[0-9a-f]{64}\.[a-z0-9]+$|^\/assets\/.+-[\w-]{8}\.[a-z0-9]+$/u;
+const KINDS = [THROUGH_API, GAME_FILE, HASHED];
+const total = (wire) => wire.reduce((sum, { bytes }) => sum + bytes, 0);
 const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
 
 /** Runs in an empty page: how flat picture `a` is, and the share of it that differs in `b`. */
@@ -65,32 +66,32 @@ async function comparePictures([a, b]) {
 }
 
 /** What the page gets of the game's and the app's files, and every request that the app's servers refuse. */
-function watch(page) {
+async function watch(page) {
   const files = [];
   const refused = new Set();
-  const settled = new Set();
   page.on('response', (response) => {
     const url = new URL(response.url());
     const { pathname } = url;
     if (response.status() >= 400 && /^\/(?:api|auth|blobs|g|a|d|frame-bootstrap)\//u.test(pathname))
       refused.add(`HTTP ${response.status()} ${pathname}`);
-    if (!response.ok() || ![THROUGH_API, GAME_FILE, HASHED].some((kind) => kind.test(pathname))) return;
-    const file = { url, bytes: 0, cache: response.headers()['cache-control'] ?? '' };
-    files.push(file);
-    const sizing = response
-      .finished()
-      .then(() => response.request().sizes())
-      .then(({ responseBodySize }) => void (file.bytes = responseBodySize))
-      .catch(() => undefined)
-      .finally(() => settled.delete(sizing));
-    settled.add(sizing);
+    if (response.ok() && KINDS.some((kind) => kind.test(pathname)))
+      files.push({ url, cache: response.headers()['cache-control'] ?? '' });
   });
+  // What came over the wire. Playwright counts a file from the browser's cache at its full size.
+  const wire = [];
+  const paths = new Map();
+  const network = await page.context().newCDPSession(page);
+  network.on('Network.responseReceived', ({ requestId, response }) => {
+    if (URL.canParse(response.url)) paths.set(requestId, new URL(response.url).pathname);
+  });
+  network.on('Network.loadingFinished', ({ requestId, encodedDataLength: bytes }) => {
+    const path = paths.get(requestId) ?? '';
+    if (bytes && KINDS.some((kind) => kind.test(path))) wire.push({ path, bytes });
+  });
+  await network.send('Network.enable');
   return {
     files,
-    async bytes() {
-      await Promise.race([Promise.all(settled), delay(SETTLE_MS)]);
-      return files.reduce((sum, file) => sum + file.bytes, 0);
-    },
+    wire,
     failure(what) {
       const reasons = [...refused].slice(0, 5);
       return new Error([what, ...(reasons.length ? [`refused: ${reasons.join(', ')}`] : [])].join('; '));
@@ -194,15 +195,16 @@ async function checkDelivery(seen, openAgain, say) {
   );
   if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
   say('PASS no file came through the API, and hashed files are kept for good');
-  const first = await seen.bytes();
-  const count = files.length;
+  const first = total(seen.wire);
+  const count = seen.wire.length;
   await openAgain();
   await delay(3_000);
-  const again = (await seen.bytes()) - first;
-  const twice = files.slice(count).filter(({ url, bytes }) => HASHED.test(url.pathname) && bytes);
+  const second = seen.wire.slice(count);
+  const twice = second.filter(({ path }) => HASHED.test(path));
   if (twice.length)
-    throw new Error(`a second visit downloads ${twice.length} hashed files again, such as ${twice[0].url.pathname}`);
-  if (again > first * AGAIN_SHARE)
+    throw new Error(`a second visit downloads ${twice.length} hashed files again, such as ${twice[0].path}`);
+  const again = total(second);
+  if (again > Math.max(AGAIN_BYTES, first * AGAIN_SHARE))
     throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
   say(`PASS a second visit downloads ${megabytes(again)}`);
 }
@@ -238,15 +240,16 @@ async function runCheck(browser, { origin, game, cookie, taps = [], delivery, co
   context.setDefaultTimeout(STEP_MS);
   await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
   const page = await context.newPage();
-  const seen = watch(page);
+  const seen = await watch(page);
   const open = () => openGame(page, `${origin}/g/${encodeURIComponent(game)}`, openMs ?? OPEN_MS, seen.failure);
   say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
   const picture = page.locator('.game-frame');
   await pressTaps(page, picture, taps, seen.failure);
   await playGame(page, picture, seen.failure, say);
-  const bytes = await seen.bytes();
   const from = Object.entries(Object.groupBy(seen.files, ({ url }) => url.origin));
-  say(`files: ${from.map(([o, list]) => `${list.length} from ${o}`).join(', ') || 'none'} (${megabytes(bytes)})`);
+  say(
+    `files: ${from.map(([o, list]) => `${list.length} from ${o}`).join(', ') || 'none'} (${megabytes(total(seen.wire))})`,
+  );
   if (delivery) await checkDelivery(seen, open, say);
 }
 
