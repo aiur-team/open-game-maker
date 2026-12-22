@@ -48,6 +48,14 @@ function hasPhone(line: string): boolean {
   return PHONE.test(withoutIds);
 }
 
+const isUpstreamLicense = (path: string, prefixes: readonly string[], sha256: string | undefined) =>
+  prefixes.some((prefix) => path.startsWith(prefix) && PUBLIC_LICENSE_HASHES.get(path.slice(prefix.length)) === sha256);
+
+/** Whether a file of a game that owns its repository holds what only a `street-address` grant lets past this rule. */
+export const holdsStreetAddress = (file: { path: string; sha256: string; text: string }): boolean =>
+  !isUpstreamLicense(file.path, ['public/licenses/'], file.sha256) &&
+  file.text.split(/\r?\n/u).some((line) => STREET.test(line));
+
 export const piiRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   const licensePrefixes = [input.gamePath ?? '', ...(input.ogmDir ? [input.ogmDir] : [])].map((root) =>
@@ -64,10 +72,7 @@ export const piiRule: BoundaryRule = (input) => {
 
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || file.binary) continue;
-    const upstreamLicense = licensePrefixes.some(
-      (prefix) =>
-        file.path.startsWith(prefix) && PUBLIC_LICENSE_HASHES.get(file.path.slice(prefix.length)) === file.sha256,
-    );
+    const upstreamLicense = isUpstreamLicense(file.path, licensePrefixes, file.sha256);
     const publicStreets = upstreamLicense || fileGranted(input, 'street-address', file);
     scanText(input, file)!
       .split(/\r?\n/u)

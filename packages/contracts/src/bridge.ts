@@ -43,7 +43,7 @@ export { textEntryOptionsSchema } from './portable.js';
 export const SDK_PROTOCOL = 1;
 /** Host-side caps the OGM-021 bridge enforces; saves are routed separately. */
 export const BRIDGE_MAX_BYTES = 262_144;
-export const BRIDGE_MAX_MSGS_PER_S = 120;
+export { BRIDGE_MAX_MSGS_PER_S } from './bridge-limits.js';
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
 

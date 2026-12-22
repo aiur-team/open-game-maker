@@ -6,7 +6,7 @@ import type { EditorShell } from '../shell';
 import { deleteEntityIntent, updateEntityPoseIntent, type EditorIntent } from '../transactions';
 import { cardLabel, turned, type Held, type PlacedThings } from './placed-things';
 
-/** The bridge takes 120 messages a second, and a drag asks for each spot before it shows it. */
+/** A game on an older core takes 120 messages a second, and a drag asks for each spot before it shows it. */
 const SHOW_MS = 33;
 /** The most things a game follows at once. */
 const FOLLOWED = 500;
