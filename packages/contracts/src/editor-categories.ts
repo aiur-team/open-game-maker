@@ -63,12 +63,23 @@ export const editorFieldSchema = z.discriminatedUnion('kind', [
 export type EditorField = z.infer<typeof editorFieldSchema>;
 const fields = listOf(editorFieldSchema, 20).optional();
 
+/** A picture the build ships, by its path in the build. */
+const buildPicture = z.string().regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/);
+
 /** A card the game declares because it is the game's own thing to spawn, paint or test. */
 export const editorItemSchema = z.looseObject({
   id,
   label,
-  /** The catalogue card that pictures it and lends its idle clip. Without one the card shows the subcategory's icon. */
+  /**
+   * The catalogue card that pictures it and lends its idle clip. A file the game made itself has the card of what it was
+   * made from. Without one the card shows the subcategory's icon.
+   */
   asset: lockAssetIdSchema.optional(),
+  /**
+   * How it looks in the game, where that is not how the asset looks: a monster the game recolours, arms or scales.
+   * It is shown instead of the asset's picture, on the card and in hand, so it has nothing behind it.
+   */
+  thumbnail: buildPicture.optional(),
   /** The game's own values, handed back unread. A field with the same id starts from the value here. */
   data: z.record(z.string(), z.unknown()).optional(),
 });
@@ -144,11 +155,8 @@ export const editorCategorySchema = z
     label,
     /** Drawn on the tile until the game has a screenshot. */
     icon,
-    /** Build-relative in-game picture for the tile. */
-    screenshot: z
-      .string()
-      .regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/)
-      .optional(),
+    /** In-game picture for the tile. */
+    screenshot: buildPicture.optional(),
     /**
      * Where its cards go: the arena's test layout, the open map scene, or the level the game is showing, whose cards
      * become entities in the game's design. Without one it places nothing.

@@ -184,11 +184,17 @@ function Held({ card, figure, at }: { card: PlaceCard; figure?: Figure; at: Page
   );
 }
 
-/** What the card holds, without a card around it. A model's picture has a ground, so until its figure is there it is its icon. */
+/**
+ * What the card holds, without a card around it. The catalogue's picture of a model has a ground, so until its figure is
+ * there it is its icon.
+ */
 function Thing({ card, figure }: { card: PlaceCard; figure?: Figure }) {
   const { image, imageMode } = card.attachment;
+  const [broken, setBroken] = useState<string>();
   if (figure) return <Moving figure={figure} />;
-  if (image && imageMode === 'pixel') return <CatalogueTileImage src={image} className="px" />;
+  const pixel = imageMode === 'pixel';
+  if (image && image !== broken && (pixel || card.look === undefined))
+    return <CatalogueTileImage src={image} className={pixel ? 'px' : undefined} onError={() => setBroken(image)} />;
   return <EditorIcon name={card.icon} size={28} />;
 }
 
@@ -283,7 +289,7 @@ function usePutDownWithCards() {
   const card = usePlacing((state) => state.card);
   const latest = useRef(editor.arena);
   latest.current = editor.arena;
-  const gone = card !== undefined && (card.chip !== subcategory || settings !== undefined);
+  const gone = card !== undefined && (card.chip.id !== subcategory?.id || settings !== undefined);
   useEffect(() => {
     if (!gone) return;
     emptyHand();
