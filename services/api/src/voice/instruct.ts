@@ -265,7 +265,7 @@ async function attempt(deps: AppDeps, request: InstructRequest): Promise<Instruc
 }
 
 export async function deliverInstruction(deps: AppDeps, request: InstructRequest): Promise<InstructResponse> {
-  if (legacyDrafts(deps).length > 0) {
+  if (request.target.kind === 'game_conversation' || legacyDrafts(deps).length > 0) {
     return { delivery_id: receiptFor(request.target, request.idempotency_key), status: 'failed' };
   }
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId)) {

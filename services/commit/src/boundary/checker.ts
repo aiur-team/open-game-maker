@@ -1,4 +1,4 @@
-import { ROOT_GAME_PATH, gameSourcePath } from '@ogm/contracts';
+import { ROOT_GAME_PATH } from '@ogm/contracts';
 
 import type { GitHubApp } from '../types.js';
 import { GitHubRequestError } from '../github-request.js';
@@ -7,7 +7,8 @@ import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
 import { evaluateDiff } from './evaluate.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
-import { buildDiffInput, pullChangedFiles } from './inputs.js';
+import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
+import { dependencyLockPath, ogmMetadataPath } from './overlay.js';
 import { scopedLockfile } from './lockfile-scope.js';
 import { verifiedLockfileMetadata } from './lockfile-metadata.js';
 import { withVerifiedSources } from './verified-sources.js';
@@ -88,13 +89,19 @@ export class BoundaryChecker {
       blocklist,
       profileNames,
       gamePath: game.path,
+    }).catch(async (error: unknown) => {
+      if (!(error instanceof BoundaryInputError)) throw error;
+      await this.#poster.post(github.request, request.repository, request.pull.headSha, {
+        allowed: false,
+        reasons: [{ code: 'path', detail: error.message }],
+      });
+      return null;
     });
-    const lock = changed.find((file) => file.filename === 'pnpm-lock.yaml');
-    if (
-      lock &&
-      lock.status === 'modified' &&
-      changed.some((file) => file.filename === gameSourcePath(game.path, 'package.json'))
-    ) {
+    if (!built) return;
+    const lockPath = dependencyLockPath(built.input);
+    const packagePath = ogmMetadataPath(built.input, 'package.json');
+    const lock = changed.find((file) => file.filename === lockPath);
+    if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
       const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
         'GET /repos/{owner}/{repo}/pulls/{pull_number}',
         { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
@@ -104,17 +111,15 @@ export class BoundaryChecker {
           .request<{ content: string; encoding: string }>('GET /repos/{owner}/{repo}/contents/{path}', {
             ...request.repository,
             repo: request.repository.name,
-            path: 'pnpm-lock.yaml',
+            path: lockPath,
             ref: pull.data.base.sha,
           })
           .catch((error: unknown) => {
             if (error instanceof GitHubRequestError && error.status === 404) return undefined;
             throw error;
           });
-        const head = built.input.files.find((file) => file.path === 'pnpm-lock.yaml')?.content;
-        const manifest = built.input.files.find(
-          (file) => file.path === gameSourcePath(game.path, 'package.json'),
-        )?.content;
+        const head = built.input.files.find((file) => file.path === lockPath)?.content;
+        const manifest = built.input.files.find((file) => file.path === packagePath)?.content;
         if (original?.data.encoding === 'base64' && head !== undefined && manifest !== undefined) {
           const base = Buffer.from(original.data.content.replaceAll('\n', ''), 'base64').toString('utf8');
           built.input.scopedRootLockfile = scopedLockfile(

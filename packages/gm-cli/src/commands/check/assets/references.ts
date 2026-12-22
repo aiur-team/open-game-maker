@@ -14,9 +14,9 @@ async function assetFiles(cwd: string): Promise<string[]> {
     .sort();
 }
 
-export async function collectAssetReferences(cwd: string, artifact: boolean) {
+export async function collectAssetReferences(cwd: string, artifact: boolean, prefix = '') {
   if (artifact) return { files: [], references: null };
   const files = await assetFiles(cwd);
   const references = await scanReferences(cwd);
-  return { files, references };
+  return { files: files.map((path) => `${prefix}${path}`), references };
 }
