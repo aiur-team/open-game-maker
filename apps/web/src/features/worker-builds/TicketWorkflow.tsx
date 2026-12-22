@@ -68,7 +68,8 @@ export function TicketWorkflow({
   const workflow = useQuery({
     ...options,
     queryKey: ['ticket-workflow', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ workflow: WorkflowView | null }>(`${base}/workflow${query}`, { signal }),
+    queryFn: ({ signal }) =>
+      api<{ workflow: WorkflowView | null; source?: 'off' }>(`${base}/workflow${query}`, { signal }),
     refetchInterval: 30_000,
   });
   const detail = useQuery({
@@ -78,18 +79,19 @@ export function TicketWorkflow({
     refetchInterval: 30_000,
   });
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
-  // A ticket with no workflow is still a task: its own detail says what it asks for and where it stands (#3661).
+  // With aiur off no workflow is recorded, so the ticket's own detail says what it asks for and where it stands (#3661).
+  const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
   const own = useQuery({
     ...options,
-    enabled: options.enabled && loaded && workflow.data.workflow === null,
+    enabled: options.enabled && off,
     queryKey: ['ticket-workflow-task', creatorId, gameId, ticket, activity, viewId],
     queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
     refetchInterval: 30_000,
   });
-  const task = own.isFetchedAfterMount && own.isSuccess ? own.data : undefined;
+  const task = off && own.isFetchedAfterMount && own.isSuccess ? own.data : undefined;
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
   // aiur records the timeline: while it is off there is none to show, which is not the same as no activity.
-  const timelineOff = detail.isSuccess && detail.data.source === 'off';
+  const timelineOff = history?.length === 0 && detail.data?.source === 'off';
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
@@ -108,7 +110,7 @@ export function TicketWorkflow({
           </GlassButton>
         </div>
       )}
-      {own.isFetchedAfterMount && own.isError && (
+      {off && own.isFetchedAfterMount && own.isError && (
         <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
           <p>Could not load this ticket.</p>
           <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void own.refetch()}>
@@ -116,13 +118,16 @@ export function TicketWorkflow({
           </GlassButton>
         </div>
       )}
-      {loaded && workflow.data.workflow && <WorkflowProgress workflow={workflow.data.workflow} request={request} />}
-      {task?.plan && <TicketTask task={task} request={request} />}
-      {task && !task.plan && (
-        <div className="ogm-glass-pane pane state-message">
-          <p>No workflow is available for this ticket yet.</p>
-        </div>
-      )}
+      {task && <TicketTask task={task} request={request} />}
+      {loaded &&
+        !off &&
+        (workflow.data.workflow ? (
+          <WorkflowProgress workflow={workflow.data.workflow} request={request} />
+        ) : (
+          <div className="ogm-glass-pane pane state-message">
+            <p>No workflow is available for this ticket yet.</p>
+          </div>
+        ))}
       {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
       <section className="ticket-section" aria-label="Ticket timeline" hidden={timelineOff}>
         <h3 className="section-title">Ticket timeline</h3>

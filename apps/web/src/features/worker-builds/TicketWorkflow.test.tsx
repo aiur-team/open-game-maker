@@ -60,6 +60,8 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
   expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+  // aiur is on here: a ticket it has no workflow for keeps this note, and its detail may not exist (#3661).
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
 });
 
 // #3661: aiur is switched off on purpose, so both of its reads answer empty and the ticket's own detail names the task.
