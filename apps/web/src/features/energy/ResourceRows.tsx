@@ -1,6 +1,7 @@
 import { GlassBoardButton, placeholderLooks, type PlaceholderLook } from '../../components/glass';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
+import { apiMediaProps } from '../../lib/api/origin';
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
 import { shareText } from './resource-format';
 
@@ -75,7 +76,11 @@ export const rowLooks = (rows: { id: string; imageUrl: string | null }[]) =>
 export function TaskRow({ task, look }: { task: ResourceTask; look?: PlaceholderLook }) {
   return (
     <div className="row wk pic">
-      {task.imageUrl ? <img className="wk-img" src={task.imageUrl} alt="" /> : <Placeholder look={look} />}
+      {task.imageUrl ? (
+        <img className="wk-img" {...apiMediaProps(task.imageUrl)} alt="" />
+      ) : (
+        <Placeholder look={look} />
+      )}
       <div className="grow wk-t">
         <div className="t">{task.title}</div>
         <div className="s">{task.detail}</div>

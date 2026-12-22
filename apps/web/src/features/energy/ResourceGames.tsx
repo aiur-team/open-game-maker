@@ -2,6 +2,7 @@ import { GlassBoardButton } from '../../components/glass';
 import type { PlaceholderLook } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
+import { apiMediaProps } from '../../lib/api/origin';
 import { useResourceContexts } from './api';
 import {
   DrillHeading,
@@ -97,7 +98,11 @@ function GameRow({
   const shipped = game.previous.filter((task) => !task.stopped).length;
   return (
     <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
-      {game.imageUrl ? <img className="wk-img" src={game.imageUrl} alt="" /> : <Placeholder look={look} />}
+      {game.imageUrl ? (
+        <img className="wk-img" {...apiMediaProps(game.imageUrl)} alt="" />
+      ) : (
+        <Placeholder look={look} />
+      )}
       <div className="grow wk-t">
         <div className="t">{game.title}</div>
         <div className="s">{`${game.active.length} working · ${shipped} shipped`}</div>

@@ -3,61 +3,16 @@
 // own sign-in (here the emailed code) and per-game play access are the gate. The game runs in a sandboxed frame on the
 // staging games hostname, a sibling subdomain, where the games host's grant check is the only gate: a request without a
 // grant must be refused.
-import { createServer, type Server } from 'node:http';
-import { connect } from 'node:net';
+import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Duplex } from 'node:stream';
 
 import { expect as baseExpect, test } from '@playwright/test';
 
 import { startDirectOriginSystem } from './support/direct-origin-system';
+import { bounded, startEdgeProxy } from './support/edge-proxy';
 import { launchArgs } from './support/gpu';
 
 const expect = baseExpect.configure({ timeout: 30_000 });
-
-/** An HTTP CONNECT proxy that sends every *.test host to the test edge: WebKit has no host-resolver flag. */
-async function startProxy(edgePort: number): Promise<Server> {
-  const proxy = createServer((_request, response) => response.writeHead(405).end());
-  // Tunnelled sockets leave the HTTP server's bookkeeping, so close() would wait on them forever (a WebKit teardown hang).
-  const sockets = new Set<Duplex>();
-  const track = <T extends Duplex>(socket: T): T => {
-    sockets.add(socket.once('close', () => sockets.delete(socket)));
-    return socket;
-  };
-  const close = proxy.close.bind(proxy);
-  proxy.close = (callback) => {
-    for (const socket of sockets) socket.destroy();
-    return close(callback);
-  };
-  proxy.on('connect', (request, client, head) => {
-    track(client);
-    if (!new RegExp(`^[a-z0-9.-]+\\.test:(?:${edgePort}|443)$`, 'u').test(request.url ?? '')) {
-      client.end('HTTP/1.1 403 Forbidden\r\n\r\n');
-      return;
-    }
-    const upstream = track(
-      connect(edgePort, '127.0.0.1', () => {
-        client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-        if (head.length) upstream.write(head);
-        upstream.pipe(client);
-        client.pipe(upstream);
-      }),
-    );
-    upstream.on('error', () => client.destroy());
-    client.on('error', () => upstream.destroy());
-  });
-  await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
-  return proxy;
-}
-
-/** Teardown that fails naming the step that stalls, instead of eating the test timeout. */
-async function bounded(step: string, work: Promise<unknown>): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  const stalled = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error(`teardown: ${step} still running after 30s`)), 30_000);
-  });
-  await Promise.race([work, stalled]).finally(() => clearTimeout(timer));
-}
 
 test.skip(({ isMobile }) => isMobile, 'One desktop browser per engine covers the tunnel origin');
 
@@ -69,7 +24,7 @@ test('the tunnel preview signs in with an emailed code and plays a staging game 
   const stack = await startDirectOriginSystem(true, false, true);
   let proxy: Server | undefined;
   try {
-    proxy = await startProxy(stack.edgePort);
+    proxy = await startEdgeProxy(stack.edgePort);
     const browser = await playwright[browserName].launch({
       proxy: { server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` },
       ...(browserName === 'chromium' ? { args: launchArgs() } : {}),
