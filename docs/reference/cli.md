@@ -215,6 +215,14 @@ For a finished task, use `ticket --terminal-job <job-id>` to check the Activity 
 Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
 conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
+`gm qa editor [--game <id, slug or title>]` walks a game's whole editor with the fixed QA maker, at 390×844, 844×390 and
+1440×900. It reads the categories and chips from the running game's manifest. In each one it changes something, waits for
+the save, presses Play, reads the change back from the game's side of the bridge, and puts the old value back with Undo.
+It also picks from the catalogue, rates an asset and takes the rating back, writes in the chat, goes Back, and lays each
+screen next to its approved board. It exits 1 when a step fails. A step it could not do is listed as not covered with the
+reason, never as passed. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+`--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
+board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
 
@@ -249,8 +257,14 @@ exercise the real signed-in tile-to-pause path; canvas tap steps may use normali
 The iPhone profile uses an emulated DPR of 1 to avoid software WebKit starvation; the report's
 `emulatedDeviceScaleFactor` records the configured value. Verify native-DPR rendering on a physical iPhone separately.
 Tap paths in
-play-check and playtest also accept `host:confirm` and `host:cancel` for the shell's confirm and back controls. In
-`gm qa drive`, use the same values as the `text` of a tap step. Health-check's JSON output and saved report include
+play-check, health-check and playtest also accept `host:confirm` and `host:cancel` for the shell's confirm and back
+controls, and `host:done` to press Done on OGM's name keyboard. In `gm qa drive`, use the same values as the `text` of a
+tap step. Play-check and health-check also accept `type:<text>` and `host:<action>`. `type:` types up to 24 letters,
+digits, spaces, hyphens and apostrophes in the game's own text field, or after the offered name on OGM's keyboard, which
+has only letters and a space for a name. `host:<action>` holds the on-screen button of that declared action. For example,
+`host:confirm>type:Ada>host:done` opens the keyboard, types a name and accepts it. A new game must ask for the name, or
+the step fails. A game that was handed a save may show Continue instead: its `type:` and `host:done` steps then pass
+after 3 s without a keyboard. Health-check's JSON output and saved report include
 `missingQaInvite` when an authenticated session receives an explicit missing-grant denial;
 the matrix verifies the session's role before treating that diagnosis as a skip. The saved report records
 `observedBuildMatches` when, after a load signal, a visible iframe's URL identifies a build on the configured games host,

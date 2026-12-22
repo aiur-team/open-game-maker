@@ -115,34 +115,34 @@ function setupFailedPublish() {
 }
 
 describe('player scene routes after a failed publish', () => {
-  it('serve scenes and provenance for the released build and main, and refuse any other build', async () => {
+  it('serve scenes and provenance for the released build, and refuse any other build, main’s included', async () => {
     const { deps, head } = setupFailedPublish();
     const ref = { scene: head.doc.scene, rev: head.rev, hash: sha256Canonical(head.doc) };
     const { app } = await makeApp(deps);
     const player = { authorization: 'Bearer player-token' };
     const base = `/api/v1/games/${ids.game}`;
 
-    for (const build of ['released', 'unreleased']) {
-      const access = await app.request(`${base}/scene-access?build=${build}`, { headers: player });
-      expect(access.status).toBe(200);
-      const { grant } = (await access.json()) as { grant: string };
-      expect(await inspectGrant(deps, grant, ids.game, build)).toMatchObject({ allowed: true, kind: 'player' });
+    const access = await app.request(`${base}/scene-access?build=released`, { headers: player });
+    expect(access.status).toBe(200);
+    const { grant } = (await access.json()) as { grant: string };
+    expect(await inspectGrant(deps, grant, ids.game, 'released')).toMatchObject({ allowed: true, kind: 'player' });
 
-      const scenes = await app.request(`${base}/scenes?build=${build}`, { headers: player });
-      expect(scenes.status).toBe(200);
-      expect(await scenes.json()).toMatchObject({ scenes: [ref], grant: expect.any(String) });
+    const scenes = await app.request(`${base}/scenes?build=released`, { headers: player });
+    expect(scenes.status).toBe(200);
+    expect(await scenes.json()).toMatchObject({ scenes: [ref], grant: expect.any(String) });
 
-      const read = await app.request(`${base}/scenes/${ref.scene}?build=${build}&rev=${ref.rev}&hash=${ref.hash}`, {
-        headers: player,
-      });
-      expect(read.status).toBe(200);
-      expect(await read.json()).toMatchObject({ head, grant: expect.any(String) });
+    const read = await app.request(`${base}/scenes/${ref.scene}?build=released&rev=${ref.rev}&hash=${ref.hash}`, {
+      headers: player,
+    });
+    expect(read.status).toBe(200);
+    expect(await read.json()).toMatchObject({ head, grant: expect.any(String) });
+
+    for (const build of ['unreleased', 'other']) {
+      expect((await app.request(`${base}/scene-access?build=${build}`, { headers: player })).status).toBe(404);
+      expect((await app.request(`${base}/scenes?build=${build}`, { headers: player })).status).toBe(404);
+      expect((await app.request(`${base}/builds/${build}/provenance`, { headers: player })).status).toBe(404);
     }
-
-    expect((await app.request(`${base}/scene-access?build=other`, { headers: player })).status).toBe(404);
-    expect((await app.request(`${base}/scenes?build=other`, { headers: player })).status).toBe(404);
     /* `gm design parity` reads the framed build's provenance the same way. */
     expect((await app.request(`${base}/builds/released/provenance`, { headers: player })).status).toBe(200);
-    expect((await app.request(`${base}/builds/other/provenance`, { headers: player })).status).toBe(404);
   }, 60_000);
 });

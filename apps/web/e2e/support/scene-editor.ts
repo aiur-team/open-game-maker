@@ -3,13 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import type { SceneDoc } from '@ogm/contracts';
 import { build } from 'esbuild';
 
+import { outlines } from '../../../../packages/contracts/test/editor-outlines';
 import { ids } from '../../../../services/api/test/budget/fixture';
 import { asUser } from '../../../../services/api/test/helpers';
 import { roots, setup } from '../../../../services/api/test/scenes-fixture';
 import type { SceneGameState } from '../fixtures/scene-game';
+import type { Point } from './editor-arena';
 import { openShell } from './editor-shell';
 import { gameFrame } from './visibility';
 
@@ -27,6 +30,19 @@ const gameScript = () =>
     write: false,
   }).then(({ outputFiles }) => Buffer.from(outputFiles[0]!.contents)));
 
+/** The asset id of a model in the game's checkout. */
+export const model = (name: string) => `t3:dusk-helm/models/${name}`;
+
+/** Goblin Cellar's categories, where the cards of the checkout's models name them. */
+const cardsOf = (models: readonly string[]) =>
+  JSON.parse(JSON.stringify(outlines['Goblin Cellar'].categories), (key, value: unknown) =>
+    key === 'items'
+      ? (value as { id: string }[]).map((item) =>
+          models.includes(item.id) ? { ...item, asset: model(item.id) } : item,
+        )
+      : value,
+  ) as unknown;
+
 /** A game's checkout with models to place and no scene. The spec's `cleanupSceneRoots` removes it. */
 function checkout(models: readonly string[]): string {
   const root = mkdtempSync(join(tmpdir(), 'ogm-scenes-'));
@@ -34,7 +50,7 @@ function checkout(models: readonly string[]): string {
   const directory = join(root, 'games', 'dusk-helm');
   mkdirSync(join(directory, 'scenes'), { recursive: true });
   const assets = [...models].sort().map((name, index) => ({
-    id: `t3:dusk-helm/models/${name}`,
+    id: model(name),
     path: `${name}.glb`,
     source: 'vendored',
     sha256: String(index).repeat(64),
@@ -70,7 +86,12 @@ async function sceneRoutes(models: readonly string[]) {
  * Editor v2 with a small SDK game that opens, checks and tries map scenes (fixtures/scene-game.ts), at its Map
  * category. Only the scene routes are the API's own; `call` sends them a request as the game's creator.
  */
-export async function openSceneEditor(page: Page, models: readonly string[]) {
+export async function openSceneEditor(
+  page: Page,
+  models: readonly string[],
+  /** What the game declares other than Goblin Cellar's outline does. */
+  manifest: Record<string, unknown> = {},
+) {
   const [script, request] = await Promise.all([gameScript(), sceneRoutes(models)]);
   const base = '/api/v1/games/game';
   const asset = (type: string, body: string | Buffer) => ({
@@ -82,7 +103,7 @@ export async function openSceneEditor(page: Page, models: readonly string[]) {
   const clock = 'window.requestAnimationFrame = (step) => setTimeout(() => step(performance.now()), 16)';
   const html = `<script>${clock}</script><script type="module" src="./scene-game.js"></script>`;
   await openShell(page, 'Goblin Cellar', {
-    manifest: { dimension: '3d' },
+    manifest: { dimension: '3d', editorCategories: cardsOf(models), ...manifest },
     async routes() {
       const files = '**/api/v1/artifacts/bytes/game/**';
       await page.route(`${files}/index.html*`, (route) => route.fulfill(asset('text/html', html)));
@@ -115,6 +136,38 @@ export async function openSceneEditor(page: Page, models: readonly string[]) {
       return gameFrame(page)
         ?.evaluate(state)
         .catch(() => undefined);
+    },
+  };
+}
+
+/** A new scene of 16 by 16 cells in that editor, with the cards of Floors & walls beside it. */
+export async function openNewScene(page: Page, models: readonly string[], manifest?: Record<string, unknown>) {
+  const { call } = await openSceneEditor(page, models, manifest);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('New scene').click();
+  await page.getByRole('textbox', { name: 'Scene name' }).fill('Crypt hall');
+  await page.keyboard.press('Enter');
+  const canvas = page.locator('canvas[aria-label="Map"]');
+  await expect(canvas).toHaveAttribute('data-view', /./u);
+  await button('Floors & walls').click();
+  return {
+    /** The middle of a cell on the page, of 128 by 64 pixels of the map. A phone shows those around 8, 8. */
+    async cell(x: number, y: number): Promise<Point> {
+      const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);
+      const [scale, left, top] = view as [number, number, number];
+      const box = (await canvas.boundingBox())!;
+      return { x: box.x + left + (16 + x - y) * 64 * scale, y: box.y + top + (2 + x + y) * 32 * scale };
+    },
+    /** Nothing has changed since the last save. */
+    unchanged: () => expect(button('Saved')).toBeVisible(),
+    /** Saves the scene, and reads its pieces from the API as [asset, x, y, degrees]. */
+    async saved() {
+      await button('Save').click();
+      await expect(button('Saved')).toBeVisible();
+      const { doc } = await call<{ doc: SceneDoc }>('GET', '/editor/scenes/scene-1');
+      return Object.values(doc.objects)
+        .map(({ asset, pose, rotation }) => [asset, pose.x, pose.y, rotation ?? 0])
+        .sort();
     },
   };
 }

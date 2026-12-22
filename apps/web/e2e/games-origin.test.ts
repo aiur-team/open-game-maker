@@ -317,11 +317,13 @@ describe('private game chat', () => {
     expect(() => readPrivateGameConversation(typo)).toThrow('expected 1 or 0');
   });
 
-  it('reaches only the preview stage build, so the public site never turns it on', () => {
+  it('is read the same way for the public site and the preview, so the preview shows what people get (#3781)', () => {
     const script = readFileSync(fileURLToPath(new URL('../tools/deploy.sh', import.meta.url)), 'utf8');
-    const stage = script.slice(script.indexOf('PRIVATE_GAME_CONVERSATION=0'), script.indexOf('if timed web-build'));
-    expect(stage).toContain('if [[ -n $STAGE_DIR && $WORKER == false && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
-    expect(stage).toContain('--private-game-conversation');
+    const read =
+      'PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"';
+    // Column 0: outside every condition, so no build mode can skip it or hard-code another value.
+    expect(script.split('\n').filter((line) => /^\s*PRIVATE_GAME_CONVERSATION=/u.test(line))).toEqual([read]);
+    expect(script.indexOf(read)).toBeLessThan(script.indexOf('if timed web-build'));
     expect(script).toContain('VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION"');
   });
 });

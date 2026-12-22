@@ -1,0 +1,125 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
+import { arenaGame, card, cell as levelCell, creator, middle, openArena, type Point } from './support/editor-arena';
+import { model, openNewScene } from './support/scene-editor';
+
+/*
+ * Cards go from the drawer onto an open map scene and onto the level a game is showing (#3016). The app, the scene
+ * routes and the messages with the game are the real ones.
+ */
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+// Each test loads the shell and an SDK game.
+test.describe.configure({ timeout: 180_000 });
+test.afterAll(cleanupSceneRoots);
+
+const ghost = (page: Page) => page.locator('.ev-canvas .gst');
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+test('a card is carried onto a cell of the open scene, which keeps it', async ({ page }, { project }) => {
+  const { cell, saved, unchanged } = await openNewScene(page, ['floor']);
+  const touch = project.name === 'phone';
+  const hand = await creator(page, touch);
+  const held = page.locator('.ev .overlay .held');
+  /** Where the creator points with a card: a finger holds it by its middle, 39 pixels under the spot. */
+  const carry = ({ x, y }: Point) => hand.move({ x, y: touch ? y + 39 : y });
+
+  await hand.down(await middle(card(page, 'Floor')));
+  if (touch) await expect(held).toBeVisible();
+  /* Nothing goes under the editor's own buttons. */
+  await carry(await middle(button(page, 'Layers')));
+  await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
+  const spot = await cell(8, 7);
+  await carry(spot);
+  await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
+  /* The mark is the cell itself. */
+  const mark = ghost(page).locator('> svg').first();
+  const [centre, next] = [await middle(mark), await cell(9, 6)];
+  expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
+  expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
+  expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+  await hand.up();
+
+  await expect(held).toHaveCount(0);
+  await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'false');
+  await expect(button(page, 'Rotate')).toBeVisible();
+  expect(await saved()).toEqual([[model('floor'), 8, 7, 0]]);
+
+  /* The game's checkout has no doorway, so the scene could not show it. */
+  await card(page, 'Doorway').click();
+  await hand.tap(await cell(7, 8));
+  await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
+  await unchanged();
+});
+
+test('the brush paints the cells it goes over, as one step', async ({ page }, { project }) => {
+  /* The map fills the page, whatever shape the game's own picture has. */
+  const presentation = { orientation: 'any', minLogical: { w: 240, h: 160 }, fit: 'fixed' };
+  const { cell, saved, unchanged } = await openNewScene(page, ['floor'], { presentation });
+  await expect(page.locator('.ogm-board.ev')).toHaveAttribute('data-framed');
+  expect(await page.locator('canvas[aria-label="Map"]').boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  const hand = await creator(page, project.name === 'phone');
+
+  await button(page, 'Brush').click();
+  await card(page, 'Floor').click();
+  const stroke = async (...cells: [number, number][]) => {
+    for (const [index, at] of cells.entries()) await (index ? hand.move : hand.down)(await cell(...at));
+    await hand.up();
+  };
+  await stroke([5, 7], [8, 7], [8, 9]);
+  await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'true');
+  const floor = (x: number, y: number) => [model('floor'), x, y, 0];
+  expect(await saved()).toEqual([floor(5, 7), floor(6, 7), floor(7, 7), floor(8, 7), floor(8, 8), floor(8, 9)]);
+
+  await stroke([6, 9]);
+  expect(await saved()).toHaveLength(7);
+  for (const left of [6, 0]) {
+    await button(page, 'Undo').click();
+    expect(await saved()).toHaveLength(left);
+  }
+
+  /* Without the brush a drag over the map pans it, also with a card in hand. */
+  await button(page, 'Brush').click();
+  const before = await cell(5, 7);
+  await stroke([5, 7], [7, 7]);
+  expect((await cell(5, 7)).x).toBeGreaterThan(before.x + 10);
+  await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'true');
+  await unchanged();
+});
+
+test('a card on the level becomes a thing in the game’s design', async ({ page }) => {
+  const props = {
+    ...{ id: 'props', label: 'Props', kind: 'assets', brush: true },
+    items: [
+      { id: 'crate', label: 'Crate' },
+      { id: 'boss', label: 'Boss' },
+    ],
+  };
+  const { transactions } = await openArena(page, {
+    editorCategories: [{ id: 'map', label: 'Map', icon: 'map-folded', canvas: 'level', subcategories: [props] }],
+    capabilities: ['live-edit', 'editor.project'],
+  });
+  const tap = async (name: string, column: number, row: number) => {
+    await card(page, name).click();
+    const { x, y } = await levelCell(page, column, row);
+    await page.mouse.click(x, y);
+  };
+  /* There is no scene to paint on. */
+  await expect(button(page, 'Brush')).toBeDisabled();
+  await tap('Crate', 3, 1);
+  await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
+  await tap('Boss', 3, 4);
+  await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
+  expect(transactions).toEqual([]);
+
+  await tap('Crate', 3, 4);
+  await expect.poll(() => transactions.length).toBe(1);
+  const [patch] = transactions[0]!.patches;
+  expect(patch).toMatchObject({
+    op: 'add',
+    value: { prefab: 'crate', origin: 'creator', props: { pose: { position: [3, 0, 4] } } },
+  });
+  await expect(card(page, 'Crate')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(async () => (await arenaGame(page)).level).toEqual(['crate']);
+  expect(transactions).toHaveLength(1);
+});
