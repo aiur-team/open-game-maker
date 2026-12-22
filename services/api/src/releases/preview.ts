@@ -74,12 +74,15 @@ function buildNotes(deps: AppDeps, gameId: string, buildId: string): ChangeNote[
     if (current?.buildId === buildId || (entries.length === 0 && current?.sha === row.sha)) return [];
     if ((current?.id ?? null) === baseReleaseId) return entries;
     if (!current) throw new ReleaseError('release_notes_stale', 409);
-    const find = deps.sqlite.prepare<[string, string], { id: string; previous: string | null; json: string }>(
-      `SELECT r.id, r.predecessor_release_id AS previous, COALESCE(f.changelog_json, r.changelog_json) AS json
-       FROM releases r LEFT JOIN release_changelog_backfills f ON f.release_id = r.id
+    type Shipped = { id: string; kind: string; previous: string | null; json: string; entries: number | null };
+    const find = deps.sqlite.prepare<[string, string], Shipped>(
+      `SELECT r.id, r.kind, r.predecessor_release_id AS previous, COALESCE(f.changelog_json, r.changelog_json) AS json,
+              json_array_length(b.release_notes_json, '$.entries') AS entries
+       FROM releases r JOIN builds b ON b.id = r.build_id
+       LEFT JOIN release_changelog_backfills f ON f.release_id = r.id
        WHERE r.id = ? AND r.game_id = ?`,
     );
-    const between: Array<{ json: string }> = [];
+    const between: Shipped[] = [];
     const visited = new Set<string>();
     let cursor: string | null = current.id;
     while (cursor !== baseReleaseId) {
@@ -96,8 +99,12 @@ function buildNotes(deps: AppDeps, gameId: string, buildId: string): ChangeNote[
       const notes = ChangeNoteSchema.strict()
         .array()
         .safeParse((JSON.parse(release.json) as Changelog).items);
-      if (!notes.success || !notes.data.length) throw new ReleaseError('release_notes_stale', 409);
+      /* Without notes, a release is a rollback, too old to have any, or of a build with nothing to say. */
+      const nothingToSay = release.kind === 'publish' && release.entries === 0;
+      if (!notes.success || (!notes.data.length && !nothingToSay)) throw new ReleaseError('release_notes_stale', 409);
       for (const note of notes.data) {
+        /* A change from the editor is never one of the build's own notes. */
+        if (note.txId) continue;
         if (note.source && available.has(note.source)) {
           const newer = entries.find((item) => item.source === note.source);
           if (!note.revision || !newer?.revision || note.revision === newer.revision) consumed.add(note.source);
