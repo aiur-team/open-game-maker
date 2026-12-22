@@ -88,7 +88,6 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
 
   /* Without its doorway the game refuses it again, and it leaves the pool on its own. */
   await page.goto('/g/game?mode=edit&scene=scene-1&test');
-  await page.getByRole('button', { name: 'Map', exact: true }).click();
   await expect(row(pool)).toBeVisible();
   await page.getByRole('button', { name: 'Collapse the panel' }).click();
   await page.getByRole('button', { name: 'Erase' }).click();
