@@ -15,10 +15,16 @@ export function wireInput(bridge: HostBridge, overlay: TouchOverlay, onRawKey: G
   );
 }
 
-export function observedInput(event: MessageEvent, overlay: TouchOverlay): boolean {
+/** What the games host's script in the frame reports (services/games-host/src/frame-observer.ts). */
+export function observedInput(
+  event: MessageEvent,
+  overlay: TouchOverlay,
+  onRawKey: GameFrameOptions['onRawKey'],
+): boolean {
   if (typeof event.data !== 'object' || event.data === null) return false;
   if (event.data.type === 'ogm.frame.touch.v1') overlay.noteTouchInput();
   else if (event.data.type === 'ogm.frame.other.v1') overlay.noteKeyboardInput();
+  else if (event.data.type === 'ogm.frame.escape.v1') onRawKey?.('Escape', event.data.down === true);
   else return false;
   return true;
 }
