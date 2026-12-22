@@ -87,7 +87,8 @@ export type AssetBudgetReport = {
   tris: number;
   gpuTexMB: number;
   maxTexture: number;
-  exceeded: Array<{ metric: string; value: number; limit: number }>;
+  /** `id` names the one asset that is too big when the limit is per asset rather than for the whole phase. */
+  exceeded: Array<{ metric: string; id?: string; value: number; limit: number }>;
 };
 
 export function licenseFor(entry: LockEntry): LicenseEntry {
