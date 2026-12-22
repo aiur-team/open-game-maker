@@ -26,7 +26,7 @@ export function alternateKeyCode(code: string): string | undefined {
   return Object.entries(keypadArrows).find(([, arrow]) => arrow === code)?.[0];
 }
 
-type KeyEventType = 'keydown' | 'keyup';
+type KeyEventType = 'keydown' | 'keyup' | 'keypress';
 type Listener = EventListenerOrEventListenerObject;
 type Registration = {
   type: KeyEventType;
@@ -92,27 +92,71 @@ function createKeyListeners(target: EventTarget) {
 
 function createEdgeDispatcher(target: EventTarget, clock: { now(): number }, drain: () => void) {
   let depth = 0;
+  function run(action: () => void): void {
+    depth += 1;
+    try {
+      action();
+    } finally {
+      depth -= 1;
+      if (depth === 0) drain();
+    }
+  }
+  function send(event: KeyboardEvent): void {
+    Object.defineProperty(event, 'timeStamp', { value: clock.now() });
+    target.dispatchEvent(event);
+  }
+  function emit(type: 'keydown' | 'keyup', binding: Omit<KeyBinding, 'action'>): void {
+    const code = binding.preserveCode ? binding.code : normalizeKeyCode(binding.code);
+    const key = code === binding.code ? binding.key : code;
+    const event = new KeyboardEvent(type, { code, key, cancelable: true, repeat: false });
+    if (binding.keyCode !== undefined) {
+      const arrows: Record<string, number> = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+      const keyCode = code === binding.code ? binding.keyCode : (arrows[code] ?? binding.keyCode);
+      Object.defineProperties(event, { keyCode: { value: keyCode }, which: { value: keyCode } });
+    }
+    run(() => send(event));
+  }
   return {
     get active() {
       return depth > 0;
     },
-    emit(type: KeyEventType, binding: KeyBinding): void {
-      const code = binding.preserveCode ? binding.code : normalizeKeyCode(binding.code);
-      const key = code === binding.code ? binding.key : code;
-      const event = new KeyboardEvent(type, { code, key, cancelable: true, repeat: false });
-      if (binding.keyCode !== undefined) {
-        const arrows: Record<string, number> = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
-        const keyCode = code === binding.code ? binding.keyCode : (arrows[code] ?? binding.keyCode);
-        Object.defineProperties(event, { keyCode: { value: keyCode }, which: { value: keyCode } });
+    emit,
+    text(character: string): void {
+      // Emscripten's SDL keyboard callback reads charCode as a Unicode code point.
+      const charCode = character.codePointAt(0)!;
+      const event = new KeyboardEvent('keypress', { key: character, cancelable: true });
+      Object.defineProperties(event, {
+        charCode: { value: charCode },
+        keyCode: { value: charCode },
+        which: { value: charCode },
+      });
+      run(() => send(event));
+    },
+    tap(key: 'Enter' | 'Backspace'): void {
+      const binding = { key, code: key, keyCode: key === 'Enter' ? 13 : 8 };
+      // Drain queued frame and lifecycle changes only after both edges.
+      run(() => {
+        emit('keydown', binding);
+        emit('keyup', binding);
+      });
+    },
+  };
+}
+
+function textKeyApi(
+  edges: ReturnType<typeof createEdgeDispatcher>,
+  enabled: () => boolean,
+  held: (code: string) => boolean,
+) {
+  return {
+    text(value: string): void {
+      for (const character of value) {
+        if (!enabled() || edges.active) break;
+        edges.text(character);
       }
-      Object.defineProperty(event, 'timeStamp', { value: clock.now() });
-      depth += 1;
-      try {
-        target.dispatchEvent(event);
-      } finally {
-        depth -= 1;
-        if (depth === 0) drain();
-      }
+    },
+    tapKey(key: 'Enter' | 'Backspace'): void {
+      if (enabled() && !edges.active && !held(key)) edges.tap(key);
     },
   };
 }
@@ -148,8 +192,12 @@ function createFrameQueue(process: (frame: ActionFrame) => void, active: () => b
   };
 }
 
-function keyListenerApi(listeners: ReturnType<typeof createKeyListeners>, disposed: () => boolean) {
+function privateInputApi(listeners: ReturnType<typeof createKeyListeners>, disposed: () => boolean) {
   return {
+    /** The transformed game probe receives no physical devices. */
+    getGamepads(): Gamepad[] {
+      return [];
+    },
     addKeyListener(type: KeyEventType, listener: Listener, options?: AddEventListenerOptions | boolean) {
       if (disposed()) throw new Error('JS-loop input is disposed');
       listeners.add(type, listener, options);
@@ -235,11 +283,12 @@ export function createKeyInput(
 
   page.addEventListener('blur', requestRelease, { signal: listeners.signal });
   return {
-    ...keyListenerApi(keyListeners, () => disposed),
-    /** The transformed game probe receives no physical devices. */
-    getGamepads(): Gamepad[] {
-      return [];
-    },
+    ...privateInputApi(keyListeners, () => disposed),
+    ...textKeyApi(
+      edges,
+      () => !paused && !disposed,
+      (code) => bindings.some((binding) => binding.code === code && held.has(binding.action)),
+    ),
     dispatch(frame: ActionFrame) {
       if (disposed || frame.playerIndex !== 0 || frame.source === 'network') return;
       frames.submit(frame);

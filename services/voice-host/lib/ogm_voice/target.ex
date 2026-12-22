@@ -26,6 +26,24 @@ defmodule OgmVoice.Target do
              session != "",
       do: {:ok, "edit:" <> game <> ":" <> creator <> ":" <> session}
 
+  def key(%{
+        "kind" => "game_conversation",
+        "game_id" => game,
+        "creator_id" => creator,
+        "session_id" => session,
+        "branch_id" => branch
+      })
+      when is_binary(game) and game != "" and is_binary(creator) and creator != "" and is_binary(session) and
+             session != "" and is_binary(branch) and branch != "" do
+    case :unicode.characters_to_binary(branch, :utf8, :utf16) do
+      utf16 when is_binary(utf16) and byte_size(utf16) <= 256 ->
+        {:ok, "game_conversation:" <> game <> ":" <> creator <> ":" <> session}
+
+      _invalid ->
+        :error
+    end
+  end
+
   # A ticket's Conversation (#2275): `game_id` is the game, or "core" with an optional "pc" daemon.
   def key(%{"kind" => "ticket", "game_id" => game, "ticket" => ticket, "creator_id" => creator} = target)
       when is_binary(game) and game != "" and is_binary(ticket) and ticket != "" and is_binary(creator) and

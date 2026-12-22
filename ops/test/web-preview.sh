@@ -7,7 +7,7 @@ source "$repo/ops/test/lib.sh"
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 
-export OGM_ENV_DIR=$scratch/env OGM_WEB_PREVIEW_DIR=$scratch/state
+export OGM_ENV_DIR=$scratch/env OGM_WEB_PREVIEW_DIR=$scratch/state OGM_PREVIEW_ONLY=1
 export PREVIEW_TEST_LOG=$scratch/builds
 mkdir -p "$OGM_ENV_DIR" "$scratch/checkout/apps/web/tools"
 checkout=$scratch/checkout
@@ -64,6 +64,7 @@ PREVIEW_TEST_BUSY=1 "$preview" queue "$checkout" "$first"
 [[ ! -e $PREVIEW_QUEUE_LOG ]] || fail 'an active preview job should absorb the next request'
 "$preview" queue "$checkout" "$first"
 assert_grep '--unit=ogm-web-preview-build' "$PREVIEW_QUEUE_LOG"
+assert_grep '--setenv=OGM_PREVIEW_ONLY=1' "$PREVIEW_QUEUE_LOG"
 assert_grep "$HOME/.local/state/ogm/scratch/heavy-run.sh" "$PREVIEW_QUEUE_LOG"
 assert_eq "$(printf 'ensure\n%s\n%s' "$checkout" "$first")" "$(tail -n 3 "$PREVIEW_QUEUE_LOG")"
 
@@ -104,8 +105,9 @@ assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 assert_grep "--unit=ogm-qa-mvp-${second:0:12}" "$PREVIEW_QUEUE_LOG"
 assert_grep '--slice=ogm-games.slice' "$PREVIEW_QUEUE_LOG"
 assert_grep 'MemoryMax=4G' "$PREVIEW_QUEUE_LOG"
-assert_eq "$(printf '%s\n%s\n--repo\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$second" "$checkout")" "$(tail -n 4 "$PREVIEW_QUEUE_LOG")" \
-  'the MVP check runs from the live checkout on the published SHA'
+assert_eq 2 "$(grep -c -- '--setenv=OGM_PREVIEW_ONLY=1' "$PREVIEW_QUEUE_LOG")" 'preview-only mode reaches both units'
+assert_eq "$(printf '%s\n%s\n--repo\n%s\n--have\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$second" "$checkout" "$first")" "$(tail -n 6 "$PREVIEW_QUEUE_LOG")" \
+  'the MVP check runs from the live checkout with the preview deploy range'
 assert_grep 'host asset' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/input.txt"
 [[ ! -e $OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/removed.txt ]] || fail 'a removed host input should not be staged'
 assert_grep 'restored bake' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/bake.txt"
@@ -114,6 +116,12 @@ if PREVIEW_TEST_FAIL=1 "$preview" build "$checkout"; then
 fi
 assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 assert_eq 2 "$(find "$OGM_WEB_PREVIEW_DIR" -mindepth 1 -maxdepth 1 -type d ! -name checkout | wc -l | tr -d ' ')" 'partial stages should be cleaned up'
+
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm third --allow-empty
+third=$(git -C "$checkout" rev-parse HEAD)
+"$preview" ensure "$checkout" "$third"
+assert_eq "$(printf '%s\n%s\n--repo\n%s\n--have\n%s' "$checkout/ops/bin/ogm-qa-mvp" "$third" "$checkout" "$second")" "$(tail -n 6 "$PREVIEW_QUEUE_LOG")" \
+  'the next preview deploy uses the previously published SHA'
 
 # A configured tunnel origin (#3315) is served beside the tailnet one; a malformed one stops the build and the server.
 printf 'OGM_PUBLIC_API_PORT=3101\n' > "$OGM_ENV_DIR/api.env"
@@ -130,7 +138,7 @@ assert_eq "--dir $OGM_WEB_PREVIEW_DIR/current/ --port 3500 --api http://127.0.0.
 printf 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN=https://app.example.test\n' >> "$OGM_ENV_DIR/web.env"
 if OGM_REPO=$fake_repo "$preview" serve 2> "$scratch/serve.err"; then fail 'a non-preview tunnel host should not serve'; fi
 assert_grep 'OGM_WEB_PREVIEW_TUNNEL_ORIGIN' "$scratch/serve.err"
-third=$(git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -q --allow-empty -m third && git -C "$checkout" rev-parse HEAD)
-if "$preview" ensure "$checkout" "$third" 2> /dev/null; then fail 'a bad tunnel origin should stop the build'; fi
-assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+fourth=$(git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -q --allow-empty -m fourth && git -C "$checkout" rev-parse HEAD)
+if "$preview" ensure "$checkout" "$fourth" 2> /dev/null; then fail 'a bad tunnel origin should stop the build'; fi
+assert_grep "$third" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 printf 'web-preview: ok\n'

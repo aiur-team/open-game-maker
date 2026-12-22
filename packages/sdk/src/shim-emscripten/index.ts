@@ -38,8 +38,12 @@ export const emscriptenAdapter = {
 } satisfies ShimAdapterV1<EmscriptenRuntimeDirectConfigV1, never, typeof emscriptenCapabilities>;
 
 /** Use the configured manifest with bootExternalGame for the hosted lifecycle and optional persistent files. */
-export function createEmscriptenGameAdapter(config: EmscriptenRuntimeConfigV1, manifest: GameManifest) {
-  const adapter = createEmscriptenExternalAdapter(config);
+export function createEmscriptenGameAdapter(
+  config: EmscriptenRuntimeConfigV1,
+  manifest: GameManifest,
+  boot = bootEmscripten,
+) {
+  const adapter = createEmscriptenExternalAdapter(config, boot);
   const unusedActions = Object.fromEntries(
     Object.keys(manifest.inputs.actions).map((action) => [action, () => undefined]),
   );

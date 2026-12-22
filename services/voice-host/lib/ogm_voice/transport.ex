@@ -15,7 +15,7 @@ defmodule OgmVoice.Transport do
   require Logger
 
   alias OgmVoice.{Delivery, Target, TranscriptDelivery}
-  alias OgmVoice.ExecutorSocket
+  alias OgmVoice.{ExecutorSocket, GameConversationSocket}
   alias VoiceConverse.Ports
   alias VoiceConverse.Transport.WebSock, as: PackageTransport
   @max_token_bytes 8_192
@@ -45,7 +45,7 @@ defmodule OgmVoice.Transport do
       api = if claims, do: api(opts[:instance], claims), else: %{}
       state = PackageTransport.socket_state(Keyword.put(opts, :api, api), not is_nil(claims))
 
-      socket = if claims && claims.target["kind"] == "executor", do: ExecutorSocket, else: PackageTransport.Socket
+      socket = conversation_socket(claims)
 
       WebSockAdapter.upgrade(conn, socket, state,
         max_frame_size: PackageTransport.max_frame_bytes(),
@@ -53,6 +53,10 @@ defmodule OgmVoice.Transport do
       )
     end
   end
+
+  defp conversation_socket(%{target: %{"kind" => "executor"}}), do: ExecutorSocket
+  defp conversation_socket(%{target: %{"kind" => "game_conversation"}}), do: GameConversationSocket
+  defp conversation_socket(_claims), do: PackageTransport.Socket
 
   # An authorized socket is counted while it lives; a draining host refuses it before the upgrade so
   # the browser sees a failed connect, not a call that a restart would cut (#2285).
@@ -123,6 +127,14 @@ defmodule OgmVoice.Transport do
 
   defp start_session(_instance, %{"kind" => "executor"}), do: {:error, :forbidden}
 
+  defp start_session(instance, %{"kind" => "game_conversation", "session_id" => id} = target) when is_binary(id) do
+    # The authenticated browser sends completed turns to its private game conversation.
+    # Do not register a legacy transcript delivery watcher for this session.
+    VoiceConverse.start_session(instance, target, allowed_tools: [], client_session_key: id, client: self())
+  end
+
+  defp start_session(_instance, %{"kind" => "game_conversation"}), do: {:error, :forbidden}
+
   defp start_session(instance, target), do: start_session(instance, target, [], &TranscriptDelivery.watch/3)
 
   defp start_session(instance, target, opts, watch) do
@@ -138,7 +150,9 @@ defmodule OgmVoice.Transport do
     end
   end
 
-  defp confirm_draft(%{"kind" => "executor"}, _instance, _id, _draft_id, _text), do: {:error, :capability_unavailable}
+  defp confirm_draft(%{"kind" => kind}, _instance, _id, _draft_id, _text)
+       when kind in ["executor", "game_conversation"],
+       do: {:error, :capability_unavailable}
 
   defp confirm_draft(_target, instance, id, draft_id, edited_text) do
     :ok = Delivery.watch(draft_id, id, self())

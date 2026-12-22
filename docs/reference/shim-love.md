@@ -59,6 +59,9 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   execution and modal alerts out of the frame.
 - Set `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT` to the private prebuilt keyboard target. The prebuilt profile masks physical
   gamepads and their connection events while the game runs. Host action edges are sent to the private target.
+- Return false from the SDL fullscreen capability check. The app host owns fullscreen and denies it inside the game
+  frame to keep its controls accessible. WebKit emits a permission-policy error even when SDL only reads the denied
+  fullscreen capability properties.
 - Resolve upstream's hard-coded `#canvas` event target to the configured canvas. When a pointer set is active, ignore
   trusted native mouse and touch events there and deliver the host's synthetic pointer and touch events instead.
 - Expose lifecycle hooks that run the Lua boot layer's control step. Pause calls `love.focus(false)` before stopping the
@@ -66,8 +69,13 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   removes the runtime's event listeners.
 - Replace the upstream `window.open` call with an in-frame request event. The preset forwards HTTP(S) URLs and text-input
   activation and rectangle requests over the validated host bridge. `GameFrameOptions.onExternalRequest` lets the
-  embedding host decide how to present them; without a handler no navigation or keyboard is opened. Text entry UI and
-  feeding typed text back to SDL are separate work in LV9. Owned-data frames do not forward these requests.
+  embedding host decide how to present them; without a handler no navigation is opened. In coarse-pointer game
+  frames, `love.keyboard.setTextInput(true, x, y, width, height)` also focuses a visually hidden native input low in
+  the frame to summon the device keyboard. The game draws its own prompt and typed text. Committed text, Return and
+  Backspace flow to SDL through the private synthetic keyboard target. Disabling text input, pausing or disposing
+  removes the input. While the touch input is active, pointer control layouts temporarily yield the game area so a
+  trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
+  Desktop frames retain their existing keyboard isolation. Owned-data frames do not forward the host requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
   pause policies. No additional audio implementation is installed by this preset.
 

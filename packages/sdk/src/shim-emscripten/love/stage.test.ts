@@ -80,6 +80,8 @@ it('stages the pinned engine and a deterministic archive without modifying the g
   expect(glue).not.toContain('eval(UTF8ToString(ptr))');
   expect(glue).not.toContain('FS.mount(IDBFS,{},"/home/web_user/love")');
   expect(glue).toContain('SDL_EMSCRIPTEN_KEYBOARD_ELEMENT');
+  expect(glue).toContain('fullscreenEnabled:function(){return false}');
+  expect(glue).not.toContain('document.fullscreenEnabled||document.webkitFullscreenEnabled');
 });
 
 it('rejects modified or unpinned game files before publishing', async () => {
