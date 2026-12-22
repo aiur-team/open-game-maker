@@ -106,6 +106,20 @@ it('shows the letters to a controller only, and one field to everybody else (#38
   }
 });
 
+it('knows a phone by itself, and tells its keyboard which capitals to offer', () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+  onTestFinished(() => void vi.unstubAllGlobals());
+  const capitals = (request: TextEntryOptions) => {
+    const entry = open(request);
+    expect(entry.dialog.dataset.input).toBe('touch');
+    entry.press('Escape');
+    return entry.input.getAttribute('autocapitalize');
+  };
+  expect(capitals(NAME)).toBe('words');
+  expect(capitals({ kind: 'initials', maxLength: 3 })).toBe('characters');
+  expect(capitals({ kind: 'code', maxLength: 6, charset: 'aB' })).toBe('none');
+});
+
 it('follows what the player used last in the middle of a name, and the name stays', () => {
   const { gamepads, press } = simulatedPad();
   const onKeyboard = vi.fn();
@@ -135,8 +149,13 @@ it('follows what the player used last in the middle of a name, and the name stay
   /* A phone's keyboard sends keys too. */
   entry.press('x');
   expect(entry.dialog.dataset.input).toBe('touch');
+
+  press(START);
+  entry.tap(entry.button('E'), 'mouse');
+  expect(entry.dialog.dataset.input).toBe('keyboard');
+  expect(document.activeElement).toBe(entry.input);
   entry.press('Enter');
-  expect(entry.result).toHaveBeenCalledExactlyOnceWith('MaQrQWx');
+  expect(entry.result).toHaveBeenCalledExactlyOnceWith('MaQrQWxE');
 });
 
 it('only brings the field with the first Enter or Tab, and leaves other keys alone', () => {
@@ -146,10 +165,19 @@ it('only brings the field with the first Enter or Tab, and leaves other keys alo
     expect(entry.dialog.dataset.input).toBe('gamepad');
     expect(entry.press(key).defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(entry.input);
+    /* Held down, it still does nothing else. */
+    entry.press(key, { repeat: true });
     expect(entry.result).not.toHaveBeenCalled();
     entry.press('Escape');
     expect(entry.result).toHaveBeenCalledExactlyOnceWith(null);
   }
+});
+
+it('leaves Enter on Cancel to Cancel', () => {
+  const entry = open({ ...NAME, initial: 'K' }, { input: 'keyboard' });
+  entry.button('Cancel').focus();
+  expect(entry.press('Enter').defaultPrevented).toBe(false);
+  expect(entry.result).not.toHaveBeenCalled();
 });
 
 it('takes what is typed or pasted, and shows what a name can keep', () => {
@@ -178,6 +206,10 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
   expect(entry.press('Enter', { isComposing: true }).defaultPrevented).toBe(false);
   /* Safari ends the word first and then reports the Enter that ended it. */
   expect(entry.press('Enter', { keyCode: 229 }).defaultPrevented).toBe(false);
+  /* An Escape that ends the word and is held doesn't cancel the name. */
+  entry.press('Escape', { isComposing: true });
+  entry.press('Escape', { repeat: true });
+  expect(entry.result).not.toHaveBeenCalled();
 
   entry.input.dispatchEvent(new Event('compositionend'));
   expect(entry.field.hasAttribute('data-composing')).toBe(false);
@@ -219,7 +251,27 @@ it("asks for a tap until the phone's keyboard is there, and keeps to the room ab
   expect(waiting()).toBe(false);
   resize({ height: 250, scale: 2 });
   expect(entry.dialog.style.getPropertyValue('--te-screen-height')).toBe('');
+
+  /* A tablet with a keyboard of its own: whoever types or clicks waits for nothing. */
+  resize({ height: 844, scale: 1 });
+  expect(waiting()).toBe(true);
+  entry.type('K');
+  expect(waiting()).toBe(false);
+  entry.tap(entry.input, 'mouse');
+  resize({ height: 500 });
+  resize({ height: 844 });
+  expect(waiting()).toBe(false);
   entry.tap(entry.button('Cancel'));
+  expect(entry.result).toHaveBeenCalledExactlyOnceWith(null);
+});
+
+it('leaves the caret where a tap on the field puts it, and cancels with the back of a phone', () => {
+  const entry = open({ ...NAME, initial: 'Marigold' }, { input: 'touch' });
+  entry.input.setSelectionRange(4, 4);
+  entry.tap(entry.input);
+  expect(entry.field.hasAttribute('data-waiting')).toBe(false);
+  expect(entry.input.selectionStart).toBe(4);
+  entry.dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
   expect(entry.result).toHaveBeenCalledExactlyOnceWith(null);
 });
 
@@ -249,6 +301,12 @@ it('gives the focus back, and keeps its keys from the page', () => {
     window.removeEventListener('keydown', heard);
   });
   const entry = open(NAME, { input: 'keyboard' });
+  /* Something over the entry, such as a message of the app, keeps its own keys. */
+  previous.focus();
+  entry.press('x');
+  expect(heard).toHaveBeenCalledOnce();
+  heard.mockClear();
+  entry.input.focus();
   entry.press('K');
   /* The focus can get lost, for example with a closed browser menu. */
   entry.input.blur();

@@ -5,6 +5,7 @@ import { observedInput, textEntryOptions } from './frame-input.js';
 import type { GameFrameOptions } from './frame.js';
 import type { GamepadPoller } from './gamepad.js';
 import { TouchOverlay } from './overlay.js';
+import { ViewportTracker } from './viewport.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -64,9 +65,12 @@ it('uses a connected controller profile for text entry before the controller cla
   const { frame, game } = phoneFrame();
   const { transport } = frame.bridge as unknown as { transport: { send(message: unknown): void } };
   vi.spyOn(transport, 'send').mockImplementation(() => undefined);
+  const hold = vi.spyOn(ViewportTracker.prototype, 'hold');
   try {
     expect(frame.inputProfile().id).toBe('generic-standard');
     game('host.textEntry.open', { kind: 'initials', maxLength: 3 });
+    /* A phone's keyboard must not shrink the game behind the entry. */
+    expect(hold).toHaveBeenLastCalledWith(true);
     const entered = () => document.querySelector('dialog[open] [role="status"]')?.textContent;
     /* Up: the first press only brings the letters. */
     buttons[12] = { pressed: true, touched: true, value: 1 };
@@ -75,6 +79,10 @@ it('uses a connected controller profile for text entry before the controller cla
     buttons[1] = { pressed: true, touched: true, value: 1 };
     frame.gamepads.poll(32);
     expect(entered()).toBe('Entered text: Q');
+    buttons[9] = { pressed: true, touched: true, value: 1 };
+    frame.gamepads.poll(48);
+    expect(entered()).toBeUndefined();
+    expect(hold).toHaveBeenLastCalledWith(false);
   } finally {
     frame.dispose();
   }

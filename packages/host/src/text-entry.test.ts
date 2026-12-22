@@ -120,6 +120,7 @@ describe("text from the player's own keyboard (#3833)", () => {
   it('drops the newest letters of a text that is too long, wherever they were typed', () => {
     const name = { kind: 'name', maxLength: 6 } as const;
     expect(typed(name, 'Marigold')).toEqual({ value: 'Marigo', caret: 6 });
+    expect(typed(name, 'Marigold', 0)).toEqual({ value: 'Marigo', caret: 0 });
     /* xyz after the M of a name that was full, and of one with room for two. */
     expect(typed(name, 'Mxyzarigo', 4)).toEqual({ value: 'Marigo', caret: 1 });
     expect(typed(name, 'Mxyzari', 4)).toEqual({ value: 'Mxyari', caret: 3 });

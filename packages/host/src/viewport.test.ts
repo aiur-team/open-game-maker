@@ -135,4 +135,13 @@ it("keeps the game's size while a phone's keyboard serves the host's own field (
   tracker.hold(true);
   tracker.hold(false);
   expect(show(600).at(-1)).toBe(600);
+
+  /* Turned while the host's field was open: the lower screen is the whole one now. */
+  expect(show(844).at(-1)).toBe(844);
+  tracker.hold(true);
+  turn(844, 390);
+  show(150);
+  tracker.hold(false);
+  expect(show(390).at(-1)).toBe(390);
+  expect(show(200).at(-1)).toBe(200);
 });
