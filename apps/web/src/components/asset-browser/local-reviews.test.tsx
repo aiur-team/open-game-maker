@@ -1,0 +1,148 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { ComposerAssetDrawer } from '../../features/build-chat/ComposerAssetDrawer';
+import { AssetBrowser } from './AssetBrowser';
+import { resetLocalReviewDrafts } from './local-reviews';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
+afterEach(() => {
+  cleanup();
+  resetLocalReviewDrafts();
+  vi.unstubAllGlobals();
+});
+
+const names = ['Knight', 'Mage', 'Archer', 'Barbarian', 'Druid'];
+
+function stubApi() {
+  const tiles = names.map((title) => ({
+    id: title.toLowerCase(),
+    title,
+    kind: 'sprite',
+    pack: { id: 'pack', title: 'Pack' },
+    license: 'CC0-1.0',
+    rights: { uses: ['in-game'], attribution: null },
+    previews: {},
+    usedIn: [],
+  }));
+  const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
+    if (url.includes('/assets/allowlist')) return Response.json({ ok: true, assets: [] });
+    if (url === '/api/catalog/browser')
+      return Response.json({ trail: [], categories: [], packs: {}, assets: tiles, nextCursor: null });
+    return Response.json([]);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+
+function openDrawer(onAttach: (items: readonly unknown[]) => void) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <AssetBrowser surface="drawer" game={{ id: 'game', name: 'Sample' }} reviewDraftKey="draft" onAttach={onAttach} />
+    </QueryClientProvider>,
+  );
+}
+
+async function review(name: string, vote: 'Thumbs up' | 'Thumbs down', note?: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Review ${name}` }, { timeout: 5000 }));
+  const dialog = screen.getByRole('dialog', { name });
+  fireEvent.click(within(dialog).getByRole('button', { name: vote }));
+  if (note) fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: note } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+}
+
+it(
+  'keeps unsent thumbs and notes when the drawer closes, then adds them with the picks in one message',
+  { timeout: 30_000 },
+  async () => {
+    const fetch = stubApi();
+    const onAttach = vi.fn();
+    const first = openDrawer(onAttach);
+    await review('Knight', 'Thumbs up');
+    await review('Mage', 'Thumbs down', 'Too shiny');
+    expect(await screen.findByRole('button', { name: 'Send 2 reviews to the agent' })).toBeVisible();
+    first.unmount();
+
+    openDrawer(onAttach);
+    expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Review Mage, thumbs down, has a note' })).toBeVisible();
+    for (const name of ['Archer', 'Barbarian', 'Druid'])
+      fireEvent.click(screen.getByRole('button', { name: `${name}, Not yet allowed` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: '3 selected' })).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
+    expect(onAttach.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({ id: 'knight', review: 'want' }),
+      expect.objectContaining({ id: 'mage', review: 'avoid', note: 'Too shiny' }),
+      expect.objectContaining({ id: 'archer' }),
+      expect.objectContaining({ id: 'barbarian' }),
+      expect.objectContaining({ id: 'druid' }),
+    ]);
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/games/game/assets/allowlist',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ ids: ['knight'] }) }),
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/games/game/assets/allowlist/dislikes',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ ids: ['mage'], note: 'Too shiny', source: 'Chat' }),
+      }),
+    );
+  },
+);
+
+it('keeps the reviews unsent when saving them fails', { timeout: 30_000 }, async () => {
+  const fetch = stubApi();
+  const onAttach = vi.fn();
+  openDrawer(onAttach);
+  await review('Knight', 'Thumbs up');
+  const browse = fetch.getMockImplementation()!;
+  fetch.mockImplementation(async (url: string, init?: RequestInit) =>
+    init?.method === 'POST' ? new Response(null, { status: 403 }) : browse(url),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Archer, Not yet allowed' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
+
+  expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
+  expect(onAttach).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
+  expect(screen.getByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Send 1 review to the agent' })).toBeVisible();
+});
+
+it('does not carry an already sent review into a later message', { timeout: 30_000 }, async () => {
+  stubApi();
+  const onAttach = vi.fn();
+  openDrawer(onAttach);
+  await review('Knight', 'Thumbs up');
+  fireEvent.click(await screen.findByRole('button', { name: 'Send 1 review to the agent' }));
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
+  expect(onAttach.mock.calls[0]![0]).toEqual([expect.objectContaining({ id: 'knight', review: 'want' })]);
+
+  fireEvent.click(screen.getByRole('button', { name: /^Knight,/u }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
+  expect(onAttach.mock.calls[1]![0]).toEqual([expect.not.objectContaining({ review: 'want' })]);
+});
+
+it('keeps a chat draft’s unsent reviews with the game they were made for', { timeout: 30_000 }, async () => {
+  stubApi();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const drawer = (game: string) => (
+    <QueryClientProvider client={client}>
+      <ComposerAssetDrawer game={{ id: game, name: game }} draftKey="thread" onAttach={vi.fn()} onClose={vi.fn()} />
+    </QueryClientProvider>
+  );
+  const view = render(drawer('castle'));
+  await review('Knight', 'Thumbs up');
+  view.rerender(drawer('forest'));
+  expect(await screen.findByRole('button', { name: 'Review Knight' }, { timeout: 5000 })).toBeVisible();
+  view.rerender(drawer('castle'));
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+});

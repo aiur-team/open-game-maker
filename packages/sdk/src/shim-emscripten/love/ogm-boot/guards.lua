@@ -61,7 +61,10 @@ if openURL then
   end
 end
 if love.keyboard and openURL then
+  local setTextInput = love.keyboard.setTextInput
   function love.keyboard.setTextInput(enabled, x, y, width, height)
+    -- SDL must enable its text events; the shim manages the browser field and its rectangle.
+    setTextInput(enabled)
     local values = { enabled and '1' or '0', x or 0, y or 0, width or 0, height or 0 }
     return openURL('ogm-text:' .. table.concat(values, ','))
   end

@@ -9,7 +9,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
 import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
-import { ensureQaAccount } from './account.js';
+import { ensureQaAccount, provisionQaReviewGame } from './account.js';
 import { mintQaSession } from './fixed-accounts.js';
 import { healthSession } from './health-account.js';
 import { runPinnedPreviewPlay } from './preview-play.js';
@@ -29,7 +29,7 @@ import { editTurnaroundTickets, recordTurnaroundStage } from './edit-turnaround.
 export const prefix = '/internal/qa';
 
 const RUN = /^[a-z0-9-]{1,40}$/u;
-const SessionBody = z.object({ email: z.string().email() }).strict();
+const SessionBody = z.object({ email: z.string().email(), provisionReviewGame: z.literal(true).optional() }).strict();
 const HealthSessionBody = z.object({ email: z.string().email(), role: z.enum(QA_ACCOUNT_ROLES) }).strict();
 const PreviewPlayBody = z.object({ url: z.string().max(2048) }).strict();
 const Base64 = z.string().min(1).max(4_000_000);
@@ -146,8 +146,9 @@ export default new Hono<ApiBindings>()
     requireOperator(c);
     const body = await parseBody(c, FenceBody);
     const id = c.req.param('id');
-    if (!/^g_qa-fence-probe-[a-z0-9-]{1,40}$/u.test(id)) newGameQaReport(c.get('deps').db, id);
-    const result = await commitQa(c.get('deps'), 'POST', 'create-fence', id, body.owner);
+    const deps = c.get('deps');
+    if (!/^g_qa-fence-probe-[a-z0-9-]{1,40}$/u.test(id)) newGameQaReport(deps.db, id, deps.config);
+    const result = await commitQa(deps, 'POST', 'create-fence', id, body.owner);
     if (typeof result.ready !== 'boolean') throw new HttpError(502, 'qa_commit_response_invalid');
     return c.json({ ready: result.ready });
   })
@@ -160,8 +161,9 @@ export default new Hono<ApiBindings>()
   })
   .get('/create-audit/:id', async (c) => {
     requireOperator(c);
-    newGameQaReport(c.get('deps').db, c.req.param('id'));
-    const result = await commitQa(c.get('deps'), 'GET', 'create-audit', c.req.param('id'));
+    const deps = c.get('deps');
+    newGameQaReport(deps.db, c.req.param('id'), deps.config);
+    const result = await commitQa(deps, 'GET', 'create-audit', c.req.param('id'));
     if (typeof result.terminal !== 'boolean') throw new HttpError(502, 'qa_commit_response_invalid');
     return c.json({ terminal: result.terminal });
   })
@@ -175,31 +177,25 @@ export default new Hono<ApiBindings>()
     c.header('cache-control', 'no-store');
     const deps = c.get('deps');
     return c.json({
-      games: listNewQaGames(deps.db),
+      games: listNewQaGames(deps.db, deps.config),
       instanceRepo: `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
-      repo: deps.config.qaInstanceRepo
-        ? `${deps.config.qaInstanceRepo.owner}/${deps.config.qaInstanceRepo.name}`
-        : null,
+      plannerChildrenParked: true,
     });
   })
   .get('/new-games/:id', (c) => {
     requireOperator(c);
     c.header('cache-control', 'no-store');
-    return c.json(newGameQaReport(c.get('deps').db, c.req.param('id')));
+    const deps = c.get('deps');
+    return c.json(newGameQaReport(deps.db, c.req.param('id'), deps.config));
   })
   .delete('/new-games/:id', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, DeleteNewGameBody);
     const deps = c.get('deps');
-    newGameQaReport(deps.db, c.req.param('id'));
+    newGameQaReport(deps.db, c.req.param('id'), deps.config);
     const fence = await commitQa(deps, 'POST', 'create-fence', c.req.param('id'), body.fenceOwner);
     if (fence.ready !== true) throw new HttpError(409, 'qa_create_fence_not_ready');
-    deleteQaNewGame(
-      deps.db,
-      c.req.param('id'),
-      body,
-      `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
-    );
+    deleteQaNewGame(deps.db, c.req.param('id'), body, deps.config);
     return c.json({ status: 'deleted' });
   })
   .post('/session', async (c) => {
@@ -214,6 +210,7 @@ export default new Hono<ApiBindings>()
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
       log: deps.log,
     });
+    if (body.provisionReviewGame) await provisionQaReviewGame(deps, state);
     c.header('cache-control', 'no-store');
     const session = await mintQaSession(deps.db, auth.auth, state.userId, deps.log, { agentProof: true });
     return c.json({ userId: state.userId, email: state.email, gameId: state.gameId, ...session });

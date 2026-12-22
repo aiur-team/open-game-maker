@@ -5,6 +5,10 @@
   height: calc(var(--safe-t) + 80px);
 }
 
+.studio-scroll-edge:is([data-heading-overlap], [data-at-rest]) {
+  visibility: hidden;
+}
+
 .app-chrome.is-game-playing > .studio-scroll-edge,
 .app-chrome:has(.game-screen.is-editing) > .studio-scroll-edge,
 .app-chrome:has(
@@ -22,13 +26,12 @@
   display: none;
 }
 
-.studio-page-header.ogm-pinned-nav {
+.studio-page-header.ogm-pinned-nav,
+.activity-header.ogm-pinned-nav {
   position: sticky;
   top: 0;
 }
 
 .activity-header.ogm-pinned-nav {
-  position: sticky;
-  top: var(--safe-t, 0px);
   z-index: 5;
 }

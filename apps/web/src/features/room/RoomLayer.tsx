@@ -83,8 +83,9 @@ export function RoomLayer({
   if (session && lobby && localSeat && showsMatchLobby(snapshot, directEntry)) {
     const players = lobby.seats.filter((seat) => seat.userId && !seat.spectator);
     const live = players.filter((seat) => seat.connected && !seat.forfeited);
-    // The relay elects the first live seat and requires every live seat to be ready.
-    const canHost = snapshot.role === 'host' && live[0]?.seat === localSeat.seat;
+    // The room takes a start only from the first live seat, once every live seat is ready. That seat can be a guest's:
+    // they may connect before the creator does.
+    const canStart = live[0]?.seat === localSeat.seat;
     return (
       <section className="room-entry room-lobby" aria-labelledby={titleId}>
         <GlassPane strong className="room-phase-card">
@@ -106,7 +107,7 @@ export function RoomLayer({
             >
               Ready
             </GlassButton>
-            {canHost ? (
+            {canStart ? (
               <GlassButton
                 tone="go"
                 size="lg"
@@ -116,7 +117,9 @@ export function RoomLayer({
                 Start
               </GlassButton>
             ) : null}
-            <GlassButton onClick={onLeave}>Leave room</GlassButton>
+            <GlassButton tone="danger" size="lg" onClick={onLeave}>
+              Exit
+            </GlassButton>
           </div>
         </GlassPane>
       </section>

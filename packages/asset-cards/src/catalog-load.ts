@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
-import { loadIndex } from './build.js';
+import { buildPackIndex, loadIndex } from './build.js';
 import { ATLAS_COLLECTION_ID, atlasDatabasePath } from './atlas.js';
 import { warmAtlasCounts } from './atlas-counts.js';
 import {
@@ -58,9 +58,19 @@ export async function loadCatalog(
       // Libraries without the optional atlas need no vocabulary counts.
     }
   }
-  const result = await readProjection(root, existingIndex, indexLoader, usageLoader, thumbnailPacks);
+  const result = await readProjection(root, existingIndex, indexLoader, usageLoader, { thumbnailPacks });
   if (existingIndex) await sortCatalogAssets(result);
   else await prepareCatalogAsync(result);
+  return result;
+}
+
+/** Read a named pack's current cards and source files without loading the shared card index. */
+export async function loadPackCatalog(root: string, pack: string): Promise<CatalogIndex> {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(pack)) throw new Error(`Invalid pack id: ${pack}`);
+  const index = await buildPackIndex(root, [pack], { includeInspiration: true });
+  const result = await readProjection(root, index, loadIndex, readUsedIn, { onlyPack: pack });
+  if (!result.packs.some(({ id }) => id === pack)) throw new Error(`Unknown pack: ${pack}`);
+  await sortCatalogAssets(result);
   return result;
 }
 
@@ -69,7 +79,7 @@ async function readProjection(
   existingIndex: CardIndex | undefined,
   indexLoader: typeof loadIndex,
   usageLoader: typeof readUsedIn,
-  thumbnailPacks?: { pack?: CatalogPackInput },
+  { thumbnailPacks, onlyPack }: { thumbnailPacks?: { pack?: CatalogPackInput }; onlyPack?: string },
 ): Promise<CatalogIndex> {
   const [index, raw] = await Promise.all([
     existingIndex ?? indexLoader(root),
@@ -79,7 +89,7 @@ async function readProjection(
     }),
   ]);
   const parsed = catalogueSchema.parse(JSON.parse(raw));
-  if (!parsed.packs.some((pack) => pack.id === TOOLS_PACK)) {
+  if ((!onlyPack || onlyPack === TOOLS_PACK) && !parsed.packs.some((pack) => pack.id === TOOLS_PACK)) {
     const tools = await readToolsPack(root);
     if (tools) parsed.packs.push(tools);
   }
@@ -108,6 +118,7 @@ async function readProjection(
     }
     parsed.packs = [...packs.values()];
   }
+  if (onlyPack) parsed.packs = parsed.packs.filter((pack) => pack.id === onlyPack);
   const result = await buildCatalogAsync(index, parsed.packs, !existingIndex);
   const atlasCollection = index.collections[ATLAS_COLLECTION_ID];
   result.atlas = {

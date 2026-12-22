@@ -10,6 +10,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL, URL } from 'node:url';
 
 import { previewRedirects } from './preview-redirects.mjs';
+import { HASHED_ASSET, sendStatic } from './preview-static.mjs';
 
 /** `from to status[!]` lines; rules whose source is a whole origin (alias 301s) never match a path, so they are dropped. */
 export function parseRedirects(text) {
@@ -115,7 +116,7 @@ export function createPreviewServer({ dir, api }) {
     }
   };
   const retainedAsset = (root, path) => {
-    if (root === current || !/^\/assets\/[\w.-]+-[\w-]{8}\.[\w.]+$/u.test(path)) return undefined;
+    if (root === current || !HASHED_ASSET.test(path)) return undefined;
     const releases = dirname(current);
     let entries;
     try {
@@ -214,11 +215,7 @@ export function createPreviewServer({ dir, api }) {
       if (matchRule(block.pattern, url.pathname) || block.pattern === url.pathname)
         Object.assign(headers, block.headers);
     if (url.pathname === '/ogm-build.json') headers['cache-control'] = 'no-store';
-    res.writeHead(target.status, headers);
-    if (req.method === 'HEAD') return res.end();
-    createReadStream(file)
-      .on('error', () => res.destroy())
-      .pipe(res);
+    sendStatic(req, res, { file, path: url.pathname, status: target.status, headers });
   });
 }
 

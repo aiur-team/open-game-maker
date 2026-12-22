@@ -82,6 +82,7 @@ export function collectReleaseNotes(input: {
   base: string | null;
   head: string;
   repoPath: string;
+  metadataPath?: string;
   publicRepo?: boolean;
   ticket?: string;
   requireClassified?: boolean;
@@ -109,13 +110,15 @@ export function collectReleaseNotes(input: {
     throw new CommandError('Cannot determine this ticket’s commits; fetch origin/main before publishing.');
   const workerCommits = new Set(worker?.ok ? worker.out.split('\n').filter(Boolean) : []);
   const positions = new Map<string, number>();
-  const prefix = `${repoPath ? `${repoPath}/` : ''}release-notes/`;
+  const metadataPath = input.metadataPath ?? repoPath;
+  const prefix = `${metadataPath ? `${metadataPath}/` : ''}release-notes/`;
   let hasUnreleasedWorkerChanges = false;
   for (const line of commits.out.split('\n').filter(Boolean)) {
     const [sha, subject = ''] = line.split('\t', 2);
     if (!sha || !/^[a-f0-9]{40}$/u.test(sha)) throw new CommandError('Invalid commit in release history.');
     const files = relevantFiles(git, sha, subject, repoPath, paths);
-    if (files.every(({ path }) => isInternalReleasePath(path, repoPath))) continue;
+    if (files.every(({ path }) => isInternalReleasePath(path, repoPath) || isInternalReleasePath(path, metadataPath)))
+      continue;
     hasUnreleasedWorkerChanges ||= workerCommits.has(sha);
     const noteFiles = files
       .filter(

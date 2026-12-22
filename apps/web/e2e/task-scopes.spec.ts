@@ -248,6 +248,34 @@ test('switches task scopes and keeps conversation verdicts with the right ticket
     await page.setViewportSize(viewport);
     await expect(scope).toBeVisible();
   }
+  // Wide board (AppTaskScopes 27): Back and Menu sit at the list column's edges, not in the window's far corners.
+  const measureEdges = (el: Element) => {
+    const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+    const [back, menu, content] = [box('.top > .orb:first-child'), box('.top > .orb:last-child'), box('.task-content')];
+    return [back.left - content.left, content.right - menu.right].map((gap) => Math.abs(gap) <= 2);
+  };
+  const edges = await list.evaluate(measureEdges);
+  // The board pads the bar 16 px on the left and the list 14 px, so Back sits 2 px inside the list's edge.
+  expect(edges).toEqual([true, true]);
+  // A notched phone held sideways (932x430, 59 px side insets): centring already clears the insets, so they must not
+  // push Back and Menu further in than the list.
+  await page.setViewportSize({ width: 932, height: 430 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-l', '59px');
+    document.documentElement.style.setProperty('--safe-r', '59px');
+  });
+  expect(await list.evaluate(measureEdges)).toEqual([true, true]);
+  // AppTaskScopes board, Desktop frame: the glows are 900px.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(list.locator('.glows i').first()).toHaveCSS('width', '900px');
+  // Kevin 2026-12-20: the header's faded band runs the full window width while Back and Menu stay in the column.
+  const band = await list.locator('.top').evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const before = getComputedStyle(el, '::before');
+    return [Math.round(box.left + parseFloat(before.left)), Math.round(box.right - parseFloat(before.right))];
+  });
+  expect(band).toEqual([0, 1280]);
+  expect(await list.evaluate(measureEdges)).toEqual([true, true]);
 });
 
 test('shows the pending and answered states when a task decision is made', async ({ page }) => {

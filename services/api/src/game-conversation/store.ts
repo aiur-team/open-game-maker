@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import { schema, type Db } from '@ogm/db';
-import { and, asc, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import type { ChatAttachment } from '@ogm/contracts';
 import type { z } from 'zod';
 
 import type { ConversationAnswer } from './adapter.js';
@@ -52,12 +53,18 @@ export function history(db: Db, thread: Thread, after: number) {
     .all();
 }
 
-export function saveAnswer(db: Db, thread: Thread, id: string, answer: z.output<typeof ConversationAnswer>): Turn {
+export function saveAnswer(
+  db: Db,
+  thread: Thread,
+  id: string,
+  answer: z.output<typeof ConversationAnswer>,
+  canStartWork: boolean,
+): Turn {
   db.update(turns)
     .set({
       reply: answer.reply,
       repliedAt: new Date().toISOString(),
-      proposalJson: answer.proposal && thread.scope === 'edit:main' ? JSON.stringify(answer.proposal) : null,
+      proposalJson: answer.proposal && canStartWork ? JSON.stringify(answer.proposal) : null,
     })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.reply)))
     .run();
@@ -93,6 +100,34 @@ export function claimedSince(db: Db, userId: string, since: string, exceptId: st
 /** This API process; a claim from another generation belongs to a process that has since restarted. */
 export const GENERATION = randomUUID();
 
+function foreignClaimIsFresh(claim: string | null, staleMs: number, now: number): boolean {
+  const [owner, at] = claim?.split(' ') ?? [];
+  return Boolean(owner && owner !== GENERATION && now - Date.parse(at ?? '') < staleMs);
+}
+
+/** Answers and unresolved proposals still in progress, even when the history cursor has no row changes. */
+export function answeringTurnIds(
+  db: Db,
+  thread: Thread,
+  staleMs: number,
+  local: ReadonlyMap<string, unknown> | undefined,
+): string[] {
+  const now = Date.now();
+  return db
+    .select({ id: turns.id, claim: turns.answerClaim })
+    .from(turns)
+    .where(
+      and(
+        inThread(thread),
+        isNotNull(turns.answerClaim),
+        or(isNull(turns.reply), and(isNotNull(turns.proposalJson), isNull(turns.jobId), isNull(turns.admissionError))),
+      ),
+    )
+    .all()
+    .filter(({ id, claim }) => local?.has(id) || foreignClaimIsFresh(claim, staleMs, now))
+    .map(({ id }) => id);
+}
+
 /**
  * Reserves the turn's answer for this process before any model call. A fresh claim held by another generation refuses
  * (its answer may still be spending); this process's own claim passes, since its in-memory adapter shares one answer
@@ -101,8 +136,7 @@ export const GENERATION = randomUUID();
 export function claimAnswer(db: Db, thread: Thread, id: string, staleMs: number, now = new Date()): boolean {
   const turn = readTurn(db, thread, id);
   if (!turn || turn.reply !== null) return false;
-  const [owner, at] = turn.answerClaim?.split(' ') ?? [];
-  if (owner && owner !== GENERATION && now.getTime() - Date.parse(at ?? '') < staleMs) return false;
+  if (foreignClaimIsFresh(turn.answerClaim, staleMs, now.getTime())) return false;
   return (
     db
       .update(turns)
@@ -134,16 +168,42 @@ export function saveJob(db: Db, thread: Thread, id: string, jobId: string): Turn
   return readTurn(db, thread, id)!;
 }
 
-export function saveAdmissionError(db: Db, thread: Thread, id: string, admissionError: string) {
+export function saveAdmissionError(db: Db, thread: Thread, id: string, admissionError: string | null) {
   db.update(turns)
     .set({ admissionError })
     .where(and(inThread(thread), eq(turns.id, id), isNull(turns.jobId)))
     .run();
 }
 
+/** Records which chat-started job this turn asked to stop; the first answer's target stays. */
+export function saveStop(db: Db, thread: Thread, id: string, jobId: string): Turn {
+  db.update(turns)
+    .set({ stopJobId: jobId })
+    .where(and(inThread(thread), eq(turns.id, id), isNull(turns.stopJobId)))
+    .run();
+  return readTurn(db, thread, id)!;
+}
+
+/** The thread's newest turn whose job is still in one of `states`: the work "stop" means. */
+export function latestRunning(
+  db: Db,
+  thread: Thread,
+  states: readonly (typeof schema.jobs.$inferSelect)['state'][],
+): Turn | undefined {
+  return db
+    .select({ turn: turns })
+    .from(turns)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, turns.jobId))
+    .where(and(inThread(thread), inArray(schema.jobs.state, [...states])))
+    .orderBy(desc(turns.seq))
+    .limit(1)
+    .get()?.turn;
+}
+
 export function presentTurn(
   turn: Turn,
   ticket: { state: string; number: number | null; url: string | null } | null = null,
+  attachments: ChatAttachment[] = [],
 ) {
   return {
     seq: turn.seq,
@@ -158,6 +218,8 @@ export function presentTurn(
       : null,
     jobId: turn.jobId,
     admissionError: turn.admissionError,
+    stopJobId: turn.stopJobId,
+    attachments,
     ticket,
   };
 }

@@ -48,7 +48,7 @@ const artwork: Record<string, string> = {
     '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
     2,
   ),
-  activityTimeline: mock('<path d="M4 6h8M8 12h10M6 18h7"/>', 2),
+  activityTimeline: mock('<path d="M4 4v16M8 7h7M10 12h10M8 17h6"/>', 2),
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
@@ -286,6 +286,16 @@ const artwork: Record<string, string> = {
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',
   ),
+  /* The ticket modal's GitHub mark and pull request glyph (Activity.dc.html lines 265-266). */
+  github: svg(
+    '<path transform="scale(10.667)" d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.9.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.7-2.2 4.5-4.3 4.7.3.3.6.9.6 1.8v2.7c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"/>',
+  ),
+  pullRequest: newGame(
+    '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"/>',
+  ),
+  /* The boards' Back chevron and critical-path arrow (Activity.dc.html lines 188 and 253). */
+  back: mock('<path d="M15 5l-7 7 7 7"/>', 2.2),
+  pathArrow: mock('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4),
   caretLeft: line('<path d="M160 208 80 128l80-80"/>'),
   caretRight: line('<path d="m96 48 80 80-80 80"/>'),
   caretUp: line('<path d="M48 160 128 80l80 80"/>'),
@@ -345,6 +355,7 @@ const artwork: Record<string, string> = {
   layers: line('<path d="m32 176 96 56 96-56"/><path d="m32 128 96 56 96-56"/><path d="m32 80 96 56 96-56-96-56Z"/>'),
   arrowLeft: line('<path d="M208 128H48M104 72l-56 56 56 56"/>'),
   arrowRight: line('<path d="M48 128h160M152 72l56 56-56 56"/>'),
+  arrowUp: line('<path d="M128 208V48M72 104l56-56 56 56"/>'),
   build: mock('<path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"/>', 2),
   eye: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/>',

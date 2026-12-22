@@ -294,8 +294,8 @@
   left: 0;
   right: 0;
   top: 0;
-  height: 76px;
-  padding: 14px 14px 0 16px;
+  height: calc(var(--safe-t) + 76px);
+  padding: calc(var(--safe-t) + 14px) max(14px, var(--safe-r)) 0 max(16px, var(--safe-l));
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -305,15 +305,26 @@
 .task-screen .top .sp {
   flex: 1;
 }
-.task-screen .top::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  -webkit-mask-image: var(--ogm-pinned-nav-fade);
-  mask-image: var(--ogm-pinned-nav-fade);
+/* The faded band is the shared pinned nav's (pinned-nav.css); the board's title has no shadow. */
+.task-screen .top :is(h1, h2, h3) {
+  text-shadow: none;
+}
+/* AppTaskScopes 27: on the wide artboard the bar shares the list's centred column, so Back and Menu sit beside it
+   rather than in the window's corners; centring already clears the side insets. With a review open the list moves left, so the bar spans the window again. */
+@media (min-width: 900px) and (orientation: landscape) {
+  body:not(:has(.studio-review-detail)) .task-screen .top {
+    left: 50%;
+    right: auto;
+    width: 760px;
+    padding-inline: 16px 14px;
+    transform: translateX(-50%);
+  }
+}
+
+/* The board's .wide frame (AppTaskScopes 25, glass.css 34) draws 900px glows. */
+@media (min-width: 1024px) and (min-height: 541px) {
+  .task-screen .glows i {
+    width: 900px;
+    height: 900px;
+  }
 }

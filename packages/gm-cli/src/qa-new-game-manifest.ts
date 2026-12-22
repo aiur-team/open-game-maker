@@ -28,12 +28,13 @@ const Manifest = z
   .refine(
     (state) =>
       new Set(state.baseline).size === state.baseline.length &&
-      new Set(state.games.map((game) => game.id)).size === state.games.length,
+      new Set(state.games.map((game) => game.id)).size === state.games.length &&
+      state.games.every((game) => !state.baseline.includes(game.id)),
   );
 
 export type QaManifest = z.infer<typeof Manifest>;
 
-export async function readQaManifest(path: string, repo: string, legacyRepo?: string): Promise<QaManifest | null> {
+export async function readQaManifest(path: string, repo: string): Promise<QaManifest | null> {
   let text: string;
   try {
     text = await readFile(path, 'utf8');
@@ -43,10 +44,7 @@ export async function readQaManifest(path: string, repo: string, legacyRepo?: st
   }
   const result = Manifest.safeParse(JSON.parse(text) as unknown);
   if (!result.success) throw new Error('invalid QA recovery manifest');
-  if (
-    result.data.repo.toLowerCase() !== repo.toLowerCase() &&
-    result.data.repo.toLowerCase() !== legacyRepo?.toLowerCase()
-  )
+  if (result.data.repo.toLowerCase() !== repo.toLowerCase())
     throw new Error('QA recovery manifest names a different repository');
   return result.data;
 }

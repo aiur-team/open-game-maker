@@ -3,6 +3,7 @@ import { mkdir, rename } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { watchTransfer, type QaTransfer } from './qa-transfer.js';
 import { newGameSteps, type CreatedGame } from './qa-new-game-steps.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -48,6 +49,7 @@ export type NewGameViewportConfig = {
     requestId: string,
     finishedAt: number,
     still: (name: string) => Promise<void>,
+    turns: readonly string[],
   ) => Promise<void>;
   cleanup: (game: CreatedGame) => Promise<void>;
 };
@@ -71,8 +73,11 @@ export async function newGameViewport(
     viewport: config.viewport,
     deviceScaleFactor: 2,
     hasTouch: true,
+    serviceWorkers: 'block',
     recordVideo: { dir: videoDir, size: config.viewport },
   });
+  const readTransfer = watchTransfer(context);
+  let transfer: QaTransfer | undefined;
   const failures: string[] = [];
   const stills: string[] = [];
   let game: CreatedGame | undefined;
@@ -92,10 +97,11 @@ export async function newGameViewport(
       await config.onCreated?.(value);
       game = value;
     });
-    await config.verify(page, result.gameId, result.requestId, result.finishedAt, still);
+    await config.verify(page, result.gameId, result.requestId, result.finishedAt, still, result.turns);
   } catch (error) {
     failures.push(error instanceof Error ? error.message.split('\n')[0]! : 'browser run failed');
   } finally {
+    transfer = await readTransfer();
     try {
       await context.close();
     } catch {
@@ -125,6 +131,7 @@ export async function newGameViewport(
     ok: failures.length === 0,
     failures,
     stills,
+    transfer,
     mp4: failures.includes('MP4 encoding failed') || !videoPath ? null : mp4,
   };
 }

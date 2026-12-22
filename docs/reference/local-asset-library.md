@@ -99,6 +99,8 @@ source card through intake before extracting from the new bytes. Retagging prese
 
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 
+Drive Maps images are indexed per variation, including gridded and gridless versions. A local Qwen3-VL-2B pass tags each distinct look once, validates every field, retries incomplete or repeated answers, and records why any field is empty. CLIP is an explicitly labelled fallback when Qwen cannot complete a look. The checkpoint retains the exact source and preview hashes, model, tags and retry evidence for resuming the run. Search terms include the measured and judged map features, descriptions and look tags.
+
 Rows are gated on rights at build time: a map needs `vision-input` or `derive-layout`, and a tileset needs `in-game`. Joining or retrieving a graph still requires `derive-layout`. A map without a graph shows `-` for unknown counts. Specs whose `tags.computed` disagree with their graph are reported and left out.
 
 The file is derived data: delete it and `gm maps index` rebuilds it from the cards. `gm packs index` refreshes it too. **Rights are checked when the index is built**, so re-run one of those commands after confirming a licence or changing a card's rights; until then the old rows stay served.
@@ -124,11 +126,11 @@ Every resized catalogue tile carries an embedded private-preview marker, includi
 
 Existing packs can be inspected for discovery metadata with `python3 -I scripts/assets/backfill_pack_discovery.py --root assets-local --all`. Add `--apply` on the host to write collection cards and recover Unity scenes and prefabs into new `discovery-sources/` directories; originals and existing extracted files are not changed. An existing extracted Unity source is reused only when its GUID and content match. Recovered sources use a deterministic path and content check, allowing a retry after source publication even if a package has no sidecar. Use `--only <pack-id>` for one pack. The command refuses unconfirmed collections and refuses to overwrite an existing recovery directory when additional sources remain to be recovered. For tier-2 packs it fills pack metadata but leaves scene recovery for per-file rights review. An apply exits nonzero when it reports missing classifications, scene previews, or archives it cannot scan; it does not guess a style or camera when the evidence is missing. Supply `--classifications <json>` to provide reviewed values as an object keyed by pack id, with `style_family` and/or a `cameras` array. Use `--metadata-only` to apply classifications later without recovering the sources again. It never generates scene previews. Rebuild the card index with `gm packs index` after applying changes.
 
-`gm packs index --families` recomputes every style family's coverage from the rebuilt card index and rewrites `packages/asset-cards/data/style-families.json`. If a family offered during game creation no longer has characters, environment, or props, the command exits 1 and leaves the family file unchanged.
+`gm packs index --families` recomputes every style family's coverage from the rebuilt card index and rewrites `packages/asset-cards/data/style-families.json`. Creation choices require environment and props and, except for the approved Realistic 3D family, characters. If required coverage is missing, the command exits 1 and leaves the family file unchanged. Realistic 3D currently has no character packs.
 
 In New Game, open **Look → Pixel art → Drawn** to preview Pixel Frog’s Tiny Swords Free Pack, Enemy Pack, and Warfare together. Use a private repository for games made with Drawn. The library stores the set record and baked preview under `sets/drawn/`. The `sets/pixelfrog-tiny-swords` directory link preserves the set ID used by existing selections and lets the signed-in showcase route find the media.
 
-New Game Look offers sets by default. Mark a set with `creation_choice: false` to keep it in Adjust only. When every set in a family is marked this way, as in Flat cartoon and Sketch, Look offers the whole family. Adjust also offers packs outside a set.
+New Game Look offers Isometric, Pixel art, Chunky low poly, Detailed low poly, Stylized 3D, Realistic 3D, Flat cartoon and Sketch. It offers sets by default. Mark a set with `creation_choice: false` to keep it in Adjust only. When every set in a family is marked this way, as in Flat cartoon and Sketch, Look offers the whole family. Adjust also offers packs outside a set. The curated registry assigns every pack to at most one look without changing its source files. The `photoreal` ID remains for Realistic 3D and existing `simple-low-poly` selections remain readable.
 
 ## `pack.json`
 
@@ -203,6 +205,17 @@ assets-local/packs/<pack-id>/
 - On a shared library, pass `--skip-rebuild` when carding packs in batches. After the last batch, rebuild the
   catalog and card index on the asset host.
 - A skeleton-only export with measured clips produces an animation card with its target rig ID.
+- SIDEKICK Goblin Fighters has modular FBX parts with configurable palettes. `sidekick_preview_jobs.py` maps the
+  vendor's character recipes to local colour maps, and the `thumb_px` mode of
+  `skills/gm-sprite-forge/scripts/pixel_preview_rig.py` frames each part individually in its rest pose.
+  Render one direction with the managed image Python environment and one Blender process on the heavy-work gate.
+  After inspecting the finished PNGs in `thumbnails/`, use `sidekick_preview_cards.py --pack <pack-dir> --out <stage>`
+  to stage source cards and sibling image thumbnails with their existing catalogue IDs. Publish the staged thumbnails
+  first and move the complete staged card directory into the pack before the host rebuilds the catalogue and index.
+- For a single pack, append `--pack <pack-id>` to
+  `node services/api/dist/catalog/warm-thumbnails.js <assets-root>` and
+  `node services/api/dist/catalog/preview-coverage-report.js <assets-root>`. The commands read current pack cards
+  and source files. The scoped warmer skips the library-wide cache inventory.
 
 ## Scripts (`scripts/assets/`)
 
@@ -319,6 +332,8 @@ sublicensing and AI training on the fonts or graphics containing them. Consult t
 Every archive is checked for absolute and `..` paths before it is extracted. KayKit glTF/GLB cards and previews can be generated with `preprocess_kaykit.py`, and every 3D pack (including FBX-only Synty packs) is carded by `preprocess_3d.py`; the general importer below handles other supported library formats.
 
 `@ogm/intake` polls the queue every 30 seconds. It records failed integrity checks as `blocked`, skips duplicate drop-id/MD5 sets, and runs the safe importer for valid drops. A Kenney drop is auto-confirmed only when its normalized `License.txt` exactly matches the SHA-256 whitelist in the licence table; vendor or CC0 keywords do not grant rights. Unknown licences remain `awaiting-license` and invisible to game search until a named human confirms them. The service status is `~/.local/state/ogm/intake/status.json`; it never moves or deletes quarantine or Drive files.
+
+The `Maps` folder is handled by a separate intake loop so long model jobs do not delay ordinary pack intake. It keeps map originals and previews private, stores the collection under `inspiration/vtt-maps/`, verifies downloaded bytes, and runs the local tagger followed by `gm maps index`. A tagged map remains `awaiting-license` with `vision-input` permission only. Completed tag checkpoints are reused on later Drive revisions. Check the map loop's `maps-status.json` beside the ordinary status file and its `maps-tagged.json` receipt in the quarantine folder for progress.
 
 Import a local directory or archive directly:
 

@@ -17,21 +17,18 @@ import { createLocalInstance } from './support/local-instance';
 const webOrigin = 'http://127.0.0.1:43179';
 
 async function completeLogoRequest(workspace: string, requestId: string) {
-  // The app and API exercise the normal queue, sheet validation, storage and serving paths.
-  const colors = await Promise.all(
-    ['red', 'blue'].map((background) =>
-      sharp({ create: { width: 102, height: 102, channels: 4, background } })
-        .png()
-        .toBuffer(),
-    ),
-  );
-  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
-    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
-    .png()
-    .toBuffer();
+  // The app and API exercise the normal queue, image validation, storage and serving paths.
   const output = join(workspace, '.gm-mock', 'new-game-logos');
   mkdirSync(output, { recursive: true });
-  writeFileSync(join(output, `${requestId}.png`), sheet);
+  for (const [index, background] of ['red', 'blue'].entries()) {
+    const input = await sharp({ create: { width: 102, height: 102, channels: 4, background } })
+      .png()
+      .toBuffer();
+    await sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+      .composite([{ input, left: 13, top: 13 }])
+      .png()
+      .toFile(join(output, `${requestId}-${index}.png`));
+  }
   writeFileSync(
     join(workspace, '.gm-mock', 'done', `${requestId}.json`),
     JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
@@ -152,7 +149,7 @@ for (const viewport of [
         await tap('Next');
         await tap('Cozy');
         await tap('Next');
-        await tap('Pixel art');
+        await tap('Isometric');
         await tap('SmallScaleInt');
         await tap('Select SmallScaleInt');
         await tap('Next');
@@ -175,28 +172,20 @@ for (const viewport of [
             (response) =>
               new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
           );
-        const defaultLogo = nextLogoRequest();
         await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
-        let logoRequest = await defaultLogo;
+        // Kevin, 2026-12-20: the logo step is a chat; nothing is made until the creator sends a message.
+        const directed = nextLogoRequest();
+        const direction = 'Frame the title with leafy branches and an owl.';
+        await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
+        await page.locator('[data-part="logo-chat"] aiur-composer [part="send"]').tap();
+        const logoRequest = await directed;
         expect(logoRequest.status()).toBe(202);
-        const chooseLogo = viewport.width === 390;
-        if (chooseLogo) {
-          const directed = nextLogoRequest();
-          const direction = 'Frame the title with leafy branches and an owl.';
-          await page.getByRole('textbox', { name: 'Describe your logo' }).fill(direction);
-          await tap('Send');
-          logoRequest = await directed;
-          expect(logoRequest.status()).toBe(202);
-          await expect(page.getByRole('log', { name: 'Logo chat' }).getByText(direction)).toBeVisible();
-        }
         const { title } = logoRequest.request().postDataJSON() as { title: string };
         const { id: logoRequestId } = (await logoRequest.json()) as { id: string };
         await completeLogoRequest(logoWorkspace, logoRequestId);
-        const optionLabel = chooseLogo ? 'Logo option 2' : 'Logo option 1';
-        const option = page.getByRole('button', { name: optionLabel, exact: true });
+        const option = page.getByRole('button', { name: 'Logo 1', exact: true });
         await expect(option).toBeVisible();
-        if (chooseLogo) await tap(optionLabel);
         await expect(option).toHaveAttribute('aria-pressed', 'true');
         const optionImage = option.locator('img.ogm-logo-artwork');
         await expect(optionImage).toHaveAttribute('src', /\S+/);
@@ -213,6 +202,11 @@ for (const viewport of [
           await route.continue();
         });
         await tap('Next');
+        await expect(page.getByRole('button', { name: 'Background', exact: true })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await tap('Skip');
         const message = page.getByRole('textbox', { name: 'Type or talk' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);

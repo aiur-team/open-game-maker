@@ -33,6 +33,14 @@
     "data": "BQY="
   },
   {
+    "t": "net.timing",
+    "epoch": "6f1c0f7e-0d2b-4a1e-9d54-2b6a1c9c3f11",
+    "seat": 1,
+    "delay": 6,
+    "lag": 2,
+    "needs": [{ "seat": 0, "ticks": 5 }]
+  },
+  {
     "t": "net.checksum",
     "epoch": "6f1c0f7e-0d2b-4a1e-9d54-2b6a1c9c3f11",
     "scope": "seat",

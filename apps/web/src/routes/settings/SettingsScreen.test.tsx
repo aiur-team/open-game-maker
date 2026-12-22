@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { loadSettings } from '../../features/editor/hud/settings';
+import { PlatformHud } from '../game/PlatformHud';
+import { controlsManifest, frameHarness, openSettingsSection, saveContext } from '../game/PlatformHud.test-fixture';
 import { SettingsScreen } from './SettingsScreen';
 
 const account = vi.hoisted(() => ({ capability: 'creator', platformRole: 'none', name: 'Kim' }));
@@ -110,7 +112,7 @@ it('opens Account from its account row and builds its rows from the UI library (
   expect(row).toHaveTextContent('Maker · kim@example.test');
   expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Sign-in' })).toBeNull();
-  expect(screen.getByRole('group', { name: 'Touch buttons side' }).closest('.settings-row')).toHaveClass(
+  expect(screen.getByRole('group', { name: 'Touch button side' }).closest('.settings-row')).toHaveClass(
     'ogm-glass-row',
   );
 });
@@ -125,12 +127,45 @@ it('keeps GitHub off Settings', () => {
 
 it('persists on-screen control visibility and disables the side selector while hidden', () => {
   open();
-  const modes = screen.getByRole('group', { name: 'On-screen controls' });
-  expect(within(modes).getByRole('button', { name: 'Automatic' })).toHaveAttribute('aria-pressed', 'true');
+  const modes = screen.getByRole('group', { name: 'On-screen' });
+  expect(within(modes).getByRole('button', { name: 'Auto' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(modes).getByRole('button', { name: 'Hide' }));
   expect(loadSettings()).toMatchObject({ onScreenControls: 'hide' });
   expect(screen.getByRole('button', { name: 'Left' })).toBeDisabled();
   fireEvent.click(within(modes).getByRole('button', { name: 'Show' }));
   expect(loadSettings()).toMatchObject({ onScreenControls: 'show' });
   expect(screen.getByRole('button', { name: 'Left' })).toBeEnabled();
+});
+
+it('opens the game controls below the same preferences chosen in Settings', async () => {
+  const settings = open();
+  fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Left' }));
+  settings.unmount();
+
+  const { frame } = frameHarness();
+  frame.state = () => ({ bridgeState: 'ready', dropped: 0, manifest: controlsManifest });
+  render(
+    <MemoryRouter initialEntries={['/g/game']}>
+      <PlatformHud
+        build="published"
+        frame={frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves={false}
+        onResume={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  await openSettingsSection('Controls');
+  const controls = screen.getByRole('list', { name: 'Game controls' });
+  const modes = screen.getByRole('group', { name: 'On-screen' });
+  /* GameControls artboard: the shared preferences sit above the game's list. */
+  expect(modes.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(modes).getByRole('button', { name: 'Show', pressed: true })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Left', pressed: true })).toBeVisible();
+  expect(frame.setSettings).toHaveBeenLastCalledWith(
+    expect.objectContaining({ onScreenControls: 'show', touchSide: 'left' }),
+  );
 });

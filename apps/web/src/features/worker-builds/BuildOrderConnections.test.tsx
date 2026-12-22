@@ -77,7 +77,7 @@ it.each(['horizontal', 'vertical'] as const)(
       const edge = 'svg > path[data-state="blocking"]';
       await waitFor(() => expect(container.querySelector(edge)).toBeInTheDocument());
       expect(container.querySelector(edge)?.getAttribute('d')).toBe(
-        direction === 'vertical' ? 'M60 40 C60 70 260 70 260 100' : 'M110 20 C160 20 160 20 210 20',
+        direction === 'vertical' ? 'M60 40 C100 66.1 220 64.9 260 91' : 'M110 20 C160 20 160 20 210 20',
       );
       if (direction === 'vertical')
         expect(container.querySelector(edge)?.getAttribute('marker-end')).toMatch(/-blocking\)$/);

@@ -20,6 +20,10 @@ const remainingMigrations = [
   '20261218221916_review_task_lifecycle.sql',
   '20261219023208_work_events.sql',
   '20261219093150_executor_messages.sql',
+  '20261220074408_game_conversation_uploads.sql',
+  '20261220182749_draft_turn_charges.sql',
+  '20261221021119_new_game_backgrounds.sql',
+  '20261221045427_game_promotions.sql',
 ];
 
 it('chains the changelog snapshots after the game test flag without reverting earlier schemas', () => {
@@ -129,6 +133,10 @@ it('upgrades from game imports without changing existing imports', () => {
       '20261218221916_review_task_lifecycle.sql',
       '20261219023208_work_events.sql',
       '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
+      '20261220182749_draft_turn_charges.sql',
+      '20261221021119_new_game_backgrounds.sql',
+      '20261221045427_game_promotions.sql',
     ]);
     expect(sqlite.prepare('SELECT id, revision FROM game_imports').all()).toEqual([{ id: 'import', revision: 0 }]);
     expect(sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'game_conversation_turns'").get()).toBeTruthy();
@@ -200,6 +208,10 @@ it('preserves turns written by the earlier unmerged conversation migration', () 
       '20261218221916_review_task_lifecycle.sql',
       '20261219023208_work_events.sql',
       '20261219093150_executor_messages.sql',
+      '20261220074408_game_conversation_uploads.sql',
+      '20261220182749_draft_turn_charges.sql',
+      '20261221021119_new_game_backgrounds.sql',
+      '20261221045427_game_promotions.sql',
     ]);
     expect(sqlite.prepare('SELECT message, reply FROM game_conversation_turns WHERE id = ?').get('turn')).toEqual({
       message: 'Hi',

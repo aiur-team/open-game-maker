@@ -12,6 +12,18 @@ describe('New Game planner issue', () => {
     expect(plannerIssue({ jobId: 'j_1', parentNumber: 42, gameSlug: 'lantern-bay', ticketLimit: 3 })).toEqual(issue);
   });
 
+  it('tells a QA planner to file parked children and use the parent as the plan record', () => {
+    const issue = plannerIssue({
+      jobId: 'j_1',
+      parentNumber: 42,
+      gameSlug: 'lantern-bay',
+      ticketLimit: 1,
+      parkChildren: true,
+    });
+    expect(issue.body).toContain('they will be parked');
+    expect(issue.body).toContain('do not create an extra epic, dispatch or build children');
+  });
+
   it.each([0, -1, 1.5, Infinity, NaN])('rejects invalid limits: %s', (ticketLimit) => {
     expect(() => plannerIssue({ jobId: 'j_1', parentNumber: 42, gameSlug: 'lantern-bay', ticketLimit })).toThrow();
   });

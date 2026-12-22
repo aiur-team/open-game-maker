@@ -33,6 +33,9 @@ for (const { step, title } of [
       expect(backBox!.x).toBeCloseTo(14, 0);
       expect(backBox!.width).toBe(44);
       expect(Math.abs(backBox!.y + backBox!.height / 2 - headingBox!.y - headingBox!.height / 2)).toBeLessThan(16);
+      if (step === 'sound' && viewport.name === 'landscape') {
+        expect(backBox!.y).toBeCloseTo(12, 0);
+      }
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',
@@ -155,7 +158,9 @@ test('New Game actions remain clickable above the Executor chat', async ({ page 
   );
   for (const step of ['genre', 'adjust', 'sound', 'logo']) {
     await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.executor-chat-bar')).toBeVisible();
+    /* NgLogo has its own composer and no Executor bar (#3049). */
+    if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+    else await expect(page.locator('.executor-chat-bar')).toBeVisible();
     const controls = page.locator(
       '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
     );

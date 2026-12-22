@@ -87,7 +87,7 @@
 .new-logo-step {
   --logo-top: var(--safe-t);
   --logo-bottom: max(26px, var(--safe-b), var(--executor-chat-clearance, 0px));
-  grid-template-rows: 84px minmax(0, 1fr);
+  grid-template-rows: 84px auto minmax(0, 1fr);
   margin-inline: 0;
 }
 .new-logo-head {
@@ -95,6 +95,15 @@
 }
 .new-logo-back {
   margin-left: 0;
+}
+/* NgLogo desktop: a 96px top bar padded 24px 40px (the chrome gives 14px), then the 700px-tall columns. */
+@media (min-width: 960px) and (min-height: 541px) {
+  .new-logo-step {
+    grid-template-rows: 96px auto minmax(0, 700px);
+  }
+  .new-logo-head {
+    padding: 24px 26px 0;
+  }
 }
 .new-canvas-head .new-back,
 .new-asset-head > .ogm-glass-orb,
@@ -118,7 +127,7 @@
   }
   .new-logo-step {
     --logo-bottom: max(14px, var(--safe-b), var(--executor-chat-clearance, 0px));
-    grid-template-rows: 66px minmax(0, 1fr);
+    grid-template-rows: 66px auto minmax(0, 1fr);
     margin-top: 0;
   }
   .new-logo-head {
@@ -134,6 +143,8 @@
   .new-game-screen[data-step='sound'] .new-game-head.new-canvas-head {
     grid-template-columns: 44px minmax(0, 1fr);
     grid-template-rows: 22px 8px;
+    /* Center the title and dots within the 44px Back orb below the top inset. */
+    min-height: 56px;
     padding: 12px 0 0;
     gap: 6px 10px;
   }

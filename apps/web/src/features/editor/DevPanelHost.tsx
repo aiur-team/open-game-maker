@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import type { ControlDecl, DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
+import type { ControlDecl, DesignDoc, EditorCommand, GameManifest, PlacementResult } from '@ogm/contracts/browser';
 import {
   GlassDevAction,
   GlassDevControlGroup,
@@ -9,25 +9,17 @@ import {
 } from '../../components/glass/GlassDevPanel';
 import { FocusZone } from '../../lib/input';
 import { DevPanel, groupActions } from './DevPanel';
-import { ArenaPanel, useArenaButtonFocus, type ArenaControls } from './arena';
+import type { ArenaControls } from './arena';
+import { ArenaPanel, useArenaButtonFocus } from './ArenaPanel';
 import { DevPanelControls } from './DevPanelControls';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SplitCompare } from './SplitCompare';
 import { usePanelNavigation } from './panel-navigation';
 import { UiLibraryPanel, withUiPick, type UiLibraryGallery } from './UiLibraryPanel';
-import { controlContext, type ControlContext } from './Inspector';
+import { panelChanges, type PanelChange } from './panel-changes';
 import type { InstanceCountChange } from './instanceCount';
-import type { PlacementResult } from '@ogm/contracts/browser';
 
 type Panel = NonNullable<GameManifest['editorPanels']>[number];
-export type PanelChange = {
-  context: ControlContext;
-  resets: EditorCommand[];
-  baseValues: Record<string, unknown>;
-  effectiveBaseValues?: Record<string, unknown>;
-  structural?: { controlId: string; prefab: string; entityIds: string[] };
-  values: { targets: 'global' | string[]; value: unknown }[];
-};
 type Props = {
   panels: readonly Panel[];
   controls: readonly ControlDecl[];
@@ -119,68 +111,17 @@ export function DevPanelHost({
       ['slider', 'toggle', 'choice', 'color', 'count', 'text'].includes(control.widget.kind),
   );
   const liveValues = panel ? panelState[panel.id]?.values : undefined;
-  const entities = Object.values(doc.entities);
-  const shippedEntities = Object.values(shipped.entities);
-  const active: PanelChange[] = [];
-  const changes: PanelChange[] = [];
-  for (const control of eligible) {
-    const structuralCount =
-      control.widget.kind === 'count' && control.widget.semantics === 'instances' && control.scope === 'prefab';
-    const prefab = structuralCount && control.widget.kind === 'count' ? control.widget.prefab : undefined;
-    const shippedCandidates = structuralCount
-      ? shippedEntities.filter((entity) => !prefab || entity.prefab === prefab)
-      : [];
-    const candidatePrefabs = new Set(shippedCandidates.map((entity) => entity.prefab));
-    const fallback = candidatePrefabs.size === 1 ? shippedCandidates[0] : undefined;
-    const selectedContext = controlContext(
-      control,
-      doc,
-      (selectedEntity && (!prefab || selectedEntity.prefab === prefab) ? selectedEntity : undefined) ??
-        (structuralCount &&
-        lastEntity.current &&
-        selectedIds.includes(lastEntity.current.id) &&
-        (!prefab || lastEntity.current.prefab === prefab)
-          ? lastEntity.current
-          : fallback),
-    );
-    if (selectedContext) {
-      const value = liveValues?.[control.id];
-      active.push({
-        ...makePanelChange(control, selectedContext, doc, shipped, propertyBaseline),
-        context: value === undefined ? selectedContext : { ...selectedContext, value },
-      });
-    }
-
-    if (structuralCount) {
-      const byPrefab = new Map<string, (typeof entities)[number]>();
-      for (const entity of [...entities, ...shippedEntities]) {
-        if (!prefab || entity.prefab === prefab) byPrefab.set(entity.prefab, entity);
-      }
-      for (const entity of byPrefab.values()) {
-        const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
-      }
-    } else if (control.scope === 'global') {
-      if (selectedContext) changes.push(makePanelChange(control, selectedContext, doc, shipped, propertyBaseline));
-    } else if (control.scope === 'instance') {
-      for (const entity of entities) {
-        const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
-      }
-    } else if (control.scope === 'prefab') {
-      const seen = new Set<string>();
-      for (const entity of entities) {
-        if (seen.has(entity.prefab)) continue;
-        seen.add(entity.prefab);
-        const context = controlContext(control, doc, entity);
-        if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
-      }
-    } else if (entities[0]) {
-      const context = controlContext(control, doc, entities[0]);
-      if (context) changes.push(makePanelChange(control, context, doc, shipped, propertyBaseline));
-    }
-  }
-  const changed = changes.filter((change) => isPanelChange(change, overrideKeys));
+  const { active, changed, activeChanged } = panelChanges({
+    controls: eligible,
+    doc,
+    shipped,
+    propertyBaseline,
+    overrideKeys,
+    selectedIds,
+    selectedEntity,
+    lastEntity: lastEntity.current,
+    liveValues,
+  });
   const unsaved = changed.length > 0;
   const unsavedRef = useRef(unsaved);
   unsavedRef.current = unsaved;
@@ -212,7 +153,6 @@ export function DevPanelHost({
   useEffect(() => {
     if (!unsaved || !panelId) setSplit(false);
   }, [panelId, unsaved]);
-  const selectedChanged = active.filter((change) => isPanelChange(change, overrideKeys));
   const actionGroups = groupActions(panel?.actions ?? []);
   if (picks.length === 0) return null;
   const content = (
@@ -271,8 +211,8 @@ export function DevPanelHost({
               <fieldset className="dev-panel-fields" disabled={readOnly || saving}>
                 <DevPanelControls
                   contexts={active.map(({ context }) => context)}
-                  changedIds={new Set(selectedChanged.map(({ context }) => context.control.id))}
-                  onReset={(id) => onRevert(selectedChanged.filter(({ context }) => context.control.id === id))}
+                  changedIds={new Set(activeChanged.map(({ context }) => context.control.id))}
+                  onReset={(id) => onRevert(activeChanged.filter(({ context }) => context.control.id === id))}
                   onCommand={onCommand}
                   onInstanceCount={onInstanceCount}
                 />
@@ -314,70 +254,4 @@ export function DevPanelHost({
   ) : (
     <div className="dev-panel-host">{content}</div>
   );
-}
-
-function makePanelChange(
-  control: ControlDecl,
-  context: ControlContext,
-  doc: DesignDoc,
-  shipped: DesignDoc,
-  propertyBaseline: DesignDoc,
-): PanelChange {
-  if (
-    control.widget.kind === 'count' &&
-    control.widget.semantics === 'instances' &&
-    control.scope === 'prefab' &&
-    context.prefab
-  ) {
-    const current = Object.values(doc.entities)
-      .filter((entity) => entity.prefab === context.prefab)
-      .map((entity) => entity.id);
-    const baseline = Object.values(shipped.entities)
-      .filter((entity) => entity.prefab === context.prefab)
-      .map((entity) => entity.id);
-    const entityIds = [
-      ...current.filter((id) => !baseline.includes(id)),
-      ...baseline.filter((id) => !current.includes(id)),
-    ];
-    return {
-      context,
-      values: [{ targets: entityIds, value: current.length }],
-      resets: [],
-      baseValues: {},
-      structural: { controlId: control.id, prefab: context.prefab, entityIds },
-    };
-  }
-  const targets = context.targets === 'global' ? ['global' as const] : context.targets;
-  const values = targets.map((id) => {
-    const current =
-      id === 'global' ? context : controlContext({ ...control, scope: 'instance' }, doc, doc.entities[id]);
-    return { targets: id === 'global' ? ('global' as const) : [id], value: current ? current.value : control.default };
-  });
-  const baseValues: Record<string, unknown> = {};
-  const effectiveBaseValues: Record<string, unknown> = {};
-  const resets: EditorCommand[] = targets.map((id) => {
-    baseValues[`${control.id}@${id}`] =
-      id === 'global' ? propertyBaseline.globals[control.id] : propertyBaseline.entities[id]?.props[control.id];
-    const baselineContext =
-      id === 'global'
-        ? controlContext(control, propertyBaseline, undefined)
-        : controlContext({ ...control, scope: 'instance' }, propertyBaseline, propertyBaseline.entities[id]);
-    effectiveBaseValues[`${control.id}@${id}`] = baselineContext?.value ?? control.default;
-    return { op: 'reset', control: control.id, targets: id === 'global' ? 'global' : [id] };
-  });
-  return { context, values, resets, baseValues, effectiveBaseValues };
-}
-
-function isPanelChange(
-  { context, values, baseValues, effectiveBaseValues, structural }: PanelChange,
-  overrideKeys: string[],
-): boolean {
-  if (structural) return structural.entityIds.length > 0;
-  if (context.control.widget.kind === 'count' && context.control.widget.semantics === 'instances') return false;
-  return values.some((value) => {
-    const key = `${context.control.id}@${value.targets === 'global' ? 'global' : value.targets[0]}`;
-    if (overrideKeys.includes(key)) return true;
-    const base = effectiveBaseValues?.[key] ?? baseValues[key];
-    return JSON.stringify(value.value) !== JSON.stringify(base === undefined ? context.control.default : base);
-  });
 }

@@ -4,14 +4,8 @@ import { join, relative, resolve } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import {
-  cardFailures,
-  cardList,
-  expectedParts,
-  probeCardPart,
-  staleCards,
-  type CardPart,
-} from '../../qa-cards-check.js';
+import { cardFailures, cardList } from '../../qa-cards-check.js';
+import { runCardsCheck, type CardsResult } from '../../qa-cards-run.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
 import { readEnvFile } from '../publish/index.js';
 
@@ -64,13 +58,12 @@ export const command: GmCommand = {
       body = await response.text();
     }
     const games = cardList(JSON.parse(body) as unknown);
-    const expected = expectedParts(games);
     const out = resolve(ctx.cwd, flags.out);
     mkdirSync(out, { recursive: true });
 
     const verify = await import('@ogm/gm-verify');
     const browser = await verify.launchWebkit();
-    const parts: CardPart[] = [];
+    let run: CardsResult;
     const errors: string[] = [];
     try {
       const context = await browser.newContext({
@@ -83,104 +76,18 @@ export const command: GmCommand = {
       await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
       const page = await context.newPage();
       page.on('pageerror', (error) => errors.push(error.message.slice(0, 300)));
-      // The first visit lists the cards as cached before their variants existed; the reload then shows that cached list
-      // until the live one arrives.
-      let served = JSON.stringify(staleCards(games));
-      let held: Promise<void> = Promise.resolve();
-      let release = () => {};
-      await page.route(`${app}/api/v1/games`, async (route) => {
-        if (route.request().method() !== 'GET') return route.continue();
-        await held;
-        return route.fulfill({ status: 200, contentType: 'application/json', body: served });
-      });
-      const shown = (gameId: string, part: 'cover' | 'logo') =>
-        page.evaluate(probeCardPart, [gameId, part] as [string, 'cover' | 'logo']);
-      await page.goto(`${app}/all`, { timeout: loadMs });
-      await page.waitForSelector('[data-game-id]', { timeout: loadMs }).catch(() => undefined);
-      for (const { gameId, part } of expected) {
-        await page
-          .locator(`[data-game-id="${gameId}"]`)
-          .scrollIntoViewIfNeeded({ timeout: 5_000 })
-          .catch(() => undefined);
-        for (const end = Date.now() + 10_000; Date.now() < end; await page.waitForTimeout(200))
-          if ((await shown(gameId, part)) === 'shown') break;
-      }
-      // Revisit: the cached cards show first; the live list is held until the first screen's cached art is on screen.
-      served = body;
-      held = new Promise((done) => (release = done));
-      await page.reload({ timeout: loadMs });
-      await page.waitForSelector('[data-game-id]', { timeout: loadMs }).catch(() => undefined);
-      // The first screen's cards, once their cached art shows, must keep showing art from the moment the live list lands.
-      let first: CardPart[] = [];
-      for (const end = Date.now() + loadMs; Date.now() < end; await page.waitForTimeout(200)) {
-        first = [];
-        for (const item of expected) {
-          const box = await page.locator(`[data-game-id="${item.gameId}"]`).boundingBox();
-          if (box && box.y < 844 && box.y + box.height > 0)
-            first.push({ ...item, shownAt: null, lostAt: null, state: await shown(item.gameId, item.part) });
-        }
-        if (first.every((part) => part.state === 'shown')) break;
-      }
-      // From here each new image takes as long as a phone on 4G, so a card that blanks while art changes shows it.
-      await page.route('**/*', async (route) =>
-        route.request().resourceType() === 'image'
-          ? new Promise<void>((done) => setTimeout(done, 2_000)).then(() => route.fallback())
-          : route.fallback(),
-      );
-      release();
-      const released = Date.now();
-      for (const part of first) if (part.state === 'shown') part.shownAt = 0;
-      parts.push(...first);
-      while (Date.now() - released < loadMs + holdMs) {
-        const now = Date.now() - released;
-        for (const part of first) {
-          const state = await shown(part.gameId, part.part);
-          if (part.lostAt === null) part.state = state;
-          if (state === 'shown') part.shownAt ??= now;
-          else if (part.shownAt !== null) part.lostAt ??= now - part.shownAt;
-        }
-        if (first.some((part) => part.shownAt === null) && now > loadMs) break;
-        if (first.every((part) => part.shownAt !== null && now - part.shownAt >= holdMs)) break;
-        await page.waitForTimeout(100);
-      }
-      // Then every other card, scrolled into view one at a time: its art has to show, then stay for the hold.
-      const checked = new Set(first.map((part) => `${part.gameId} ${part.part}`));
-      for (const gameId of [...new Set(expected.map((part) => part.gameId))]) {
-        const mine = expected
-          .filter((part) => part.gameId === gameId && !checked.has(`${part.gameId} ${part.part}`))
-          .map((part): CardPart => ({ ...part, shownAt: null, lostAt: null, state: 'missing' }));
-        if (!mine.length) continue;
-        parts.push(...mine);
-        await page
-          .locator(`[data-game-id="${gameId}"]`)
-          .scrollIntoViewIfNeeded({ timeout: 5_000 })
-          .catch(() => undefined);
-        const start = Date.now();
-        while (Date.now() - start < loadMs + holdMs) {
-          const now = Date.now() - start;
-          for (const part of mine) {
-            const state = await shown(gameId, part.part);
-            if (part.lostAt === null) part.state = state;
-            if (state === 'shown') part.shownAt ??= now;
-            else if (part.shownAt !== null) part.lostAt ??= now - part.shownAt;
-          }
-          if (mine.some((part) => part.shownAt === null) && now > loadMs) break;
-          if (mine.every((part) => part.shownAt !== null && now - part.shownAt >= holdMs)) break;
-          await page.waitForTimeout(100);
-        }
-      }
+      run = await runCardsCheck(page, app, { body, games, loadMs, holdMs });
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: join(out, 'cards.png'), timeout: 60_000 }).catch(() => undefined);
     } finally {
       await browser.close();
     }
-    const failures = cardFailures(parts, loadMs, games.length);
-    writeFileSync(
-      join(out, 'cards-check.json'),
-      `${JSON.stringify({ viewport: '390x844', failures, parts, errors }, null, 2)}\n`,
-    );
+    const failures = cardFailures(run.parts, loadMs, games.length, run.inconclusive);
+    const { parts, transfer } = run;
+    const report = { viewport: '390x844', failures, parts, errors, transfer };
+    writeFileSync(join(out, 'cards-check.json'), `${JSON.stringify(report, null, 2)}\n`);
     const shown = relative(ctx.cwd, out) || '.';
-    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures });
+    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures, transfer });
     else {
       for (const line of failures) ctx.out(`fail: ${line}`);
       ctx.out(`${failures.length ? 'fail' : 'pass'}: ${parts.length} card images; report in ${shown}`);

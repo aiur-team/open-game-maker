@@ -23,7 +23,7 @@ import { mountTextEntry } from './text-entry-view.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
 import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaunch } from './owned-data.js';
-import { navigateFrameAssets } from './owned-data-authenticated.js';
+import { navigateFrameAssets, type FrameCdnOptions } from './owned-data-authenticated.js';
 import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
@@ -39,7 +39,7 @@ export type GameLoadEvent =
 type GameFrameSource =
   | { gamesOrigin: string; offlineDocument?: never }
   | { gamesOrigin?: never; offlineDocument: (identity: OfflineFrameIdentity) => string };
-export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs (#3307) */ assetCdnRoot?: string } & {
+export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]: FrameCdnOptions[K] } & {
   container: HTMLElement;
   appOrigin?: string;
   assetApiUrl?: (path: string) => string;
@@ -81,7 +81,7 @@ export type GameFrameOptions = GameFrameSource & { /** CDN root for hashed blobs
     marks: [string, number][],
     startupHold?: boolean,
     manualAutoSave?: boolean,
-    sceneLoading?: boolean,
+    ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
@@ -529,7 +529,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading, sceneTry }) => {
     closeFrame.ready(manifest.asyncSaves === true);
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
@@ -556,7 +556,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading, sceneTry);
   });
   wireFrameEvents(bridge, haptics, options);
   bridge.on('event', ({ kind, payload }) => {
@@ -630,9 +630,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     setSettings: (value) => {
       haptics.setSettings(value);
-      overlay.setTouchSide(value.touchSide ?? 'right');
-      overlay.setOnScreenControls(value.onScreenControls ?? 'auto');
-      settings.set(value);
+      settings.set(overlay.applySettings(value));
     },
     releaseAudio: () => audioOutput?.release(),
     dispose,

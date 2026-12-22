@@ -1,31 +1,39 @@
 import { useId, useRef, useState } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
-import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
+import { inFlight, logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
 
-export type LogoLook = { lookId?: string; vibe?: string };
+export { logoImage, type LogoImage } from './logo-response';
+
+/** Everything chosen so far goes with each request (Kevin, 2026-12-20); `kind` names the tab's conversation. */
+export type LogoLook = { lookId?: string; vibe?: string; kind?: 'logo' | 'background'; context?: LogoContext };
+export type LogoContext = Partial<Record<'genre' | 'world' | 'players' | 'sound', string>> & {
+  assets?: { id: string; name: string }[];
+};
+type ImageChoice = { requestId: string; index: number };
 type LogoFallback = {
   fallbackRequestId?: string;
   fallbackRequestIds?: string[];
+  background?: string;
 };
 export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
-export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
-type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; source: string } };
-type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[] };
 type Request = {
   id: number;
   requestKey: string;
   messages: string[];
   text?: string;
-  fonts?: LogoFontFeedback;
+  image?: LogoImage;
+  /** The image on screen when this message was sent, which it edits, and a background's logo layer. */
+  base?: ImageChoice;
+  logo?: ImageChoice;
   refresh?: boolean;
 };
-type Pick = { requestId: string; index: number; explicit: boolean };
+/** A tapped thumbnail shows until a newer image arrives (`ready` counts the finished images when it was tapped). */
+type Pick = ImageChoice & { explicit: boolean; ready?: number };
 type Thread = {
   key: string;
   requests: Request[];
-  fonts: LogoFontFeedback;
   pick?: Pick;
   confirmed?: { turnId: number; index?: number; fallbackRequestIds: string[] };
 };
@@ -40,15 +48,16 @@ function logoFallback(requestIds: string[]): LogoFallback {
 }
 
 function postLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
-  const fonts = request.fonts && { like: request.fonts.like?.id, dislike: request.fonts.dislike?.id };
-  return api<LogoBatch>('/new-game/logos', {
+  return logoBatch('/new-game/logos', {
     method: 'POST',
     json: {
       title,
       ...look,
       requestKey: request.requestKey,
       ...(request.messages.length ? { messages: request.messages } : {}),
-      ...(fonts?.like || fonts?.dislike ? { fonts } : {}),
+      ...(request.image ? { image: request.image } : {}),
+      ...(request.base ? { base: request.base } : {}),
+      ...(request.logo ? { logo: request.logo } : {}),
       ...(request.refresh ? { refresh: true } : {}),
     },
     signal,
@@ -74,19 +83,8 @@ async function queueLogoForFinish(
   }
 }
 
-function needsFreshSignIn(error: unknown) {
-  return (
-    error instanceof ApiError &&
-    error.status === 401 &&
-    typeof error.body === 'object' &&
-    error.body !== null &&
-    'error' in error.body &&
-    error.body.error === 'fresh_sign_in_required'
-  );
-}
-
 function newThread(key: string): Thread {
-  return { key, requests: [newDefaultRequest()], fonts: {} };
+  return { key, requests: [newDefaultRequest()] };
 }
 
 function newDefaultRequest(): Request {
@@ -103,7 +101,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const post = useQueries<[LogoBatch, Error][]>({
     queries: thread.requests.map((request): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logos', wizard, key, request.id, request.requestKey],
-      enabled: enabled || request.id !== 0,
+      // The unsent default (turn 0) is made only if Finish needs it.
+      enabled: request.id !== 0,
       staleTime: Infinity,
       retry: false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
@@ -117,7 +116,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       enabled: enabled && batch?.status === 'pending',
       queryFn: ({ signal }) =>
         withDeadline(signal, (requestSignal) =>
-          api<LogoBatch>(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
+          logoBatch(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
         ),
       refetchInterval: (query) =>
         query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
@@ -125,22 +124,23 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       initialData: batch,
     })),
   });
-  const turns = thread.requests.map(({ id, text, fonts, requestKey }, position) => {
+  const turns = thread.requests.map(({ id, text, image, requestKey }, position) => {
     const batch = progress.at(position)?.data ?? post.at(position)?.data;
     const error = post.at(position)?.error ?? progress.at(position)?.error;
-    const status = error ? 'failed' : (batch?.status ?? 'sending');
+    const status = error ? 'failed' : (batch?.status ?? (id === 0 ? 'unsent' : 'sending'));
     const fetching = post.at(position)?.isFetching || progress.at(position)?.isFetching;
-    return { id, text, fonts, requestKey, batch, status, fetching, signInRequired: needsFreshSignIn(error) } as const;
+    return { id, text, image, requestKey, batch, status, fetching, ...logoTurnError(error, batch) } as const;
   });
-  const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
+  const done = turns.filter(({ batch }) => batch?.options.length); // shown on publish, before the receipt
+  const ready = done.at(-1);
   const latest = turns.at(-1)!;
-  const latestPending = latest.status === 'sending' || latest.batch?.status === 'pending';
+  const latestPending = inFlight(latest);
   const byRequest = (requestId: string) => turns.find(({ batch }) => batch?.id === requestId);
-  const picked =
-    thread.pick && byRequest(thread.pick.requestId)?.batch?.options.find(({ index }) => index === thread.pick?.index);
+  const pick = thread.pick?.ready === undefined || thread.pick.ready === done.length ? thread.pick : undefined;
+  const picked = pick && byRequest(pick.requestId)?.batch?.options.find(({ index }) => index === pick.index);
   const first = ready?.batch?.options[0];
   const defaultPick = first && ready?.batch && { ...first, requestId: ready.batch.id };
-  const selected = picked && thread.pick ? { ...picked, requestId: thread.pick.requestId } : defaultPick;
+  const selected = picked && pick ? { ...picked, requestId: pick.requestId } : defaultPick;
   const confirmedPosition = thread.requests.findIndex(({ id }) => id === (thread.confirmed?.turnId ?? 0));
   const confirmedRequest = thread.requests[confirmedPosition];
   const confirmedBatch = turns[confirmedPosition]?.batch;
@@ -161,22 +161,20 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   return {
     title,
     turns,
-    fonts: thread.fonts,
     selected,
     confirmed,
-    setFonts: (fonts: LogoFontFeedback) => setThread((current) => ({ ...current, fonts })),
-    send: async (value: string) => {
+    send: async (value: string, image?: LogoImage, logo?: ImageChoice) => {
       const text = value.trim();
       if (text.length > LOGO_MESSAGE_LIMIT) throw new RangeError('Keep each logo message to 500 characters.');
-      if (!text && !thread.fonts.like && !thread.fonts.dislike) return;
       const requestKey = crypto.randomUUID();
       setThread((current) => {
         const previous = current.requests.at(-1)!;
         const messages = text ? [...previous.messages, text].slice(-8) : previous.messages;
-        const round = { id: previous.id + 1, requestKey, text, messages, fonts: current.fonts };
+        const base = selected && { requestId: selected.requestId, index: selected.index };
+        const round = { id: previous.id + 1, requestKey, text, messages, image, base, logo };
         return {
           ...current,
-          pick: current.pick?.explicit ? current.pick : undefined,
+          pick: current.pick?.explicit ? { ...current.pick, ready: current.pick.ready ?? done.length } : undefined,
           requests: [...current.requests, round],
         };
       });
@@ -200,18 +198,12 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       }
     },
     select: (requestId: string, index: number) =>
-      setThread((current) => ({ ...current, pick: { requestId, index, explicit: true } })),
+      setThread((current) => ({ ...current, pick: { requestId, index, explicit: true, ready: done.length } })),
     confirm: (action: 'skip' | 'next') => {
       const explicit = action === 'next' && thread.pick?.explicit === true;
       const chosen = action === 'next' ? selected : latestPending ? undefined : defaultPick;
-      const pending = [...turns]
-        .reverse()
-        .find((turn) => turn.batch?.status === 'pending' || turn.status === 'sending');
-      const turn = chosen ? byRequest(chosen.requestId)! : (pending ?? latest);
-      const earlier = turns.filter(
-        (candidate) =>
-          candidate.id < turn.id && (candidate.batch?.status === 'pending' || candidate.status === 'sending'),
-      );
+      const turn = chosen ? byRequest(chosen.requestId)! : ([...turns].reverse().find(inFlight) ?? latest);
+      const earlier = turns.filter((candidate) => candidate.id < turn.id && inFlight(candidate));
       const fallbackRequestIds = [
         defaultPick?.requestId,
         ...earlier.map(({ batch, requestKey }) => batch?.id ?? requestKey),
@@ -220,7 +212,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         .slice(0, LOGO_FALLBACK_LIMIT);
       setThread((current) => ({
         ...current,
-        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
+        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit }, // pinned for Finish
         confirmed: {
           turnId: turn.id,
           index: chosen?.index,
@@ -246,7 +238,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       const request = finishDefaults.current.get(finishKey) ?? {
         ...newDefaultRequest(),
         messages: confirmedRequest?.messages ?? [],
-        fonts: confirmedRequest?.fonts,
+        image: confirmedRequest?.image,
       };
       finishDefaults.current.set(finishKey, request);
       return queueLogoForFinish(agreedTitle, look, request, undefined, () => {

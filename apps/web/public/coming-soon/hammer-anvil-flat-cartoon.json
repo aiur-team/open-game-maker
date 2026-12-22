@@ -1,0 +1,12 @@
+{
+  "style": "flat-cartoon",
+  "aiGenerated": false,
+  "source": "RPG Tools Bits by KayKit (approved hammer and anvil, issue 3499)",
+  "license": "CC0-1.0",
+  "sourceAssets": ["t1:kaykit-rpg-tools-bits/assets/anvil@1.0", "t1:kaykit-rpg-tools-bits/assets/hammer@1.0"],
+  "method": "Deterministic 2D restyle of the approved KayKit render, with rounded dark ink contours, a pale keyline and cel-shaded blue steel and copper grip. Spark core colour bands use the original seeded trajectories and fade timing. Style reference: Kenney New Platformer, issue 3042.",
+  "frames": 24,
+  "durationMs": 1200,
+  "columns": 6,
+  "rows": 4
+}

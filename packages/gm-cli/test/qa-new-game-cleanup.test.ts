@@ -1,10 +1,66 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanupQaGame } from '../src/qa-new-game-cleanup.js';
 
-describe('QA game cleanup ordering', () => {
+describe('QA game cleanup target safety', () => {
+  it.each([1, 2, 3])('refuses a changed folder after %i valid reports before removing the folder', async (reads) => {
+    const report = {
+      game: {
+        id: 'g_123',
+        slug: 'qa',
+        path: 'games/qa',
+        repoUrl: 'https://github.com/example/games',
+        repository: 'example/games',
+        test: true,
+      },
+      daemon: null,
+      tickets: [],
+      sessions: [],
+      jobs: [],
+    };
+    const readReport = vi.fn(async () => report);
+    for (let i = 0; i < reads; i += 1) readReport.mockResolvedValueOnce(report);
+    readReport.mockResolvedValueOnce({ ...report, game: { ...report.game, slug: 'other', path: 'games/other' } });
+    const services = {
+      report: readReport,
+      checkOwnership: vi.fn(),
+      readyToDelete: vi.fn(),
+      cancel: vi.fn(),
+      unitStopped: vi.fn(async () => true),
+      checkTickets: vi.fn(),
+      closeParent: vi.fn(),
+      closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
+      closeCreationPull: vi.fn(),
+      closeScopePulls: vi.fn(),
+      noOpenIssues: vi.fn(),
+      removeFolder: vi.fn(),
+      deleteGame: vi.fn(),
+      gameExists: vi.fn(async () => false),
+      sleep: vi.fn(),
+    };
+    await expect(cleanupQaGame('g_123', 'example/games', services)).rejects.toThrow('folder changed');
+    expect(services.checkOwnership).toHaveBeenCalledWith('games/qa', 'g_123');
+    expect(services.closeParent).not.toHaveBeenCalled();
+    expect(services.closeScopeIssue).not.toHaveBeenCalled();
+    if (reads <= 2) {
+      expect(services.closeCreationPull).not.toHaveBeenCalled();
+      expect(services.closeScopePulls).not.toHaveBeenCalled();
+    }
+    expect(services.removeFolder).not.toHaveBeenCalled();
+    expect(services.deleteGame).not.toHaveBeenCalled();
+  });
+
   it('never deletes the row if remote folder cleanup fails', async () => {
     const report = {
-      game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: 'https://github.com/example/games' },
+      game: {
+        id: 'g_123',
+        slug: 'qa',
+        path: 'games/qa',
+        repoUrl: 'https://github.com/example/games',
+        repository: 'example/games',
+        test: true,
+      },
       daemon: null,
       tickets: [{ jobId: 'j_123', key: 'new-game', repo: 'example/games', issue: 7 }],
       sessions: [],
@@ -19,6 +75,8 @@ describe('QA game cleanup ordering', () => {
       checkTickets: vi.fn(),
       closeParent: vi.fn(),
       closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
       closeCreationPull: vi.fn(),
       closeScopePulls: vi.fn(),
       noOpenIssues: vi.fn(),
@@ -33,10 +91,19 @@ describe('QA game cleanup ordering', () => {
     expect(services.deleteGame).not.toHaveBeenCalled();
     expect(services.closeParent).toHaveBeenCalledWith('j_123', 'g_123', 7);
   });
+});
 
+describe('QA game cleanup ordering', () => {
   it('verifies stopped work and external cleanup before deleting and rechecking the row', async () => {
     const report = {
-      game: { id: 'g_123', slug: 'qa', path: 'games/qa', repoUrl: 'https://github.com/example/games' },
+      game: {
+        id: 'g_123',
+        slug: 'qa',
+        path: 'games/qa',
+        repoUrl: 'https://github.com/example/games',
+        repository: 'example/games',
+        test: true,
+      },
       daemon: { status: 'stopped', repo: 'example/games' },
       tickets: [{ jobId: 'j_123', key: 'new-game', repo: 'example/games', issue: 7 }],
       sessions: [],
@@ -56,6 +123,8 @@ describe('QA game cleanup ordering', () => {
         calls.push('parent');
       }),
       closeScopeIssue: vi.fn(),
+      closePlanIssue: vi.fn(),
+      closePlannerBranches: vi.fn(),
       closeCreationPull: vi.fn(async () => {
         calls.push('creation');
       }),

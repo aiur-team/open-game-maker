@@ -1,7 +1,7 @@
 import type { CatalogAsset } from './catalog.js';
 import { ATLAS_COLLECTION_ID } from './atlas-identity.js';
 import { catalogTaxonomy, catalogTaxonomyEvidence } from './catalog-taxonomy.js';
-import { loadFamilies, packsOfFamily, type StyleSet } from './families.js';
+import { curatedStyleFamily, loadFamilies, type StyleSet } from './families.js';
 
 export type BrowserNode = { id: string; label: string };
 export type BrowserQuery = {
@@ -23,7 +23,6 @@ const families = loadFamilies();
 const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
 const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
 const taxonomySets = new Map([...packSets].map(([id, set]) => [id, set.id]));
-const packFamilies = new Map(families.flatMap((family) => packsOfFamily(family).map((id) => [id, family.id] as const)));
 const node = (id: string, label: string): BrowserNode => ({ id, label });
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const cache = new WeakMap<CatalogAsset, BrowserNode[]>();
@@ -33,10 +32,12 @@ function unclassifiedLook(asset: CatalogAsset): BrowserNode {
 }
 
 function styleOf(asset: CatalogAsset, set: StyleSet | undefined): BrowserNode {
-  const style = asset.style && asset.style !== 'any' ? asset.style : packFamilies.get(asset.pack.id);
+  const style = curatedStyleFamily(asset.pack.id, asset.style === 'any' ? undefined : asset.style);
   if (style === 'pixel-art' || style === 'isometric-2d' || set?.picker_families?.includes('pixel-art')) return pixel;
-  if (style?.endsWith('-low-poly')) return lowPoly;
-  return style === 'photoreal' ? hd : unclassifiedLook(asset);
+  // These packs remain low-poly geometry in the browser's broader taxonomy.
+  if (style?.endsWith('-low-poly') || set?.legacy_families?.some((family) => family.endsWith('-low-poly')))
+    return lowPoly;
+  return style === 'photoreal' || style === 'stylized-3d' ? hd : unclassifiedLook(asset);
 }
 
 function visualCategory(asset: CatalogAsset): BrowserNode {
@@ -117,17 +118,28 @@ export function browserViews(asset: CatalogAsset): readonly string[] {
 /** Keep saved pack paths working when curation moves a pack into a set. */
 export function browserPathForQuery(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): BrowserNode[] {
   const path = catalogBrowserPath(asset, inheritedSet);
-  const [branch, look, group] = path;
   const [requestedBranch, requestedLook, requestedGroup] = query.path;
+  if (requestedGroup !== asset.pack.id || requestedBranch !== path[0]?.id) return path;
+  return packPathForLook(asset, path, requestedLook);
+}
+
+function packPathForLook(asset: CatalogAsset, path: BrowserNode[], requestedLook: string | undefined): BrowserNode[] {
+  const [branch, look, group] = path;
   const pack = asset.pack;
-  if (requestedGroup !== pack.id || requestedBranch !== branch?.id || (branch !== visual && branch !== animation))
-    return path;
+  if (branch !== visual && branch !== animation) return path;
   const canonicalLook = look?.id === requestedLook;
   if (canonicalLook && (group?.id === pack.id || styles.has(pack.id))) return path;
   const aliasLook = canonicalLook ? look : unclassifiedLook(asset);
   return aliasLook?.id === requestedLook && aliasLook
     ? [branch, aliasLook, node(pack.id, pack.title), ...path.slice(3)]
     : path;
+}
+
+/** Third-level summaries also need the rows reachable through a legacy pack bookmark. */
+export function browserPackAliases(asset: CatalogAsset, path: BrowserNode[]): BrowserNode[][] {
+  if (path[0] !== visual && path[0] !== animation) return [];
+  const looks = new Set([path[1]?.id, unclassifiedLook(asset).id]);
+  return [...looks].map((look) => packPathForLook(asset, path, look)).filter((alias) => alias !== path);
 }
 
 export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {

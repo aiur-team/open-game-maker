@@ -10,6 +10,8 @@ import type { GameConversationAdapter } from '../src/game-conversation/adapter.j
 import { createCreatorEditRounds } from '../src/game-conversation/live-rounds.js';
 import { createReadyReviewNotifier } from '../src/review-rounds/ready-notifications.js';
 import { createReviewSync } from '../src/review-rounds/runner.js';
+import { createPromotions } from '../src/review-rounds/promotion.js';
+import { readPromotion } from '../src/review-rounds/promotion-store.js';
 import { latestRoundForTicket } from '../src/review-rounds/store.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
@@ -151,10 +153,9 @@ it("files one ticket for the owner's change request with his words, the view and
   expect(body).toContain('In view: scene `Camp`, category `art`');
   expect(body).toContain(`/blobs/sha256/${still.slice(7)}`);
 
-  // A retried request, a history read and a confirm all reuse the ticket: no second ticket and no job.
-  expect((await (await post(conversation, request)).json()).ticket.number).toBe(12);
-  const confirmed = await post(`${conversation.replace('?', `/${turn.id}/confirm?`)}`, {});
-  expect((await confirmed.json()).jobId).toBeNull();
+  // A retried request and a history read reuse the ticket: no second ticket and no job.
+  const retried = await (await post(conversation, request)).json();
+  expect(retried).toMatchObject({ ticket: { number: 12 }, jobId: null });
   const history = await (await app.request(conversation, { headers: asUser(owner) })).json();
   expect(history.messages).toMatchObject([{ id: turn.id, ticket: { state: 'working', number: 12 } }]);
   expect(create).toHaveBeenCalledOnce();
@@ -264,13 +265,17 @@ it('files nothing for a reply without a proposal or a turn on a draft branch', a
 });
 
 // A chat answer alone must never create work: filing waits for the work seam (#3432) to turn it on.
-it("files nothing for the owner's proposal unless chat filing is on", async () => {
+it("files no ticket for the owner's proposal unless chat filing is on, and starts its job instead", async () => {
   const { deps, post, create } = await setup();
   deps.config.chatFilesEdits = undefined;
   const sent = await (await post(conversation, { requestId: 'ask-1', message: 'Change this map' })).json();
-  expect(sent).toMatchObject({ proposal: { plan: { title: 'Wider camp road' } }, ticket: null });
+  expect(sent).toMatchObject({
+    proposal: { plan: { title: 'Wider camp road' } },
+    ticket: null,
+    jobId: expect.any(String),
+  });
   expect(create).not.toHaveBeenCalled();
-  expect(deps.db.select().from(schema.jobs).all()).toEqual([]);
+  expect(deps.db.select().from(schema.jobs).all()).toMatchObject([{ id: sent.jobId }]);
 });
 
 it('files the ticket on a retry after the tracker refused it', async () => {
@@ -280,6 +285,26 @@ it('files the ticket on a retry after the tracker refused it', async () => {
   expect((await (await post(conversation, request)).json()).ticket).toBeNull();
   expect((await (await post(conversation, request)).json()).ticket).toMatchObject({ state: 'working', number: 12 });
   expect(create).toHaveBeenCalledTimes(2);
+});
+
+it('publishes a ticket receipt to history that was read while filing', async () => {
+  const { app, post, create } = await setup();
+  let finish!: (ticket: { number: number; url: string }) => void;
+  create.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+  const pending = post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  const history = await (await app.request(conversation, { headers: asUser(owner) })).json();
+  expect(history.messages).toMatchObject([{ reply: 'On it.', ticket: { state: 'filing', number: null } }]);
+  expect(history.answering).toEqual([history.messages[0].id]);
+  finish({ number: 12, url: 'https://github.com/example/games/issues/12' });
+  expect((await (await pending).json()).ticket).toMatchObject({ state: 'working', number: 12 });
+  const after = await (
+    await app.request(`${conversation}&after=${history.nextAfter}`, {
+      headers: asUser(owner),
+    })
+  ).json();
+  expect(after.messages).toMatchObject([{ id: history.messages[0].id, ticket: { state: 'working', number: 12 } }]);
+  expect(after.answering).toEqual([]);
 });
 
 // With aiur off, a filed change request must also be queued, or no worker ever picks it up (#3428).
@@ -354,4 +379,33 @@ it('runs another notifier pass as soon as the scan beside it posts a round', asy
   await createReadyReviewNotifier(deps, { deliver: vi.fn(), commands, raiseRounds })();
   // The pass the scan's new round triggers, beyond the interval's own pass.
   await vi.waitFor(() => expect(commands).toHaveBeenCalledTimes(2));
+});
+
+it('queues one promotion when the creator approves the edit, however often it is seen (#3326)', async () => {
+  const { app, post, deps, generate, notify } = await setup();
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  await generate('11111111-1111-4111-8111-111111111111');
+  await notify();
+  const round = latestRoundForTicket(deps.db, gameId, '12')!;
+  for (let attempt = 0; attempt < 2; attempt++)
+    await app.request(`${rounds}/${round.id}/answer`, {
+      method: 'POST',
+      headers: { ...asUser(owner), 'content-type': 'application/json' },
+      body: JSON.stringify({ verdict: 'approved' }),
+    });
+  // The worker has not opened its PR yet, so the promotion waits at its first step.
+  const github = vi.fn(async () => []);
+  const run = createPromotions(deps, { github, gm: vi.fn() });
+  await run();
+  await run();
+  expect(readPromotion(deps.db, gameId, '12')).toMatchObject({ roundId: round.id, step: 'queued', sha: round.sha });
+  expect(
+    deps.db
+      .select()
+      .from(schema.appMeta)
+      .all()
+      .filter((row) => row.key.startsWith('creator-promotion:')),
+  ).toHaveLength(1);
+  const card = await app.request(`${rounds}/${round.id}/promotion`, { headers: asUser(owner) });
+  expect(await card.json()).toEqual({ promotion: { step: 'queued' } });
 });

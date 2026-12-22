@@ -1,12 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { VoiceTokenRequest, VoiceTokenResponse } from '@ogm/contracts';
 
 import { qaAppCookie } from './qa-app-routes.js';
 import { newChatWork, type ChatWork } from './qa-chat-audit.js';
-import { openChatSurface, revealChatSurface, type ChatTarget } from './qa-chat-surfaces.js';
+import {
+  chatSendPath,
+  gameChatScope,
+  matchesChatScope,
+  openChatSurface,
+  revealChatSurface,
+  tapChatButton,
+  type ChatTarget,
+} from './qa-chat-surfaces.js';
 import { isPublicAppOrigin } from './qa-origin.js';
 import { IPHONE_UA } from './qa-voice-e2e.js';
+import { checkEditorVoice, prepareEditorVoice, isEditorVoicePhrase } from './qa-editor-voice.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type BrowserContext = Awaited<ReturnType<Browser['newContext']>>;
@@ -31,21 +41,36 @@ type Config = {
   out: string;
   publicOrigins?: readonly string[];
   historyTimeoutMs?: number;
+  voice?: boolean;
   snapshot: () => Promise<ChatWork>;
   checkDeployment: () => Promise<void>;
   encode: (webm: string, mp4: string, start: number) => void;
 };
 
-export function chatSendPath(target: ChatTarget): string {
-  if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
-  const game = encodeURIComponent(target.gameId);
-  if (target.surface === 'editor') return `/api/v1/games/${game}/conversation/messages`;
-  return `/api/v1/games/${game}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
+export { chatSendPath } from './qa-chat-surfaces.js';
+
+/** Mounting a live-voice composer probes a token; this does not open a call. */
+function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
+  const request = VoiceTokenRequest.safeParse(body);
+  if (!request.success || request.data.executor_point || request.data.executor_resume) return false;
+  const voice = request.data.target;
+  if (target.surface === 'executor') return voice.kind === 'executor' && !voice.session_id;
+  if (target.surface === 'editor' || target.surface === 'game')
+    return voice.kind === 'game_conversation' && voice.game_id === target.gameId && voice.branch_id === 'main';
+  return (
+    target.surface === 'ticket' &&
+    !('terminalJob' in target) &&
+    voice.kind === 'ticket' &&
+    !voice.daemon &&
+    voice.game_id === target.gameId &&
+    voice.ticket === target.ticket
+  );
 }
 
 /** Only the selected thread can receive the one probe, even if a legacy composer tries to admit a job. */
-export function chatWriteGuard(origin: string, target: ChatTarget, prompt: string, sha: string) {
+export function chatWriteGuard(origin: string, target: ChatTarget, prompt: string, sha: string, voice = false) {
   const path = chatSendPath(target);
+  const gameConversation = gameChatScope(target) !== undefined;
   let armed = false;
   return {
     path,
@@ -56,23 +81,50 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
     allow(method: string, url: URL, body: unknown, build: string | null) {
       if (url.origin !== origin) return false;
       if (method === 'POST' && SETUP_POSTS.has(url.pathname)) return true;
-      if (target.surface === 'editor') {
+      if (method === 'POST' && url.pathname === '/api/v1/voice/token') return isVoiceProbe(target, body);
+      if (voice && method === 'POST' && url.pathname === '/api/v1/voice/dictation-token') {
+        const request = VoiceTokenRequest.safeParse(body);
+        const dictation =
+          request.success && !request.data.executor_point && !request.data.executor_resume && request.data.target;
+        return Boolean(
+          dictation &&
+          target.surface === 'editor' &&
+          dictation.kind === 'edit' &&
+          dictation.game_id === target.gameId &&
+          !dictation.job_id,
+        );
+      }
+      if (target.surface === 'editor' || target.surface === 'game') {
         const game = `/api/v1/games/${encodeURIComponent(target.gameId)}`;
         const lease = `${game}/branches/main/lease`;
         if (url.pathname === lease && (method === 'POST' || method === 'DELETE')) return true;
-        if (method === 'POST' && [`${lease}/heartbeat`, `${game}/saves/lease`].includes(url.pathname)) return true;
+        if (
+          method === 'POST' &&
+          [
+            `${lease}/heartbeat`,
+            `${game}/saves/lease`,
+            `${game}/saves/lease/heartbeat`,
+            `${game}/play`,
+            `${game}/play-events`,
+          ].includes(url.pathname)
+        )
+          return true;
+        // Playing a published QA game may autosave before the player opens the menu.
+        if (target.surface === 'game' && method === 'PUT' && url.pathname === `${game}/saves/auto`) return true;
       }
-      const key = target.surface === 'editor' ? 'message' : 'text';
+      const key = gameConversation ? 'message' : 'text';
       if (
         armed &&
         build === sha &&
         method === 'POST' &&
         url.pathname === path &&
-        (target.surface !== 'editor' || url.searchParams.get('branch') === 'main') &&
+        matchesChatScope(url, target) &&
         body &&
         typeof body === 'object' &&
         key in body &&
-        (body as Record<string, unknown>)[key] === prompt
+        (voice
+          ? isEditorVoicePhrase((body as Record<string, unknown>)[key])
+          : (body as Record<string, unknown>)[key] === prompt)
       ) {
         armed = false;
         return true;
@@ -83,6 +135,19 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
 }
 
 async function protectPreview(context: BrowserContext, config: Config, guard: ReturnType<typeof chatWriteGuard>) {
+  const voiceSockets = new Set<string>();
+  const allowedVoice = new Set<string>();
+  await context.routeWebSocket(
+    (url) => url.pathname === '/ws/voice' || voiceSockets.has(`${url.origin}${url.pathname}`),
+    (socket) => {
+      if (config.voice && allowedVoice.delete(socket.url())) {
+        socket.connectToServer();
+        return;
+      }
+      guard.blocked.add('voice call');
+      socket.close();
+    },
+  );
   await context.route('**/*', async (route) => {
     const request = route.request();
     const method = request.method();
@@ -106,7 +171,20 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
     if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
       // Playwright only routes the first request in a redirect chain.
       const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
-      if (response && (response.status() < 300 || response.status() >= 400)) return route.fulfill({ response });
+      if (response && (response.status() < 300 || response.status() >= 400)) {
+        if (['/api/v1/voice/token', '/api/v1/voice/dictation-token'].includes(url.pathname) && response.ok()) {
+          const token = VoiceTokenResponse.safeParse(await response.json().catch(() => undefined));
+          if (token.success) {
+            const endpoint = new URL(token.data.url);
+            voiceSockets.add(`${endpoint.origin}${endpoint.pathname}`);
+            if (config.voice && !isPublicAppOrigin(endpoint.origin, config.publicOrigins)) {
+              endpoint.searchParams.set('token', token.data.token);
+              allowedVoice.add(endpoint.href);
+            }
+          }
+        }
+        return route.fulfill({ response });
+      }
     }
     guard.blocked.add(`${method} ${url.pathname}`);
     return route.abort('blockedbyclient');
@@ -117,7 +195,7 @@ async function expectTurn(thread: Locator, prompt: string, marker: string, timeo
   const journal = thread.getByRole('log', { name: '', exact: true });
   await Promise.all([
     journal.getByText(prompt, { exact: true }).waitFor({ state: 'visible', timeout }),
-    journal.locator('.ogm-message-agent').getByText(marker, { exact: true }).waitFor({ state: 'visible', timeout }),
+    journal.locator('.ogm-message-agent').getByText(marker).waitFor({ state: 'visible', timeout }),
   ]);
 }
 
@@ -137,14 +215,16 @@ async function checkTurn(
     page.waitForResponse(
       (response) => {
         const url = new URL(response.url());
-        return url.origin === config.origin && url.pathname === guard.path && response.request().method() === 'POST';
+        return (
+          url.origin === config.origin &&
+          url.pathname === guard.path &&
+          matchesChatScope(url, config.target) &&
+          response.request().method() === 'POST'
+        );
       },
       { timeout: REPLY_TIMEOUT_MS },
     ),
-    thread
-      .locator('aiur-composer')
-      .getByRole('button', { name: 'Send', exact: true })
-      .tap({ timeout: REPLY_TIMEOUT_MS }),
+    tapChatButton(page, thread.locator('aiur-composer').getByRole('button', { name: 'Send', exact: true })),
   ]);
   if (!sent.ok()) throw new Error(`chat send returned HTTP ${sent.status()}`);
   await expectTurn(thread, prompt, marker, Math.max(1, REPLY_TIMEOUT_MS - (Date.now() - started)));
@@ -158,6 +238,7 @@ async function checkTurn(
         response.ok() &&
         url.origin === config.origin &&
         url.pathname === guard.path &&
+        matchesChatScope(url, config.target) &&
         response.request().method() === 'GET'
       );
     },
@@ -199,8 +280,11 @@ export async function chatE2e(browser: Browser, config: Config) {
   const stills: string[] = [];
   const fail = (error: unknown) => failures.push(failureMessage(error, config.cookie.value));
   const marker = `QA-${randomUUID()}`;
-  const prompt = `Can you read this message? Please reply with just ${marker}.`;
-  const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha);
+  const prompt =
+    'terminalJob' in config.target
+      ? `Just a question, please don't retry or change anything. Can you explain how this task ended? Include ${marker} in your reply.`
+      : `Can you read this message? Please reply with just ${marker}.`;
+  const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha, config.voice);
   let before: ChatWork | undefined;
   let work: ReturnType<typeof newChatWork> | undefined;
   let webm: string | undefined;
@@ -214,12 +298,15 @@ export async function chatE2e(browser: Browser, config: Config) {
   };
   try {
     await context.addCookies([qaAppCookie(config.origin, config.cookie.name, config.cookie.value)]);
+    if (config.voice) await prepareEditorVoice(context);
     await protectPreview(context, config, guard);
     before = await config.snapshot();
     page = await context.newPage();
     webm = await page.video()?.path();
     if (!webm) throw new Error('browser recording is missing');
-    replyMs = await checkTurn(page, config, guard, prompt, marker, still);
+    replyMs = config.voice
+      ? await checkEditorVoice(page, config, guard.arm, still)
+      : await checkTurn(page, config, guard, prompt, marker, still);
   } catch (error) {
     fail(error);
     if (page) await still('failure').catch(fail);
@@ -248,6 +335,8 @@ export async function chatE2e(browser: Browser, config: Config) {
   const result = {
     ok: failures.length === 0,
     surface: config.target.surface,
+    ...(config.voice ? { voice: true } : {}),
+    ...('terminalJob' in config.target ? { terminalJobId: config.target.terminalJob.id } : {}),
     sha: config.sha,
     replyMs,
     work,

@@ -1,0 +1,268 @@
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { AiurComposer as ComposerElement, ComposerAttachment } from '@aiur/conversation';
+import type { VoiceTarget } from '@ogm/contracts';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { ApiError } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
+import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
+import { ChatHead } from './ChatHead';
+import {
+  preflightFailureLine,
+  refusalLine,
+  resultLine,
+  settledConversationReply,
+  useChatWork,
+  workingLine,
+} from './chat-work';
+import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
+import { OWNER_ONLY_CHAT } from './game-conversation-flag';
+import { Conversation } from './Conversation';
+import { restoreComposerDraft } from './composer-attachments';
+import { attachmentType } from './attachments';
+import { useChatConfirmation } from './useChatConfirmation';
+import { awaitingWork, useGameConversation, type ShownAttachment } from './useGameConversation';
+
+type GameConversationProps = {
+  gameId: string;
+  branchId?: string;
+  taskJobId?: string;
+  viewerId: string;
+  title: string;
+  active?: boolean;
+  composerVisible?: boolean;
+  onBack?(): void;
+  composerReading?: 'inline' | 'stacked';
+  placeholder?: string;
+  composerDraftRef?: RefObject<ComposerElement | null>;
+  initialDraft?: string;
+  dictationTarget?: VoiceTarget;
+  onOpenJob?(jobId: string): void;
+  onReply?(at: string): void;
+  onSent?(): void;
+  /** Called once the stored conversation holds a turn, so the creator has sent before. */
+  onHistory?(): void;
+  /** A finished task keeps the original build messages above its follow-up turns in the same log. */
+  priorMessages?: ReactNode;
+};
+
+export function GameConversation({
+  gameId,
+  branchId,
+  taskJobId,
+  viewerId,
+  title,
+  active = true,
+  composerVisible = true,
+  onBack,
+  composerReading,
+  placeholder = 'Message the agent',
+  composerDraftRef,
+  initialDraft,
+  dictationTarget,
+  onOpenJob,
+  onReply,
+  onSent,
+  onHistory,
+  priorMessages,
+}: GameConversationProps) {
+  const conversationId = useId();
+  const ownDraftRef = useRef<ComposerElement>(null);
+  const draftRef = composerDraftRef ?? ownDraftRef;
+  const sendingDraft = useRef<{
+    element: ComposerElement;
+    text: string;
+    attachments: ComposerAttachment[];
+  }>(undefined);
+  const [ownerOnly, setOwnerOnly] = useState(false);
+  const queries = useQueryClient();
+  const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
+  const { confirming, withConfirmation } = confirmation;
+  const { turns, loading, historyError, accessDenied, reload, send, sendDraft, observe } = useGameConversation({
+    gameId,
+    branchId,
+    taskJobId,
+    viewerId,
+    active,
+  });
+  const voiceEnabled = Boolean(dictationTarget && branchId && !taskJobId && !loading && !historyError && !accessDenied);
+  const voiceTarget = useMemo<VoiceTarget | undefined>(
+    () =>
+      voiceEnabled && branchId
+        ? {
+            kind: 'game_conversation',
+            game_id: gameId,
+            branch_id: branchId,
+            creator_id: viewerId,
+            session_id: crypto.randomUUID(),
+          }
+        : undefined,
+    [voiceEnabled, branchId, gameId, viewerId],
+  );
+  const sendVoice = (message: string, requestId: string) => {
+    onSent?.();
+    return send(message, requestId);
+  };
+  const openGameVoice: OpenGameVoice = (sessionId, callbacks) =>
+    startGameConversationVoice(sessionId, { send: sendVoice, observe }, callbacks, queries);
+  const work = useChatWork(turns, viewerId);
+  const working = workingLine(turns, work);
+  const hasTurns = turns.length > 0;
+  useEffect(() => {
+    if (hasTurns) onHistory?.();
+  }, [hasTurns, onHistory]);
+  const lastReply = turns.reduce((latest, { repliedAt }) => (repliedAt && repliedAt > latest ? repliedAt : latest), '');
+  useEffect(() => {
+    if (lastReply) onReply?.(lastReply);
+  }, [lastReply, onReply]);
+
+  const submitDraft = async (text: string, attachments: ComposerAttachment[], originalText: string) => {
+    const files = attachments.map(({ file }) => {
+      if (!(file instanceof File) || !attachmentType(file)?.startsWith('image/'))
+        throw new Error('Only images can be attached here');
+      return file;
+    });
+    const element = draftRef.current;
+    if (!element || (!text.trim() && !files.length)) return;
+    const requestId = crypto.randomUUID();
+    onSent?.();
+    try {
+      await withConfirmation(
+        () => {
+          element.clear();
+          return sendDraft(text, requestId, files);
+        },
+        () => {
+          // The refused optimistic echo has gone away. Show the original draft while this send waits for confirmation.
+          if (element === draftRef.current) restoreComposerDraft(element, originalText, attachments);
+        },
+      );
+    } catch (error) {
+      // Access refusals never leave a retryable turn. Restore the draft once the composer unlocks.
+      if (error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_owner_only')
+        setOwnerOnly(true);
+      sendingDraft.current = { element, text: originalText, attachments };
+      throw error;
+    }
+  };
+
+  const content = (
+    <Conversation
+      composerVisible={taskJobId ? active : composerVisible}
+      confirmation={confirmation}
+      composer={{
+        jobId: conversationId,
+        placeholder,
+        reading: composerReading,
+        initialDraft,
+        dictationTarget,
+        voiceTarget,
+        openGameVoice,
+        maxLength: 16_000,
+        draftRef,
+        sendDisabled: accessDenied,
+        submitDraft,
+        onSendingChange: (sending) => {
+          if (sending) return;
+          const draft = sendingDraft.current;
+          sendingDraft.current = undefined;
+          if (draft && draft.element === draftRef.current)
+            restoreComposerDraft(draft.element, draft.text, draft.attachments);
+        },
+      }}
+    >
+      {priorMessages}
+      {loading && (
+        <p className="build-chat-row progress" role="status">
+          Loading conversation…
+        </p>
+      )}
+      {historyError && (
+        <GlassChatMessage tone="system" role="alert">
+          Conversation history could not load.{' '}
+          <GlassButton size="sm" onClick={() => void reload()}>
+            Retry history
+          </GlassButton>
+        </GlassChatMessage>
+      )}
+      {ownerOnly && (
+        <GlassChatMessage tone="system" role="alert">
+          {OWNER_ONLY_CHAT}
+        </GlassChatMessage>
+      )}
+      {turns.map((turn) => {
+        const title = turn.proposal?.plan.title ?? '';
+        const job = turn.jobId ? work.get(turn.jobId) : null;
+        const result = resultLine(job, title);
+        // An admitted request may still fail its start checks. Wait for dispatch before promising work.
+        const unsettled = awaitingWork(turn);
+        const retryStart = unsettled && !turn.starting;
+        const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
+        return (
+          <Fragment key={turn.requestId}>
+            <GlassChatMessage tone="self" className="build-chat-row text creator">
+              {turn.message.trim() && <p>{turn.message}</p>}
+              {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
+            </GlassChatMessage>
+            {(turn.delivery === 'failed' || retryStart) && (
+              <GlassChatMessage tone="agent" role="alert">
+                {retryStart ? "I couldn't confirm that change started." : 'Message not confirmed.'}{' '}
+                <GlassButton
+                  size="sm"
+                  disabled={confirming}
+                  onClick={() => void withConfirmation(() => send(turn.message, turn.requestId)).catch(() => {})}
+                >
+                  Retry message
+                </GlassButton>
+              </GlassChatMessage>
+            )}
+            {showReply && (
+              <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                <p>{turn.reply}</p>
+              </GlassChatMessage>
+            )}
+            {turn.admissionError && (
+              <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
+                <p>{refusalLine(turn.admissionError)}</p>
+              </GlassChatMessage>
+            )}
+            {result && (
+              <GlassChatMessage tone="agent" className="build-chat-row text agent">
+                <p>{result}</p>
+              </GlassChatMessage>
+            )}
+          </Fragment>
+        );
+      })}
+      {working && (
+        <GlassChatStep
+          state="working"
+          live
+          role="status"
+          aria-label={working.title ? `${working.text} ${working.title}` : working.text}
+          onOpen={working.jobId && onOpenJob ? () => onOpenJob(working.jobId!) : undefined}
+        >
+          {working.text}
+        </GlassChatStep>
+      )}
+    </Conversation>
+  );
+  // The task chat already supplies its own heading, tabs and section.
+  if (taskJobId) return content;
+  return (
+    <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
+      {onBack && <ChatHead title={title} onBack={onBack} />}
+      {content}
+    </section>
+  );
+}
+
+function Thumbnails({ attachments }: { attachments: readonly ShownAttachment[] }) {
+  return (
+    <ul className="build-chat-attachments build-chat-thumbnails">
+      {attachments.map(({ id, name, url }) => (
+        <li key={id}>{url ? <img {...apiMediaProps(url)} alt={name} loading="lazy" /> : <span>{name}</span>}</li>
+      ))}
+    </ul>
+  );
+}

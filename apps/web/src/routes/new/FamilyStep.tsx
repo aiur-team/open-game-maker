@@ -1,15 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
-import { GlassOption, UsedInBadge } from '../../components/glass';
+import { LookTile } from '../../components/glass';
 import { apiMediaProps } from '../../lib/api/origin';
-import { setsForFamily, type CatalogFamily, type PickerFamily, type StyleChoice } from './catalog';
-import { fetchAdjustUsage } from './adjust-catalog';
+import { pickedLook, type CatalogFamily, type PickerFamily } from './catalog';
 import type { Option } from './options';
 import { SuggestedBadge } from './SuggestedBadge';
 
 const FAMILY_ICONS: Record<string, string> = {
   'chunky-low-poly': 'lowpoly',
+  'detailed-low-poly': 'lowpoly',
+  'stylized-3d': 'lowpoly',
+  photoreal: 'other',
   'pixel-art': 'bit16',
   'flat-cartoon': 'cartoon',
   'isometric-2d': 'iso',
@@ -21,74 +23,67 @@ export function FamilyStep({
   catalog,
   selected,
   selectedPickerFamilyId,
-  suggestedTags,
   suggestedBy,
+  catalogRevision = 0,
   onOpen,
 }: {
   families: PickerFamily[];
   catalog: CatalogFamily[];
   selected?: string;
   selectedPickerFamilyId?: string;
-  suggestedTags: readonly string[];
   suggestedBy?: Option;
+  catalogRevision?: number;
   onOpen(id: string): void;
 }) {
-  const familyOrder = ['isometric-2d', 'pixel-art', 'chunky-low-poly', 'flat-cartoon', 'sketch'];
-  const rank = (id: string) => (familyOrder.indexOf(id) === -1 ? familyOrder.length : familyOrder.indexOf(id));
-  return [...families]
-    .sort((a, b) => Number(b.suggested) - Number(a.suggested) || rank(a.id) - rank(b.id))
-    .map((family) => (
-      <LookChoice
-        key={family.id}
-        family={family}
-        sets={setsForFamily(catalog, family.id, suggestedTags)}
-        selected={selected}
-        selectedPickerFamilyId={selectedPickerFamilyId}
-        suggestedBy={suggestedBy}
-        onOpen={() => onOpen(family.id)}
-      />
-    ));
+  const picked = pickedLook(catalog, selected, selectedPickerFamilyId);
+  return families.map((family) => (
+    <LookChoice
+      key={family.id}
+      family={family}
+      selected={picked?.id === family.id}
+      suggestedBy={suggestedBy}
+      catalogRevision={catalogRevision}
+      onOpen={() => onOpen(family.id)}
+    />
+  ));
 }
 
 function LookChoice({
   family,
-  sets,
   selected,
-  selectedPickerFamilyId,
   suggestedBy,
+  catalogRevision,
   onOpen,
 }: {
   family: PickerFamily;
-  sets: StyleChoice[];
-  selected?: string;
-  selectedPickerFamilyId?: string;
+  selected: boolean;
   suggestedBy?: Option;
+  catalogRevision: number;
   onOpen(): void;
 }) {
-  const packIds = [...new Set(sets.flatMap(({ packs }) => packs.map(({ id }) => id)))].sort();
-  const usage = useQuery({
-    queryKey: ['adjust-usage', packIds, true],
-    queryFn: ({ signal }) => fetchAdjustUsage(packIds, true, signal),
-    enabled: packIds.length > 0,
-    retry: false,
-    staleTime: 60_000,
-  });
-  const image = sets.flatMap(({ packs }) => packs).find(({ thumbnailUrl }) => thumbnailUrl)?.thumbnailUrl;
+  const [failure, setFailure] = useState<{ image: string; revision: number }>();
+  const image = family.thumbnail?.url ?? `/api/catalog/style-families/${encodeURIComponent(family.id)}/thumbnail`;
+  const packCountLabel = `${family.packCount} ${family.packCount === 1 ? 'pack' : 'packs'}`;
   return (
-    <GlassOption
+    <LookTile
       data-style-family={family.id}
       label={family.label}
       aria-label={family.label}
-      icon={image ? <img {...apiMediaProps(image)} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
-      selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
-      accent="info"
-      material="look"
-      badge={
+      aria-description={packCountLabel}
+      art={
         <>
+          {failure?.image === image && failure.revision === catalogRevision ? (
+            <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />
+          ) : (
+            <img {...apiMediaProps(image)} alt="" onError={() => setFailure({ image, revision: catalogRevision })} />
+          )}
           {suggestedBy && family.suggested && <SuggestedBadge genre={suggestedBy} />}
-          {usage.data !== undefined && <UsedInBadge count={usage.data} />}
+          <span className="ngames" aria-label={packCountLabel}>
+            {family.packCount}
+          </span>
         </>
       }
+      selected={selected}
       onClick={onOpen}
     />
   );

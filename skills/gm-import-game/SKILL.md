@@ -44,6 +44,8 @@ Keep fixture runs out of the curated catalog. For a live dry run, use the approv
 
 ## 2. Review the exact source and prepare the adapter
 
+Apply [imported-game-menus](https://github.com/its-everdred/open-game-maker/blob/main/preferences/imported-game-menus.json): keep generalized controls (sound, controls, etc.) in the OGM top-right menu and preserve the imported game's menus unless an adjustment is necessary for playability.
+
 Review the pinned source SHA and its reachable history from Git objects before checking out upstream files. The destination preserves that history. Review code, art, audio, levels, fonts, bundled data, dependency terms and required attribution separately. Include the exact tracked paths and SHA-256 hashes for the root license and any additional asset or rights evidence. Record an explicit asset-free finding where it applies. A public URL, SPDX hint or source license alone leaves asset rights unresolved. Report missing or contradictory evidence before any write.
 
 After rights approval, prepare the adapter that matches the inferred family on a disposable checkout. For the supported Vite path, follow the [browser adapter guide](../gm-input/references/external-game-adapter.md) and pin the core revision and shim. Hand off the reviewed scaffold inputs listed in the [import reference](https://github.com/its-everdred/open-game-maker/blob/main/docs/reference/external-game-import.md#plan-a-private-import), including the manifest, lockfile and lifecycle bridge. Preserve the upstream notices. Record missing features as unsupported and untested features or devices as unchecked. The generated recipe starts with runtime capability `unknown`. Declare only supported features in the manifest and require pass evidence for those claims.

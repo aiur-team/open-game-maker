@@ -2,8 +2,8 @@ import { Buffer } from 'node:buffer';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
-/** A minimal, deterministic GLB box: one mesh, one material, no textures. */
-export function boxGlb({ size = 1, colour = [0.8, 0.3, 0.2, 1] } = {}) {
+/** A minimal, deterministic GLB box: one mesh, one material, no textures. With `idle` it grows and shrinks in a clip. */
+export function boxGlb({ size = 1, colour = [0.8, 0.3, 0.2, 1], idle = false } = {}) {
   const half = size / 2;
   const faces = [
     {
@@ -77,7 +77,9 @@ export function boxGlb({ size = 1, colour = [0.8, 0.3, 0.2, 1] } = {}) {
   const normalBytes = Buffer.from(new Float32Array(normals).buffer);
   const indexBytes = Buffer.from(new Uint16Array(indices).buffer);
   const paddedIndexBytes = Buffer.concat([indexBytes, Buffer.alloc((4 - (indexBytes.length % 4)) % 4)]);
-  const binary = Buffer.concat([positionBytes, normalBytes, paddedIndexBytes]);
+  const clip = idle ? new Float32Array([0, 0.5, 1, 1, 1, 1, 0.5, 0.5, 0.5, 1, 1, 1]) : new Float32Array();
+  const clipOffset = positionBytes.length + normalBytes.length + paddedIndexBytes.length;
+  const binary = Buffer.concat([positionBytes, normalBytes, paddedIndexBytes, Buffer.from(clip.buffer)]);
 
   const document = {
     asset: { version: '2.0', generator: 'ogm-test-fixture' },
@@ -97,6 +99,12 @@ export function boxGlb({ size = 1, colour = [0.8, 0.3, 0.2, 1] } = {}) {
       },
       { bufferView: 1, componentType: 5126, count: normals.length / 3, type: 'VEC3' },
       { bufferView: 2, componentType: 5123, count: indices.length, type: 'SCALAR' },
+      ...(idle
+        ? [
+            { bufferView: 3, componentType: 5126, count: 3, type: 'SCALAR', min: [0], max: [1] },
+            { bufferView: 4, componentType: 5126, count: 3, type: 'VEC3' },
+          ]
+        : []),
     ],
     bufferViews: [
       { buffer: 0, byteOffset: 0, byteLength: positionBytes.length, target: 34962 },
@@ -107,7 +115,24 @@ export function boxGlb({ size = 1, colour = [0.8, 0.3, 0.2, 1] } = {}) {
         byteLength: indexBytes.length,
         target: 34963,
       },
+      ...(idle
+        ? [
+            { buffer: 0, byteOffset: clipOffset, byteLength: 12 },
+            { buffer: 0, byteOffset: clipOffset + 12, byteLength: 36 },
+          ]
+        : []),
     ],
+    ...(idle
+      ? {
+          animations: [
+            {
+              name: 'Idle',
+              samplers: [{ input: 3, output: 4 }],
+              channels: [{ sampler: 0, target: { node: 0, path: 'scale' } }],
+            },
+          ],
+        }
+      : {}),
     buffers: [{ byteLength: binary.length }],
   };
 

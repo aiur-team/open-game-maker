@@ -23,11 +23,11 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
-  SceneHead,
+  SceneOpening,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
-import { apiUrl, assetCdnRoot } from '../../lib/api/origin';
+import { apiUrl, frameCdn } from '../../lib/api/origin';
 import {
   dispatchGamepadEscape,
   gamepadHudDialog,
@@ -35,13 +35,14 @@ import {
   registerGamepadStartOwner,
 } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
+import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
+import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
+import { declaredPanelState } from './panel-reports';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
-  iframe?: HTMLIFrameElement;
-  overlay?: Pick<GameFrame['overlay'], 'focusPointer'>;
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
   /** Optional so a test double need not answer diagnostics; `netInfo()` reports `undefined` when it cannot ask. */
   request?: GameFrame['request'];
@@ -56,7 +57,7 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   loadScene?: GameFrame['loadScene'];
   changeLiveMode?: GameFrame['changeLiveMode'];
   releaseAudio?: GameFrame['releaseAudio'];
-};
+} & FrameControlSource;
 
 export type GameLoadProgress = Extract<GameLoadEvent, { t: 'load.progress' }>['payload'];
 export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload'];
@@ -100,18 +101,17 @@ export function hidesHostPause(
   return mode === 'play' && state.bridgeState === 'ready' && state.hostPauseVisible === false && !state.back?.enabled;
 }
 
-export type GameFrameController = {
+export type GameFrameController = FrameControls & {
   state(): GameFrameState;
   releaseEntryAudio?(): void;
   setMode(mode: 'play' | 'edit'): void;
   switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
-  focusGame?(): void;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
-  /** Loads a saved scene in a game that implements the scene-loading hook. */
-  loadScene?(head: SceneHead): Promise<void>;
+  /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
+  loadScene?(opening: SceneOpening): Promise<string | undefined>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -127,7 +127,8 @@ export type GameFrameController = {
   applyHd2d?(doc: unknown, weather?: string): void;
   validatePlacement(prefab: string, pose: Pose, timeoutMs?: number): Promise<PlacementResult>;
   onPicked(callback: (targets: TargetRef[]) => void): () => void;
-  onScreen(
+  /** Only the still previews report this, in pixels. A running game answers `editor.track`, for several things. */
+  onScreen?(
     callback: (position: { id: string; x: number; y: number } | { id: string; offscreen: true }) => void,
   ): () => void;
   /** Send Back to a running game; static editor previews do not implement it. */
@@ -465,7 +466,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.preview ? { preview: true } : {}),
       ...(options.live ? { live: true } : {}),
       ...(options.liveVersion ? { liveVersion: options.liveVersion } : {}),
-      ...(options.authenticatedAssets ? { authenticatedAssets: true, assetApiUrl: apiUrl, assetCdnRoot } : {}),
+      ...(options.authenticatedAssets ? { authenticatedAssets: true, assetApiUrl: apiUrl, ...frameCdn } : {}),
       ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
       ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
       ...(options.snapshotId ? { snapshotId: options.snapshotId } : {}),
@@ -756,44 +757,20 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
     if (current.manifest) {
-      const declared = new Map<string, NonNullable<GameManifest['editorPanels']>[number]>(
-        current.manifest.editorPanels?.map((panel) => [panel.id, panel]) ?? [],
-      );
-      current = {
-        ...current,
-        editorPanels: Object.fromEntries(
-          panels.flatMap(({ id, visible, values }) => {
-            const panel = declared.get(id);
-            if (!panel) return [];
-            const controls = new Set(panel.controls);
-            const currentValues = Object.fromEntries(
-              Object.entries(values ?? {}).filter(([controlId]) => controls.has(controlId)),
-            );
-            return [[id, { visible, values: currentValues }]];
-          }),
-        ),
-      };
+      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
       publish();
     }
   });
   const stopRoomMessages = (
     [
+      ...ROOM_REQUESTS,
       'net.input',
       'net.snapshot',
       'net.event',
-      'net.inputs',
-      'net.state',
-      'net.checksum',
-      'net.recovery.request',
-      'net.recovery',
       'net.ready',
       'net.room.create',
       'net.room.join',
       'net.room.leave',
-      'net.start.request',
-      'net.pause.ack',
-      'net.pause.late',
-      'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
   const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);
@@ -877,9 +854,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.setMode(mode);
     },
     switchLiveMode: switchLive,
-    focusGame: () => {
-      if (!frame.overlay?.focusPointer()) frame.iframe?.focus();
-    },
+    ...frameControls(frame),
     setSettings: (settings) => {
       currentSettings = settings;
       sendSettings();
@@ -940,7 +915,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.send('run.options.closed', { play });
     },
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
-    onScreen: (callback) => frame.on('editor.screen', callback),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});

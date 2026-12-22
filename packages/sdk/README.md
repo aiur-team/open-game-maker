@@ -190,24 +190,44 @@ Games describe their palette in the manifest: categories have an `id`, `label`, 
 and category ids so the same editor can present a game's items without game-specific controls.
 
 The host stores edits as design transactions and sends the resulting document and patches as `design.apply`. Implement
-`GameInstance.applyDesign` to apply the validated document to the live game. Creator-placed entities use `origin:
-'creator'` and `props.pose.position`; transforms update `props.pose` and removal removes the entity. A game that keeps
-older design data should continue to read it when adding support for these editor poses. Selection and placement
-validation reach the optional `setSelection`, `pick`, and `validatePlacement` hooks; implement those hooks for the
-items the game exposes. The host's selection and camera messages are not themselves persistent design changes.
+`GameInstance.applyDesign` to apply the validated document to the live game. A global control's value arrives at the
+`path` the control declares, in the document and in the patches. Creator-placed entities use `origin: 'creator'` and
+`props.pose.position`; transforms update `props.pose` and removal removes the entity. A game that keeps older design
+data should continue to read it when adding support for these editor poses. Selection and placement validation reach
+the optional `setSelection`, `pick`, and `validatePlacement` hooks; implement those hooks for the items the game
+exposes. The host's selection and camera messages are not themselves persistent design changes.
 
 For a camera-based editable surface, add `editor.project` to manifest capabilities and implement
 `screenToWorld(nx, ny)` on the instance. The host supplies normalized frame coordinates; return a world-space position
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
 
+Implement `worldToScreen(id)` to say where a design entity or an arena placement is, as 0..1 of the frame, or `null` when
+it is out of view. The SDK advertises the hook when the game is ready. While the editor is open it asks about what is
+placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
+
 ### Opening saved scenes
 
-Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
-advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
-the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
-the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+Implement `GameInstance.loadScene(head, fields)` to open a saved scene (`head` is `{ rev, doc }`) from the editor's scene
+list. The SDK advertises the hook when the game is ready. Apply the document to the running game synchronously. The game
+owns its save and design state.
 A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
+
+`fields` holds the creator's values for the scene fields the game declares (a `kind: 'scenes'` chip in
+`editorCategories`), by field id: `{ type: 'room', theme: 'crypt', floors: [2, 3], chance: 35 }`. A value nobody set is
+absent, so fall back to the default you declared. Check each one: the declaration may have changed since it was saved.
+
+The hook is also the game's own check of the scene. Return nothing when the scene may play. Return
+`{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
+reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
+
+Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
+get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or
+at its door. It is called in edit mode and play follows, unless you return `refused`. Back in edit mode, show the scene
+last opened again.
+
+`host.scenes.list()` returns the game's pool with each scene's `fields`, and `host.scenes.read(entry)` the listed
+revision. Older hosts leave `fields` out.
 
 ### Live play and edit
 
@@ -266,12 +286,15 @@ A game declares who simulates in its manifest:
 
 - `'host'` (default, and what a manifest without `net` means) keeps the v1 path: the primary seat's browser runs the
   only simulation, sends a snapshot every third step (20 Hz), and peers draw 100 ms behind and interpolate.
-- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input,
-  its own included, `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip, so the other seats
-  hold it in time; they are reconstructed from tick-stamped redundant inputs (a three-tick window at 30 Hz), corrected
-  by the owner's `capture({ seat })` published at `net.seatStateHz` (10 Hz) and applied even when it lands late, and
-  `digest()` is folded into a shared checksum at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
-  trip a breaker and report the seat `desynced` instead of looping.
+- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input, its
+  own included, at least `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip. A tick runs
+  only once every seat's input for it has arrived, and no tick is ever skipped, so a slow link or machine slows the
+  match for everyone instead of splitting it in two. The seats tell each other how early their
+  input arrives, and each lengthens or shortens its own delay to just what the others need (up to 30 ticks,
+  `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
+  is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
+  disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
+  seat `desynced` and stop the repairs until the minute has passed.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
@@ -282,6 +305,13 @@ per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
 authority before it broadcasts `onStart`; these calls do not create or join a room.
+
+When a match is over, call `gm.net.requestEnd()` on every seat. The room closes the match and keeps the seats, and only
+then accepts the next `requestStart()`. Every seat's readiness starts over, so call `setReady(true)` again. Only the
+primary seat's call counts, repeated calls are harmless, and outside a running room match it does nothing. If the call
+can come late, keep the match's `gm.net.epoch` and pass it, `gm.net.requestEnd(epoch)`: a late call then never ends
+the next match.
+
 Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `role` can belong to a different session.
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.

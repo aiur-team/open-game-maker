@@ -1,5 +1,8 @@
+import { homedir } from 'node:os';
+
 import { serve } from '@hono/node-server';
 import { GameRepoTemplateSource } from '@ogm/game-repo-template';
+import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
 
 import { JsonlAuditWriter } from './audit.js';
 import { createGitHubApp } from './auth/app.js';
@@ -42,20 +45,27 @@ async function main(): Promise<void> {
   const blocklist = createBlocklistLoader(config.blocklistFile, (message) =>
     log({ event: 'boundary-warning', message }),
   );
-  const checker = new BoundaryChecker({ app: github, api, blocklist, assetsRoot: config.assetsRoot });
+  const evidence = {
+    assetsRoot: config.assetsRoot,
+    corePins: corePinDirectory(homedir()),
+    grantsHome: homedir(),
+  };
+  const checker = new BoundaryChecker({ app: github, api, blocklist, ...evidence });
   const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
     await checker.check(request);
   };
   const verifiedCheck = verifiedBoundaryCheck(runBoundaryCheck, github);
+  const gameRepos = repoResolverForApi(config);
   const app = createCommitApp({
     serviceToken: config.serviceToken,
-    repos: verifiedRepositoryResolver(repoResolverForApi(config), github),
+    repos: verifiedRepositoryResolver(gameRepos, github),
+    sourceRepos: gameRepos,
     audit: new JsonlAuditWriter(config.dataDirectory),
     qaCreateFence: new QaCreateFence(config.dataDirectory),
     installations: github,
     operations: {
       app: github,
-      gate: new RealBoundaryGate({ app: github, api, blocklist, assetsRoot: config.assetsRoot }),
+      gate: new RealBoundaryGate({ app: github, api, blocklist, ...evidence }),
       templates: withGameTemplates(new GameRepoTemplateSource(), new DefaultTemplateSource()),
       builderBotLogin: config.builderBotLogin,
       platformIssueRepo: config.platformIssueRepo,

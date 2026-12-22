@@ -71,16 +71,18 @@ export async function uploadAndVerify(
   const uploaded: string[] = [];
   const present: string[] = [];
   await eachLimited(objects, async (object) => {
-    // A stored copy with the wrong size or hash is overwritten, so one bad write cannot block every later publish.
-    if (matches(await headOf(target, object.key), object)) {
-      present.push(object.key);
-      return;
-    }
+    /* The build must hold the bytes even when the store already does: the games Worker serves whatever a build's
+     * manifest names, so a plan entry naming another game's hash with no file behind it must fail here (#3324). */
     const bytes = await firstReadable(object.files);
     if (!bytes) throw new CdnPublishError('object_file_missing', object.key);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     if (sha256 !== object.sha256 || bytes.length !== object.bytes) {
       throw new CdnPublishError('object_file_mismatch', object.key);
+    }
+    // A stored copy with the wrong size or hash is overwritten, so one bad write cannot block every later publish.
+    if (matches(await headOf(target, object.key), object)) {
+      present.push(object.key);
+      return;
     }
     try {
       await target.put(object.key, bytes);

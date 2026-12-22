@@ -396,6 +396,7 @@ assert_eq 1 "$(find "$fixture/drain-state/game-health-requests" -type f | wc -l)
 cat > "$fixture/slow-browser" <<'SH'
 #!/usr/bin/env bash
 [[ ${OGM_QA_SINGLE_BROWSER:-} == 1 ]] || exit 3
+[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]] || exit 4
 printf 'start %s\n' "$1" >> "$SLOW_LOG"
 sleep 1
 printf 'end %s\n' "$1" >> "$SLOW_LOG"
@@ -458,7 +459,7 @@ try {
   process.env.OGM_QA_ALLOW_PUBLIC = '1';
   let requests = 0;
   globalThis.fetch = async () => { requests++; throw new Error('unexpected request'); };
-  await assert.rejects(healthIdentity(), /public QA origin refused/);
+  await assert.rejects(healthIdentity(), /QA refuses the public app/);
   assert.equal(requests, 0, 'a forbidden public host is rejected before any request');
 } finally {
   await new Promise((resolve) => server.close(resolve));

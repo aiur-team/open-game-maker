@@ -1,19 +1,15 @@
 import type { AiurClient } from '@ogm/aiur-client';
-import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
+import type { WorkRef } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../../src/app/app.js';
 import { createControlsRoutes } from '../../src/jobs/controls.js';
-import { markRunning, markTerminal } from '../../src/jobs/spend-cap.js';
-import { pollWork } from '../../src/jobs/work-poller.js';
 import { createWorkRoutes } from '../../src/jobs/work-routes.js';
-import { asUser, installUsers, makeDeps, seedAccounts } from '../helpers.js';
+import { asUser, makeDeps } from '../helpers.js';
+import { at, receiptFor, setup } from './work-setup.js';
 
-const at = '2026-12-18T10:00:00.000Z';
-const receiptFor = (ref: WorkRef, key: string) => ({ ref, key, generation: 1, applied: true, at });
-const ticket = { key: 't0', skills: [], dependsOn: [], acceptanceCriteria: ['jumps higher'] };
 const MERGED_AT = '2026-12-18T11:00:00Z';
 
 // What Play serves: a listed game's published release, or a private game's latest main build (gameMediaBuilds).
@@ -76,120 +72,6 @@ function serve(deps: ReturnType<typeof makeDeps>, builtAt: string, via: 'release
       .run();
   }
   deps.sqlite.pragma('foreign_keys = ON');
-}
-
-// The runner the poller and controls read: facts per issue, and the close the GitHub runner records on read.
-function fakeRunner(deps: ReturnType<typeof makeDeps>) {
-  const facts = new Map<number, WorkFacts>();
-  const set = (issue: number, value: Partial<WorkFacts>) => {
-    facts.set(issue, { state: 'open', held: false, blocked: false, reasons: [], updatedAt: at, ...value });
-    // As the GitHub runner's read does: a close is recorded once, with its PR.
-    if (value.state === 'closed')
-      deps.db
-        .insert(schema.workEvents)
-        .values({ repo: 'owner/games', issue, kind: 'ticket.closed', at, detail: JSON.stringify(value.pr ?? {}) })
-        .run();
-  };
-  const runner = {
-    read: vi.fn(async (ref: WorkRef) => facts.get(ref.issue)!),
-    cancel: vi.fn(async (ref: WorkRef, _reason: string, key: string) => {
-      set(ref.issue, { state: 'closed', outcome: 'cancelled' });
-      return receiptFor(ref, key);
-    }),
-    message: vi.fn(async (ref: WorkRef, _text: string, key: string) => receiptFor(ref, key)),
-    start: vi.fn(),
-    file: vi.fn(),
-  } satisfies WorkRunner;
-  return { runner, set };
-}
-
-function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
-  const deps = makeDeps();
-  deps.config.instanceOwnerId = 'u_1';
-  deps.db
-    .insert(schema.games)
-    .values({
-      id: 'g_1',
-      ownerId: 'u_1',
-      title: 'QA game',
-      slug: 'qa-game',
-      visibility: 'private',
-      repoVisibility: 'private',
-      githubOwner: 'owner',
-      githubRepo: 'games',
-      createdAt: at,
-    })
-    .run();
-  deps.db
-    .insert(schema.jobs)
-    .values({
-      id: 'j_1',
-      gameId: 'g_1',
-      branchId: 'main',
-      creatorId: 'u_1',
-      kind: 'feature',
-      complexity: 1,
-      state,
-      start: 'now',
-      slot: 'edit',
-      plan: JSON.stringify({
-        title: 'Jump',
-        summary: 'Higher',
-        scope: { included: [], excluded: [] },
-        tickets: [ticket],
-      }),
-      reservation: '{"amountMicroUsd":1000000,"sizeClass":"small","confidence":"low"}',
-      hardCapMicroUsd: 1_000_000,
-      aiurRepo: 'owner/games',
-      aiurIssueNumber: tickets[0]!,
-      createdAt: at,
-      updatedAt: at,
-    })
-    .run();
-  deps.db
-    .insert(schema.jobTickets)
-    .values(
-      tickets.map((issue, i) => ({ jobId: 'j_1', key: `t${i}`, issueNumber: issue, repo: 'owner/games', sig: 's' })),
-    )
-    .run();
-  // The runner queued these tickets; an aiur-dispatched job has no such row.
-  if (backend === 'work')
-    deps.db
-      .insert(schema.workEvents)
-      .values(tickets.map((issue) => ({ repo: 'owner/games', issue, kind: 'ticket.queued', at, detail: '{}' })))
-      .run();
-  const user = {
-    kind: 'user',
-    userId: 'u_1',
-    platformRole: 'none',
-    capability: 'creator',
-    email: 'o@example.test',
-  } as const;
-  installUsers(deps, [user]);
-  seedAccounts(deps, [user]);
-
-  const { runner, set } = fakeRunner(deps);
-  for (const issue of tickets) set(issue, {});
-  const lifecycle = {
-    db: deps.db,
-    sqlite: deps.sqlite,
-    events: deps.events,
-    defaults: {
-      dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
-      defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
-      resetZone: deps.config.resetZoneDefault,
-    },
-  };
-  const poll = () =>
-    pollWork({
-      db: deps.db,
-      runner,
-      markRunning: (jobId) => void markRunning(lifecycle, jobId),
-      markTerminal: (jobId, terminal) => void markTerminal(lifecycle, jobId, terminal),
-      log: () => undefined,
-    });
-  const job = () => deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
-  return { deps, runner, set, poll, job };
 }
 
 // `GET /api/v1/jobs/:id` must follow the worker without aiur: filed → running when it starts → done when it merges.
@@ -311,6 +193,19 @@ const post = (instance: ReturnType<typeof createApp>, path: string, body?: unkno
   });
 
 describe('work runner job controls', () => {
+  it('refuses a chat stop request from a tab whose account changed', async () => {
+    const { deps, runner, job } = setup('running');
+    deps.registry.workRunner = runner;
+    const response = await app(deps).request('/api/v1/jobs/j_1/cancel', {
+      method: 'POST',
+      headers: { ...asUser('u_1'), 'x-ogm-expected-user-id': 'u_other' },
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'account_changed' });
+    expect(runner.cancel).not.toHaveBeenCalled();
+    expect(job().state).toBe('running');
+  });
+
   it('cancels every live ticket through the runner once and releases the reservation', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
     deps.registry.workRunner = runner;
@@ -406,4 +301,26 @@ describe('work runner cancel edge cases', () => {
     expect((await post(app(deps, { cancel }), 'cancel')).status).toBe(200);
     expect(cancel).toHaveBeenCalledWith('142');
   });
+});
+
+it('settles the test-game planner when the plan completes without publishing a build', async () => {
+  const { deps, set, poll, job } = setup('filed', [142, 143]);
+  deps.db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
+  deps.db
+    .update(schema.jobs)
+    .set({ kind: 'new_game', slot: 'new_game', aiurIssueNumber: 143 })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game' }).where(eq(schema.jobTickets.issueNumber, 142)).run();
+  deps.db.update(schema.jobTickets).set({ key: 'new-game-plan' }).where(eq(schema.jobTickets.issueNumber, 143)).run();
+  set(143, { state: 'in_progress' });
+  await poll();
+  expect(job().state).toBe('running');
+  set(143, { state: 'closed', outcome: 'delivered' });
+  await poll();
+  expect(job().state).toBe('done');
+  expect(job().releasedAt).not.toBeNull();
+  expect(
+    deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.issueNumber, 142)).get()?.terminalState,
+  ).toBeNull();
 });

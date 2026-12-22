@@ -793,6 +793,15 @@
                           "hash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "additionalProperties": {}
                           }
                         },
                         "required": [
@@ -1480,6 +1489,19 @@
                     "hd2d"
                   ],
                   "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {}
+                },
+                "try": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -1546,6 +1568,10 @@
                         "minLength": 1,
                         "maxLength": 64
                       },
+                      "asset": {
+                        "type": "string",
+                        "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
+                      },
                       "position": {
                         "type": "array",
                         "prefixItems": [
@@ -1562,6 +1588,9 @@
                         "items": false,
                         "minItems": 3,
                         "maxItems": 3
+                      },
+                      "rotationY": {
+                        "type": "number"
                       },
                       "data": {}
                     },
@@ -1803,6 +1832,54 @@
               "required": [
                 "prefab",
                 "pose"
+              ],
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "editor.track"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "maxItems": 500,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              },
+              "required": [
+                "ids"
               ],
               "additionalProperties": {}
             },
@@ -3735,6 +3812,91 @@
             },
             "t": {
               "type": "string",
+              "const": "net.timing"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "delay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lag": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "needs": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seat": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      "ticks": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "seat",
+                      "ticks"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "epoch",
+                "seat",
+                "delay",
+                "needs"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "net.recovery"
             },
             "payload": {
@@ -4941,6 +5103,10 @@
                     "kind": {
                       "type": "string",
                       "const": "list"
+                    },
+                    "fields": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -5194,6 +5360,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "editorCategories": {},
                     "id": {
                       "type": "string",
                       "minLength": 1,
@@ -5579,21 +5746,21 @@
                                   "properties": {
                                     "touchEvents": {
                                       "const": true
-                                    }
+                                    },
+                                    "pointer": {}
                                   },
                                   "required": [
-                                    "touchEvents"
+                                    "touchEvents",
+                                    "pointer"
                                   ]
                                 },
                                 "then": {
                                   "properties": {
-                                    "pointer": {},
                                     "kind": {
                                       "const": "pointer"
                                     }
                                   },
                                   "required": [
-                                    "pointer",
                                     "kind"
                                   ]
                                 }
@@ -6336,6 +6503,15 @@
                 },
                 "sceneLoading": {
                   "type": "boolean"
+                },
+                "sceneFields": {
+                  "type": "boolean"
+                },
+                "sceneTry": {
+                  "type": "boolean"
+                },
+                "screenTracking": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -6999,6 +7175,11 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "refused": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
                     }
                   },
                   "required": [
@@ -7347,45 +7528,57 @@
               "const": "editor.screen"
             },
             "payload": {
-              "anyOf": [
-                {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "number"
-                    },
-                    "y": {
-                      "type": "number"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "x",
-                    "y"
-                  ],
-                  "additionalProperties": {}
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "offscreen": {
-                      "type": "boolean",
-                      "const": true
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "offscreen"
-                  ],
-                  "additionalProperties": {}
+              "type": "object",
+              "properties": {
+                "things": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "x": {
+                            "type": "number"
+                          },
+                          "y": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "x",
+                          "y"
+                        ],
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "offscreen": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "offscreen"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
+                  }
                 }
-              ]
+              },
+              "required": [
+                "things"
+              ],
+              "additionalProperties": {}
             },
             "replyTo": {
               "type": "string",
@@ -8461,6 +8654,77 @@
             },
             "t": {
               "type": "string",
+              "const": "net.state"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "seq": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "tick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "to": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "data": {
+                  "type": "string",
+                  "maxLength": 10924
+                }
+              },
+              "required": [
+                "epoch",
+                "seat",
+                "seq",
+                "tick",
+                "data"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
               "const": "net.inputs"
             },
             "payload": {
@@ -8556,77 +8820,6 @@
             },
             "t": {
               "type": "string",
-              "const": "net.state"
-            },
-            "payload": {
-              "type": "object",
-              "properties": {
-                "epoch": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "seat": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 7
-                },
-                "seq": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "tick": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
-                "to": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 7
-                },
-                "data": {
-                  "type": "string",
-                  "maxLength": 10924
-                }
-              },
-              "required": [
-                "epoch",
-                "seat",
-                "seq",
-                "tick",
-                "data"
-              ],
-              "additionalProperties": false
-            },
-            "replyTo": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            }
-          },
-          "required": [
-            "v",
-            "id",
-            "t",
-            "payload"
-          ],
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "properties": {
-            "v": {
-              "type": "number",
-              "const": 1
-            },
-            "id": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 64
-            },
-            "t": {
-              "type": "string",
               "const": "net.checksum"
             },
             "payload": {
@@ -8690,7 +8883,7 @@
             },
             "t": {
               "type": "string",
-              "const": "net.recovery.request"
+              "const": "net.timing"
             },
             "payload": {
               "type": "object",
@@ -8699,29 +8892,51 @@
                   "type": "string",
                   "minLength": 1
                 },
-                "scope": {
-                  "type": "string",
-                  "enum": [
-                    "shared",
-                    "seat",
-                    "events"
-                  ]
-                },
-                "tick": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
-                },
                 "seat": {
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 7
+                },
+                "delay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "lag": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "needs": {
+                  "maxItems": 128,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seat": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      "ticks": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "seat",
+                      "ticks"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
                 "epoch",
-                "scope",
-                "tick"
+                "seat",
+                "delay",
+                "needs"
               ],
               "additionalProperties": false
             },
@@ -8792,6 +9007,69 @@
                 "events": {
                   "type": "string",
                   "maxLength": 87384
+                }
+              },
+              "required": [
+                "epoch",
+                "scope",
+                "tick"
+              ],
+              "additionalProperties": false
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.recovery.request"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "shared",
+                    "seat",
+                    "events"
+                  ]
+                },
+                "tick": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "seat": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
                 }
               },
               "required": [
@@ -9025,6 +9303,49 @@
             "payload": {
               "type": "object",
               "properties": {},
+              "additionalProperties": {}
+            },
+            "replyTo": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "v",
+            "id",
+            "t",
+            "payload"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "v": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "t": {
+              "type": "string",
+              "const": "net.end.request"
+            },
+            "payload": {
+              "type": "object",
+              "properties": {
+                "epoch": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "epoch"
+              ],
               "additionalProperties": {}
             },
             "replyTo": {

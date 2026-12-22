@@ -8,7 +8,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { PUBLISH_ACTOR } from '../../src/operator/publish.js';
+import { PUBLISH_ACTOR } from '../../src/app/internal-auth.js';
 import { listCheckRecords } from '../../src/builds/check-records.js';
 import operatorRoutes, { prefix as operatorPrefix } from '../../src/operator/routes.js';
 import { builtFiles, CHECK_ID, ids, SHA, world } from '../builds/fixtures.js';

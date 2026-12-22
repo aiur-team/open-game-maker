@@ -271,7 +271,7 @@ describe('update asset allowlist', () => {
     expect(result).toEqual({ ok: true, sha: 'new-commit', allowlist: { version: 1, assets: [entry] } });
     expect(gate).toHaveBeenCalledWith(
       expect.objectContaining({
-        gamePath: 'docs/sample',
+        gamePath: 'games/sample',
         files: [
           { path: 'docs/sample/assets.allow.json', content: serializeAssetAllowlist({ version: 1, assets: [entry] }) },
         ],

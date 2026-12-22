@@ -30,12 +30,12 @@ describe('job graph', () => {
       'ui-lint',
     ]) {
       expect(commands('gates')).toContain(gate);
-      expect(commands('workspace')).not.toContain(gate);
+      for (const job of ['workspace', 'workspace_apps']) expect(commands(job)).not.toContain(gate);
     }
     // The workspace is built once after the gates; the heavy jobs unpack that build (#3027).
     expect([jobs.build.needs].flat()).toContain('gates');
     expect(commands('build')).toContain('run build');
-    for (const job of ['browser', 'ops', 'workspace']) {
+    for (const job of ['browser', 'ops', 'workspace', 'workspace_apps']) {
       expect([jobs[job].needs].flat()).toContain('build');
       expect(commands(job)).not.toContain('run build');
       expect((jobs[job].steps as { uses?: string }[]).map((step) => step.uses)).toContain(
@@ -172,6 +172,11 @@ describe('required', () => {
       },
     }).status;
   };
+
+  it('waits for every job except the advisory one', () => {
+    expect([...needs, 'app_parity', 'required'].sort()).toEqual(Object.keys(jobs).sort());
+    expect(jobs.app_parity['continue-on-error']).toBe(true);
+  });
 
   it('passes when only the path-filtered jobs are skipped', () => {
     expect(env.map(([, job]) => job).sort()).toEqual([...needs].sort());

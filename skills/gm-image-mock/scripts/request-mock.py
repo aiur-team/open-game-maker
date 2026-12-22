@@ -85,17 +85,23 @@ def log_look(entry):
 
 end = time.time() + a.wait
 while time.time() < end:
-    if os.path.exists(done):
+    try:
         r = json.load(open(done))
+    except (FileNotFoundError, ValueError):  # no answer yet, or the broker is still writing it
+        r = None
+    if r is not None:
         if r.get('ok'):
             print(os.path.join(req['out'], r['file']))
             json.dump({**req, **r}, open(os.path.join(root, req['out'], rid + '.json'), 'w'), indent=1)  # the record: prompt, refs, model, cost, time
+            receipt = (r.get('receipts') or {}).get(r['file'])
+            if receipt:  # the asset-provenance receipt `gm assets register --receipt` takes (core #3218)
+                json.dump(receipt, open(os.path.join(root, req['out'], rid + '.receipt.json'), 'w'), indent=1)
             answer = os.path.join(req['out'], r['file'])
             digest = hashlib.sha256(open(os.path.join(root, answer), 'rb').read()).hexdigest()
             log_look({'ok': True, 'answer': answer, 'answer_sha256': digest})
             sys.exit(0)
         log_look({'ok': False, 'error': r.get('error', 'unknown')})
         sys.exit('mock failed: ' + r.get('error', 'unknown'))
-    time.sleep(3)
+    time.sleep(0.2)
 log_look({'ok': False, 'error': 'no answer from the mock broker in %ds' % a.wait})
 sys.exit('no answer from the mock broker in %ds (is it running on the host?)' % a.wait)

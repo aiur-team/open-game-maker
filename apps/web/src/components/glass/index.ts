@@ -34,7 +34,7 @@ export { GlassComposerCost } from './GlassComposerCost';
 export { GlassHostPointerPreview } from './GlassHostPointerPreview';
 export { GlassSelectionDots } from './GlassSelectionDots';
 export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
-export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './GlassMedia';
+export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice, LookTile } from './GlassMedia';
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
@@ -58,7 +58,7 @@ export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
-export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
+export { GlassChatStep, GlassEmptyState, GlassWorkingLine } from './GlassFeedback';
 export { GlassScrollParallax } from './GlassScrollParallax';
 export { GlassPinnedNav } from './GlassPinnedNav';
 export { GlassMenuProgressOrb } from './GlassMenuProgressOrb';
@@ -76,7 +76,8 @@ export {
   GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
-export { GlassLogoFontChip, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
+export { GlassBoardDots, GlassBoardOption } from './GlassBoardShell';
+export { GlassBackgroundPreview, GlassLogoLoading, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
   GlassDevAction,
   GlassDevControl,

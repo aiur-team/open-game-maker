@@ -1,6 +1,7 @@
+import { withJobDispatchLock } from '@ogm/builder';
 import type { WorkFacts, WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 
 import { isWorkBacked } from './repo.js';
 import { servedAfterMerge } from './served-proof.js';
@@ -11,17 +12,19 @@ type Terminal = 'done' | 'failed' | 'cancelled';
 export type WorkPollerDeps = {
   db: Db;
   runner: Pick<WorkRunner, 'read'>;
+  aiurOn: boolean;
   markRunning: (jobId: string) => void;
   markTerminal: (jobId: string, state: Terminal) => void;
   log: (entry: Record<string, unknown>) => void;
 };
 
 const LIVE = ['filed', 'running', 'paused_budget'] as const;
+const ENDED = ['done', 'failed', 'cancelled'] as const;
 
 /**
  * Moves each filed job along from what the work runner reads back (#3428): a started ticket makes the job running,
  * and once every ticket is closed the job is done (after its merge is published), cancelled or failed. Unchanged
- * issues cost one conditional read.
+ * issues cost one conditional read. Ended jobs then settle the tickets they left open (#3666).
  */
 export async function pollWork(deps: WorkPollerDeps): Promise<void> {
   const jobs = deps.db
@@ -29,21 +32,77 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
       id: schema.jobs.id,
       gameId: schema.jobs.gameId,
       state: schema.jobs.state,
+      kind: schema.jobs.kind,
+      testGame: schema.games.test,
       repo: schema.jobs.aiurRepo,
       issue: schema.jobs.aiurIssueNumber,
     })
     .from(schema.jobs)
+    .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
     .where(and(inArray(schema.jobs.state, [...LIVE]), isNotNull(schema.jobs.aiurIssueNumber)))
     .all();
   for (const job of jobs) {
-    // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
-    if (!isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
+    // A job aiur dispatched before the switch stays with aiur while aiur is on: its feed, controls and usage settle it.
+    // With aiur off nothing else sees its ticket close. Its reservation stays held until aiur reports the cost.
+    if (deps.aiurOn && !isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
     try {
-      await pollJob(deps, job);
+      if (job.kind === 'new_game' && job.testGame) await pollQaPlanner(deps, job.id);
+      else await pollJob(deps, job);
     } catch (error) {
       deps.log({ event: 'work_poll_failed', jobId: job.id, error: (error as Error).name });
     }
   }
+  await settleEndedJobs(deps);
+}
+
+/**
+ * An ended job holds its creator's slot while a ticket row has no outcome, because a worker may still be on that ticket
+ * (`hasUnfinishedTickets`). Nothing else writes the outcome of a ticket that closed after its job ended, failed, or was
+ * aiur's, so record it once GitHub shows the ticket closed. Only the row changes, never the job or its reservation.
+ */
+async function settleEndedJobs(deps: WorkPollerDeps): Promise<void> {
+  const tickets = deps.db
+    .select({ jobId: schema.jobs.id, repo: schema.jobTickets.repo, issue: schema.jobTickets.issueNumber })
+    .from(schema.jobTickets)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
+    .where(
+      and(
+        inArray(schema.jobs.state, [...ENDED]),
+        ne(schema.jobs.kind, 'new_game'),
+        isNull(schema.jobTickets.terminalState),
+      ),
+    )
+    .all();
+  for (const { jobId, repo, issue } of tickets) {
+    try {
+      const facts = await deps.runner.read({ repo, issue });
+      if (facts.state !== 'closed') continue;
+      recordTerminalSnapshot(deps.db, jobId, issue, facts.outcome === 'delivered' ? 'done' : 'cancelled');
+      deps.log({ event: 'ended_job_ticket_settled', jobId, issue });
+    } catch (error) {
+      deps.log({ event: 'work_poll_failed', jobId, error: (error as Error).name });
+    }
+  }
+}
+
+/** The QA request ends with planning; its parent issue is a record and no build publication is expected. */
+async function pollQaPlanner(deps: WorkPollerDeps, jobId: string): Promise<void> {
+  await withJobDispatchLock(jobId, async () => {
+    const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
+    if (!job || !['filed', 'running', 'paused_budget'].includes(job.state)) return;
+    const planner = deps.db
+      .select()
+      .from(schema.jobTickets)
+      .where(and(eq(schema.jobTickets.jobId, jobId), eq(schema.jobTickets.key, 'new-game-plan')))
+      .get();
+    if (!planner || planner.issueNumber !== job.aiurIssueNumber) return;
+    const facts = await deps.runner.read({ repo: planner.repo, issue: planner.issueNumber });
+    if (facts.state === 'in_progress' && job.state === 'filed') deps.markRunning(jobId);
+    if (facts.state !== 'closed') return;
+    const terminal = facts.outcome === 'delivered' ? 'done' : facts.outcome === 'cancelled' ? 'cancelled' : 'failed';
+    if (terminal !== 'failed') recordTerminalSnapshot(deps.db, jobId, planner.issueNumber, terminal);
+    deps.markTerminal(jobId, terminal);
+  });
 }
 
 async function pollJob(

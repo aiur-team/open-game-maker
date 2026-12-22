@@ -155,7 +155,8 @@ it('drops panes, times and licences from the compact editor layout', async () =>
   expect(screen.getByText('· now')).toBeInTheDocument();
   expect(screen.queryByText('0:10')).not.toBeInTheDocument();
   expect(screen.queryByText('Pack')).not.toBeInTheDocument();
-  expect(screen.getAllByText('CC0')).toHaveLength(1);
+  // Kevin (12-20): sound rows carry no licence label.
+  expect(screen.queryByText('CC0')).not.toBeInTheDocument();
   expect(screen.getByText('0:52')).toBeInTheDocument();
   view.unmount();
 });

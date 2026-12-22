@@ -6,17 +6,15 @@ export function GlassTimelineSpan({
   progress,
   tone = 'wait',
   blocked = false,
-  selected = false,
 }: {
   start?: number;
   width?: number;
   progress?: number | null;
   tone?: 'work' | 'you' | 'done' | 'fail' | 'wait';
   blocked?: boolean;
-  selected?: boolean;
 }) {
   return (
-    <span className="ogm-glass-timeline-track" data-selected={selected || undefined} aria-hidden="true">
+    <span className="ogm-glass-timeline-track" aria-hidden="true">
       {blocked && start != null && (
         <i className="ogm-glass-timeline-dependency" style={{ insetInlineStart: `max(0px, ${start}% - 12px)` }} />
       )}

@@ -10,7 +10,7 @@ import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { authorizedChatJob } from './authorization.js';
+import { authorizedChatJob, requireDraftChatOpen } from './authorization.js';
 import { createMirror, type Mirror } from './aiur-mirror.js';
 import {
   attachmentLimit,
@@ -288,6 +288,7 @@ export default new Hono<ApiBindings>()
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
 
     const { row, attachments } = deps.sqlite.transaction(() => {
+      requireDraftChatOpen(deps.db, job.jobId);
       guardExternalChat(deps.db, job.jobId);
       const id = newMessageId();
       const attached =
@@ -328,3 +329,52 @@ export default new Hono<ApiBindings>()
       });
     return c.json(await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment)), 201);
   });
+
+/**
+ * Puts the creator's private-chat message and its images into the job the message started (#2973), as their own chat
+ * message, so the worker gets the images the same way as ones attached in the job's chat. Once per message: the ids
+ * are the chat's own, so a retry inserts nothing.
+ */
+export function carryChatImages(
+  deps: AppDeps,
+  input: {
+    jobId: string;
+    creatorId: string;
+    messageId: string;
+    text: string;
+    images: { id: string; name: string; blobHash: string; bytes: number }[];
+  },
+): void {
+  if (input.images.length === 0) return;
+  const { row, inserted, attachments } = deps.sqlite.transaction(() => {
+    const { row, inserted } = insertChatRow(deps.sqlite, {
+      id: input.messageId,
+      jobId: input.jobId,
+      actor: 'creator',
+      kind: 'text',
+      text: input.text.slice(0, 8000),
+      mirrorState: 'pending',
+    });
+    if (!inserted) return { row, inserted, attachments: [] };
+    const at = new Date().toISOString();
+    const insert = deps.sqlite.prepare(
+      `INSERT OR IGNORE INTO build_chat_attachments
+       (id, job_id, creator_id, message_id, kind, name, mime, blob_hash, bytes, created_at)
+       VALUES (?, ?, ?, ?, 'image', ?, 'image/webp', ?, ?, ?)`,
+    );
+    for (const image of input.images)
+      insert.run(image.id, input.jobId, input.creatorId, input.messageId, image.name, image.blobHash, image.bytes, at);
+    return { row, inserted, attachments: messageAttachments(deps.sqlite, input.messageId) };
+  })();
+  const runtime = runtimes.get(deps);
+  if (!inserted || !row || !runtime) return;
+  runtime.hub.publish(input.jobId);
+  void writeAttachmentInbox(deps, input.jobId, attachments)
+    .catch((error: unknown) => {
+      deps.log({ event: 'attachment-inbox-error', jobId: input.jobId, error: (error as Error).name });
+    })
+    .then(() => runtime.mirror.mirror(row.id))
+    .catch((error: unknown) => {
+      deps.log({ event: 'chat-mirror-error', jobId: input.jobId, error: (error as Error).name });
+    });
+}

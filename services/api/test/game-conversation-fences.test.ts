@@ -40,7 +40,8 @@ async function setup(answer: (...args: never[]) => unknown) {
       headers: { ...asUser(editor), 'content-type': 'application/json' },
       body: JSON.stringify({ requestId, message, ...(view ? { view } : {}) }),
     });
-  return { deps, send };
+  const read = (after = 0) => app.request(`${editPath}&after=${after}`, { headers: asUser(editor) });
+  return { deps, send, read };
 }
 
 it('hands the adapter the thread so far and the editor view, with a deadline', async () => {
@@ -134,7 +135,7 @@ it('answers two concurrent identical sends with one model call', async () => {
 // After a restart the old process's answer may still be spending: refuse until its claim is stale, then answer once.
 it('leaves a turn claimed by another process alone until the claim goes stale', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Hi.' });
-  const { deps, send } = await setup(answer);
+  const { deps, send, read } = await setup(answer);
   const before = await send('one', 'hi');
   expect(before.status).toBe(200);
   const turns = schema.gameConversationTurns;
@@ -155,11 +156,22 @@ it('leaves a turn claimed by another process alone until the claim goes stale', 
   expect(refused.status).toBe(409);
   expect(await refused.json()).toMatchObject({ error: 'conversation_turn_in_progress' });
   expect(answer).toHaveBeenCalledOnce();
+  const history = await (await read()).json();
+  expect(history.answering).toEqual(['turn-restart']);
+
+  // Even without a row update, the history response changes when the foreign claim expires.
+  const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 140_000);
+  try {
+    expect(await (await read(history.nextAfter)).json()).toMatchObject({ messages: [], answering: [] });
+  } finally {
+    now.mockRestore();
+  }
 
   const { eq } = await import('drizzle-orm');
+  // Past the 135 s lease: the turn before it (up to 60 s) and its own answer (60 s), plus 15 s.
   deps.db
     .update(turns)
-    .set({ answerClaim: `old-generation ${new Date(Date.now() - 120_000).toISOString()}` })
+    .set({ answerClaim: `old-generation ${new Date(Date.now() - 140_000).toISOString()}` })
     .where(eq(turns.id, 'turn-restart'))
     .run();
   const answered = await send('restart', 'again');

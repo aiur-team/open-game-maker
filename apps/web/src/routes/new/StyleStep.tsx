@@ -16,6 +16,7 @@ type FocusTarget = { kind: 'family' | 'set'; id: string };
 
 export function StyleStep({
   families,
+  catalogRevision,
   selected,
   selectedPickerFamilyId,
   other,
@@ -26,13 +27,14 @@ export function StyleStep({
   onSelect,
 }: {
   families: CatalogFamily[];
+  catalogRevision?: number;
   selected: string[];
   selectedPickerFamilyId?: string;
   other: string | undefined;
   otherMaxLength?: number;
-  /** Use tags the picked genres suggest; their packs and styles come first (#1540). */
+  /** Use tags the picked genres suggest; matching packs and sets come first (#1540). */
   suggestedTags?: readonly string[];
-  /** The picked genre those tags come from; its badge marks the promoted styles and sets. */
+  /** The picked genre those tags come from; its badge marks matching styles and sets. */
   suggestedBy?: Option;
   onOtherChange(value: string | undefined): void;
   onSelect(id: string, camera: string | undefined, pickerFamilyId: string): void;
@@ -138,13 +140,13 @@ export function StyleStep({
   return (
     <div className="new-style-step" ref={root}>
       {view.kind === 'families' ? (
-        <div className="new-option-grid" role="group" aria-label="What should it look like?" data-layout="look">
+        <div className="new-option-grid cat" role="group" aria-label="What should it look like?" data-layout="look">
           <FamilyStep
             families={familyOptions}
             catalog={families}
+            catalogRevision={catalogRevision}
             selected={selected[0]}
             selectedPickerFamilyId={selectedPickerFamilyId}
-            suggestedTags={suggestedTags}
             suggestedBy={suggestedBy}
             onOpen={openFamily}
           />

@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts';
-import { botKeys, type BotKey } from '@ogm/gm-verify';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
+import { botControls, botKeys, controlNames, type BotControls, type BotKey } from '@ogm/gm-verify';
 import { z } from 'zod';
 
 export type PlaytestMode = { id: string; taps: string[] };
@@ -11,16 +12,48 @@ const sourceManifestSchema = z.looseObject({
   modes: gameManifestSchema.shape.modes,
   controlBindings: gameManifestSchema.shape.controlBindings,
   playArea: z.union([z.literal(false), z.looseObject({ tap: z.string().optional() })]).optional(),
+  /* Read loosely: the bot needs only the play set's stick and buttons, and the build checks own the full schema. */
+  inputs: z
+    .looseObject({
+      actions: z.record(z.string(), z.string()).optional(),
+      controls: z
+        .record(
+          z.string(),
+          z.looseObject({
+            stick: z.string().optional(),
+            secondStick: z.string().optional(),
+            secondStickTap: z.string().optional(),
+            secondStickMode: z.string().optional(),
+            buttons: z.array(z.looseObject({ action: z.string() })).optional(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
 });
+
+/** The game folder the caller named, or its overlay when they named an overlay fork's root. */
+export function playtestGame(cwd: string, named: string): string {
+  const folder = resolve(cwd, named);
+  return overlayDirectory(folder) ?? folder;
+}
 
 /**
  * The modes `gm qa playtest` plays and the keys its bot may press, from the game's `gm.manifest.json`. A game that
- * lists no modes yet is played once along its `playArea.tap` path, with a note saying so.
+ * lists no modes yet is played once along its `playArea.tap` path, with a note saying so. A game that binds no keys
+ * but declares on-screen controls (`inputs.controls`) is played through that stick and those buttons, and needs no
+ * board.
  */
 export function readPlaytestPlan(
   game: string,
   choice: { all: boolean; mode?: string },
-): { modes: PlaytestMode[]; keys: BotKey[]; board: boolean; notes: string[] } {
+): {
+  modes: PlaytestMode[];
+  keys: BotKey[];
+  controls?: BotControls;
+  board: boolean | 'optional';
+  notes: string[];
+} {
   const path = join(game, 'gm.manifest.json');
   if (!existsSync(path)) throw new Error(`no gm.manifest.json in ${game}`);
   const parsed = sourceManifestSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')));
@@ -40,6 +73,10 @@ export function readPlaytestPlan(
     modes = [mode];
   } else if (!choice.all) modes = modes.slice(0, 1);
   const keys = botKeys(manifest.controlBindings);
-  if (!keys.length) notes.push('no controlBindings: the bot taps the board instead of pressing keys');
-  return { modes, keys, board: manifest.playArea !== false, notes };
+  const controls = keys.length ? undefined : botControls(manifest.inputs);
+  if (controls)
+    notes.push(`no controlBindings: the bot plays the on-screen controls (${controlNames(controls).join(', ')})`);
+  else if (!keys.length) notes.push('no controlBindings: the bot taps the board instead of pressing keys');
+  const board = manifest.playArea === false ? false : controls ? ('optional' as const) : true;
+  return { modes, keys, ...(controls ? { controls } : {}), board, notes };
 }

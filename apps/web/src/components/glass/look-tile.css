@@ -1,0 +1,107 @@
+/* New Game Look tiles (LookTile), copied from the NgLook board: rules from docs/design/ux-canvas/project/catalogue.css
+   53-54 (.ngames) and 79-86 (.look), with the board's tokens (glass.css:5-14, catalogue.css:4). Colour literals live
+   only in the token files here, so each board value is written as the app token that holds the same value, or as
+   color-mix() of black/white for the board's translucent edges. */
+.cat {
+  --ink: var(--ogm-ink-ink);
+  --muted: var(--ogm-ink-muted);
+  --card-fill: var(--ogm-glass-card-fill);
+  --display: var(--ogm-font-display);
+  --body: var(--ogm-font-body);
+  --acc: var(--ogm-role-working);
+  --lt: color-mix(in srgb, white 30%, transparent);
+  --dk: color-mix(in srgb, black 42%, transparent);
+}
+.cat .ngames {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  border: 1px solid;
+  border-color: var(--lt) var(--dk) var(--lt) var(--dk);
+  background: color-mix(in srgb, var(--ogm-ground-night) 82%, transparent);
+  color: var(--acc);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+/* catalogue.css 118, 121-123: the badge's blended rim (--rim 50%, the --board-rim-pill token). */
+.cat .ngames {
+  border-color: transparent;
+}
+.cat .ngames::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--board-rim-pill);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+.cat .look {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+}
+.cat .look .im {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/3;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--ogm-ground-night-2);
+  border: 1px solid;
+  border-color: color-mix(in srgb, white 16%, transparent) color-mix(in srgb, black 40%, transparent)
+    color-mix(in srgb, white 12%, transparent) color-mix(in srgb, black 40%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, black 25%, transparent);
+}
+.cat .look .im img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* Approved 3042 scene crops already use 4:3; all art fills the tile edge to edge. */
+.cat .look .im.other {
+  color: var(--muted);
+  background: var(--card-fill);
+}
+.cat .look .nm {
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.1 var(--display);
+  padding: 0 4px;
+}
+.cat .look.on .im {
+  box-shadow:
+    0 0 0 3px var(--acc),
+    0 4px 12px color-mix(in srgb, black 25%, transparent);
+}
+/* App-only: the board's Other plus is a 34 px svg; family icons stand in when a family has no art yet. */
+.cat .look .im > .icon,
+.cat .look .im > .icon svg {
+  width: 34px;
+  height: 34px;
+}
+/* App-only: New Game's scrolling body clips sideways; give the 3 px selected ring room at the edge tiles. */
+.new-game-screen[data-frame='canvas'] .new-game-body[data-step='family'] {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}

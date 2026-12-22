@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { schema, openDb, migrate } from '@ogm/db';
+import { schema } from '@ogm/db';
 import type { EnergyResource } from '@ogm/contracts';
 import { sendResourceThresholdMail } from '../../src/energy/threshold-mail.js';
 import { aiurReadings } from '../../src/energy/providers.js';
 import { energySource } from '../../src/energy/source.js';
+import { migratedDb } from '../migrated-db.js';
 
 function resource(overrides: Partial<EnergyResource> = {}): EnergyResource {
   return {
@@ -32,8 +33,7 @@ function resource(overrides: Partial<EnergyResource> = {}): EnergyResource {
 
 describe('resource threshold email', () => {
   it('emails only admins at 95%, labels estimates, deduplicates and retries failures', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db, sqlite } = migratedDb();
     db.insert(schema.allowedUsers)
       .values([
         { email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' },
@@ -78,8 +78,7 @@ describe('resource threshold email', () => {
 
   // Kevin got 28 "Minerals is 95% used" mails in a day: aiur reports one reset with new milliseconds on every reading.
   it('sends one mail per reset period when the reported reset time jitters between readings', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db } = migratedDb();
     db.insert(schema.allowedUsers)
       .values([{ email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' }])
       .run();
@@ -93,8 +92,7 @@ describe('resource threshold email', () => {
   });
 
   it('continues to other admins and resources when one address fails, then retries only the failed mail', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db, sqlite } = migratedDb();
     db.insert(schema.allowedUsers)
       .values([
         { email: 'a@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' },
@@ -122,8 +120,7 @@ describe('resource threshold email', () => {
   });
 
   it('also emails an allowed configured maintainer and deduplicates admin maintainers', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db, sqlite } = migratedDb();
     db.insert(schema.allowedUsers)
       .values([
         { email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' },
@@ -145,8 +142,7 @@ describe('resource threshold email', () => {
   });
 
   it('uses provider precision when comparing the 95% threshold', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db, sqlite } = migratedDb();
     db.insert(schema.allowedUsers)
       .values({ email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' })
       .run();
@@ -178,8 +174,7 @@ describe('resource threshold email', () => {
   });
 
   it('renews the claim while a slow email is in flight', async () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db, sqlite } = migratedDb();
     db.insert(schema.allowedUsers)
       .values({ email: 'admin@example.com', role: 'admin', addedBy: 'env', addedAt: '2026-01-01' })
       .run();

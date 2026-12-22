@@ -1,0 +1,15 @@
+{
+  "id": "new-game-image-low-effort",
+  "date": "2026-12-20",
+  "quote": "I think I'm generally okay with the low effort logos for what it's worth. Some of the higher efforts do look decent, but I don't know that they are necessarily good enough to warrant taking double the time or more.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049",
+  "scope": "role:ui",
+  "topic": "new-game-image-effort",
+  "value": "New Game logo and background requests ask the broker for low reasoning effort per request; the broker default for other mocks stays the strongest setting (image-model-and-bakeoff-cost)",
+  "owner_ticket": 3049,
+  "check": {
+    "kind": "review-only",
+    "reason": "The logos API test checks every queued New Game image request carries effort low; whether low still looks good enough needs the creator's eye on real images."
+  },
+  "status": "active"
+}

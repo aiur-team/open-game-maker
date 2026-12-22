@@ -282,7 +282,7 @@ describe('useScopeSession', () => {
     });
     vi.mocked(transport.createSession).mockReturnValue(creation);
     const { unmount } = renderHook(() => useScopeSession('new-draft', choices, transport));
-
+    await waitFor(() => expect(transport.createSession).toHaveBeenCalledOnce());
     unmount();
     await act(async () => {
       resolveCreate({ sessionId: 's_1', jobId: 'j_1' });
@@ -304,7 +304,6 @@ describe('useScopeSession', () => {
       .mockRejectedValueOnce(new TypeError('Load failed'))
       .mockResolvedValue({ sessionId: 's_1', jobId: 'j_1' });
     const { result, unmount } = renderHook(() => useScopeSession('g_1', choices, transport));
-
     for (const delay of CREATE_RETRY_DELAYS_MS.slice(0, 3)) {
       await act(async () => Promise.resolve());
       expect(result.current.status).toBe('connecting');
@@ -325,6 +324,7 @@ describe('useScopeSession', () => {
     const transport = fakeTransport();
     vi.mocked(transport.createSession).mockRejectedValue(new ApiError(503, { error: 'draft_scope_unavailable' }));
     const { result, unmount } = renderHook(() => useScopeSession('g_1', choices, transport));
+    await act(async () => Promise.resolve());
     for (const delay of CREATE_RETRY_DELAYS_MS) {
       await act(async () => {
         await Promise.resolve();

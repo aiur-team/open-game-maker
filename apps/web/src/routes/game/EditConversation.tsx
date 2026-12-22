@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { Chat } from '../../features/build-chat/Chat';
+import { GameConversation } from '../../features/build-chat/GameConversation';
+import { useDock } from '../../features/build-chat/dock';
+import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { useSession } from '../../lib/api/session';
@@ -18,8 +21,13 @@ export function EditConversation({
   retryJobs,
   onAdmitted,
   reading,
+  placeholder,
   suspendEditorPortals = false,
   onMessages,
+  onReply,
+  onSent,
+  onHistory,
+  historyWhileClosed = false,
 }: {
   gameId: string;
   branchId: string;
@@ -29,15 +37,24 @@ export function EditConversation({
   admittedJobId?: string;
   completedJobId?: string;
   checkingJobs?: boolean;
-  jobsError?: boolean;
+  jobsError?: boolean | 'sign_in';
   retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
+  /** The private conversation's message field; the job chat words its own. */
+  placeholder?: string;
   suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
+  onReply?(at: string): void;
+  onSent?(): void;
+  /** The private conversation already holds the creator's turns. */
+  onHistory?(): void;
+  /** Load the private conversation while the drawer is closed (the coming-soon page decides bar or bubble from it). */
+  historyWhileClosed?: boolean;
 }) {
   const { data: session } = useSession();
-  const { chatOpen } = usePanelNavigation();
+  const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
+  const privateConversation = privateGameConversationEnabled();
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -55,11 +72,34 @@ export function EditConversation({
             game_id: gameId,
             creator_id: session.user.id,
             session_id: sessionId,
-            ...(job?.id || admittedJobId ? { job_id: job?.id ?? admittedJobId } : {}),
+            ...(!privateConversation && (job?.id || admittedJobId) ? { job_id: job?.id ?? admittedJobId } : {}),
           }
         : undefined,
-    [session?.user?.id, gameId, sessionId, job?.id, admittedJobId],
+    [session?.user?.id, gameId, sessionId, job?.id, admittedJobId, privateConversation],
   );
+  if (privateConversation) {
+    const viewerId = session?.user?.id;
+    return (
+      viewerId && (
+        <GameConversation
+          key={JSON.stringify([viewerId, gameId, branchId])}
+          gameId={gameId}
+          branchId={branchId}
+          viewerId={viewerId}
+          title={title}
+          active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
+          composerVisible={chatVisible && !suspendEditorPortals}
+          composerReading={reading}
+          placeholder={placeholder}
+          dictationTarget={dictationTarget}
+          onOpenJob={(id) => useDock.getState().openChat(id, [])}
+          onReply={onReply}
+          onSent={onSent}
+          onHistory={onHistory}
+        />
+      )
+    );
+  }
   return (
     // Kevin (#2954 r3): the in-game chat has no model-settings (sun) orb in its header.
     <Chat
@@ -75,6 +115,8 @@ export function EditConversation({
       suspendLimitSheet={suspendEditorPortals}
       onBack={() => {}}
       onAdmitted={onAdmitted}
+      /* A send attempt counts as the creator's send, admitted or refused; the stream's copy may come later. */
+      onAttempt={onSent}
       onMessages={onMessages}
       showEditEstimate
       composerReading={reading}

@@ -1,18 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 
-import { saveRefusedRequest } from '../energy/saved-request';
+import { readSavedRequest, saveRefusedRequest } from '../energy/saved-request';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { buildChatJob } from './test-fixtures';
 import { Chat } from './Chat';
 
 const admit = vi.hoisted(() => vi.fn());
 const upload = vi.hoisted(() => vi.fn());
+const subscribe = vi.hoisted(() => vi.fn<typeof import('./stream').subscribeChat>(() => () => {}));
 vi.mock('../scope-chat/admit', async (original) => ({
   ...(await original<typeof import('../scope-chat/admit')>()),
   admitJob: admit,
@@ -23,7 +24,7 @@ vi.mock('./attachments', async (original) => ({
 }));
 vi.mock('./stream', async (original) => ({
   ...(await original<typeof import('./stream')>()),
-  subscribeChat: () => () => {},
+  subscribeChat: subscribe,
 }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 
@@ -33,7 +34,153 @@ afterEach(() => {
   resetChatAssetDrafts();
   admit.mockReset();
   upload.mockReset();
+  subscribe.mockReset();
+  subscribe.mockReturnValue(() => {});
   vi.unstubAllGlobals();
+});
+
+const openingRequest = {
+  text: 'Review and integrate the upstream update after obtaining rights approval.',
+  summary: 'Integrate upstream update 1111111 → 2222222',
+  expectedUserId: 'creator',
+};
+const openingDraft = {
+  gameId: 'g_1',
+  branchId: 'main',
+  title: 'Imported',
+  scopeKey: 'upstream-123',
+  idempotencyKey: 'edit:external-update:example',
+};
+
+it('sends an integration opening in the background and shows the agent reply in the existing chat', async () => {
+  admit.mockResolvedValue({ kind: 'accepted', jobId: 'j_1' });
+  const fetcher = vi.fn<typeof fetch>(async () => Response.json({}, { headers: { 'x-ogm-user-id': 'creator' } }));
+  vi.stubGlobal('fetch', fetcher);
+  subscribe.mockImplementation((jobId, _, receive) => {
+    const message = { job_id: jobId, at: '2026-12-20T12:00:00Z', kind: 'text' };
+    receive({ ...message, id: 'm_1', actor: 'creator', text: openingRequest.summary }, 1, false);
+    receive({ ...message, id: 'm_2', actor: 'agent', text: 'I will review the upstream changes.' }, 2, true);
+    return () => {};
+  });
+  function Harness() {
+    const [job, setJob] = useState<MemberJob>();
+    return (
+      <Chat
+        job={job}
+        openingRequest={job ? undefined : openingRequest}
+        draft={openingDraft}
+        onBack={() => {}}
+        onAdmitted={(id) => setJob(buildChatJob({ id, gameId: openingDraft.gameId }))}
+      />
+    );
+  }
+  render(
+    <StrictMode>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Harness />
+        </MemoryRouter>
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+  expect(await screen.findByText('I will review the upstream changes.')).toBeVisible();
+  expect(screen.getAllByText(openingRequest.summary)).toHaveLength(1);
+  expect(screen.queryByText(openingRequest.text)).toBeNull();
+  expect(admit).toHaveBeenCalledOnce();
+  const [request, send] = admit.mock.calls[0]!;
+  expect(request).toMatchObject({
+    idempotencyKey: openingDraft.idempotencyKey,
+    plan: {
+      title: openingRequest.summary,
+      summary: openingRequest.summary,
+      scope: { included: [openingRequest.text] },
+      tickets: [{ acceptanceCriteria: [openingRequest.text] }],
+    },
+  });
+  await send('/jobs', { method: 'POST', json: request });
+  expect(fetcher.mock.calls).toHaveLength(1);
+  expect(new Headers(fetcher.mock.calls[0]![1]?.headers).get('x-ogm-expected-user-id')).toBe('creator');
+  expect(fetcher.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+  expect((document.querySelector('aiur-composer') as ComposerElement).value).toBe('');
+});
+
+it('keeps the original integration key for an explicit retry after a lost response', async () => {
+  admit.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ kind: 'accepted', jobId: 'j_1' });
+  const onAdmitted = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat draft={openingDraft} openingRequest={openingRequest} onBack={() => {}} onAdmitted={onAdmitted} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('The build could not be started. Try again.')).toBeVisible();
+  expect(admit).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(onAdmitted).toHaveBeenCalledWith('j_1', openingDraft));
+  expect(admit.mock.calls.map(([request]) => request.idempotencyKey)).toEqual([
+    openingDraft.idempotencyKey,
+    openingDraft.idempotencyKey,
+  ]);
+  expect(admit.mock.calls[1]![0]).toEqual(admit.mock.calls[0]![0]);
+  expect((document.querySelector('aiur-composer') as ComposerElement).value).toBe('');
+});
+
+it('preserves a limit-refused opening and lets the creator retry it after closing the sheet', async () => {
+  const resetsAt = '2999-01-01T00:00:00.000Z';
+  const limitScope = 'edit-g_1-main-upstream-123';
+  admit
+    .mockResolvedValueOnce({
+      kind: 'refused',
+      error: 'energy_limit_reached',
+      reason: 'weekly_user',
+      window: 'week',
+      remainingUnits: 0,
+      resetsAt,
+      offers: ['ask_admin'],
+    })
+    .mockResolvedValueOnce({ kind: 'accepted', jobId: 'j_1' });
+  const onAdmitted = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat draft={openingDraft} openingRequest={openingRequest} onBack={() => {}} onAdmitted={onAdmitted} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const sheet = await screen.findByRole('dialog', { name: 'Out of Minerals' });
+  expect(sheet).toHaveTextContent(`“${openingRequest.summary}” is saved`);
+  expect(readSavedRequest(limitScope)).toEqual({ text: openingRequest.text, resetsAt });
+  fireEvent.keyDown(sheet, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Out of Minerals' })).toBeNull();
+  expect(admit).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(onAdmitted).toHaveBeenCalledWith('j_1', openingDraft));
+  expect(readSavedRequest(limitScope)).toBeUndefined();
+  expect(admit.mock.calls[1]![0]).toEqual(admit.mock.calls[0]![0]);
+});
+
+it('queues an allowance-refused opening with its original instruction and idempotency key', async () => {
+  admit
+    .mockResolvedValueOnce({
+      kind: 'refused',
+      error: 'allowance_exceeded',
+      remainingUnits: 0,
+      resetsAt: '2999-01-01T00:00:00.000Z',
+      offers: ['queue'],
+    })
+    .mockResolvedValueOnce({ kind: 'accepted', jobId: 'j_queued' });
+  const onAdmitted = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat draft={openingDraft} openingRequest={openingRequest} onBack={() => {}} onAdmitted={onAdmitted} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Queue for the reset' }));
+  await waitFor(() => expect(onAdmitted).toHaveBeenCalledWith('j_queued', openingDraft));
+  expect(admit.mock.calls[1]![0]).toEqual({ ...admit.mock.calls[0]![0], start: 'at_reset' });
 });
 
 it('uses the supplied admission key and isolates editor and integration assets', async () => {
@@ -83,6 +230,7 @@ it('does not prefill or permit sending in a completed integration conversation',
         <Chat
           job={job}
           jobId={job.id}
+          openingRequest={openingRequest}
           draft={{
             gameId: 'g_1',
             branchId: 'main',
@@ -180,4 +328,30 @@ it('keeps an upstream integration draft separate from another saved game edit', 
       'Review the upstream update',
     ),
   );
+});
+
+it('reports the send attempt even when the admission fails', async () => {
+  admit.mockRejectedValue(new Error('offline'));
+  const onAttempt = vi.fn();
+  const onAdmitted = vi.fn();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Chat
+          draft={{ gameId: 'g_1', branchId: 'main', title: 'Blobs', initialDraft: 'Add a door' }}
+          onBack={() => {}}
+          onAttempt={onAttempt}
+          onAdmitted={onAdmitted}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const composer = document.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+  await act(async () => {
+    await composer.send();
+  });
+  expect(admit).toHaveBeenCalledOnce();
+  expect(onAttempt).toHaveBeenCalledOnce();
+  expect(onAdmitted).not.toHaveBeenCalled();
 });

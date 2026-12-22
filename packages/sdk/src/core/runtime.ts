@@ -1,6 +1,6 @@
 import type { ActionFrame, ActionValue, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
-import { FixedClock, type Clock, type StepListener } from './clock.js';
+import { FixedClock, MAX_ONLINE_FRAME_MS, stepBudget, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { SeededRng, type Rng } from './rng.js';
@@ -368,6 +368,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.netController?.dispose();
     this.netController = controller;
     this.net = controller.net;
+    this.clock.stepGate = (tick) => controller.canStep(tick);
   }
 
   handleNet(type: string, payload: unknown): void {
@@ -422,9 +423,10 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     const frame = (nowMs: number) => {
       if (this.disposed) return;
       if (this.lastFrameMs === undefined) this.lastFrameMs = nowMs;
-      const elapsed = Math.min(50, Math.max(0, nowMs - this.lastFrameMs));
+      const online = this.net?.started === true;
+      const elapsed = Math.min(online ? MAX_ONLINE_FRAME_MS : 50, Math.max(0, nowMs - this.lastFrameMs));
       this.lastFrameMs = nowMs;
-      this.clock.advance(elapsed);
+      this.clock.advance(elapsed * (this.netController?.pace ?? 1), online ? stepBudget(elapsed) : undefined);
       this.render();
       this.liveFrame = requestAnimationFrame(frame);
     };

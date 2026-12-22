@@ -69,7 +69,7 @@ The numeric floors (text, targets, contrast, captions, flashing, colour) are in 
 - Keep strong contrast against moving backgrounds: a solid or blurred plate behind text, not a thin outline alone.
 - If the game draws its own button, primary targets are at least 64 px and secondary targets at least 44 px.
 - Honour `reduceMotion`: no shaking, flashing, or sliding HUD; change values in place.
-- Forward settings to `audio.applySettings` and apply `gameOptions`; see the SDK README for shared keyboard controls.
+- Forward settings to `audio.applySettings`, apply `gameOptions` (SDK README: keyboard); `PlayerSettings.controllerLayout` is host-only.
 - Pair numbers with an icon or word, never colour alone, and keep a message on screen long enough to read aloud.
 - One accent colour per UI context; show state by shape, icon or opacity (preference `context-accent-colour`).
 - No taglines, captions or helper sentences the creator did not ask for; icon buttons keep their words in `aria-label`.

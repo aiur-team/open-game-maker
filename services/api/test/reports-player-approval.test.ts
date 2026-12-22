@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
-import { BUILD_HASH, crash, ids, reportsApp } from './reports-helpers.js';
+import { BUILD_HASH, crash, flatWebp, holdTimers, ids, reportsApp } from './reports-helpers.js';
 import { webpSize } from '../src/reports/approval.js';
 import { deliverReportCaptures, recoverReportCaptures } from '../src/reports/capture-delivery.js';
 import { chatJob, jobTable, type FakeAiur } from './build-chat/setup.js';
@@ -158,9 +158,7 @@ describe('player report approval', () => {
 
   it('delivers valid captures even if another image is unreadable', async () => {
     const { fileWithBundle, answer, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const image = `data:image/webp;base64,${bytes.toString('base64')}`;
     const reportId = await fileWithBundle({
       ...hint,
@@ -186,9 +184,7 @@ describe('player report approval', () => {
     const oversize = await sharp({ create: { width: 3073, height: 91, channels: 3, background: '#345678' } })
       .webp()
       .toBuffer();
-    const valid = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const valid = await flatWebp();
     const reportId = await fileWithBundle({
       ...hint,
       captures: [
@@ -210,11 +206,10 @@ describe('player report approval', () => {
 
   it('retries delivery when a daemon client appears without a job event', async () => {
     const { fileWithBundle, answer, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const captures = [{ label: 'Now', image: `data:image/webp;base64,${bytes.toString('base64')}` }];
     const reportId = await fileWithBundle({ ...hint, captures });
+    const retries = holdTimers(30_000);
     const response = await answer(`report:${reportId}`, { option_id: 'approve' });
     const { job_id: jobId } = (await response.json()) as { job_id: string };
     await vi.waitFor(
@@ -225,15 +220,16 @@ describe('player report approval', () => {
     const message = vi.fn().mockResolvedValue({ request_id: 'r1' });
     deps.registry.chatJobs = jobTable(chatJob({ jobId, gameId: ids.game, ownerId: ids.owner })).directory;
     deps.registry.aiurClientFor = () => ({ message, progress: vi.fn() }) as unknown as FakeAiur;
-    await vi.waitFor(() => expect(message).toHaveBeenCalledOnce(), { timeout: 100000, interval: 500 });
+    expect(retries.map(({ delay }) => delay)).toEqual([30_000]);
+    expect(message).not.toHaveBeenCalled();
+    retries[0]!.run();
+    await vi.waitFor(() => expect(message).toHaveBeenCalledOnce(), { timeout: 10_000 });
     expect(message.mock.calls[0]?.[4]).toHaveLength(1);
-  }, 150000);
+  });
 
   it('recovers approved captures when delivery was interrupted before message creation', async () => {
     const { post, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const captures = [{ label: 'Now', image: `data:image/webp;base64,${bytes.toString('base64')}` }];
     const { reportId } = (await (await post({ ...hint, captures }, ids.player)).json()) as { reportId: string };
     deps.db

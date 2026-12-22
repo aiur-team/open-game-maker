@@ -158,13 +158,13 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   try {
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
-    const { staged, files, releaseNotes } = await readStagedRelease(stagedDir(deps, jobId));
+    const { staged, files, releaseNotes } = await readStagedRelease(deps, job, stagedDir(deps, jobId));
     const manifest = await validateBuildArchive(deps, files);
     const saveSchemaVersion = (manifest as Record<string, unknown>).saveSchemaVersion;
     const achievements = await readFile(join(files, 'achievements.json')).catch(() => Buffer.alloc(0));
     const published = await withArtifactMutation(async () => {
       const branch = resolveBranch(deps.sqlite, job.gameId, job.branchId);
-      const refusal = checkId && legacyAssetRightsFailure(deps, job.gameId, branch.name, files);
+      const refusal = checkId && legacyAssetRightsFailure(deps, job, branch.name, files, releaseNotes);
       if (refusal) throw refusal;
       const previousBuildId = branch.latestBuildId;
       const build = registerBuild(deps, release, job.gameId, {
@@ -193,7 +193,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         privateAssets: true,
         uiLibrary: manifest.uiLibrary,
       });
-      await uploadBuildObjects(deps, files).then(() => rename(files, buildTarget));
+      await uploadBuildObjects(deps, files, job.gameId, build.id).then(() => rename(files, buildTarget));
       await writeFile(
         join(buildTarget, '.ogm-display.json'),
         JSON.stringify({
@@ -223,7 +223,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         .run();
     const displayTarget = buildDir(deps.config.gamesRoot, job.gameId, published.buildId);
     // A listing change during build preparation can change who may play this legacy build.
-    const refusal = checkId && legacyAssetRightsFailure(deps, job.gameId, published.branchName, displayTarget);
+    const refusal = checkId && legacyAssetRightsFailure(deps, job, published.branchName, displayTarget, releaseNotes);
     if (refusal) {
       await updateBuild(deps, release, published.buildId, 'failed');
       throw refusal;

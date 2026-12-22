@@ -15,9 +15,9 @@
 }
 .task-screen .task-content {
   position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 80px;
+  left: max(14px, var(--safe-l));
+  right: max(14px, var(--safe-r));
+  top: calc(var(--safe-t) + 80px);
   bottom: 0;
   max-width: 732px;
   margin: auto;
@@ -318,7 +318,4 @@
 }
 .task-screen .top :is(a, button) {
   pointer-events: auto;
-}
-.task-screen[data-executor] .task-list {
-  padding-bottom: 100px;
 }

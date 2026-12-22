@@ -230,4 +230,7 @@ const fixture: ShimConformanceFixture = {
   },
 };
 
+// For a LÖVE adapter, supply the same conformance session through the staged runtime and host frame.
+// The core example reads real Lua counters from MEMFS and exercises host-owned input, audio and saves.
+// See packages/gm-verify/test/shim-love.browser.test.ts in the pinned open-game-maker source.
 registerShimConformance(test, fixture);

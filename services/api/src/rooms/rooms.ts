@@ -10,7 +10,7 @@ import type { AppDeps } from '../app/types.js';
 import { currentPublishedBuild, servesBuild } from '../artifacts/published.js';
 import { createInvitation } from '../invites/invites.js';
 import { hashOf } from '../invites/tokens.js';
-import { getGameAccess, hasGameGrant, requireGameVisibility } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame, requireGameVisibility } from '../games/games.js';
 import { requireDeviceMatch, type RoomPrincipal } from './device.js';
 import { grantResponse, type RoomGrantResponse } from './grant.js';
 import { createRelayRoom, invalidateRelayRoomUser, relayRoomOptions, revokeRelayRoom } from './client.js';
@@ -318,9 +318,9 @@ export async function freshRoomGrant(
   const room = deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, roomId)).get();
   if (!room) throw new HttpError(404, 'room_not_found');
   requireDeviceMatch(principal, room.initialPhase);
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
+  if (!game || !mayReachTestGame(game, actorFromPrincipal(principal))) throw new HttpError(404, 'game_not_found');
   if (principal.capability === 'player' || principal.deviceId) {
-    const game = deps.db.select().from(schema.games).where(eq(schema.games.id, room.gameId)).get();
-    if (!game) throw new HttpError(404, 'game_not_found');
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
         ownerId: game.ownerId,

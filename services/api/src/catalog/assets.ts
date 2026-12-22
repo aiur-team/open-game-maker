@@ -2,19 +2,18 @@ import { createHash } from 'node:crypto';
 
 import {
   CATALOG_KINDS,
-  CATALOG_RIGHTS,
   CatalogCursorExpired,
+  catalogStyleFamily,
   cardById,
   decodeCatalogCursor,
+  loadFamilies,
   searchCatalogPage,
   toCatalogAsset,
   type CatalogIndex,
-  type CatalogKind,
   type CatalogQuery,
-  type CatalogRightsFilter,
   type CatalogAsset,
 } from '@ogm/asset-cards';
-import { PACK_USE_TAGS, useSchema } from '@ogm/contracts';
+import { PACK_USE_TAGS } from '@ogm/contracts';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -23,7 +22,9 @@ import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
-import { browsePlayback, tileImage } from './browse-media.js';
+import { parseAssetListQuery } from './asset-list-query.js';
+import { assetResponse, editorTileAsset, tileAsset, tileThumbnail } from './asset-response.js';
+import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -54,36 +55,18 @@ const browserRequest = z.strictObject({
     .optional(),
 });
 
-/** The in-game grid needs neither detailed previews nor animation and source metadata. */
-function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): string {
-  return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
-}
-
-function tileAsset(asset: CatalogAsset) {
-  return {
-    id: asset.id,
-    title: asset.title,
-    kind: asset.kind,
-    ...(asset.cardType ? { cardType: asset.cardType } : {}),
-    pack: { id: asset.pack.id, title: asset.pack.title },
-    license: asset.license,
-    rights: { uses: asset.rights.uses, attribution: asset.rights.attribution },
-    usedIn: asset.usedIn,
-    previews: tileImage(asset) ? { thumb: tileThumbnail(asset) } : {},
-  };
-}
-
-/** Editor grids need only enough extra metadata to validate the server-filtered candidates. */
-function editorTileAsset(asset: CatalogAsset) {
-  const tile = tileAsset(asset);
-  return {
-    ...tile,
-    ...(asset.unindexed ? { unindexed: true } : {}),
-    ...(asset.rigId ? { rigId: asset.rigId } : {}),
-    ...(asset.targetRigId ? { targetRigId: asset.targetRigId } : {}),
-    ...(asset.clips.length ? { clips: asset.clips.slice(0, 1) } : {}),
-    previews: { ...tile.previews, ...(asset.previews.source ? { source: asset.previews.source } : {}) },
-  };
+function catalogAssetDetail(source: CatalogSource, id: string): CatalogAsset | undefined {
+  loadFamilies();
+  const asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
+  if (asset || !source.atlas) return asset;
+  const card = cardById(source.atlas.root, source.atlas.cards, id);
+  const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');
+  return card && pack
+    ? {
+        ...toCatalogAsset(card, 'sprite', pack, source.atlas.cards.collections[card.collection ?? '']),
+        usedIn: source.usedIn?.get(card.id) ?? [],
+      }
+    : undefined;
 }
 
 export function catalogAssetRoutes(
@@ -95,10 +78,10 @@ export function catalogAssetRoutes(
     catalog: CatalogIndex,
   ): Promise<CatalogAsset & { waveform?: { url: string; source?: string; peaks?: number[] } }> => {
     const role = audioRole(asset);
-    if (!waveforms || !role) return asset;
+    if (!waveforms || !role) return assetResponse(asset);
     const cached = await waveforms.describe(asset, catalog);
     return {
-      ...asset,
+      ...assetResponse(asset),
       waveform: {
         url: `/api/catalog/assets/${encodeURIComponent(asset.id)}/waveform${cached ? `?v=${cached.revision}` : ''}`,
         ...(cached ? { source: asset.previews[role] } : {}),
@@ -148,7 +131,7 @@ export function catalogAssetRoutes(
     }
     return {
       ...tile,
-      style: asset.style,
+      style: catalogStyleFamily(asset),
       type: asset.type,
       durationSeconds: asset.durationSeconds,
       rigId: asset.rigId,
@@ -257,55 +240,11 @@ export function catalogAssetRoutes(
     })
     .get('/assets', async (c) => {
       requirePrincipal(c, ['user']);
-      const kinds = c.req.queries('kind') ?? [];
-      if (kinds.some((kind) => !CATALOG_KINDS.includes(kind as CatalogKind)))
-        return c.json({ error: 'invalid_kind' }, 400);
-      const [packs, styles, types, genres] = (['pack', 'style', 'type', 'genre'] as const).map(
-        (key) => c.req.queries(key) ?? [],
-      );
-      if ([kinds, packs, styles, types, genres].some((values) => values.length > 50))
-        return c.json({ error: 'invalid_filter' }, 400);
-      if (genres.some((genre) => !/^[a-z0-9][a-z0-9-]{0,39}$/.test(genre)))
-        return c.json({ error: 'invalid_genre' }, 400);
-      const limitText = c.req.query('limit') ?? '10';
-      const limit = Number(limitText);
-      if (!/^\d+$/.test(limitText) || !Number.isInteger(limit) || limit < 1 || limit > 100)
-        return c.json({ error: 'invalid_limit' }, 400);
-      const view = c.req.query('view');
-      if (view !== undefined && view !== 'tile') return c.json({ error: 'invalid_view' }, 400);
-      const use = c.req.query('use');
-      if (use !== undefined && use !== 'all' && !useSchema.safeParse(use).success)
-        return c.json({ error: 'invalid_use' }, 400);
-      const tag = c.req.query('tag');
-      if (tag !== undefined && !PACK_USE_TAGS.some(({ id }) => id === tag))
-        return c.json({ error: 'invalid_tag' }, 400);
-      const rights = c.req.query('rights');
-      if (rights && !CATALOG_RIGHTS.includes(rights as CatalogRightsFilter))
-        return c.json({ error: 'invalid_rights' }, 400);
-      const words = c.req.query('q');
-      if (words !== undefined && words.length > 200) return c.json({ error: 'invalid_query' }, 400);
-      const editorKind = c.req.query('editorKind');
-      const editorRig = c.req.query('editorRig');
-      if (editorKind !== undefined && !['animation', 'music', 'sfx'].includes(editorKind))
-        return c.json({ error: 'invalid_editor_kind' }, 400);
-      if (editorRig !== undefined && (!editorKind || editorRig.length > 200))
-        return c.json({ error: 'invalid_editor_rig' }, 400);
+      const filters = parseAssetListQuery(c.req);
+      if ('error' in filters) return c.json({ error: filters.error }, 400);
+      const { query, limit, view, editorKind } = filters;
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
-      const query: CatalogQuery = {
-        words,
-        kinds: kinds.length ? (kinds as CatalogKind[]) : undefined,
-        packs: packs.length ? packs : undefined,
-        styles: styles.length ? styles : undefined,
-        types: types.length ? types : undefined,
-        genres: genres.length ? genres : undefined,
-        license: c.req.query('license'),
-        rightsFilter: rights as CatalogRightsFilter | undefined,
-        use: use === 'all' ? undefined : (use ?? 'in-game'),
-        tag,
-        editorKind: editorKind as CatalogQuery['editorKind'],
-        editorRig: editorRig || undefined,
-      };
       const ai = c.req.query('aiGenerated');
       if (ai !== undefined && ai !== 'true' && ai !== 'false') return c.json({ error: 'invalid_ai_generated' }, 400);
       if (ai !== undefined) query.aiGenerated = ai === 'true';
@@ -357,17 +296,7 @@ export function catalogAssetRoutes(
       requirePrincipal(c, ['user']);
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
-      const id = c.req.param('id');
-      let asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
-      if (!asset && source.atlas) {
-        const card = cardById(source.atlas.root, source.atlas.cards, c.req.param('id'));
-        const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');
-        if (card && pack)
-          asset = {
-            ...toCatalogAsset(card, 'sprite', pack, source.atlas.cards.collections[card.collection ?? '']),
-            usedIn: source.usedIn?.get(card.id) ?? [],
-          };
-      }
+      const asset = catalogAssetDetail(source, c.req.param('id'));
       return asset ? c.json(await withWaveform(asset, source)) : c.json({ error: 'not_found' }, 404);
     })
     .get('/packs', async (c) => {

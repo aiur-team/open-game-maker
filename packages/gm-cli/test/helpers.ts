@@ -2,13 +2,24 @@ import { cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import sharp from 'sharp';
+
 import { run, type RunOptions } from '../src/cli.js';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
+
+export { blenderOptIn } from './blender-opt-in.js';
 
 const FIXTURE = fileURLToPath(new URL('../../asset-cards/test/fixtures/library', import.meta.url));
 
 export function tempDir(prefix = 'gm-cli-'): string {
   return testTempDir(prefix);
+}
+
+/** A 32x32 PNG of one colour. */
+export function flat(color: string): Promise<Buffer> {
+  return sharp({ create: { width: 32, height: 32, channels: 3, background: color } })
+    .png()
+    .toBuffer();
 }
 
 /** A writable copy of the asset-cards fixture library. */
@@ -39,3 +50,19 @@ export async function gm(
   });
   return { code, out, err };
 }
+
+/** The parts of a fake browser context that a test does not look at. */
+export const quietContext = {
+  on: () => {},
+  addCookies: async () => {},
+  addInitScript: async () => {},
+  grantPermissions: async () => {},
+  route: async () => {},
+};
+
+/** `openQaContext` for a fake browser: its own context, without a kept cache. */
+export const openFakeContext = async (browser: { newContext(): Promise<unknown> }) => ({
+  context: await browser.newContext(),
+  cache: 'off',
+  blockWrites: async () => {},
+});

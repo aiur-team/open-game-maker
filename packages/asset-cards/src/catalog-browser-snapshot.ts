@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
+import { browserPackAliases, catalogBrowserPath, type BrowserCategory } from './catalog-browser.js';
 import { catalogBrowserAggregate, type BrowserAggregateState } from './catalog-browser-aggregate.js';
 import { generatedSets } from './catalog-state.js';
 import {
@@ -22,12 +22,17 @@ type SavedBrowser = Omit<BrowserAggregateState, 'categories'> & { categories: Sa
 type SavedPath = { stats: CatalogBrowseStats; browser: SavedBrowser };
 export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<string, SavedPath> };
 
-/** Saved summaries cover the root, each top-level group and each group's children (`visual/lowpoly`). */
-export const BROWSER_PATH_DEPTH = '2';
+/** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
+export const BROWSER_PATH_DEPTH = '3';
+export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
-/** Older snapshots stay readable, but the host index check rebuilds them so second-level pages stop scanning. */
+/** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
 export function currentBrowserPaths(meta: Record<string, string | undefined>): boolean {
-  return Boolean(meta.browserPaths) && meta.browserPathDepth === BROWSER_PATH_DEPTH;
+  return (
+    Boolean(meta.browserPaths) &&
+    meta.browserPathDepth === BROWSER_PATH_DEPTH &&
+    meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION
+  );
 }
 
 /** Precompute the ordinary rows in browse order; Atlas remains live and is merged at request time. */
@@ -74,11 +79,21 @@ export function buildBrowserPaths(
     if (branch === 'tools' && path[1]) path[1] = { ...path[1], label: packTitles.get(asset.pack.id) ?? asset.pack.id };
     const prefixes = [[], ...(branch && accumulators.all.has(branch) ? [[branch]] : [])];
     if (prefixes.length > 1 && path[1]) prefixes.push([branch!, path[1].id]);
+    if (path.length > 3) prefixes.push(path.slice(0, 3).map(({ id }) => id));
+    const aliases = browserPackAliases(asset, path);
     for (const scope of asset.rights.uses.includes('in-game') ? scopes : (['all'] as const)) {
       for (const prefix of prefixes) {
         const { stats, browser } = accumulator(scope, prefix);
         stats.add(asset);
         browser.add(asset, 1, undefined, path);
+      }
+      for (const alias of aliases) {
+        const { stats, browser } = accumulator(
+          scope,
+          alias.slice(0, 3).map(({ id }) => id),
+        );
+        stats.add(asset);
+        browser.add(asset, 1, undefined, alias);
       }
     }
   }
@@ -128,7 +143,7 @@ function savedBrowserPath(paths: SavedBrowserPaths | undefined, query: CatalogQu
   if (
     !paths ||
     !browse ||
-    browse.mode !== 'categories' ||
+    (browse.mode !== 'categories' && browse.mode !== 'facets') ||
     browse.path.length > Number(BROWSER_PATH_DEPTH) ||
     browse.view
   )
@@ -159,8 +174,36 @@ export function savedBrowserPage(
   return searchCatalogPageAsync(source, query, limit, undefined, true, [], true, saved.stats, undefined, browser);
 }
 
-/** Narrow game allowlists in SQLite before hydrating rows; the shared filter still checks exclusions. */
-export function restrictAllowedRows(query: CatalogQuery, conditions: string[], parameters: string[]): void {
+/**
+ * The packs that can hold rows below the saved levels (`visual/lowpoly/<pack>`), from the parent's saved summary, so
+ * opening a pack reads its own rows and not the whole library. Undefined when the summaries cannot tell.
+ */
+function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQuery): string[] | undefined {
+  const path = query.browse?.path ?? [];
+  if (!paths || path.length < 2) return;
+  // Pack narrowing still uses the parent of the opened set/pack, including on legacy snapshots.
+  const depth = Math.min(path.length - 1, 2);
+  const parent = path.slice(0, depth).join('/');
+  const saved = Object.prototype.hasOwnProperty.call(paths.all, parent) ? paths.all[parent] : undefined;
+  if (!saved) return;
+  const id = path[depth]!;
+  const category = saved.browser.categories.find((item) => item.id === id);
+  // A pack that curation moved into a set keeps its old path (`browserPathForQuery`), which no summary lists.
+  return [...new Set([...(category?.packIds ?? []), id])];
+}
+
+/** Narrow an opened pack and game allowlists in SQLite before hydrating rows; the shared filter still checks them. */
+export function restrictRows(
+  query: CatalogQuery,
+  paths: SavedBrowserPaths | undefined,
+  conditions: string[],
+  parameters: string[],
+): void {
+  const opened = browsePathPacks(paths, query);
+  if (opened) {
+    conditions.push(`rows.pack IN (${opened.map(() => '?').join(', ')})`);
+    parameters.push(...opened);
+  }
   if (query.allowedIds === undefined && query.allowedPacks === undefined) return;
   const ids = query.allowedIds ?? [];
   const packs = query.allowedPacks ?? [];

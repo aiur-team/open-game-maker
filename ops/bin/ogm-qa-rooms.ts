@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
 
+import { transferLine, watchTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { MUTED_AUDIO_ENV } from '../../packages/gm-verify/src/mute.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
 import { qaAppOrigin } from './qa-app-origin.ts';
@@ -17,6 +18,7 @@ type Cookie = { name: string; value: string };
 type Game = { id: string; title: string; ownerId: string };
 
 const timeout = 90_000;
+const transfers: ReturnType<typeof watchTransfer>[] = [];
 const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
 const readEnv = (file: string) => parseEnv(readFileSync(join(envDir, file), 'utf8'));
 
@@ -55,6 +57,7 @@ async function pageFor(browser: Browser, app: string, cookie: Cookie): Promise<P
     ...devices['iPhone 13'],
     serviceWorkers: 'block',
   });
+  transfers.push(watchTransfer(context));
   await context.addCookies([{ ...cookie, url: app }]);
   context.setDefaultTimeout(timeout);
   const page = await context.newPage();
@@ -99,7 +102,7 @@ async function joinedRoom(page: Page, game: Game, roomId: string, members: numbe
   await players.nth(members - 1).waitFor();
   if ((await players.count()) !== members) throw new Error('wrong room roster');
   await room.getByRole('button', { name: 'Ready', exact: true }).waitFor();
-  await room.getByRole('button', { name: 'Leave room', exact: true }).waitFor();
+  await room.getByRole('button', { name: 'Exit', exact: true }).waitFor();
 }
 
 async function ready(page: Page, game: Game): Promise<void> {
@@ -137,7 +140,7 @@ async function create(page: Page, app: string, game: Game): Promise<{ code: stri
 }
 
 async function leave(page: Page, game: Game): Promise<void> {
-  const lobbyLeave = lobby(page, game).getByRole('button', { name: 'Leave room', exact: true });
+  const lobbyLeave = lobby(page, game).getByRole('button', { name: 'Exit', exact: true });
   if (await lobbyLeave.isVisible()) {
     await lobbyLeave.click();
   } else {
@@ -245,6 +248,7 @@ async function main() {
     });
   } finally {
     try {
+      for (const read of transfers) console.log(transferLine(await read()));
       await browser?.close();
     } finally {
       slot.release();

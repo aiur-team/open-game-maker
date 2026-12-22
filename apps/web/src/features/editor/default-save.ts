@@ -1,5 +1,5 @@
 import { CONTROL_ID_PATTERN, StableIdSchema } from '@ogm/contracts/browser';
-import type { PanelChange } from './DevPanelHost';
+import type { PanelChange } from './panel-changes';
 
 /** Only validated identifiers enter the agent instruction. Values remain in the design data. */
 export function defaultSaveInstruction(changes: readonly PanelChange[], revision: number): string {

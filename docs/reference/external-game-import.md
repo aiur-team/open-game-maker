@@ -94,6 +94,28 @@ digests. Host paths, command output and credentials stay on the host.
 Use the existing [release workflow](../ops/external-game-release-proof.md) for publication and the
 [supported catalog workflow](supported-games.md) for a catalog candidate.
 
+## Overlay-based forks
+
+For a fork that preserves the upstream project layout, call `renderStandaloneTemplate` from `@ogm/game-repo-template`
+with `layout: "overlay"` and `upstream: { repository, revision, path, license, files }`. `files` maps every path below
+the upstream game directory to its SHA-256 digest, and `revision` is the complete upstream commit SHA.
+The generated OGM package, manifest, assets lock, inventory, source pin and adapter live in `ogm/`. The OGM CI
+workflow runs its package commands from `ogm/`. Keep the upstream files in place and pin their repository-relative
+paths and SHA-256 values in `ogm/source.json`. Vendored lock paths remain relative to the repository root.
+
+Install and build using the locked toolchain from `ogm/`. Register the fork with `gm games register <slug> --folder .`
+and the usual repository, title and checkout flags. The installed daemon configuration remains at the repository root. Keep that host-local file untracked with the
+checkout’s local Git exclusions if the upstream ignore file does not cover it.
+`gm check`, `gm build assets` and `gm publish <slug> --sha <commit> --checkout <checkout>` resolve the overlay's metadata;
+the registration and commit boundary still cover the entire repository. `gm run`, `gm live-build`, `gm verify profile`,
+`gm qa`, `gm look` and `gm images compose` work on the overlay from anywhere in the fork: default output goes to
+`ogm/shots/`, while live builds and queued captures stay in the root `.gm/`, where the host reads them. Verify publication on the private preview
+using the standalone exact-commit proof in [#2698](https://github.com/its-everdred/open-game-maker/issues/2698).
+Pin a commit that is on core main: the host must [record its own build of that core](../ops/external-game-release-proof.md#vendored-core-packages)
+before the release gate accepts the rendered archives. Leave `vendor/core.json` and `vendor/core/` exactly as rendered.
+If the publish checks refuse files that a private game's original project ships, its host can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
+
 ## Recipe-based fork workflow
 
 The fork workflow prepares a reviewed pinned build. Registration, publication and catalog entry are separate operations.
@@ -230,18 +252,20 @@ independent builds when reproducibility is required.
 
 An owner can open **Source & updates** from an imported game's settings cog. It shows the recorded fork and upstream;
 the browser build and adapter coverage remain **Not checked** until there is evidence for those claims. The app checks
-for a newer public GitHub default-branch commit when this page opens. It only reports an update when the import receipt's
-repository ID matches GitHub, the registered checkout's committed recipe and origin agree, and the declared pin belongs
-to the recorded upstream history. The check uses the host's local checkout, which can lag the remote main branch. Private
-upstreams cannot currently be checked. A missing receipt or checkout, an identity mismatch, an unreachable upstream,
-or divergent history leaves the update unknown or shows a check failure. Older local import records identify their source
-as unverified. The app does not monitor in the background; successful checks are cached for 15 minutes and rate limited.
+for a newer GitHub default-branch commit when this page opens. It reads the import recipe from the registered game's remote
+main branch and checks both repository IDs against the import receipt before comparing the declared pin with upstream
+history. It does not verify that the vendored files match that pin. Private upstreams remain unknown until the app can
+verify the current editor's access to that specific repository.
+A missing receipt or recipe, an identity mismatch, an unreachable upstream, or divergent history leaves the update
+unknown or shows a check failure. Older local import records identify their source as unverified. The app does not
+monitor in the background; successful checks are cached for 15 minutes, with repository identity, the game's main
+revision and public visibility rechecked before a cached result is shown. Update checks are rate limited.
 
-**Later** is saved for that account in the current browser. **Integrate with an agent** opens a draft describing the
-specific revisions; no job starts until the creator sends it. It requests a fresh rights approval for the new pin before
-copying source. The job and review flow decide the outcome, and a completed job alone does not prove that a new source
+**Later** is saved for that account in the current browser. **Integrate with an agent** sends a request describing the
+specific revisions to the agent and opens its chat for the response. It requests a fresh rights approval for the new pin
+before copying source. The job and review flow decide the outcome, and a completed job alone does not prove that a new source
 pin was integrated. When the same pin pair is still shown after a finished job, review the previous conversation and
-the remote source before choosing the explicit retry; the app cannot confirm that the host checkout is current.
+the remote source before choosing the explicit retry; the app cannot confirm that vendored files match the declared pin.
 
 After preparing the fork's OGM manifest and daemon configuration, use `gm games register <slug> --repo <owner/repo>
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing

@@ -2,19 +2,20 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 
+import type { HostFileGrant, PublishBlobGrant } from '@ogm/asset-cards/host-grants';
 import { collectionParts, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { cardById, type ResolvedCard } from '@ogm/asset-cards';
-import type { LockEntry } from '@ogm/contracts';
 import { FsBlobStore } from '@ogm/blob-store';
 
-import { checkedPublishInventory, STAGED_INVENTORY_MARKER } from './asset-inventory.js';
+import { checkedPublishInventory, writeStagedEvidence } from './asset-inventory.js';
 import { planUsed } from './assets-export/plan.js';
+import { usableFileGrants } from './file-grants.js';
 import { sha256File } from './lock.js';
 import { refusalsForCheck } from './rules.js';
 import { MIME } from './commands/packs/index.js';
 import { writePublishCard } from './publish-asset-card.js';
 import { loadPublishIndex } from './publish-index-cache.js';
-import { readPublishInventory } from './publish-inventory.js';
+import { readCheckedPublishInventory, readPublishInventory } from './publish-inventory.js';
 
 /** The error `gm publish` reports when staging fails; shared so CI checks print the same text. */
 export function stagingError(error: unknown): string {
@@ -25,9 +26,6 @@ export function stagingError(error: unknown): string {
 export function checkPublishManifests(game: string): Promise<string | null> {
   return readPublishInventory(game).then(() => null, stagingError);
 }
-
-/** A host-trusted grant, derived independently of the game-controlled lock. */
-export type PublishBlobGrant = { license: string; rights: LockEntry['rights'] };
 
 /**
  * Compatibility for existing games: the current asset system stores no authoritative per-game blob grants.
@@ -61,12 +59,12 @@ export async function stagePublishAssets(
   authorizedBlobs: ReadonlyMap<string, PublishBlobGrant> = new Map(),
   cacheRoot: string | null = null,
   inventoryRoot = game,
+  fileGrants?: readonly HostFileGrant[],
 ): Promise<void> {
-  const { lock } = await readPublishInventory(inventoryRoot);
-  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game);
-  if (destination !== null) await mkdir(join(destination, 'packs'), { recursive: true });
-  if (destination !== null && inventoryDigest)
-    await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
+  const { lock, gameAssets } = await readCheckedPublishInventory(inventoryRoot, assetsRoot, visibility, game);
+  const grants = await usableFileGrants(lock, assetsRoot, fileGrants);
+  const digest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game, gameAssets, grants);
+  if (destination !== null) await writeStagedEvidence(destination, digest, grants);
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
     ? await loadPublishIndex(

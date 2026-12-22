@@ -20,7 +20,8 @@ import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
 import {
   browserPathsMeta,
-  restrictAllowedRows,
+  CLASSIFICATION_PROJECTION_VERSION,
+  restrictRows,
   smallAllowedQuery,
   currentBrowserPaths,
   savedBrowserPage,
@@ -68,7 +69,6 @@ const REBUILD_LOCK = '.catalog-search.lock';
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
 const TOOL_PROJECTION_VERSION = '4';
-const CLASSIFICATION_PROJECTION_VERSION = '1';
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -89,7 +89,7 @@ export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard; recoveredTo
 type Page = ReturnType<typeof searchCatalogPage>;
 type Scope = ReturnType<typeof catalogScopeDetails>;
 type SavedScope = { [K in keyof Scope]: Scope[K] extends Map<infer A, infer B> ? [A, B][] : never };
-type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats };
+type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats; paths?: SavedBrowserPaths };
 export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snapshot'>>;
 export type PublishedCatalog = CatalogIndex & {
   snapshot: {
@@ -412,8 +412,8 @@ function openCatalogPublication(root: string) {
     const extra = db.prepare('SELECT rest FROM assets WHERE position = ?');
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
     const { previews, subpackAssets, audioArt } = JSON.parse(meta.scope!) as SavedScope;
-    const browse = JSON.parse(meta.browse!) as SavedBrowse;
-    const paths = meta.browserPaths ? (JSON.parse(meta.browserPaths) as SavedBrowserPaths) : undefined;
+    const paths = currentBrowserPaths(meta) ? (JSON.parse(meta.browserPaths!) as SavedBrowserPaths) : undefined;
+    const browse: SavedBrowse = { ...(JSON.parse(meta.browse!) as SavedBrowse), paths };
     const source = catalogShell(root, meta);
     const connection = db;
     const usedIn = (asset: CatalogAsset) => {
@@ -496,7 +496,7 @@ async function searchPublishedCatalog(
   const defaultBrowse =
     (query.use === undefined || query.use === 'in-game') &&
     Object.entries(query).every(([field, value]) => field === 'use' || value === undefined);
-  const stats = defaultBrowse ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
+  const stats = defaultBrowse && browse.paths ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
   const parameters: string[] = [];
   const conditions: string[] = [];
   const whereIn = (column: string, values: string[]) => {
@@ -508,14 +508,14 @@ async function searchPublishedCatalog(
     conditions.push('words MATCH ?');
     parameters.push(catalogueFtsMatch(tokens, query));
   }
-  const packs = query.packs?.length ? query.packs : query.pack ? [query.pack] : [];
-  whereIn('rows.pack', packs);
-  const kinds: string[] = query.kinds?.length ? query.kinds : query.kind ? [query.kind] : [];
+  whereIn('rows.pack', query.packs?.length ? query.packs : query.pack ? [query.pack] : []);
+  const kinds = query.kinds?.length ? query.kinds : [query.kind ?? (query.modelRig ? 'model' : '')].filter(Boolean);
   if (kinds.length)
     whereIn('rows.kind', [...new Set([...kinds, '*', ...(kinds.includes('sprite') ? ['tile', 'sheet'] : [])])]);
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
-  restrictAllowedRows(query, conditions, parameters);
+  if (query.modelRig) whereIn("json_extract(rows.lean, '$.asset.rigId')", [query.modelRig]);
+  restrictRows(query, browse.paths, conditions, parameters);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
   const sortedPositions = !tokens.length && !stats && !smallAllowedQuery(query, browse.all.matches);
   const statement = db.prepare(

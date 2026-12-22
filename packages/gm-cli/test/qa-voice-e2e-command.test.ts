@@ -205,6 +205,8 @@ it('runs the Executor browser check once the thread opens for the QA session', a
     steps: ['executor-text', 'executor-dictation', 'executor-two-way'].map((name) => ({ name, ok: true })),
     cost: voiceResult.cost,
     stills: [],
+    clip: 'executor-voice-e2e.webm',
+    writeDeploymentVerdict,
   });
 
   const { code } = await voiceCommand('--target', 'executor');
@@ -212,6 +214,24 @@ it('runs the Executor browser check once the thread opens for the QA session', a
   expect(code).toBe(0);
   expect(fetcher).toHaveBeenCalledWith(`${preview}/api/v1/me/executor/thread`, expect.anything());
   expect(executorVoiceE2e).toHaveBeenCalledOnce();
+  expect(writeDeploymentVerdict).toHaveBeenCalledWith(true);
+});
+
+it('fails a successful Executor workflow when its recording is missing', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ sha })),
+  );
+  executorVoiceE2e.mockResolvedValue({
+    steps: ['executor-text', 'executor-dictation', 'executor-two-way'].map((name) => ({ name, ok: true })),
+    cost: voiceResult.cost,
+    stills: [],
+    writeDeploymentVerdict,
+  });
+
+  const { code, err } = await voiceCommand('--target', 'executor');
+  expect(code).toBe(1);
+  expect(err.join('\n')).toContain('missing the run clip');
 });
 
 it('never probes the Executor thread for the build target', async () => {

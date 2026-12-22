@@ -30,11 +30,11 @@ const note = (repo: string, issue: number, keys: string[]) =>
 
 // App-filed work, plus tickets waiting on the creator's review: an answer from an in-app review card (#3441) is an app
 // message on a ticket the app did not file, and resumes its worker the same way.
-async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
+async function openIssues(ctx: GmContext, repo: string, readyOnly: boolean): Promise<Issue[]> {
   const jq = '.[] | {number, labels: [.labels[].name], updated_at, comments, pull: (.pull_request != null)}';
   const seen = new Set<number>();
   const issues: Issue[] = [];
-  for (const label of ['source:app', 'agent:human-review']) {
+  for (const label of readyOnly ? ['source:app'] : ['source:app', 'agent:human-review']) {
     const url = `repos/${repo}/issues?labels=${label}&state=open&sort=created&direction=asc&per_page=100`;
     for (const issue of workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url])))
       if (!seen.has(issue.number)) {
@@ -47,7 +47,9 @@ async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
 
 async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise<string[]> {
   const url = `repos/${repo}/issues/${issue}/comments?per_page=100`;
-  const bodies = workJsonLines<string>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', '.[].body', url]));
+  const bodies = workJsonLines<string>(
+    await workRead(ctx, 'gh', ['api', '--paginate', '--jq', '.[].body | tojson', url]),
+  );
   return bodies.flatMap((body) => MARKER.exec(body)?.[1] ?? []);
 }
 
@@ -59,31 +61,47 @@ async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise
 export const command: GmCommand = {
   name: 'work ingest',
   summary: 'print fleet queue lines for app-filed work and new app messages',
-  usage: '--state <file> [--repo <kind>=<owner/name>]...',
+  usage: '(--state <file> | --ready-only) [--repo <kind>=<owner/name>]...',
   example: 'work ingest --state ~/.local/state/ogm/work-ingest.json',
   flags: {
     state: { type: 'string', help: 'JSON file remembering delivered messages between runs' },
+    'ready-only': { type: 'boolean', help: 'list ready app issues without reading or recording messages' },
     repo: { type: 'string', multiple: true, help: 'queue kind and repository, e.g. og=owner/games; repeat' },
   },
   async run(ctx, args, flags) {
+    const readyOnly = flags['ready-only'] === true;
     const repos = ((flags.repo as string[] | undefined)?.length ? (flags.repo as string[]) : DEFAULT_REPOS).map(
       (entry) => /^([a-z]+)=([\w.-]+\/[\w.-]+)$/.exec(entry),
     );
-    if (args.length || typeof flags.state !== 'string' || repos.some((match) => !match))
-      throw new UsageError('--state <file> is required; --repo takes <kind>=<owner/name>', 'gm help work ingest');
-    const path = resolve(ctx.cwd, flags.state);
-    const state = readState(path);
+    if (args.length || (!readyOnly && typeof flags.state !== 'string') || repos.some((match) => !match))
+      throw new UsageError(
+        '--state <file> or --ready-only is required; --repo takes <kind>=<owner/name>',
+        'gm help work ingest',
+      );
+    const path = !readyOnly && typeof flags.state === 'string' ? resolve(ctx.cwd, flags.state) : null;
+    const state: State = path ? readState(path) : { delivered: [] };
     const delivered = new Set(state.delivered);
     const startedAt = new Date().toISOString();
     const lines: string[] = [];
     for (const [, kind, repo] of repos as RegExpExecArray[]) {
-      for (const issue of await openIssues(ctx, repo!)) {
+      for (const issue of await openIssues(ctx, repo!, readyOnly)) {
         if (issue.pull) continue;
         const labels = issue.labels.map((label) => label.toLowerCase());
         const states = labels.filter((label) => label.startsWith('agent:')).map((label) => label.slice(6));
-        if (labels.some((label) => label.startsWith('hold:')) || states.some((s) => s.startsWith('paused'))) continue;
+        if (
+          labels.some((label) => label === 'hold' || label.startsWith('hold:') || label.startsWith('pc:')) ||
+          states.some((s) => s.startsWith('paused'))
+        )
+          continue;
         // Only app-filed work is queued from here; any other ticket is only ever resumed with its messages.
-        const queued = labels.includes('source:app') && states.includes('todo') && !states.some((s) => LIVE.has(s));
+        const queued =
+          labels.includes('source:app') &&
+          states.includes('todo') &&
+          states.every((s) => s === 'todo' || s === 'queued');
+        if (readyOnly) {
+          if (queued) lines.push(`${kind} ${issue.number}`);
+          continue;
+        }
         const changed = !state.lastRun || issue.updated_at >= state.lastRun;
         const fresh =
           issue.comments > 0 && (queued || (changed && states.some((s) => LIVE.has(s))))
@@ -98,9 +116,11 @@ export const command: GmCommand = {
           lines.push(`${kind} ${issue.number} --resume --note ${quote(note(repo!, issue.number, fresh))}`);
       }
     }
-    const next: State = { lastRun: startedAt, delivered: [...delivered].slice(-DELIVERED_LIMIT) };
-    writeFileSync(`${path}.new`, `${JSON.stringify(next, null, 1)}\n`);
-    renameSync(`${path}.new`, path);
+    if (path) {
+      const next: State = { lastRun: startedAt, delivered: [...delivered].slice(-DELIVERED_LIMIT) };
+      writeFileSync(`${path}.new`, `${JSON.stringify(next, null, 1)}\n`);
+      renameSync(`${path}.new`, path);
+    }
     if (ctx.json) ctx.out(JSON.stringify({ lines }));
     else for (const line of lines) ctx.out(line);
     return 0;

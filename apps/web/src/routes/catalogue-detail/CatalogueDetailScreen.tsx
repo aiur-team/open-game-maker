@@ -18,7 +18,8 @@ import {
   previewUrl,
   type Asset,
 } from '../catalogue/api';
-import { gameRigSource } from './game-rig';
+import { idleClip, playableAnimations } from '../catalogue/idle-clip';
+import { useAnimationRigs } from './use-animation-rigs';
 import { FlagForGame } from './FlagForGame';
 
 const audioKinds = new Set(['music', 'sfx', 'voice']);
@@ -72,7 +73,7 @@ export function CatalogueDetailScreen({
   const models = useQuery({
     queryKey: ['catalogue-related-models', asset.data?.pack.id],
     queryFn: ({ signal }) => cataloguePage({ ...emptyFilters, kind: 'model', pack: asset.data!.pack.id }, null, signal),
-    enabled: (kind === 'model' || (kind === 'animation' && !!asset.data?.targetRigId)) && !!asset.data,
+    enabled: kind === 'model' && !!asset.data,
   });
   const animations = useQuery({
     queryKey: ['catalogue-related-animations', asset.data?.pack.id],
@@ -80,21 +81,15 @@ export function CatalogueDetailScreen({
       cataloguePage({ ...emptyFilters, kind: 'animation', pack: asset.data!.pack.id }, null, signal),
     enabled: kind === 'model' && !!asset.data?.rigId,
   });
-  const gameRig = useQuery({
-    queryKey: ['catalogue-asset', rigId],
-    queryFn: ({ signal }) => catalogueAsset(rigId, signal),
-    enabled: kind === 'animation' && !!rigId,
-  });
-  const idle = useMemo(() => {
-    if (!asset.data?.rigId || resources.length) return undefined;
-    for (const entry of animations.data?.assets ?? []) {
-      if (entry.targetRigId !== asset.data.rigId) continue;
-      const source = catalogueMediaUrl(entry.previews.source);
-      const clip = entry.clips?.find((candidate) => candidate.canonical === 'idle');
-      if (source && clip) return { source, name: clip.name };
-    }
-    return undefined;
-  }, [asset.data?.rigId, animations.data?.assets, resources]);
+  const previewRigs = useAnimationRigs(asset.data, rigId);
+  const idle = useMemo(
+    () => (resources.length ? undefined : idleClip(asset.data?.rigId, animations.data?.assets)),
+    [asset.data?.rigId, animations.data?.assets, resources],
+  );
+  const clips = useMemo(
+    () => (asset.data?.clips ?? []).map((clip) => ({ ...clip, thumb: catalogueMediaUrl(clip.thumb) })),
+    [asset.data?.clips],
+  );
   if (asset.isPending) return <p>Loading…</p>;
   if (!asset.data) return <p role="alert">Could not load the asset.</p>;
   const item = asset.data;
@@ -115,13 +110,6 @@ export function CatalogueDetailScreen({
     license: assetLicence(entry),
     duration: entry.durationSeconds,
   });
-  const clips = (item.clips ?? []).map((clip) => ({ ...clip, thumb: catalogueMediaUrl(clip.thumb) }));
-  const rig = gameRig.data;
-  const rigSource = gameRigSource(rig);
-  const standIn =
-    kind === 'animation' && item.targetRigId
-      ? (models.data?.assets ?? []).find((entry) => entry.rigId === item.targetRigId && gameRigSource(entry))
-      : undefined;
   const sheet = item.sprite?.sheet;
   const screenshots = [
     ...new Set(
@@ -131,15 +119,7 @@ export function CatalogueDetailScreen({
       }),
     ),
   ];
-  const animation = item.sprite?.animations.find(
-    (entry) =>
-      entry.fps &&
-      entry.fps > 0 &&
-      entry.frames.length > 0 &&
-      entry.frames.every(
-        (frame) => Number.isInteger(frame) && frame >= 0 && frame < (sheet?.cols ?? 0) * (sheet?.rows ?? 0),
-      ),
-  );
+  const [animation] = playableAnimations(item.sprite);
   let player = image ? <img src={image} alt={item.title} /> : <p>Preview unavailable</p>;
   // Only rendered video packs carry a portrait clip; most collection clips are OGG audio samples, not video.
   const phoneClip = item.cardType === 'collection' ? catalogueMediaUrl(item.previews.phone) : undefined;
@@ -165,11 +145,10 @@ export function CatalogueDetailScreen({
         clips={clips}
         license={license}
         resources={resources}
-        rigSource={rigSource}
-        defaultRigSource={gameRigSource(standIn)}
+        {...previewRigs}
         mannequin={item.mannequin}
+        poseThumbnails
         onCompareChange={(enabled) => setCompareAsset(enabled ? assetId : undefined)}
-        rigThumbnail={rig ? previewUrl(rig) : undefined}
       />
     );
   else if (kind === 'model' && source)

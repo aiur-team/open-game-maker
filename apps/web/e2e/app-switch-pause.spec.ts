@@ -158,22 +158,22 @@ test('a tab reloaded in the background comes back paused where the player left i
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  await expect.poll(async () => (await sdkState(page))?.counter).toBe(left.counter);
-  await setHidden(page, false);
-  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
-  expect((await sdkState(page))?.paused).toBe(true);
+  await loadInBackground(page, left.counter);
+  await returnToPausedGame(page, left.counter);
   await page.waitForTimeout(1_000);
   expect((await sdkState(page))?.counter).toBe(left.counter);
 
-  // Evicted again before the player resumes: the same game comes back once more.
+  // Evicted again before the player resumes, and this time a request fails while the tab is hidden. The app retries it
+  // only once the tab is shown (lib/awake.ts); the same game still comes back once more.
   await setHidden(page, true);
   await expectAwaySnapshot(page, left.counter);
+  await page.route('**/api/v1/games/game', (route) => route.abort(), { times: 1 });
+  const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/api/v1/games/game'));
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
-  await expect.poll(async () => (await sdkState(page))?.counter).toBe(left.counter);
-  await setHidden(page, false);
-  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  await failed;
+  // Past the 1 s retry delay, so the load is waiting for the player.
+  await page.waitForTimeout(1_500);
+  await returnToPausedGame(page, left.counter);
 
   await page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' }).click();
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0).toBeGreaterThan(left.counter);
@@ -188,12 +188,45 @@ async function expectAwaySnapshot(page: Page, counter: number, timeout = 15_000)
     .toMatchObject({ buildId, save: { saveSchemaVersion: 1, data: { counter } } });
 }
 
+/**
+ * The hidden tab loads its game, unless a request fails: the app retries that only once the tab is shown
+ * (lib/awake.ts). A runner stalled past a request deadline ends there, with no game frame to wait for (#3116).
+ */
+async function loadInBackground(page: Page, counter: number): Promise<void> {
+  const frame = page.locator('.game-frame iframe');
+  await frame.waitFor({ state: 'attached', timeout: 20_000 }).catch(() => undefined);
+  if ((await frame.count()) === 0) return;
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect.poll(async () => (await sdkState(page))?.counter).toBe(counter);
+}
+
+/** The player opens the reloaded tab: the game is ready behind the pause menu, at the count they left. */
+async function returnToPausedGame(page: Page, counter: number): Promise<void> {
+  await setHidden(page, false);
+  await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+  await expect.poll(async () => (await sdkState(page))?.counter).toBe(counter);
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
+  expect((await sdkState(page))?.paused).toBe(true);
+}
+
 async function openPlaying(page: Page): Promise<void> {
   await page.goto('/g/game?test');
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect.poll(async () => (await sdkState(page))?.counter ?? 0, { timeout: 15_000 }).toBeGreaterThan(10);
   // The shell saw the game's first frame: no stall reload can replace the frame mid-test.
   await expect(page.getByRole('progressbar', { name: 'Loading' })).toBeHidden();
+  // The covered studio glows hold still: drifting, they starved background reloads on loaded runners (#3351).
+  expect(await studioGlowsRunning(page)).toBe(0);
+}
+
+async function studioGlowsRunning(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      document
+        .querySelector('.studio-backdrop')
+        ?.getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === 'running').length ?? -1,
+  );
 }
 
 async function sdkState(page: Page): Promise<SdkState | undefined> {

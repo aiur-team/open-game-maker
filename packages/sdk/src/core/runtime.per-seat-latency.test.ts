@@ -126,15 +126,16 @@ describe('per-seat over the real runtime', () => {
   });
 
   it.each([3, 4, 5, 6])(
-    'corrects the other seat within one publish interval at %i ticks of latency',
+    'waits for the other seat instead of guessing its input at %i ticks of latency',
     (latencyTicks) => {
       const { seats, drift } = runMatch(latencyTicks);
 
-      // Past the input delay a frame can land late and the gap repeats the previous move, which may point the other
-      // way (2 units a tick). The owner's next published slice, applied however late it lands, must still pull the
-      // seat back, so the reconstruction never strays by more than one publish interval plus the link of such ticks;
-      // a seat that is never corrected drifts without bound.
-      expect(seats.some(({ controller }) => controller.diagnostics.lateInputs > 0)).toBe(true);
+      // Past the input delay a frame lands after the tick that needs it. The tick waits, so no input is ever guessed
+      // or late; the two clients may stand a few ticks apart (2 units a tick), never further than that.
+      expect(seats.some(({ controller }) => controller.diagnostics.stalls > 0)).toBe(true);
+      for (const { controller } of seats) {
+        expect(controller.diagnostics).toMatchObject({ inputGaps: 0, lateInputs: 0, desyncs: 0, recoveries: 0 });
+      }
       expect(Math.max(...drift)).toBeLessThanOrEqual(2 * (STATE_EVERY_TICKS + latencyTicks));
       expect(board(seats[1]!.game, 0)).toEqual(board(seats[0]!.game, 0));
       expect(board(seats[0]!.game, 1)).toEqual(board(seats[1]!.game, 1));

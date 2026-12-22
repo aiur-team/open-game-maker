@@ -34,6 +34,7 @@ const sdkExports = {
     keyboardBindings: 1,
     touchSide: 1,
     onScreenControls: 1,
+    controllerLayout: 1,
   } satisfies Record<keyof PlayerSettings, 1>,
   MultiplayerHooks: { spawn: 1, despawn: 1, snapshot: 1, applySnapshot: 1, hud: 1 } satisfies Record<
     keyof MultiplayerHooks,
@@ -81,6 +82,7 @@ const sdkExports = {
     setCamera: 1,
     editorAction: 1,
     loadScene: 1,
+    tryScene: 1,
     editorArena: 1,
     net: 1,
     qa: 1,

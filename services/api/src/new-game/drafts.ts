@@ -13,6 +13,13 @@ export const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export type GameDraft = typeof schema.gameDrafts.$inferSelect;
 
+/** Normalize legacy look ids while retaining previously stored choices from older schema versions. */
+export function readDraftChoices(encoded: string): unknown {
+  const choices = JSON.parse(encoded) as unknown;
+  const parsed = ScopeChoices.safeParse(choices);
+  return parsed.success ? parsed.data : choices;
+}
+
 export const gameDrafts = {
   create(
     db: Db,
@@ -70,6 +77,22 @@ export const gameDrafts = {
       )
       .run().changes;
     return changed === 1 ? scope : null;
+  },
+
+  // Ticketless Talk prepares a plan before the creator presses Make the plan. Until Finish attaches the draft,
+  // a later answer may revise it or ask for more information. Older ticket-backed drafts keep their agreement.
+  reopen(db: Db, id: string): void {
+    db.update(schema.gameDrafts)
+      .set({ status: 'open', scope: null, scopeHash: null, updatedAt: new Date().toISOString() })
+      .where(
+        and(
+          eq(schema.gameDrafts.id, id),
+          eq(schema.gameDrafts.status, 'agreed'),
+          isNull(schema.gameDrafts.ticketRepo),
+          isNull(schema.gameDrafts.gameId),
+        ),
+      )
+      .run();
   },
 
   promote(db: Db, id: string, gameId: string, at = new Date().toISOString()): boolean {

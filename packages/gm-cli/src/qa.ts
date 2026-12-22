@@ -1,8 +1,10 @@
-import { resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
 
-import type { Journey } from '@ogm/gm-verify';
+import type { Journey, QaCache } from '@ogm/gm-verify';
 import { z } from 'zod';
 
+import { captureFolders } from './capture-folders.js';
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
 import { readLedger } from './ledger/index.js';
 import { gameDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
@@ -43,7 +45,7 @@ export function buildUrl(flags: Record<string, unknown>, command: string): strin
 }
 
 export function outDir(ctx: GmContext, flags: Record<string, unknown>): string {
-  return resolve(ctx.cwd, typeof flags.out === 'string' ? flags.out : QA_OUT);
+  return captureFolders(ctx.cwd, typeof flags.out === 'string' ? flags.out : QA_OUT, QA_OUT).out;
 }
 
 export async function readJourneyFlag(
@@ -64,6 +66,15 @@ export async function readJourneyFlag(
         : String(error instanceof Error ? error.message : error);
     throw new UsageError(`cannot read journey ${flags.journey}: ${message}`, 'gm help qa drive');
   }
+}
+
+/**
+ * The kept HTTP cache for a check signed in as `account` (#3033). Host timers and hooks opt in with
+ * OGM_QA_BROWSER_CACHE=1; tests and manual runs start empty.
+ */
+export function qaBrowserCache(ctx: Pick<GmContext, 'env' | 'home'>, account: string): QaCache | undefined {
+  if (ctx.env?.OGM_QA_BROWSER_CACHE !== '1') return undefined;
+  return { root: join(ctx.home ?? homedir(), '.cache', 'ogm', 'qa-browser'), account };
 }
 
 /** One capture slot and one browser for the command, both released however it ends. */

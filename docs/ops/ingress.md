@@ -113,6 +113,8 @@ and move the services' mount prefix if it is stripped.
 - Funnel makes 8443 and 10000 reachable by anyone; sign-in and tokens (OGM-011, OGM-052) are the protection. Until they
   merge, run with `--tailnet-only`.
 - Funnel traffic is relayed and its bandwidth is limited; large game bundles load slower from outside the tailnet.
+- `/ws/rooms` on 8443 is the fallback once prod rooms run on Railway: grants use it only while `OGM_ROOMS_PUBLIC_URL`
+  is unset (runbook, "Rooms cutover"). Remove the mount after the cutover is verified.
 - Without an owned domain all games share the 10000 origin (no per-game subdomains, D-GAMES-ORIGIN).
 
 ## Tailnet-only alternative
@@ -195,6 +197,14 @@ copy with `cp -a --reflink=auto` the directories gitignored with a trailing slas
 To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.env`, run
 `tailscale serve --yes --https=8444 off`, and disable the preview service with
 `systemctl --user disable --now ogm-web-preview.service`.
+
+### Private game chat
+
+`VITE_PRIVATE_GAME_CONVERSATION=1` at web build time connects the editor and the game change dock to the private
+conversation API. Turn it on only for a build whose API runs with `OGM_GAME_CONVERSATION=on` (the headless answer
+path, #3429; see the runbook). An opted-in client shows a retryable error if that API is unavailable. History belongs
+to the signed-in account and game branch. When the agent takes the owner's message on main as a change request,
+the server starts one job for it (no confirm step); "stop" cancels it, and a refusal is said in the chat.
 
 ## Staging preview through Cloudflare Tunnel
 

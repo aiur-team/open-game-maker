@@ -1,0 +1,15 @@
+{
+  "id": "new-game-logo-chat",
+  "date": "2026-12-20",
+  "quote": "I do want this to use the standard chat interface. We're sort of like straddling between a chat and some other interface. I think the only thing that sits separate from the chat is like the current version of the logo, but I think the chat should have the player send a message, they can attach an image, whatever. Standard chat user experience where the image shows as a thumbnail in the chat, and then have the agent not respond with text, but respond with maybe the working animation.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049",
+  "scope": "role:ui",
+  "topic": "new-game-logo-ui",
+  "value": "the Logo step is the standard chat: one image area for the current logo, the creator's messages with image thumbnails, the agent answering with the working animation and then a logo thumbnail; each message edits the current logo",
+  "owner_ticket": 3049,
+  "check": {
+    "kind": "review-only",
+    "reason": "LogoFlow.test.tsx checks the chat thread, the thumbnail reply and that a follow-up message sends the shown logo as the edit base; how it reads next to the approved NgLogo board needs a creator look."
+  },
+  "status": "active"
+}

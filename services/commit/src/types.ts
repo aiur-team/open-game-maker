@@ -13,8 +13,9 @@ export type Repository = {
 /*
  * One game's home inside the instance repository. `path` is the game's folder (`games/<slug>/`) and stays fixed for the
  * life of the game, so renaming a game never moves its history; `slug` is the current URL slug used in release tags.
+ * `hadFileGrants` says the host once let files into this private repository that must not become public (#3660).
  */
-export type GameRepository = Repository & { path: string; slug: string };
+export type GameRepository = Repository & { path: string; slug: string; hadFileGrants?: true };
 
 export type GitHubResponse<T = unknown> = {
   data: T;
@@ -38,7 +39,7 @@ export type AuthenticatedGitHub = {
 };
 
 export type GitHubApp = {
-  forOwner(owner: string): Promise<AuthenticatedGitHub>;
+  forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub>;
   identity(): Promise<GitHubIdentity>;
 };
 

@@ -13,7 +13,7 @@ afterEach(() => {
 describe('New Game viewport cleanup', () => {
   it('cleans a known game after failed creation and reports cleanup failures', async () => {
     const page = { video: () => ({ path: async () => '/tmp/example.webm' }) };
-    const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+    const context = { on: vi.fn(), addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
     const browser = { newContext: async () => context } as never;
     const cleanup = vi.fn(async () => {
       throw new Error('failure details should not leak');
@@ -50,7 +50,7 @@ describe('New Game viewport cleanup', () => {
     async (fail) => {
       const screenshot = vi.fn();
       const page = { screenshot, video: () => ({ path: async () => '/tmp/example.webm' }) };
-      const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+      const context = { on: vi.fn(), addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
       const browser = { newContext: async () => context } as never;
       const out = mkdtempSync(join(tmpdir(), 'qa-'));
       dirs.push(out);
@@ -62,15 +62,16 @@ describe('New Game viewport cleanup', () => {
           cookie: { name: 'test', value: 'test' },
           out,
           viewport: { width: 844, height: 390 },
-          verify: async (_page, gameId, requestId, at, still) => {
+          verify: async (_page, gameId, requestId, at, still, turns) => {
             expect({ gameId, requestId, at }).toEqual({ gameId: 'g_test', requestId: 'j_test', at: finishedAt });
+            expect(turns).toEqual(['typed', 'dictated']);
             await still('progress');
             await still('editor');
           },
           cleanup: vi.fn(),
         },
         {
-          steps: async () => ({ gameId: 'g_test', requestId: 'j_test', finishedAt }),
+          steps: async () => ({ gameId: 'g_test', requestId: 'j_test', finishedAt, turns: ['typed', 'dictated'] }),
           encode: vi.fn(async (_source, path) => {
             writeFileSync(path, fail ? 'partial encode' : 'QA film');
             if (fail) throw new Error('ffmpeg timed out');
