@@ -241,7 +241,9 @@ async function runCheck(browser, { origin, game, cookie, taps = [], delivery, co
   await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
   const page = await context.newPage();
   const seen = await watch(page);
-  const open = () => openGame(page, `${origin}/g/${encodeURIComponent(game)}`, openMs ?? OPEN_MS, seen.failure);
+  // The address behind the app's Play button. Without `mode` an owner gets the draft.
+  const address = `${origin}/g/${encodeURIComponent(game)}?mode=play`;
+  const open = () => openGame(page, address, openMs ?? OPEN_MS, seen.failure);
   say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
   const picture = page.locator('.game-frame');
   await pressTaps(page, picture, taps, seen.failure);
