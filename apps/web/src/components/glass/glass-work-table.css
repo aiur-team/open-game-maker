@@ -1,0 +1,65 @@
+/* The desktop list's rows (Activity.dc.html lines 111-119 and glass.css lines 98-112): rows of one group are one glass
+   card. The rim is drawn per row, clipped where rows meet, so a row that waits on the player keeps its orange edge. */
+.ogm-work-table-group tr:has(> td) {
+  --ogm-work-row-rim: var(--ogm-component-rim);
+  position: relative;
+  height: 62px;
+}
+
+.ogm-work-table-group tr[data-tone='you'] {
+  --ogm-work-row-rim: var(--ogm-component-work-card-attention-rim);
+}
+
+.ogm-work-table-group td {
+  border-block: 1px solid transparent;
+  background: var(--ogm-card-surface-fill);
+}
+
+.ogm-work-table-group tr:has(> td) + tr:has(> td) > td {
+  border-block-start-color: var(--ogm-component-row-edge);
+}
+
+.ogm-work-table-group td:first-child::after {
+  position: absolute;
+  inset: 0;
+  padding: var(--ogm-component-rim-width);
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--ogm-work-row-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+  clip-path: inset(var(--ogm-component-rim-width) 0);
+  content: '';
+}
+
+.ogm-work-table-group tr:nth-child(2) > td:first-child {
+  border-start-start-radius: var(--ogm-component-row-radius);
+}
+.ogm-work-table-group tr:nth-child(2) > td:last-child {
+  border-start-end-radius: var(--ogm-component-row-radius);
+}
+.ogm-work-table-group tr:last-child > td:first-child {
+  border-end-start-radius: var(--ogm-component-row-radius);
+}
+.ogm-work-table-group tr:last-child > td:last-child {
+  border-end-end-radius: var(--ogm-component-row-radius);
+}
+
+.ogm-work-table-group tr:nth-child(2) > td:first-child::after {
+  border-start-start-radius: var(--ogm-component-row-radius);
+  border-start-end-radius: var(--ogm-component-row-radius);
+  clip-path: inset(0 0 var(--ogm-component-rim-width));
+}
+.ogm-work-table-group tr:last-child > td:first-child::after {
+  border-end-start-radius: var(--ogm-component-row-radius);
+  border-end-end-radius: var(--ogm-component-row-radius);
+  clip-path: inset(var(--ogm-component-rim-width) 0 0);
+}
+.ogm-work-table-group tr:nth-child(2):last-child > td:first-child::after {
+  clip-path: none;
+}

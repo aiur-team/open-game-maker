@@ -59,11 +59,10 @@ export async function stagePublishAssets(
   cacheRoot: string | null = null,
   inventoryRoot = game,
 ): Promise<void> {
-  const { lock } = await readCheckedPublishInventory(inventoryRoot, assetsRoot, visibility, game);
-  const inventoryDigest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game);
+  const { lock, gameAssets } = await readCheckedPublishInventory(inventoryRoot, assetsRoot, visibility, game);
+  const digest = await checkedPublishInventory(inventoryRoot, assetsRoot, lock?.assets ?? [], game, gameAssets);
   if (destination !== null) await mkdir(join(destination, 'packs'), { recursive: true });
-  if (destination !== null && inventoryDigest)
-    await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${inventoryDigest}\n`);
+  if (destination !== null && digest) await writeFile(join(destination, STAGED_INVENTORY_MARKER), `${digest}\n`);
   if (!lock || lock.assets.length === 0) return;
   const index = assetsRoot
     ? await loadPublishIndex(

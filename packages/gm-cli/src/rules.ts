@@ -1,5 +1,5 @@
 import type { AssetsLock, LockEntry, Use } from '@ogm/contracts';
-import type { ResolvedCard } from '@ogm/asset-cards';
+import { curatedStyleFamily, inFamily, packOf, styleSetForFamily, type ResolvedCard } from '@ogm/asset-cards';
 
 export type RefusalRule =
   | 'needs-in-game'
@@ -56,6 +56,18 @@ export function privateGame(audience: 'private' | 'public' | undefined, visibili
   return audience !== 'public' && visibility !== 'public';
 }
 
+/** A previously used pack or its compatibility set remains eligible under an older family lock. */
+function pinnedPack(pack: string, lock: AssetsLock): boolean {
+  const set = styleSetForFamily(pack, lock.family);
+  return lock.assets.some(({ id }) => {
+    const existingPack = packOf(id);
+    return (
+      existingPack === pack ||
+      Boolean(existingPack && set && styleSetForFamily(existingPack, lock.family)?.id === set.id)
+    );
+  });
+}
+
 export function refusalsForUse(
   card: ResolvedCard,
   lock: AssetsLock | null,
@@ -74,11 +86,14 @@ export function refusalsForUse(
   if (!rights.uses.includes('in-game') && !(options.placeholder && rights.uses.includes('placeholder'))) {
     result.push(refusal(card.id, 'needs-in-game', 'effective rights do not allow this in-game use'));
   }
-  const family = card.resolved.style_family;
-  if (lock !== null && family !== 'any' && family !== lock.family && options.exception === undefined) {
-    result.push(
-      refusal(card.id, 'family-mismatch', `style family ${family ?? 'missing'} does not match ${lock.family}`),
-    );
+  if (lock !== null && options.exception === undefined && !inFamily(card, lock.family)) {
+    const pack = packOf(card.id);
+    if (!pack || !inFamily(card, lock.family, true) || !pinnedPack(pack, lock)) {
+      const family = curatedStyleFamily(pack, card.resolved.style_family ?? card.style_family);
+      result.push(
+        refusal(card.id, 'family-mismatch', `style family ${family ?? 'missing'} does not match ${lock.family}`),
+      );
+    }
   }
   return result;
 }

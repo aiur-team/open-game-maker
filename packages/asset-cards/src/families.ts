@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { z } from 'zod';
 
-import type { PackUseTag, StyleShowcase } from '@ogm/contracts';
+import { canonicalStyleFamily, type PackUseTag, type StyleShowcase } from '@ogm/contracts';
 
 import type { CardIndex, ResolvedCard } from './types.js';
 
@@ -11,13 +11,13 @@ export type { StyleShowcase } from '@ogm/contracts';
 
 /** C3 §4 `style_family` ids represented in the family registry. */
 export const STYLE_FAMILY_IDS = [
+  'isometric-2d',
+  'pixel-art',
   'chunky-low-poly',
   'detailed-low-poly',
-  'simple-low-poly',
+  'stylized-3d',
   'photoreal',
-  'pixel-art',
   'flat-cartoon',
-  'isometric-2d',
   'sketch',
 ] as const;
 export type StyleFamilyId = (typeof STYLE_FAMILY_IDS)[number];
@@ -53,6 +53,8 @@ export type StyleSet = {
   label: string;
   creation_choice?: boolean;
   picker_families?: StyleFamilyId[];
+  /** Pre-reclassification families that a game may already have pinned to this set. */
+  legacy_families?: StyleFamilyId[];
   vendors: string[];
   traits: StyleSetTraits;
   packs: StyleSetPack[];
@@ -83,6 +85,7 @@ export type StyleFamilyApi = {
   creationChoice: boolean;
   coverage: Coverage;
   packs: (CatalogPackApi & { tags: PackUseTag[] })[];
+  thumbnail?: { url: string; aiGenerated: boolean };
   sets: {
     id: string;
     label: string;
@@ -154,6 +157,7 @@ const styleSetSchema = z
     label: z.string().min(1),
     creation_choice: z.boolean().optional(),
     picker_families: z.array(z.enum(STYLE_FAMILY_IDS)).min(1).optional(),
+    legacy_families: z.array(z.enum(STYLE_FAMILY_IDS)).min(1).optional(),
     vendors: z.array(z.string().min(1)).min(1),
     traits: styleSetTraitsSchema,
     packs: z
@@ -172,7 +176,7 @@ const styleSetSchema = z
     path: ['showcase_pack'],
   });
 
-/** C2 §2: a family is offered at creation only when it has characters, environment and props. */
+/** The approved Realistic 3D family has scenery and props but no installed characters yet. */
 export const StyleFamilySchema = z
   .strictObject({
     id: z.enum(STYLE_FAMILY_IDS),
@@ -186,10 +190,15 @@ export const StyleFamilySchema = z
     coverage: coverageSchema,
     creation_choice: z.boolean(),
   })
-  .refine((f) => !f.creation_choice || (f.coverage.characters && f.coverage.environment && f.coverage.props), {
-    message: 'creation_choice needs coverage.characters, environment and props',
-    path: ['creation_choice'],
-  });
+  .refine(
+    (f) =>
+      !f.creation_choice ||
+      ((f.coverage.characters || f.id === 'photoreal') && f.coverage.environment && f.coverage.props),
+    {
+      message: 'creation_choice needs environment and props coverage, plus characters outside Realistic 3D',
+      path: ['creation_choice'],
+    },
+  );
 
 /** The file: exactly the registered families, each once, and every pack in at most one family. */
 export const StyleFamiliesSchema = z.array(StyleFamilySchema).superRefine((families, ctx) => {
@@ -243,6 +252,8 @@ export const FAMILIES_PATH = fileURLToPath(new URL('../data/style-families.json'
 
 let cached: StyleFamily[] | undefined;
 let cachedVersion: string | undefined;
+let cachedPackFamilies: Map<string, StyleFamilyId> | undefined;
+let cachedLegacyFamilies: Map<string, StyleFamilyId[]> | undefined;
 /** Changes whenever the curated family file is replaced or edited. */
 export function styleFamiliesRevision(): string {
   const info = statSync(FAMILIES_PATH);
@@ -255,6 +266,8 @@ export function loadFamilies(): StyleFamily[] {
   if (!cached || version !== cachedVersion) {
     cached = StyleFamiliesSchema.parse(JSON.parse(readFileSync(FAMILIES_PATH, 'utf8')));
     cachedVersion = version;
+    cachedPackFamilies = undefined;
+    cachedLegacyFamilies = undefined;
   }
   return cached;
 }
@@ -266,11 +279,58 @@ export function writeFamilies(families: StyleFamily[], path = FAMILIES_PATH): vo
   if (path === FAMILIES_PATH) {
     cached = validated;
     cachedVersion = styleFamiliesRevision();
+    cachedPackFamilies = undefined;
+    cachedLegacyFamilies = undefined;
   }
 }
 
 export function familyFor(packId: string): StyleFamilyId | undefined {
   return loadFamilies().find((f) => packsOfFamily(f).includes(packId))?.id;
+}
+
+/** Current pack curation supersedes historical visual family tags without rewriting library files. */
+export function curatedStyleFamily(
+  packId: string | undefined,
+  declaredFamily: string | null | undefined,
+): string | undefined {
+  if (declaredFamily === 'any') return declaredFamily;
+  const families = cached ?? loadFamilies();
+  cachedPackFamilies ??= new Map(families.flatMap((family) => packsOfFamily(family).map((pack) => [pack, family.id])));
+  return (
+    (packId && cachedPackFamilies.get(packId)) || (declaredFamily ? canonicalStyleFamily(declaredFamily) : undefined)
+  );
+}
+
+/** Tools retain their declared compatibility instead of inheriting their package's art style. */
+export function cardStyleFamily(card: ResolvedCard): string | undefined {
+  const pack = card.kind === 'tool' ? undefined : packOf(card.id);
+  return curatedStyleFamily(pack, card.resolved.style_family ?? card.style_family);
+}
+
+/** A pinned legacy asset may retain its declared family after its pack was recategorized. */
+export function matchesStyleFamily(
+  packId: string | undefined,
+  declaredFamily: string | null | undefined,
+  family: string,
+  pinned = false,
+): boolean {
+  const wanted = canonicalStyleFamily(family);
+  const current = curatedStyleFamily(packId, declaredFamily);
+  const families = cached ?? loadFamilies();
+  cachedLegacyFamilies ??= new Map(
+    families.flatMap((entry) =>
+      entry.sets.flatMap((set) =>
+        set.legacy_families ? set.packs.map((pack) => [pack.id, set.legacy_families!]) : [],
+      ),
+    ),
+  );
+  return (
+    current === 'any' ||
+    current === wanted ||
+    (pinned &&
+      ((declaredFamily !== null && declaredFamily !== undefined && canonicalStyleFamily(declaredFamily) === wanted) ||
+        Boolean(packId && cachedLegacyFamilies.get(packId)?.some((legacy) => legacy === wanted))))
+  );
 }
 
 /** All packs in a family, including packs nested in compatibility sets. */
@@ -289,15 +349,25 @@ export function setFor(packId: string): StyleSet | undefined {
     .find((set) => set.packs.some((pack) => pack.id === packId));
 }
 
+/** A lock inferred before reclassification can still use its pinned pack's measured compatibility set. */
+export function styleSetForFamily(packId: string, family: string): StyleSet | undefined {
+  const set = setFor(packId);
+  const wanted = canonicalStyleFamily(family);
+  return set && (familyFor(packId) === wanted || set.legacy_families?.includes(wanted as StyleFamilyId))
+    ? set
+    : undefined;
+}
+
 export function isCreationChoice(family: string): boolean {
   return loadFamilies().some((f) => f.id === family && f.creation_choice);
 }
 
 /** R55 search default: a game's cards are its family's or style-neutral (`any`). */
-export function inFamily(card: ResolvedCard, family: string): boolean {
-  const own = card.resolved.style_family;
+export function inFamily(card: ResolvedCard, family: string, pinned = false): boolean {
+  const own = card.resolved.style_family ?? card.style_family;
   return (
-    own === family || own === 'any' || (!own && family === 'isometric-2d' && card.resolved.set === 'smallscaleint')
+    matchesStyleFamily(packOf(card.id), own, family, pinned) ||
+    (!own && family === 'isometric-2d' && card.resolved.set === 'smallscaleint')
   );
 }
 
