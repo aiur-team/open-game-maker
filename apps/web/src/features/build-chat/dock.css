@@ -160,9 +160,6 @@
   flex: 1 1 100%;
 }
 
-/* A long text takes its room from the messages above it, so the message box keeps its corner buttons on the page. */
-.build-chat-dock[data-state='chat'] .build-chat-panel,
-.build-chat-chat-layout,
 .build-chat-chat {
   min-height: 0;
   display: flex;
