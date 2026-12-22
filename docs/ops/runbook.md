@@ -820,20 +820,21 @@ deleting that SHA's report. Follow a run with
 ## Deploy main to Railway prod
 
 Prod's API and rooms run on Railway (#3323). Railway's GitHub auto-deploy stays off, so prod gets only builds that
-passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings:
+passed staging. **Until #3723 is closed no game opens through this API: rehearse with it, and point no player at it.**
 
-- `ops/bin/ogm-railway-env sync [--dry-run]` pushes the names with `prod: true` in `packages/config/src/names.ts`
-  (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
-  Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
-  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
-  volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
-  `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
-  the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
-  goes to `~/.local/state/ogm/railway/failed` and is not retried until its line is deleted. It refuses a SHA older than the
-  live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides), a deploy with no earlier deployment to roll back to (except the
-  first), and a report that a running MVP check still holds. The snapshot needs `OGM_DATA_DIR` set in the api container. The last line is
-  `exit=<n> railway-deploy`.
+  has no failure (only the items with no automated check may stay unchecked). It notes each service's current deployment,
+  snapshots the database on the api volume when the diff since the last prod SHA adds a migration, runs `railway up` for
+  api and then rooms from a clean checkout, and checks prod: both `/healthz`, a QA session, the games list, a room that is
+  created and joined over the public addresses, and **one real game that is opened and played in the app**
+  (`apps/web/tools/check-game.mjs`). The game's files have to follow the agreed rules: none through the API, hashed files
+  kept for good, a second visit downloads almost nothing. Anything red brings the noted deployments back, and the script
+  waits until they answer. A failed SHA goes to `~/.local/state/ogm/railway/failed` and is not retried until its line is
+  deleted. It refuses a SHA older than the live one (`OGM_RAILWAY_ALLOW_OLDER=1` overrides) and a deploy with no earlier
+  deployment to roll back to, except the first. The last line is `exit=<n> railway-deploy`.
+- `ops/bin/ogm-railway-deploy check` runs only the checks, on what runs now.
+- `ops/bin/ogm-railway-deploy rollback` goes back to what ran before the last good deploy. Railway keeps that image for
+  72 hours on the Hobby plan; after that the way back is a build of the older SHA.
 - `ops/patches/ogm-auto-update-railway-deploy.patch` makes `executor/auto-update.sh` queue the deploy for the
   deployed main SHA after each preview pass, in the unit `ogm-railway-deploy-<sha12>`. It does nothing until
   `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
@@ -842,17 +843,34 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
 - `ops/bin/ogm-app-deploy <sha>` ships the app itself to Cloudflare Workers, by hand, after the API
   ([web deploy runbook](web-deploy.md#cloudflare-workers)).
 
-Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
-`OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
-(`OGM_QA_SESSION_COOKIE_NAME`, `OGM_QA_SESSION_COOKIE`) in `railway-qa.env`, mode `0600`. Run
-`ogm-railway-env sync --dry-run`, then sync, then do the first deploy by hand and a rollback drill.
+### Set up Railway
 
-Rooms cutover (#3309): set `OGM_ROOMS_PUBLIC_URL` on the Railway api service to the rooms service's public https origin
-(the Railway domain or a `rooms.` hostname, with no `/ws/rooms` suffix: rooms serves at its root). Set it on Railway
-itself, not in the NUC's `api.env`: the studio API keeps creating rooms on the NUC. Grants then send clients there;
-they verify with the shared `OGM_WS_TOKEN_SECRET`, so rooms needs nothing from the NUC. While it is unset, grants keep
-the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`, which stays up as the fallback. The deploy's smoke check fails, and
-rolls back, when the grant's `roomsUrl` is not on `OGM_RAILWAY_ROOMS_ORIGIN`.
+New Railway services ignore `railway.json`, so scripts make the settings. Each one can be run again.
+
+1. In the dashboard, once: a project token, saved as `~/.config/ogm/railway.token`; a spending limit (Workspace > Usage);
+   and an SSH key of its own (`ssh-keygen -t ed25519 -N '' -f ~/.config/ogm/railway_ssh`, then Account > SSH Keys). A
+   project token can neither add that key nor delete a volume.
+2. `ops/bin/ogm-railway-setup` creates the services `api` and `rooms`, the volume `/data` and a public address for each.
+   Put the two lines it prints into `~/.config/ogm/env/railway.env`.
+3. Settings come from `~/.config/ogm/env/*.env`, which stays the source of truth. `ops/bin/ogm-railway-env sync` pushes the
+   names with `prod: true` in `packages/config/src/names.ts` (api from `api.env`, rooms from `rooms.env`, shared names to
+   both) and adds the ports, the private addresses and the Dockerfile path. It prints names only. What must differ on
+   Railway goes in `railway-api.env` and `railway-rooms.env`; a blank value there leaves the name out:
+   - `OGM_GAMES_ORIGIN`: the games Worker's address, in both files;
+   - `OGM_PUBLIC_ASSET_ORIGIN=` and `SMTP_URL=`: blank. The first is this host's address, and Railway blocks SMTP below the
+     Pro plan;
+   - `OGM_PREVIEW_ORIGINS`: a test address of the app, while one is in use.
+4. First deploy, by hand from a clean checkout: `railway up --service rooms --ci`, then `railway up --service api --ci`.
+   `.railwayignore` keeps the upload near 20 MB; Railway refuses large ones.
+5. `ops/bin/ogm-db railway-load` puts a copy of this host's database there
+   ([database tools](#prod-database-snapshot-replica-and-cutover)).
+6. Add to `railway.env`: `OGM_RAILWAY_APP_ORIGIN` (an address of the app whose `/api` is this API),
+   `OGM_RAILWAY_CHECK_GAME` (the id or slug of a listed game) and, if its title needs it, `OGM_RAILWAY_CHECK_TAPS`
+   (`Solo > Easy`). Then `ops/bin/ogm-railway-deploy check`.
+
+Rooms (#3309): grants send players to `OGM_ROOMS_PUBLIC_URL`, which the sync sets to `OGM_RAILWAY_ROOMS_ORIGIN` on
+Railway only: the studio API keeps creating rooms on the NUC, on the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`. Rooms
+verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NUC.
 
 ## Check New Game on the tailnet preview
 
