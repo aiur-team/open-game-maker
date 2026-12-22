@@ -30,8 +30,8 @@ import { makeDisplayImages, type DisplayImage } from './display-images.js';
 import {
   LegacyAssetRightsFailure,
   legacyAssetRightsFailure,
+  prepareBuildArchive,
   readJson,
-  validateBuildArchive,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
 import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
@@ -159,7 +159,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
       throw new PublishFailure('artifact_release_gate_required');
     const { staged, files, releaseNotes } = await readStagedRelease(stagedDir(deps, jobId));
-    const manifest = await validateBuildArchive(deps, files);
+    const manifest = await prepareBuildArchive(deps, job.gameId, files);
     const saveSchemaVersion = (manifest as Record<string, unknown>).saveSchemaVersion;
     const achievements = await readFile(join(files, 'achievements.json')).catch(() => Buffer.alloc(0));
     const published = await withArtifactMutation(async () => {
