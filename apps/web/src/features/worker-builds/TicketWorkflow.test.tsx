@@ -7,6 +7,7 @@ import { useTaskRead, useTaskWorkflow } from './useTaskReads';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -98,6 +99,32 @@ it('bolds the stage a timeline event names, as the board does, in a flat well', 
   expect(stage.parentElement).toHaveTextContent('Prototype approved');
   expect(screen.getByText('Prototypes queued').querySelector('b')).toBeNull();
   expect(stage.closest('ol')).toHaveClass('well', 'timeline');
+});
+
+// A task often runs for days: clock times alone would read out of order.
+it('shows the time of an event from today and the day of an older one', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 22, 12) });
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 5).toISOString();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(
+        String(url).includes('/workflow')
+          ? { workflow: null }
+          : {
+              timeline: [
+                { at: at(20, 19), kind: 'round_started', label: 'Mock started', quote: null },
+                { at: at(22, 9), kind: 'round_started', label: 'Mock approved', quote: null },
+              ],
+            },
+      ),
+    ),
+  );
+  view(new QueryClient());
+  await screen.findByText('approved');
+  const times = screen.getAllByRole('listitem').map((item) => item.querySelector('time')?.textContent);
+  expect(times).toEqual(['09:05', expect.stringMatching(/20/u)]);
+  expect(times[1]).not.toContain(':');
 });
 
 it('shows the newest event first, with the creator’s own words quoted', async () => {

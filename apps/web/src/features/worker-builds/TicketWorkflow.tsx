@@ -17,6 +17,14 @@ const EVENT: Record<string, string> = {
 export const eventLabel = ({ kind, label }: { kind: string; label: string | null }) =>
   label ?? EVENT[kind] ?? kind.replaceAll('_', ' ');
 
+/* The board's 48px column shows the time. An event from another day shows its day, so a long task reads in order. */
+const eventTime = (at: string) => {
+  const date = new Date(at);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
 /* The board bolds the stage an event names: "<b>Prototype</b> approved" (WorkflowProgress.dc.html line 121). */
 function TimelineLabel({ text }: { text: string }) {
   const stage = /^(Mock|Prototype|Build|Check)(?=\s)/u.exec(text)?.[0];
@@ -63,13 +71,8 @@ export function TicketWorkflow({ stages, timeline, failed, retry }: ReturnType<t
           <ol className="well timeline">
             {[...timeline].reverse().map((entry, index) => (
               <li key={`${entry.at}:${index}`} className="event">
-                {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
                 <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
-                  {new Date(entry.at).toLocaleTimeString(undefined, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    hourCycle: 'h23',
-                  })}
+                  {eventTime(entry.at)}
                 </time>
                 <TimelineLabel text={eventLabel(entry)} />
                 {entry.quote && <blockquote>{entry.quote}</blockquote>}
