@@ -1,4 +1,6 @@
-:root {
+/* A part of a page can stay dark in a light theme with `data-ogm-theme='dark'`, as in glass-tokens.css. */
+:root,
+[data-ogm-theme='dark'] {
   /* Pinned nav fade (#3365): full for the top fifth, then a smoothstep to zero, so the band leaves no line on the glows.
      Removed unused tokens (catalogue-background, games-row-*, games-scrim, map-glass, mask-fill) to stay in budget. */
   --ogm-pinned-nav-fade: linear-gradient(
