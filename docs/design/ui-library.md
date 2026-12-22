@@ -8,8 +8,9 @@ screen picks it up.
 
 The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
 
-**Never write your own button, card, modal, form-control or progress CSS on a screen.** A screen stylesheet only lays
-components out (grid, gap, position). If the library lacks a variant, add it to the library (component, CSS, a row in
+**A button, card, modal, form control or progress bar is never styled on a screen.** A screen stylesheet only lays
+components out (grid, gap, position). When the approved design shows a part or variant the library lacks, copy the
+design's CSS into the library to the library (component, CSS, a row in
 [ogm-glass/components.md](ogm-glass/components.md), an entry in the catalogue) in the same PR.
 
 ## Find a component
