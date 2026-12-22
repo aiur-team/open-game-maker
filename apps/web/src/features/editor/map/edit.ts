@@ -217,10 +217,12 @@ export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): 
   );
 }
 
-/** Turn a piece by the quarters of a circle nearest to this angle, clockwise as it is drawn. */
+/** Turn a piece one drawn facing for each quarter of a circle nearest to this angle, clockwise as it is drawn. */
 export function turnBy(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, clockwise: number): SceneDoc {
+  const ways = ref.objectId ? 4 : adapter.facings(tileAt(doc, ref)?.asset ?? '').length || 1;
   let next = doc;
-  for (let left = ((-Math.round(clockwise / 90) % 4) + 4) % 4; left > 0; left -= 1) next = rotate(next, adapter, ref);
+  for (let left = ((-Math.round(clockwise / 90) % ways) + ways) % ways; left > 0; left -= 1)
+    next = rotate(next, adapter, ref);
   return next;
 }
 

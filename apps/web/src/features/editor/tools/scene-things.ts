@@ -1,9 +1,20 @@
 import { editorItems, type SceneDoc } from '@ogm/contracts/browser';
 
 import { BOX_PX, isBetween, RING, type PagePoint } from '../canvas-view';
-import { erase, moveAll, parseCell, pieceOf, record, tileAt, turnBy, unitOf, type TileRef } from '../map/edit';
+import {
+  duplicate,
+  erase,
+  moveAll,
+  parseCell,
+  pieceOf,
+  record,
+  tileAt,
+  turnBy,
+  unitOf,
+  type TileRef,
+} from '../map/edit';
 import { mapPoint, pagePoint, selectPieces, useOpenMap } from '../map/open-map';
-import { assetName, cellCorners } from '../map/pack';
+import { assetName, cellCorners, drawPiece, FACING_ORDER } from '../map/pack';
 import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
 import { useEditorShell } from '../shell';
@@ -12,11 +23,19 @@ import type { CanvasThings, Held } from './placed-things';
 /** The scene after a change, and the pieces that were changed. */
 type Changed = { doc: SceneDoc; refs: readonly TileRef[] };
 
+/** The pieces of a map scene, and what their properties change besides. */
+export type ScenePieces = CanvasThings & {
+  /** The ways a piece can look, one quarter turn after the other, and the one it does. */
+  facing(unit: string): { ways: readonly string[]; now?: string };
+  face(unit: string, way: string): void;
+  copy(unit: string): void;
+};
+
 /**
  * The pieces of the open map scene, by their scene units. The map knows them itself: it draws what is in hand where it
  * would be, and marks the selected ones. A piece that cannot go somewhere stays where it last could.
  */
-export function useScenePieces(): CanvasThings | undefined {
+export function useScenePieces(): ScenePieces | undefined {
   const { categories, editor, gameId, scene = '', size } = useEditorShell();
   const { drawing } = useSceneWork(gameId, scene);
   const { held, map, selection } = useOpenMap();
@@ -24,6 +43,12 @@ export function useScenePieces(): CanvasThings | undefined {
   const doc = drawing.history.present;
   const { adapter } = map.pack;
   const refsOf = (units: readonly string[]) => units.flatMap((unit) => pieceOf(doc, unit) ?? []);
+  const facing: ScenePieces['facing'] = (unit) => {
+    const ref = pieceOf(doc, unit);
+    if (!ref) return { ways: [] };
+    const ways = ref.objectId === undefined ? adapter.facings(tileAt(doc, ref)!.asset) : FACING_ORDER;
+    return { ways, now: drawPiece(map.pack, doc, ref)?.facing };
+  };
 
   /** Changes the scene as it is now, in one step. */
   const change = (make: (now: SceneDoc) => Changed | undefined, sound: Parameters<typeof editorSfx>[0]) => {
@@ -52,6 +77,13 @@ export function useScenePieces(): CanvasThings | undefined {
       cancel: letGo,
     } satisfies Held<By>;
   };
+  const turned = (unit: string) => {
+    const refs = refsOf([unit]);
+    return (now: SceneDoc, clockwise: number): Changed => ({
+      doc: refs.reduce((doc, ref) => turnBy(doc, adapter, ref, clockwise), now),
+      refs,
+    });
+  };
 
   return {
     ids: [],
@@ -66,8 +98,8 @@ export function useScenePieces(): CanvasThings | undefined {
       const asset = ref && tileAt(doc, ref)?.asset;
       if (!unit || !asset) return undefined;
       const card = categories.flatMap(editorItems).find((item) => item.asset === asset);
-      const turns = ref.objectId !== undefined || adapter.facings(asset).length > 1;
-      return { id: unit, label: card?.label ?? assetName(asset), asset, moves: true, turns };
+      const label = card?.label ?? assetName(asset);
+      return { id: unit, label, asset, moves: true, turns: facing(unit).ways.length > 1 };
     },
     remove(units) {
       change((now) => {
@@ -84,15 +116,18 @@ export function useScenePieces(): CanvasThings | undefined {
         return to && moveAll(now, adapter, refs, { x: to.x - from.x, y: to.y - from.y });
       }, 'drop');
     },
-    turn(unit) {
-      const refs = refsOf([unit]);
-      return hold(
-        (now, clockwise: number) => ({
-          doc: refs.reduce((doc, ref) => turnBy(doc, adapter, ref, clockwise), now),
-          refs,
-        }),
-        'setting',
-      );
+    turn: (unit) => hold(turned(unit), 'setting'),
+    facing,
+    face(unit, way) {
+      const { ways, now = '' } = facing(unit);
+      change((scene) => turned(unit)(scene, (ways.indexOf(now) - ways.indexOf(way)) * 90), 'setting');
+    },
+    copy(unit) {
+      const [ref] = refsOf([unit]);
+      change((now) => {
+        const copied = ref && duplicate(now, adapter, ref);
+        return copied?.ref && { doc: copied.doc, refs: [copied.ref] };
+      }, 'drop');
     },
     map: {
       at(point) {
@@ -111,8 +146,8 @@ export function useScenePieces(): CanvasThings | undefined {
         const stage = editor.compareRoot;
         if (!ref || !stage) return undefined;
         const cell = parseCell(ref.cell);
-        const piece = map.pack.draw(shown).find((drawn) => drawn.unit === unitOf(ref));
-        const { x, y } = pagePoint(map, piece?.center ?? map.pack.cellCenter(shown, cell));
+        const { center } = drawPiece(map.pack, shown, ref) ?? { center: map.pack.cellCenter(shown, cell) };
+        const { x, y } = pagePoint(map, center);
         const { left, top } = stage.getBoundingClientRect();
         const across = cellCorners(map.pack, shown, cell).map((corner) => corner.x * map.view.scale);
         const px = Math.max(BOX_PX[size], Math.max(...across) - Math.min(...across));

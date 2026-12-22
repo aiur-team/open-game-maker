@@ -13,6 +13,7 @@ import type { GameFrameController } from '../frame';
 import { MapEditor } from '../map/MapEditor';
 import { EditorShell } from '../shell/EditorShell';
 import { renderEditor } from '../shell/shell.testing';
+import { useSceneSteps } from '../tools/scene-steps';
 import { AssetCards } from './AssetCards';
 import { PlaceLayer } from './PlaceLayer';
 import { usePlacing } from './placing';
@@ -167,18 +168,12 @@ export function openEditor({
     // The game screen has its arena before the game is ready for an editor.
     const [ready, setReady] = useState(false);
     useEffect(() => setReady(true), []);
+    const bar = { ...shell.bar, playing };
+    const editor = useSceneSteps({ ...shell, bar, session, arena, frame: controller, compareRoot: stage });
     if (!ready) return null;
     return (
       <>
-        <EditorShell
-          {...shell}
-          slots={slots}
-          bar={{ ...shell.bar, playing }}
-          session={session}
-          arena={arena}
-          frame={controller}
-          compareRoot={stage}
-        />
+        <EditorShell {...editor} slots={slots} />
         {scene === undefined ? null : createPortal(<MapEditor gameId="game" scene={scene} />, stage)}
       </>
     );
