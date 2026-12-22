@@ -5,7 +5,7 @@ import { join, relative, resolve } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { withBrowser } from '../../qa.js';
+import { qaBrowserCache, withBrowser } from '../../qa.js';
 import { reviewE2e } from '../../qa-review-e2e.js';
 import { readEnvFile } from '../publish/index.js';
 
@@ -112,6 +112,7 @@ export const command: GmCommand = {
           internalToken: api.OGM_INTERNAL_TOKEN!,
           cookie: { name: qa.OGM_QA_SESSION_COOKIE_NAME!, value: qa.OGM_QA_SESSION_COOKIE! },
           out,
+          cache: qaBrowserCache(ctx, 'qa'),
           injectRegression: flags['inject-regression'] === true,
           breakMedia: flags['break-media'] === true,
           creatorOnly: flags['creator-only'] === true,
@@ -135,12 +136,8 @@ export const command: GmCommand = {
       }
       lock?.release();
     }
-    if (failure) {
-      ctx.err(`qa review-e2e: ${failure.message}`);
-      return done(EXIT.failed);
-    }
-    if (!results) {
-      ctx.err('qa review-e2e: no results');
+    if (failure || !results) {
+      ctx.err(`qa review-e2e: ${failure?.message ?? 'no results'}`);
       return done(EXIT.failed);
     }
     if (flags['creator-only'] === true && !ctx.json) ctx.out('owner review and Command verdicts: unchecked');

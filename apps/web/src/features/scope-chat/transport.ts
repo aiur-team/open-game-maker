@@ -33,7 +33,6 @@ export const scopeTransport: ScopeTransport = {
   postText: (jobId, text, attachments) =>
     api(`/jobs/${encodeURIComponent(jobId)}/chat`, {
       method: 'POST',
-      reauthenticate: true,
       json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
     }),
   // A scope session always creates a fresh draft and chat job, so its initial greeting is new too.

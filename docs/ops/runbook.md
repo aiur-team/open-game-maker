@@ -989,6 +989,15 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 
+   The host's timers and hooks set `OGM_QA_BROWSER_CACHE=1`. The Chromium runs of `gm qa health-check`, `review-e2e` and
+   `app-routes` then keep their HTTP cache in `~/.cache/ogm/qa-browser/chromium-<account>` (at most 512 MB each).
+   Everything else in the profile is deleted before and after each run, so the check still opens as a new player, and
+   every kept file is confirmed with the server before use, so a new deploy or a missing file shows at once. Each check
+   reports the bytes it downloaded as `transfer` in its JSON, or on a `network:` line. Checks in WebKit, checks that
+   intercept requests (`voice-e2e`, `new-game-e2e`) and checks that time a cold load (`games-cache`,
+   `ogm-qa-phone-performance`) start empty. Game files are not kept: the API sends them as `no-store`. Set
+   `OGM_QA_BROWSER_CACHE=0` to turn the cache off; deleting the directory is always safe.
+
    `ops/bin/ogm-host-setup.sh` also installs `ogm-qa-publish-review.timer`, which runs `gm qa publish-review-check
 --all` every minute. It retries queued submissions and reports each pending post or published-build gap once until it
    clears; explicit `Prototype review: none` results are recorded as complete and
