@@ -202,7 +202,7 @@ function appWith(assetsRoot: string | undefined) {
 }
 
 const get = async (app: ReturnType<typeof appWith>['app'], headers: Record<string, string> = {}) =>
-  app.request('/api/catalog/style-families', { headers });
+  app.request('/api/catalog/style-families', { headers: { ...asUser(CREATOR.userId), ...headers } });
 
 const packOf = (families: StyleFamilyApi[], id: string) =>
   families
@@ -260,7 +260,7 @@ describe('GET /api/catalog/style-families', () => {
       expect(response.status).toBe(200);
       expect(await response.text()).toBe(old.body);
       expect(response.headers.get('etag')).toBe(old.etag);
-      expect(response.headers.get('cache-control')).toBe('public, max-age=0');
+      expect(response.headers.get('cache-control')).toBe('private, max-age=0');
       expect(build).toHaveBeenCalledTimes(2);
       finish({ body: '["new"]', etag: '"new"' });
     } finally {
@@ -307,9 +307,8 @@ describe('GET /api/catalog/style-families', () => {
     expect(packOf(families, 'kenney-mini-dungeon')).not.toHaveProperty('settings');
   });
 
-  it('is mounted by the route scan and needs no principal', async () => {
-    const { app } = await makeApp();
-    const response = await app.request('/api/catalog/style-families');
+  it('is mounted by the route scan', async () => {
+    const response = await get((await makeApp(appWith(undefined).deps)).app);
     expect(response.status).toBe(200);
     expect(((await response.json()) as StyleFamilyApi[]).length).toBe(8);
   });
@@ -370,7 +369,7 @@ describe('GET /api/catalog/style-families', () => {
 
     const etag = response.headers.get('etag');
     expect(etag).toMatch(/^"[0-9a-f]{32}"$/);
-    expect(response.headers.get('cache-control')).toBe('public, max-age=300');
+    expect(response.headers.get('cache-control')).toBe('private, max-age=300');
     const again = await get(app, { 'if-none-match': etag as string });
     expect(again.status).toBe(304);
   });
