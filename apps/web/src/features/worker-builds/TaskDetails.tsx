@@ -123,8 +123,8 @@ function RelatedTasks({
             key: id,
             node: (
               <GlassWorkCard
-                compact
                 variant="activity"
+                className="review-task"
                 title={title}
                 image={image?.clip ? undefined : image?.url}
                 fallbackKey={ticket ?? id}

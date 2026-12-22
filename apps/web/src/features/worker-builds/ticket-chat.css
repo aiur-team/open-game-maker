@@ -367,6 +367,9 @@
     flex: 0 0 260px;
     content: '';
   }
+  .ticket-chat:not(.review-ticket-dialog) .tab-list {
+    padding-top: 14px;
+  }
 }
 @media (max-width: 999px) and (max-height: 500px) {
   .review-ticket-dialog .ticket-chat-tabs {
@@ -389,7 +392,7 @@
     margin-top: -2px;
   }
   .review-ticket-dialog .tab-list {
-    margin-top: 62px;
+    padding-top: 14px;
   }
 }
 

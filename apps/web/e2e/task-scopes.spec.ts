@@ -225,9 +225,16 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await expect(list.getByRole('button', { name: /^Which road/ })).not.toContainText(taskCommandId(1));
   await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveClass(/request-card/);
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
-  // Kevin 2026-12-22: finished requests wait behind the button, so the active ones have the room.
+  // Kevin 2026-12-22: the requests that wait glow orange, and finished ones stay behind the button.
+  const waiting = list.locator('.task-rows').filter({ hasText: 'Which road?' });
+  await expect(waiting).not.toHaveCSS('box-shadow', 'none');
   await expect(list.getByText('Earlier road')).toHaveCount(0);
-  await list.getByRole('button', { name: 'Past Requests 2' }).click();
+  const toggle = list.getByRole('button', { name: 'Past Requests 2' });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // The pill is 30px tall and its target 44px, so a tap just above it still counts.
+  const pill = (await toggle.boundingBox())!;
+  await page.mouse.click(pill.x + pill.width / 2, pill.y - 6);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const past = list.getByRole('group', { name: 'Past Requests' });
   await expect(past.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
   await expect(past.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
