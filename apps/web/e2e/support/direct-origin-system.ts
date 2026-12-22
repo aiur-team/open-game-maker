@@ -212,8 +212,7 @@ async function startGamesWorker(
  * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
  * hostname. No Cloudflare Access sits in front: OGM sign-in and per-game play access are the gate (#3315). */
 export async function startDirectOriginSystem(usePreviewProxy = false, appWorker = false, tunnel = false) {
-  const previewHost = tunnel ? tunnelHost : tailnetHost;
-  const gamesHost = tunnel ? stagingGamesHost : defaultGamesHost;
+  const [previewHost, gamesHost] = tunnel ? [tunnelHost, stagingGamesHost] : [tailnetHost, defaultGamesHost];
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
@@ -304,10 +303,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
         upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
       /** The games Worker stops answering, or answers again. */
-      setGamesWorker(up: boolean) {
-        if (up && gamesWorker) upstreams.set(gamesCdnHost, gamesWorker.origin);
-        else upstreams.delete(gamesCdnHost);
-      },
+      setGamesWorker: (up: boolean) => upstreams.set(gamesCdnHost, up ? gamesWorker!.origin : 'https://127.0.0.1:1'),
       close,
     };
   } catch (error) {
