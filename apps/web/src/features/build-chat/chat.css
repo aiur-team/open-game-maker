@@ -218,6 +218,7 @@
   color: var(--ogm-ink-muted);
   font: var(--ogm-component-message-system-font);
   text-align: center;
+  text-wrap: balance;
 }
 
 .build-chat-composer-chrome {
