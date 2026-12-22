@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
+import { migrationsFrom } from './migration-fixtures.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -51,33 +52,7 @@ it('drops families and family_members and keeps every game, grant, access row, a
       );
     const before = rows();
 
-    expect(migrate({ sqlite }).applied).toEqual([
-      migration,
-      '20261210221222_variant_offers.sql',
-      '20261211004418_play_snapshots.sql',
-      '20261212122110_devices.sql',
-      '20261213020817_snapshot_playable_build.sql',
-      '20261213035613_room_share_codes.sql',
-      '20261213152114_new_game_logos.sql',
-      '20261214154816_fork_offers.sql',
-      '20261215000000_game_test_flag.sql',
-      '20261215000001_release_changelog.sql',
-      '20261215000002_release_changelog_backfills.sql',
-      '20261215205305_game_imports.sql',
-      '20261215205306_game_conversation.sql',
-      '20261216133619_fork_offer_source.sql',
-      '20261218045650_report_archive.sql',
-      '20261218065036_agent_defaults.sql',
-      '20261218195219_game_conversation_turn_answer.sql',
-      '20261218221916_review_task_lifecycle.sql',
-      '20261219023208_work_events.sql',
-      '20261219093150_executor_messages.sql',
-      '20261220074408_game_conversation_uploads.sql',
-      '20261220182749_draft_turn_charges.sql',
-      '20261221021119_new_game_backgrounds.sql',
-      '20261221045427_game_promotions.sql',
-      '20261222011029_scene_settings.sql',
-    ]);
+    expect(migrate({ sqlite }).applied).toEqual(migrationsFrom(migration));
 
     expect(rows()).toEqual({
       ...before,
