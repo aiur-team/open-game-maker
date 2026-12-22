@@ -57,6 +57,23 @@ it('opens the shell for the same game once every place has its module', async ()
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
 });
 
+it('shows no tools of the v1 editor while the game has not said which editor it has', async () => {
+  editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
+  const { container } = renderGame('/g/game?mode=edit');
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  const seen = () => ({
+    scenes: screen.queryByRole('button', { name: 'Scenes' }) !== null,
+    library: screen.queryByRole('button', { name: 'Library' }) !== null,
+    nav: container.querySelector('.editor-scroll-edge') !== null,
+  });
+  expect(seen()).toEqual({ scenes: false, library: false, nav: false });
+  expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
+
+  /* A game that stops before it says so keeps them, as before. */
+  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'error', dropped: 0 }));
+  await waitFor(() => expect(seen()).toMatchObject({ scenes: true, nav: true }));
+});
+
 it('shows the build’s pictures on the tiles of a game that has no cards of its own', async () => {
   const FirstCard = () => <p>{useEditorShell().editor.manifest?.palette.items[0]?.label}</p>;
   fill({ ...every, properties: Module, settings: Module, assets: FirstCard });
