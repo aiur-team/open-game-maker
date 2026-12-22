@@ -15,7 +15,16 @@ export const boardAsset = (path: string) => readFileSync(new URL(path, board));
 export async function openShell(
   page: Page,
   game: keyof typeof outlines,
-  { stage, manifest: extra }: { stage?: string; manifest?: Record<string, unknown> } = {},
+  {
+    stage,
+    manifest: extra,
+    routes,
+  }: {
+    stage?: string;
+    manifest?: Record<string, unknown>;
+    /** Answers of the spec's own, which win over the ones here. */
+    routes?: (page: Page) => Promise<void>;
+  } = {},
 ) {
   /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
   await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
@@ -51,6 +60,7 @@ export async function openShell(
       `data:image/jpeg;base64,${boardAsset(stage).toString('base64')}`,
     );
   }
+  await routes?.(page);
   await page.goto('/g/game?mode=edit&test');
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
   await expect(page.locator('.ogm-board.ev')).toBeVisible();
