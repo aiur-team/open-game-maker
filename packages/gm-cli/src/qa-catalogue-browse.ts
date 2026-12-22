@@ -147,7 +147,17 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
     if (!opened.ok()) throw new CatalogueBrowseHttpError('catalogue page', opened.status());
   });
   await crumbs.getByRole('button', { name: 'Assets', exact: true }).waitFor({ timeout });
-  await open('Visual', ['visual'], 'Visual');
+  // The first page shows line icons, not pictures (Kevin, #2538). Every page below it shows pictures.
+  const first = card('Visual');
+  await first
+    .locator('svg')
+    .first()
+    .waitFor({ timeout })
+    .catch((error: unknown) => {
+      throw new Error('Visual: no category icon', { cause: error });
+    });
+  if (await first.locator('img').count()) throw new Error('Visual: a picture instead of the category icon');
+  await open('Visual', ['visual']);
   const lowPolyPath = ['visual', 'lowpoly'];
   await open('Low Poly', lowPolyPath, 'Low Poly');
   await crumbs.getByRole('button', { name: 'Low Poly', exact: true }).waitFor({ timeout });
