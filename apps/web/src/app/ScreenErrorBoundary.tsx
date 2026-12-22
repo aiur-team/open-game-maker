@@ -38,7 +38,8 @@ class Boundary extends Component<BoundaryProps, BoundaryState> {
   }
 
   componentDidUpdate(previous: BoundaryProps): void {
-    if (this.state.crashed && previous.context.gameId !== this.props.context.gameId) {
+    const { route, gameId } = previous.context;
+    if (this.state.crashed && (route !== this.props.context.route || gameId !== this.props.context.gameId)) {
       this.setState({ crashed: false });
     }
   }

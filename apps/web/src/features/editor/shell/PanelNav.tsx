@@ -115,20 +115,22 @@ function Strip({ group, gear, onCollapse }: PanelNavProps) {
   const picked = group ?? subcategory?.id;
   return (
     <nav className="pane strong strip" data-editor-nav="right" aria-label="Subcategories">
-      {category.subcategories.map(({ id, label, icon }) => (
-        <GlassBoardButton
-          key={id}
-          className="pick"
-          aria-label={label}
-          aria-pressed={settings === undefined && id === picked}
-          onClick={() => {
-            open(category.id, id);
-            onCollapse(false);
-          }}
-        >
-          <EditorIcon name={icon ?? category.icon} />
-        </GlassBoardButton>
-      ))}
+      <div className="icons">
+        {category.subcategories.map(({ id, label, icon }) => (
+          <GlassBoardButton
+            key={id}
+            className="pick"
+            aria-label={label}
+            aria-pressed={settings === undefined && id === picked}
+            onClick={() => {
+              open(category.id, id);
+              onCollapse(false);
+            }}
+          >
+            <EditorIcon name={icon ?? category.icon} />
+          </GlassBoardButton>
+        ))}
+      </div>
       {gear ? (
         <GlassBoardButton
           className="pick"

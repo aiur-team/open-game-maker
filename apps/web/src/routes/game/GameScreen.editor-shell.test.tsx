@@ -3,7 +3,8 @@ import { afterEach, expect, it } from 'vitest';
 
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
-import { host, renderGame } from './GameScreen.test.fixture';
+import { useEditorControls } from '../../features/editor/shell/use-controls';
+import { editorApi, host, renderGame } from './GameScreen.test.fixture';
 
 const today = { ...editorSlots };
 const Module = () => null;
@@ -63,4 +64,11 @@ it.each([
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
   expect(container.querySelector('#edit-chat')).toHaveClass('library-composer');
+});
+
+it('says so when the build’s shipped design does not load, since nothing can be compared with it', async () => {
+  fill({ ...every, properties: Module, settings: Module, assets: () => <p>{useEditorControls([]).error}</p> });
+  editorApi.getBuildDesign.mockRejectedValue(new Error('api_500'));
+  await openEditor(testCategories);
+  expect(await screen.findByText(/^Could not load editor defaults/)).toBeVisible();
 });

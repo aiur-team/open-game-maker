@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { GlassDevControl, GlassInput, GlassSwitch } from '../../../components/glass';
 import { useEditorShell } from './context';
 
@@ -7,6 +9,8 @@ import { useEditorShell } from './context';
  */
 export function GridSettings() {
   const { snap, setSnap } = useEditorShell();
+  /* What is being typed: "0" on the way to "0.5" is no grid yet. */
+  const [typed, setTyped] = useState<string>();
   return (
     <div className="set grid-settings" role="group" aria-label="Grid">
       <GlassDevControl label="Snap">
@@ -23,10 +27,13 @@ export function GridSettings() {
           min="0.125"
           max="1024"
           step="0.125"
-          value={snap.grid}
+          value={typed ?? snap.grid}
           onChange={({ currentTarget }) => {
-            if (currentTarget.valueAsNumber > 0) setSnap({ ...snap, grid: currentTarget.valueAsNumber });
+            setTyped(currentTarget.value);
+            const grid = currentTarget.valueAsNumber;
+            if (grid >= 0.125 && grid <= 1024) setSnap({ ...snap, grid });
           }}
+          onBlur={() => setTyped(undefined)}
         />
       </GlassDevControl>
     </div>

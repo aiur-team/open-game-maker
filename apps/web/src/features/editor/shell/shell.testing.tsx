@@ -139,6 +139,7 @@ export function renderEditor({
     onDelete: vi.fn(),
     onDuplicate: vi.fn(),
     onInstanceCount: vi.fn(),
+    defaults: doc,
     ...props,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, queryFn: () => ({ sources: [] }) } } });

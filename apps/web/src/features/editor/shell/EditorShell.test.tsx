@@ -132,6 +132,24 @@ describe('where the creator is', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('closes the arena when a chip that tests in it gives way to one that does not', () => {
+    const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
+    const close = vi.fn();
+    const hero = { ...sound, id: 'hero', subcategories: [arena.subcategories[2]!, sound.subcategories[1]!] };
+    renderEditor({ categories: [hero], arena: { active: true, close } as never });
+    press('Mix');
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('closes the arena and the gear with their category when the game hides it', () => {
+    const close = vi.fn();
+    const { update } = renderEditor({ arena: { active: true, close } as never });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    update({ panelState: { arena: { visible: false } } });
+    expect(close).toHaveBeenCalledOnce();
+    expect(chips().getByRole('button', { name: 'Music' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('opens the category settings from the gear', () => {
     renderEditor();
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
@@ -139,6 +157,13 @@ describe('where the creator is', () => {
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
     expect(screen.queryByRole('slider', { name: 'Enemy speed' })).toBeNull();
   });
+});
+
+it('shows the controls but changes none while the shipped defaults are missing', () => {
+  renderEditor({ defaults: undefined, baselineError: 'Could not load editor defaults.' });
+  fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('slider', { name: 'Enemy speed' })).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load editor defaults.');
 });
 
 describe('snap and grid', () => {
@@ -155,6 +180,20 @@ describe('snap and grid', () => {
     expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
   });
 
+  it('let a size be typed digit by digit, and take only one a grid can have', () => {
+    const onCanvasChange = vi.fn();
+    renderEditor({ onCanvasChange });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    const size = screen.getByRole('spinbutton', { name: 'Grid size' });
+    for (const value of [0, 2000]) {
+      fireEvent.change(size, { target: { value: String(value) } });
+      expect(size).toHaveValue(value);
+    }
+    fireEvent.blur(size);
+    expect(size).toHaveValue(1);
+    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: true, grid: 1 } });
+  });
+
   it('give a category with a canvas its gear, and a category without one nothing', () => {
     const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
     renderEditor({ categories: [{ ...arena, settings: undefined }, sound] });
@@ -162,6 +201,32 @@ describe('snap and grid', () => {
     expect(screen.getByRole('switch', { name: 'Snap' })).toBeVisible();
     fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
     expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+});
+
+describe('a link to a map scene', () => {
+  const map = { ...testCategories[1]!, id: 'map', label: 'Map', canvas: 'scene' as const };
+  const caves = { ...map, id: 'caves', label: 'Caves' };
+  const categories = [...testCategories, map, caves];
+  const open = () => tiles().getByRole('button', { pressed: true }).getAttribute('aria-label');
+
+  it('opens the category that shows scenes', () => {
+    renderEditor({ categories, editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Map');
+  });
+
+  it('opens it too while the editor is already open, and then leaves the choice to the creator', () => {
+    const { update } = renderEditor({ categories, editorSearch: 'mode=edit' });
+    expect(open()).toBe('Arena');
+    update({ editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Map');
+    fireEvent.click(tiles().getByRole('button', { name: 'Arena' }));
+    update({ editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Arena');
+    /* Another scene picked in a second category of scenes stays there. */
+    fireEvent.click(tiles().getByRole('button', { name: 'Caves' }));
+    update({ editorSearch: 'mode=edit&scene=hall' });
+    expect(open()).toBe('Caves');
   });
 });
 

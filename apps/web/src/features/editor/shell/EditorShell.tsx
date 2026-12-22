@@ -38,19 +38,32 @@ function chipAt(category: EditorCategory, [top, child]: readonly string[] = []):
   return { group: entry, chip: entry.subcategories.find(({ id }) => id === child) ?? entry.subcategories[0]! };
 }
 
-/** Which category, chip, gear and thing are open. Each category keeps its last chip. */
-function useEditorPlace(categories: readonly EditorCategory[], leave: (category: EditorCategory) => void) {
+/** Which category, chip, gear and thing are open. Each category keeps its last chip. `scene` is the address's. */
+function useEditorPlace(categories: readonly EditorCategory[], scene: string | undefined) {
   const [categoryId, setCategoryId] = useState<string>();
   const [chips, setChips] = useState<Record<string, readonly string[]>>({});
   const [settings, openSettings] = useState<'scene' | 'category'>();
   const [thing, openProperties] = useState<EditorThing>();
   const category = categories.find(({ id }) => id === categoryId) ?? categories[0];
-  const open = (id: string, ...path: string[]) => {
-    if (category && category.id !== id) leave(category);
-    if (path.length > 0 || category?.id === id) setChips((current) => ({ ...current, [id]: path }));
-    setCategoryId(id);
+  const [linked, setLinked] = useState<string>();
+  /* A link to a map scene opens a category that shows it. After that the creator picks the category. */
+  if (scene !== linked) {
+    setLinked(scene);
+    const map = categories.find(({ canvas }) => canvas === 'scene');
+    if (scene && map && category?.canvas !== 'scene') setCategoryId(map.id);
+  }
+  const [shown, setShown] = useState<string | undefined>(category?.id);
+  const show = (id: string | undefined) => {
+    setShown(id);
     openSettings(undefined);
     openProperties(undefined);
+  };
+  /* The game hid the open category or brought it back: what was open in the last one does not follow. */
+  if (category?.id !== shown) show(category?.id);
+  const open = (id: string, ...path: string[]) => {
+    if (path.length > 0 || category?.id === id) setChips((current) => ({ ...current, [id]: path }));
+    setCategoryId(id);
+    show(id);
   };
   return {
     category,
@@ -84,11 +97,9 @@ export function EditorShell({
   const nav = useNavState(gameId, size);
   const controls = useMemo(() => manifestControls(manifest), [manifest]);
   const categories = (manifest.editorCategories ?? []).filter(({ id }) => editor.panelState?.[id]?.visible !== false);
-  const { group, chip, ...place } = useEditorPlace(categories, (left) => {
-    if (left.canvas === 'arena' || arena?.active) arena?.close();
-  });
-  const { category, settings, thing, openProperties } = place;
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
+  const { group, chip, ...place } = useEditorPlace(categories, scene);
+  const { category, settings, thing, openProperties } = place;
   const sceneOpen = category?.canvas === 'scene' && scene !== undefined && slots.sceneSettings !== undefined;
   const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
@@ -103,7 +114,9 @@ export function EditorShell({
 
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
-  useEffect(() => () => arenaRef.current?.close(), []);
+  /* The arena belongs to its category, or to the chips that test in it. Leaving them gives taps and Play back to the game. */
+  const inArena = category?.canvas === 'arena' || chip?.kind === 'test';
+  useEffect(() => (inArena ? () => arenaRef.current?.close() : undefined), [category?.id, inArena]);
   useEffect(() => {
     if (session.readOnly && !arenaRef.current?.recoveryRequired) arenaRef.current?.close(true);
   }, [session.readOnly]);

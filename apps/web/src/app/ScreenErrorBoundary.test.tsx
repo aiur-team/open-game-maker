@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { Link, MemoryRouter } from 'react-router';
+import { Link, MemoryRouter, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('../features/bug-report', () => ({ captureError: vi.fn() }));
@@ -47,4 +47,23 @@ it('keeps a game’s editor as it was behind its Resources, and starts any other
   expect(screen.getByRole('button')).toHaveTextContent('1');
   fireEvent.click(screen.getByRole('link', { name: 'Versions' }));
   expect(screen.getByRole('button')).toHaveTextContent('0');
+});
+
+it('opens the editor again after its Resources crashed', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  function Game() {
+    if (useLocation().pathname.endsWith('/resources')) throw new Error('boom');
+    return <p>Editor</p>;
+  }
+  render(
+    <MemoryRouter initialEntries={['/g/cellar/resources']}>
+      <Link to="/g/cellar">Back</Link>
+      <ScreenErrorBoundary>
+        <Game />
+      </ScreenErrorBoundary>
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+  expect(screen.getByText('Editor')).toBeVisible();
 });

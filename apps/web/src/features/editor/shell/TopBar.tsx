@@ -105,17 +105,19 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
   const shown = collapsed ? categories.filter((entry) => entry === category) : categories;
   return (
     <nav className="catnav pane" data-editor-nav="top" aria-label="Categories">
-      {shown.map(({ id, label, icon, screenshot }) => (
-        <GlassBoardButton
-          key={id}
-          className={screenshot ? 'ctile shot' : 'ctile'}
-          aria-label={label}
-          aria-pressed={id === category?.id}
-          onClick={() => (collapsed ? onCollapse(false) : open(id))}
-        >
-          {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
-        </GlassBoardButton>
-      ))}
+      <div className="tiles-row">
+        {shown.map(({ id, label, icon, screenshot }) => (
+          <GlassBoardButton
+            key={id}
+            className={screenshot ? 'ctile shot' : 'ctile'}
+            aria-label={label}
+            aria-pressed={id === category?.id}
+            onClick={() => (collapsed ? onCollapse(false) : open(id))}
+          >
+            {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
+          </GlassBoardButton>
+        ))}
+      </div>
       <GlassBoardButton
         className="navx"
         aria-label={collapsed ? 'Show the categories' : 'Collapse the categories'}

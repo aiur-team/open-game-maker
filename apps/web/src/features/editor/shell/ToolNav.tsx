@@ -38,7 +38,7 @@ export function ToolNav({
     );
   return (
     <nav className="picks pane tools" data-editor-nav="left" aria-label="Tools">
-      {children}
+      <div className="icons">{children}</div>
       <GlassBoardButton
         className="navx"
         aria-label="Collapse the tools"

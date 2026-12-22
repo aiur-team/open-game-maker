@@ -37,6 +37,48 @@ for (const size of [portrait, landscape, desktop]) {
   });
 }
 
+test('the most categories and chips a game can have stay clear of each other on small screens', async ({ page }) => {
+  const controls = Array.from({ length: 20 }, (_, index) => ({
+    ...{ id: `fixture.c${index}`, label: `Control ${index + 1}`, scope: 'global', path: `/globals/fixture.c${index}` },
+    ...{ widget: { kind: 'slider', min: 0, max: 10 }, default: 1 },
+  }));
+  const subcategories = Array.from({ length: 12 }, (_, index) => ({
+    ...{ id: `chip${index}`, label: `Chip ${index + 1}`, kind: 'controls', controls: controls.map(({ id }) => id) },
+  }));
+  const editorCategories = Array.from({ length: 6 }, (_, index) => ({
+    ...{ id: `category${index}`, label: `Category ${index + 1}`, icon: 'sliders', canvas: 'arena', subcategories },
+  }));
+  await openShell(page, 'Goblin Cellar', { manifest: { editorCategories, controls } });
+  /* The game's own Back is on screen too. */
+  await gameFrame(page)!.evaluate(() => {
+    const { __fixture: fixture } = window as unknown as { __fixture: { send(type: string, payload: unknown): void } };
+    fixture.send('host.back', { enabled: true });
+  });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  const panel = page.locator('[data-editor-nav="bottom"], [data-editor-nav="right"]');
+  await expect(panel.getByRole('slider', { name: 'Control 1', exact: true })).toBeEnabled();
+  for (const [width, height] of [
+    [375, 667],
+    [360, 640],
+    [667, 375],
+    [740, 360],
+    [1024, 640],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    for (let state = 0; state < 2; state++) {
+      await back.click({ trial: true });
+      await expectClear(page, { width, height });
+      await page.getByRole('button', { name: /the tools$/ }).click();
+    }
+    await panel.getByRole('button', { name: 'Collapse the panel' }).click();
+    await expectClear(page, { width, height });
+    await panel.getByRole('button', { name: 'Chip 12', exact: true }).click();
+    await expect(panel.getByRole('button', { name: 'Collapse the panel' })).toBeVisible();
+    await page.getByRole('button', { name: 'Category 6', exact: true }).click();
+    await page.getByRole('button', { name: 'Category 1', exact: true }).click();
+  }
+});
+
 test('folded navs stay folded after a reload, at that screen size only', async ({ page }) => {
   await page.setViewportSize(landscape);
   await openShell(page, 'Goblin Cellar');
@@ -117,7 +159,10 @@ test('a controller’s shoulder buttons step through the navs', async ({ page })
 
 test('a game whose places are not all filled keeps today’s editor', async ({ page }) => {
   await page.setViewportSize(portrait);
-  await openShell(page, 'Goblin Cellar', { preview: false });
+  await openShell(page, 'Goblin Cellar');
+  /* A player's browser has no preview switch. */
+  await page.addInitScript(() => localStorage.removeItem('ogm.editor.shell'));
+  await page.reload();
   await expect(page.locator('summary[aria-label="Game editor"]')).toBeVisible();
   await expect(page.locator('.ogm-board.ev')).toHaveCount(0);
 });
