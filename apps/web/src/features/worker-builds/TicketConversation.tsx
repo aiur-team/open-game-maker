@@ -2,9 +2,9 @@ import { useContext, useState, type ReactNode } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 import { GlassDialog } from '../../components/glass';
 import { useAgentModelSettings } from '../build-chat/AgentModelSettings';
+import { ChatCovered } from '../build-chat/stop-composer-voice';
 import { useTaskJob } from '../build-chat/useTaskJob';
 import { conversationKey, type ConversationTarget } from './review-conversation-target';
-import { TaskCovered } from './TaskScope';
 import { TicketConversationBody } from './TicketConversationBody';
 import type { TaskTab } from './TicketReviewLayout';
 import { useActivityDesktop } from './useActivityDesktop';
@@ -38,7 +38,7 @@ export function TicketConversation({ ticket, initialTab, onClose, ...shared }: T
     setRelated(at < 0 ? [...related, task] : related.slice(0, at));
   };
   return open.map((task, index) => (
-    <TaskCovered.Provider key={conversationKey(task)} value={index < related.length}>
+    <ChatCovered key={conversationKey(task)} value={index < related.length}>
       <TaskWindow
         {...shared}
         ticket={task}
@@ -46,7 +46,7 @@ export function TicketConversation({ ticket, initialTab, onClose, ...shared }: T
         onOpen={openTask}
         onClose={index ? () => setRelated(related.slice(0, index - 1)) : onClose}
       />
-    </TaskCovered.Provider>
+    </ChatCovered>
   ));
 }
 
@@ -62,7 +62,7 @@ function TaskWindow({
   onClose,
 }: TaskWindowProps & { onOpen(related: ConversationTarget): void }) {
   const core = 'source' in ticket;
-  const covered = useContext(TaskCovered);
+  const covered = useContext(ChatCovered);
   // The approved desktop window (#3384) shows the details beside the messages, so it has no tabs.
   const desktop = useActivityDesktop() && !core;
   const { job, ready } = useTaskJob(core ? undefined : ticket, jobs, jobsLoading);

@@ -15,8 +15,6 @@ export type TaskThreadData = {
 
 const TaskThreadContext = createContext<TaskThreadData | undefined>(undefined);
 export const useTaskThread = () => useContext(TaskThreadContext);
-/** Another task is open over this window. Its message bar counts as hidden, which ends a call it holds. */
-export const TaskCovered = createContext(false);
 
 /** One task's requests, replies and thread, for whichever chat shows them. */
 export function TaskScope({

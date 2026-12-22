@@ -2,10 +2,11 @@ import { useContext, useLayoutEffect, useRef, useState, type ComponentProps, typ
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { TaskCovered, useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
+import { useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
 import { TicketComposerDock, useReviewLayout } from '../worker-builds/TicketReviewLayout';
 import { AiurComposer } from './AiurComposer';
 import { ChatSignIn } from './ChatSignIn';
+import { ChatCovered } from './stop-composer-voice';
 import { ChatConfirmationContext, type ChatConfirmation } from './useChatConfirmation';
 import './chat.css';
 
@@ -40,13 +41,15 @@ export function Conversation({
 }) {
   const layout = useReviewLayout();
   const thread = useTaskThread();
-  const composerVisible = useContext(TaskCovered) ? false : shown;
+  const covered = useContext(ChatCovered);
+  const composerVisible = shown && !covered;
   const confirmation = own ?? thread?.data.confirmation;
   // A build's chat on a task reads two conversations. One step confirms the sign-in for both.
   const asking = [own, thread?.data.confirmation].flatMap((step) => (step?.confirming ? [step] : []));
   const composer = given && {
     ...given,
     ...(thread?.inCall && { voiceTarget: undefined, dictationTarget: given.dictationTarget ?? given.voiceTarget }),
+    ...(covered && { voiceTarget: undefined }),
     confirmation,
     sendDisabled: given.sendDisabled || asking.length > 0,
     isVisible: composerVisible,
