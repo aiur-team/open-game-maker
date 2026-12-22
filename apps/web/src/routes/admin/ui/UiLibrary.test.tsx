@@ -23,8 +23,10 @@ vi.mock('../../../components/glass/catalogue/animation-stage', () => ({
  * The catalogue is how agents find a component before writing their own (Kevin 2026-12-11: "a storybook style page
  * that makes it quick and easy for agents to pull off the shelf elements"). A component nobody can find gets rebuilt
  * on a screen, so every export of the library must be catalogued.
+ *
+ * Some of these tests draw the whole library more than once, which takes over 5 seconds on a busy machine (#3816).
  */
-describe('UI library catalogue', () => {
+describe('UI library catalogue', { timeout: 30_000 }, () => {
   it('lists every component the library exports', () => {
     const catalogued = new Set(COLLECTIONS.flatMap((c) => c.entries.flatMap((e) => e.exports)));
     const exported = Object.keys(library).filter((name) => /^[A-Z]/.test(name));
