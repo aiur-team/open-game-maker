@@ -141,6 +141,11 @@ it('keeps a checked asset selected when an individual review records a dislike',
 it('uses the exact selected set path and leaves an unchosen look at the visual root', () => {
   const look: StyleChoice = { id: 'smallscaleint', label: 'SSI', familyId: 'isometric-2d', views: [], packs: [] };
   expect(newGameVisualRoot(look)).toEqual(root);
+  expect(newGameVisualRoot({ ...look, id: 'leartes-stylized', familyId: 'stylized-3d' })).toEqual([
+    'visual',
+    'hd',
+    'leartes-stylized',
+  ]);
   expect(newGameVisualRoot()).toEqual(['visual']);
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('animation');
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('map');

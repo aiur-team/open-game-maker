@@ -223,6 +223,8 @@ it('opens a large visual set from saved counts and samples without reading its o
     { browse: { path, mode: 'categories' }, use: 'in-game' },
     { browse: { path, mode: 'categories', sort: 'az' } },
     { browse: { path, mode: 'facets' }, use: 'in-game' },
+    // New Game hides kinds this set does not hold, so its first page must stay as fast as the unfiltered one.
+    { browse: { path, mode: 'categories' }, use: 'in-game', kinds: ['sprite', 'tile', 'model'] },
   ];
   const expected = await Promise.all(queries.map((query) => legacy.search(query, 48)));
   expect(expected[0]!.facets.pack).toEqual({ [packIds[0]!]: 66, [packIds[1]!]: 66 });

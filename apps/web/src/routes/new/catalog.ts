@@ -72,6 +72,8 @@ export const NEW_GAME_VISUAL_KINDS = ['sprite', 'sheet', 'texture', 'model', 'ti
 
 export function newGameVisualRoot(look?: StyleChoice): string[] {
   if (!look) return ['visual'];
+  // Every Stylized 3D set a new game can start from sits in the HD branch.
+  if (look.familyId === 'stylized-3d' && look.id !== look.familyId) return ['visual', 'hd', look.id];
   const path = initialVisualPath(look.familyId);
   return path.length === 2 && look.id !== look.familyId ? [...path, look.id] : path;
 }
