@@ -1,7 +1,7 @@
 import type { ExternalSession } from './boot-session.js';
 import type { createExternalInput } from './input.js';
 
-/** Keep a held keyboard key neutral across a pause and suppress input during a save restore. */
+/** Keep a held key neutral across a pause, and suppress input during a save restore and keys that type into the game. */
 export function installKeyboardGuard<D>(
   session: ExternalSession<D>,
   input: ReturnType<typeof createExternalInput>,
@@ -34,6 +34,7 @@ export function installKeyboardGuard<D>(
         event.stopImmediatePropagation();
         return false;
       }
+      if (event.type === 'keydown' && event.target === canvas.current && adapter.input.types?.(event)) return false;
       if (adapter.input.retainReleasedUntilNeutral && event.type === 'keyup') {
         const heldAction = heldKeys.get(event.code);
         heldKeys.delete(event.code);

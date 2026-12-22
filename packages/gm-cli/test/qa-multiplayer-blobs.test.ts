@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 
 type Observed = {
   __gmQaAttacks?: { id: string; from: number; to: number; landed?: boolean }[];
-  __gmQaFacts?: { landed: Record<string, number>; rewinds: number; sums: Record<string, number>; resyncs: number };
+  __gmQaFacts?: { landed: Record<string, number>; rewinds: number; sums: Record<string, number[]>; resyncs: number };
 };
 
 /** Run the journey's page script over a fake bridge port. */
@@ -89,5 +89,5 @@ it('notices a board that goes back to an older copy, but not a new round', async
     JSON.stringify({ t: 'net.checksum', payload: { epoch: 'round', scope: 'shared', tick: 30, sum: 9 } }),
   );
   port.postMessage(JSON.stringify({ t: 'net.recovery', payload: { epoch: 'round', scope: 'seat', tick: 30 } }));
-  expect(window.__gmQaFacts).toMatchObject({ sums: { 'round:30': 9 }, resyncs: 1 });
+  expect(window.__gmQaFacts).toMatchObject({ sums: { 'round:30': [9] }, resyncs: 1 });
 });

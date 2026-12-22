@@ -91,7 +91,12 @@ export async function stageLove(
       viewport: config.viewport,
       audio: 'openal',
       args: ['/game.love'],
-      input: Object.fromEntries(Object.entries(config.keys).map(([action, key]) => [action, { kind: 'key', ...key }])),
+      input: Object.fromEntries(
+        Object.entries(config.keys).map(([action, keys]) => [
+          action,
+          'up' in keys ? { kind: 'stick', ...keys } : { kind: 'key', ...keys },
+        ]),
+      ),
       ...(config.saveFiles.length
         ? {
             save: {
