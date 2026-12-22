@@ -148,13 +148,20 @@ async function playGame(page, picture, failure, say) {
     before = now;
     return compared;
   };
+  // The loading screen fades out over the game, and that is no movement of the game.
+  await page
+    .locator('.game-loading-layer')
+    .waitFor({ state: 'detached' })
+    .catch(() => undefined);
   await look();
-  let [idle, spread] = [0, 0];
+  const windows = [];
   for (let window = 0; window < 3; window += 1) {
     await delay(800);
-    const seen = await look();
-    [idle, spread] = [Math.max(idle, seen.changed), Math.max(spread, seen.spread)];
+    windows.push(await look());
   }
+  const spread = Math.max(...windows.map((seen) => seen.spread));
+  // The middle one of three: a cut or a flash in one window says nothing about the others.
+  const idle = windows.map((seen) => seen.changed).sort((a, b) => a - b)[1];
   if (spread < 2) throw failure('the game draws nothing: its picture is one flat colour');
   say('PASS it draws a picture');
   for (const input of INPUTS) {

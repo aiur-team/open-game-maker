@@ -222,7 +222,7 @@ async function deployCheck(who: Who = 'player', openMs?: number): Promise<string
     launch: { args: launchArgs(), proxy: viaEdge() },
     context: { ignoreHTTPSErrors: true },
     openMs,
-    limitMs: 100_000,
+    limitMs: REAL_GAME ? 400_000 : 100_000,
     picture: test.info().outputPath(`${who}.png`),
     say: (line: string) => said.push(line),
   });
@@ -234,7 +234,7 @@ async function deployCheck(who: Who = 'player', openMs?: number): Promise<string
 
 // Runs before anything uploads the game: until then its files come through the API.
 test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
-  test.setTimeout(480_000);
+  test.setTimeout(REAL_GAME ? 1_500_000 : 480_000);
   await expect(deployCheck()).rejects.toThrow('a game file came through the API');
   await stack.uploadGame();
   const plays = [
