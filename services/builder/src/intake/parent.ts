@@ -153,13 +153,16 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-/** A model may echo private catalogue choices in an otherwise public summary. Mask literal matches here. */
+/**
+ * A model may echo private catalogue choices in an otherwise public summary. Mask literal matches here, as whole terms.
+ * Category names and single plain words, such as "Knight", say nothing private and would blank out ordinary titles.
+ */
 function publicChoiceFormatter(choices: ScopeChoices | null) {
   const terms = new Set(
     (choices?.assetPreferences ?? [])
-      .flatMap(({ id, name, note }) => [id, name, note])
+      .flatMap(({ id, name, note, categoryPath }) => (categoryPath ? [note] : [id, name, note]))
       .map(text)
-      .filter(Boolean),
+      .filter((term) => term && !/^[a-z]+$/i.test(term)),
   );
   return (value: unknown, max: number): string => {
     const normalized = text(value);
@@ -169,7 +172,7 @@ function publicChoiceFormatter(choices: ScopeChoices | null) {
       .sort((a, b) => b.length - a.length)
       .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const redacted = matches.length
-      ? normalized.replace(new RegExp(matches.join('|'), 'giu'), '[redacted]')
+      ? normalized.replace(new RegExp(`(?<![a-z0-9])(?:${matches.join('|')})(?![a-z0-9])`, 'giu'), '[redacted]')
       : normalized;
     return truncate(redacted.replace(EMAIL, '[redacted]'), max);
   };
