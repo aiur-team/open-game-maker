@@ -13,7 +13,11 @@ export interface BlobStore {
   head(hash: BlobHash): Promise<AssetRef | null>;
   signedGet(hash: BlobHash, expiresAt: Date): Promise<SignedGet>;
   delete(hash: BlobHash): Promise<void>;
-  open(hash: BlobHash): Promise<{ ref: AssetRef; stream: NodeJS.ReadableStream } | null>;
+  /** `part` streams only those bytes, first and last included. `ref` always describes the whole blob. */
+  open(
+    hash: BlobHash,
+    part?: { start: number; end: number },
+  ): Promise<{ ref: AssetRef; stream: NodeJS.ReadableStream } | null>;
 }
 
 type BlobMetadata = { bytes: number; mime: string; createdAt: string };
@@ -163,13 +167,16 @@ export class FsBlobStore implements BlobStore {
     await unlinkIfPresent(destination);
   }
 
-  async open(hash: BlobHash): Promise<{ ref: AssetRef; stream: NodeJS.ReadableStream } | null> {
+  async open(
+    hash: BlobHash,
+    part?: { start: number; end: number },
+  ): Promise<{ ref: AssetRef; stream: NodeJS.ReadableStream } | null> {
     const ref = await this.head(hash);
     if (!ref) return null;
 
     try {
       const handle = await open(blobPath(this.#root, hash), 'r');
-      return { ref, stream: handle.createReadStream() };
+      return { ref, stream: handle.createReadStream(part) };
     } catch (error) {
       if (isNotFound(error)) return null;
       throw error;

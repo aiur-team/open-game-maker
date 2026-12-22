@@ -328,29 +328,50 @@
   pointer-events: auto;
 }
 
+/*
+ * The game's own actions, drawn like the rows above them, two to a line so that the whole list fits a phone. Each round
+ * button's name becomes its label.
+ */
 .mf-more .studio-menu-tray.is-global .studio-menu-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   width: 100%;
   max-width: none;
   margin: 0;
   overflow: visible;
 }
-
-.mf-more .studio-menu-tray.is-global .studio-menu-slot {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border: 1px solid var(--rule);
-  border-radius: var(--r);
-  background: var(--surface-raised);
-  animation: none;
+.mf-more .studio-menu-tray.is-global :is(.studio-menu-slot, .room-invite-control, .version-controls) {
+  display: contents;
 }
-
-.mf-more .studio-menu-tray.is-global .studio-menu-option-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.mf-more .studio-menu-tray.is-global :is(.studio-menu-option-label, .menu-circle-ring) {
+  display: none;
+}
+.mf-more .studio-menu-tray.is-global .studio-menu-slot .icon {
+  width: 22px;
+  height: 22px;
+}
+.mf-more .studio-menu-tray.is-global .studio-menu-slot .ogm-glass-orb {
+  display: flex;
+  justify-content: start;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 10px 14px;
+  border: 1px solid var(--ogm-component-row-edge);
+  border-radius: var(--ogm-component-row-radius);
+  background: var(--ogm-component-row-fill, var(--m-fill-2));
+  box-shadow: none;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1 var(--m-display);
+}
+.mf-more .studio-menu-tray.is-global .studio-menu-slot .ogm-glass-orb::after {
+  all: unset;
+  content: attr(aria-label);
+}
+/* The badge already shows how many. */
+.mf-more .studio-menu-tray.is-global .room-badge.ogm-glass-orb::after {
+  content: 'in this room';
 }
 
 .mf-more .studio-menu-tray.is-global .studio-menu-sheet {
@@ -363,35 +384,4 @@
 .game-menu-rev-blank {
   width: 60px;
   height: 60px;
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-slot {
-  position: relative;
-  min-height: 52px;
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-slot > .menu-circle {
-  width: 100%;
-  min-height: 52px;
-  padding: 0 12px;
-  justify-content: start;
-  justify-items: start;
-  border-radius: var(--ogm-component-row-radius);
-  background: transparent;
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-slot .menu-circle-ring {
-  display: none;
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-option-label {
-  position: absolute;
-  left: 48px;
-  right: 8px;
-  pointer-events: none;
-  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
-}
-
-.mf-more .studio-menu-tray.is-global .studio-menu-slot:empty {
-  display: none;
 }
