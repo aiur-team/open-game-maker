@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { mountGameFrame, type GameFrameController, type GameFrameState } from '../../features/editor/frame';
+import { FrameCover } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { PlatformHud } from '../game/PlatformHud';
@@ -93,6 +94,8 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   // A cached capability points at an earlier generation. Wait for the fresh lookup on each visit.
   const live = !principal || access.isFetching || access.isError ? undefined : access.data;
   const comingSoon = [game.error, access.error].some((error) => playLinkDenial(error) === 'coming_soon');
+  const signInAgain = needsFreshSignIn(game.error) || needsFreshSignIn(access.error);
+  const failed = game.isError || access.isError || state === 'error';
   const captureBugStills = useCallback(async () => {
     if (!frame) return [];
     const requests = [
@@ -153,6 +156,9 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
   return (
     <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />
+      {(live || failed) && !signInAgain && !comingSoon ? (
+        <FrameCover gameId={live?.gameId ?? ''} state={failed ? 'error' : state} />
+      ) : null}
       {frame && live && !paused ? (
         <div className="studio-menu-control">
           <GlassOrb
@@ -219,15 +225,9 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
         />
       ) : null}
       {game.data?.owner ? <JobConversationModal /> : null}
-      {game.isError || access.isError || state === 'error' ? (
+      {signInAgain || comingSoon ? (
         <div className="review-deck-playable-state slice-screen-state" role="status">
-          {needsFreshSignIn(game.error) || needsFreshSignIn(access.error) ? (
-            <FreshSignIn />
-          ) : comingSoon ? (
-            <span className="game-new-badge live-coming-soon">Coming soon</span>
-          ) : (
-            'The game did not load.'
-          )}
+          {signInAgain ? <FreshSignIn /> : <span className="game-new-badge live-coming-soon">Coming soon</span>}
         </div>
       ) : null}
     </main>

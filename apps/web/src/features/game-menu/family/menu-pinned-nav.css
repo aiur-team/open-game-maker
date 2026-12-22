@@ -1,3 +1,12 @@
+/* The space above the panel. A click on it is a click on the shade. */
+.mf-lead {
+  flex: 0 1 var(--mf-top, 10px);
+  min-height: max(10px, var(--safe-t));
+  pointer-events: none;
+}
+.mf-lead + .mf-panel {
+  flex: none;
+}
 .mf .mf-head {
   position: relative;
   z-index: 1;

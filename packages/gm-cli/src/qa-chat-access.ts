@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { chatHistoryPath, gameChatScope, type ChatTarget, type TerminalChatTarget } from './qa-chat-surfaces.js';
+import {
+  chatHistoryPath,
+  gameChatScope,
+  type ChatTarget,
+  type OpenTaskTarget,
+  type TerminalChatTarget,
+} from './qa-chat-surfaces.js';
 import { qaNetworkReason } from './qa-deployment.js';
 import { CheckUnavailable, requireExecutorThread } from './qa-executor-access.js';
 
@@ -11,14 +17,15 @@ const Identity = z.object({
   capability: z.literal('creator'),
 });
 
-const TerminalJob = z.object({
+const QaJob = z.object({
   id: z.string().min(1),
   creatorId: z.string().min(1),
   gameId: z.string().min(1),
   branchId: z.string().min(1),
-  state: z.enum(['done', 'failed', 'cancelled']),
+  aiurIssueNumber: z.number().nullish(),
   plan: z.object({ title: z.string().trim().min(1) }),
 });
+const TerminalJob = QaJob.extend({ state: z.enum(['done', 'failed', 'cancelled']) });
 
 async function readQaApi(
   origin: string,
@@ -73,6 +80,63 @@ export async function resolveTerminalChat(
   };
 }
 
+/** The newest finished task of the QA maker that Activity shows as a card of its own. */
+export async function latestTerminalJob(
+  origin: string,
+  gameId: string,
+  ownerId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<string> {
+  const path = `/api/v1/jobs?gameId=${encodeURIComponent(gameId)}`;
+  const response = await readQaApi(origin, path, qa, request, 'QA tasks');
+  if (!response.ok) throw new Error(`QA tasks returned HTTP ${response.status}`);
+  const { jobs } = z.object({ jobs: z.array(z.unknown()) }).parse(await response.json());
+  const finished = jobs.flatMap((job) => TerminalJob.safeParse(job).data ?? []);
+  // Activity lists a task that has an issue under that issue, and one title on two cards cannot be told apart.
+  // The API returns the oldest task first.
+  const job = finished
+    .filter(({ creatorId, aiurIssueNumber }) => creatorId === ownerId && aiurIssueNumber == null)
+    .filter(({ plan }) => finished.filter((other) => other.plan.title === plan.title).length === 1)
+    .at(-1);
+  if (!job) throw new CheckUnavailable('unchecked: the QA game has no finished task to ask about');
+  return job.id;
+}
+
+/** A task the QA maker asked for, in any of its games, that has not finished: the one named, or the newest. */
+export async function resolveOpenTask(
+  origin: string,
+  jobId: string,
+  ownerId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<OpenTaskTarget> {
+  const response = await readQaApi(origin, '/api/v1/jobs?state=active', qa, request, 'QA tasks');
+  if (!response.ok) throw new Error(`QA tasks returned HTTP ${response.status}`);
+  const { jobs } = z.object({ jobs: z.array(QaJob) }).parse(await response.json());
+  // The API returns the oldest task first.
+  const job = jobs.filter(({ id, creatorId }) => creatorId === ownerId && (jobId === 'latest' || id === jobId)).at(-1);
+  if (job) return { surface: 'ticket', gameId: job.gameId, openJob: { id: job.id, title: job.plan.title } };
+  if (jobId === 'latest') throw new CheckUnavailable('unchecked: the QA maker has no unfinished task to ask about');
+  throw new Error('the task must be an unfinished job of the QA maker');
+}
+
+/** Release the draft that New Game Talk opened for the check. */
+export async function closeQaDraft(
+  origin: string,
+  draftId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<void> {
+  const response = await request(`${origin}/api/v1/game-drafts/${encodeURIComponent(draftId)}/abandon`, {
+    method: 'POST',
+    headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`closing the New Game draft returned HTTP ${response.status}`);
+}
+
 /** Read-only preflight: the disabled game answerer is unchecked; other HTTP errors still fail the check. */
 export async function requireChatAvailable(
   origin: string,
@@ -81,6 +145,11 @@ export async function requireChatAvailable(
   request: typeof fetch = fetch,
 ): Promise<void> {
   if (target.surface === 'executor') return requireExecutorThread(origin, qa, request);
+  // Talk has no thread to read before its page opens a draft.
+  if (target.surface === 'new-game') return;
+  // An unfinished task's thread is a stream; its answers come from the same place as the game's own chat.
+  if ('openJob' in target)
+    return requireChatAvailable(origin, { surface: 'editor', gameId: target.gameId }, qa, request);
   const mainConversation = gameChatScope(target) !== undefined;
   const path = chatHistoryPath(target);
   const response = await readQaApi(origin, path, qa, request, 'chat history');

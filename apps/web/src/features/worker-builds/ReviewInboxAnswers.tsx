@@ -79,6 +79,12 @@ export function keyOf(review: WorkerReview): string {
   return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}${reviewTaskSuffix(review)}`;
 }
 
+/** A task opened before its review had loaded is a plain question. Only this review can show its game. */
+export const isReviewOf = (review: WorkerReview, command: ReviewCommand) =>
+  review.kind !== 'standalone-preview' &&
+  review.gameId === commandSource(command) &&
+  review.round.id === command.review_round_id;
+
 export function commandKey(command: ReviewCommand): string {
   return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -78,6 +78,7 @@ function renderAt(entry: string) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   resetReviewDrafts();
   mockedApi.mockReset();
@@ -117,6 +118,29 @@ it('offers Retry, not the empty copy, when the game’s reviews fail to load', a
   expect(await screen.findByText('Reviews could not be loaded.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(screen.queryByText('No reviews right now.')).not.toBeInTheDocument();
+});
+
+// An answer can get lost, as when a phone sleeps in the middle of it. The page must not stay empty for good (#3724).
+it.each([
+  ['previews', 'Previews could not be loaded.'],
+  ['review-rounds', 'Previews could not be loaded.'],
+  ['commands', 'Reviews could not be loaded.'],
+])('says so when the answer for the %s never comes, and asks again', async (list, message) => {
+  vi.useFakeTimers();
+  serve([]);
+  const answer = mockedApi.getMockImplementation()!;
+  let lost = true;
+  mockedApi.mockImplementation((path, init) =>
+    lost && path === `/games/${game.id}/${list}` ? new Promise(() => {}) : answer(path, init),
+  );
+  renderAt('/blobs/review');
+  await act(() => vi.advanceTimersByTimeAsync(21_000));
+  expect(screen.getByRole('alert')).toHaveTextContent(message);
+
+  lost = false;
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByText('No reviews right now.')).toBeVisible();
 });
 
 // The list follows the same rule: a list this account may not see is not a load failure to retry.
