@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 function Example({ heading = false, visible = true }: { heading?: boolean; visible?: boolean }) {
-  const views = useJobTicketViews(buildChatJob(), heading, undefined, visible, []);
+  const views = useJobTicketViews(buildChatJob(), heading, visible, []);
   return (
     <TaskScope layout={views.layout} thread={views.thread}>
       {views.navigation}

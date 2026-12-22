@@ -43,6 +43,43 @@ test('the in-play chat names the task and keeps messages out of its header', asy
   await expectClearHeader(chat, '.build-chat-chat-head', '.build-chat-tabs', job.plan.title);
 });
 
+// Kevin, 2026-12-22: "pin message chats to the bottom in all contexts", and the switch "to take up full width".
+for (const place of ['Activity', 'the in-play menu'])
+  test(`a short chat from ${place} has its message box at the bottom and a full-width switch`, async ({
+    page,
+  }, info) => {
+    await installTaskChat(page, 2);
+    await page.route('**/api/v1/games/*/workers?activity=1', (route) => route.fulfill({ json: { workers: [] } }));
+    await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
+    await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
+    const inPlay = place !== 'Activity';
+    // The wide window shows the details beside the messages, so it has no switch.
+    const wide = !inPlay && info.project.name !== 'phone';
+    await page.goto(inPlay ? '/all?test' : `/all/activity?game=${job.gameId}`);
+    if (inPlay) await openBuildChat(page);
+    else
+      await page
+        .getByRole('button', { name: new RegExp(job.plan.title) })
+        .first()
+        .click();
+    const chat = inPlay ? page.locator('.build-chat-panel') : page.getByRole('dialog', { name: job.plan.title });
+    await expect(chat.getByText(lines[1]!)).toBeVisible();
+    await expect(chat.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
+    const height = page.viewportSize()!.height;
+    const box = async (part: Locator) => (await part.boundingBox())!;
+    await expect.poll(async () => (await box(chat)).height).toBeGreaterThan(height * 0.85);
+    const [frame, field, last] = [
+      await box(chat),
+      await box(chat.locator('aiur-composer')),
+      await box(chat.getByText(lines[1]!)),
+    ];
+    expect(frame.y + frame.height - (field.y + field.height)).toBeLessThan(30);
+    expect(field.y - (last.y + last.height)).toBeLessThan(70);
+    const tabs = chat.getByRole('group', { name: 'Conversation' });
+    if (wide) await expect(tabs).toHaveCount(0);
+    else expect((await box(tabs)).width).toBeGreaterThan(frame.width - 40);
+  });
+
 test('Ask for a change while playing keeps messages out of its header', async ({ page }) => {
   // This chat is selected at build time. Run with the private conversation enabled, as on the preview.
   // eslint-disable-next-line no-restricted-properties
@@ -134,7 +171,7 @@ async function expectClearHeader(chat: Locator, header: string, last: string, na
   const box = async (part: Locator) => (await part.boundingBox())!;
   await expect
     .poll(async () => {
-      const [behind, front] = [await box(chat.getByText(lines[9]!)), await box(title)];
+      const [behind, front] = [await box(chat.getByText(lines[4]!)), await box(title)];
       const distance = behind.y + behind.height / 2 - (front.y + front.height / 2);
       await log.evaluate((el, by) => (el.scrollTop += by), distance);
       return Math.abs(distance);
@@ -159,12 +196,12 @@ async function expectClearHeader(chat: Locator, header: string, last: string, na
     .toBeLessThan(8);
 }
 
-async function installTaskChat(page: Page) {
+async function installTaskChat(page: Page, count = lines.length) {
   await installBuildRoutes(page);
   await page.route('**/api/v1/games/*/tickets/*/detail*', (route) =>
     route.fulfill({ json: { title: job.plan.title, status: 'working', media: [], timeline: [] } }),
   );
-  const events = lines.map((text, index) => {
+  const events = lines.slice(0, count).map((text, index) => {
     const id = `m_${String(index).padStart(2, '0')}`;
     const value = message(id, 'text', { actor: index % 2 ? 'agent' : 'creator', text });
     return `id: ${index + 1}\nevent: message\ndata: ${JSON.stringify(value)}\n\n`;

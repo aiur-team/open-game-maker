@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -54,10 +55,11 @@ const pages: Record<string, unknown> = {
 };
 const sent = { id: 'm_1', job_id: 'j_1', at: '2026-12-21T00:00:00Z', actor: 'creator', kind: 'text', text: draft };
 
-function openChat(props: Partial<Parameters<typeof Chat>[0]> = { job }) {
+function openChat(props: Partial<Parameters<typeof Chat>[0]> = { job }, behind?: ReactNode) {
   const chat = (next: typeof props) => (
     <QueryClientProvider client={client}>
       <Chat onBack={() => {}} {...next} />
+      {behind}
     </QueryClientProvider>
   );
   const client = new QueryClient();
@@ -215,7 +217,7 @@ it('reads again after confirming only what was refused, so the game behind the c
     const work = useChatWork(started, owner.id).get('j_2');
     return <output>{`Executor ${executor}, commands ${!isPending && !denied}, work ${work && 'read'}`}</output>;
   };
-  openChat({ job, headerActions: <Behind /> });
+  openChat({ job }, <Behind />);
   // The task's thread cannot be read either, so its chat asks at once.
   await screen.findByRole('heading', { name: 'Confirm your sign-in' });
   expect(screen.getByText('Executor false, commands false, work null')).toBeVisible();

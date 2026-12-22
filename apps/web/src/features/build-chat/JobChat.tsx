@@ -10,14 +10,11 @@ export function JobChat({
   job,
   title,
   onClose,
-  suspended,
   onMessages,
 }: {
   job: MemberJob;
   title: string;
   onClose(): void;
-  /** Another sheet is open over the window. */
-  suspended: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
 }) {
   return (
@@ -36,7 +33,6 @@ export function JobChat({
         onBack={onClose}
         heading={false}
         conversationTitle={title}
-        suspendLimitSheet={suspended}
         onMessages={onMessages}
       />
     </AiurConversation>

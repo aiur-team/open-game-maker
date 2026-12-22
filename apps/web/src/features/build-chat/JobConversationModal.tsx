@@ -6,17 +6,17 @@ import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { saysNow, untilAnswered, useLastAnswer } from '../../routes/admin/last-answer';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
-import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
+import { GlassDialog } from '../../components/glass';
 import { conversationKey } from '../worker-builds/review-conversation-target';
+import { TicketChatHeader } from '../worker-builds/TicketChatHeader';
 import { TicketConversation } from '../worker-builds/TicketConversation';
-import { useAgentModelSettings } from './AgentModelSettings';
+import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
 import { JobChat } from './JobChat';
 import { useMyJobs } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 import './conversation-modal.css';
-import { Icon } from '../../components/Icon';
 
 // A conversation over the current screen (M2, A2b): the task window, or a plain chat for a job that has no ticket yet.
 // When aiur ships the embeddable conversation the element replaces the chat inside; until then it is the build chat.
@@ -78,33 +78,21 @@ function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: stri
   );
 }
 
+/** A job without a task yet has only its chat, under the task window's header. */
 function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
-  const title = buildChatTitle(job.branchId, job.plan.title);
-
   return (
-    <>
-      <GlassDialog
-        backdropClassName="job-conversation-backdrop"
-        title={title}
-        className="conversation-dialog job-conversation-models"
-        onClose={close}
-        inert={settingsOpen}
-        renderHeading={(heading, id) => (
-          <GlassPinnedNav className="conversation-dialog-head">
-            <h2 id={id}>{heading}</h2>
-          </GlassPinnedNav>
-        )}
-      >
-        <div className="job-conversation-actions">
-          {settingsButton}
-          <GlassOrb size="sm" aria-label="Close" onClick={close}>
-            <Icon name="close" />
-          </GlassOrb>
-        </div>
-        <JobChat job={job} title={title} onClose={close} suspended={settingsOpen} />
-      </GlassDialog>
-      {settingsSheet}
-    </>
+    <GlassDialog
+      backdropClassName="job-conversation-backdrop"
+      title={job.plan.title}
+      className="conversation-dialog ticket-conversation-dialog ticket-chat job-conversation-models"
+      onClose={close}
+      renderHeading={(_title, id) => (
+        <>
+          <GlowBackdrop presentation="canvas" />
+          <TicketChatHeader title={job.plan.title} titleId={id} onBack={close} />
+          <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
+        </>
+      )}
+    />
   );
 }

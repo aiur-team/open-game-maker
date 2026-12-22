@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 
 import { GlassPinnedNav } from '../../components/glass';
@@ -22,7 +22,6 @@ import type { StreamedChatMessage } from './stream';
 export function useJobTicketViews(
   job: MemberJob | undefined,
   heading: boolean,
-  headerActions: ReactNode,
   visible: boolean | undefined,
   messages: readonly StreamedChatMessage[],
 ) {
@@ -64,13 +63,7 @@ export function useJobTicketViews(
         {tabs}
       </>
     ) : (
-      !closed &&
-      (tabs || (!heading && headerActions)) && (
-        <GlassPinnedNav className="build-chat-tabs">
-          {tabs}
-          {!heading && headerActions}
-        </GlassPinnedNav>
-      )
+      tabs && <GlassPinnedNav className="build-chat-tabs">{tabs}</GlassPinnedNav>
     );
   return {
     layout: outerLayout ?? layout,

@@ -32,10 +32,9 @@ it('keeps finished history accessible with sending disabled when there is no tas
   useConversation.getState().open('j_1');
   renderModal();
 
-  const title = 'Moon gate · Main version';
-  const dialog = screen.getByRole('dialog', { name: title });
-  expect(screen.getByRole('heading', { name: title })).toBeVisible();
-  expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
+  const dialog = screen.getByRole('dialog', { name: 'Moon gate' });
+  expect(screen.getByRole('heading', { name: 'Moon gate' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Moon gate · Main version build chat' })).toBeInTheDocument();
   const composer = dialog.querySelector<AiurComposer>('aiur-composer')!;
   await expect(composer.onSend!('Why did this task fail?', [])).rejects.toThrow();
   expect(calls.filter(({ method }) => method === 'POST')).toEqual([]);

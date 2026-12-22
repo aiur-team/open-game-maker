@@ -40,7 +40,7 @@ test('opens a build conversation through the voice check path', async ({ page, b
   expect((await log.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height);
   const tab = conversation.getByRole('button', { name: 'Task', exact: true });
   if (await tab.count()) await tab.click();
-  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
   await expect(conversation.getByRole('button', { name: /^(?:Close|Back)$/ })).toBeVisible();
 });
 

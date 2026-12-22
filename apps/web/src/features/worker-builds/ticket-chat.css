@@ -126,13 +126,6 @@
   backdrop-filter: none;
 }
 
-/* The board's thread sits on the composer (`justify-content: flex-end`) and still scrolls back to the first message. */
-.ticket-chat .build-chat-messages::before {
-  flex: 1 0 0;
-  margin-bottom: -10px;
-  content: '';
-}
-
 /* WorkflowProgress.dc.html's pane thread also carries chat.css's `.chat-thread` padding (TicketChat.dc.html's
    phone thread does not), so the Edit pane always has it and the Activity dialog has it from 700px up. */
 .edit-workspace-chat.ticket-chat .build-chat-messages {

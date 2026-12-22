@@ -1,7 +1,7 @@
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import type { JobModelSettings, MemberJob } from '@ogm/contracts';
+import type { MemberJob } from '@ogm/contracts';
 
 import { useConversation } from './conversation';
 import { JobConversationModal } from './JobConversationModal';
@@ -9,7 +9,6 @@ import { JobConversationModal } from './JobConversationModal';
 const state = vi.hoisted(() => ({
   userId: 'admin',
   canAdmin: true,
-  modelSettings: { configuredRoutes: null } as JobModelSettings,
   jobs: [] as Array<{
     id: string;
     gameId: string;
@@ -58,7 +57,6 @@ beforeEach(() => {
   calls.length = 0;
   state.userId = 'admin';
   state.canAdmin = true;
-  state.modelSettings = { configuredRoutes: null };
   state.jobs = [
     {
       id: 'j_1',
@@ -87,9 +85,7 @@ beforeEach(() => {
             ? { title: 'Moon gate', status: 'working', media: [], timeline: [] }
             : url.endsWith('/stills')
               ? { stills: [], pending: 0 }
-              : url.endsWith('/model-settings')
-                ? state.modelSettings
-                : { status: 'answered' };
+              : { status: 'answered' };
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' },

@@ -25,8 +25,6 @@ export function TicketConversationBody({
   desktop,
   job,
   ready,
-  settingsOpen,
-  settingsButton,
   titleId,
   onOpen,
   onClose,
@@ -40,8 +38,6 @@ export function TicketConversationBody({
   job?: MemberJob;
   /** Whether `job` is final: until then the message bar waits, since the build brings its own. */
   ready: boolean;
-  settingsOpen: boolean;
-  settingsButton: ReactNode;
   titleId: string;
   onOpen(related: ConversationTarget): void;
   onClose(): void;
@@ -88,7 +84,6 @@ export function TicketConversationBody({
             <path d="M4 5h16v11H9l-5 4V5z" />
           </svg>
         </a>
-        {settingsButton}
         {!desktop && links}
       </div>
     </TaskDetails>
@@ -132,7 +127,7 @@ export function TicketConversationBody({
           className={desktop ? 'tkm-chat chat' : 'ticket-chat-column'}
         >
           {job ? (
-            <JobChat job={job} title={title} onClose={onClose} suspended={settingsOpen} onMessages={keepRows} />
+            <JobChat job={job} title={title} onClose={onClose} onMessages={keepRows} />
           ) : (
             <Conversation composer={ready ? data.composer : undefined}>
               <TaskThread />

@@ -1,7 +1,6 @@
 import { useContext, useState, type ReactNode } from 'react';
 import type { MemberJob } from '@ogm/contracts';
 import { GlassDialog } from '../../components/glass';
-import { useAgentModelSettings } from '../build-chat/AgentModelSettings';
 import { ChatCovered } from '../build-chat/stop-composer-voice';
 import { useTaskJob } from '../build-chat/useTaskJob';
 import { conversationKey, type ConversationTarget } from './review-conversation-target';
@@ -66,35 +65,29 @@ function TaskWindow({
   // The approved desktop window (#3384) shows the details beside the messages, so it has no tabs.
   const desktop = useActivityDesktop() && !core;
   const { job, ready } = useTaskJob(core ? undefined : ticket, jobs, jobsLoading);
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
   return (
-    <>
-      <GlassDialog
-        title={ticket.title}
-        className={`conversation-dialog ticket-conversation-dialog ticket-chat${core ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
-        backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
-        closeOnBackdrop={desktop}
-        inert={settingsOpen || covered}
-        onClose={onClose}
-        renderHeading={(_title, titleId) => (
-          <TicketConversationBody
-            ticket={ticket}
-            creatorId={creatorId}
-            showArtifacts={showArtifacts}
-            initialTab={initialTab}
-            reviewVoice={reviewVoice}
-            desktop={desktop}
-            job={job}
-            ready={ready}
-            settingsOpen={settingsOpen}
-            settingsButton={settingsButton}
-            titleId={titleId}
-            onOpen={onOpen}
-            onClose={onClose}
-          />
-        )}
-      />
-      {settingsSheet}
-    </>
+    <GlassDialog
+      title={ticket.title}
+      className={`conversation-dialog ticket-conversation-dialog ticket-chat${core ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
+      backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
+      closeOnBackdrop={desktop}
+      inert={covered}
+      onClose={onClose}
+      renderHeading={(_title, titleId) => (
+        <TicketConversationBody
+          ticket={ticket}
+          creatorId={creatorId}
+          showArtifacts={showArtifacts}
+          initialTab={initialTab}
+          reviewVoice={reviewVoice}
+          desktop={desktop}
+          job={job}
+          ready={ready}
+          titleId={titleId}
+          onOpen={onOpen}
+          onClose={onClose}
+        />
+      )}
+    />
   );
 }
