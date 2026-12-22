@@ -116,6 +116,27 @@ it('shows where the task stands and its links on the Task tab, with no Reviews c
   expect(screen.getByText('Message thread')).toBeVisible();
 });
 
+// #3825: the task stays open when a refresh gets no answer, and so does its link.
+it('keeps the issue link when a refresh gets no answer, until the task is refused', async () => {
+  const { client } = show();
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  const link = () => screen.queryByRole('link', { name: 'Issue on GitHub' });
+  await waitFor(() => expect(link()).toHaveAttribute('href', detail.issueUrl));
+  const askAgain = async (answer: typeof readDetail) => {
+    readDetail = answer;
+    await act(() => client.refetchQueries({ queryKey: ['task-detail'] }));
+    // The screen hears of the answer a moment after the request ends.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+  await askAgain(lost);
+  expect(link()).toBeVisible();
+  await askAgain(refuse);
+  expect(link()).toBeNull();
+  await askAgain(lost);
+  expect(link()).toBeNull();
+});
+
 // #3329: the closed panel editor keeps the chat's composer on the page, so the task header must not come with it.
 it('keeps the thread, without the task header, while the editor chat is closed on the Task tab', () => {
   const view = show();

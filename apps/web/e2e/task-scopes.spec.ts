@@ -355,7 +355,6 @@ test('shows the pending and answered states when a task decision is made', async
   await page.evaluate(() => (window.__ogmHost!.get('jobs') as { open(id: string): void }).open('j_road'));
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Requests, .* open$/ }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Tasks' }).locator('.past .pill', { hasText: 'Blue forest' }),
-  ).toBeVisible();
+  await tasks.getByRole('button', { name: /^Past Requests/ }).click();
+  await expect(tasks.locator('.past .pill', { hasText: 'Blue forest' })).toBeVisible();
 });

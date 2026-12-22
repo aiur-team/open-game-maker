@@ -15,17 +15,16 @@
 }
 .task-screen .task-content {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: max(14px, var(--safe-l));
+  right: max(14px, var(--safe-r));
   top: calc(var(--safe-t) + 80px);
   bottom: 0;
-  max-width: 760px;
+  max-width: 732px;
   margin: auto;
-  padding-inline: max(14px, var(--safe-l)) max(14px, var(--safe-r));
   display: flex;
   flex-direction: column;
   gap: 16px;
-  overflow: hidden;
+  overflow: visible clip;
 }
 .task-screen .task-content > * {
   flex: none;
@@ -37,7 +36,7 @@
   flex-direction: column;
   gap: 16px;
   overflow: auto;
-  /* The list scrolls edge to edge, so the glow of the requests that wait is not cut at the sides. */
+  /* The list scrolls past the column, so the glow of the requests that wait is not cut at the sides. */
   margin-inline: -14px;
   padding: 3px 17px 24px;
 }
