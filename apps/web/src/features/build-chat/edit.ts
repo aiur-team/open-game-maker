@@ -13,8 +13,9 @@ export function editAdmissionKey(draft?: EditDraft, target?: VoiceTarget): strin
   );
 }
 
+/** The task's own name comes first, so a header cut short on a phone still says which chat this is (#3662). */
 export function buildChatTitle(branchId: string, title: string): string {
-  return branchId === 'main' ? ['Main version', title].filter(Boolean).join(' · ') : title;
+  return branchId === 'main' ? [title, 'Main version'].filter(Boolean).join(' · ') : title;
 }
 
 export function editJobRequest(
