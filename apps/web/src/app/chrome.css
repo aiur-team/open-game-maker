@@ -431,13 +431,13 @@ body:has(> .studio-activity-banner) .games-screen {
 
 .studio-library-sheet-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
 }
 
 .studio-library-sheet-head > .ogm-glass-orb:last-child {
   width: 44px;
   height: 44px;
+  margin-inline-start: auto;
 }
 
 .studio-library-places {

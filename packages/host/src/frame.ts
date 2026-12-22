@@ -307,7 +307,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       }
       return;
     }
-    if (observedInput(event, overlay)) return;
+    if (observedInput(event, overlay, options.onRawKey)) return;
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();

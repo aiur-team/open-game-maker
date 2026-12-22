@@ -7,26 +7,14 @@ export type StreamedChatMessage = Omit<BuildChatMessage, 'id' | 'kind'> & {
   kind: string;
   optimistic?: boolean;
   awaitingAdmission?: boolean;
+  /** The API is answering this message: the id its reply will have in the same chat. */
+  answering?: string;
 };
 
 type EventSourceFactory = (url: string) => EventSource;
 
+/** Rows stay in the order the server sent them: their ids are random. A resent row is replaced where it stands. */
 export function reduceMessages(messages: StreamedChatMessage[], incoming: StreamedChatMessage): StreamedChatMessage[] {
-  return reconcileMessages(messages, incoming, 'id');
-}
-
-export function reduceMessagesInArrivalOrder(
-  messages: StreamedChatMessage[],
-  incoming: StreamedChatMessage,
-): StreamedChatMessage[] {
-  return reconcileMessages(messages, incoming, 'arrival');
-}
-
-function reconcileMessages(
-  messages: StreamedChatMessage[],
-  incoming: StreamedChatMessage,
-  order: 'id' | 'arrival',
-): StreamedChatMessage[] {
   if (
     incoming.optimistic &&
     incoming.awaitingAdmission &&
@@ -34,13 +22,13 @@ function reconcileMessages(
   )
     return messages.filter((message) => message.id !== incoming.id);
   const next = messages.filter((message) => {
-    if (message.id === incoming.id) return order === 'arrival';
+    if (message.id === incoming.id) return true;
     return incoming.optimistic || !matchesOptimistic(message, incoming);
   });
-  const index = order === 'arrival' ? next.findIndex((message) => message.id === incoming.id) : -1;
+  const index = next.findIndex((message) => message.id === incoming.id);
   if (index === -1) next.push(incoming);
   else next[index] = incoming;
-  return order === 'arrival' ? next : next.sort((left, right) => left.id.localeCompare(right.id));
+  return next;
 }
 
 export function chatStreamUrl(jobId: string, since: number): string {
