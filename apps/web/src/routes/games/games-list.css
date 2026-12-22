@@ -26,11 +26,6 @@
   scroll-margin-top: var(--bar);
 }
 
-/* Coming soon: cover art is grey; the badge and separate logo keep their colour. */
-.game-cover[data-coming-soon] > :not(.game-new-badge, .game-logo, :has(.game-logo)) {
-  filter: grayscale(1);
-}
-
 /* Game card */
 .games-screen .game-tile {
   overflow: hidden;

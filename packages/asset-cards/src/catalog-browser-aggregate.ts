@@ -7,6 +7,7 @@ import {
   type BrowserNode,
   type BrowserQuery,
 } from './catalog-browser.js';
+import { catalogPreviewImage, catalogTileImage } from './catalog-media.js';
 import { generatedSets } from './catalog-state.js';
 import type { CatalogAsset } from './catalog.js';
 
@@ -16,6 +17,24 @@ export type BrowserAggregateState = {
   views: string[];
   categories: (BrowserCategory & { packIds: string[]; representatives: [string, CatalogAsset][] })[];
 };
+
+const preferredArtwork = (asset: CatalogAsset) => Boolean(catalogPreviewImage(asset) || isBrowserAudio(asset));
+
+/** Fill spare sample slots with source-only cards, replacing them if explicit artwork is available. */
+function addSample(samples: CatalogAsset[], candidate: CatalogAsset, limit: number, distinctPacks: boolean) {
+  const preferred = preferredArtwork(candidate);
+  const duplicate = distinctPacks ? samples.findIndex((sample) => sample.pack.id === candidate.pack.id) : -1;
+  if (duplicate >= 0) {
+    if (!preferred || preferredArtwork(samples[duplicate]!)) return false;
+    samples.splice(duplicate, 1);
+  }
+  const fallback = preferred ? samples.findIndex((sample) => !preferredArtwork(sample)) : -1;
+  if (fallback >= 0) samples.splice(fallback, 0, candidate);
+  else if (samples.length < limit) samples.push(candidate);
+  else return false;
+  if (samples.length > limit) samples.pop();
+  return true;
+}
 
 /** Accumulate the same category counts and representative art for live and published browser pages. */
 export function catalogBrowserAggregate(
@@ -37,12 +56,6 @@ export function catalogBrowserAggregate(
   const views = new Set(initial?.views);
   let trail = initial?.trail ?? [];
   const root = browse.path.length === 0;
-  const hasArtwork = (asset: CatalogAsset) =>
-    asset.previews.thumb ||
-    asset.previews.specimen ||
-    asset.previews.diorama ||
-    asset.previews.sheet ||
-    isBrowserAudio(asset);
   const add = (
     asset: CatalogAsset,
     amount: number,
@@ -65,19 +78,16 @@ export function catalogBrowserAggregate(
     category.packIds.add(asset.pack.id);
     const limit = !root && isBrowserAudio(asset) ? 1 : 4;
     for (const candidate of samples) {
-      if (!hasArtwork(candidate)) continue;
+      if (!catalogTileImage(candidate) && !isBrowserAudio(candidate)) continue;
       const child = root && path[1];
-      if (child && category.representatives.size < limit && !category.representatives.has(child.id)) {
-        category.representatives.set(child.id, candidate);
-        remember?.(candidate);
+      if (child) {
+        const prior = category.representatives.get(child.id);
+        if (prior ? preferredArtwork(candidate) && !preferredArtwork(prior) : category.representatives.size < limit) {
+          category.representatives.set(child.id, candidate);
+          remember?.(candidate);
+        }
       }
-      if (
-        category.samples.length < limit &&
-        (!root || !category.samples.some((sample) => sample.pack.id === candidate.pack.id))
-      ) {
-        category.samples.push(candidate);
-        remember?.(candidate);
-      }
+      if (addSample(category.samples, candidate, limit, root)) remember?.(candidate);
     }
   };
   return {

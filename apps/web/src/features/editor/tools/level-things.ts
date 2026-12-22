@@ -56,7 +56,8 @@ function shownInGame<Change>(
     const doc = intents.at(-1)?.doc ?? designOf(shell);
     const patches = intents.flatMap((intent) => intent.patches);
     try {
-      editor.frame?.applyDesign(sessionStore.getState().headRev, doc, patches);
+      /* The game may refuse a spot on the way. A refused last one is taken back when it is saved. */
+      editor.frame?.applyDesign(sessionStore.getState().headRev, doc, patches, () => undefined);
     } catch {
       /* The frame takes nothing while it loads. The next one shows it, and what is saved is not lost. */
     }

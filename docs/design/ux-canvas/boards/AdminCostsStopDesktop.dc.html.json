@@ -1,0 +1,16 @@
+{
+  "id": "AdminCostsStopDesktop.dc.html",
+  "order": [
+    "135679",
+    "1762972771951463656378734100218547875736998644362437072287002879356268"
+  ],
+  "board": {
+    "x": 4560,
+    "y": 5640,
+    "w": 1440,
+    "h": 900,
+    "title": "Admin: costs, confirm stopping Netlify, desktop (#3721)",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

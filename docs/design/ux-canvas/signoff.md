@@ -197,6 +197,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | Settings, Admin, Users, UsersInvite, UserType | signed off (#2583, 2026-12-12): wave 3 for Settings, UsersInvite and UserType, wave 4 for Admin and Users. Settings (GitHub row, #2616) and Admin (#2621) changed in the held pass: Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | Settings: gas icon. Wave 3: one header on every settings and admin page (no GM logo, Back level with the menu orb, title centred). Wave 4: one user list (`.ulist`, role-coloured avatars) on Users and Admin | C (Settings), waves 3–4 |
 | SettingsGithubOff (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | Settings with GitHub not connected (#2616) | held |
 | AdminImport, AdminImportError, AdminImportDone, AdminImportDesktop, AdminMail, AdminMailOpen, AdminMailDesktop (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | import a game, and the mail outbox (#2621) | held |
+| AdminCosts and its 17 state and desktop boards (new) | drafted 12-21; awaiting his look | — | provider costs, limits and the emergency stop (#3721) | held |
 | UsersLandscape | signed off by Executor default (#2583, 2026-12-12; Kevin away) | — | waves 3–4, as Users | waves 3–4 |
 | Prod* (12) | no verdict yet | — | prod stills | — |
 
