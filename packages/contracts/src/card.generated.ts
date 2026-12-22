@@ -978,6 +978,7 @@ export type AssetCard = SubkindByKind & {
     | "chunky-low-poly"
     | "detailed-low-poly"
     | "simple-low-poly"
+    | "stylized-3d"
     | "pixel-art"
     | "flat-cartoon"
     | "isometric-2d"
@@ -1525,12 +1526,13 @@ export interface Describe {
   )[];
   condition?: "new" | "worn" | "damaged" | "broken" | "ruined" | "overgrown";
   /**
-   * C2 §2 starter families, plus photoreal (ambientCG/Poly Haven textures; not a creation choice yet) and any (style-neutral: most audio, UI sounds, particle masks, fonts).
+   * Current Look families, plus simple-low-poly for legacy cards and any for style-neutral assets such as audio, UI sounds, particle masks and fonts.
    */
   style_family?:
     | "chunky-low-poly"
     | "detailed-low-poly"
     | "simple-low-poly"
+    | "stylized-3d"
     | "pixel-art"
     | "flat-cartoon"
     | "isometric-2d"
@@ -4430,12 +4432,13 @@ export interface Tool {
   /**
    * Style families the tool's output fits.
    *
-   * Items: C2 §2 starter families, plus photoreal (ambientCG/Poly Haven textures; not a creation choice yet) and any (style-neutral: most audio, UI sounds, particle masks, fonts).
+   * Items: Current Look families, plus simple-low-poly for legacy cards and any for style-neutral assets such as audio, UI sounds, particle masks and fonts.
    */
   styles?: (
     | "chunky-low-poly"
     | "detailed-low-poly"
     | "simple-low-poly"
+    | "stylized-3d"
     | "pixel-art"
     | "flat-cartoon"
     | "isometric-2d"

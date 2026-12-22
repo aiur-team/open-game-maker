@@ -15,7 +15,7 @@ import {
 import type { GmContext } from './command.js';
 import { resolveContainedPath } from './context.js';
 import { inventoryGameSlug } from './decision-inventory.js';
-import { workspaceRoot } from './outbox.js';
+import { gameMetadataDir, workspaceRoot } from './outbox.js';
 import { captureApprovedState, compareApprovedState } from './look/approved-state-capture.js';
 import { writeApprovedStateReceipt } from './look/approved-state-receipt.js';
 import { buildFingerprint, verifyLocalBuild } from './look/parity-build.js';
@@ -99,6 +99,7 @@ export async function checkApprovedState(
       if (options.base || options.screen) throw error;
       return result;
     }
+    if (game === root) game = gameMetadataDir(game, root);
     const current = readApprovals(root, game);
     const base = baseSha(root, options.base);
     const previous = base ? readApprovals(root, game, base) : [];

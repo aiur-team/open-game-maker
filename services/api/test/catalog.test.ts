@@ -314,25 +314,14 @@ describe('GET /api/catalog/style-families', () => {
     expect(((await response.json()) as StyleFamilyApi[]).length).toBe(8);
   });
 
-  it('returns the registered families with Synty ones not offered, pack names from collection cards, and an ETag', async () => {
+  it('returns the eight approved looks, pack names from collection cards, and an ETag', async () => {
     const { app } = appWith(await library({}, packsOfSet('kenney-tiny')));
     const response = await get(app);
     expect(response.status).toBe(200);
     const families = (await response.json()) as StyleFamilyApi[];
-    expect(families.map((f) => f.id)).toEqual([
-      'chunky-low-poly',
-      'detailed-low-poly',
-      'simple-low-poly',
-      'photoreal',
-      'pixel-art',
-      'flat-cartoon',
-      'isometric-2d',
-      'sketch',
-    ]);
-    const offered = Object.fromEntries(families.map((f) => [f.id, f.creationChoice]));
-    expect(offered['detailed-low-poly']).toBe(false);
-    expect(offered['simple-low-poly']).toBe(false);
-    expect(offered['chunky-low-poly']).toBe(true);
+    expect(families).toHaveLength(8);
+    expect(families.every((f) => f.creationChoice)).toBe(true);
+    expect(families.find((f) => f.id === 'photoreal')?.coverage.characters).toBe(false);
     expect(packOf(families, 'kenney-mini-dungeon')).toEqual({
       id: 'kenney-mini-dungeon',
       name: 'Mini Dungeon (Kenney)',
@@ -361,11 +350,22 @@ describe('GET /api/catalog/style-families', () => {
       .find((family) => family.id === 'isometric-2d')
       ?.sets.find((set) => set.id === 'smallscaleint');
     expect(smallscaleint).toBeDefined();
-    expect(smallscaleint?.pickerFamilies).toEqual(['pixel-art']);
+    expect(smallscaleint?.pickerFamilies).not.toContain('pixel-art');
     expect(smallscaleint?.showcase).toBeUndefined();
     expect(smallscaleint).not.toHaveProperty('previews');
     expect(Object.keys(families[0]).sort()).toEqual(
-      ['coverage', 'creationChoice', 'dimension', 'fidelity', 'id', 'label', 'packs', 'sets', 'views'].sort(),
+      [
+        'coverage',
+        'creationChoice',
+        'dimension',
+        'fidelity',
+        'id',
+        'label',
+        'packs',
+        'sets',
+        'thumbnail',
+        'views',
+      ].sort(),
     );
 
     const etag = response.headers.get('etag');

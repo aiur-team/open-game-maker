@@ -1,20 +1,10 @@
 import { Link } from 'react-router';
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import {
-  GlassButton,
-  GlassPane,
-  GlassProgress,
-  GlassRow,
-  GlassSegmented,
-  GlassStatus,
-  GlassTag,
-  GlassWorkCard,
-} from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { useState, useSyncExternalStore } from 'react';
+import { GlassPane, GlassProgress, GlassSegmented, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
-import { activityWorkingCount, relatedEntries } from './activity-order';
+import { activityWorkingCount } from './activity-order';
 
 export type ActivityEntry = {
   key: string;
@@ -269,6 +259,27 @@ export function ActivityWorkViews({
   );
 }
 
+/** The table's bar and percent; a ticket still waiting in the plan has made no progress, which the board shows as 0%. */
+function ActivityTableProgress({ entry }: { entry: ActivityEntry }) {
+  const waiting = entry.status === 'Queued' || entry.status === 'Planned';
+  const percent = entry.percent ?? (waiting ? 0 : undefined);
+  if (percent == null) return null;
+  return (
+    <span className="activity-table-progress">
+      <GlassProgress
+        as="span"
+        size="lg"
+        value={percent}
+        label={`${entry.title} progress`}
+        tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
+      />
+      <span className="activity-number" data-tone={statusTone(entry)}>
+        {Math.round(percent)}%
+      </span>
+    </span>
+  );
+}
+
 function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; title: string }) {
   const sections = [
     { label: 'Live', rows: entries.filter(({ bucket }) => bucket === 'you' || bucket === 'work') },
@@ -309,7 +320,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                   </th>
                 </tr>
                 {rows.map((entry) => (
-                  <tr key={entry.key}>
+                  <tr key={entry.key} data-tone={statusTone(entry)}>
                     <td>
                       <GlassWorkCard
                         title={entry.title}
@@ -318,13 +329,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                         fallbackKey={entry.ticket ?? entry.key}
                       />
                     </td>
-                    <td>
-                      {entry.queuePosition == null
-                        ? entry.ticket
-                          ? `#${entry.ticket}`
-                          : '—'
-                        : `Q${entry.queuePosition}`}
-                    </td>
+                    <td>{entry.queuePosition != null && `Q${entry.queuePosition}`}</td>
                     <td>
                       <div className="activity-table-ticket">
                         <GlassWorkCard
@@ -339,26 +344,12 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                     <td>
                       <ActivityStatus entry={entry} />
                     </td>
-                    <td>—</td>
+                    {/* No agent per ticket in the Activity read yet; the board leaves the cell empty too. */}
+                    <td />
                     <td>
-                      {entry.percent == null ? (
-                        '—'
-                      ) : (
-                        <span className="activity-table-progress">
-                          <GlassProgress
-                            as="span"
-                            size="lg"
-                            value={entry.percent}
-                            label={`${entry.title} progress`}
-                            tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
-                          />
-                          <span className="activity-number" data-tone={statusTone(entry)}>
-                            {Math.round(entry.percent)}%
-                          </span>
-                        </span>
-                      )}
+                      <ActivityTableProgress entry={entry} />
                     </td>
-                    <td>{entry.estimate == null ? '—' : `~${entry.estimate} h`}</td>
+                    <td>{entry.estimate != null && `~${entry.estimate} h`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -366,81 +357,5 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
         </table>
       </div>
     </section>
-  );
-}
-
-export function ActivityDetail({
-  entry,
-  entries,
-  order,
-}: {
-  entry: ActivityEntry;
-  entries: ActivityEntry[];
-  order?: BuildOrderDocument;
-}) {
-  const issueUrl = entry.issueUrl && /^https?:\/\//i.test(entry.issueUrl) ? entry.issueUrl : undefined;
-  const { ref: chatRef, focusSelf: focusChat } = useFocusable();
-  const { ref: issueRef, focusSelf: focusIssue } = useFocusable({ focusable: Boolean(issueUrl) });
-  const related = (label: string, items: ActivityEntry[]): ReactNode =>
-    items.length > 0 && (
-      <section className="activity-group" aria-label={label}>
-        <h3 className="activity-caption">{label}</h3>
-        {items.map((item) => (
-          <GlassRow size="sm" key={item.key}>
-            <ActivityStatus entry={item} />
-            <span>
-              {item.ticket ? `#${item.ticket} ` : ''}
-              {item.title}
-            </span>
-          </GlassRow>
-        ))}
-      </section>
-    );
-  return (
-    <aside className="activity-sidebar" aria-label="Ticket details">
-      <GlassPane strong className="activity-detail">
-        <div className="activity-summary-heading">
-          {entry.ticket && <span className="activity-detail-text">#{entry.ticket}</span>}
-          <h2>{entry.title}</h2>
-          {entry.percent != null && (
-            <span className="activity-number" data-tone={statusTone(entry)}>
-              {Math.round(entry.percent)}%
-            </span>
-          )}
-        </div>
-        {entry.percent != null && (
-          <GlassProgress
-            value={entry.percent}
-            label={`${entry.title} progress`}
-            tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
-          />
-        )}
-        {entry.image && <img className="activity-detail-image" src={entry.image} alt="Latest round" />}
-        <div className="activity-detail-status">
-          <ActivityStatus entry={entry} />
-          {(entry.note || entry.gameTitle) && (
-            <span className="activity-detail-text">{entry.note ?? entry.gameTitle}</span>
-          )}
-        </div>
-        {related('After', relatedEntries(order, entry, entries, 'after'))}
-        {related('Unblocks', relatedEntries(order, entry, entries, 'unblocks'))}
-        <div className="activity-detail-actions">
-          <GlassButton ref={chatRef} tone="info" onFocus={() => focusChat()} onClick={entry.review ?? entry.open}>
-            {entry.review ? 'Open review' : 'Open chat'}
-          </GlassButton>
-          {issueUrl && (
-            <a
-              ref={issueRef}
-              className="ogm-glass-button"
-              href={issueUrl}
-              aria-label="Open the issue"
-              onFocus={() => focusIssue()}
-            >
-              <Icon name="activityExternal" />
-            </a>
-          )}
-        </div>
-      </GlassPane>
-    </aside>
   );
 }

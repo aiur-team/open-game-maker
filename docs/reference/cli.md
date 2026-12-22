@@ -206,6 +206,8 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
 jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu.
 For a finished task, use `ticket --terminal-job <job-id>` to check the Activity card and its own chat history.
+Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
+conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.

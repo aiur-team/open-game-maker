@@ -3,6 +3,17 @@ import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/in
 
 type Line = { key: string; path: string; state: string };
 
+/**
+ * The board's S-curve (Activity.dc.html lines 391-403): from the bottom of the card it needs to 9px above the card that
+ * waits, where the arrowhead takes over.
+ */
+function dependencyCurve(x1: number, y1: number, x2: number, y2: number) {
+  const end = y2 - 9;
+  const reach = Math.max(18, (y2 - 2 - y1) * 0.45);
+  const lean = (x2 - x1) * 0.2;
+  return `M${x1} ${y1} C${x1 + lean} ${y1 + reach} ${x2 - lean} ${end - reach} ${x2} ${end}`;
+}
+
 /** Connect published dependencies between the renderer's own ticket cards. */
 export function BuildOrderConnections({
   mapRef,
@@ -41,12 +52,11 @@ export function BuildOrderConnections({
           const x2 = (vertical ? target.left + target.width / 2 : target.left) - bounds.left;
           const y2 = (vertical ? target.top : target.top + target.height / 2) - bounds.top;
           const midX = (x1 + x2) / 2;
-          const midY = (y1 + y2) / 2;
           return [
             {
               key: `${index}-${edge.from}-${edge.to}`,
               path: vertical
-                ? `M${x1} ${y1} C${x1} ${midY} ${x2} ${midY} ${x2} ${y2}`
+                ? dependencyCurve(x1, y1, x2, y2)
                 : `M${x1} ${y1} C${midX} ${y1} ${midX} ${y2} ${x2} ${y2}`,
               state: edge.state ?? 'unknown',
             },
@@ -74,14 +84,14 @@ export function BuildOrderConnections({
             <marker
               key={state}
               id={`${marker}-${state}`}
-              viewBox="0 0 8 8"
-              refX="8"
-              refY="4"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto"
+              viewBox="0 0 12 9"
+              refX="6"
+              refY="2"
+              markerWidth="12"
+              markerHeight="9"
+              markerUnits="userSpaceOnUse"
             >
-              <path d="M0 0 L8 4 L0 8 Z" data-state={state} />
+              <path d="M0 0 L12 0 L6 9 Z" data-state={state} />
             </marker>
           ))}
         </defs>

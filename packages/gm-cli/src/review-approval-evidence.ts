@@ -43,7 +43,7 @@ export function reviewScreenLocks(
       String(ownerTicket) === ticket ||
       identifiers.includes(state.screen) ||
       identifiers.includes(state.scenario) ||
-      scopeApproval(root, game, changed, record)
+      scopeApproval(root, game, changed, record, trustedRef)
     );
   });
   // A visual round on a game with locks and no independently discoverable paths needs explicit screen evidence.
