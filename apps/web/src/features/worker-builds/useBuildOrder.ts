@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
+import { useCheckStands } from '../../routes/admin/last-answer';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 /**
@@ -24,7 +25,9 @@ export function useBuildOrder(
   });
   const off = features.data?.source === 'off';
   const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
-  const available = features.isError ? [] : listed;
+  // A refresh without an answer leaves the plan, and the chat opened from it, as they were (#3825).
+  const listKnown = useCheckStands(JSON.stringify([creatorId, gameId]), features, !features.isError);
+  const available = listKnown ? listed : [];
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
     queryKey: ['build-order', creatorId, gameId, feature],
@@ -33,7 +36,8 @@ export function useBuildOrder(
     staleTime: 15_000,
     refetchInterval: live && off ? 30_000 : false,
   });
-  const parsed = order.data && !order.isError ? parseBuildOrder(order.data) : undefined;
+  const known = useCheckStands(JSON.stringify([creatorId, gameId, feature]), order, !order.isError);
+  const parsed = order.data && known ? parseBuildOrder(order.data) : undefined;
   // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
   const waiting = features.isPending || (Boolean(feature) && order.isPending);
   return {
@@ -42,6 +46,9 @@ export function useBuildOrder(
     document: parsed?.ok ? parsed.document : undefined,
     loading: plan ? waiting : features.isLoading || order.isLoading,
     error: features.isError || order.isError || parsed?.ok === false,
-    retry: () => void (features.isError ? features.refetch() : order.refetch()),
+    retry: () => {
+      if (features.isError) void features.refetch();
+      if (order.isError || !features.isError) void order.refetch();
+    },
   };
 }

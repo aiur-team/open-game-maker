@@ -10,6 +10,7 @@ import { Chat } from '../../features/build-chat/Chat';
 import { gameJobsQueryKey, isTerminal } from '../../features/build-chat/jobs';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { untilAnswered, useCheckStands } from '../admin/last-answer';
 import { integrationKey, integrations } from './integration-jobs';
 
 type Source =
@@ -63,12 +64,16 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
     queryKey: ['external-source', userId, sessionId, gameId],
     queryFn: () => api<Source>(`${path}/external-source`, { expectedUserId: userId }),
     enabled: Boolean(userId && gameId),
+    refetchInterval: untilAnswered,
     retry: false,
   });
+  // A refresh without an answer closes neither the screen nor the chat on it (#3825). Its key holds the account.
+  const stands = useCheckStands(path, source, source.isSuccess);
+  const info = stands && source.data?.imported ? source.data : undefined;
   const update = useQuery({
     queryKey: ['external-update', userId, sessionId, gameId],
     queryFn: () => api<Update>(`${path}/upstream-update`, { expectedUserId: userId }),
-    enabled: source.isSuccess && source.data.imported,
+    enabled: Boolean(info),
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60_000,
@@ -76,7 +81,7 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
   const jobs = useQuery({
     queryKey: [...gameJobsQueryKey(gameId), 'external', userId, sessionId],
     queryFn: () => api<{ jobs: MemberJob[] }>(`/jobs?gameId=${encodeURIComponent(gameId)}`, { expectedUserId: userId }),
-    enabled: source.isSuccess && source.data.imported,
+    enabled: Boolean(info),
     retry: false,
     refetchInterval: (query) => (query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
@@ -96,7 +101,6 @@ function ExternalGameContent({ gameId, userId, sessionId }: { gameId: string; us
         currentRevision === available.currentRevision &&
         upstreamRevision === available.upstreamRevision,
     );
-  const info = source.data?.imported && !source.isError ? source.data : undefined;
   const deferred = Boolean(available && deferredRevision === available.upstreamRevision);
   const setDeferred = (revision?: string) => {
     setDeferredRevision(revision);
