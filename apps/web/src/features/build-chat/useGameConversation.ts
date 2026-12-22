@@ -370,7 +370,7 @@ function conversationDelivery(context: DeliveryContext) {
     // Publish the local row before starting any network work, including the uploads.
     const promise = Promise.resolve().then(() => deliverTurn(context, images, turn, draft, firstSend));
     pending.set(requestId, { message, promise });
-    acceptTurn(context, { ...turn, uploading: draft?.length ? true : undefined });
+    acceptTurn(context, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
     return promise;
   }
 

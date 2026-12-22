@@ -86,9 +86,10 @@ it.each([
   expect(result.current.turns).toEqual([expect.objectContaining({ id: 'message-1', delivery: 'failed' })]);
 });
 
-it('says why a change is not started at a limit, though its reply is there', async () => {
+it('says why a change is not started at a limit, though its reply is there, until the next try', async () => {
   const proposal = { kind: 'feature', complexity: 2, plan: buildChatJob().plan } as const;
-  const { server, result } = chat(() => Response.json({ error: 'conversation_daily_limit' }, { status: 429 }));
+  const outcomes = [Response.json({ error: 'rate_limited' }, { status: 429 }), new Response(null, { status: 504 })];
+  const { server, result } = chat(() => outcomes.shift()!);
   await waitFor(() => expect(result.current.loading).toBe(false));
   server.page = { messages: [{ ...answered, proposal }], nextAfter: 2, answering: [] };
   await act(() => result.current.reload());
@@ -96,4 +97,6 @@ it('says why a change is not started at a limit, though its reply is there', asy
   expect(result.current.turns).toEqual([
     expect.objectContaining({ reply: answered.reply, limit: 'Message limit reached. Try again later.' }),
   ]);
+  await act(() => result.current.send(answered.message, 'message-1'));
+  expect(result.current.turns[0]).not.toHaveProperty('limit', expect.anything());
 });
