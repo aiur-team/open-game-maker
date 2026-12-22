@@ -1,13 +1,12 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { loadEnv } from '@ogm/config';
-import { schema } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { authorizedGame } from '../games/authorize.js';
@@ -31,23 +30,11 @@ const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => 
   if (!secret || Buffer.byteLength(secret) < 32) throw new HttpError(503, 'play_token_unavailable');
   const { buildId } = await parseBody(c, bodySchema);
   const game = authorizedGame(c, 'game.play');
-  const build = deps.db
-    .select({ id: schema.builds.id })
-    .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, game.id),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
-    .get();
   const playable = () =>
     canAccessDraft(deps, game, principal) ||
     servesBuild(deps, game.id, buildId) ||
     recentlySupersededBuild(deps, game.id, buildId);
-  if (!build || !playable()) throw new HttpError(404, 'build_not_found');
+  if (!findGrantableBuild(deps, game.id, buildId) || !playable()) throw new HttpError(404, 'build_not_found');
   const { token, exp } = signPlayToken(
     secret,
     { gameId: game.id, buildId, userId: principal.userId },
