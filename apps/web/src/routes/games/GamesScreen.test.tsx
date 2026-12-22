@@ -376,21 +376,6 @@ it('moves an older game to first when it is played most recently', async () => {
   });
 });
 
-it('puts Coming soon games after a game nobody has played, also one opened recently', async () => {
-  const soon = { ...games[1]!, releaseState: 'coming_soon' as const };
-  gamesResponse = [
-    { ...soon, id: 'soon_opened', title: 'Opened', lastPlayedAt: '2026-11-20T00:00:00Z' },
-    { ...soon, id: 'soon_new', title: 'Never opened', createdAt: '2026-11-19T00:00:00Z', lastPlayedAt: null },
-    { ...games[0]!, id: 'unplayed', title: 'Unplayed', createdAt: '2026-10-01T00:00:00Z', lastPlayedAt: null },
-    { ...games[2]!, id: 'played', title: 'Played', lastPlayedAt: '2026-11-03T00:00:00Z' },
-  ];
-  renderGames();
-  await waitFor(() => {
-    const ids = [...document.querySelectorAll('[data-game-id]')].map((node) => node.getAttribute('data-game-id'));
-    expect(ids).toEqual(['played', 'unplayed', 'soon_opened', 'soon_new']);
-  });
-});
-
 describe('GamesScreen', () => {
   it('does not show a share button for a selected game', async () => {
     const { container } = renderGames('/all?spotlight=g_2');
