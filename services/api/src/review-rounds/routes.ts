@@ -18,6 +18,7 @@ import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
+import { checkedLinks } from './checked-links.js';
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -219,9 +220,7 @@ export default new Hono<ApiBindings>()
           decisionIds: JSON.parse(round.decisionIds) as string[],
           clipStatus: round.clipStatus,
           sourceTickets: JSON.parse(round.sourceTickets) as string[],
-          playUrl: checkedPlay,
-          sliceUrl: checkSlice?.state === 'pass' ? candidateSlice : null,
-          playUnchecked: Boolean((candidatePlay && !checkedPlay) || (candidateSlice && checkSlice?.state !== 'pass')),
+          ...checkedLinks({ candidatePlay, checkedPlay, checkPlay, candidateSlice, checkSlice }),
           media: items,
           postedAt: round.postedAt,
           ...(historyTicket

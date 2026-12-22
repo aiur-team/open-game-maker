@@ -164,6 +164,9 @@ export class R2CdnTarget implements CdnTarget {
     url.search = canonicalQuery(query);
     // fetch sets `host` itself, from the same URL.
     const sent = Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'host'));
+    // fetch asks for gzip by default. R2 then compresses text objects and drops the content-length `head` reads as the
+    // size. Unsigned, because a proxy on the way may rewrite it.
+    sent['accept-encoding'] = 'identity';
     return this.fetch(url, {
       method,
       headers: sent,

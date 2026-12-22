@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -52,6 +53,59 @@ def timeline(plan: dict) -> list[dict]:
     return out
 
 
+def frame_plan(plan: dict, times: list[dict], fps: int) -> list[dict]:
+    """Keep beat-aligned shot lengths while adding source handles for incoming dissolves."""
+    if fps <= 0:
+        raise CutError("fps must be positive")
+    frames, start = [], 0
+    for i, (shot, when) in enumerate(zip(plan["shots"], times)):
+        # frame-exact lengths: round the running end, not each shot, so the cuts stay on the beat grid
+        end = int(round((when["start"] + when["length"]) * fps))
+        length = end - start
+        if length <= 0:
+            raise CutError(f"shot {shot['id']} has no frames at {fps} fps")
+        transition = shot.get("transition_frames", 0)
+        if type(transition) is not int or transition < 0:
+            raise CutError(f"shot {shot['id']} transition_frames must be a non-negative integer")
+        if transition and (transition < 2 or i == 0 or transition >= length):
+            raise CutError(f"shot {shot['id']} has an invalid transition or frame length")
+        frames.append({"start": start, "length": length, "tail": 0, "transition": transition})
+        if i:
+            frames[i - 1]["tail"] = transition
+        start = end
+    return frames
+
+
+def transition_filter(frames: list[dict], fps: int) -> str:
+    """Blend at each incoming shot's beat; hard cuts retain their normal position."""
+    parts = [f"[{i}:v]fps={fps},settb=AVTB,setpts=PTS-STARTPTS[v{i}]" for i in range(len(frames))]
+    previous = "v0"
+    for i, shot in enumerate(frames[1:], start=1):
+        target = f"joined{i}"
+        if shot["transition"]:
+            effect = (f"xfade=transition=fade:duration={shot['transition'] / fps:.6f}:"
+                      f"offset={shot['start'] / fps:.6f}")
+        else:
+            effect = "concat=n=2:v=1:a=0"
+        parts.append(f"[{previous}][v{i}]{effect},fps={fps},settb=AVTB,setpts=PTS-STARTPTS[{target}]")
+        previous = target
+    parts.append(f"[{previous}]format=yuv420p[vout]")
+    return ";".join(parts)
+
+
+def check_segment_frames(path: Path, expected: int) -> None:
+    """A source must contain the extra outgoing frames; ffmpeg otherwise truncates silently."""
+    try:
+        result = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_frames",
+                                 "-show_entries", "stream=nb_read_frames", "-of", "json", str(path)],
+                                capture_output=True, text=True, check=True)
+        actual = int(json.loads(result.stdout)["streams"][0]["nb_read_frames"])
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, IndexError) as error:
+        raise CutError(f"could not count frames in {path}: {error}") from error
+    if actual != expected:
+        raise CutError(f"{path.name} has {actual} frames; the shot and transition need {expected}")
+
+
 def check_frame(shot: dict, size: tuple[int, int]) -> None:
     """Refuse any crop that would stretch: crops are the output's aspect, and a pan keeps the crop size."""
     for key in ("crop", "crop_to"):
@@ -74,15 +128,18 @@ def overlay_filter(text: Path, font: Path | None) -> str:
             "x=(w-text_w)/2:y=h*0.78-text_h/2")
 
 
-def video_filter(shot: dict, frames: int, size: tuple[int, int], overlay: str | None = None) -> str:
-    parts = []
+def video_filter(shot: dict, frames: int, size: tuple[int, int], overlay: str | None = None,
+                 hold_end: bool = False, fps: int = 0) -> str:
+    parts = [f"fps={fps}"] if fps else []
     if shot.get("crop"):
         x0, y0, w, h = shot["crop"]
         x1, y1 = (shot.get("crop_to") or shot["crop"])[:2]
         span = max(frames - 1, 1)
         # whole source pixels, so pixel art moves in clean steps
-        x = f"floor({x0}+({x1 - x0})*n/{span})" if x1 != x0 else str(x0)
-        y = f"floor({y0}+({y1 - y0})*n/{span})" if y1 != y0 else str(y0)
+        # a dissolve's outgoing handle holds the pan's last position
+        progress = f"min(n\\,{span})" if hold_end else "n"
+        x = f"floor({x0}+({x1 - x0})*{progress}/{span})" if x1 != x0 else str(x0)
+        y = f"floor({y0}+({y1 - y0})*{progress}/{span})" if y1 != y0 else str(y0)
         parts.append(f"crop={w}:{h}:{x}:{y}")
     flags = "neighbor" if shot.get("scale", "nearest") == "nearest" else "lanczos"
     # JPEG frames decode as full-range yuvj420p; phones and the trailer gate want limited-range yuv420p
@@ -151,22 +208,19 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
     fps = int(plan.get("fps", 30))
     size = tuple(plan.get("size", [1280, 720]))
     times = timeline(plan)
+    frame_times = frame_plan(plan, times, fps)
+    has_transitions = any(shot["transition"] for shot in frame_times)
     for shot in plan["shots"]:
         check_frame(shot, size)
     tracks = music_plan(plan)
     out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".gm-trailer-", dir=out.parent))
     try:
-        listing, counts = [], []
-        total_frames = 0
-        for i, (shot, when) in enumerate(zip(plan["shots"], times)):
-            # frame-exact lengths: round the running end, not each shot, so the cuts stay on the beat grid
-            end_frames = int(round((when["start"] + when["length"]) * fps))
-            frames = end_frames - total_frames
-            if frames <= 0:
-                raise CutError(f"shot {shot['id']} has no frames at {fps} fps")
-            total_frames = end_frames
-            counts.append(frames)
+        listing, shot_files = [], []
+        counts = [timing["length"] for timing in frame_times]
+        total_frames = sum(counts)
+        for i, (shot, timing) in enumerate(zip(plan["shots"], frame_times)):
+            frames = timing["length"] + timing["tail"]
             seg = work / f"s{i:03d}.mp4"
             overlay = None
             if (shot.get("overlay") or "").strip():
@@ -174,12 +228,17 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
                 text.write_text(shot["overlay"].strip())
                 overlay = overlay_filter(text, base / plan["overlay_font"] if plan.get("overlay_font") else None)
             run(["ffmpeg", "-v", "error", "-y", *source_args(base / shot["src"], shot.get("in", 0.0), fps),
-                 "-frames:v", str(frames), "-vf", video_filter(shot, frames, size, overlay), "-r", str(fps),
-                 "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", str(seg)])
+                 "-frames:v", str(frames), "-vf",
+                 video_filter(shot, timing["length"], size, overlay, bool(timing["tail"]), fps if has_transitions else 0),
+                 "-r", str(fps), "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "12", str(seg)])
+            if has_transitions:
+                check_segment_frames(seg, frames)
             listing.append(f"file '{seg.name}'")
-        (work / "list.txt").write_text("\n".join(listing) + "\n")
+            shot_files.append(seg)
         silent = work / "video.mp4"
-        run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(work / "list.txt"), "-c", "copy", str(silent)])
+        if not has_transitions:
+            (work / "list.txt").write_text("\n".join(listing) + "\n")
+            run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(work / "list.txt"), "-c", "copy", str(silent)])
         duration = total_frames / fps
 
         segments = music_segments(tracks, duration)
@@ -188,10 +247,17 @@ def assemble(plan: dict, base: Path, out: Path) -> dict:
         render_bed(tracks, segments, base, bed)
         mix_audio(plan, times, base, bed, audio, duration, fps)
         rendered = work / "finished.mp4"
-        run(["ffmpeg", "-v", "error", "-y", "-i", str(silent), "-i", str(audio), "-map", "0:v", "-map", "1:a",
+        if has_transitions:
+            video_inputs = [arg for segment in shot_files for arg in ("-i", str(segment))]
+            maps = ["-filter_complex", transition_filter(frame_times, fps), "-map", "[vout]", "-map", f"{len(shot_files)}:a"]
+        else:
+            video_inputs, maps = ["-i", str(silent)], ["-map", "0:v", "-map", "1:a"]
+        run(["ffmpeg", "-v", "error", "-y", *video_inputs, "-i", str(audio), *maps,
              "-c:v", "libx264", "-profile:v", "main", "-level:v", "4.1", "-pix_fmt", "yuv420p", "-color_range", "tv", "-preset", "slow",
              "-crf", "17", "-r", str(fps), "-c:a", "copy", "-movflags", "+faststart", str(rendered)])
         check_music_duration(rendered, duration)
+        if has_transitions:
+            check_segment_frames(rendered, total_frames)
         proof = rendered.with_suffix(".music.json")
         proof.write_text(json.dumps(music_record(rendered, segments), indent=2) + "\n")
         record = rendered.with_suffix(".frames.json")

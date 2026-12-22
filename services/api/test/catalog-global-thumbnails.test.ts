@@ -17,6 +17,10 @@ it('serves catalogue thumbnails to signed-in users only while their sources rema
   expect((await f.app.request(src)).status).toBe(401);
   const metadata = await f.app.request(root, { headers: f.headers });
   expect(await metadata.json()).toEqual({ version: 1, thumbnails: { [key]: { url: src, url2x: src2x } } });
+  const etag = metadata.headers.get('etag')!;
+  const unchanged = { headers: { ...f.headers, 'if-none-match': `W/${etag}` } };
+  expect((await f.app.request(root, unchanged)).status).toBe(304);
+  expect((await f.app.request(root, { headers: { 'if-none-match': etag } })).status).toBe(401);
   expect((await f.app.request(`${root}/${scene.digest}`, { headers: f.headers })).status).toBe(404);
   expect(
     (
@@ -37,6 +41,6 @@ it('serves catalogue thumbnails to signed-in users only while their sources rema
   expect((await f.app.request(src2x, cached)).status).toBe(404);
   f.setCapable(true);
   f.assets[0]!.rights.uses = [];
-  expect(await (await f.app.request(root, { headers: f.headers })).json()).toEqual({ version: 1, thumbnails: {} });
+  expect(await (await f.app.request(root, unchanged)).json()).toEqual({ version: 1, thumbnails: {} });
   expect((await f.app.request(src2x, cached)).status).toBe(404);
 });

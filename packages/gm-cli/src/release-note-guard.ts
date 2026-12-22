@@ -1,9 +1,9 @@
 import type { ReleaseGit } from './publish-history.js';
 import { ReleaseNoteFileSchema } from './release-note-file.js';
 import {
+  changedImporters,
   changedReleaseFiles,
   isCoreBumpRelease,
-  isGameScopedReleaseLockfile,
   isInternalReleasePath,
   type ReleaseFileChange,
 } from './release-note-paths.js';
@@ -11,14 +11,21 @@ import {
 const gamePath = /^games\/([a-z0-9][a-z0-9-]*)\/(.+)$/su;
 const ticketNote = /^release-notes\/[1-9][0-9]*\.json$/u;
 
-function hasSharedChanges(git: ReleaseGit, base: string, head: string, changes: ReleaseFileChange[]): boolean {
-  const paths = changes.map(({ path }) => path);
-  return (
-    paths.some(
-      (path) => path === 'packages' || path.startsWith('packages/') || path === 'vendor' || path.startsWith('vendor/'),
-    ) ||
-    (paths.includes('pnpm-lock.yaml') && !isGameScopedReleaseLockfile(git, base, head, changes))
+const isUnder = (path: string, directory: string) => path === directory || path.startsWith(`${directory}/`);
+
+/** The games a change outside `games/` reaches, or undefined when it reaches every game. */
+function gamesReached(git: ReleaseGit, base: string, head: string, changes: ReleaseFileChange[]): string[] | undefined {
+  // A new core version reaches a game when that game's lockfile importer points at it, not when it is vendored.
+  const shared = changes.some(
+    ({ path, status }) =>
+      isUnder(path, 'packages') ||
+      (isUnder(path, 'vendor') && path !== 'vendor/core.json' && !(status === 'A' && path.startsWith('vendor/core/'))),
   );
+  if (shared) return undefined;
+  const lockfile = changes.find(({ path }) => path === 'pnpm-lock.yaml');
+  if (!lockfile) return [];
+  if (lockfile.status !== 'M') return undefined;
+  return changedImporters(git, base, head, { newCores: true })?.filter((key) => /^games\/[^/]+$/u.test(key));
 }
 
 function sharedGames(git: ReleaseGit, head: string): string[] {
@@ -48,7 +55,7 @@ export function releaseNoteProblems({
   if (branch === 'executor/core-bump' && isCoreBumpRelease(paths)) return [];
 
   const ticket = /^aiur\/([1-9][0-9]*)(?:$|[-/])/u.exec(branch)?.[1];
-  const required = new Set(hasSharedChanges(git, base, head, changes) ? sharedGames(git, head) : []);
+  const required = new Set(gamesReached(git, base, head, changes) ?? sharedGames(git, head));
   const classified = new Set<string>();
   const invalid = new Set<string>();
   const problems: string[] = [];
