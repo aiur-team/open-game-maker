@@ -71,9 +71,17 @@ it('uses a connected controller profile for text entry before the controller cla
   try {
     expect(frame.inputProfile().id).toBe('generic-standard');
     game('host.textEntry.open', { kind: 'initials', maxLength: 3 });
-    buttons[1] = { pressed: true, touched: true, value: 1 };
-    frame.gamepads.poll(16);
-    expect(document.querySelector('dialog[open] [role="status"]')?.textContent).toBe('Entered text: Q');
+    const entered = () => document.querySelector('dialog[open] [role="status"]')?.textContent;
+    const press = (down: boolean) => {
+      buttons[1] = { pressed: down, touched: down, value: Number(down) };
+      frame.gamepads.poll();
+    };
+    /* Nobody has used the controller yet, so its first press only brings the letters. */
+    press(true);
+    press(false);
+    expect(entered()).toBe('No characters entered');
+    press(true);
+    expect(entered()).toBe('Entered text: Q');
   } finally {
     frame.dispose();
   }

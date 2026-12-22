@@ -10,6 +10,12 @@ export interface TextEntryOsk {
 
 export const TEXT_ENTRY_COLUMNS = 20;
 
+/** What a phone's keyboard and a paste put in place of the two plain signs that a name may have. */
+const PLAIN_SIGNS = new Map([
+  ...[...'‘’ʼ´`'].map((sign) => [sign, "'"] as const),
+  ...[...'‐‑–—−'].map((sign) => [sign, '-'] as const),
+]);
+
 type CellAction = { action: 'type'; character: string } | { action: 'shift' | 'delete' | 'done' };
 export type TextEntryCell = CellAction & { row: number; column: number; width: number };
 
@@ -69,6 +75,47 @@ function columnDistance(column: number, cell: TextEntryCell): number {
   return Math.max(0, cell.column - column, column - (cell.column + cell.width - 1));
 }
 
+/** The key that the D-pad reaches from this one, or this one at the edge. */
+function neighbour(cells: readonly TextEntryCell[], from: number, direction: 'up' | 'down' | 'left' | 'right'): number {
+  const current = cells[from]!;
+  if (direction === 'left' || direction === 'right') {
+    const next = from + (direction === 'left' ? -1 : 1);
+    return cells[next]?.row === current.row ? next : from;
+  }
+  const row = current.row + (direction === 'up' ? -1 : 1);
+  const column = current.column + (current.width - 1) / 2;
+  let nearest = from;
+  let bestDistance = Infinity;
+  cells.forEach((cell, index) => {
+    if (cell.row !== row) return;
+    const distance = columnDistance(column, cell);
+    if (distance >= bestDistance) return;
+    bestDistance = distance;
+    nearest = index;
+  });
+  return nearest;
+}
+
+/** Which characters a request takes, and in which form. Names keep the case they were typed in, and é becomes e. */
+function acceptedCharacters(characters: readonly string[], keepsCase: boolean) {
+  function find(character: string): string | undefined {
+    if (characters.includes(character)) return character;
+    return characters.find((candidate) => candidate.toUpperCase() === character.toUpperCase());
+  }
+
+  function fit(text: string): string[] {
+    return [...text.normalize('NFC')].flatMap((character) => {
+      const plain = PLAIN_SIGNS.get(character) ?? [...character.normalize('NFD')][0]!;
+      const typed = find(character) === undefined ? plain : character;
+      const allowed = find(typed);
+      if (allowed === undefined) return [];
+      return [keepsCase && typed === allowed.toLowerCase() ? typed : allowed];
+    });
+  }
+
+  return { find, fit };
+}
+
 /** State and input for both the browser and native Player renderers. */
 export function createTextEntry(options: TextEntryOptions) {
   const useLetterLayout = options.charset === undefined && options.kind !== 'code';
@@ -80,19 +127,30 @@ export function createTextEntry(options: TextEntryOptions) {
           : [[...new Set(options.charset)]],
       );
   const characters = cells.flatMap((cell) => (cell.action === 'type' ? [cell.character] : []));
-  if (useLetterLayout && options.kind === 'name') characters.push('-', "'");
+  const isName = useLetterLayout && options.kind === 'name';
+  if (isName) characters.push('-', "'");
+  const { find, fit } = acceptedCharacters(characters, isName);
   let selected = 0;
   let lowercase = false;
   const value: string[] = [];
 
   function type(character: string, prefill = false): TextEntryEffect | undefined {
-    const allowed = characters.includes(character)
-      ? character
-      : characters.find((candidate) => candidate.toUpperCase() === character.toUpperCase());
+    const allowed = find(character);
     if (allowed === undefined || value.length >= options.maxLength) return;
     const lower = allowed.toLowerCase();
     value.push(lowercase || (prefill && useLetterLayout && character === lower) ? lower : allowed);
     return 'type';
+  }
+
+  /**
+   * Takes over what the player's own keyboard left in the field, with the caret behind the newest letters: they are the
+   * ones that go when the text is too long. Answers where the caret belongs in the text that stays.
+   */
+  function edit(text: string, caret = text.length): number {
+    const after = fit(text.slice(caret)).slice(0, options.maxLength);
+    const before = fit(text.slice(0, caret)).slice(0, options.maxLength - after.length);
+    value.splice(0, value.length, ...before, ...after);
+    return before.join('').length;
   }
 
   function back(): TextEntryEffect {
@@ -126,27 +184,9 @@ export function createTextEntry(options: TextEntryOptions) {
         return back();
       case 'confirm':
         return select(selected);
-      case 'left':
-      case 'right': {
-        const next = selected + (button === 'left' ? -1 : 1);
-        if (cells[next]?.row === cells[selected]?.row) selected = next;
+      default:
+        selected = neighbour(cells, selected, button);
         return;
-      }
-      case 'up':
-      case 'down': {
-        const current = cells[selected]!;
-        const row = current.row + (button === 'up' ? -1 : 1);
-        const column = current.column + (current.width - 1) / 2;
-        let bestDistance = Infinity;
-        cells.forEach((cell, index) => {
-          if (cell.row !== row) return;
-          const distance = columnDistance(column, cell);
-          if (distance >= bestDistance) return;
-          bestDistance = distance;
-          selected = index;
-        });
-        return;
-      }
     }
   }
 
@@ -166,6 +206,7 @@ export function createTextEntry(options: TextEntryOptions) {
       return lowercase;
     },
     type,
+    edit,
     select,
     onButton,
   };
