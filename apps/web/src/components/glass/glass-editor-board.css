@@ -381,6 +381,7 @@
 }
 /* The boards' blended rim (glass.css .pane and .orb) on the bar and its buttons; the other chats keep chat-composer.css's. */
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
+  --card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-component-rim: var(--board-rim);
 }
 .edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach),

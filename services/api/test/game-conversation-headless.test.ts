@@ -197,13 +197,15 @@ describe('createHeadlessConversation', () => {
 });
 
 it('has what is attached and open named in the reply, and their ids in a proposal', async () => {
-  const transport = replying(...Array<string>(3).fill('{"reply":"Hello!"}'));
+  const transport = replying(...Array<string>(4).fill('{"reply":"Hello!"}'));
   const { conversation } = adapter([transport]);
-  await conversation.answer(input({ turnId: 'attached', message: 'Asset IDs: ["map/crypt/gravestone"]\n\nTaller' }));
+  const message = 'Asset IDs: ["map/crypt/gravestone"]\n\nTaller';
+  await conversation.answer(input({ turnId: 'attached', message }));
+  await conversation.answer(input({ turnId: 'reply', message: `Reply to [1]\n> Which one?\n\n${message}` }));
   await conversation.answer(input({ turnId: 'open', view: { scene: 'scene-1' } }));
   await conversation.answer(input());
   const told = transport.run.mock.calls.map(([prompt]) => (prompt as string).includes('A proposal gives the ids too.'));
-  expect(told).toEqual([true, true, false]);
+  expect(told).toEqual([true, true, true, false]);
 });
 
 describe('createHeadlessConversation backends and turns', () => {

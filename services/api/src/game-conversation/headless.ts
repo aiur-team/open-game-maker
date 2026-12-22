@@ -107,7 +107,7 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
         ]
       : []),
     ...(view.length ? ['', `The creator is looking at ${view.join(' in ')}.`] : []),
-    ...(input.view?.scene || input.message.startsWith('Asset IDs: ')
+    ...(input.view?.scene || /^Asset IDs: /mu.test(input.message)
       ? [
           '',
           'In the reply, call what they attached by its "Asset names" and the open scene "this scene". A proposal gives the ids too.',

@@ -1,3 +1,4 @@
+/* The ChatComposer board's chip: docs/design/ux-canvas/project/chat.css 60-67. */
 .ogm-glass-asset-chip {
   display: inline-flex;
   align-items: center;
@@ -6,11 +7,18 @@
   min-width: 0;
   height: 32px;
   padding-inline: 4px;
-  border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-glass-fill));
+  border-radius: 16px;
+  background:
+    var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--card-fill-strong, var(--ogm-glass-fill)));
   box-shadow: var(--ogm-component-shadow-soft);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
+}
+.ogm-glass-asset-chip::before {
+  inset: -1px;
+  background: var(--ogm-component-rim);
 }
 .ogm-glass-asset-chip > img {
   flex: none;
@@ -29,6 +37,8 @@
   border: 0;
   background: transparent;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--ogm-ink-muted);
 }
 .ogm-glass-asset-chip > .ogm-glass-orb::after {
@@ -37,6 +47,7 @@
 .ogm-glass-asset-chip > .ogm-glass-orb .icon svg {
   width: 14px;
   height: 14px;
+  stroke-width: 2;
 }
 .ogm-asset-drawer-grip {
   display: block;
