@@ -30,13 +30,14 @@ const newMatchRoom = (overrides: Partial<GameRoomOptions> = {}) =>
   });
 
 /** A page whose game runs: it says where it stands and stops at the common tick. */
-const open = (room: GameRoom, userId: string): Promise<Page> =>
-  connect(harness.testServer, room, userId, userId === 'owner' ? 'owner' : 'player', (page) => {
-    page.onMessage('net.pause.probe', ({ epoch }: { epoch: string }) =>
-      page.send('net.pause.position', { epoch, tick: 20 }),
-    );
-    page.onMessage('net.pause.prepare', (boundary: object) => page.send('net.pause.ack', boundary));
-  });
+async function open(room: GameRoom, userId: string): Promise<Page> {
+  const page = await connect(harness.testServer, room, userId, userId === 'owner' ? 'owner' : 'player');
+  page.onMessage('net.pause.probe', ({ epoch }: { epoch: string }) =>
+    page.send('net.pause.position', { epoch, tick: 20 }),
+  );
+  page.onMessage('net.pause.prepare', (boundary: object) => page.send('net.pause.ack', boundary));
+  return page;
+}
 
 /** What a page sends when its player looks at something else, locks his phone or opens the link again. */
 function goAway(page: Page): void {
