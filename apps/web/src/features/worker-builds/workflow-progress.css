@@ -34,6 +34,10 @@
   color: var(--ink);
   font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
 }
+/* The board starts the Ticket tab 12px under its tabs (lines 36 and 41); the Edit pane already leaves that room. */
+.build-chat-tabs + .ticket-workflow {
+  margin-top: 12px;
+}
 .ticket-workflow * {
   box-sizing: border-box;
 }

@@ -82,6 +82,9 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
   const dialog = page.getByRole('dialog').first();
   await dialog.getByRole('button', { name: 'Ticket', exact: true }).click();
   const details = dialog.getByLabel('Ticket details');
+  // The board starts the tab 12px under its tabs (WorkflowProgress.dc.html lines 36 and 41).
+  const tabs = (await dialog.getByRole('group', { name: 'Conversation' }).boundingBox())!;
+  expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(12);
   await expect(details.getByText(step, { exact: true })).toBeInViewport();
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
   for (const [name, lines] of [
