@@ -9,7 +9,7 @@ import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
 import { hiddenReporters } from './qa-reporters.js';
-import { findReport, setReportRoute, signatureRow } from './store.js';
+import { findReport, reportCaptures, setReportRoute, signatureRow } from './store.js';
 import { reportDescription, reportDevice } from './report-display.js';
 import { sessionDisplayName } from '../auth/principal.js';
 
@@ -37,12 +37,23 @@ export function webpSize(bytes: Buffer): { width: number; height: number } | und
   return undefined;
 }
 
-function screenshotMedia(origin: string, report: { id: string; screenshot: string | null }) {
-  if (!report.screenshot) return undefined;
-  const size = webpSize(Buffer.from(report.screenshot.split(',')[1]!, 'base64'));
+function stillMedia(origin: string, reportId: string, path: string, image: string) {
+  // The size sits in the first 30 bytes, so a card list never decodes whole stills.
+  const start = image.indexOf(',') + 1;
+  const size = webpSize(Buffer.from(image.slice(start, start + 40), 'base64'));
   if (!size || size.width === 0 || size.height === 0) return undefined;
-  const url = new URL(`/api/v1/reports/${encodeURIComponent(report.id)}/screenshot`, origin);
+  const url = new URL(`/api/v1/reports/${encodeURIComponent(reportId)}/${path}`, origin);
   return { url: url.href, kind: 'image' as const, ...size };
+}
+
+type StoredStills = { id: string; screenshot: string | null; capturesJson: string | null };
+
+/** Every still the report stored, newest first as the game sent them; the card labels the newest "now". */
+function reportStills(origin: string, report: StoredStills) {
+  return reportCaptures(report).flatMap(({ label, image }, index) => {
+    const media = stillMedia(origin, report.id, `stills/${index}`, image);
+    return media ? [{ ...media, label: label === 'Now' ? 'now' : label }] : [];
+  });
 }
 
 /** The owner's approval cards for a game's pending reports, oldest first, numbered like every review card. */
@@ -86,7 +97,9 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
     )
     .all();
   const reports = rows.map((report): GameCommand => {
-    const media = screenshotMedia(origin ?? deps.config.publicApiOrigin ?? deps.config.appOrigin, report);
+    const base = origin ?? deps.config.publicApiOrigin ?? deps.config.appOrigin;
+    const media = report.screenshot ? stillMedia(base, report.id, 'screenshot', report.screenshot) : undefined;
+    const stills = reportStills(base, report);
     const description = reportDescription(report.text);
     const mode = description.diagnostics.find(({ key }) => key === 'mode')?.value;
     const device = reportDevice(description.diagnostics.find(({ key }) => key === 'agent')?.value);
@@ -119,6 +132,7 @@ export function reportApprovalCommands(deps: AppDeps, game: GameRow, userId: str
         ...(mode === 'play' || mode === 'edit' ? { mode } : {}),
         ...(device ? { device } : {}),
         ...(media ? { screenshot: media } : {}),
+        ...(stills.length ? { screenshots: stills } : {}),
         diagnostics: [
           { key: 'build', value: report.buildHash },
           ...description.diagnostics.filter(({ key }) => key !== 'build'),

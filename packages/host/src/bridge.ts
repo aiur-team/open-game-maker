@@ -5,6 +5,7 @@ import {
   type Envelope,
   type GameToHost,
   type HostToGame,
+  type ReportStillOffset,
 } from '@ogm/contracts/bridge';
 import type { SceneOpening } from '@ogm/contracts/browser';
 import type { TextEntryOptions } from '@ogm/contracts/game';
@@ -213,8 +214,10 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games simply produce no still; bug reporting continues with diagnostics only. */
-  async captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined> {
+  async captureStill(offsetMs: ReportStillOffset): Promise<{ image: string; fallback?: boolean } | undefined> {
     if (this.options.ownedData || !this.readyPayload) return undefined;
+    // An older build drops an offset it does not know without answering, which would hold the report until the timeout.
+    if (offsetMs > (this.readyPayload.reportStillMaxMs ?? 10_000)) return undefined;
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
     if (!parsed.success) throw new TypeError('invalid capture.still payload');
     try {

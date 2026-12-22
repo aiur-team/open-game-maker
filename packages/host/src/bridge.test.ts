@@ -285,6 +285,25 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('asks only a build that keeps the fourth still for it', async () => {
+    const earlier = harness(() => 'owner');
+    const message = ready();
+    earlier.inbound({ ...message, payload: { ...(message.payload as object), reportCaptureAsync: true } });
+    await earlier.bridge.whenReady;
+    // It would never answer, and the report would wait out the 55 s capture timeout.
+    await expect(earlier.bridge.captureStill(15_000)).resolves.toBeUndefined();
+    expect(earlier.requests).toHaveLength(0);
+    await expect(earlier.bridge.captureStill(10_000)).resolves.toBeDefined();
+    earlier.bridge.close();
+
+    const current = harness(() => 'owner');
+    current.inbound({ ...message, payload: { ...(message.payload as object), reportStillMaxMs: 15_000 } });
+    await current.bridge.whenReady;
+    await expect(current.bridge.captureStill(15_000)).resolves.toBeDefined();
+    expect(current.requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 15_000 } });
+    current.bridge.close();
+  });
+
   it('uses a short timeout for legacy games and allows advertised asynchronous captures to finish', async () => {
     const legacy = harness(() => 'owner');
     legacy.inbound(ready());

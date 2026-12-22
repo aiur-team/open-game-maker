@@ -5,7 +5,7 @@ describe('report frame ring', () => {
   it('samples every five seconds and closes evicted and disposed frames', async () => {
     let frame = () => {};
     let now = 0;
-    const images = Array.from({ length: 4 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+    const images = Array.from({ length: 5 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
     const snapshot = vi.fn().mockImplementation(() => Promise.resolve(images[snapshot.mock.calls.length - 1]));
     const ring = createReportFrameRing({
       onFrame: (fn) => {
@@ -15,13 +15,14 @@ describe('report frame ring', () => {
       snapshot,
       now: () => now,
     });
-    for (const [slot, time] of [0, 5_000, 10_000, 15_000].entries()) {
+    for (const [slot, time] of [0, 5_000, 10_000, 15_000, 20_000].entries()) {
       now = time;
       frame();
       await vi.waitFor(() => expect(ring.atOffset(0)?.image).toBe(images[slot]));
       await Promise.resolve();
     }
-    expect(snapshot).toHaveBeenCalledTimes(4);
+    // The fourth still costs the game nothing more: still one snapshot every five seconds.
+    expect(snapshot).toHaveBeenCalledTimes(5);
     expect(images[0]!.close).toHaveBeenCalledOnce();
     ring.dispose();
     for (const image of images) expect(image.close).toHaveBeenCalledOnce();
@@ -110,7 +111,7 @@ describe('report frame ring', () => {
   it('returns different historical samples between five-second boundaries', async () => {
     let onFrame = () => {};
     let now = 0;
-    const images = Array.from({ length: 3 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+    const images = Array.from({ length: 4 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
     let index = 0;
     const ring = createReportFrameRing({
       onFrame: (fn) => {
@@ -120,23 +121,24 @@ describe('report frame ring', () => {
       snapshot: async () => images[index++],
       now: () => now,
     });
-    for (const [slot, time] of [0, 5_000, 10_000].entries()) {
+    for (const [slot, time] of [0, 5_000, 10_000, 15_000].entries()) {
       now = time;
       onFrame();
       await vi.waitFor(() => expect(ring.atOffset(0)?.image).toBe(images[slot]));
       await Promise.resolve();
     }
-    now = 14_999;
-    expect(ring.atOffset(0)?.image).toBe(images[2]);
-    expect(ring.atOffset(5_000)?.image).toBe(images[1]);
-    expect(ring.atOffset(10_000)?.image).toBe(images[0]);
+    now = 19_999;
+    expect(ring.atOffset(0)?.image).toBe(images[3]);
+    expect(ring.atOffset(5_000)?.image).toBe(images[2]);
+    expect(ring.atOffset(10_000)?.image).toBe(images[1]);
+    expect(ring.atOffset(15_000)?.image).toBe(images[0]);
     ring.dispose();
   });
 
   it('keeps distinct recent images when rendering delays the next sample', async () => {
     let onFrame = () => {};
     let now = 0;
-    const images = Array.from({ length: 3 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
+    const images = Array.from({ length: 4 }, () => ({ close: vi.fn() }) as unknown as ImageBitmap);
     let index = 0;
     const ring = createReportFrameRing({
       onFrame: (fn) => {
@@ -146,17 +148,18 @@ describe('report frame ring', () => {
       snapshot: async () => images[index++],
       now: () => now,
     });
-    for (const [slot, time] of [0, 5_100, 10_200].entries()) {
+    for (const [slot, time] of [0, 5_100, 10_200, 15_300].entries()) {
       now = time;
       onFrame();
       await vi.waitFor(() => expect(ring.atOffset(0)?.image).toBe(images[slot]));
       await Promise.resolve();
     }
-    now = 15_300;
+    now = 20_400;
     ring.pause();
-    expect(ring.atOffset(0)?.image).toBe(images[2]);
-    expect(ring.atOffset(5_000)?.image).toBe(images[1]);
-    expect(ring.atOffset(10_000)?.image).toBe(images[0]);
+    expect(ring.atOffset(0)?.image).toBe(images[3]);
+    expect(ring.atOffset(5_000)?.image).toBe(images[2]);
+    expect(ring.atOffset(10_000)?.image).toBe(images[1]);
+    expect(ring.atOffset(15_000)?.image).toBe(images[0]);
     ring.dispose();
   });
 

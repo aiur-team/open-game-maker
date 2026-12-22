@@ -1,3 +1,5 @@
+import { REPORT_STILL_OFFSETS_MS, type ReportStillOffset } from '@ogm/contracts/bridge';
+
 /** A bounded history of bitmap snapshots; encoding is deliberately deferred. */
 export function createReportFrameRing(options: {
   onFrame(callback: () => void): () => void;
@@ -24,7 +26,7 @@ export function createReportFrameRing(options: {
         if (disposed || snapshotGeneration !== generation || (frozenAt !== undefined && (at > frozenAt || sealed)))
           return image.close();
         frames.push({ at, image });
-        while (frames.length > 3) frames.shift()!.image.close();
+        while (frames.length > REPORT_STILL_OFFSETS_MS.length) frames.shift()!.image.close();
       })
       .catch(() => undefined)
       .finally(() => {
@@ -32,10 +34,10 @@ export function createReportFrameRing(options: {
       });
   });
   return {
-    atOffset(offset: 0 | 5_000 | 10_000) {
+    atOffset(offset: ReportStillOffset) {
       const incident = frozenAt ?? now();
       let nextIndex = frames.length - 1;
-      for (const slot of [0, 5_000, 10_000] as const) {
+      for (const slot of REPORT_STILL_OFFSETS_MS) {
         const target = incident - slot;
         while (nextIndex >= 0 && frames[nextIndex]!.at > target) nextIndex -= 1;
         const frame = frames[nextIndex];

@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { Readable } from 'node:stream';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -8,6 +8,8 @@ import {
   CompleteTriage,
   Id,
   IsoTime,
+  REPORT_CAPTURE_MAX_CHARS,
+  REPORT_STILL_OFFSETS_MS,
   type CreateReportResponse,
   type IssueWriter,
   type ReportError,
@@ -42,6 +44,7 @@ import {
   listPlatformQueue,
   listReports,
   recordReport,
+  reportCaptures,
   releasePlatformFiling,
   setBundleKey,
   setPlatformRef,
@@ -55,6 +58,8 @@ import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { playableReportGame } from './viewer.js';
 
+// Every still at its largest, plus room for the words, the error and the envelope.
+const REPORT_MAX_BYTES = REPORT_STILL_OFFSETS_MS.length * REPORT_CAPTURE_MAX_CHARS + 1024 * 1024;
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
 type ReportsContext = { perUser: ReturnType<typeof createRateLimiter>; issueWriter: IssueWriter };
@@ -77,6 +82,14 @@ function context(deps: AppDeps): ReportsContext {
 function requireViewer(actor: Actor, game: { ownerId: string }): void {
   if (game.ownerId === actor.userId) return;
   requireAuthorization(authorize(actor, 'report.view', {}));
+}
+
+function stillResponse(c: Context<ApiBindings>, image: string | null | undefined) {
+  if (!image) throw new HttpError(404, 'screenshot_not_found');
+  c.header('Cache-Control', 'private, no-store');
+  c.header('Content-Type', 'image/webp');
+  c.header('X-Content-Type-Options', 'nosniff');
+  return c.body(Buffer.from(image.split(',')[1]!, 'base64'));
 }
 
 // Only redacted, normalised error metadata; never the reporter's text or bundle.
@@ -194,7 +207,7 @@ const routes = new Hono<ApiBindings>()
       if (!context(deps).perUser(actor.userId)) throw new HttpError(429, 'rate_limited');
       await next();
     },
-    bodyLimit({ maxSize: 10 * 1024 * 1024 }),
+    bodyLimit({ maxSize: REPORT_MAX_BYTES }),
     async (c) => {
       const principal = requirePrincipal(c, ['user']);
       const deps = c.get('deps');
@@ -421,11 +434,14 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const report = findReport(deps.db, c.req.param('id'));
     requireViewer(actorFromPrincipal(principal), findGame(deps.db, report.gameId));
-    if (!report.screenshot) throw new HttpError(404, 'screenshot_not_found');
-    c.header('Cache-Control', 'private, no-store');
-    c.header('Content-Type', 'image/webp');
-    c.header('X-Content-Type-Options', 'nosniff');
-    return c.body(Buffer.from(report.screenshot.split(',')[1]!, 'base64'));
+    return stillResponse(c, report.screenshot);
+  })
+  .get('/:id/stills/:index', (c) => {
+    const principal = requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const report = findReport(deps.db, c.req.param('id'));
+    requireViewer(actorFromPrincipal(principal), findGame(deps.db, report.gameId));
+    return stillResponse(c, reportCaptures(report)[Number(c.req.param('index'))]?.image);
   });
 
 export default routes;

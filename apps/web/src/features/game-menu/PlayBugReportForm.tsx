@@ -17,6 +17,7 @@ const CAPTURE_NAMES: Readonly<Record<string, string>> = {
   Now: 'now',
   '−5 s': '5 seconds ago',
   '−10 s': '10 seconds ago',
+  '−15 s': '15 seconds ago',
 };
 const WAVE_HEIGHTS = [8, 20, 32, 14, 26, 10, 22, 12];
 
@@ -101,7 +102,7 @@ export function PlayBugReportForm({
       .then((result) => {
         if (!current) return;
         setCaptures(result);
-        setSelected(new Set(result.filter(({ label }) => label !== '−10 s').map(({ label }) => label)));
+        setSelected(new Set(result.map(({ label }) => label)));
         setCapturePending(false);
       });
     return () => {

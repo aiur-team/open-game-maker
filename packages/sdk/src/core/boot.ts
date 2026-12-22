@@ -1,6 +1,12 @@
 import { configureHostCapabilities } from './boot-capabilities.js';
 import { missingWasmRequirement } from '@ogm/contracts/browser';
-import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
+import {
+  REPORT_STILL_OFFSETS_MS,
+  SDK_PROTOCOL,
+  hostToGameSchema,
+  type Envelope,
+  type HostToGame,
+} from '@ogm/contracts/bridge';
 import type { GameModule, PlayerSettings, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 import { openGameBridge } from '@ogm/iframe-bridge';
@@ -449,7 +455,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames, reportStillMaxMs: REPORT_STILL_OFFSETS_MS.at(-1) } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
       ...(instance.worldToScreen ? { screenTracking: true } : {}),

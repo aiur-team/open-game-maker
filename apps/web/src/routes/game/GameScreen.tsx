@@ -81,7 +81,7 @@ import {
   sendReport,
   setBugContext,
 } from '../../features/bug-report';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
+import { BUG_STILLS, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/bug-capture';
 import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -1764,21 +1764,14 @@ export function GameScreen({
       log: details.readBugLog(),
       error: lastReportError(),
     };
-    const requests = [
-      [0, 'Now'],
-      [5_000, '−5 s'],
-      [10_000, '−10 s'],
-    ] as const;
     const images: Awaited<ReturnType<GameFrameController['captureStill']>>[] = frame
-      ? await Promise.all(requests.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
+      ? await Promise.all(BUG_STILLS.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
       : [];
     if (allowLegacyScreenshot && !images[0] && frame) {
       const image = await frame.captureReport?.().catch(() => undefined);
       if (image) images[0] = { image };
     }
-    const captures = requests.flatMap((request, index) =>
-      images[index] ? [{ label: request[1], ...images[index]! }] : [],
-    );
+    const captures = BUG_STILLS.flatMap(([, label], index) => (images[index] ? [{ label, ...images[index]! }] : []));
     // The sheet sends back this array (even with no stills) or the screenshots the player kept from it.
     for (const key of [captures, ...captures]) bugOrigins.current.set(key, origin);
     return captures;

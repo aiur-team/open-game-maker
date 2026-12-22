@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ReportCaptureRejected } from '../bug-report/send';
+import { BUG_STILLS } from './bug-capture';
 import { BugReportSheet } from './BugReportSheet';
 
 type SpeechEvent = { kind: 'partial' | 'final'; text: string };
@@ -37,6 +38,19 @@ afterEach(() => {
 });
 
 describe('Play bug report sheet', () => {
+  // Kevin 12-18: "i expect bug reports to include 4 screenshots" (#3646), so nothing starts left out.
+  it('sends all four screenshots unless the player leaves one out', async () => {
+    const captures = BUG_STILLS.map(([, label]) => ({ label, image: `data:image/webp;base64,${label}` }));
+    const fileBug = vi.fn().mockResolvedValue({});
+    render(<BugReportSheet log="" fileBug={fileBug} onBack={vi.fn()} captureStills={async () => captures} />);
+    expect(await screen.findByRole('button', { name: 'Screenshot 15 seconds ago', pressed: true })).toBeVisible();
+    expect(screen.queryByText('Some recent screenshots could not be captured.')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: 'Stuck' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('button', { name: 'Close' });
+    expect(fileBug.mock.calls[0]![3]).toEqual(captures);
+  });
+
   it('shows report metadata and submits only selected screenshots', async () => {
     const captures = ['Now', '−5 s', '−10 s'].map((label) => ({ label, image: `data:image/webp;base64,${label}` }));
     const fileBug = vi.fn().mockResolvedValue({});
@@ -60,9 +74,7 @@ describe('Play bug report sheet', () => {
     expect(screen.getByText('Private issue')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Dictate' })).not.toBeInTheDocument();
     const current = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
-    const earlier = screen.getByRole('button', { name: 'Screenshot 10 seconds ago', pressed: false });
     fireEvent.click(current);
-    fireEvent.click(earlier);
     fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
       target: { value: 'Frozen goblin' },
     });

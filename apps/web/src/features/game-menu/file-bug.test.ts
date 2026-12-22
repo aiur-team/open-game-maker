@@ -21,6 +21,7 @@ describe('filing a bug from the play menu (#1326)', () => {
       { label: 'Now', image: 'data:image/webp;base64,YWJj' },
       { label: '−5 s', image: 'data:image/webp;base64,ZGVm' },
       { label: '−10 s', image: 'data:image/webp;base64,Z2hp' },
+      { label: '−15 s', image: 'data:image/webp;base64,amts' },
     ];
     await fileBug({ admit: vi.fn(), report }, { ...target, owner: false }, { ...bug, captures });
     expect(report).toHaveBeenCalledWith(expect.objectContaining({ captures }));
