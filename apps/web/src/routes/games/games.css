@@ -74,7 +74,7 @@
   pointer-events: none;
 }
 
-/* The trailer's box. A Coming soon game greys the span around this, and WebKit gives that span no width (#3670). */
+/* Sizes the trailer: without it, WebKit gives it no width when the span around this has a filter (ticket 3670). */
 .game-cover-host {
   position: relative;
 }
