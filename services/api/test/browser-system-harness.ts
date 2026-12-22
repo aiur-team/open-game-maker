@@ -1,7 +1,6 @@
 /* The real auth route reads its environment at setup; isolate test-only values in this worker. */
 import { execFile } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -15,7 +14,8 @@ import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
-import { type DirectApiFixture, SESSION_SECRET, setBrowserSystemEnv } from './browser-system-env.js';
+import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
+import { browserSystemProduction, closeServer } from './browser-system-production.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
@@ -47,21 +47,14 @@ export async function startBrowserSystem(
   let deps: ReturnType<typeof makeDeps> | undefined;
   let server: ReturnType<typeof serve> | undefined;
   let gamesServer: ReturnType<typeof serve> | undefined;
-  let productionServer: ReturnType<typeof serve> | undefined;
   let pendingBuild: Promise<unknown> | undefined;
   let closing = false;
   const cleanup = async () => {
     closing = true;
     try {
       await pendingBuild?.catch(() => undefined);
-      for (const open of [productionServer, gamesServer, server]) {
-        if (!open?.listening) continue;
-        const closed = new Promise<void>((resolve, reject) =>
-          open.close((error) => (error ? reject(error) : resolve())),
-        );
-        open.closeAllConnections();
-        await closed;
-      }
+      await closeServer(gamesServer);
+      await closeServer(server);
     } finally {
       try {
         deps?.sqlite.close();
@@ -98,24 +91,7 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
-      /** The same data behind the routes of the production role (#3310): what the app gets from Railway. */
-      async serveProduction() {
-        const { sqlite, db, config } = deps!;
-        const production = { ...makeDeps(), sqlite, db, config: { ...config } };
-        productionServer = serve({
-          fetch: await fixtureFetch(production, directApi, 'prod'),
-          hostname: '127.0.0.1',
-          port: 0,
-        });
-        await new Promise((resolve) => productionServer!.once('listening', resolve));
-        return `http://127.0.0.1:${(productionServer.address() as AddressInfo).port}`;
-      },
-      saveDatabase: (file: string) => void deps!.sqlite.prepare('VACUUM INTO ?').run(file),
-      /** The secrets behind what a player already holds. Another API on the same data has to share them. */
-      playerSecrets: () => ({
-        OGM_SESSION_SECRET: SESSION_SECRET,
-        OGM_PLAY_TOKEN_SECRET: deps!.config.playTokenSecret ?? '',
-      }),
+      ...browserSystemProduction(deps, (production) => fixtureFetch(production, directApi, 'prod')),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },

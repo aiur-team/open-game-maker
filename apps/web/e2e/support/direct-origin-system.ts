@@ -236,7 +236,7 @@ async function toProduction(
         OGM_GAMES_ORIGIN: appOrigin.replace(appHost, gamesCdnHost),
         ...system.playerSecrets(),
       })
-    : { origin: await system.serveProduction(), close: async () => undefined };
+    : await system.serveProduction();
   const worker = await startLocalWorker({ assets, apiOrigin: api.origin });
   const before = upstreams.get(appHost)!;
   upstreams.set(appHost, worker.origin);
@@ -314,8 +314,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     );
     staticApp = await startApp(outDir, system.origin, usePreviewProxy, appWorker);
     upstreams.set(new URL(appOrigin).hostname, staticApp.origin);
-    upstreams.set(apiHost, system.origin);
-    upstreams.set(assetHost, system.origin);
+    for (const host of [apiHost, assetHost]) upstreams.set(host, system.origin);
     restoreFetch = interceptFetch(upstreams, gamesOrigin, appWorker);
     return {
       appOrigin,
