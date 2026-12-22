@@ -100,6 +100,14 @@ describe('controller layout placement', () => {
     expect(control('[data-action="attack"]')).toBeNull();
   });
 
+  it('keeps what only the game decides, its touches and its controller-only actions, in a layout’s set', () => {
+    const own = { touchEvents: true, padButtons: ['attack'] };
+    const game = { ...inputs, controls: { gameplay: { ...inputs.controls!.gameplay!, ...own } } };
+    const set = { layout: 'stick' as const, stick: 'move', buttons: [] };
+    expect(withLayoutSet(game, { version: 1, set }).controls!.gameplay).toEqual({ ...set, ...own });
+    expect(withLayoutSet(inputs, { version: 1, set }).controls!.gameplay).toEqual(set);
+  });
+
   it('ignores a set naming an action the game no longer declares, so the game’s own controls show', () => {
     const stale: ControllerLayout = { version: 1, set: { layout: 'stick', stick: 'walk', buttons: [] } };
     expect(withLayoutSet(inputs, stale)).toBe(inputs);
