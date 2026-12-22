@@ -19,8 +19,10 @@ export type PlaceCard = {
   item: Enemy;
   /** The approved asset to place. An item's own picture is not one: the game knows its things by their ids. */
   asset?: string;
-  /** The catalogue asset it looks like: the approved one, or the one that pictures the item. */
+  /** What a map draws of it: the approved asset, or the one the item names. */
   art?: string;
+  /** The catalogue asset it looks like. A thing with a picture of its own looks like none. */
+  look?: string;
   /** What it is in the chat, with its picture. */
   attachment: AssetBrowserItem;
 };
@@ -31,10 +33,11 @@ export type Item = NonNullable<AssetsChip['items']>[number];
 export function itemAttachment(
   category: string,
   chip: string,
-  { id, label, asset }: Item,
+  { id, label, asset, thumbnail }: Item,
   pictures: Readonly<Record<string, AssetBrowserItem>>,
 ): AssetBrowserItem {
-  return { ...(asset === undefined ? {} : pictures[asset]), id: `${category}/${chip}/${id}`, name: label };
+  const picture = thumbnail ? { image: thumbnail } : asset === undefined ? {} : pictures[asset];
+  return { ...picture, id: `${category}/${chip}/${id}`, name: label };
 }
 
 /** A chip's cards: the game's own items, then the approved assets that picture none of them. */
@@ -48,23 +51,26 @@ export function usePlaceCards(
   return useMemo(() => {
     const icon = chip.icon ?? category.icon;
     const own = (chip.items ?? []).map((item): PlaceCard => {
-      const { id, label, asset: art, data } = item;
+      const { id, label, asset: art, data, thumbnail } = item;
       const attachment = itemAttachment(category.id, chip.id, item, pictures);
-      return { id, label, chip, icon, item: { id, label, data }, art, attachment };
+      const look = thumbnail || art === undefined ? undefined : (pictures[art]?.id ?? art);
+      return { id, label, chip, icon, item: { id, label, data }, art, look, attachment };
     });
-    const pictured = new Set(own.map(({ art }) => art));
+    const pictured = new Set(own.map(({ look }) => look));
     const search = words.toLowerCase();
     // The catalogue has searched its own assets already, by more than their names.
     const found = new Set<string | undefined>(assets.map(({ id }) => id));
     return [
       ...own.filter(
-        ({ id, label, art }) => found.has(art) || [id, label, art].some((text) => text?.toLowerCase().includes(search)),
+        ({ id, label, art, look }) =>
+          found.has(look) || [id, label, art].some((text) => text?.toLowerCase().includes(search)),
       ),
       ...assets
         .filter(({ id }) => !pictured.has(id))
         .map((asset): PlaceCard => {
           const { id, name: label } = asset;
-          return { id, label, chip, icon, item: { id: chip.id, label }, asset: id, art: id, attachment: asset };
+          const item = { id: chip.id, label };
+          return { id, label, chip, icon, item, asset: id, art: id, look: id, attachment: asset };
         }),
     ];
   }, [category, chip, pictures, assets, words]);

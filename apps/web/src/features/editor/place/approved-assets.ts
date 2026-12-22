@@ -118,24 +118,37 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
   };
 }
 
-/** The catalogue cards that picture the game's own items, by asset id. An item without one shows its chip's icon. */
-export function useItemPictures(items: AssetsChip['items']): Readonly<Record<string, AssetBrowserItem>> {
+/**
+ * The catalogue cards that picture the game's own items, by asset id. The catalogue has none for a file the game made
+ * itself, so the first asset it was made from that has a picture stands in. An item with neither shows its chip's icon.
+ */
+export function useItemPictures(
+  gameId: string,
+  items: AssetsChip['items'],
+): Readonly<Record<string, AssetBrowserItem>> {
   const user = useSession().data?.user.id;
-  const ids = [...new Set(items?.flatMap(({ asset }) => asset ?? []))].sort();
+  const ids = [...new Set(items?.flatMap(({ asset, thumbnail }) => (thumbnail ? [] : (asset ?? []))))].sort();
   const { data } = useQuery({
-    queryKey: ['editor-item-pictures', user, ids],
+    queryKey: ['editor-item-pictures', user, gameId, ids],
     queryFn: async ({ signal }) => {
-      const found: Record<string, AssetBrowserItem> = {};
+      const originals = ids.some((id) => id.startsWith('t3:')) ? await originalsOf(gameId, signal) : {};
+      const looks = (id: string) => [id, ...(originals[id] ?? [])];
+      const allowed = { ids: [...new Set(ids.flatMap(looks))], packs: [], excluded: [] };
+      const cards = new Map<string, AssetBrowserItem>();
       let cursor: string | undefined;
       do {
-        const page = await browserPage(
-          { path: [], results: true, includeWaveforms: false, allowed: { ids, packs: [], excluded: [] } },
-          cursor,
-          signal,
-        );
-        for (const asset of page.assets) found[asset.id] = asBrowserItem(asset);
+        const page = await browserPage({ path: [], results: true, includeWaveforms: false, allowed }, cursor, signal);
+        for (const asset of page.assets) cards.set(asset.id, asBrowserItem(asset));
         cursor = page.nextCursor ?? undefined;
       } while (cursor);
+      const found: Record<string, AssetBrowserItem> = {};
+      for (const id of ids) {
+        const known = looks(id).flatMap((look) => cards.get(look) ?? []);
+        // A clip it was given does not show what it looks like.
+        const looksLike = known.filter((card) => card.id === id || card.kind !== 'animation');
+        const card = looksLike.find(({ image }) => image) ?? looksLike[0];
+        if (card) found[id] = card;
+      }
       return found;
     },
     enabled: ids.length > 0,
@@ -143,4 +156,10 @@ export function useItemPictures(items: AssetsChip['items']): Readonly<Record<str
     retry: false,
   });
   return data ?? none;
+}
+
+/** What each of the game's own files was made from, nearest first. Only the game's lock file says so. */
+async function originalsOf(gameId: string, signal: AbortSignal) {
+  const path = `/games/${encodeURIComponent(gameId)}/editor/originals`;
+  return (await api<{ originals: Record<string, string[]> }>(path, { signal })).originals;
 }

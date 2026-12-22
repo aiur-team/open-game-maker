@@ -65,6 +65,8 @@ type Assets = {
   /** Requests whose path ends like this fail. */
   failing?: string[];
   nextCursor?: string | null;
+  /** What the game's own files were made from, as its lock file says. */
+  originals?: Record<string, string[]>;
   /** The models of a map scene of 6 by 6 cells, by asset, and what is in it. */
   models?: Record<string, string>;
   drawn?: Partial<SceneDoc>;
@@ -85,6 +87,7 @@ export function stubAssets(answers: Assets = {}) {
         });
       if (pathname.endsWith('/scope'))
         return Response.json({ resolved: { packs: answers.scope ?? ['dungeon'], only: [], excluded: [] } });
+      if (pathname.endsWith('/editor/originals')) return Response.json({ originals: answers.originals ?? {} });
       const [, scene] = /\/editor\/scenes\/([^/]+)$/.exec(pathname) ?? [];
       if (scene)
         return Response.json({

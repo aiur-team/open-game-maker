@@ -46,7 +46,7 @@ function placedAs(
 
 /** What a placed thing is in the chat. A piece of a map scene has only its asset. */
 function useThing(id: string | undefined, piece: string | undefined): AssetBrowserItem | undefined {
-  const { categories, category, editor } = useEditorShell();
+  const { gameId, categories, category, editor } = useEditorShell();
   const { asset: placed, item } = piece === undefined ? placedAs(editor, id) : { asset: piece };
   const asset = useQuery({
     queryKey: ['catalogue-asset', placed],
@@ -59,7 +59,7 @@ function useThing(id: string | undefined, piece: string | undefined): AssetBrows
   const own = declaredItem(category ? [category, ...categories] : categories, (declared) =>
     piece === undefined ? declared.id === item : declared.asset === piece,
   );
-  const pictures = useItemPictures(own ? [own.item] : undefined);
+  const pictures = useItemPictures(gameId, own ? [own.item] : undefined);
   if (own) return itemAttachment(own.category, own.chip, own.item, pictures);
   return asset && asBrowserItem(asset);
 }

@@ -38,10 +38,11 @@ const THUMB = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
   'base64',
 );
-const lockEntry = (id: string) => ({
+const lockEntry = (id: string, derived_from?: string[]) => ({
   id,
   path: 'sprites/crate.png',
-  source: 'library',
+  source: derived_from ? 'vendored' : 'library',
+  ...(derived_from ? { derived_from } : {}),
   sha256: 'a'.repeat(64),
   license: 'fixture',
   rights: { uses: ['in-game'], audience: 'private', redistribution: 'in-build', attribution: null },
@@ -353,5 +354,47 @@ describe('map maker asset library', () => {
     const app = appWith(checkout, undefined);
 
     expect((await app.request(libraryUrl, { headers: asUser(ids.creator) })).status).toBe(404);
+  });
+});
+
+describe('what the game’s own files were made from', () => {
+  const url = `/api/v1/games/${ids.game}/editor/originals`;
+  const orc = 't1:kenney-mini-dungeon/character-orc@2.0';
+  const axe = 't1:kenney-mini-dungeon/weapon-axe@2.0';
+
+  it('is told to the game’s editors, nearest first, also through a file made from another', async () => {
+    const { checkout, assets } = await fixture();
+    const locked = [
+      lockEntry(orc),
+      lockEntry('t3:fixture/model/orc', [orc]),
+      lockEntry('t3:fixture/model/orc-armed', ['t3:fixture/model/orc', axe]),
+      lockEntry('t3:fixture/model/own', []),
+      lockEntry('t3:fixture/model/round-a', ['t3:fixture/model/round-b']),
+      lockEntry('t3:fixture/model/round-b', ['t3:fixture/model/round-a']),
+    ];
+    const lock = { version: 1, family: 'any', pov: 'iso', assets: locked };
+    writeFileSync(join(checkout, 'games', 'fixture', 'assets.lock.json'), JSON.stringify(lock));
+    const app = appWith(checkout, assets);
+
+    expect((await app.request(url)).status).toBe(401);
+    expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(404);
+    const response = await app.request(url, { headers: asUser(ids.creator) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({
+      originals: {
+        't3:fixture/model/orc': [orc],
+        't3:fixture/model/orc-armed': ['t3:fixture/model/orc', axe, orc],
+        't3:fixture/model/round-a': ['t3:fixture/model/round-b', 't3:fixture/model/round-a'],
+        't3:fixture/model/round-b': ['t3:fixture/model/round-a', 't3:fixture/model/round-b'],
+      },
+    });
+  });
+
+  it('is nothing for a game with no readable lock', async () => {
+    const { checkout, assets } = await fixture();
+    rmSync(join(checkout, 'games', 'fixture', 'assets.lock.json'));
+    const response = await appWith(checkout, assets).request(url, { headers: asUser(ids.creator) });
+    expect(await response.json()).toEqual({ originals: {} });
   });
 });
