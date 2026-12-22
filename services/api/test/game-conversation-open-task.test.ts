@@ -132,11 +132,14 @@ it('shows the model a picture sent without words, and says when it cannot see a 
   const picture = sharp({ create: { width: 4, height: 3, channels: 3, background: 'red' } }).png();
   await post({ attachments: [await attach('image/png', new Uint8Array(await picture.toBuffer()))] });
   await post({ attachments: [await attach('text/markdown', '# Trail')] });
-  await vi.waitFor(() => expect(chat().filter(([actor]) => actor === 'agent')).toHaveLength(2));
-  const [seen, unseen] = answer.mock.calls.map(([input]) => input);
+  // A long paste arrives as a file too, next to the words typed with it.
+  await post({ text: 'Here are my rules:', attachments: [await attach('text/plain', 'Fireflies glow.')] });
+  await vi.waitFor(() => expect(chat().filter(([actor]) => actor === 'agent')).toHaveLength(3));
+  const [seen, unseen, pasted] = answer.mock.calls.map(([input]) => input);
   expect(seen).toMatchObject({ message: '', images: [{ mime: 'image/webp', bytes: expect.any(Uint8Array) }] });
   expect(unseen).toMatchObject({ message: '(sent a file you cannot see)' });
   expect(unseen).not.toHaveProperty('images');
+  expect(pasted).toMatchObject({ message: 'Here are my rules:\n(sent a file you cannot see)' });
 });
 
 // Asked together, the second would spend its own time waiting for the first and get an apology.

@@ -99,7 +99,7 @@ async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Tur
     turnId: turn.id,
     gameId: turn.gameId,
     scope: { kind: 'edit', branch: job.branchId },
-    message: turn.message || (images.length ? '' : '(sent a file you cannot see)'),
+    message: [turn.message, files.length > images.length && '(sent a file you cannot see)'].filter(Boolean).join('\n'),
     sentAt: turn.sentAt,
     recent: recentTurns(deps.db, turn, turn.seq, RECENT_TURNS),
     task: facts,
