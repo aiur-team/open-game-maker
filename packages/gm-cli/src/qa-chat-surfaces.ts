@@ -8,6 +8,7 @@ export type ChatTarget =
   | { surface: 'editor'; gameId: string }
   | { surface: 'game'; gameId: string }
   | { surface: 'executor' }
+  | { surface: 'new-game' }
   | { surface: 'ticket'; gameId: string; ticket: string }
   | TerminalChatTarget;
 
@@ -23,8 +24,10 @@ export function gameChatScope(target: ChatTarget): { branch: string; job?: strin
   return undefined;
 }
 
-export function chatSendPath(target: ChatTarget): string {
+/** New Game Talk has no thread until its page opens a draft, so that surface also needs the draft's ID. */
+export function chatSendPath(target: ChatTarget, draftId = ''): string {
   if (target.surface === 'executor') return '/api/v1/me/executor/thread/messages';
+  if (target.surface === 'new-game') return `/api/v1/jobs/${encodeURIComponent(`draft:${draftId}`)}/chat`;
   const game = encodeURIComponent(target.gameId);
   if (target.surface === 'editor' || target.surface === 'game' || 'terminalJob' in target)
     return `/api/v1/games/${game}/conversation/messages`;
@@ -76,6 +79,8 @@ function chatSurfacePath(target: ChatTarget): string {
       return `/g/${encodeURIComponent(target.gameId)}?mode=play`;
     case 'executor':
       return '/all';
+    case 'new-game':
+      return '/new?step=talk';
     case 'ticket':
       if ('terminalJob' in target) return `/all/activity?game=${encodeURIComponent(target.gameId)}`;
       return `/all/activity?ticket=${encodeURIComponent(`${target.gameId}#${target.ticket}`)}`;
@@ -101,7 +106,11 @@ export async function openChatSurface(page: Page, origin: string, target: ChatTa
     timeout: ACTION_TIMEOUT,
   });
   if (!response?.ok()) throw new Error(`${target.surface} chat page returned ${response?.status() ?? 'no response'}`);
-  return revealChatSurface(page, target);
+  const chat = await revealChatSurface(page, target);
+  // The New Game agent speaks first; a message sent before that waits for it.
+  if (target.surface === 'new-game')
+    await chat.locator('.ogm-message-agent').first().waitFor({ state: 'visible', timeout: ACTION_TIMEOUT });
+  return chat;
 }
 
 /** Opens the existing chat drawer on the current page, including after a browser reload. */
@@ -137,6 +146,9 @@ export async function revealChatSurface(page: Page, target: ChatTarget): Promise
       }
       break;
     }
+    case 'new-game':
+      chat = page.getByRole('region', { name: 'Scope conversation', exact: true });
+      break;
     case 'ticket':
       chat =
         'terminalJob' in target

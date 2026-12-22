@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { requireChatAvailable, requireQaChatIdentity } from '../src/qa-chat-access.js';
+import { closeQaDraft, latestTerminalJob, requireChatAvailable, requireQaChatIdentity } from '../src/qa-chat-access.js';
 import { CheckUnavailable } from '../src/qa-executor-access.js';
 
 const origin = 'https://preview.example.test';
@@ -55,6 +55,46 @@ describe('chat reply availability on shared preview', () => {
       expect.objectContaining({ redirect: 'error' }),
     );
   });
+});
+
+describe('newest finished task', () => {
+  const job = (id: string, over: object = {}) => ({
+    id,
+    creatorId: 'qa-owner',
+    gameId: 'qa-game',
+    branchId: 'main',
+    state: 'failed',
+    aiurIssueNumber: null,
+    plan: { title: `Task ${id}` },
+    ...over,
+  });
+  const latest = (jobs: object[]) => latestTerminalJob(origin, 'qa-game', 'qa-owner', qa, response({ jobs }));
+
+  it('takes the newest task that Activity shows as its own card', async () => {
+    const jobs = [
+      job('j_old'),
+      job('j_newest'),
+      job('j_running', { state: 'running' }),
+      job('j_ticketed', { aiurIssueNumber: 7 }),
+      job('j_other_maker', { creatorId: 'someone-else' }),
+      job('j_twin_1', { plan: { title: 'Same title' } }),
+      job('j_twin_2', { plan: { title: 'Same title' } }),
+    ];
+    await expect(latest(jobs)).resolves.toBe('j_newest');
+  });
+
+  it('is unchecked, not failed, when the QA game has no finished task', async () => {
+    await expect(latest([job('j_running', { state: 'running' })])).rejects.toBeInstanceOf(CheckUnavailable);
+  });
+});
+
+it('reports a New Game draft it could not close', async () => {
+  const request = response({ error: 'draft_already_finished' }, 409);
+  await expect(closeQaDraft(origin, 'd_1', qa, request)).rejects.toThrow('returned HTTP 409');
+  expect(request).toHaveBeenCalledWith(
+    `${origin}/api/v1/game-drafts/d_1/abandon`,
+    expect.objectContaining({ method: 'POST', headers: { cookie: 'session=test-cookie' }, redirect: 'error' }),
+  );
 });
 
 describe('QA game owner identity', () => {

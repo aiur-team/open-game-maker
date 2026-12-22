@@ -3,7 +3,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
-import { chatWorkSnapshot, newChatWork, qaChatGameOwner, withChatAuditLocks } from '../src/qa-chat-audit.js';
+import {
+  chatWorkSnapshot,
+  newChatWork,
+  qaChatGameOwner,
+  talkWorkSnapshot,
+  withChatAuditLocks,
+} from '../src/qa-chat-audit.js';
 import { CheckUnavailable } from '../src/qa-executor-access.js';
 
 const execFile = vi.hoisted(() => vi.fn());
@@ -101,6 +107,37 @@ it('retains the full job and tracker snapshot for a legacy isolated instance', a
     tickets: [`${repo}#1`, `${repo}#5`, `${repo}#99`],
   });
   expect(execFile.mock.calls[0]?.[1]).not.toContain('labels=game:qa-review');
+});
+
+it("counts any game, job or ticket New Game Talk gives its maker, and nobody else's", () => {
+  const database = fixture();
+  execute(
+    database,
+    `
+    ALTER TABLE jobs ADD COLUMN creator_id TEXT;
+    UPDATE jobs SET creator_id = 'qa-user' WHERE id = 'old-job';
+    CREATE TABLE game_drafts (creator_id TEXT, ticket_repo TEXT, ticket_number INTEGER);
+    INSERT INTO game_drafts VALUES ('qa-user', NULL, NULL);
+  `,
+  );
+  const before = talkWorkSnapshot(database, 'qa-user');
+  const added = (sql: string) => {
+    execute(database, sql);
+    return newChatWork(before, talkWorkSnapshot(database, 'qa-user'));
+  };
+  expect(
+    added(`INSERT INTO games VALUES ('theirs', 'other-user', 'theirs', 'owner', 'games', 0);
+           INSERT INTO jobs VALUES ('their-job', 'theirs', NULL, NULL, 'other-user');
+           INSERT INTO game_drafts VALUES ('other-user', 'owner/games', 20);`),
+  ).toEqual({ jobs: 0, tickets: 0 });
+  expect(added(`INSERT INTO games VALUES ('made', 'qa-user', 'made', 'owner', 'games', 0);`)).toMatchObject({
+    jobs: 1,
+  });
+  expect(
+    added(`INSERT INTO jobs VALUES ('new-job', 'made', NULL, NULL, 'qa-user');
+           INSERT INTO job_tickets VALUES ('new-job', 'owner/games', 21);`),
+  ).toEqual({ jobs: 2, tickets: 1 });
+  expect(added(`INSERT INTO game_drafts VALUES ('qa-user', 'owner/games', 22);`)).toEqual({ jobs: 2, tickets: 2 });
 });
 
 it('holds both fixture locks for the entire audit and releases them on failure', async () => {

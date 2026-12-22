@@ -7,11 +7,16 @@ import { CheckUnavailable } from './qa-executor-access.js';
 export type ChatWork = { jobs: string[]; tickets: string[] };
 
 /** Other QA checks seed temporary jobs on the same game. Keep them out of both work snapshots. */
-export async function withChatAuditLocks<T>(envDir: string, waitMs: number, run: () => Promise<T>): Promise<T> {
+export async function withChatAuditLocks<T>(
+  envDir: string,
+  waitMs: number,
+  run: () => Promise<T>,
+  extra: readonly string[] = [],
+): Promise<T> {
   const { acquireSlot } = await import('@ogm/gm-verify');
   const locks: { release(): void }[] = [];
   try {
-    for (const name of ['qa-review-e2e-lock', 'qa-voice-e2e-lock']) {
+    for (const name of ['qa-review-e2e-lock', 'qa-voice-e2e-lock', ...extra]) {
       locks.push(await acquireSlot({ runtimeDir: join(envDir, name), slots: 1, waitMs, pollMs: 1_000 }));
     }
     return await run();
@@ -55,6 +60,28 @@ export function qaChatGameOwner(database: string, gameId: string): string {
   const db = new DatabaseSync(database, { readOnly: true });
   try {
     return qaGame(db, gameId).ownerId;
+  } finally {
+    db.close();
+  }
+}
+
+/** Talk has no game yet, so a plain question must not give its maker a game, a job or a ticket. */
+export function talkWorkSnapshot(database: string, ownerId: string): ChatWork {
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    const ids = (sql: string) =>
+      db
+        .prepare(sql)
+        .all({ ownerId })
+        .map(({ id }) => String(id));
+    return {
+      jobs: ids(`SELECT id FROM jobs WHERE creator_id = :ownerId
+                 UNION SELECT id FROM games WHERE owner_id = :ownerId`),
+      tickets: ids(`SELECT job_tickets.repo || '#' || job_tickets.issue_number AS id FROM job_tickets
+                      JOIN jobs ON jobs.id = job_tickets.job_id WHERE jobs.creator_id = :ownerId
+                    UNION SELECT ticket_repo || '#' || ticket_number FROM game_drafts
+                      WHERE creator_id = :ownerId AND ticket_number IS NOT NULL`),
+    };
   } finally {
     db.close();
   }

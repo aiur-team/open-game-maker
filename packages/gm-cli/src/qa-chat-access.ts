@@ -17,6 +17,7 @@ const TerminalJob = z.object({
   gameId: z.string().min(1),
   branchId: z.string().min(1),
   state: z.enum(['done', 'failed', 'cancelled']),
+  aiurIssueNumber: z.number().nullish(),
   plan: z.object({ title: z.string().trim().min(1) }),
 });
 
@@ -73,6 +74,45 @@ export async function resolveTerminalChat(
   };
 }
 
+/** The newest finished task of the QA maker that Activity shows as a card of its own. */
+export async function latestTerminalJob(
+  origin: string,
+  gameId: string,
+  ownerId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<string> {
+  const path = `/api/v1/jobs?gameId=${encodeURIComponent(gameId)}`;
+  const response = await readQaApi(origin, path, qa, request, 'QA tasks');
+  if (!response.ok) throw new Error(`QA tasks returned HTTP ${response.status}`);
+  const { jobs } = z.object({ jobs: z.array(z.unknown()) }).parse(await response.json());
+  const finished = jobs.flatMap((job) => TerminalJob.safeParse(job).data ?? []);
+  // Activity lists a task that has an issue under that issue, and one title on two cards cannot be told apart.
+  // The API returns the oldest task first.
+  const job = finished
+    .filter(({ creatorId, aiurIssueNumber }) => creatorId === ownerId && aiurIssueNumber == null)
+    .filter(({ plan }) => finished.filter((other) => other.plan.title === plan.title).length === 1)
+    .at(-1);
+  if (!job) throw new CheckUnavailable('unchecked: the QA game has no finished task to ask about');
+  return job.id;
+}
+
+/** Release the draft that New Game Talk opened for the check. */
+export async function closeQaDraft(
+  origin: string,
+  draftId: string,
+  qa: QaSession,
+  request: typeof fetch = fetch,
+): Promise<void> {
+  const response = await request(`${origin}/api/v1/game-drafts/${encodeURIComponent(draftId)}/abandon`, {
+    method: 'POST',
+    headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}` },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`closing the New Game draft returned HTTP ${response.status}`);
+}
+
 /** Read-only preflight: the disabled game answerer is unchecked; other HTTP errors still fail the check. */
 export async function requireChatAvailable(
   origin: string,
@@ -81,6 +121,8 @@ export async function requireChatAvailable(
   request: typeof fetch = fetch,
 ): Promise<void> {
   if (target.surface === 'executor') return requireExecutorThread(origin, qa, request);
+  // Talk has no thread to read before its page opens a draft.
+  if (target.surface === 'new-game') return;
   const mainConversation = gameChatScope(target) !== undefined;
   const path = chatHistoryPath(target);
   const response = await readQaApi(origin, path, qa, request, 'chat history');

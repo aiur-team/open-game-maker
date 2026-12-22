@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { VoiceTokenRequest, VoiceTokenResponse } from '@ogm/contracts';
 
 import { qaAppCookie } from './qa-app-routes.js';
@@ -22,9 +23,15 @@ type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type BrowserContext = Awaited<ReturnType<Browser['newContext']>>;
 type Page = Awaited<ReturnType<BrowserContext['newPage']>>;
 type Locator = ReturnType<Page['locator']>;
+type Route = Parameters<Parameters<BrowserContext['route']>[1]>[0];
 
 const PHONE = { width: 390, height: 844 };
 const REPLY_TIMEOUT_MS = 60_000;
+/** The public app's proxy drops a request after about 26 s, while the agent goes on answering (#3257). */
+export const PROXY_LIMIT_MS = 26_000;
+/** Time for the API to store the question before the cut, which most answers outlast. */
+const STORE_MS = 1_000;
+const NEW_DRAFT = '/api/v1/game-drafts';
 const SETUP_POSTS = new Set([
   '/api/v1/analytics/events',
   '/api/v1/artifacts/access',
@@ -42,6 +49,10 @@ type Config = {
   publicOrigins?: readonly string[];
   historyTimeoutMs?: number;
   voice?: boolean;
+  /** Cut the send after this long, as the public app's proxy does to a slow answer. */
+  proxyLimitMs?: number;
+  /** Release the draft that New Game Talk opened. */
+  closeDraft?: (draftId: string) => Promise<void>;
   snapshot: () => Promise<ChatWork>;
   checkDeployment: () => Promise<void>;
   encode: (webm: string, mp4: string, start: number) => void;
@@ -57,6 +68,7 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
   if (target.surface === 'executor') return voice.kind === 'executor' && !voice.session_id;
   if (target.surface === 'editor' || target.surface === 'game')
     return voice.kind === 'game_conversation' && voice.game_id === target.gameId && voice.branch_id === 'main';
+  if (target.surface === 'new-game') return voice.kind === 'scope';
   return (
     target.surface === 'ticket' &&
     !('terminalJob' in target) &&
@@ -69,14 +81,22 @@ function isVoiceProbe(target: ChatTarget, body: unknown): boolean {
 
 /** Only the selected thread can receive the one probe, even if a legacy composer tries to admit a job. */
 export function chatWriteGuard(origin: string, target: ChatTarget, prompt: string, sha: string, voice = false) {
-  const path = chatSendPath(target);
   const gameConversation = gameChatScope(target) !== undefined;
   let armed = false;
+  let draftId: string | undefined;
   return {
-    path,
+    get path() {
+      return chatSendPath(target, draftId);
+    },
+    get draftId() {
+      return draftId;
+    },
     blocked: new Set<string>(),
     arm() {
       armed = true;
+    },
+    talkIn(id: string) {
+      draftId = id;
     },
     allow(method: string, url: URL, body: unknown, build: string | null) {
       if (url.origin !== origin) return false;
@@ -94,6 +114,9 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
           !dictation.job_id,
         );
       }
+      // One draft holds the whole check: opening another after the refresh means Talk lost the conversation.
+      if (target.surface === 'new-game' && method === 'POST' && url.pathname === NEW_DRAFT)
+        return draftId === undefined;
       if (target.surface === 'editor' || target.surface === 'game') {
         const game = `/api/v1/games/${encodeURIComponent(target.gameId)}`;
         const lease = `${game}/branches/main/lease`;
@@ -117,7 +140,7 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
         armed &&
         build === sha &&
         method === 'POST' &&
-        url.pathname === path &&
+        url.pathname === this.path &&
         matchesChatScope(url, target) &&
         body &&
         typeof body === 'object' &&
@@ -132,6 +155,13 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
       return false;
     },
   };
+}
+
+/** The API receives the question just before the limit, so its answer comes after the browser has lost the request. */
+async function cutLikeProxy(route: Route, limitMs: number) {
+  await sleep(limitMs - STORE_MS);
+  await Promise.all([route.fetch({ maxRedirects: 0, timeout: STORE_MS }).catch(() => undefined), sleep(STORE_MS)]);
+  return route.fulfill({ status: 504 });
 }
 
 async function protectPreview(context: BrowserContext, config: Config, guard: ReturnType<typeof chatWriteGuard>) {
@@ -159,7 +189,10 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
     const previewRead =
       method === 'GET' &&
       url.origin === config.origin &&
-      (request.isNavigationRequest() || url.pathname === guard.path || url.pathname === '/api/v1/me');
+      (request.isNavigationRequest() ||
+        // Talk's thread is a stream that stays open, so it cannot be fetched whole.
+        (url.pathname === guard.path && config.target.surface !== 'new-game') ||
+        url.pathname === '/api/v1/me');
     const apiWrite = url.pathname.startsWith('/api/v1/') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
     if (!previewRead && !apiWrite) return route.continue();
     let body: unknown;
@@ -169,6 +202,8 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
       // The only write accepted by this check is a JSON chat turn.
     }
     if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
+      if (config.proxyLimitMs && method === 'POST' && url.pathname === guard.path)
+        return cutLikeProxy(route, config.proxyLimitMs);
       // Playwright only routes the first request in a redirect chain.
       const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
       if (response && (response.status() < 300 || response.status() >= 400)) {
@@ -183,6 +218,8 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
             }
           }
         }
+        if (url.pathname === NEW_DRAFT && response.ok())
+          guard.talkIn(((await response.json()) as { draftId: string }).draftId);
         return route.fulfill({ response });
       }
     }
@@ -193,10 +230,28 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
 
 async function expectTurn(thread: Locator, prompt: string, marker: string, timeout: number) {
   const journal = thread.getByRole('log', { name: '', exact: true });
+  const reply = journal.locator('.ogm-message-agent').getByText(marker);
   await Promise.all([
     journal.getByText(prompt, { exact: true }).waitFor({ state: 'visible', timeout }),
-    journal.locator('.ogm-message-agent').getByText(marker).waitFor({ state: 'visible', timeout }),
+    reply.waitFor({ state: 'visible', timeout }),
   ]);
+  return reply;
+}
+
+/** Playwright calls a message visible even where the thread hides it below its last line (#3257). */
+async function expectOnScreen(reply: Locator) {
+  const shown = await reply.evaluate(async (row) => {
+    const log = row.closest('[role=log]')!;
+    const until = performance.now() + 5_000;
+    for (;;) {
+      const { top, bottom } = log.getBoundingClientRect();
+      const end = row.getBoundingClientRect().bottom;
+      if (end > top && end <= bottom + 1) return true;
+      if (performance.now() > until) return false;
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  if (!shown) throw new Error('the reply is outside the visible part of the thread');
 }
 
 async function checkTurn(
@@ -209,6 +264,19 @@ async function checkTurn(
 ) {
   const thread = await openChatSurface(page, config.origin, config.target);
   await thread.locator('aiur-composer').getByRole('textbox').fill(prompt, { timeout: REPLY_TIMEOUT_MS });
+  // The thread may still show an older failed turn, so look only below the question being sent.
+  let calledLost = false;
+  if (config.proxyLimitMs)
+    void thread
+      .getByRole('log', { name: '', exact: true })
+      .getByText(prompt, { exact: true })
+      .locator('xpath=ancestor-or-self::*[parent::*[@role="log"]]/following-sibling::*[@role="alert"]')
+      .first()
+      .waitFor({ state: 'visible', timeout: REPLY_TIMEOUT_MS })
+      .then(
+        () => (calledLost = true),
+        () => undefined,
+      );
   guard.arm();
   const started = Date.now();
   const [sent] = await Promise.all([
@@ -226,24 +294,31 @@ async function checkTurn(
     ),
     tapChatButton(page, thread.locator('aiur-composer').getByRole('button', { name: 'Send', exact: true })),
   ]);
-  if (!sent.ok()) throw new Error(`chat send returned HTTP ${sent.status()}`);
-  await expectTurn(thread, prompt, marker, Math.max(1, REPLY_TIMEOUT_MS - (Date.now() - started)));
+  if (!sent.ok() && !config.proxyLimitMs) throw new Error(`chat send returned HTTP ${sent.status()}`);
+  const reply = await expectTurn(thread, prompt, marker, Math.max(1, REPLY_TIMEOUT_MS - (Date.now() - started)));
+  if (calledLost) throw new Error('the app called the message lost while the agent was still answering');
   const replyMs = Date.now() - started;
   if (replyMs > REPLY_TIMEOUT_MS) throw new Error('reply exceeded 60 seconds');
+  await expectOnScreen(reply);
   await still('reply');
-  const history = page.waitForResponse(
-    (response) => {
-      const url = new URL(response.url());
-      return (
-        response.ok() &&
-        url.origin === config.origin &&
-        url.pathname === guard.path &&
-        matchesChatScope(url, config.target) &&
-        response.request().method() === 'GET'
-      );
-    },
-    { timeout: REPLY_TIMEOUT_MS },
-  );
+  const historyTimeout = config.historyTimeoutMs ?? REPLY_TIMEOUT_MS;
+  const history = page
+    .waitForResponse(
+      (response) => {
+        const url = new URL(response.url());
+        return (
+          response.ok() &&
+          url.origin === config.origin &&
+          url.pathname === guard.path &&
+          matchesChatScope(url, config.target) &&
+          response.request().method() === 'GET'
+        );
+      },
+      { timeout: historyTimeout },
+    )
+    .catch(() => {
+      throw new Error('the refreshed page did not read the thread');
+    });
   const [reopened] = await Promise.all([
     (async () => {
       const reload = await page.reload({ waitUntil: 'domcontentloaded', timeout: REPLY_TIMEOUT_MS });
@@ -252,9 +327,10 @@ async function checkTurn(
     })(),
     history,
   ]);
-  await expectTurn(reopened, prompt, marker, config.historyTimeoutMs ?? REPLY_TIMEOUT_MS).catch(() => {
+  const kept = await expectTurn(reopened, prompt, marker, historyTimeout).catch(() => {
     throw new Error('refreshed thread is missing the question or agent reply');
   });
+  await expectOnScreen(kept);
   await still('history');
   return replyMs;
 }
@@ -313,6 +389,7 @@ export async function chatE2e(browser: Browser, config: Config) {
   } finally {
     await context.close().catch(fail);
   }
+  if (guard.draftId) await config.closeDraft?.(guard.draftId).catch(fail);
   if (guard.blocked.size) failures.push(`browser requests blocked: ${[...guard.blocked].join(', ')}`);
   await config.checkDeployment().catch(fail);
   if (webm) {
@@ -336,6 +413,7 @@ export async function chatE2e(browser: Browser, config: Config) {
     ok: failures.length === 0,
     surface: config.target.surface,
     ...(config.voice ? { voice: true } : {}),
+    ...(config.proxyLimitMs ? { cutAtMs: config.proxyLimitMs } : {}),
     ...('terminalJob' in config.target ? { terminalJobId: config.target.terminalJob.id } : {}),
     sha: config.sha,
     replyMs,

@@ -107,6 +107,25 @@ describe('preview chat write guard', () => {
   );
 });
 
+it('keeps New Game Talk to one draft and one message in it', () => {
+  const guard = chatWriteGuard(origin, { surface: 'new-game' }, prompt, sha);
+  const drafts = new URL('/api/v1/game-drafts', origin);
+  const chat = (draft: string) => new URL(`/api/v1/jobs/draft%3A${draft}/chat`, origin);
+  guard.arm();
+  // The app retries a refused draft, so only an opened one ends the allowance.
+  expect(guard.allow('POST', drafts, { choices: {} }, sha)).toBe(true);
+  expect(guard.allow('POST', drafts, { choices: {} }, sha)).toBe(true);
+  expect(guard.allow('POST', chat('d_1'), { text: prompt }, sha)).toBe(false);
+  guard.talkIn('d_1');
+  expect(guard.allow('POST', drafts, { choices: {} }, sha)).toBe(false);
+  expect(guard.allow('POST', chat('d_2'), { text: prompt }, sha)).toBe(false);
+  expect(guard.allow('POST', new URL('/api/v1/games', origin), {}, sha)).toBe(false);
+  expect(guard.allow('POST', chat('d_1'), { text: prompt }, sha)).toBe(true);
+  expect(guard.allow('POST', chat('d_1'), { text: prompt }, sha)).toBe(false);
+  const target = { kind: 'scope', game_id: 'draft', session_id: 'd_1', creator_id: 'qa-owner' };
+  expect(guard.allow('POST', new URL('/api/v1/voice/token', origin), { target }, sha)).toBe(true);
+});
+
 describe('preview private conversation voice guard', () => {
   it.each(['editor', 'game'] as const)(
     'allows a private %s voice probe only for the selected game and branch',

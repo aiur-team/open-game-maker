@@ -6,18 +6,24 @@ import { EXIT, type GmContext } from '../src/command.js';
 import { command } from '../src/commands/qa/chat-e2e.js';
 import { tempDir } from './helpers.js';
 
-const { qaChatGameOwner, chatWorkSnapshot, chatE2e, withWebkit } = vi.hoisted(() => ({
+const { qaChatGameOwner, chatWorkSnapshot, talkWorkSnapshot, lockedWith, chatE2e, withWebkit } = vi.hoisted(() => ({
   qaChatGameOwner: vi.fn(),
   chatWorkSnapshot: vi.fn(),
+  talkWorkSnapshot: vi.fn(),
+  lockedWith: vi.fn(),
   chatE2e: vi.fn(),
   withWebkit: vi.fn(),
 }));
 vi.mock('../src/qa-chat-audit.js', () => ({
   qaChatGameOwner,
   chatWorkSnapshot,
-  withChatAuditLocks: (_dir: string, _wait: number, run: () => unknown) => run(),
+  talkWorkSnapshot,
+  withChatAuditLocks: (_dir: string, _wait: number, run: () => unknown, extra: string[]) => {
+    lockedWith(extra);
+    return run();
+  },
 }));
-vi.mock('../src/qa-chat-e2e.js', () => ({ chatE2e }));
+vi.mock('../src/qa-chat-e2e.js', () => ({ chatE2e, PROXY_LIMIT_MS: 26_000 }));
 vi.mock('../src/qa.js', () => ({ withWebkit }));
 vi.mock('@ogm/gm-verify', () => ({ hasFfmpeg: () => true, encodeMp4: vi.fn() }));
 
@@ -51,7 +57,8 @@ function setup(chatSession = session) {
   return {
     ctx,
     run: (game = 'g_qa') => command.run(ctx, ['editor'], { sha, game }),
-    runTerminal: () => command.run(ctx, ['ticket'], { sha, game: 'g_qa', 'terminal-job': 'j_failed' }),
+    runTerminal: (id = 'j_failed') => command.run(ctx, ['ticket'], { sha, game: 'g_qa', 'terminal-job': id }),
+    runWith: (surface: string, flags: object) => command.run(ctx, [surface], { sha, ...flags }),
   };
 }
 
@@ -61,6 +68,7 @@ function serveChat(history: Response, job?: unknown) {
     if (url === `${origin}/api/v1/me`) return Response.json({ user: { id: 'qa-owner', email }, capability: 'creator' });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=main`) return history;
     if (url === `${origin}/api/v1/jobs/j_failed`) return Response.json(job);
+    if (url === `${origin}/api/v1/jobs?gameId=g_qa`) return Response.json({ jobs: [job] });
     if (url === `${origin}/api/v1/games/g_qa/conversation/messages?branch=branch-old&job=j_failed`) return history;
     throw new Error('unexpected URL');
   });
@@ -109,6 +117,35 @@ it('resolves the real terminal Activity job before opening its scoped conversati
     }),
   );
   expect(chatWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), ['example/games'], 'g_qa');
+});
+
+it('asks about the newest finished task without being given its ID', async () => {
+  serveChat(Response.json({ messages: [] }), job);
+  expect(await setup().runTerminal('latest')).toBe(EXIT.ok);
+  const [, config] = chatE2e.mock.calls[0]!;
+  expect(config.target).toMatchObject({ gameId: 'g_qa', terminalJob: { id: 'j_failed' } });
+});
+
+it('cuts only a slow-reply check, at the public proxy limit', async () => {
+  serveChat(Response.json({ messages: [] }));
+  const { run, runWith } = setup();
+  await run();
+  expect(chatE2e.mock.calls[0]![1]).not.toHaveProperty('proxyLimitMs');
+  await runWith('editor', { game: 'g_qa', 'slow-reply': true });
+  expect(chatE2e.mock.calls[1]![1]).toMatchObject({ proxyLimitMs: 26_000 });
+  const refused = 'only for typed editor or game chat';
+  await expect(runWith('executor', { 'slow-reply': true })).rejects.toThrow(refused);
+  await expect(runWith('editor', { game: 'g_qa', 'slow-reply': true, voice: true })).rejects.toThrow(refused);
+});
+
+it('audits New Game Talk by its maker while the New Game check is locked out', async () => {
+  serveChat(Response.json({ messages: [] }));
+  const { ctx, runWith } = setup();
+  expect(await runWith('new-game', {})).toBe(EXIT.ok);
+  expect(chatE2e.mock.calls[0]![1]).toMatchObject({ target: { surface: 'new-game' } });
+  expect(talkWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), 'qa-owner');
+  expect(chatWorkSnapshot).not.toHaveBeenCalled();
+  expect(lockedWith).toHaveBeenCalledWith(['qa-new-game-e2e-lock']);
 });
 
 it.each([{ creatorId: 'another-owner' }, { gameId: 'another-game' }, { id: 'j_another' }, { state: 'running' }])(
