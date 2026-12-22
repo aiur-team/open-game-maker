@@ -5,6 +5,7 @@ import { schema } from '@ogm/db';
 import { expect, it } from 'vitest';
 
 import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
+import { recordFileGrants } from '../../src/games/file-grants.js';
 import { createPreview } from '../../src/previews/store.js';
 import { builtFiles, ids, SHA, TICKET } from '../builds/fixtures.js';
 import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from '../helpers.js';
@@ -110,4 +111,17 @@ it('lists previews to a maker who may play the game, without a fresh agent sign-
   const [shown] = ((await listed.json()) as { previews: Record<string, unknown>[] }).previews;
   expect(shown).not.toHaveProperty('sha');
   expect(shown).not.toHaveProperty('branchId');
+});
+
+it('opens no preview to players once a game that had host file grants is listed (#3732)', async () => {
+  const { deps, buildId, list } = await setup();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+  const opens = async (user: TestUser) => [
+    ((await (await list(user.userId)).json()) as { previews: unknown[] }).previews.length,
+    await authorizedPreview(deps, user, ids.game, TICKET, buildId),
+  ];
+  expect(await opens(stranger)).toEqual([1, true]);
+  recordFileGrants(deps.db, ids.game);
+  expect(await opens(stranger)).toEqual([0, false]);
+  expect(await opens(owner)).toEqual([1, true]);
 });

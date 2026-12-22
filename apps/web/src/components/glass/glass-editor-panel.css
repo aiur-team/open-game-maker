@@ -137,7 +137,13 @@
   min-height: 0;
   overflow-y: auto;
 }
-.ev .scr.fade {
+/* A picked card's ring reaches past the card, so it needs that much room at the top of the scroll box. */
+.ev .scr:has(> .tiles) {
+  margin-top: -3px;
+  padding-top: 3px;
+}
+.ev .scr.fade,
+.ev[data-size='landscape'] .scr:has(> .tiles + .set) {
   padding-bottom: 44px;
   -webkit-mask-image: var(--editor-art-12);
   mask-image: var(--editor-art-12);
@@ -158,6 +164,15 @@
   top: calc(var(--safe-t) + 62px);
   bottom: calc(var(--safe-b) + 20px + var(--edit-chat-height, 52px));
   width: 300px;
+}
+/* Cards with their stats under them (V2LokiArenaLandscape). */
+.ev[data-size='landscape'] .rp:has(.tiles + .set) {
+  width: 360px;
+}
+/* The desktop boards have no scroll box, so the glow of a button at the end reaches the panel's edge. */
+.ev[data-size='desktop'] .rp > .scr:last-child:has(> .set) {
+  margin-bottom: -12px;
+  padding-bottom: 12px;
 }
 .ev[data-size='desktop'] .rp {
   --panel-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
@@ -315,4 +330,127 @@
   margin: 0;
   padding: 0 12px;
   border: 0;
+}
+.ev .set + .set {
+  margin-top: 8px;
+}
+.ev .tiles + .set {
+  padding-top: 10px;
+}
+.ev .set .ogm-dev-control:not([data-changed='true']) {
+  background: var(--card-fill-hi);
+}
+/* A choice keeps its words whole: the label gives up all its spare room first, then the options take a second line. */
+.ev .set .ogm-dev-control-label {
+  flex: 0 9999 104px;
+  max-width: none;
+  overflow-wrap: break-word;
+}
+.ev .set .ogm-glass-segmented {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  border-radius: 22px;
+}
+.ev .set .ogm-glass-segmented > button {
+  overflow-wrap: normal;
+}
+.ev .set .ogm-slider-field {
+  gap: 10px;
+}
+/* A changed setting keeps its green track. Its dot, edge and value are yellow. */
+.ev .set .ogm-glass-slider[data-changed='true'] {
+  --ogm-slider-accent: var(--ogm-role-go);
+}
+.ev .set .ogm-glass-input {
+  height: 44px;
+}
+/* A thing's position, one box an axis. In a narrow panel they take a second line, so a number is never cut off. */
+.ev .set .axes {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ev .set .axis {
+  position: relative;
+  flex: 1 1 64px;
+}
+.ev .set .axis > span {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--body);
+  pointer-events: none;
+}
+.ev .set .axis > .ogm-glass-input {
+  height: 36px;
+  padding: 0 4px 0 22px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+}
+.ev .set .two {
+  display: flex;
+  gap: 8px;
+}
+.ev .set .two > * {
+  flex: 1;
+}
+.ev .ogm-glass-switch {
+  background: var(--card-fill-strong);
+}
+.ev .ogm-glass-switch[aria-checked='true'] {
+  background: var(--acc);
+}
+.ev .tags {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.ev .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--ink-2);
+  background: var(--card-fill-hi);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
+}
+/* The boards draw only the tags that are on. One that is off has no pill, like an option that is not picked. */
+.ev .tag[aria-pressed='false'] {
+  border-color: transparent;
+  color: var(--muted);
+  background: transparent;
+}
+.ev .tags .gb {
+  height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 12px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+}
+.ev .tags .gb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A game that refused a change still runs its last design. "Try again" waits over it, under the navs, so Undo and
+   Revert stay in reach. The v1 editor keeps its own rule in routes/game/game.css. */
+.game-screen:has(.ogm-board.ev) > .screen-error {
+  z-index: 2;
+  inset: 0;
+}
+.game-screen:has(.ogm-board.ev[data-size='portrait']) > .screen-error {
+  place-items: start center;
+  padding-top: calc(var(--safe-t) + 138px);
+}
+/* On a short phone the drawer makes room for it: its 52px button and a 12px gap. */
+.game-screen:has(> .screen-error) .ev[data-size='portrait']:not([data-tools]) .drawer {
+  max-height: min(560px, calc(100cqh - var(--safe-t) - 226px - var(--safe-b) - var(--edit-chat-height, 52px)));
 }

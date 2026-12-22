@@ -1,8 +1,7 @@
-import { useRef, useState, type ComponentProps } from 'react';
-import { flushSync } from 'react-dom';
+import { useState, type ComponentProps } from 'react';
 
 import { GlassBoardButton } from '../../../components/glass';
-import { AssetPicksSheet } from '../AssetPicksSheet';
+import { EditorAssetBrowser } from '../EditorAssetBrowser';
 import { EditorIcon, useEditorShell } from '../shell';
 
 /**
@@ -16,25 +15,30 @@ export function MoreAssets({
 }: {
   path?: readonly string[];
   packs?: readonly string[];
-  onAttach: ComponentProps<typeof AssetPicksSheet>['onAttach'];
+  onAttach: ComponentProps<typeof EditorAssetBrowser>['onAttach'];
 }) {
   const { gameId, editor } = useEditorShell();
-  const card = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [opener, setOpener] = useState<HTMLButtonElement>();
+  const close = () => setOpener(undefined);
   return (
     // React hands the sheet's events to the drawer around its card, which folds with a swipe.
-    <div className="ab-cell" ref={card} onPointerDown={(event) => event.stopPropagation()}>
-      <GlassBoardButton className="tile ab-asset" aria-label="More from the catalogue" onClick={() => setOpen(true)}>
+    <div className="ab-cell" onPointerDown={(event) => event.stopPropagation()}>
+      <GlassBoardButton
+        className="tile ab-asset"
+        aria-label="More from the catalogue"
+        onClick={(event) => setOpener(event.currentTarget)}
+      >
         <span className="im">
           <span className="more">
             <EditorIcon name="more" size={28} />
           </span>
         </span>
       </GlassBoardButton>
-      {open && !editor.suspendEditorPortals ? (
-        <AssetPicksSheet
+      {opener && !editor.suspendEditorPortals ? (
+        <EditorAssetBrowser
           gameId={gameId}
           game={editor.game}
+          opener={opener}
           initialPath={path}
           initialPacks={packs}
           initialScope="all"
@@ -43,15 +47,11 @@ export function MoreAssets({
           onAttach={
             onAttach &&
             ((items) => {
-              setOpen(false);
+              close();
               onAttach(items);
             })
           }
-          onClose={() => {
-            // The card cannot take the focus while the sheet hides the editor.
-            flushSync(() => setOpen(false));
-            card.current?.querySelector('button')?.focus();
-          }}
+          onClose={close}
         />
       ) : null}
     </div>

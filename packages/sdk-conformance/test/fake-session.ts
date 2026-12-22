@@ -24,6 +24,8 @@ export type FakeScript = {
   controls?: ControlDecl[];
   /** C2: an apply that also changes unrelated state. */
   applyLeaks?: boolean;
+  /** C2: the design schema wants a pick in every asset slot. */
+  refusesEmptySlot?: boolean;
   /** C3: restore drops `score`. */
   restoreDropsScore?: boolean;
   /** C4: an older save fails to migrate. */
@@ -152,6 +154,8 @@ export class FakeSession implements Session {
   async applyDesign(doc: unknown, patches: Patch[]): Promise<'live' | 'restart-scene'> {
     this.design = structuredClone(doc as Design);
     if (this.script.applyLeaks) this.state.score += 1;
+    const empty = Object.values(this.design.globals).some((value) => value === null || String(value) === '');
+    if (this.script.refusesEmptySlot && empty) throw new Error('design refused');
     const ids = Object.keys(this.design.entities);
     this.state.entities = this.script.placementSticks ? [...new Set([...this.state.entities, ...ids])] : ids;
     return patches.some((patch) => patch.path[0] === 'entities') ? 'restart-scene' : 'live';

@@ -215,7 +215,8 @@ test('an emailed code, a passkey and Google each sign in on the app host', async
       PublicKeyCredential.isConditionalMediationAvailable = async () => false;
     });
     const signedIn = async () => {
-      await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+      // The games list adds the selected game to its address as soon as it opens.
+      await expect(page).toHaveURL((url) => url.origin === stack.appOrigin && url.pathname === '/all');
       await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
       // Host-only (no leading dot): the app's host owns the session, so Safari keeps it.
       const cookies = await sessionCookies(context, stack);
