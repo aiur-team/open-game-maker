@@ -98,7 +98,7 @@ for (const viewport of [
     expect(panel!.y).toBeCloseTo(Math.max(10, (viewport.height - 492) / 2), 0);
     if (viewport.height <= 500) {
       const visibility = await menu.getByRole('group', { name: 'Who can play' }).boundingBox();
-      const versions = await menu.getByRole('list', { name: 'Versions' }).boundingBox();
+      const versions = await menu.getByRole('list', { name: 'Versions', exact: true }).boundingBox();
       expect(versions!.y - (visibility!.y + visibility!.height)).toBeCloseTo(8, 0);
     }
     await artifactShot(page, { path: testInfo.outputPath('versions.png'), scale: 'css' });
@@ -152,11 +152,21 @@ test('two quick taps on Roll back only open its question', async ({ browser, bas
   });
   await page.getByRole('button', { name: /^v2\.2\.1/ }).tap();
   const { x, y, width, height } = (await page.getByRole('button', { name: 'Roll back to v2.2.1' }).boundingBox())!;
-  for (let tap = 0; tap < 2; tap += 1) await page.touchscreen.tap(x + width / 2, y + height / 2);
+  const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
   const question = page.getByRole('dialog', { name: 'Restore 2.2.1?' });
-  await expect(question.getByRole('button', { name: 'Roll back to 2.2.1' })).toBeEnabled();
-  await page.touchscreen.tap(x + width / 2, y + height / 2);
-  await expect(question).toBeVisible();
+  const answer = question.getByRole('button', { name: 'Roll back to 2.2.1' });
+  await tap();
+  await expect(answer).toBeEnabled();
+  // The answer stands right where the first tap was, and the second time its saves are counted already.
+  const box = (await answer.boundingBox())!;
+  expect(x + width / 2).toBeGreaterThan(box.x);
+  expect(y + height / 2).toBeGreaterThan(box.y);
+  expect(y + height / 2).toBeLessThan(box.y + box.height);
+  await question.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(question).toHaveCount(0);
+  await tap();
+  await tap();
+  await expect(answer).toBeEnabled();
   expect(rolledBack).toBe(0);
   await context.close();
 });

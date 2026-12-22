@@ -25,12 +25,13 @@ it('moves vertically past the paired Resume and Leave actions', () => {
 
 it('moves up and down from row to row, and sideways to the control beside one', () => {
   const panel = document.createElement('div');
+  // Play is a link in the app. jsdom lists every button before every link, so the browser spec walks the real rows.
   panel.innerHTML = ['v3', 'v2', 'v1']
-    .map((name) => `<button>${name}</button><a href="#" data-beside>Play</a>`)
+    .map((name) => `<button>${name}</button><button data-beside>Play</button>`)
     .join('');
   document.body.append(panel);
   panel.addEventListener('keydown', moveMenuFocus);
-  const [first, playFirst, second, , last] = panel.querySelectorAll<HTMLElement>('button, a');
+  const [first, playFirst, second, , last] = panel.querySelectorAll('button');
   const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
   first!.focus();
   press('ArrowDown');
