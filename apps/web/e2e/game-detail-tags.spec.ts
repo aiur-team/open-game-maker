@@ -109,14 +109,11 @@ for (const { width, height, wraps } of [
         expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
-      // Kevin 12-18: Play is a triangle + "Play" pill; Edit stays an icon-only circle.
-      for (const [name, text] of [
-        ['Play', 'Play'],
-        ['Edit', ''],
-      ]) {
+      // GamesOpen.dc.html: Play is the triangle alone and Edit the pencil alone.
+      for (const name of ['Play', 'Edit']) {
         const button = page.getByRole('button', { name, exact: true });
         await expect(button.locator('svg')).toBeVisible();
-        await expect(button).toHaveText(text);
+        await expect(button).toHaveText('');
       }
       await expect(page.getByRole('button', { name: 'Play', exact: true })).toHaveCSS(
         'box-shadow',

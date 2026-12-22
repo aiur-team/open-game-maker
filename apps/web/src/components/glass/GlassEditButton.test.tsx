@@ -13,6 +13,14 @@ it('draws Edit as the yellow create-tone circle with the pencil', () => {
   expect(edit).toHaveTextContent(/^$/);
 });
 
+it('draws the opened game’s Edit as a gold glass pill with the pencil alone', () => {
+  render(<GlassEditButton wide />);
+  const edit = screen.getByRole('button', { name: 'Edit' });
+  expect(edit).toHaveClass('ogm-glass-button', 'ogm-tone-glassy', 'ogm-rim-tone', 'ogm-accent-create');
+  expect(edit.querySelector('.icon svg')).not.toBeNull();
+  expect(edit).toHaveTextContent(/^$/);
+});
+
 it('shows the filled triangle with the word Play on a pill and the triangle alone on a circle', () => {
   render(
     <>
