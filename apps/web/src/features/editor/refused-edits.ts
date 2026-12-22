@@ -20,33 +20,39 @@ type Session = {
  * What each edit tells the game to do if it refuses it. The saved design would be refused again on every load, so the
  * edit leaves it, and leaves Undo. Only steps the game itself refused go: one that is just busy may refuse any design.
  */
-export function takeBackRefused({ store, enqueue, lastStep, drop }: Session): (edit: EditorIntent) => DesignRefused {
+export function takeBackRefused({ store, enqueue, lastStep, drop }: Session) {
+  const saved = new WeakSet<DesignDoc>();
   /** Each refused design, and the one its edit was made on. */
   const refused = new WeakMap<DesignDoc, DesignDoc | undefined>();
-  /**
-   * Shows this design, less the refused edits on top of it that could not be saved either. They are no steps: only this
-   * copy of the design has them.
-   */
+  const same = (one: DesignDoc, other: DesignDoc) => canonical(one) === canonical(other);
+  /** Shows this design without the refused edits in it that were never saved: only this copy of the design has them. */
   const show = (doc: DesignDoc) => {
-    const before = doc === lastStep()?.doc ? undefined : refused.get(doc);
+    const before = saved.has(doc) ? undefined : refused.get(doc);
     if (before) show(before);
     else store.setState({ doc });
   };
-  return (edit) => (reason, kept) => {
-    if (canonical(kept) === canonical(edit.doc)) return;
-    refused.set(edit.doc, edit.beforeDoc);
-    void enqueue(async () => {
-      const { doc, readOnly, saved, ephemeral } = store.getState();
-      if (readOnly || doc !== edit.doc) return;
-      pushToast(reason);
-      if (saved === 'not-saved' && !ephemeral && lastStep()?.doc !== doc)
-        show(edit.beforeDoc ?? apply(doc, edit.inverse));
-      // An edit made on top of a refused one, before the game had answered, is refused with it.
-      for (let step = lastStep(); step && refused.delete(step.doc); step = lastStep()) {
-        await drop(step);
-        if (step.beforeDoc && canonical(step.beforeDoc) === canonical(store.getState().doc)) show(step.beforeDoc);
-      }
-      if (!store.getState().error) store.setState({ error: reason });
-    });
+  return (edit: EditorIntent, isSaved = false): DesignRefused => {
+    if (isSaved) saved.add(edit.doc);
+    return (reason, kept) => {
+      if (same(kept, edit.doc)) return;
+      /* The game gets each design again once it is saved. */
+      const again = refused.has(edit.doc);
+      refused.set(edit.doc, edit.beforeDoc);
+      void enqueue(async () => {
+        const { doc, readOnly } = store.getState();
+        if (readOnly || doc !== edit.doc) return;
+        if (!again) pushToast(reason);
+        if (!saved.has(doc)) show(edit.beforeDoc ?? apply(doc, edit.inverse));
+        // An edit made on top of a refused one, before the game had answered, is refused with it.
+        for (let step = lastStep(); step && refused.has(step.doc); step = lastStep()) {
+          await drop(step);
+          // When that could not be saved, the design stays as it is: the next edit is refused with it, and tries again.
+          const stays = lastStep() === step;
+          if (step.beforeDoc && same(step.beforeDoc, store.getState().doc)) show(stays ? step.doc : step.beforeDoc);
+          if (stays) break;
+        }
+        if (!store.getState().error) store.setState({ error: reason });
+      });
+    };
   };
 }

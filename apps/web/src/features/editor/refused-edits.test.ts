@@ -17,8 +17,11 @@ afterEach(() => {
   for (const toast of notifyState().toasts) dismissToast(toast.id);
 });
 
-/** A session with a server that keeps what is saved, and a game that stays on its last design when it refuses one. */
-function open(refuses: (design: DesignDoc) => string | undefined, save = () => true) {
+/**
+ * A session with a server that keeps what is saved, and a game that stays on its last design when it refuses one. The
+ * server fails when `save` is false; when it is 'unheard', it saves and its answer gets lost.
+ */
+function open(refuses: (design: DesignDoc) => string | undefined, save: () => boolean | 'unheard' = () => true) {
   const posts: string[] = [];
   const waiting: (() => void)[] = [];
   const game = { shows: doc(), refuses };
@@ -28,16 +31,20 @@ function open(refuses: (design: DesignDoc) => string | undefined, save = () => t
     sessionId: 'session-a',
     leaseToken: 8,
     snapshot: { rev, buildId, doc: saved },
+    retryDelayMs: 0,
     api: {
       getSnapshot: async () => ({ rev, buildId, doc: saved }),
       postTransaction: async (body) => {
         posts.push(body.label);
-        if (!save()) return { ok: false, kind: 'failure', status: 500, message: 'Not saved' };
+        if (body.baseRev !== rev) return { ok: false, kind: 'conflict', headRev: rev };
+        const saves = save();
+        if (!saves) return { ok: false, kind: 'failure', status: 500, message: 'Not saved' };
         const inverseCommands = body.commands.map(
           (command) => ({ ...command, value: speedIn(saved) }) as typeof command,
         );
         saved = apply(saved, body.patches);
         rev += 1;
+        if (saves === 'unheard') return { ok: false, kind: 'retryable', message: 'Offline' };
         return { ok: true, rev, inverseCommands };
       },
     },
@@ -62,7 +69,7 @@ function open(refuses: (design: DesignDoc) => string | undefined, save = () => t
   const setSpeed = (value: number) => session.getState().submit(intent(session.getState().doc, value));
   const dark: EditorCommand = { op: 'set', control: 'world.dark', targets: 'global', value: true };
   const darken = () => session.getState().submit(createIntent(session.getState().doc, [dark], 'Darken'));
-  return { session, game, posts, answer, setSpeed, darken, savedSpeed: () => speedIn(saved) };
+  return { session, game, posts, answer, setSpeed, darken, saved: () => saved, savedSpeed: () => speedIn(saved) };
 }
 const toasts = () => notifyState().toasts.map(({ text }) => text);
 
@@ -170,4 +177,31 @@ it('brings back a thing the game needs when its removal could not be saved eithe
   await editor.darken();
   await editor.answer();
   expect(editor.session.getState().doc).toEqual(doc());
+});
+
+it('keeps the design as saved when taking an edit back fails, and tries again with the next one', async () => {
+  /* The game refuses each design twice, the second time once it is saved, so it is taken back twice too. */
+  const answers = [true, true, false, false];
+  const editor = open(tooFast, () => answers.shift() ?? true);
+  await editor.setSpeed(9);
+  await editor.darken();
+  await editor.answer();
+  expect(editor.savedSpeed()).toBe(9);
+  expect(editor.session.getState()).toMatchObject({ doc: editor.saved(), error: 'Not saved', canUndo: true });
+  expect(toasts()).toEqual([FULL]);
+
+  await editor.setSpeed(8);
+  await editor.answer();
+  expect(editor.saved()).toEqual(doc());
+  expect(editor.session.getState()).toMatchObject({ doc: doc(), saved: 'saved', error: FULL, canUndo: false });
+});
+
+it('shows what the server has when its answer to taking an edit back gets lost', async () => {
+  const answers: (boolean | 'unheard')[] = [true, true, 'unheard'];
+  const editor = open(tooFast, () => answers.shift() ?? true);
+  await editor.setSpeed(9);
+  await editor.darken();
+  await editor.answer();
+  expect(editor.savedSpeed()).toBe(9);
+  expect(editor.session.getState()).toMatchObject({ doc: editor.saved(), saved: 'saved', canUndo: false });
 });

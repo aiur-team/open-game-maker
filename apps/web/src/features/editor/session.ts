@@ -182,7 +182,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           };
           set({ doc: result.doc, headRev: result.transaction.rev, saved: 'saved', error: undefined });
           recordSuccess(intent, { kind: 'normal' });
-          options.applyDesign?.(result.doc, result.transaction.patches, result.transaction.rev, takeBack(intent));
+          options.applyDesign?.(result.doc, result.transaction.patches, result.transaction.rev, takeBack(intent, true));
         } catch (error) {
           if (error instanceof ApiError && error.status === 423) {
             await becomeReadOnly();
@@ -332,7 +332,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           recordSuccess(intent, mode);
         }
         store.setState({ headRev: result.rev, saved: options.ephemeral ? 'not-saved' : 'saved', error: undefined });
-        options.applyDesign?.(store.getState().doc, [], result.rev, takeBack(intent));
+        options.applyDesign?.(store.getState().doc, [], result.rev, takeBack(intent, true));
         return;
       }
       if (result.kind === 'conflict' && !conflictRetried) {
