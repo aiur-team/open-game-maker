@@ -232,7 +232,7 @@
 }
 
 /* The workspace's message bar, pinned under the navs: V2CellarArena's .stack, and .chat on the other two boards. */
-.edit-workspace:has(> .ev) > .edit-workspace-chat.library-composer {
+.edit-workspace:has(> .ogm-board.ev) > .edit-workspace-chat.library-composer {
   display: flex;
   left: max(12px, var(--safe-l));
   right: max(12px, var(--safe-r));
@@ -240,12 +240,12 @@
   max-width: none;
   margin: 0;
 }
-.edit-workspace:has(> .ev[data-size='landscape']) > .edit-workspace-chat.library-composer {
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) > .edit-workspace-chat.library-composer {
   left: max(8px, var(--safe-l));
   right: max(8px, var(--safe-r));
   bottom: calc(var(--safe-b) + 10px);
 }
-.edit-workspace:has(> .ev[data-size='desktop']) > .edit-workspace-chat.library-composer {
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) > .edit-workspace-chat.library-composer {
   left: max(16px, var(--safe-l));
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
