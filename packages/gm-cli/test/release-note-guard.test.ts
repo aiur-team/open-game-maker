@@ -52,7 +52,7 @@ function repoFixture({ unreadableLockfile = false } = {}) {
     write,
     run,
     note,
-    check: (branch = 'aiur/42') => releaseNoteProblems({ git, base, head: commit(), branch }),
+    check: (branch = 'aiur/42', from = base) => releaseNoteProblems({ git, base: from, head: commit(), branch }),
   };
 }
 
@@ -124,6 +124,46 @@ it('requires a note per game when shared player-facing files change', () => {
   write('packages/engine/src/main.ts');
   note('cellar');
   expect(check()).toEqual([expect.stringContaining('games/blobs/release-notes/42.json')]);
+});
+
+// open-games #2081 moved three games to a new core and was asked for notes on two games it did not touch.
+it('asks only the games that move to a new core for a note', () => {
+  const { write, note, check } = repoFixture();
+  const sdk = 'file:vendor/core/new-pin/gm-sdk.tgz';
+  write('games/cellar/package.json', '{}');
+  write('vendor/core/new-pin/gm-sdk.tgz');
+  write('scripts/editor-categories.mjs');
+  write(
+    'pnpm-lock.yaml',
+    JSON.stringify({
+      overrides: { '@gm/sdk@new-pin': sdk },
+      importers: { 'games/blobs': {}, 'games/cellar': { dependencies: { '@gm/sdk': sdk } } },
+    }),
+  );
+  expect(check()).toEqual([expect.stringContaining('games/cellar/release-notes/42.json')]);
+  note('cellar');
+  expect(check()).toEqual([]);
+});
+
+it('needs no note when only the repository root’s own tools change', () => {
+  const { write, check } = repoFixture();
+  write('package.json', '{}');
+  write('scripts/check-pr.mjs');
+  write(
+    'pnpm-lock.yaml',
+    '{"importers":{".":{"devDependencies":{"@ogm/gm-cli":"new"}},"games/blobs":{},"games/cellar":{}}}',
+  );
+  expect(check()).toEqual([]);
+});
+
+it('requires every game’s note when a vendored core already in use is rewritten', () => {
+  const { write, run, check } = repoFixture();
+  write('vendor/core/pin/gm-sdk.tgz', 'old');
+  run('add', '-A');
+  run('commit', '-qm', 'Vendor a core');
+  const base = run('rev-parse', 'HEAD');
+  write('vendor/core/pin/gm-sdk.tgz', 'rewritten');
+  expect(check('aiur/42', base)).toHaveLength(2);
 });
 
 it('reports a Git read failure when a modified lockfile blob is unavailable', () => {

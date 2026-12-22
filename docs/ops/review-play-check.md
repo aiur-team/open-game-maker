@@ -6,6 +6,13 @@ A review card shows its Play button only after the API has run the link for 60 s
 - The check is automation, so it never uses the viewer's session (#3000). It signs in as `qa-health-admin@<app host>`
   with a session minted for that check and deleted after it, and opens the link on the first origin of `OGM_PREVIEW_ORIGINS`, not on the public
   app. Without a preview origin nothing is checked and cards read "Not checked on iPhone".
+- A card without a pass says where its check stands: "Not checked on iPhone" before it runs, "Checking on iPhone" while
+  it runs, "iPhone check failed" when the game crashed or did not start. A check that never reached the game (no
+  session, no browser, preview down) reads "Not checked on iPhone" and runs again.
+- A pass outlives an API restart. It is kept in `app_meta` under `review:play-check:<sha256 of the link>` and counts only
+  for that link, which must name its build (`build=`) or live version (`generation=`). An editor link (`mode=edit`)
+  opens the current design, so after a restart its pass counts only if that design is still the same. A fail runs
+  again. Raise `checkVersion` in `play-gate.ts` when the check gets stricter: earlier passes then run again.
 - The `ogm-web-preview` service must be running current code. Restart it if `/games` on the preview returns 503.
 - A QA account's requests read earlier verdicts and never start a check.
 

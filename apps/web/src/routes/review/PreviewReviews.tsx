@@ -219,7 +219,7 @@ export function PreviewCard({
             }
           >
             <div className="review-deck-playable-frame" ref={container} />
-            {!gate.checked && !design.isError ? <p role="status">Not checked on iPhone</p> : null}
+            {!gate.checked && gate.words && !design.isError ? <p role="status">{gate.words}</p> : null}
             {frameError || design.isError ? <p role="status">The game did not load.</p> : null}
           </div>
         }
