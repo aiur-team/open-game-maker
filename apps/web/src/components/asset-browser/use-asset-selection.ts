@@ -116,10 +116,13 @@ export function useAssetSelection(options: Options) {
   const [vote, setVote] = useState<AssetBrowserVote | null>();
   // The list each asset was picked from.
   const origins = useRef(new Map<string, string>());
+  // For each list still loading, what was unchecked since: that must not come back when the list arrives.
+  const unchecked = useRef(new Set<Set<string>>());
 
   function choose(items: readonly AssetBrowserItem[]) {
     const previous = new Set(latest.current.map(({ id }) => id));
     const kept = new Set(items.map(({ id }) => id));
+    for (const ids of unchecked.current) for (const id of previous) if (!kept.has(id)) ids.add(id);
     for (const id of origins.current.keys()) if (!kept.has(id)) origins.current.delete(id);
     for (const id of kept) if (!previous.has(id)) origins.current.set(id, scope);
     latest.current = items;
@@ -154,18 +157,22 @@ export function useAssetSelection(options: Options) {
       choose(latest.current.filter(({ id }) => !ids.has(id)));
       return true;
     }
-    return withGroup(group, (items) => {
+    const dropped = new Set<string>();
+    unchecked.current.add(dropped);
+    const done = await withGroup(group, (items) => {
       // A refreshed catalogue can drop assets that were picked from this same list.
       const current = latest.current.filter(
         ({ id, packId }) =>
           items.has(id) || origins.current.get(id) !== scope || (!!group.packId && packId !== group.packId),
       );
       const ids = new Set(current.map(({ id }) => id));
-      const next = [...current, ...[...items.values()].filter(({ id }) => !ids.has(id))];
+      const next = [...current, ...[...items.values()].filter(({ id }) => !ids.has(id) && !dropped.has(id))];
       if (next.length <= limit) return choose(next);
       onNotice(tooManyText(limit));
       return false;
     });
+    unchecked.current.delete(dropped);
+    return done;
   }
 
   return {

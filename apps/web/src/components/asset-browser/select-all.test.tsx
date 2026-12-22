@@ -133,6 +133,31 @@ it('loads two albums side by side, whatever else is tapped meanwhile', slow, asy
   await selected(120);
 });
 
+it('leaves out an asset that was unticked while its list was loading', slow, async () => {
+  stubCatalogue(packAssets('Knight', 'sprite', 60));
+  openStep('visual', 'pixel', 'knights');
+  await press('Select Knight 1');
+  fireEvent.click(await selectAll('Knights'));
+  fireEvent.click(screen.getByRole('button', { name: 'Select Knight 1' }));
+  await selected(59);
+  expect(choices()['Knight 1']).toBeUndefined();
+  expect(await selectAll('Knights')).toHaveAttribute('aria-pressed', 'mixed');
+});
+
+it('leaves out an asset that was rated while its list was loading', slow, async () => {
+  stubCatalogue(packAssets('Knight', 'sprite', 60));
+  openStep('visual', 'pixel', 'knights');
+  await press('Select Knight 1');
+  fireEvent.click(await selectAll('Knights'));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  const review = within(screen.getByRole('dialog', { name: '1 selected' }));
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs down' }));
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  // Still checked, the next thumb for the selection would replace this one.
+  await selected(59);
+  expect(choices()['Knight 1']).toBe('avoid');
+});
+
 it('takes only what a filter leaves in the list', slow, async () => {
   stubCatalogue([...packAssets('Knight', 'sprite', 60), ...packAssets('Mage', 'sprite', 5)]);
   openStep('visual', 'pixel', 'people');
