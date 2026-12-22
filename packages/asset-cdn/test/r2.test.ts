@@ -12,6 +12,7 @@ type Stored = { bytes: Buffer; headers: Record<string, string> };
 
 /**
  * An in-memory R2 that checks what R2 checks: the SigV4 signature, the signed payload hash and the SHA-256 checksum.
+ * Like R2 it answers a text object compressed, without its size, unless the request refuses that.
  * `checksumOnHead: false` mimics an object HEAD that carries no checksum header.
  */
 function fakeR2(options: { failStatus?: (method: string) => number | undefined; checksumOnHead?: boolean } = {}) {
@@ -23,7 +24,8 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
     const headers = Object.fromEntries(Object.entries(init.headers as Record<string, string>));
     requests.push({ method, url, headers });
     expect(init.signal).toBeInstanceOf(AbortSignal);
-    const { authorization, ...signed } = headers;
+    // A proxy may rewrite accept-encoding on the way, so it must stay out of the signature.
+    const { authorization, 'accept-encoding': encoding, ...signed } = headers;
     const query = Object.fromEntries(url.searchParams);
     const path = decodeURIComponent(url.pathname);
     const expected = signV4({
@@ -51,7 +53,9 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
       const object = objects.get(key);
       if (!object) return new Response(null, { status: 404 });
       const reply: Record<string, string> = {
-        'content-length': String(object.bytes.length),
+        ...(encoding !== 'identity' && /\.(?:css|html|js|json|wasm)$/u.test(key)
+          ? { 'content-encoding': 'gzip' }
+          : { 'content-length': String(object.bytes.length) }),
         'x-amz-meta-sha256': object.headers['x-amz-meta-sha256']!,
       };
       if (options.checksumOnHead !== false && headers['x-amz-checksum-mode'] === 'ENABLED') {
@@ -114,6 +118,13 @@ describe('signV4', () => {
 });
 
 describe('R2CdnTarget', () => {
+  it.each(['js', 'json', 'css', 'html', 'wasm'])('verifies the size of a stored .%s object', async (extension) => {
+    const fake = fakeR2();
+    const text = object('const answer = 42;', extension);
+    await target(fake).put(text.key, text.bytesValue);
+    expect(await target(fake).head(text.key)).toEqual({ bytes: text.bytes, sha256: text.sha256 });
+  });
+
   it('stores an object with its checked SHA-256, type and immutable cache header, and HEADs it back', async () => {
     const fake = fakeR2();
     const store = target(fake);

@@ -12,6 +12,7 @@ export type ReleaseFileChange = { status: string; path: string };
 const lockEntries = z.record(z.string(), z.unknown());
 const releaseLockfile = z.looseObject({
   importers: lockEntries,
+  overrides: lockEntries.optional(),
   packages: lockEntries.optional(),
   snapshots: lockEntries.optional(),
 });
@@ -39,6 +40,58 @@ export function isInternalReleasePath(path: string, repoPath: string): boolean {
   return slash !== -1 && internalDirectories.has(relative.slice(0, slash));
 }
 
+/**
+ * The importers whose resolution changed, or undefined when the lockfile changed for every importer: a setting, or the
+ * contents of an existing entry. `newCores` allows added overrides that only name a newly vendored core.
+ */
+export function changedImporters(
+  git: ReleaseGit,
+  base: string,
+  head: string,
+  { newCores = false } = {},
+): string[] | undefined {
+  const readLock = (revision: string) => {
+    const blob = git(['show', `${revision}:pnpm-lock.yaml`]);
+    if (!blob.ok) throw new CommandError('Could not read the changed lockfile for release notes.');
+    try {
+      return releaseLockfile.safeParse(parse(blob.out)).data;
+    } catch {
+      return undefined;
+    }
+  };
+  const previous = readLock(base);
+  const current = readLock(head);
+  if (!previous || !current) return undefined;
+  const {
+    importers: before,
+    packages: oldPackages,
+    snapshots: oldSnapshots,
+    overrides: oldOverrides = {},
+    ...oldSettings
+  } = previous;
+  const { importers: after, packages, snapshots, overrides = {}, ...settings } = current;
+  const rewritesEntry = (oldEntries: z.infer<typeof lockEntries> = {}, newEntries: z.infer<typeof lockEntries> = {}) =>
+    Object.entries(oldEntries).some(
+      ([key, value]) => Object.hasOwn(newEntries, key) && !isDeepStrictEqual(value, newEntries[key]),
+    );
+  const comparable = Object.fromEntries(
+    Object.entries(overrides).filter(
+      ([key, value]) => !newCores || Object.hasOwn(oldOverrides, key) || !String(value).startsWith('file:vendor/core/'),
+    ),
+  );
+  if (
+    !isDeepStrictEqual(oldSettings, settings) ||
+    !isDeepStrictEqual(oldOverrides, comparable) ||
+    rewritesEntry(oldPackages, packages) ||
+    rewritesEntry(oldSnapshots, snapshots)
+  )
+    return undefined;
+
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (key) => !isDeepStrictEqual(before[key], after[key]),
+  );
+}
+
 /** Scope an importer update only when shared settings and existing package resolutions are unchanged. */
 export function isGameScopedReleaseLockfile(
   git: ReleaseGit,
@@ -57,34 +110,8 @@ export function isGameScopedReleaseLockfile(
   ) {
     return false;
   }
-  const readLock = (revision: string) => {
-    const blob = git(['show', `${revision}:pnpm-lock.yaml`]);
-    if (!blob.ok) throw new CommandError('Could not read the changed lockfile for release notes.');
-    try {
-      return releaseLockfile.safeParse(parse(blob.out)).data;
-    } catch {
-      return undefined;
-    }
-  };
-  const previous = readLock(base);
-  const current = readLock(head);
-  if (!previous || !current) return false;
-  const { importers: before, packages: oldPackages, snapshots: oldSnapshots, ...oldSettings } = previous;
-  const { importers: after, packages, snapshots, ...settings } = current;
-  const rewritesEntry = (oldEntries: z.infer<typeof lockEntries> = {}, newEntries: z.infer<typeof lockEntries> = {}) =>
-    Object.entries(oldEntries).some(
-      ([key, value]) => Object.hasOwn(newEntries, key) && !isDeepStrictEqual(value, newEntries[key]),
-    );
-  if (
-    !isDeepStrictEqual(oldSettings, settings) ||
-    rewritesEntry(oldPackages, packages) ||
-    rewritesEntry(oldSnapshots, snapshots)
-  )
-    return false;
-
-  const importers = new Set([...Object.keys(before), ...Object.keys(after)]);
-  const changed = [...importers].filter((key) => !isDeepStrictEqual(before[key], after[key]));
-  return changed.length > 0 && changed.every((key) => gameImporters.has(key));
+  const importers = changedImporters(git, base, head);
+  return importers !== undefined && importers.length > 0 && importers.every((key) => gameImporters.has(key));
 }
 
 /** The executor's generated core-pin roll-forward may update manifests and vendored package pins. */
