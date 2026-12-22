@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { VIEWPORTS, type ViewportId } from '@ogm/contracts/browser';
 
-import { GlassProgress } from '../../components/glass';
+import { GlassProgress, GlassToast } from '../../components/glass';
 import type { GameFrameState } from '../../features/editor/frame';
+import { useLocalNetworkWords } from '../../features/live-preview/local-network';
 import { apiMediaProps, apiOrigin, apiResourceUrl, apiUrl, assetOrigin } from '../../lib/api/origin';
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
 import type { DisplayImage, GameSummary } from '../games/types';
 import { CreationForge } from './CreationForge';
+import './loading-note.css';
 
 type LoadingGame = {
   title: string;
@@ -48,6 +50,7 @@ export function LoadingLayer({
   forging?: boolean;
 }) {
   const done = load?.done === true && firstFrame === true;
+  const note = useLocalNetworkWords(!comingSoon && !done);
   const [phase, setPhase] = useState<LayerPhase>('visible');
   const [painted, setPainted] = useState(false);
   const [artStatus, setArtStatus] = useState<'pending' | 'ready' | 'error'>('pending');
@@ -62,7 +65,8 @@ export function LoadingLayer({
   }
   /* Art with the title painted in is shown whole; a separate logo lets every shape crop the art edge to edge. */
   const cover = !game.logoInArt && fillsBothOrientations(art);
-  const neutral = !metadataReady || (artKey !== '' && (currentArtKey !== artKey || artStatus === 'pending'));
+  /* The art waits for the same answer as the game, so the bar and its note then show without it. */
+  const neutral = !note && (!metadataReady || (artKey !== '' && (currentArtKey !== artKey || artStatus === 'pending')));
 
   useEffect(() => {
     if (!done) {
@@ -128,7 +132,10 @@ export function LoadingLayer({
         {comingSoon ? (
           <span className="game-new-badge game-loading-coming-soon">Coming soon</span>
         ) : (
-          <GlassProgress className="game-loading-progress" label="Loading" value={percent} />
+          <>
+            <GlassProgress className="game-loading-progress" label="Loading" value={percent} />
+            {note ? <GlassToast className="game-loading-note">{note}</GlassToast> : null}
+          </>
         )}
       </div>
     </div>
