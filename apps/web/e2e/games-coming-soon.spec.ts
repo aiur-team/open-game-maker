@@ -47,6 +47,15 @@ const games = [
     updatedAt: '2026-12-02T00:00:00Z',
   },
   { ...base, id: 'released', title: 'Released Goblin', releaseState: 'released', updatedAt: '2026-12-01T00:00:00Z' },
+  {
+    ...base,
+    id: 'bare',
+    title: 'Bare Goblin',
+    releaseState: 'coming_soon',
+    coverUrl: null,
+    logoUrl: null,
+    updatedAt: '2026-11-30T00:00:00Z',
+  },
 ];
 
 async function protectNetwork(page: Page) {
@@ -106,6 +115,8 @@ test('half saturates direct and responsive logos in the list while preserving ar
     'filter',
     'grayscale(1)',
   );
+  const bare = page.getByRole('button', { name: 'Bare Goblin: Coming soon' });
+  await expect(bare.locator('.game-cover-placeholder')).toHaveCSS('filter', 'grayscale(1)');
   await expect(direct.locator('.game-new-badge')).toHaveCSS('filter', 'none');
   const released = page.getByRole('button', { name: 'Released Goblin' }).locator('.game-logo');
   await expect(released).not.toHaveCSS('filter', /saturate/);
