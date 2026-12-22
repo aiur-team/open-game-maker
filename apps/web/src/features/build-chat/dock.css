@@ -169,6 +169,11 @@
   flex-direction: column;
 }
 
+/* 4px inside the panel's 12px, so bubbles stand as far from its sides as in a live call (voice-live.css). */
+.build-chat-dock .build-chat-messages {
+  padding-inline: 4px;
+}
+
 .build-chat-landscape-list {
   display: none;
 }
