@@ -36,3 +36,11 @@ it('renders joining and retry states without exposing the grant', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
   expect(onLeave).toHaveBeenCalledOnce();
 });
+
+it('says what a late friend waits for, and lets him go', () => {
+  const onLeave = vi.fn();
+  render(<RoomEntry gameTitle="Goblin Cellar" onLeave={onLeave} status="waiting" />);
+  expect(screen.getByRole('status')).toHaveTextContent('A match is running. You join when it ends.');
+  fireEvent.click(screen.getByRole('button', { name: 'Back to games' }));
+  expect(onLeave).toHaveBeenCalledOnce();
+});

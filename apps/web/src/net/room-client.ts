@@ -165,12 +165,15 @@ export class RoomClient {
   private async joinCurrent(operationId: number, needsGrant: boolean): Promise<void> {
     const answer = await untilAnswered(
       async (tries) => {
+        // While it waits for a match to end, the timer keeps the grant fresh.
         if (needsGrant || tries > 0) await this.refreshGrant(operationId);
+        needsGrant = false;
         if (!this.isCurrent(operationId) || this.credentials === undefined) throw new Error('Join abandoned');
         const { roomId, grant, pin } = this.credentials;
         return this.transport.joinById(roomId, { grant, buildId: pin.buildId, protocol: PROTOCOL_VERSION });
       },
       () => this.isCurrent(operationId),
+      () => this.store.getState().connection('waiting'),
     );
     if (answer === undefined) return;
     if ('joined' in answer) {

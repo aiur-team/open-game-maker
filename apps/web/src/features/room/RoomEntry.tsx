@@ -6,6 +6,12 @@ import type { RoomStatus } from '../../net/room-store';
 
 type RejectionAction = { message: string; label: string; reload: boolean };
 
+const matchRunning: RejectionAction = {
+  message: 'A match is running. You join when it ends.',
+  label: 'Back to games',
+  reload: false,
+};
+
 export function rejectionAction(rejection: JoinRejection): RejectionAction {
   switch (rejection.code) {
     case 'BUILD_MISMATCH':
@@ -44,8 +50,9 @@ export function RoomEntry({
 }: RoomEntryProps) {
   if (status === 'connected' || status === 'ended' || status === 'idle') return null;
 
-  if (status === 'rejected' && rejection !== undefined) {
-    const action = rejectionAction(rejection);
+  const refused = status === 'rejected' && rejection !== undefined ? rejectionAction(rejection) : undefined;
+  const action = status === 'waiting' ? matchRunning : refused;
+  if (action !== undefined) {
     return (
       <div className="room-entry" role="status" aria-live="polite">
         <GlassPane strong className="room-phase-card">

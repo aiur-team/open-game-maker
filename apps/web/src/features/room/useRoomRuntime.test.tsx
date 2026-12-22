@@ -165,6 +165,45 @@ it('handles a game room request before a room connection exists', async () => {
   expect(forwarding.handleGameMessage).toHaveBeenCalledWith(ready);
 });
 
+it('answers a join by code at once during a match, and keeps the room until the match is over', async () => {
+  const frame = { sendRoomMessage: vi.fn() };
+  const store = createRoomStore();
+  const cancelRoom = vi.fn();
+  const room = { roomId: 'room-1', grant: 'secret', pin: state.pin, roomsUrl: 'wss://rooms.test' };
+  mocks.roomGrantState.mockReturnValue({ ...room, expiresAt: 2_000 });
+  mocks.createRoomConnection.mockReturnValue({
+    client: { store, join: vi.fn(), send: vi.fn(), leave: vi.fn() },
+    forwarding: { handleGameMessage: vi.fn(), detach: vi.fn() },
+    destroy: vi.fn().mockResolvedValue(undefined),
+  });
+  vi.mocked(api).mockResolvedValueOnce(room);
+  const activateRoom = vi.fn();
+  const here = { frame, testMode: false, gameId: 'game', branchId: 'main', buildId: 'build', activateRoom, cancelRoom };
+  const { result, rerender } = renderHook(({ roomId }: { roomId?: string }) => useRoomRuntime({ ...here, roomId }), {
+    initialProps: { roomId: undefined as string | undefined },
+  });
+  act(() =>
+    result.current.handleGameMessage({
+      v: 1,
+      id: 'request',
+      t: 'net.room.join',
+      payload: { requestId: 'r1', invite: '0123' },
+    }),
+  );
+  await waitFor(() => expect(activateRoom).toHaveBeenCalledWith(room));
+  rerender({ roomId: 'room-1' });
+  await waitFor(() => expect(mocks.createRoomConnection).toHaveBeenCalled());
+
+  act(() => store.getState().connection('waiting'));
+  await waitFor(() =>
+    expect(frame.sendRoomMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'net.room.result', payload: { requestId: 'r1', ok: true } }),
+    ),
+  );
+  expect(result.current.snapshot).toMatchObject({ status: 'waiting' });
+  expect(cancelRoom).not.toHaveBeenCalled();
+});
+
 it('joins from the matching memory grant and adapts frame messages', async () => {
   const store = createRoomStore();
   const join = vi.fn().mockResolvedValue(undefined);

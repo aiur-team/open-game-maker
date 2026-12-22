@@ -360,7 +360,6 @@ export function GameScreen({
     [gameId],
   );
   const awayHold = useRef(false);
-  const requestEarlyRoomPause = useRef<() => void>(() => {});
   const [mountedFrame, setMountedFrame] = useState<{ controller: GameFrameController; recordsPlayEvents: boolean }>();
   const frameController = mountedFrame?.controller;
   const [sceneFrame, setSceneFrame] = useState<{
@@ -378,20 +377,6 @@ export function GameScreen({
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
   const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
-  useEarlyAwayHold(
-    mode === 'play' && !isSlice,
-    !awaySaveIsolated && roomId === undefined ? gameId : '',
-    awayHold,
-    () => {
-      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
-      setMenuOpen(true);
-      if (roomId !== undefined) {
-        requestEarlyRoomPause.current();
-        setCloseLocked(true);
-      }
-    },
-    playerId,
-  );
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
@@ -1076,13 +1061,28 @@ export function GameScreen({
   const returnToRootRef = useRef(returnToRoot);
   returnToRootRef.current = returnToRoot;
   const wasMatchPaused = useRef(false);
+  /* He is in no match that he could pause, and the pause menu would cover what he waits for (#3875). */
+  const waits = room.snapshot?.status === 'waiting';
   useEffect(() => {
     const paused = room.snapshot?.matchPause !== undefined;
-    if (wasMatchPaused.current && !paused && !awayHold.current) setMenuOpen(false);
+    if (waits || (wasMatchPaused.current && !paused && !awayHold.current)) setMenuOpen(false);
     wasMatchPaused.current = paused;
-  }, [room.snapshot?.matchPause, setMenuOpen]);
+  }, [room.snapshot?.matchPause, setMenuOpen, waits]);
   const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, location });
-  requestEarlyRoomPause.current = () => requestRoomPause(true);
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice && !waits,
+    !awaySaveIsolated && roomId === undefined ? gameId : '',
+    awayHold,
+    () => {
+      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestRoomPause(true);
+        setCloseLocked(true);
+      }
+    },
+    playerId,
+  );
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
@@ -1997,7 +1997,7 @@ export function GameScreen({
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
   const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
     /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
-    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable ? frameController : undefined,
+    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable && !waits ? frameController : undefined,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,
     buildId: isolatedPlay || snapshotId ? undefined : runningBuildId,

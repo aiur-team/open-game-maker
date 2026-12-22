@@ -203,7 +203,7 @@ describe('a match in between', () => {
     await guest.leave(false);
     await waitFor(() => room.state.seats[1]?.forfeited === true, 'guest forfeited', 2_000);
     expect(room.state.seats[1]?.userId).toBe('guest');
-    expect(await refusal(room, 'guest')).toBe('SEAT_TAKEN');
+    expect(await refusal(room, 'guest')).toBe('ROOM_FULL');
 
     host.send('net.end.request', { epoch });
     await waitFor(() => room.state.epoch === '', 'match over');
@@ -222,7 +222,7 @@ describe('a match in between', () => {
     const away = await enter(room, 'away');
     await goAway(room, away, 'away');
     const epoch = await startMatch(room, host);
-    expect(await refusal(room, 'away')).toBe('SEAT_TAKEN');
+    expect(await refusal(room, 'away')).toBe('ROOM_FULL');
     expect(await refusal(room, 'stranger')).toBe('ROOM_FULL');
     expect(seats(room)).toEqual(['owner', 'guest', '']);
 

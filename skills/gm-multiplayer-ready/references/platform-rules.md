@@ -6,5 +6,7 @@
   game needs them (Kevin, 2026-11-05).
 - Each seat gets its own view: its own board large, a partner's small, its own camera and HUD; hidden data never
   reaches a seat that should not see it (`view(recipient)` in the skill) (Kevin, 2026-11-05).
+- The room lets nobody new into a running per-seat match, because every page waits for every seat. A friend who opens
+  the link meanwhile waits until it ends, so call `requestEnd(epoch)` as soon as the result shows (core #3875).
 - When the owner enters edit mode in a shared session, play pauses for that session; watchers see the changes as
   they happen but cannot edit (spec v0.4, v0.5 decisions).
