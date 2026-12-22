@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 import type { TicketDetailView } from './TicketDetail';
 import type { WorkflowView } from './WorkflowProgress';
@@ -54,7 +55,7 @@ export const threadUnavailable = (error: Error | null) =>
  * An answer that takes back what was read. A server that is away says nothing about it, so a restart keeps the chat and
  * its call (#3825), and the chat asks the same person to confirm a missing sign-in.
  */
-const refuses = (error: Error) => error instanceof ApiError && error.status < 500 && !needsChatConfirmation(error);
+const refuses = (error: Error) => !isTransientAdminError(error) && !needsChatConfirmation(error);
 
 /**
  * What this visit's read last said. A lost connection or server keeps the data it already has; an answer that refuses

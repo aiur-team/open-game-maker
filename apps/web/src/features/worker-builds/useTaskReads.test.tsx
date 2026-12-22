@@ -10,6 +10,7 @@ const loaded = () => Response.json({ title: 'Fix door angles', status: 'working'
 const refused = () => Response.json({ error: 'forbidden' }, { status: 403 });
 const signInMissing = () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 });
 const restarting = () => new Response('', { status: 502 });
+const tooMany = () => new Response('', { status: 429 });
 const dropped = () => {
   throw new TypeError('Failed to fetch');
 };
@@ -50,6 +51,7 @@ function open() {
 it.each([
   ['the connection drops', dropped],
   ['the server restarts', restarting],
+  ['it asked too often', tooMany],
 ])('keeps what it read when %s', async (_when, away) => {
   answer = loaded;
   const task = open();
