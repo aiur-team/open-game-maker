@@ -130,7 +130,7 @@ snapshots.post('/', async (c) => {
       : (permitted ??
         (playingDesign && canEdit
           ? { playableDesign: { ...playingDesign, private: true } }
-          : await capturePlayableBuild(deps, gameId, body.data.buildId)));
+          : await capturePlayableBuild(deps, gameId, body.data.buildId, undefined, canEdit)));
     if (
       editorDesign &&
       (editorDesign.rev !== playable.playableDesign?.rev ||

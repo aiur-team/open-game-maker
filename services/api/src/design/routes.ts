@@ -23,7 +23,7 @@ import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { currentPublishedBuild, playerBuild } from '../artifacts/published.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -653,41 +653,30 @@ const routes = new Hono<ApiBindings>()
     const issuedAt = Date.now();
     const branch = branchFor(c, game.id);
     const query = parseQuery(c, designQuery);
-    if (principal.capability === 'player' && c.get('deps').config.artifactReleaseGate) {
-      if (branch.name !== 'main' || (query.rev !== undefined && query.rev !== 'head'))
+    const deps = c.get('deps');
+    const source = getDesignRuntime(deps).source;
+    const isPlayer = principal.capability === 'player';
+    if (isPlayer || (principal.platformRole === 'none' && !isCurrentGameEditor(deps, game, principal))) {
+      const gated = deps.config.artifactReleaseGate;
+      if (branch.name !== 'main' || (query.rev !== undefined && query.rev !== 'head') || (gated && !isPlayer))
         throw new HttpError(403, 'not_allowed');
-      const buildId = currentPublishedBuild(c.get('deps'), game.id);
-      if (!buildId) throw new HttpError(404, 'build_not_found');
-      const { design, branchId, releaseId } = await publishedSnapshotWithRelease(
-        c.get('deps'),
-        getDesignRuntime(c.get('deps')).source,
-        game.id,
-        buildId,
-      );
-      return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
-    }
-    const canEdit = isCurrentGameEditor(c.get('deps'), game, principal);
-    if (principal.capability === 'player' || (principal.platformRole === 'none' && !canEdit)) {
-      const deps = c.get('deps');
-      const current = currentPublishedBuild(deps, game.id);
+      const current = playerBuild(deps, game.id);
+      if (current?.released) {
+        const published = await publishedSnapshotWithRelease(deps, source, game.id, current.buildId);
+        const { design, branchId, releaseId } = published;
+        return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
+      }
+      if (gated) throw new HttpError(404, 'build_not_found');
       const emptyEarlyAccess =
         game.releaseState === 'coming_soon' &&
         hasGameGrant(deps.db, game.id, principal.userId) &&
         branch.latestBuildId === null;
-      if (
-        deps.config.artifactReleaseGate ||
-        branch.name !== 'main' ||
-        (query.rev !== undefined && query.rev !== 'head') ||
-        (!emptyEarlyAccess && (!current || current !== branch.latestBuildId))
-      ) {
+      if (!emptyEarlyAccess && (!current || current.buildId !== branch.latestBuildId))
         throw new HttpError(403, 'not_allowed');
-      }
-      // With the release gate disabled the main branch is the existing playable game.
-      const design = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id);
+      // Without a release that decides, the main branch is the playable game.
+      const design = await snapshotAt(deps.sqlite, source, branch.id);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
-    const deps = c.get('deps');
-    const source = getDesignRuntime(deps).source;
     const design = await snapshotAt(deps.sqlite, source, branch.id, query.rev === 'head' ? undefined : query.rev);
     // An editor may keep a public moment public, but only when their exact design was published.
     if (branch.name === 'main' && design.buildId && currentPublishedBuild(deps, game.id) === design.buildId) {
@@ -740,8 +729,9 @@ const routes = new Hono<ApiBindings>()
       return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
     }
     if (principal.capability === 'player') {
-      if (currentPublishedBuild(deps, game.id) !== buildId) throw new HttpError(404, 'build_not_found');
-      if (deps.config.artifactReleaseGate) {
+      const current = playerBuild(deps, game.id);
+      if (current?.buildId !== buildId) throw new HttpError(404, 'build_not_found');
+      if (current.released) {
         const { design, branchId, releaseId } = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
         return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
       }

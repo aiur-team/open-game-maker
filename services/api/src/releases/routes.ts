@@ -18,7 +18,7 @@ import { countSavesAboveSchema } from '../saves/store.js';
 import { CommitUnavailable, HttpCommitClient } from './commit-client.js';
 import { checkPublishRights, RightsCheckUnavailable } from './rights.js';
 import { buildRetention, collectBuildArtifact } from './gc.js';
-import { currentPublishedBuild, publishedBuilds, servesBuild } from '../artifacts/published.js';
+import { currentPublishedBuild, servesBuild } from '../artifacts/published.js';
 import { issueGrant } from '../artifacts/grants.js';
 import {
   ReleaseError,
@@ -276,14 +276,7 @@ const routes = new Hono<ApiBindings>()
       const legacy = deps.config.allowLegacyFrameAssets === true;
       const listedRelease = game.visibility === 'listed' && game.releaseState === 'released';
       const scoped = legacy || deps.config.requireGameGrants || !listedRelease;
-      if (
-        scoped &&
-        currentPublishedBuild(deps, game.id) !== release.buildId &&
-        !(
-          (listedRelease || deps.config.artifactReleaseGate) &&
-          publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === release.buildId)
-        )
-      )
+      if (scoped && currentPublishedBuild(deps, game.id) !== release.buildId)
         throw new HttpError(404, 'published_build_unavailable');
       const playUrl = new URL(`/g/${encodeURIComponent(release.gameId)}`, deps.config.appOrigin);
       playUrl.search = new URLSearchParams({ build: release.buildId, mode: 'play', slice: '1' }).toString();
