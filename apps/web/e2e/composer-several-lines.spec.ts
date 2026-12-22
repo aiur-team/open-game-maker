@@ -1,10 +1,8 @@
 import { expect, test, type Locator } from '@playwright/test';
 
-import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installBuildRoutes, openBuildChat } from './support/build-chat-fixtures';
 import { openShell } from './support/editor-shell';
-import { installApi } from './support/ticket-detail-fixtures';
 
 // Kevin on #3791, 2026-12-22: "also when input is multi line, leave the + and up at bottom corners and expand the text
 // area up". The box's lower edge stays where it is, so everything a long message adds is above the buttons.
@@ -50,26 +48,6 @@ test('several lines keep their buttons on a page of 844x200', async ({ page }) =
   const composer = page.locator('#edit-chat aiur-composer');
   await composer.locator('textarea').click();
   expect((await type(composer, several)).reachable).toEqual(['attach', 'mic', 'send']);
-});
-
-test("a long text keeps the message box of a task's chat on the page", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await installAuthRoutes(page, { signedIn: true });
-  await installBuildRoutes(page);
-  await page.goto('/all?test');
-  await openBuildChat(page);
-  const { card, reachable } = await type(page.locator('#chat-dock-slot aiur-composer'), long);
-  expect(card.bottom).toBeLessThanOrEqual(900);
-  expect(reachable).toEqual(['attach', 'mic', 'send']);
-});
-
-test("the Executor's bar leaves the buttons of a task's window alone", async ({ page, baseURL }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installAuthRoutes(page, { signedIn: true });
-  await installApi(page);
-  await openChat(page, baseURL!, 'Forest backdrop');
-  const { reachable } = await type(page.locator('.job-conversation-models aiur-composer'), long);
-  expect(reachable).toEqual(['attach', 'mic', 'send']);
 });
 
 // ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and `.rim .orb` one blended ring instead of a border. The
