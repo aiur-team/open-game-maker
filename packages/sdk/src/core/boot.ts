@@ -7,6 +7,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { declaresEditorAction } from './editor-declarations.js';
 import { captureGameSave } from './capture-game-save.js';
 import { designAtControlPaths } from './control-paths.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
@@ -673,9 +674,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'editor.action': {
-          const declared = module.manifest.editorPanels?.some((panel) =>
-            panel.actions?.some((action) => action.id === envelope.payload.id),
-          );
+          const declared = declaresEditorAction(module.manifest, envelope.payload.id);
           if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {
             send('error', { code: 'unsupported', message: 'editor action is unavailable' }, envelope.id);
             return;
