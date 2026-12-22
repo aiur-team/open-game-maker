@@ -3,9 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
+import type { PublishBlobGrant } from '@ogm/asset-cards/host-grants';
+
 import { CommandError } from './command.js';
 import { committedOverlayDirectory } from './publish-overlay.js';
-import { legacyBlobGrants, stagePublishAssets, stagingError, type PublishBlobGrant } from './publish-assets.js';
+import { legacyBlobGrants, stagePublishAssets, stagingError } from './publish-assets.js';
 import { forkBuildRecipe, readGamePackage } from './fork-build.js';
 import { publishAssetManifests, readPublishInventory } from './publish-inventory.js';
 import { isScannedSource } from './references.js';

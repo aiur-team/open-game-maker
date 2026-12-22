@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 
+import type { PublishBlobGrant } from '@ogm/asset-cards/host-grants';
 import { collectionParts, rightsForCard } from '@ogm/asset-cards/lock-entry';
 import { cardById, type ResolvedCard } from '@ogm/asset-cards';
-import type { LockEntry } from '@ogm/contracts';
 import { FsBlobStore } from '@ogm/blob-store';
 
 import { checkedPublishInventory, STAGED_INVENTORY_MARKER } from './asset-inventory.js';
@@ -25,9 +25,6 @@ export function stagingError(error: unknown): string {
 export function checkPublishManifests(game: string): Promise<string | null> {
   return readPublishInventory(game).then(() => null, stagingError);
 }
-
-/** A host-trusted grant, derived independently of the game-controlled lock. */
-export type PublishBlobGrant = { license: string; rights: LockEntry['rights'] };
 
 /**
  * Compatibility for existing games: the current asset system stores no authoritative per-game blob grants.

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { constants, fstatSync, lstatSync, openSync, readFileSync, realpathSync, closeSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { lockEntrySchema } from '@ogm/contracts/assets';
+import { lockEntrySchema, type LockEntry } from '@ogm/contracts/assets';
 import { githubCheckoutRepository } from '@ogm/contracts/repository-binding';
 import { z } from 'zod';
-import type { PublishBlobGrant } from './publish-assets.js';
+
+/** A host-trusted grant, derived independently of the game-controlled lock. */
+export type PublishBlobGrant = { license: string; rights: LockEntry['rights'] };
 
 const documentSchema = z.strictObject({
   version: z.literal(1),

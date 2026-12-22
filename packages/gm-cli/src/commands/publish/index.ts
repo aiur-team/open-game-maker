@@ -19,6 +19,7 @@ import { availableParallelism, homedir, loadavg } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { standalonePublishGrants } from '@ogm/asset-cards/host-grants';
 import { ConfigError, loadEnv } from '@ogm/config';
 import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 
@@ -46,7 +47,6 @@ import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
-import { standalonePublishGrants } from '../../standalone-blob-grants.js';
 import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
 import {
   copyPublishNpmCache,

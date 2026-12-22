@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { standaloneBlobGrants } from '@ogm/asset-cards/host-grants';
 import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } from '@ogm/commit/local-boundary';
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
@@ -13,7 +14,6 @@ import { EXIT, UsageError, type GmContext } from './command.js';
 import { printJson } from './context.js';
 import { workspaceRoot } from './outbox.js';
 import { checkCommittedSource, PublishHostUnavailable } from './publish-committed-source.js';
-import { standaloneBlobGrants } from './standalone-blob-grants.js';
 
 class PolicyUnavailable extends Error {}
 

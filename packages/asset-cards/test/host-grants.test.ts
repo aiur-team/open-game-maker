@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { standaloneBlobGrants, standalonePublishGrants } from '../src/standalone-blob-grants.js';
+import { standaloneBlobGrants, standalonePublishGrants } from '../src/host-grants.js';
 import { testTempDir as tempDir } from '../../../scripts/test/temp-directories.js';
 
 const repo = { owner: 'Example', name: 'Standalone' };
