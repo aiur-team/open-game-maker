@@ -67,7 +67,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto(origin, { waitUntil: 'load' });
     await expect(page.locator('#splash')).toHaveCSS('min-height', `${height}px`);
-    for (const picture of await page.locator('.hv-shot img').all()) {
+    for (const picture of await page.locator('.hv-shot img, .hv-options img').all()) {
       await picture.scrollIntoViewIfNeeded();
       await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
       const box = (await picture.boundingBox())!;
@@ -84,7 +84,7 @@ for (const [width, height] of [
   });
 }
 
-test('the splash holds still when motion is reduced', async ({ page }) => {
+test('nothing moves when motion is reduced', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(origin, { waitUntil: 'load' });
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);

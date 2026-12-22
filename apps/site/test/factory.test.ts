@@ -16,12 +16,16 @@ describe('home page', () => {
       'Play open games.',
     ]);
     expect(sections.map((section) => [section.id, section.querySelector('h2')?.textContent])).toEqual([
-      ['talk', 'Make a game by talking'],
+      ['top', 'Game Factory that Supports Humans'],
+      ['create', 'Create a game'],
       ['assets', 'Bring your own assets'],
       ['games', 'Pick a game'],
       ['edit', 'Edit while you play'],
+      ['editor', 'Get your hands dirty'],
+      ['factory', 'Software factory'],
+      ['review', 'Continuous review'],
       ['live', 'Play\u00a0together, live'],
-      ['screens', 'Every screen'],
+      ['devices', 'Every screen'],
     ]);
   });
 
@@ -29,16 +33,19 @@ describe('home page', () => {
     expect(items('assets')).toContain('Generate assets that match the rest of your game.');
     expect(items('games')).toContain('Import open source games into the engine and play them from the launcher.');
     expect(items('games').some((item) => item?.startsWith('Export'))).toBe(true);
-    for (const section of sections) expect(section.querySelectorAll('li').length).toBeLessThanOrEqual(3);
+    for (const list of page.querySelectorAll('.hv-copy ul:not(.hv-styles), .hv-more ul'))
+      expect(list.children.length).toBeLessThanOrEqual(3);
   });
 
-  it('shows one device per section, and several only in Every screen', () => {
-    expect(sections.map((section) => section.querySelectorAll('.hv-dev').length)).toEqual([1, 1, 1, 1, 1, 4]);
+  it('shows one device per section, four for the four player match, and several in Every screen', () => {
+    expect(sections.map((section) => section.querySelectorAll('.hv-dev').length)).toEqual([
+      0, 1, 1, 1, 1, 1, 0, 0, 4, 4,
+    ]);
   });
 
   it('gives every picture words, sizes and lazy loading, and ships each size', () => {
-    const pictures = [...page.querySelectorAll('.hv-shot img')];
-    expect(pictures).toHaveLength(9);
+    const pictures = [...page.querySelectorAll('.hv-shot img, .hv-options img')];
+    expect(pictures).toHaveLength(16);
     for (const picture of pictures) {
       expect(picture.getAttribute('alt')).toMatch(/\S/);
       expect(picture.getAttribute('loading')).toBe('lazy');

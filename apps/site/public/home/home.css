@@ -11,11 +11,15 @@
   --hv-cream: #fbf6ea;
   --hv-night: #0f0e16;
   --hv-hazard: #ffbf32;
+  --hv-rose: #df9196;
   --hv-red: #e79c8d;
   --hv-orange: #efb27f;
   --hv-yellow: #f1d38a;
   --hv-green: #bccb93;
-  --hv-blue: #a5c6c2;
+  --hv-sage: #aecba3;
+  --hv-mint: #a2c9b6;
+  --hv-teal: #a2c5c6;
+  --hv-blue: #a5b9d3;
   --hv-indigo: #b3aad1;
   --hv-shade: rgb(29 27 22 / 0.3);
   --hv-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -226,6 +230,10 @@
 .hv-bar div a:hover {
   background: rgb(251 246 234 / 0.12);
 }
+/* section links need the room of a wide screen */
+.hv-bar div .hv-in {
+  display: none;
+}
 .hv-bar div .hv-go {
   background: var(--hv-hazard);
   color: var(--hv-ink);
@@ -267,7 +275,13 @@
   );
   opacity: 0.75;
 }
+.hv-banner {
+  --own: var(--hv-rose);
+  --to: var(--hv-red);
+  --gx: 60%;
+}
 .hv-talk {
+  --from: var(--hv-rose);
   --own: var(--hv-red);
   --to: var(--hv-orange);
 }
@@ -285,14 +299,32 @@
 .hv-edit {
   --from: var(--hv-yellow);
   --own: var(--hv-green);
+  --to: var(--hv-sage);
+  --gx: 50%;
+}
+.hv-hands {
+  --from: var(--hv-green);
+  --own: var(--hv-sage);
+  --to: var(--hv-mint);
+  --gx: 30%;
+}
+.hv-factory {
+  --from: var(--hv-sage);
+  --own: var(--hv-mint);
+  --to: var(--hv-teal);
+  --gx: 50%;
+}
+.hv-review {
+  --from: var(--hv-mint);
+  --own: var(--hv-teal);
   --to: var(--hv-blue);
   --gx: 50%;
 }
 .hv-live {
-  --from: var(--hv-green);
+  --from: var(--hv-teal);
   --own: var(--hv-blue);
   --to: var(--hv-indigo);
-  --gx: 30%;
+  --gx: 50%;
 }
 .hv-screens {
   --from: var(--hv-blue);
@@ -310,16 +342,20 @@
   gap: 24px;
   align-content: start;
 }
-.hv-copy h2 {
+.hv-copy h2,
+.hv-banner h2 {
   font-size: 44px;
   line-height: 1;
 }
-.hv-copy ul {
+.hv-copy ul,
+.hv-more ul {
   display: grid;
+  align-content: start;
   gap: 16px;
   list-style: none;
 }
-.hv-copy li {
+.hv-copy li,
+.hv-more li {
   display: grid;
   grid-template-columns: 24px 1fr;
   gap: 12px;
@@ -328,7 +364,8 @@
   line-height: 28px;
   text-wrap: pretty;
 }
-.hv-copy li svg {
+.hv-copy li svg,
+.hv-more li svg {
   width: 24px;
   height: 24px;
   margin-top: 2px;
@@ -421,7 +458,8 @@
   .hv-copy {
     gap: 32px;
   }
-  .hv-copy h2 {
+  .hv-copy h2,
+  .hv-banner h2 {
     font-size: 64px;
   }
   .hv-copy li {
@@ -429,6 +467,9 @@
   }
   .hv-splash {
     gap: 48px;
+  }
+  .hv-bar div .hv-in {
+    display: flex;
   }
   .hv-splash img {
     max-width: 760px;

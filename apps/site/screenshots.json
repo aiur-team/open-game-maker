@@ -1,6 +1,24 @@
 {
   "captureGames": ["house-of-loki"],
   "images": {
+    "public/home/editor-1320.webp": {
+      "sha256": "7bb13b16056167b6dd669486b8a766184571c5fa823f76c08ed589bf6ec7cef3",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/editor-2000.webp": {
+      "sha256": "edfc5d440c36302e70c3e2d169cddbb6eeee9005bd871fd3460baf99e04a2e9d",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/editor-720.webp": {
+      "sha256": "69e5d1711a12cedf7280978b4d2680e4c6c4342a80e3ab9900d8f1097de966e9",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
     "public/home/games-320.webp": {
       "sha256": "8b354135c8c8f6e2a4d4def90a33fa2b5691f3b3232118ec067d59a46c3f885a",
       "builds": {
@@ -34,22 +52,106 @@
         "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
       }
     },
-    "public/home/match-320.webp": {
-      "sha256": "b8171d8a38659474a4f233a5cce167645db1440677d78a696e17398ae1c6d8fe",
+    "public/home/match-1-320.webp": {
+      "sha256": "9a2d868417c01a6e310e8f589d85d046e3d6538ce90fa0d227ef0f40b3846084",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-640.webp": {
-      "sha256": "ad81f33f15d8a9cf7c618485ea035bb27b66a27af2d9729ebdffb2145fef6d6c",
+    "public/home/match-1-520.webp": {
+      "sha256": "7f4fe9273ffe984f9640a4e753d07c31c6793ca12077d3fea21f0f886edccf43",
       "builds": {
         "blobs": null
       }
     },
-    "public/home/match-780.webp": {
-      "sha256": "d2d3e9a9f290ac49f5457e5ff9f7676e75a911d835489759cee40eaeb6c9b731",
+    "public/home/match-2-320.webp": {
+      "sha256": "018bc257b9d7772892dcd91866980742b614f832dad889d2e9c4923e91722dd9",
       "builds": {
         "blobs": null
+      }
+    },
+    "public/home/match-2-520.webp": {
+      "sha256": "9b7bb4b6e505be26aa60ad7f26471eef9ece4730b7dcca03c19bde75df3a2b4f",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/match-3-320.webp": {
+      "sha256": "ecb611d3c3bf3a8b6496762d81650799d81b1093233129c19dad40105b938217",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/match-3-520.webp": {
+      "sha256": "e1a50cea589fcb2e42a2c4eeb29efe327f7b6402a2f5c0ce3d9de68818456fb8",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/match-4-320.webp": {
+      "sha256": "d11fe9c555128db2b708f2807ecc38483da75b9cecbe22093df1d87759addaf0",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/match-4-520.webp": {
+      "sha256": "585317d4cdfafd96fc2d1499daadb5ce9772f0808b8075cdedf2c4fc3db0d3c9",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/option-a-480.webp": {
+      "sha256": "5a132de6f77b861f57db565deeb83422cf920522b9171155a19f5dc54dbc83e5",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-a-800.webp": {
+      "sha256": "f18d665232b9e68f18702b0001b730c6ac0349c62c063809eaf1dcfc439caa79",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-a-tall-320.webp": {
+      "sha256": "f573df37096f66a5548dee1f6e84963db05c03e3ca91d0576b102d37d409c7fa",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-b-480.webp": {
+      "sha256": "22baeb38370279f463e4a19ac1927276eab2eef2bd10abadbb74e8120f910219",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-b-800.webp": {
+      "sha256": "5d92d99628df77b470fbd7e0f2f51fa497a4bec2e77a453167db60257117324c",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-b-tall-320.webp": {
+      "sha256": "909866144d453d9b17b8138852f462afdf24a0d27b842437ab140d34f47698c3",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-c-480.webp": {
+      "sha256": "3242bcb38465c5dfc58fb830af2bc0fb436ad522916c28726c64a09e60bd2768",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-c-800.webp": {
+      "sha256": "b8d2ebe896a44d27ee2655feaa87e1fc72e9e9bf71dc735e0b86657c0ac1af3f",
+      "builds": {
+        "goblin-cellar": null
+      }
+    },
+    "public/home/option-c-tall-320.webp": {
+      "sha256": "86040cb0beec1eff89e98712f9bf7f161ffc13167a3215725894d264c27e8459",
+      "builds": {
+        "goblin-cellar": null
       }
     },
     "public/home/river-1440.webp": {
@@ -137,6 +239,22 @@
     "public/captures/creation.webp",
     "public/captures/play.mp4",
     "public/captures/play.webp",
+    "public/factory/assets/k2-bee.webp",
+    "public/factory/assets/k2-hero-pink.webp",
+    "public/factory/assets/k2-hero.webp",
+    "public/factory/assets/k2-house.webp",
+    "public/factory/assets/k2-slime.webp",
+    "public/factory/assets/k2-snail.webp",
+    "public/factory/assets/k2-tower.webp",
+    "public/factory/assets/kk-barrel_large_decorated.webp",
+    "public/factory/assets/kk-chest_gold.webp",
+    "public/factory/assets/kk-knight.webp",
+    "public/factory/assets/kk-skeleton.webp",
+    "public/factory/assets/kk-sword_a.webp",
+    "public/factory/assets/kk-tower.webp",
+    "public/factory/assets/px-demon.png",
+    "public/factory/assets/px-knight.png",
+    "public/factory/assets/px-wizard.png",
     "public/hero/logo.webp",
     "public/hero/poster-landscape.webp",
     "public/hero/poster-portrait.webp",
