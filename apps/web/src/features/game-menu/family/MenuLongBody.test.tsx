@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { MenuPanel } from './MenuPanel';
@@ -28,6 +28,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   delete (HTMLElement.prototype as Partial<HTMLElement>).scrollBy;
 });
 
@@ -71,6 +72,24 @@ it('takes the band and its button away at the end, and leaves the focus on Back'
 
   list.at = 300;
   fireEvent.scroll(body());
+  expect(button().closest('[inert]')).toBeNull();
+});
+
+it('looks again when the phone is turned', () => {
+  let resized: () => void = () => undefined;
+  class Observer {
+    constructor(callback: () => void) {
+      resized = callback;
+    }
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal('ResizeObserver', Observer);
+  list.long = 500;
+  open('Show more credits');
+  expect(button().closest('[inert]')).not.toBeNull();
+  list.shown = 200;
+  act(() => resized());
   expect(button().closest('[inert]')).toBeNull();
 });
 
