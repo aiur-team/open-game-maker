@@ -11,6 +11,8 @@ export type TaskFacts = {
   item?: Pick<BuildOrderTicket, 'wave' | 'estimate_hours' | 'progress_percent'>;
   stages?: readonly WorkflowStage[];
   etaSeconds?: number | null;
+  /** Whether the reads that could know the percent are still on their way, or gave no answer. */
+  reads?: 'loading' | 'failed';
 };
 
 const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
@@ -62,12 +64,16 @@ export function taskFacts({ detail, worker, item, stages, etaSeconds }: TaskFact
   ].filter(Boolean);
 }
 
-/** One percent for the task: the number its list row shows, then the workflow's, then the plan's, else null. */
-export function taskPercent({ detail, worker, item, stages }: TaskFacts) {
+/**
+ * One percent for the task, the one its list row shows: what the agent reported, then the plan's, else 0. Without a row
+ * its finished stages count too. Null, which shows as "N/A", only after an error (Kevin 2026-12-22).
+ */
+export function taskPercent({ detail, worker, item, stages, reads }: TaskFacts) {
   if (detail?.status === 'done') return 100;
-  if (worker?.percent != null) return worker.percent;
-  if (stages?.some((stage) => stage.status !== 'skipped')) return workflowPercent(stages);
-  return item?.progress_percent ?? (detail?.status === 'queued' || detail?.status === 'parked' ? 0 : null);
+  if (worker) return worker.percent ?? item?.progress_percent ?? 0;
+  if (reads === 'loading') return undefined;
+  if (stages?.some(({ status }) => status !== 'skipped')) return workflowPercent(stages);
+  return item?.progress_percent ?? (reads === 'failed' || detail?.status === 'unknown' ? null : 0);
 }
 
 const FINISHED = new Set(['done', 'closed']);

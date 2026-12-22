@@ -83,12 +83,26 @@ describe('task facts', () => {
 describe('task percent', () => {
   const stages = [stage('mock', 'completed'), stage('implementation', 'running')];
 
-  it('takes the list row’s number first, then the workflow’s, then the plan’s', () => {
+  it('takes the list row’s number: what the agent reported, then the plan’s, else 0', () => {
     const item = { ...plan, progress_percent: 30 };
     expect(taskPercent({ detail, worker: { percent: 55 }, stages, item })).toBe(55);
-    expect(taskPercent({ detail, worker: { percent: null }, stages, item })).toBe(50);
-    expect(taskPercent({ detail, item })).toBe(30);
-    expect(taskPercent({ detail })).toBeNull();
+    expect(taskPercent({ detail, worker: { percent: null }, stages, item })).toBe(30);
+    expect(taskPercent({ detail, worker: { percent: null }, stages })).toBe(0);
+    // An old list is no error: the row is there, its agent has just not reported yet.
+    expect(taskPercent({ detail, worker: { percent: null }, reads: 'failed' })).toBe(0);
+  });
+
+  it('counts the finished stages of a task without a row', () => {
+    expect(taskPercent({ detail, stages, item: { ...plan, progress_percent: 30 } })).toBe(50);
+    expect(taskPercent({ detail, item: { ...plan, progress_percent: 30 } })).toBe(30);
+  });
+
+  // Kevin 2026-12-22: "always show progress bars and percent. N/A if an error occurred".
+  it('is unknown only after an error, and shows nothing while it loads', () => {
+    expect(taskPercent({ detail, reads: 'failed' })).toBeNull();
+    expect(taskPercent({ detail: { ...detail, status: 'unknown' } })).toBeNull();
+    expect(taskPercent({ detail, stages, reads: 'loading' })).toBeUndefined();
+    expect(taskPercent({ detail, worker: { percent: 55 }, reads: 'failed' })).toBe(55);
   });
 
   it('is full when done and empty before the work starts', () => {
