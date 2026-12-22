@@ -113,7 +113,7 @@ import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorksp
 import { useEditConversation } from './useEditConversation';
 import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
-import { useLoadingAudio } from './use-loading-audio';
+import { useGameHandoff } from './use-game-handoff';
 import { useGamePreferenceActions } from './game-preferences';
 import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
@@ -1403,7 +1403,7 @@ export function GameScreen({
    */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
-  useLoadingAudio({
+  useGameHandoff({
     holdingList,
     entryWasHeld,
     frameController,

@@ -5,11 +5,14 @@ import { FRAME_OBSERVER } from '../src/frame-observer.js';
 
 /* What the observer does with the keyboard of a game it is put into (#3774). */
 type Listener = (event: object) => void;
+type Part = ReturnType<typeof part>;
 let listeners: [string, Listener][];
 let timers: (() => void)[];
 let body: object;
 let document: { activeElement: object; body: object; hasFocus(): boolean };
 let inFront: boolean;
+let touchscreen: boolean;
+let parts: Record<string, Part[]>;
 const postMessage = vi.fn();
 
 const dispatch = (type: string, event: object = {}) => {
@@ -35,11 +38,26 @@ beforeEach(() => {
   timers = [];
   body = {};
   inFront = true;
+  touchscreen = false;
+  parts = {};
   const addEventListener = (type: string, listener: Listener) => listeners.push([type, listener]);
-  document = Object.assign({ activeElement: body, body, hasFocus: () => inFront }, { addEventListener });
+  const querySelectorAll = (selector: string) => parts[selector] ?? [];
+  document = Object.assign(
+    { activeElement: body, body, hasFocus: () => inFront },
+    { addEventListener, querySelectorAll },
+  );
   const context = createContext({
-    HTMLCanvasElement: class {},
-    getComputedStyle: () => ({}),
+    HTMLCanvasElement: Canvas,
+    innerWidth: 9,
+    innerHeight: 9,
+    getComputedStyle: () => ({ visibility: 'visible', opacity: '1' }),
+    matchMedia: () => ({
+      get matches() {
+        return touchscreen;
+      },
+    }),
+    dispatchEvent: vi.fn(),
+    Event: class {},
     MutationObserver: class {
       observe() {}
       disconnect() {}
@@ -89,6 +107,24 @@ it('leaves an Escape to a text field, and its repeats to nobody', () => {
   expect(reports()).toEqual([]);
 });
 
+class Canvas {}
+/** An element of the game, which gets the focus when it is asked to take it. */
+function part(tagName = 'BUTTON', shown = true) {
+  const size = Number(shown);
+  const bounds = { width: size, height: size, right: size, bottom: size, left: 0, top: 0 };
+  const element = Object.assign(tagName === 'CANVAS' ? new Canvas() : {}, {
+    tagName,
+    isConnected: true,
+    getBoundingClientRect: () => bounds,
+    focus: vi.fn(() => {
+      document.activeElement = element;
+      dispatch('focusin', { target: element });
+    }),
+  });
+  return element;
+}
+const canvasIsAsked = { preventScroll: true, focusVisible: false };
+
 /** Moves the focus as a browser does: to an element of the game, to its page, or out to the host. */
 const focus = (target: object | 'host') => {
   if (document.activeElement !== body) {
@@ -136,4 +172,96 @@ it('leaves out what the game let go of or took away', () => {
   field.isConnected = false;
   focus(body);
   expect(field.focus).not.toHaveBeenCalled();
+});
+
+it('gives the keys to the canvas when nothing in the game has them, without a ring', () => {
+  const [hidden, canvas] = [part('CANVAS', false), part('CANVAS')];
+  parts['canvas[tabindex]'] = [hidden, canvas];
+  focus('host');
+  focus(body);
+  expect(hidden.focus).not.toHaveBeenCalled();
+  expect(canvas.focus).toHaveBeenCalledExactlyOnceWith(canvasIsAsked);
+  // The same after the host's menu, which the browser would answer with a ring around the whole game.
+  focus('host');
+  document.activeElement = body;
+  focus(body);
+  expect(canvas.focus).toHaveBeenCalledTimes(2);
+  expect(canvas.focus).toHaveBeenLastCalledWith(canvasIsAsked);
+});
+
+it('gives them to the item of an open menu first, which would lose an Enter to the canvas', () => {
+  const [canvas, item] = [part('CANVAS'), part()];
+  parts = { 'canvas[tabindex]': [canvas], '[data-gm-focus]': [item] };
+  focus('host');
+  focus(body);
+  expect(item.focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  expect(canvas.focus).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['a menu item that went away', part(), true],
+  ['the canvas, after a click beside it', part('CANVAS'), false],
+  ['a name field that went away', part('INPUT'), true],
+])('gives them back when they were lost by %s', (_what, holder, goes) => {
+  const canvas = holder.tagName === 'CANVAS' ? holder : part('CANVAS');
+  parts['canvas[tabindex]'] = [canvas];
+  focus(holder);
+  holder.isConnected = !goes;
+  focus(body);
+  expect(canvas.focus).toHaveBeenCalledExactlyOnceWith(canvasIsAsked);
+});
+
+it('leaves them with nobody when a field that is still there let go of them', () => {
+  const [canvas, field] = [part('CANVAS'), part('INPUT')];
+  parts['canvas[tabindex]'] = [canvas];
+  focus(field);
+  focus(body);
+  expect(canvas.focus).not.toHaveBeenCalled();
+});
+
+it('gives them out with the first frame, after a click into the game while it loaded', () => {
+  const canvas = part('CANVAS');
+  inFront = false;
+  focus(body);
+  expect(postMessage).not.toHaveBeenCalled();
+  parts['canvas[tabindex]'] = [canvas];
+  dispatch('gm-frame-ready');
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'ogm.frame.ready.v2' }, '*');
+  expect(canvas.focus).toHaveBeenCalledExactlyOnceWith(canvasIsAsked);
+});
+
+it('takes nothing: not from the host’s page, and not from what has them in the game', () => {
+  const [canvas, field] = [part('CANVAS'), part('INPUT')];
+  parts['canvas[tabindex]'] = [canvas];
+  focus('host');
+  dispatch('gm-frame-ready');
+  document.activeElement = field;
+  inFront = true;
+  dispatch('focus');
+  dispatch('focusout');
+  settle();
+  expect(canvas.focus).not.toHaveBeenCalled();
+});
+
+it('moves nothing on a touchscreen, whose keyboard follows the focus', () => {
+  touchscreen = true;
+  const [canvas, button] = [part('CANVAS'), part()];
+  parts['canvas[tabindex]'] = [canvas];
+  focus('host');
+  focus(body);
+  dispatch('gm-frame-ready');
+  focus(button);
+  button.isConnected = false;
+  focus(body);
+  expect(canvas.focus).not.toHaveBeenCalled();
+});
+
+it('reports the first frame of a game whose page does not say what has the focus', () => {
+  Object.defineProperty(document, 'activeElement', {
+    get() {
+      throw new TypeError('document.activeElement is not available');
+    },
+  });
+  expect(() => dispatch('gm-frame-ready')).not.toThrow();
+  expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'ogm.frame.ready.v2' }, '*');
 });
