@@ -100,6 +100,9 @@
 .ogm-glass-composer aiur-composer[data-recording]::part(voice) {
   color: var(--ogm-role-agents);
   background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-strong));
+  box-shadow:
+    var(--aiur-composer-glow-rim),
+    0 12px 30px -10px var(--ogm-role-agents);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
