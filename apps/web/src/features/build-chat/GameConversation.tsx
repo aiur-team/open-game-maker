@@ -15,7 +15,6 @@ import {
   workingLine,
 } from './chat-work';
 import { startGameConversationVoice, type OpenGameVoice } from './game-conversation-voice';
-import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { Conversation } from './Conversation';
 import { restoreComposerDraft } from './composer-attachments';
 import { attachmentType } from './attachments';
@@ -77,9 +76,9 @@ export function GameConversation({
   const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
   const { confirming, withConfirmation } = confirmation;
   const thread = useGameConversation({ gameId, branchId, taskJobId, viewerId, active });
-  const { turns, loading, historyError, accessDenied, ownerOnly, reload, send, sendDraft, observe } = thread;
-  // The whole chat is the owner's: nothing to type here. A box that just got a refused message back stays usable.
-  const closed = ownerOnly && accessDenied;
+  const { turns, loading, historyError, accessDenied, closedLine, reload, send, sendDraft, observe } = thread;
+  // The whole chat is closed to this viewer: nothing to type here. A box that just got a refused message back stays usable.
+  const closed = Boolean(closedLine) && accessDenied;
   useEffect(() => {
     const box = draftRef.current;
     if (!closed || !box) return;
@@ -185,9 +184,9 @@ export function GameConversation({
           </GlassButton>
         </GlassChatMessage>
       )}
-      {ownerOnly && (
+      {closedLine && (
         <GlassChatMessage tone="system" role="alert">
-          {OWNER_ONLY_CHAT}
+          {closedLine}
         </GlassChatMessage>
       )}
       {turns.map((turn) => {

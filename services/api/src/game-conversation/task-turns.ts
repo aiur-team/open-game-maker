@@ -11,6 +11,7 @@ import { workTarget } from '../jobs/work-target.js';
 import type { GameConversationAdapter, TurnImage } from './adapter.js';
 import { APOLOGY } from './headless.js';
 import { dailyRoomAt, hasNoLimitNow } from './limits.js';
+import { senderNow, type Sender } from './sender.js';
 import { beginTurn, claimAnswer, recentTurns, saveAnswer, threadKey, type Turn } from './store.js';
 import { taskFacts } from './task-context.js';
 import { inTurn } from './turn-order.js';
@@ -27,15 +28,10 @@ export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
 const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
 const replyId = (turn: Turn) => `m_${turn.id}`;
 
-/** As in the game's other chats, only its owner gets an answer, and only while they still own it. */
-const ownsGame = (deps: AppDeps, { gameId, userId }: Pick<Turn, 'gameId' | 'userId'>) =>
-  deps.db.select({ ownerId: schema.games.ownerId }).from(schema.games).where(eq(schema.games.id, gameId)).get()
-    ?.ownerId === userId;
-
-/** Whether this person's messages in the task's chat get an answer. */
+/** Whether this person's messages in the task's chat get an answer: as in the game's other chats, an editor's do. */
 export function getsTaskAnswer(deps: AppDeps, userId: string, jobId: string): boolean {
   if (!deps.config.gameConversationEnabled || !deps.gameConversation || jobId.startsWith('draft:')) return false;
-  return ownsGame(deps, { gameId: findJobRow(deps.db, jobId).gameId, userId });
+  return senderNow(deps, findJobRow(deps.db, jobId).gameId, userId) !== undefined;
 }
 
 /**
@@ -69,8 +65,9 @@ function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): voi
   const jobId = jobOf(turn);
   const failed = (error: unknown) => deps.log({ event: 'task-answer-failed', jobId, error: (error as Error).name });
   inTurn(deps, threadKey(turn), async () => {
-    if (!ownsGame(deps, turn)) return;
-    const text = await answer(deps, adapter, turn).catch((error: unknown) => {
+    const sender = senderNow(deps, turn.gameId, turn.userId);
+    if (!sender) return;
+    const text = await answer(deps, adapter, turn, sender).catch((error: unknown) => {
       failed(error);
       return APOLOGY;
     });
@@ -83,7 +80,7 @@ function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): voi
   }).catch(failed);
 }
 
-async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): Promise<string> {
+async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn, sender: Sender): Promise<string> {
   if (dailyRoomAt(deps, turn, hasNoLimitNow(deps, turn.userId))) return TASK_LIMIT_TEXT;
   // Counts the turn toward the cap. One process at a time serves task chats, so an older claim is a crash's leftover.
   claimAnswer(deps.db, turn, turn.id, 0);
@@ -95,12 +92,17 @@ async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Tur
   }
   const job = findJobRow(deps.db, jobOf(turn));
   const facts = taskFacts(deps, job, await runHistory(deps, job));
-  const stop = () => (ownsGame(deps, turn) ? stopFor(deps, findJobRow(deps.db, job.id)) : undefined);
+  // Whoever gave the game away or lost their admin role before the answer came stops nothing.
+  const stop = () =>
+    ['owner', 'admin'].includes(senderNow(deps, turn.gameId, turn.userId) ?? '')
+      ? stopFor(deps, findJobRow(deps.db, job.id))
+      : undefined;
   const result = await adapter.answer({
     threadKey: threadKey(turn),
     turnId: turn.id,
     gameId: turn.gameId,
     scope: { kind: 'edit', branch: job.branchId },
+    sender,
     message: [turn.message, files.length > images.length && '(sent a file you cannot see)'].filter(Boolean).join('\n'),
     sentAt: turn.sentAt,
     recent: recentTurns(deps.db, turn, turn.seq, RECENT_TURNS),

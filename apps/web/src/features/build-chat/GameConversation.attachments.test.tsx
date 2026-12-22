@@ -9,7 +9,7 @@ import { queryClient } from '../../app/query';
 import { agentsStartText } from '../energy/LimitReached';
 import { resetChatAssetDrafts } from './asset-draft';
 import { GameConversation } from './GameConversation';
-import { OWNER_ONLY_CHAT } from './game-conversation-flag';
+import { EDITORS_ONLY_CHAT } from './game-conversation-flag';
 import { enterComposerText } from './composer.testing';
 import type { GameConversationTurn } from './useGameConversation';
 
@@ -184,7 +184,7 @@ it('moves text and picture to the thread while uploading and replaces the local 
 });
 
 it.each([
-  ['by the owner-only policy', new ApiError(403, { error: 'conversation_owner_only' }), OWNER_ONLY_CHAT],
+  ['once edit rights are gone', new ApiError(403, { error: 'conversation_editors_only' }), EDITORS_ONLY_CHAT],
   [
     'at a limit',
     new ApiError(429, { error: 'rate_limited', details: { resetsAt: at } }),
@@ -379,7 +379,7 @@ it('keeps the failed upload in chat and retries only the picture that did not up
 });
 
 it.each([
-  { status: 403, error: 'conversation_owner_only' },
+  { status: 403, error: 'conversation_editors_only' },
   { status: 409, error: 'conversation_turn_in_progress' },
 ])('keeps a failed local message and its attachment when retry receives $error', async ({ status, error }) => {
   const { composer, posts, uploads, file, settle } = await sendImageWithReplyPending(new ApiError(status, { error }));

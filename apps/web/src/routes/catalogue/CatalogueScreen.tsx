@@ -11,7 +11,6 @@ import {
   stageChatAssets,
 } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
-import { mayChat } from '../../features/build-chat/game-conversation-flag';
 import { getGame } from '../../features/editor/api';
 import { openThread, useThreadAccess } from '../../features/executor-thread/thread';
 import { useSession } from '../../lib/api/session';
@@ -125,7 +124,6 @@ export function CatalogueScreen() {
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);
   const jobBranch = jobBranchName(returnBranch, branches.data);
-  const chatOff = jobBranch !== 'main' || (!!game.data && !mayChat(game.data, user?.user.id));
   function changePath(next: readonly string[]) {
     const nextParams = new URLSearchParams(params);
     for (const key of ['at', 'style', 'sub', 'pack', 'open', 'genre', 'kind', 'browse', 'fpack', 'ftype', 'ftag'])
@@ -172,7 +170,7 @@ export function CatalogueScreen() {
             });
           }}
           onAttach={
-            context && chatOff
+            context && jobBranch !== 'main'
               ? undefined
               : (items) => {
                   if (context && gameId) {

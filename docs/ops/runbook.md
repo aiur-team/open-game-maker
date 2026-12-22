@@ -223,22 +223,24 @@ Set it to a positive integer in `api.env` and restart the API to change it. Admi
 Games flagged as test and their New Game jobs are excluded from this daily count, including the QA maker's viewport smoke tests.
 `OGM_NEW_GAME_PLAN_TICKET_LIMIT` sets the automated planner's maximum child tickets per game, defaulting to 1 for the
 starter scope. Set a positive integer in `api.env` and restart the API to change the limit for new plans.
-`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer its owner (studio API only; off by default); an
-admin or a member with edit or play access gets 403 `conversation_owner_only` and no model call. Each
-message gets one tool-free turn from the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default
-`claude,codex`; `kind:<login home>` picks a login, such as `claude:<home>/.claude-2`), so a login at its usage floor
-hands the turn to the next. A `codex` entry with no home runs in `<home>/.local/state/ogm/conversation-codex`, created
-at API start with only an `auth.json` link to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take
-~105 s to start, past the 60 s turn. The API logs each failed backend (`conversation_backend_failed`, with its message
-and `ms`) and a fallback's answer (`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an
-hour, and `OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
+`OGM_GAME_CONVERSATION=on` lets a game's editor and play chats answer everybody who may edit the game (studio API only;
+off by default), each in a chat of their own. A player gets 403 `conversation_editors_only` and no model call, and only
+the owner may chat about a finished task (403 `conversation_owner_only`). The owner's design notes
+(`docs/<slug>/decisions.md`) go to the model for the owner and admins only. Each message gets one tool-free turn from
+the signed-in CLIs in `OGM_GAME_CONVERSATION_BACKENDS` order (default `claude,codex`; `kind:<login home>` picks a
+login, such as `claude:<home>/.claude-2`), so a login at its usage floor hands the turn to the next. A `codex` entry
+with no home runs in `<home>/.local/state/ogm/conversation-codex`, created at API start with only an `auth.json` link
+to `<home>/.codex/auth.json`: the shared `.codex` state makes Codex take ~105 s to start, past the 60 s turn. The API
+logs each failed backend (`conversation_backend_failed`, with its message and `ms`) and a fallback's answer
+(`conversation_backend_answered`). A maker can send 60 messages and 20 pictures an hour, in all games together, and
+`OGM_GAME_CONVERSATION_DAILY_TURNS` (default 200) caps their answered turns per 24 hours. The instance owner
 (`OGM_INSTANCE_OWNER_ID`), admins and maintainers have none of these limits (Kevin, 2026-12-22). They wait only after 20
 messages in one minute, also in a task's chat, until that minute is over: nobody writes this fast, but a page that sends
 by itself does. When one of them passes 500 answers in 24 hours, counted since the API started, it logs
-`conversation_sender_busy` with their user id and no message text: look for such a page.
-The turn's estimated cost is kept on the turn. In the owner's editor chat on main, an answer the agent marks
-as a change request starts one job (`chat:<turn>`, counted against the owner's allowance); no other chat answer files
-work. Images the owner attaches are re-encoded to WebP and passed to the CLI with the turn.
+`conversation_sender_busy` with their user id and no message text: look for such a page. The turn's estimated cost is
+kept on the turn. In an editor chat on main, an answer the agent marks as a change request starts one job
+(`chat:<turn>`, counted against its sender's allowance); no other chat answer files work. Attached images are re-encoded
+to WebP and passed to the CLI with the turn.
 The same switch answers New Game's talk step without aiur. Each draft message gets one turn, and the turn that agrees the
 plan stores the scope. The API checks the daily allowance, platform cap and Energy limits before every turn, reserving
 $0.10 while it runs. It records the turn's reported cost (or the successful CLI's estimate when unavailable), and charges

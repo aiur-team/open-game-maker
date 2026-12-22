@@ -6,6 +6,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import { attachmentType } from './attachments';
 import { chatLimitLine } from './composer-errors';
+import { CLOSED_CHAT } from './game-conversation-flag';
 import { cancelJob, isTerminal } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 
@@ -42,8 +43,8 @@ type ThreadState = {
   loading: boolean;
   historyError: boolean;
   accessDenied: boolean;
-  /** The server refused this viewer because someone else owns the game. */
-  ownerOnly?: boolean;
+  /** Why the server lets this viewer write nothing here. */
+  closedLine?: string;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
@@ -113,8 +114,9 @@ export function lostGameConversationAccess(error: unknown): boolean {
   return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
 }
 
-const refusedWith = (error: unknown, code: string): boolean =>
-  error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === code;
+const refusal = (error: unknown): unknown =>
+  error instanceof ApiError ? (error.body as { error?: unknown } | null)?.error : undefined;
+const closedLineOf = (error: unknown) => CLOSED_CHAT[String(refusal(error))];
 
 function historyReader(
   store: StoreApi<ThreadState>,
@@ -155,11 +157,11 @@ function historyReader(
         after = page.nextAfter;
       }
     } catch (error) {
-      const ownerOnly = refusedWith(error, 'conversation_owner_only');
+      const closedLine = closedLineOf(error);
       store.setState({
         loading: false,
-        historyError: !ownerOnly,
-        ...(ownerOnly ? { ownerOnly } : {}),
+        historyError: !closedLine,
+        ...(closedLine ? { closedLine } : {}),
         ...(lostGameConversationAccess(error) ? { turns: [], after: 0, accessDenied: true } : {}),
       });
     }
@@ -270,7 +272,7 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
 }
 
 export function firstSendRefused(error: unknown): boolean {
-  return lostGameConversationAccess(error) && !refusedWith(error, 'conversation_turn_in_progress');
+  return lostGameConversationAccess(error) && refusal(error) !== 'conversation_turn_in_progress';
 }
 
 /** How a new message came in. A Retry has its row already. */
@@ -322,10 +324,11 @@ async function deliverTurn(
     );
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
-    if (!uploading && refusedWith(error, 'attachment_not_found'))
+    if (!uploading && refusal(error) === 'attachment_not_found')
       for (const image of draft ?? []) image.uploaded = undefined;
     // At a limit, typed words go back into the box. Spoken ones have only their row.
     const limit = chatLimitLine(error);
+    const closedLine = closedLineOf(error);
     const refused = firstSendRefused(error) || (uploading && refusedUpload(error)) || (limit && firstSend === 'typed');
     // The app's proxy stops waiting before a slow answer ends, so the history says whether the message was lost.
     if (!refused && !limit && !uploading) answering = await reload();
@@ -334,7 +337,7 @@ async function deliverTurn(
     const removeEcho = firstSend && refused && current?.seq === OPTIMISTIC_SEQ;
     if (removeEcho) images.release(requestId, true);
     store.setState(({ turns }) => ({
-      ...(refusedWith(error, 'conversation_owner_only') ? { ownerOnly: true } : {}),
+      ...(closedLine ? { closedLine } : {}),
       turns: turns
         .filter((row) => !(removeEcho && row.requestId === requestId))
         .map((row) => {
@@ -445,7 +448,7 @@ export function useGameConversation({
     () => gameThread({ gameId, branchId, taskJobId, viewerId }),
     [gameId, branchId, taskJobId, viewerId],
   );
-  const { turns, loading, historyError, accessDenied, ownerOnly } = useStore(thread.store);
+  const { turns, loading, historyError, accessDenied, closedLine } = useStore(thread.store);
   const answering = turns.some((turn) => (turn.delivery === 'sending' && !turn.uploading) || turn.starting);
   useEffect(() => thread.dispose, [thread]);
   useEffect(() => {
@@ -464,7 +467,7 @@ export function useGameConversation({
     loading,
     historyError,
     accessDenied,
-    ownerOnly,
+    closedLine,
     reload: thread.reload,
     send: thread.send,
     sendDraft: thread.sendDraft,

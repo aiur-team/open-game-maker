@@ -47,13 +47,15 @@ async function setup() {
   return { deps, answer, post, token };
 }
 
-async function expectToken(response: Response, scope: string, expectedTarget: VoiceTarget = target) {
+type Target = Extract<VoiceTarget, { kind: 'game_conversation' }>;
+
+async function expectToken(response: Response, scope: string, expectedTarget: Target = target) {
   const result = await response.json();
   expect(response.status, JSON.stringify(result.error ?? '')).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   const body = VoiceTokenResponse.parse(result);
   const claims = JSON.parse(Buffer.from(body.token.split('.')[1]!, 'base64url').toString('utf8'));
-  expect(claims).toMatchObject({ scope, sub: ids.creator, target: expectedTarget });
+  expect(claims).toMatchObject({ scope, sub: expectedTarget.creator_id, target: expectedTarget });
   expect(new URL(body.url).searchParams.get('mode')).toBe(scope === 'dictate' ? 'dictate' : null);
 }
 
@@ -92,7 +94,7 @@ it('mints owner editor chat tokens on the trusted preview with aiur off, without
   expect(answer).toHaveBeenCalledOnce();
 });
 
-it('enforces owner, fresh sign-in, expected account and branch scope before minting tokens', async () => {
+it('enforces edit rights, fresh sign-in, expected account and branch scope before minting tokens', async () => {
   const { deps, token } = await setup();
   deps.db
     .insert(schema.gameAccess)
@@ -100,13 +102,17 @@ it('enforces owner, fresh sign-in, expected account and branch scope before mint
     .run();
   for (const mode of ['token', 'dictation-token'] as const) {
     await expectError(await token(mode, target, asUser(ids.other)), 403, 'not_target_creator');
+    // Everybody who may edit the game speaks in their own chat (#3791).
     for (const userId of [ids.other, ids.admin]) {
-      await expectError(
-        await token(mode, { ...target, creator_id: userId }, asUser(userId)),
-        403,
-        'conversation_owner_only',
-      );
+      const own = { ...target, creator_id: userId };
+      await expectToken(await token(mode, own, asUser(userId)), mode === 'token' ? 'converse' : 'dictate', own);
+      expect(voiceActor(deps.db, own)).not.toBeNull();
     }
+    const theirs = { ...target, creator_id: ids.other };
+    deps.db.update(schema.gameAccess).set({ access: 'play' }).run();
+    await expectError(await token(mode, theirs, asUser(ids.other)), 403, 'forbidden');
+    expect(voiceActor(deps.db, theirs)).toBeNull();
+    deps.db.update(schema.gameAccess).set({ access: 'edit' }).run();
     await expectError(
       await token(mode, target, { ...asUser(ids.creator), 'x-ogm-expected-user-id': ids.other }),
       409,

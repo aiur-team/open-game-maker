@@ -2,6 +2,7 @@ import { JobPlan, type BuildChatMessage, type JobState } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { EditorView } from './creator-edit.js';
+import type { Sender } from './sender.js';
 
 export const WorkProposal = z
   .object({
@@ -45,6 +46,7 @@ export interface GameConversationAdapter {
     turnId: string;
     gameId: string;
     scope: GameConversationScope;
+    sender: Sender;
     message: string;
     sentAt: string;
     /** The thread's last answered turns before this one, oldest first. */

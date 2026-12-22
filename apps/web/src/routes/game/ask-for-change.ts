@@ -1,18 +1,17 @@
 import { useCallback } from 'react';
 
 import { useDock } from '../../features/build-chat/dock';
-import { OWNER_ONLY_CHAT, privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
+import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 
 /**
- * The game menu's "Ask for a change". With the private conversation on, only the game's owner gets agent replies
- * (#3488), so only the owner gets the entry, and it opens the chat without leaving play (#2973).
+ * The game menu's "Ask for a change", for everybody who may edit the game (#3791). With the private conversation on, it
+ * opens the chat without leaving play (#2973).
  */
 export function useAskForChange({
   peer,
   canEdit,
-  ownsGame,
   mode,
-  disabledReason,
+  disabledReason: reason,
   requestMode,
   gameId,
   branchId,
@@ -20,7 +19,6 @@ export function useAskForChange({
 }: {
   peer: boolean;
   canEdit: boolean;
-  ownsGame: boolean;
   mode: 'play' | 'edit';
   disabledReason?: string;
   requestMode(mode: 'edit'): Promise<boolean>;
@@ -29,7 +27,6 @@ export function useAskForChange({
   title: string;
 }) {
   const privateChat = privateGameConversationEnabled();
-  const reason = disabledReason ?? (privateChat && canEdit && !ownsGame ? OWNER_ONLY_CHAT : undefined);
   const disabled = peer || !canEdit || Boolean(reason);
   const ask = useCallback(() => {
     if (disabled) return;

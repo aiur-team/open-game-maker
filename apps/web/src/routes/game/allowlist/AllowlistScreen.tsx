@@ -17,7 +17,6 @@ import {
 } from '../../../components/glass';
 import { editorAssetDraftKey, stageChatAssets } from '../../../features/build-chat/asset-draft';
 import { useDock } from '../../../features/build-chat/dock';
-import { mayChat } from '../../../features/build-chat/game-conversation-flag';
 import { getGame } from '../../../features/editor/api';
 import { editorAssetReturnUrl } from '../../../features/editor/asset-picker-navigation';
 import { api } from '../../../lib/api/client';
@@ -154,7 +153,7 @@ export function AllowlistScreen() {
             readOnly={readOnly}
             onOpenAsset={setDetail}
             onAttach={
-              readOnly || returnToEditor || chatBranch !== 'main' || !mayChat(game.data, session?.user.id)
+              readOnly || returnToEditor || chatBranch !== 'main'
                 ? undefined
                 : (items) => {
                     stageChatAssets(editorAssetDraftKey(gameId, chatBranch), items);

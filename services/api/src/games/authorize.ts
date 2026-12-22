@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 
-import { authorize, type Action } from '@ogm/policy';
+import { authorize, type Action, type Actor } from '@ogm/policy';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -24,10 +24,10 @@ import { isReviewAdmin } from './review-admin.js';
 export function isCurrentGameEditor(
   deps: ApiBindings['Variables']['deps'],
   game: GameRow,
-  principal: Extract<Principal, { kind: 'user' }>,
+  principal: Actor,
   access?: ReturnType<typeof gameAccesses>,
 ): boolean {
-  if (principal.capability !== 'creator' || !mayReachTestGame(game, actorFromPrincipal(principal))) return false;
+  if (principal.capability !== 'creator' || !mayReachTestGame(game, principal)) return false;
   if (principal.userId === game.ownerId || principal.platformRole === 'admin') return true;
   return (access ? access.get(game.id) : getGameAccess(deps.db, game.id, principal.userId)) === 'edit';
 }

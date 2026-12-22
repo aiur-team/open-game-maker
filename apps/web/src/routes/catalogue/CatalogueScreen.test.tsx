@@ -310,15 +310,14 @@ it('attaches assets to the main draft when the editor uses the main branch ID', 
   expect(useDock.getState().draft).toMatchObject({ gameId: 'game', branchId: 'main' });
 });
 
-it("offers no way to the private chat of somebody else's game (#3791)", async () => {
+it("leads an editor to their private chat in somebody else's game too (#3791)", async () => {
   vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
   onTestFinished(() => void vi.unstubAllEnvs());
   browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
   fireEvent.click(await screen.findByRole('button', { name: 'Select Orc' }));
-  expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
   // A review of one asset and a note on several both go to the chat.
-  expect(screen.queryByRole('button', { name: /^Review Orc/ })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Review Orc, thumbs up' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Add a note to the selection' })).toBeVisible();
 });
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {

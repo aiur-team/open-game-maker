@@ -9,7 +9,7 @@ import { queryClient } from '../../app/query';
 import { agentsStartText } from '../energy/LimitReached';
 import { chatWorkQueryKey } from './chat-work';
 import { GameConversation } from './GameConversation';
-import { OWNER_ONLY_CHAT } from './game-conversation-flag';
+import { EDITORS_ONLY_CHAT, OWNER_ONLY_TASK_CHAT } from './game-conversation-flag';
 import { enterComposerText } from './composer.testing';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
@@ -231,17 +231,17 @@ it('stops the started work through the job stop path when the agent took the mes
   );
 });
 
-it("tells a collaborator that only the game's owner can chat, and keeps their draft", async () => {
+it('tells somebody who may not edit the game that its agent is not for them, and keeps their draft', async () => {
   api.mockImplementation((path, init) =>
     init?.method === 'POST'
-      ? Promise.reject(new ApiError(403, { error: 'conversation_owner_only' }))
+      ? Promise.reject(new ApiError(403, { error: 'conversation_editors_only' }))
       : Promise.resolve({ messages: [], nextAfter: 0 }),
   );
-  render(<GameConversation gameId="g_1" branchId="main" viewerId="collaborator" title="Blobs" />);
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="player" title="Blobs" />);
   const composer = document.querySelector<ComposerElement>('aiur-composer')!;
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
   await expect(composer.onSend!('hi', [])).rejects.toBeInstanceOf(ApiError);
-  expect(await screen.findByText("Only the game's owner can chat with its agent.")).toHaveAttribute('role', 'alert');
+  expect(await screen.findByText(EDITORS_ONLY_CHAT)).toHaveAttribute('role', 'alert');
   // The refused message was never stored, so it leaves no bubble and no dead retry.
   expect(screen.queryByText('hi')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry message' })).not.toBeInTheDocument();
@@ -251,7 +251,7 @@ it("tells a collaborator that only the game's owner can chat, and keeps their dr
 it('shows a finished task of somebody else as the owner’s chat, with nothing to press (#3791)', async () => {
   api.mockRejectedValue(new ApiError(403, { error: 'conversation_owner_only' }));
   render(<GameConversation gameId="g_1" branchId="main" taskJobId="j_1" viewerId="admin" title="Blobs" />);
-  expect(await screen.findByText(OWNER_ONLY_CHAT)).toHaveAttribute('role', 'alert');
+  expect(await screen.findByText(OWNER_ONLY_TASK_CHAT)).toHaveAttribute('role', 'alert');
   expect(screen.queryByText(/could not load/u)).toBeNull();
   expect(screen.queryByRole('button', { name: 'Retry history' })).toBeNull();
   expect(document.querySelector<ComposerElement>('aiur-composer')!.disabled).toBe(true);

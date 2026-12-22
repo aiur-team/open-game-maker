@@ -23,6 +23,10 @@ const TASK_NOW: Partial<Record<JobState, string>> = {
   paused_budget: 'it is paused until there is allowance again',
 };
 
+const mayStop = ({ sender }: Input) => sender !== 'editor';
+const person = ({ sender }: Input) =>
+  sender === 'editor' ? "one of the game's makers, who does not own it" : "the game's creator";
+
 function scopeRules(input: Input): string[] {
   if (input.scope.kind === 'play')
     return [
@@ -31,7 +35,7 @@ function scopeRules(input: Input): string[] {
     ];
   if (input.task && !isTerminal(input.task.state))
     return [
-      `You are talking with the game's creator about a task that is not finished: ${TASK_NOW[input.task.state] ?? 'no agent has started on it yet'}.`,
+      `You are talking with ${person(input)} about a task that is not finished: ${TASK_NOW[input.task.state] ?? 'no agent has started on it yet'}.`,
       'Another agent does the task and gets every message here: right away once it has started, or else when it ' +
         'starts. If they ask for a change to the task, say that agent gets it, and when. Never claim anything is ' +
         'done, never promise a time and never include a "proposal".',
@@ -40,8 +44,8 @@ function scopeRules(input: Input): string[] {
         : 'You cannot stop this task from here. If they ask to stop it, say so.',
     ];
   const creator = input.task
-    ? `You are talking with the game's creator about a finished task on the "${input.scope.branch}" version.`
-    : `You are talking with the game's creator, who is editing the "${input.scope.branch}" version.`;
+    ? `You are talking with ${person(input)} about a finished task on the "${input.scope.branch}" version.`
+    : `You are talking with ${person(input)}, who is editing the "${input.scope.branch}" version.`;
   if (input.scope.branch !== 'main')
     return [
       creator,
@@ -68,15 +72,17 @@ function scopeRules(input: Input): string[] {
         ]
       : []),
     input.running
-      ? `Work you started from this chat is still going: "${input.running.replace(/"/gu, "'")}". If they ask to stop ` +
-        'it or say never mind about it, add "stop": true and say you are stopping it.'
+      ? `Work you started from this chat is still going: "${input.running.replace(/"/gu, "'")}". ` +
+        (mayStop(input)
+          ? 'If they ask to stop it or say never mind about it, add "stop": true and say you are stopping it.'
+          : "Only the game's owner can stop it. If they ask to stop it, say so.")
       : 'No work from this chat is running now. If they ask to stop something, say nothing is running.',
   ];
 }
 
 /** Only what the rules above allow: a model shown a shape uses it, whatever the rules say. */
 function answerShapes(input: Input): string {
-  const stop = (what: string) => `, or to stop ${what} {"reply": "...", "stop": true}`;
+  const stop = (what: string) => (mayStop(input) ? `, or to stop ${what} {"reply": "...", "stop": true}` : '');
   if (input.replyOnly) return `{"reply": "..."}${input.running ? stop('the task') : ''}`;
   return `{"reply": "..."}, for a change request {"reply": "...", ${PROPOSAL_SHAPE}}${stop('running work')}`;
 }
@@ -95,7 +101,8 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
     'Never mention email addresses, file paths, or the computer or account you run on.',
     ...scopeRules(input),
     `Answer with exactly one JSON object and nothing else: ${answerShapes(input)}.`,
-    ...(facts.decisions ? ['', 'Design decisions for this game:', facts.decisions] : []),
+    // The owner's own notes: another editor gets answers without them.
+    ...(facts.decisions && input.sender !== 'editor' ? ['', 'Design decisions for this game:', facts.decisions] : []),
     ...(facts.release
       ? ['', `Latest release ${facts.release.version}:`, ...facts.release.notes.map((note) => `- ${note}`)]
       : []),

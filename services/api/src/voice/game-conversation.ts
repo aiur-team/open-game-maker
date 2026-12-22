@@ -22,7 +22,6 @@ export function authorizeConversationVoice(
     throw new HttpError(503, 'conversation_unavailable');
   if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
   if (!hasConversationBranch(deps.db, game.id, target.branch_id)) throw new HttpError(404, 'branch_not_found');
-  if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
   if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
 }
 

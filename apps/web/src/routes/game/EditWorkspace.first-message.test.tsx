@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { ComponentProps } from 'react';
-import { OWNER_ONLY_CHAT } from '../../features/build-chat/game-conversation-flag';
+import { EDITORS_ONLY_CHAT } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { GameEditWorkspace } from './EditWorkspace';
 
@@ -41,13 +41,13 @@ it('keeps the bar, switched off, for someone who may not chat (#3791)', async ()
       conversation={conversation}
       editing
       barUntilSent
-      chatDisabledReason={OWNER_ONLY_CHAT}
+      chatDisabledReason={EDITORS_ONLY_CHAT}
     />,
   );
   expect(document.getElementById('edit-chat')).toBeVisible();
   const box = document.querySelector<ComposerElement>('aiur-composer')!;
   await waitFor(() => expect(box.disabled).toBe(true));
-  expect(box).toHaveAttribute('placeholder', OWNER_ONLY_CHAT);
+  expect(box).toHaveAttribute('placeholder', EDITORS_ONLY_CHAT);
 });
 
 it('keeps the usual bubble when the creator already sent a message before the page opened', () => {

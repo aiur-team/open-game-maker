@@ -25,7 +25,7 @@ afterEach(() => void vi.useRealTimers());
 
 const gameOf = (userId: string) => userId.replace('u_', 'g_');
 
-/** The instance's owner, an admin and a maker. Each writes to the agent of a game of their own. */
+/** The instance's owner, an admin and a maker, each with a game of their own. */
 async function setup() {
   const deps = makeDeps();
   const answer = vi.fn().mockResolvedValue({ reply: 'Hi.' });
@@ -50,9 +50,9 @@ async function setup() {
   installUsers(deps, users);
   seedAccounts(deps, users);
   const { app } = await makeApp(deps);
-  const path = (userId: string, what: string) => `/api/v1/games/${gameOf(userId)}/conversation/${what}?branch=main`;
-  const send = (userId: string, requestId: string, attachments?: string[], headers = {}) =>
-    app.request(path(userId, 'messages'), {
+  const path = (whose: string, what: string) => `/api/v1/games/${gameOf(whose)}/conversation/${what}?branch=main`;
+  const send = (userId: string, requestId: string, attachments?: string[], headers = {}, whose = userId) =>
+    app.request(path(whose, 'messages'), {
       method: 'POST',
       headers: { ...asUser(userId), 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ requestId, message: `secret ${requestId}`, attachments }),
@@ -63,7 +63,12 @@ async function setup() {
       headers: { ...asUser(userId), 'content-type': 'image/png', ...headers },
       body: new Uint8Array(picture),
     });
-  return { deps, answer, send, upload };
+  const mayEdit = (whose: string, email: string) =>
+    deps.db
+      .insert(schema.gameAccess)
+      .values({ gameId: gameOf(whose), email, access: 'edit', updatedBy: whose, updatedAt: '2026-12-15T00:00:00Z' })
+      .run();
+  return { deps, answer, send, upload, mayEdit };
 }
 
 // Kevin on #3791, 2026-12-22: "message limit?  remove this limitation".
@@ -97,6 +102,29 @@ it('keeps the limits of every other maker, in their own game too', async () => {
   at(60 * 60);
   const inADay = { resetsAt: new Date(start + 24 * 60 * 60_000).toISOString() };
   expect(await (await send(maker, 'm200')).json()).toEqual({ error: 'conversation_daily_limit', details: inADay });
+});
+
+it.each([
+  ['the instance’s owner', owner],
+  ['an admin', admin],
+])('sets %s none in somebody else’s game either, where they may write', async (_name, userId) => {
+  const { deps, send, mayEdit } = await setup();
+  deps.config.gameConversationDailyTurns = 60;
+  mayEdit(maker, 'owner@example.test');
+  for (let sent = 0; sent <= 60; sent += 1) {
+    at(sent * 4);
+    expect((await send(userId, `m${sent}`, undefined, {}, maker)).status, `message ${sent + 1}`).toBe(200);
+  }
+});
+
+it('adds up what a maker sends in their own game and in others', async () => {
+  const { send, mayEdit } = await setup();
+  mayEdit(owner, 'maker@example.test');
+  for (let sent = 0; sent < 60; sent += 1)
+    expect((await send(maker, `m${sent}`, undefined, {}, sent % 2 ? maker : owner)).status).toBe(200);
+  expect([(await send(maker, 'm60')).status, (await send(maker, 'm60', undefined, {}, owner)).status]).toEqual([
+    429, 429,
+  ]);
 });
 
 it('asks who somebody is, not whose game it is', async () => {

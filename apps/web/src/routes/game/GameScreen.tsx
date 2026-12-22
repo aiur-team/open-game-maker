@@ -1801,7 +1801,7 @@ export function GameScreen({
     dictationOwner: bugDictationOwner,
   });
   const askChange = useAskForChange({
-    ...{ peer: room.snapshot?.role === 'peer', canEdit, ownsGame, mode, disabledReason: agentEditDisabledReason },
+    ...{ peer: room.snapshot?.role === 'peer', canEdit, mode, disabledReason: agentEditDisabledReason },
     ...{ requestMode, gameId, branchId: jobBranch, title: game.data?.title ?? '' },
   });
   const closeMenu = useCloseMenuAfterCheckpoint(persistNativeBeforeClose, suppressMenuStart, menuOpenRef, setMenuOpen);

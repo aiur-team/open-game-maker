@@ -1,6 +1,5 @@
 import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { OWNER_ONLY_CHAT } from '../../features/build-chat/game-conversation-flag';
 import { ApiError } from '../../lib/api/client';
 import { editorApi, host, preview, renderGame } from './GameScreen.preview.test.fixture';
 
@@ -145,16 +144,16 @@ describe('GameScreen editor for a game that has an editor', () => {
   });
 });
 
-/* Only the owner may chat with a game's agent. An admin or a collaborator sees that before typing, as in play (#3791). */
+/* Everybody who may edit a game may chat with its agent (#3791). */
 describe('GameScreen editor chat of the private conversation', () => {
-  it.each(['owner', 'someone-else'])('is there for the owner only, with a game of %s', async (ownerId) => {
+  it.each(['owner', 'someone-else'])('is there for whoever may edit, with a game of %s', async (ownerId) => {
     vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
     onTestFinished(() => void vi.unstubAllEnvs());
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'QA Review', canEdit: true, ownerId });
     const view = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 8_000 });
     const chat = view.getByRole('button', { name: 'Chat' });
-    expect(chat.hasAttribute('disabled')).toBe(ownerId !== 'owner');
-    expect(chat.getAttribute('title')).toBe(ownerId === 'owner' ? null : OWNER_ONLY_CHAT);
+    expect(chat).toBeEnabled();
+    expect(chat).not.toHaveAttribute('title');
   });
 });

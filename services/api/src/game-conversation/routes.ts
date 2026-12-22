@@ -10,7 +10,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { readBoundedBody } from '../app/read-body.js';
 import { displayName } from '../build-chat/attachments.js';
 import { carryChatImages } from '../build-chat/routes.js';
-import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
+import { authorizedGame } from '../games/authorize.js';
 import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { AdmissionRefused, admit } from '../jobs/admission.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
@@ -21,6 +21,7 @@ import { ConversationAnswer, WorkProposal, type GameConversationScope, type Turn
 import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
 import { hasNoLimit, requireDailyRoom, requireRate } from './limits.js';
+import { senderOf, type Sender } from './sender.js';
 import {
   answeringTurnIds,
   beginTurn,
@@ -86,6 +87,7 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: s
     throw new HttpError(409, 'conversation_account_changed');
   if (jobId !== undefined && branch === undefined) throw new HttpError(400, 'conversation_job_branch_required');
   const game = authorizedGame(c, branch === undefined ? 'game.play' : 'game.edit');
+  const sender = senderOf(deps, game, principal);
   // Never fall back to a transport that creates a backing issue.
   const adapter = deps.gameConversation;
   if (!deps.config.gameConversationEnabled || !adapter) throw new HttpError(503, 'conversation_unavailable');
@@ -95,10 +97,10 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: s
     if (!game.publishedReleaseId) throw new HttpError(404, 'conversation_release_not_found');
     scope = { kind: 'play', releaseId: game.publishedReleaseId };
   } else {
-    if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
+    if (!sender) throw new HttpError(403, 'forbidden');
     if (jobId !== undefined) {
       // A task thread has the finished task's history in its model context, for the owner only.
-      if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+      if (sender !== 'owner') throw new HttpError(403, 'conversation_owner_only');
       const selected = conversationTask(deps, game.id, branch, jobId);
       task = selected.job;
       scope = { kind: 'edit', branch: selected.branch };
@@ -111,13 +113,14 @@ function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: s
     userId: principal.userId,
     scope: task ? `job:${task.id}` : scope.kind === 'edit' ? `edit:${scope.branch}` : `play:${scope.releaseId}`,
   };
-  return { deps, principal, game, scope, thread, adapter, task };
+  return { deps, principal, game, sender, scope, thread, adapter, task };
 }
 
-// Only the game's owner gets an agent reply in its editor or play chat (Kevin 12-18 MVP decision): admins and members
-// with an edit or play grant can still read their own thread, but never start a model call.
-function requireOwner({ game, principal }: ReturnType<typeof threadFor>) {
-  if (game.ownerId !== principal.userId) throw new HttpError(403, 'conversation_owner_only');
+// Everybody who may edit the game gets agent replies in their own editor and play chats (Kevin on #3791, 2026-12-22).
+// Somebody who may only play it can still read their own thread, but never starts a model call.
+function requireSender({ sender }: ReturnType<typeof threadFor>): Sender {
+  if (!sender) throw new HttpError(403, 'conversation_editors_only');
+  return sender;
 }
 
 // A sent message in the editor can start work, so it takes the same fresh creator sign-in as the job routes.
@@ -127,7 +130,7 @@ function requireFreshCreator(c: Context<ApiBindings>, { principal, scope }: Retu
   if (!c.get('agentAuthenticated')) throw new HttpError(401, 'fresh_sign_in_required');
 }
 
-// Thumbnails load from the blob route, which lets only the uploader, while they own the game, read them.
+// Thumbnails load from the blob route, which lets only the uploader, while they may edit the game, read them.
 const present = (deps: AppDeps, turn: Turn, origin: string) =>
   presentTurn(
     turn,
@@ -146,20 +149,13 @@ function runningWork(deps: AppDeps, thread: ReturnType<typeof threadFor>['thread
 }
 
 /**
- * The owner's change request on main starts its work as the answer is saved (Kevin 2026-12-20: no confirm step). One
+ * An editor's change request on main starts its work as the answer is saved (Kevin 2026-12-20: no confirm step). One
  * job per turn: admission is keyed `chat:<turn>`, so a retry, a second process or a late resend finds the same job. A
  * refusal (allowance, rate) stays on the turn and is said in the chat; it is not retried.
  */
 async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn): Promise<Turn> {
   const { deps, principal, game, scope, thread } = ctx;
-  if (
-    !turn.proposalJson ||
-    turn.jobId ||
-    turn.admissionError ||
-    scope.kind !== 'edit' ||
-    scope.branch !== 'main' ||
-    game.ownerId !== principal.userId
-  )
+  if (!turn.proposalJson || turn.jobId || turn.admissionError || scope.kind !== 'edit' || scope.branch !== 'main')
     return turn;
   if (!allowJobCreate(deps, principal.userId)) {
     saveAdmissionError(deps.db, thread, turn.id, 'rate_limited');
@@ -232,9 +228,9 @@ async function fileOwnerEdit(
   return turn;
 }
 
-// A host with chat filing on files a ticket; every other host starts the job itself.
+// A host with chat filing on files a ticket for the owner; everything else starts a job.
 async function settle(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn, view?: EditorView) {
-  const { deps, game, scope, thread } = ctx;
+  const { deps, game, sender, scope, thread } = ctx;
   if (turn.admissionError || turn.jobId || creatorEditStatus(deps.db, turn.id)?.number) return turn;
   if (turn.proposalJson && !turn.jobId && scope.kind === 'edit' && scope.branch === 'main') {
     if (!game.githubOwner || !game.githubRepo || !game.slug) {
@@ -242,7 +238,7 @@ async function settle(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>
       return readTurn(deps.db, thread, turn.id)!;
     }
   }
-  if (ctx.deps.config.chatFilesEdits) return fileOwnerEdit(c, ctx, turn, view);
+  if (deps.config.chatFilesEdits && sender === 'owner') return fileOwnerEdit(c, ctx, turn, view);
   return startWork(c, ctx, turn);
 }
 
@@ -282,7 +278,7 @@ export default new Hono<ApiBindings>()
   .post(uploadsPath, async (c) => {
     const { branch, job } = parseQuery(c, sendQuery);
     const ctx = threadFor(c, branch, job);
-    requireOwner(ctx);
+    requireSender(ctx);
     requireFreshCreator(c, ctx);
     requireMeteredDispatch(c);
     const { deps, principal, thread } = ctx;
@@ -303,7 +299,7 @@ export default new Hono<ApiBindings>()
   .post(path, async (c) => {
     const { branch, job } = parseQuery(c, sendQuery);
     const ctx = threadFor(c, branch, job);
-    requireOwner(ctx);
+    const sender = requireSender(ctx);
     requireFreshCreator(c, ctx);
     requireMeteredDispatch(c);
     const { deps, principal, scope, thread, adapter } = ctx;
@@ -358,6 +354,7 @@ export default new Hono<ApiBindings>()
             turnId: turn.id,
             gameId: thread.gameId,
             scope,
+            sender,
             message: turn.message,
             sentAt: turn.sentAt,
             recent: recentTurns(deps.db, thread, turn.seq, RECENT_TURNS),
@@ -376,8 +373,8 @@ export default new Hono<ApiBindings>()
       // The provider may take time. Check that the caller still has access to this exact thread.
       await refreshPrincipal(c, principal.userId);
       const current = threadFor(c, branch, job);
-      requireOwner(current);
       if (
+        requireSender(current) !== sender ||
         current.thread.scope !== thread.scope ||
         (scope.kind === 'edit' && current.scope.kind === 'edit' && scope.branch !== current.scope.branch)
       )
@@ -385,7 +382,8 @@ export default new Hono<ApiBindings>()
       // A stop answer never also starts work, whether or not anything was running.
       const canStartWork = current.scope.kind === 'edit' && current.scope.branch === 'main';
       let saved = saveAnswer(deps.db, thread, turn.id, answer.stop ? { reply: answer.reply } : answer, canStartWork);
-      if (answer.stop && running) saved = saveStop(deps.db, thread, turn.id, running.jobId);
+      // The page then cancels the job, which only its game's owner and an admin may.
+      if (answer.stop && running && sender !== 'editor') saved = saveStop(deps.db, thread, turn.id, running.jobId);
       return c.json(present(deps, await settle(c, current, saved, view), origin));
     }
   });

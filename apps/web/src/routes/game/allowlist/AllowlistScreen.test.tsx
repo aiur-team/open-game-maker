@@ -144,24 +144,19 @@ it('does not open an edit draft when the route is read-only', async () => {
   expect(calls.openChat).not.toHaveBeenCalled();
 });
 
-it.each(['me', 'someone-else'])(
-  'leads to the private chat for its owner only, in a game of %s (#3791)',
-  async (owner) => {
-    vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
-    calls.session = { user: { id: 'me' } };
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-      calls.session = null;
-    });
-    visit('/g/game/assets', false, undefined, owner);
-    fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
-    // A review of one asset and a note on several both go to the chat. Without the chat, an asset can still be rated.
-    const toChat = ['Review Knight, thumbs up', 'Add a note to the selection'];
-    const rate = 'Thumbs down on the selection';
-    const shown = [...toChat, rate].filter((name) => screen.queryByRole('button', { name }));
-    expect(shown).toEqual(owner === 'me' ? toChat : [rate]);
-  },
-);
+it.each(['me', 'someone-else'])('leads an editor to their private chat, in a game of %s (#3791)', async (owner) => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+  calls.session = { user: { id: 'me' } };
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    calls.session = null;
+  });
+  visit('/g/game/assets', false, undefined, owner);
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+  // A review of one asset and a note on several both go to the chat.
+  expect(screen.getByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Add a note to the selection' })).toBeVisible();
+});
 
 it('returns to the original editor slot after adding a music asset', async () => {
   const { useLocation, useNavigate } = await import('react-router');

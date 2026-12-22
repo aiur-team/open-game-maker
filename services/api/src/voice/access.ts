@@ -43,9 +43,7 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
   }
   const game = db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
   if (!game || (game.delistedAt !== null && game.ownerId !== user.id && platformRole === 'none')) return null;
-  if (target.kind === 'game_conversation') {
-    if (game.ownerId !== user.id || !hasConversationBranch(db, game.id, target.branch_id)) return null;
-  }
+  if (target.kind === 'game_conversation' && !hasConversationBranch(db, game.id, target.branch_id)) return null;
   return authorize(actor, 'game.edit', {
     ownerId: game.ownerId,
     gameAccess: getGameAccess(db, game.id, user.id),

@@ -36,6 +36,7 @@ function input(overrides: Partial<Input> = {}): Input {
     turnId: 'turn-1',
     gameId: 'g1',
     scope: edit,
+    sender: 'owner',
     message: 'make the title red',
     sentAt: '2026-12-18T00:00:00.000Z',
     recent: [],
@@ -169,6 +170,27 @@ describe('createHeadlessConversation', () => {
       expect(prompt).toContain(fact);
     expect(prompt).toMatch(/<<<MESSAGE\nmake the title red\nMESSAGE>>>$/u);
     expect(charge).toHaveBeenCalledExactlyOnceWith('turn-1', 1_000);
+  });
+
+  it('tells the design decisions to the owner and an admin, and to no other editor', async () => {
+    const transport = replying(...Array.from({ length: 3 }, () => '{"reply":"Round."}'));
+    const { conversation } = adapter([transport]);
+    for (const sender of ['owner', 'admin', 'editor'] as const)
+      await conversation.answer(input({ turnId: `turn-${sender}`, sender }));
+    const told = transport.run.mock.calls.map(([prompt]) => (prompt as string).includes('Blobs are round.'));
+    expect(told).toEqual([true, true, false]);
+  });
+
+  it('offers an editor no way to stop work, which only the owner may', async () => {
+    const transport = replying('{"reply":"Only the owner can."}', '{"reply":"Only the owner can."}');
+    const { conversation } = adapter([transport]);
+    const task = { title: 'Trail', summary: 'Add a trail', state: 'running', failureReasons: [], history: [] } as const;
+    await conversation.answer(input({ sender: 'editor', running: 'Trail' }));
+    await conversation.answer(input({ turnId: 'turn-2', sender: 'editor', task, replyOnly: true }));
+    const [chat, ofTask] = transport.run.mock.calls.map(([prompt]) => prompt as string);
+    expect(chat).toContain("Only the game's owner can stop it. If they ask to stop it, say so.");
+    expect(ofTask).toContain('You cannot stop this task from here. If they ask to stop it, say so.');
+    for (const prompt of [chat, ofTask]) expect(prompt).not.toContain('"stop": true');
   });
 
   it('tells a player chat never to propose work', async () => {

@@ -53,6 +53,7 @@ async function setup(
   const users: TestUser[] = [
     { kind: 'user', userId: ids.creator, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
     { kind: 'user', userId: ids.admin, platformRole: 'admin', capability: 'creator', email: 'admin@example.test' },
+    { kind: 'user', userId: ids.other, platformRole: 'none', capability: 'creator', email: 'editor@example.test' },
   ];
   installUsers(deps, users);
   seedAccounts(deps, users);
@@ -254,12 +255,21 @@ it.each([
   expect(said('creator')).toHaveLength(20);
 });
 
-it('leaves a message from anyone but the owner to the worker', async () => {
-  const answer = vi.fn().mockResolvedValue({ reply: 'Hello!' });
-  const { send, chat } = await setup(answer);
-  expect(await send(question, ids.admin)).not.toHaveProperty('answering');
-  expect(chat()).toEqual([['creator', question]]);
-  expect(answer).not.toHaveBeenCalled();
+// Whoever may edit the game may write to its agents (#3791), but only its owner and an admin may stop a task.
+it.each([
+  { who: 'another editor', userId: ids.other, stops: false },
+  { who: 'an admin', userId: ids.admin, stops: true },
+])('answers $who too, and stops the task for them: $stops', async ({ userId, stops }) => {
+  const answer = vi.fn().mockResolvedValue({ reply: 'Stopping it.', stop: true });
+  const { deps, send, chat, jobs } = await setup(answer, 'running', 'filed');
+  deps.db
+    .insert(schema.gameAccess)
+    .values({ gameId: ids.game, email: 'editor@example.test', access: 'edit', updatedBy: 'test', updatedAt: 'now' })
+    .run();
+  expect(await send('Stop this, please.', userId)).toHaveProperty('answering');
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', stops ? 'Stopping it.' : STOP_FAILED_TEXT]));
+  expect('running' in answer.mock.calls[0]![0]).toBe(stops);
+  expect(jobs()).toEqual([{ state: stops ? 'cancelled' : 'running' }]);
 });
 
 // Playing never spends model time. Refusing the message would also close New Game's chat where one origin serves the app
@@ -280,7 +290,7 @@ it('answers after a restart what the previous process left without a reply', asy
   const thread = { gameId: ids.game, userId: ids.creator, scope: `task:${job}` };
   beginTurn(deps.db, thread, 'm_asked-before-the-restart', question);
   // Whoever owned the game before gets nothing more from it.
-  beginTurn(deps.db, { ...thread, userId: ids.admin }, 'm_asked-by-a-former-owner', question);
+  beginTurn(deps.db, { ...thread, userId: ids.other }, 'm_asked-by-a-former-owner', question);
   deps.db
     .update(schema.gameConversationTurns)
     .set({ answerClaim: `previous-process ${new Date().toISOString()}` })

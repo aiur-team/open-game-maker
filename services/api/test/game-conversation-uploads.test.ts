@@ -105,10 +105,23 @@ it('shows the owner an attached screenshot after a reload, gives it to the agent
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(1);
 });
 
-it('keeps uploads private to the owner and refuses files that are not images or not theirs', async () => {
+it('shows a picture only to the editor who sent it, and only while they may edit the game (#3791)', async () => {
+  const { app, deps, upload, send } = await setup(vi.fn().mockResolvedValue({ reply: 'Nice picture.' }));
+  const { id } = await (await upload(member, await screenshot())).json();
+  expect((await send({ requestId: 'not-mine', message: 'Look', attachments: [id] })).status).toBe(422);
+  const turn = await (await send({ requestId: 'mine', message: 'Look', attachments: [id] }, member)).json();
+  const headers = (userId: string) => ({ ...asUser(userId), cookie: 'session=test' });
+  const blob = new URL(turn.attachments[0].url).pathname;
+  const open = async (userId: string) => (await app.request(blob, { headers: headers(userId) })).status;
+  expect([await open(member), await open(owner)]).toEqual([200, 404]);
+  deps.db.update(schema.gameAccess).set({ access: 'play' }).run();
+  expect(await open(member)).toBe(404);
+  expect((await upload(member, await screenshot())).status).toBe(403);
+});
+
+it('refuses files that are not images or not theirs', async () => {
   const answer = vi.fn().mockResolvedValue({ reply: 'Nice picture.' });
   const { deps, upload, send } = await setup(answer);
-  expect((await upload(member, await screenshot())).status).toBe(403);
   expect((await upload(owner, new TextEncoder().encode('hello'), 'text/plain')).status).toBe(415);
   expect((await upload(owner, new TextEncoder().encode('not a png'))).status).toBe(422);
 

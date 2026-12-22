@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
+import { AGENT_EDITS_REQUIRE_MAIN } from '../build-chat/edit';
 import { EditorChrome } from './EditorChrome';
 import { PanelNavigationContext } from './panel-navigation';
 import type { EditorSessionState } from './session';
@@ -35,8 +36,8 @@ const session = { doc, selection: [], tool: 'select' } as unknown as EditorSessi
 
 afterEach(cleanup);
 
-/* The chat can be off while the rest of the editor works: only the game's owner may chat with its agent (#3791). */
-it.each([undefined, "Only the game's owner can chat with its agent."])(
+/* The chat can be off while the rest of the editor works, as in an older version of the game (#3791). */
+it.each([undefined, AGENT_EDITS_REQUIRE_MAIN])(
   'offers the chat from the rail and from the assets, unless it is off: %s',
   (chatDisabledReason) => {
     const chat = vi.fn();
