@@ -157,6 +157,9 @@ describe('host file grants', () => {
     expect(anyFileGrants(home)).toBe(true);
     expect(anyFileGrants(home, identity.repo)).toBe(true);
     expect(anyFileGrants(home, 'example/other')).toBe(false);
+    // A folder link that leads nowhere sorts first here, and must not end the search with a "no".
+    symlinkSync(join(home, 'gone'), join(home, '.config/ogm/blob-grants/0'));
+    expect(anyFileGrants(home)).toBe(true);
   });
 
   it('count as used by any build that does not say otherwise, once the game had one', () => {

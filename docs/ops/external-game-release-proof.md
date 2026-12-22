@@ -123,9 +123,10 @@ Emptying or deleting the grant file doesn't lift this. The API remembers each ga
 the game files; only the host's publisher can write that record. For a game with that mark, a build without a readable
 "no" counts as one that may hold granted files.
 
-To list or export the game, remove the files from the repository and from the grant file, run `gm publish`, and list or
-export it after that. Such a game keeps publishing with `gm publish`: a listed one refuses builds from its own jobs,
-because they carry no record. A grant file that cannot be read counts as a grant until it is repaired.
+To list or export the game, remove the files from the repository and from the grant file. `gm publish --check` then names
+any that are left. Run `gm publish`, and list or export the game after that. Such a game keeps publishing with
+`gm publish`: a listed one refuses builds from its own jobs, because they carry no record. A grant file that cannot be
+read counts as a grant until it is repaired.
 
 An export from a folder without a GitHub origin can't be matched to a game, so the host refuses it while it grants files
 to any game.

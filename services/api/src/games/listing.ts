@@ -105,7 +105,7 @@ export function assertGameListable(
     throw new HttpError(
       409,
       'private_assets_locked',
-      'the host grants this game files that must stay private, or it serves a build that may hold some. Remove them from its host grant file, run gm publish, then list it',
+      'the host grants this game files that must stay private, or it serves a build that may hold some. Remove those files from the game and its host grant file, run gm publish, then list it',
     );
   const checkout = checkoutPath ?? daemonRowForGame(db, game.id)?.checkoutPath;
   const live = game.publishedReleaseId

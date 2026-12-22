@@ -50,7 +50,7 @@ export function grantedExportRefusals(ctx: GmContext): Refusal[] {
   )
     return [];
   const detail = repository
-    ? 'the host grants this private game files that must not leave it, or it serves a build that may hold some. Remove them from its host grant file and run gm publish, then export'
+    ? 'the host grants this private game files that must not leave it, or it serves a build that may hold some. Remove those files from the game and its host grant file, run gm publish, then export'
     : 'this source has no GitHub origin and the host grants files to a private game. Export from the game checkout';
   return [{ code: 'rights', rule: 'export', id: 'host file grants', detail }];
 }
