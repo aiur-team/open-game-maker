@@ -7,14 +7,14 @@ const rect = { x: 10, y: 20, width: 200, height: 40 };
 const selector = '[data-ogm-text-input]';
 const cleanups: (() => void)[] = [];
 
-function setup(coarse = true, onActiveChange?: (active: boolean) => void) {
+function setup(coarse = true, onActiveChange?: (active: boolean) => void, canvas?: HTMLCanvasElement) {
   const media = Object.assign(new EventTarget(), { matches: coarse, media: '(pointer: coarse)' });
   vi.stubGlobal(
     'matchMedia',
     vi.fn(() => media),
   );
   const sink = { text: vi.fn(), tapKey: vi.fn() };
-  const input = createTextInput(window, sink, onActiveChange);
+  const input = createTextInput(window, sink, onActiveChange, canvas);
   cleanups.push(input.dispose);
   return { input, sink, media };
 }
@@ -106,6 +106,40 @@ it('avoids any native text field or focus change on desktop', () => {
   expect(document.activeElement).toBe(button);
   expect(sink.text).not.toHaveBeenCalled();
   expect(sink.tapKey).not.toHaveBeenCalled();
+});
+
+it('types from a physical keyboard on the canvas, and keeps those keys from the game actions while text is on', () => {
+  const canvas = document.createElement('canvas');
+  document.body.append(canvas);
+  cleanups.push(() => canvas.remove());
+  const { input, sink } = setup(false, undefined, canvas);
+  const action = vi.fn();
+  canvas.addEventListener('keydown', (event) => action(event.key));
+  const type = (key: string, init: KeyboardEventInit = {}, target: Element = canvas) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    target.dispatchEvent(event);
+    return event;
+  };
+  /* Text is on by default in a desktop engine, so typing works before a game asks, beside the key's own action. */
+  expect(type('w').defaultPrevented).toBe(false);
+  type('Enter');
+  expect(sink.text.mock.calls).toEqual([['w']]);
+  expect(action.mock.calls).toEqual([['w'], ['Enter']]);
+  input.request(rect);
+  for (const key of ['a', 'É', '🙂', ' ', 'Enter', 'Backspace']) expect(type(key).defaultPrevented, key).toBe(true);
+  expect(sink.text.mock.calls.flat()).toEqual(['w', 'a', 'É', '🙂', ' ']);
+  expect(sink.tapKey.mock.calls).toEqual([['Enter'], ['Backspace']]);
+  expect(action).toHaveBeenCalledTimes(2);
+  type('ArrowDown');
+  type('c', { ctrlKey: true });
+  expect(action.mock.calls.slice(2)).toEqual([['ArrowDown'], ['c']]);
+  type('n', { isComposing: true });
+  type('b', {}, document.body);
+  input.setPaused(true);
+  type('p');
+  input.dispose();
+  type('d');
+  expect(sink.text).toHaveBeenCalledTimes(5);
 });
 
 it('delivers committed text, paste, Enter and Backspace once without bubbling keys', () => {

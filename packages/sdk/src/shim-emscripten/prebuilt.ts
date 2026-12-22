@@ -10,6 +10,7 @@ import { createKeyInput } from '../shim-core/web/keys.js';
 import { createTextInput } from '../shim-core/web/text-input.js';
 import { emscriptenFiles, PREBUILT_MAX_PAYLOAD_BYTES, type EmscriptenPrebuiltConfigV1 } from './config.js';
 import { capturePrebuiltAudio } from './prebuilt-audio.js';
+import { heldKeys, prebuiltKeys } from './prebuilt-keys.js';
 import { loadPrebuiltFactory, readBoundedPayload } from './prebuilt-loader.js';
 import { preparePrebuiltMemfs } from './prebuilt-storage.js';
 import type { EmscriptenRuntimeV1 } from './runtime.js';
@@ -98,6 +99,7 @@ class PrebuiltSession {
   readonly startup: Promise<void>;
   private readonly abort = new AbortController();
   private readonly unsubs: (() => void)[] = [];
+  /** Kept out of the document, where page listeners would take host keys for a physical keyboard. */
   private readonly target = document.createElement('div');
   private readonly styleBefore: string | null;
   private readonly base: URL;
@@ -128,11 +130,8 @@ class PrebuiltSession {
   ) {
     this.styleBefore = canvas.getAttribute('style');
     this.base = new URL(`${config.mount}/`, window.location.href);
-    do this.target.id = `ogm-emscripten-input-${++inputSerial}`;
-    while (document.getElementById(this.target.id));
-    this.target.hidden = true;
-    const bindings = Object.entries(config.input).map(([action, key]) => ({ action, ...key, preserveCode: true }));
-    this.input = createKeyInput(bindings, performance, window, this.target);
+    this.target.id = `ogm-emscripten-input-${++inputSerial}`;
+    this.input = createKeyInput(prebuiltKeys(config.input), performance, window, this.target);
     try {
       this.audio = capturePrebuiltAudio(window);
     } catch (error) {
@@ -142,13 +141,12 @@ class PrebuiltSession {
     try {
       this.unsubs.push(maskGamepads());
       canvas.setAttribute(canvasMarker, '');
-      document.body.append(this.target);
       this.updateViewport(host.viewport.current());
       this.audio.setVolume({ volume: 1, mute: false, textScale: 1, reduceMotion: false });
       this.audio.setPaused(false);
       this.input.setPaused(false);
       if (options.listenTextInput) {
-        const textInput = createTextInput(window, this.input, options.onTextInputActive);
+        const textInput = createTextInput(window, this.input, options.onTextInputActive, canvas);
         this.textInput = textInput;
         this.unsubs.push(() => textInput.dispose());
         this.unsubs.push(
@@ -281,10 +279,7 @@ class PrebuiltSession {
     }
     if (frame.cancelPending) {
       for (const key of Object.keys(this.actions)) delete this.actions[key];
-    } else {
-      for (const [key, value] of Object.entries(frame.actions))
-        if (Object.hasOwn(this.config.input, key)) this.actions[key] = value === true;
-    }
+    } else Object.assign(this.actions, heldKeys(this.config.input, frame.actions));
     this.input.dispatch({ ...frame, tick: 0, source: 'gamepad', actions: { ...this.actions } });
   }
 
@@ -360,7 +355,6 @@ class PrebuiltSession {
         failure ??= { error };
       }
     }
-    this.target.remove();
     this.canvas.removeAttribute(canvasMarker);
     if (this.styleBefore === null) this.canvas.removeAttribute('style');
     else this.canvas.setAttribute('style', this.styleBefore);
@@ -399,6 +393,7 @@ class PrebuiltSession {
       arguments: this.config.args ?? [],
       ...(this.options.manualMain ? { noInitialRun: true } : {}),
       ogmKeyboardElement: `#${this.target.id}`,
+      ogmKeyboardTarget: this.target,
       locateFile: (path: string) => {
         const file = files.find((candidate) => path === candidate || path === candidate.split('/').at(-1));
         if (!file) throw new Error(`Undeclared Emscripten sidecar: ${path}`);
