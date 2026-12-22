@@ -28,3 +28,16 @@ it('asks again in the same session once its sign-in was confirmed in place', asy
   forgetRefusals();
   await expect(pollWithAccess('session-e', '/jobs', request)).resolves.toBe('ok');
 });
+
+it('does not remember a refusal that was already on its way when the sign-in was confirmed', async () => {
+  let refuse!: (error: ApiError) => void;
+  const request = vi
+    .fn()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = reject)))
+    .mockResolvedValue('ok');
+  const early = pollWithAccess('session-f', '/jobs', request);
+  forgetRefusals();
+  refuse(new ApiError(401, null));
+  await expect(early).rejects.toMatchObject({ status: 401 });
+  await expect(pollWithAccess('session-f', '/jobs', request)).resolves.toBe('ok');
+});

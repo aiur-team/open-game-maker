@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
+  attachImage,
   chatComposer,
   confirmSignIn,
   draftText,
@@ -41,6 +42,7 @@ function openTalk({ proof }: { proof: boolean }) {
       if (path === '/game-drafts') return { draftId: 'draft-1', jobId: 'draft:1' };
       if (path === chat && method === 'POST')
         return { ...row, id: `y${(sent += 1)}`, actor: 'creator', text: (body as { text: string }).text };
+      if (path === `${chat}/attachments`) return { id: 'a_1', kind: 'image', name: 'shot.png' };
       return { sessionId: 'draft-1', status: 'open', chatJobId: 'draft:1' };
     },
     { proof },
@@ -96,6 +98,25 @@ it('keeps the draft message in Talk and sends it after confirming', async () => 
   await waitFor(() => expect(screen.getByRole('log')).toHaveTextContent(idea));
   expect(posts(chat).map(({ body }) => body)).toEqual([{ text: idea }, { text: idea }]);
   await waitFor(() => expect(draftText()).toBe(''));
+  expect(server.signInPage).toBe(0);
+});
+
+it('keeps the draft and its image in Talk when reading the conversation is refused', async () => {
+  await loseSignInAfter({ text: 'What should it feel like?' });
+  const composer = chatComposer();
+  const file = await attachImage();
+  enterComposerText(idea);
+  act(() => stream.receive!({ ...row, id: 'b2', text: 'Take your time.' } as StreamedChatMessage));
+  // Typing is not interrupted: the step waits for the send.
+  expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeVisible();
+  expect(signInStep()).toBeNull();
+  expect(chatComposer()).toBe(composer);
+  expect(composer.attachments).toEqual([{ name: file.name, file }]);
+  fireEvent.click(enterComposerText(idea));
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(posts(chat).map(({ body }) => body)).toEqual([{ text: idea, attachments: ['a_1'] }]));
+  await waitFor(() => expect(draftText()).toBe(''));
+  expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
   expect(server.signInPage).toBe(0);
 });
 

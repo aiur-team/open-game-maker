@@ -58,7 +58,7 @@ export function Chat({
   draft?: EditDraft;
   openingRequest?: { text: string; summary: string; expectedUserId: string };
   awaitingAdmittedJob?: boolean;
-  jobReadError?: boolean;
+  jobReadError?: boolean | 'sign_in';
   onRetryJobRead?(): void;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
@@ -212,7 +212,7 @@ export function Chat({
     <ChatAdmissionStatus
       awaitingAdmittedJob={awaitingAdmittedJob}
       jobReadError={jobReadError}
-      onRetryJobRead={onRetryJobRead}
+      onRetryJobRead={jobReadError === 'sign_in' ? () => void confirmation.ask() : onRetryJobRead}
       limit={
         suspendLimitSheet ? undefined : limit && openingRequest ? { ...limit, text: openingRequest.summary } : limit
       }

@@ -5,7 +5,7 @@ import { expect, vi } from 'vitest';
 export const owner = { id: 'creator', email: 'owner@example.test' };
 const session = { data: { user: owner, session: { id: 'session' } } };
 
-type Request = { path: string; method: string; body: unknown };
+type Request = { path: string; method: string; body: unknown; refused: boolean };
 
 export const server = {
   /** The session's sign-in proof. Without it the API refuses every agent route, reads included. */
@@ -41,9 +41,10 @@ export function stubApi(answer: (request: Request) => unknown, { proof }: { proo
       path: `${url.pathname.replace('/api/v1', '')}${url.search}`,
       method: init?.method ?? 'GET',
       body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : init?.body,
+      refused: !server.proof,
     };
     server.requests.push(request);
-    const [status, body] = server.proof ? [200, answer(request)] : [401, { error: 'fresh_sign_in_required' }];
+    const [status, body] = request.refused ? [401, { error: 'fresh_sign_in_required' }] : [200, answer(request)];
     return Response.json(body ?? {}, { status, headers: { 'x-ogm-user-id': owner.id } });
   });
 }

@@ -65,7 +65,7 @@ type Props = {
   isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
   openGameVoice?: OpenGameVoice;
-  /** The chat's sign-in step. Without one, a missing sign-in opens the sign-in page. */
+  /** The chat's sign-in step. Without one, a refused microphone or call opens the sign-in page. */
   confirmation?: ChatConfirmation;
 } & (
   | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
@@ -415,10 +415,8 @@ export function AiurComposer({
                 )
                   throw codedError('starting', 'The conversation is starting');
                 const executor = voiceTarget.kind === 'executor';
-                const game = voiceTarget.kind === 'game_conversation';
-                const journal = executor || game;
                 let available = voiceAvailability.current;
-                if (journal && !available.available && available.code === 'api_401') {
+                if (!available.available && available.code === 'api_401') {
                   voiceStarting.current = true;
                   const enableComposer = disableComposer();
                   try {

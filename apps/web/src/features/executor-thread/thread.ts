@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
@@ -88,33 +89,23 @@ export function clearPointed(): void {
 // Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
 // the instance has no core daemon, and `source: "off"` while aiur is switched off. A 502 is the owner with the daemon
 // briefly unreachable, so the thread stays offered.
-// Asked once per creator per page load.
-const access = new Map<string, Promise<boolean>>();
-
+// Asked once per creator per page load, and again once a missing sign-in is confirmed.
 export function useThreadAccess(creatorId: string | undefined, sessionId?: string): boolean {
-  const [allowed, setAllowed] = useState<{ key: string; ok: boolean }>();
-  useEffect(() => {
-    if (!creatorId) return;
-    let current = true;
-    const key = JSON.stringify([creatorId, sessionId]);
-    let check = access.get(key);
-    if (!check) {
-      check = pollWithAccess(sessionId, '/me/executor/thread', () =>
-        api<{ source?: 'off' }>('/me/executor/thread'),
-      ).then(
+  const { data } = useQuery({
+    queryKey: ['executor-access', creatorId, sessionId],
+    enabled: Boolean(creatorId),
+    queryFn: () =>
+      pollWithAccess(sessionId, '/me/executor/thread', () => api<{ source?: 'off' }>('/me/executor/thread')).then(
         (thread) => thread?.source !== 'off',
-        (error: unknown) => error instanceof ApiError && error.status === 502,
-      );
-      access.set(key, check);
-    }
-    void check.then((ok) => {
-      if (current) setAllowed({ key, ok });
-    });
-    return () => {
-      current = false;
-    };
-  }, [creatorId, sessionId]);
-  return creatorId !== undefined && allowed?.key === JSON.stringify([creatorId, sessionId]) && allowed.ok;
+        (error: unknown) => {
+          if (needsChatConfirmation(error)) throw error;
+          return error instanceof ApiError && error.status === 502;
+        },
+      ),
+    staleTime: Infinity,
+    retry: false,
+  });
+  return data === true;
 }
 
 // The store holds one creator's thread; another account signed in on this device starts empty.

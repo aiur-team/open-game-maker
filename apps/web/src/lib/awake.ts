@@ -30,13 +30,16 @@ export function poke(): void {
   evaluate();
 }
 
+export const isPolled = (query: Query): boolean =>
+  query.observers.some((observer) => Boolean(observer.options.refetchInterval));
+
 /**
  * Which stale queries to read again on waking. Coming back to a hidden tab reads them all, as it always has. A touch
  * after an idle spell reads only the polled ones: nobody left the page, so what loads once (the game's design, its
  * grants) must not reload under the player.
  */
 export function refetchOnWake(query: Query): boolean {
-  return !wokeFromIdle || query.observers.some((observer) => Boolean(observer.options.refetchInterval));
+  return !wokeFromIdle || isPolled(query);
 }
 
 /** Stays awake, while visible, until released: a hands-free voice call has no input to watch. */

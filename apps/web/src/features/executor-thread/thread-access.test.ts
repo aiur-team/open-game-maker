@@ -1,4 +1,6 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { useThreadAccess } from './thread';
@@ -13,7 +15,9 @@ it.each([
 ])('%s', async (_name, creatorId, body, offered) => {
   const fetcher = vi.fn(async () => Response.json(body));
   vi.stubGlobal('fetch', fetcher);
-  const { result } = renderHook(() => useThreadAccess(creatorId, `s_${creatorId}`));
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client }, children);
+  const { result } = renderHook(() => useThreadAccess(creatorId, `s_${creatorId}`), { wrapper });
   await waitFor(() => expect(fetcher).toHaveBeenCalled());
   // Let the access check settle: an "off" answer must stay not offered, not flip to offered.
   await new Promise((resolve) => setTimeout(resolve, 50));

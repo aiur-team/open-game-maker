@@ -5,7 +5,9 @@ import { GlassBoardButton, GlassBoardInput, GlassButton } from '../../components
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage } from '../../lib/api/auth';
 import { forgetRefusals } from '../../lib/api/poll-access';
+import { isPolled } from '../../lib/awake';
 import '../../routes/signin/signin-board.css';
+import { needsChatConfirmation } from './useChatConfirmation';
 import './chat-signin.css';
 
 function checkAccount(userId: string | undefined, viewerId: string) {
@@ -65,9 +67,12 @@ export function ChatSignIn({
     checkAccount(userId, viewerId);
     if (!mounted.current) return;
     void refreshAssetPass();
-    // The session stays the same, so nothing reloads what it was refused until now.
+    // The session stays the same, so nothing reloads what it was refused until now. What loads once stays: reading it
+    // again would restart the game behind the chat.
     forgetRefusals();
-    void queryClient.invalidateQueries();
+    void queryClient.invalidateQueries({
+      predicate: (query) => needsChatConfirmation(query.state.error) || isPolled(query),
+    });
     onFinish(true);
   }
 

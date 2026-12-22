@@ -114,15 +114,14 @@ it('reads the thread again after the sign-in is confirmed', async () => {
 });
 
 it('asks for a refused call in the Executor chat and has voice ready for the next tap', async () => {
-  const probes = () => posts('/voice/token').length;
-  await waitFor(() => expect(probes()).toBe(1));
+  await waitFor(() => expect(posts('/voice/token')).toHaveLength(1));
   expect(signInStep()).toBeNull();
   await expect(chatComposer().adapters.voice!.start({ onEnd: () => {}, initialText: draft })).rejects.toMatchObject({
     status: 401,
   });
   await confirmSignIn('Confirm');
   await waitFor(() => expect(signInStep()).toBeNull());
-  await waitFor(() => expect(probes()).toBe(3));
+  await waitFor(() => expect(posts('/voice/token').at(-1)!.refused).toBe(false));
   expect(posts(messages)).toHaveLength(0);
   expect(server.signInPage).toBe(0);
 });
