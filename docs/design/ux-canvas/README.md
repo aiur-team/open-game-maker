@@ -38,6 +38,19 @@ the fictional Example adventurers and Example monsters packs have no pack images
 pre-opened sheet panels are static reference states; use the unfiltered panel to try the interaction. The board is
 registered in the per-board registry. Labelled local stills are in `stills/2844/`.
 
+## Admin costs and emergency stop proposal (#3721)
+
+`project/AdminCosts.dc.html` extends Admin > Resources (`/admin/budgets`) with every provider's cost, limits and the
+emergency stop. It is one component with a `view` and a `layout`; the other 17 `AdminCosts*` boards import it at
+402×874 and 1440×900: normal month, near a limit (`Near`), over a limit (`Over`), confirm stopping one provider
+(`Stop`), everything stopped (`AllStopped`), no reading and an old reading (`Readings`), one provider opened
+(`Provider`), confirm stopping all (`StopAll`) and turning one back on (`TurnOn`). All figures, dates and limits are
+invented samples. Today's build allowances stay on the page, in the Build allowances section; the weekly user budgets and
+the per-account table are unchanged and are not drawn. Awaiting Kevin's look.
+
+These boards are not on the live canvas. On 2026-12-21 version 1797782647-58dc held 512 own files, the canvas's limit, so
+no board can be added until unreferenced files are archived (see "Canvas sync and file budget").
+
 ## Canvas sync and file budget
 
 Claude Design consumes a single `canvas.json`, but the repository stores `project/canvas-meta.json` and one

@@ -1,0 +1,16 @@
+{
+  "id": "AdminCostsDesktop.dc.html",
+  "order": [
+    "135616",
+    "410474085237706000073518083524433975471595622165175069863276"
+  ],
+  "board": {
+    "x": 0,
+    "y": 5640,
+    "w": 1440,
+    "h": 900,
+    "title": "Admin: costs, normal month, desktop (#3721)",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

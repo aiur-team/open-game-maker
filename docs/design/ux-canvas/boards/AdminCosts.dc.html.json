@@ -1,0 +1,17 @@
+{
+  "id": "AdminCosts.dc.html",
+  "order": [
+    "135552",
+    "5696472255535628416066556551804663444565356"
+  ],
+  "board": {
+    "x": 0,
+    "y": 4640,
+    "w": 402,
+    "h": 874,
+    "title": "Admin: costs, normal month (#3721)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}
