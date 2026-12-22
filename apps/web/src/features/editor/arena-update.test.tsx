@@ -1,0 +1,56 @@
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { useArena } from './arena';
+import type { GameFrameController } from './frame';
+
+afterEach(cleanup);
+
+async function placeTwo() {
+  const send = vi.fn();
+  const frame = {
+    editorArena: send,
+    setMode: vi.fn(),
+    focusGame: vi.fn(),
+    project: vi.fn(async (x: number) => [x, 0, 2]),
+  } as unknown as GameFrameController;
+  const { result } = renderHook(() => useArena(frame, 'game', vi.fn()));
+  act(() => result.current.select({ id: 'slime', label: 'Slime', data: { level: 3 } }));
+  await act(async () => result.current.place({ x: 1, y: 0 }));
+  await act(async () => result.current.place({ x: 4, y: 0 }));
+  const [first, second] = result.current.layout;
+  return { result, send, first: first!, second: second! };
+}
+
+it('moves one placed thing and changes its data, and the game takes each change at once', async () => {
+  const { result, send, first, second } = await placeTwo();
+
+  act(() => result.current.update(second.id, { data: { level: 5, patrol: true } }));
+  const grown = { ...second, data: { level: 5, patrol: true } };
+  expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [first, grown] });
+
+  act(() => result.current.update(second.id, { position: [7, 0, 9] }));
+  const moved = { ...grown, position: [7, 0, 9] };
+  expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [first, moved] });
+  expect(result.current.layout).toEqual([first, moved]);
+});
+
+it('changes nothing while the arena is being played', async () => {
+  const { result, send, first, second } = await placeTwo();
+  act(() => result.current.play());
+  send.mockClear();
+
+  act(() => result.current.update(first.id, { position: [9, 0, 9] }));
+  expect(send).not.toHaveBeenCalled();
+  expect(result.current.layout).toEqual([first, second]);
+});
+
+it('opens a closed arena again to change what is still placed in it', async () => {
+  const { result, send, first, second } = await placeTwo();
+  act(() => result.current.close());
+  expect(result.current.active).toBe(false);
+
+  act(() => result.current.update(first.id, { position: [9, 0, 9] }));
+  expect(result.current.active).toBe(true);
+  expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [{ ...first, position: [9, 0, 9] }, second] });
+});

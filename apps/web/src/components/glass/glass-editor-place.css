@@ -49,8 +49,8 @@
   color: color-mix(in srgb, var(--ink) 50%, transparent);
 }
 
-/* ABEditorPicks has nothing but the game behind the catalogue's sheet. */
-body:has(> [data-editor-asset-overlay]) .ev {
+/* ABEditorPicks has nothing but the game behind the catalogue's sheet. On desktop the panel beside it stays in reach. */
+body:has(> [data-editor-asset-overlay]) .ev:not([data-size='desktop']) {
   visibility: hidden;
 }
 

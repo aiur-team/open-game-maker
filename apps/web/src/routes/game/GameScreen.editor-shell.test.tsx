@@ -116,7 +116,8 @@ it.each([
   editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
   await openEditor(testCategories);
   expect(await screen.findByRole('button', { name: shown })).toBeVisible();
-  /* The shell's panel has the scenes; without it they are in today's strip. */
-  if (!ok) expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
+  /* The Scenes category replaces the scene strip as soon as the new editor shows. */
+  if (ok) expect(screen.queryByRole('button', { name: /^Crypt/, hidden: true })).toBeNull();
+  else expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: hidden })).toBeNull();
 });

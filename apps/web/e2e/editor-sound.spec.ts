@@ -1,0 +1,193 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
+
+import { openShell } from './support/editor-shell';
+import { gameFrame } from './support/visibility';
+
+/* The Sound category's slots (#3018): a pool and a single slot, from the approved boards' Goblin Cellar and Blobs. */
+
+test.use({ serviceWorkers: 'block' });
+
+/* A save makes the editor read its defaults again. A test that is done does not wait for that answer. */
+test.afterEach(({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }));
+
+const pick = (name: string) => ({ id: `t1:example-pack/${name}@1` });
+/* The catalogue: each album, and the tracks the game approved from it. */
+const albums = {
+  'Hollow Halls': { 'dark-whispers': 'Dark Whispers', 'twilight-sanctuary': 'Twilight Sanctuary' },
+  'Deep Roads': { 'cave-of-the-dwarf': 'Cave of the Dwarf', 'crypt-of-echoes': 'Crypt of Echoes' },
+};
+const catalogue = Object.entries(albums).flatMap(([title, tracks]) =>
+  Object.entries(tracks).map(([name, track]) => ({
+    ...pick(name),
+    title: track,
+    kind: 'music',
+    pack: { id: title.toLowerCase().replace(' ', '-'), title },
+    rights: { uses: ['in-game'], attribution: null },
+    license: 'CC0-1.0',
+    usedIn: [],
+    durationSeconds: 2,
+    previews: { source: `/api/catalog/media/${name}.wav` },
+    waveform: {
+      url: `/api/catalog/assets/${name}/waveform`,
+      peaks: Array.from({ length: 50 }, (_, at) => ((at * 7) % 10) / 10),
+    },
+  })),
+);
+
+/** Two seconds of silence: a real file, so the browser's own player runs. */
+function wav(): Buffer {
+  const rate = 8_000;
+  const file = Buffer.alloc(44 + rate * 2, 128);
+  file.write('RIFF');
+  file.writeUInt32LE(36 + rate * 2, 4);
+  file.write('WAVEfmt ', 8);
+  file.writeUInt32LE(16, 16);
+  file.writeUInt16LE(1, 20);
+  file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(rate, 24);
+  file.writeUInt32LE(rate, 28);
+  file.writeUInt16LE(1, 32);
+  file.writeUInt16LE(8, 34);
+  file.write('data', 36);
+  file.writeUInt32LE(rate * 2, 40);
+  return file;
+}
+
+async function openSound(page: Page, game: 'Goblin Cellar' | 'Blobs VS Blocks') {
+  await openShell(page, game);
+  const json = (route: Route, body: unknown) => route.fulfill({ json: body });
+  await page.route('**/api/v1/games/game/assets/allowlist', (route) =>
+    json(route, { assets: catalogue.map(({ id }) => ({ id })) }),
+  );
+  await page.route('**/api/catalog/media/*.wav', (route) => route.fulfill({ contentType: 'audio/wav', body: wav() }));
+  await page.route('**/api/catalog/packs', (route) => json(route, { packs: catalogue.map(({ pack }) => pack) }));
+  await page.route('**/api/catalog/browser', (route) => {
+    const { allowed } = route.request().postDataJSON() as { allowed?: { ids: string[] } };
+    const assets = catalogue.filter(({ id }) => !allowed || allowed.ids.includes(id));
+    const packs = Object.fromEntries(assets.map(({ pack }) => [pack.id, 2]));
+    return json(route, { trail: [], categories: [], packs, assets, nextCursor: null, editorFilterApplied: true });
+  });
+  await page.getByRole('button', { name: 'Sound', exact: true }).click();
+}
+
+/** What the running game was told last to play in a place. */
+const gamePlays = (page: Page, control: string) =>
+  gameFrame(page)!.evaluate((id) => {
+    type Applied = { doc: { globals: Record<string, unknown> } };
+    const { applies } = (window as unknown as { __fixture: { applies: Applied[] } }).__fixture;
+    return applies.at(-1)?.doc.globals[id];
+  }, control);
+const button = (where: Locator, name: string | RegExp) => where.getByRole('button', { name });
+/** How far the waveform of a row is filled, from 0 to 100. */
+const progress = (row: Locator) =>
+  row.locator('clipPath rect').evaluate((played) => Number(played.getAttribute('width')));
+
+test('takes back a change to a pool, with Undo and with Revert', async ({ page }) => {
+  await openSound(page, 'Goblin Cellar');
+  const floors = page.getByRole('region', { name: 'Floors', exact: true });
+  const names = floors.locator('.ab-tname');
+  const shipped = ['dark-whispers', 'cave-of-the-dwarf'].map(pick);
+  const revert = page.getByRole('button', { name: 'Revert', exact: true });
+  await button(floors, 'Remove Dark Whispers').click();
+  await expect.poll(() => gamePlays(page, 'music.floors')).toEqual([shipped[1]]);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(names).toHaveText(['Dark Whispers', 'Cave of the Dwarf']);
+  await expect.poll(async () => (await gamePlays(page, 'music.floors')) ?? shipped).toEqual(shipped);
+  await expect(revert).toHaveCount(0);
+
+  await button(floors, 'Remove Dark Whispers').click();
+  await expect(names).toHaveText(['Cave of the Dwarf']);
+  await button(floors, 'Remove Cave of the Dwarf').click();
+  await expect(names).toHaveText(['Silent']);
+  await expect.poll(() => gamePlays(page, 'music.floors')).toEqual([]);
+  await revert.click();
+  await expect(names).toHaveText(['Dark Whispers', 'Cave of the Dwarf']);
+  await expect.poll(async () => (await gamePlays(page, 'music.floors')) ?? shipped).toEqual(shipped);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('picks a track with the keyboard, which stays on the sheet and comes back to the slot', async ({ page }) => {
+  await openSound(page, 'Goblin Cellar');
+  const boss = page.getByRole('region', { name: 'Boss floor', exact: true });
+  const add = button(boss, 'Add from the catalogue');
+  const sheet = page.locator('[data-editor-asset-overlay]');
+  const onSheet = () => sheet.evaluate((overlay) => overlay.contains(document.activeElement));
+  await expect(add).toBeEnabled();
+  await add.focus();
+  await page.keyboard.press('Enter');
+  await expect(button(sheet, 'Select Crypt of Echoes, Allowed')).toBeVisible();
+  await expect.poll(onSheet).toBe(true);
+  for (const key of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+    await page.keyboard.press(key);
+    expect(await onSheet()).toBe(true);
+  }
+  await button(sheet, 'Select Crypt of Echoes, Allowed').focus();
+  await page.keyboard.press('Enter');
+  await button(sheet, 'Use for Boss floor').focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect.poll(() => gamePlays(page, 'music.boss')).toEqual(pick('crypt-of-echoes'));
+});
+
+for (const [held, viewport] of [
+  ['as the device is held', undefined],
+  ['on a phone held sideways', { width: 844, height: 390 }],
+] as const) {
+  test(`plays, adds and removes tracks of a pool, ${held}`, async ({ page }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await openSound(page, 'Goblin Cellar');
+    const floors = page.getByRole('region', { name: 'Floors', exact: true });
+    const names = floors.locator('.ab-tname');
+    await expect(names).toHaveText(['Dark Whispers', 'Cave of the Dwarf']);
+
+    await button(floors, 'Play Dark Whispers').click();
+    const row = floors.locator('.ab-track').first();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+    await expect.poll(() => progress(row)).toBeGreaterThan(5);
+
+    await button(floors, 'Add from the catalogue').click();
+    const browser = page.getByRole('region', { name: 'Add to Floors' });
+    await expect(row).not.toHaveAttribute('aria-current', 'true');
+    await button(browser, 'Select all of Hollow Halls').click();
+    await button(browser, 'Add to Floors').click();
+    await expect(browser).toBeHidden();
+    await expect(names).toHaveText(['Dark Whispers', 'Cave of the Dwarf', 'Twilight Sanctuary']);
+    const pool = ['dark-whispers', 'cave-of-the-dwarf', 'twilight-sanctuary'].map(pick);
+    await expect.poll(() => gamePlays(page, 'music.floors')).toEqual(pool);
+
+    await button(floors, 'Remove Cave of the Dwarf').click();
+    await expect.poll(() => gamePlays(page, 'music.floors')).toEqual([pool[0], pool[2]]);
+    await button(floors, 'Play Twilight Sanctuary').click();
+    await expect.poll(() => progress(floors.locator('.ab-track').nth(1))).toBeGreaterThan(5);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
+  test(`swaps, silences and fills a single slot, ${held}`, async ({ page }) => {
+    if (viewport) await page.setViewportSize(viewport);
+    await openSound(page, 'Blobs VS Blocks');
+    const match = page.getByRole('region', { name: 'Match', exact: true });
+    const names = match.locator('.ab-tname');
+    const use = async (track: string) => {
+      await button(match, 'Add from the catalogue').click();
+      const browser = page.getByRole('region', { name: 'Use for Match' });
+      await button(browser, `Select ${track}, Allowed`).click();
+      await button(browser, 'Use for Match').click();
+      await expect(browser).toBeHidden();
+    };
+    await expect(names).toHaveText(['Cave of the Dwarf']);
+    await use('Crypt of Echoes');
+    await expect(names).toHaveText(['Crypt of Echoes']);
+    await expect.poll(() => gamePlays(page, 'music.match')).toEqual(pick('crypt-of-echoes'));
+    await button(match, 'Play Crypt of Echoes').click();
+    await expect.poll(() => progress(match.locator('.ab-track'))).toBeGreaterThan(5);
+
+    await button(match, 'Remove Crypt of Echoes').click();
+    await expect(names).toHaveText(['Silent']);
+    await expect(match.locator('.ab-art svg')).toBeVisible();
+    await expect.poll(() => gamePlays(page, 'music.match')).toBeNull();
+    await use('Dark Whispers');
+    await expect.poll(() => gamePlays(page, 'music.match')).toEqual(pick('dark-whispers'));
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+}
