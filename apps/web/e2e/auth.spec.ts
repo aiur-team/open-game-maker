@@ -221,3 +221,13 @@ async function installVirtualAuthenticator(page: Page) {
     },
   });
 }
+
+test('says that a changed repository list is saved and leads back into the app (#3876)', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true, githubUnavailable: true });
+  await page.goto('/connect/github?installation_id=4242&setup_action=update');
+  await expect(page.getByRole('heading', { name: 'GitHub updated' })).toBeVisible();
+  await expect(page.getByText('Your repositories are saved.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect GitHub' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page).toHaveURL(/\/all$/);
+});
