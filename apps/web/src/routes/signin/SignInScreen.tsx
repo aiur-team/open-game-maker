@@ -165,22 +165,19 @@ export function SignInScreen() {
       if (reauth && !result.error) finish();
       return result;
     });
-  const passkeyButton = passkeyAvailable && (
-    <GlassBoardButton
-      className="btn lg block light"
-      type="button"
-      disabled={pending !== null}
-      onClick={signInWithPasskey}
-    >
-      {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
-    </GlassBoardButton>
-  );
-  const passkeyChoice = passkeyButton && (
+  const passkeyChoice = passkeyAvailable && (
     <>
       <div className="si-or" aria-hidden="true">
         or
       </div>
-      {passkeyButton}
+      <GlassBoardButton
+        className="btn lg block light"
+        type="button"
+        disabled={pending !== null}
+        onClick={signInWithPasskey}
+      >
+        {pending === 'passkey' ? 'Opening passkey…' : 'Use a passkey'}
+      </GlassBoardButton>
     </>
   );
   const errorMessage = error || (googleFailed ? 'Could not sign in with Google.' : '');
