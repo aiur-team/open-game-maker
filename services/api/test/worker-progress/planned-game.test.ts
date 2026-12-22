@@ -224,12 +224,13 @@ describe('the Ticket tab while aiur is off', () => {
 
   it('calls a step queued while only its own request holds it back', async () => {
     const waiting = { title: 'Waiting', labels: ['game:firefly', 'agent:todo'], blockers: 1 };
-    const { get } = await setup(PLANNED, { ...ISSUES, 62: waiting, 64: waiting });
+    const started = { ...waiting, labels: ['game:firefly', 'agent:in-progress'] };
+    const { get } = await setup([...PLANNED, NEXT], { ...ISSUES, 62: waiting, 63: started, 64: waiting });
     // Every step of a real game starts so: queued, and blocked by its request's issue until a build slot is free.
     expect((await get('/tickets/62/detail')).body.status).toBe('queued');
     expect((await get('/build-order/plan')).body.tickets[0].status).toBe('queued');
-    // An edit has no such gate: what blocks it is another task, which its creator should know.
-    expect((await get('/tickets/64/detail')).body.status).toBe('blocked');
+    // A step that has started is past that gate and an edit never had one, so their creator should know they are stuck.
+    for (const id of [63, 64]) expect((await get(`/tickets/${id}/detail`)).body.status).toBe('blocked');
   });
 
   it('shows the scope without guessing a state when the labels cannot be read', async () => {
