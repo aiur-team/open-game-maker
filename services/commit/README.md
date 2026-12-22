@@ -54,10 +54,11 @@ lives there — plus the owner of `OGM_PLATFORM_ISSUE_REPO` for platform bug rep
 themselves. Webhook can stay inactive (see Events). For Connect GitHub, set the App's Setup URL to
 `<app-origin>/connect/github` with Redirect on update ticked and **Request user authorization (OAuth) during
 installation** ticked; GitHub then appends a `code` beside `installation_id` and the API asks
-`POST /internal/installations/:id/ownership` which account that code proves the creator controls (`src/server.ts:103`).
+`POST /internal/installations/:id/ownership` which account that code proves the creator controls (`src/auth/installation-routes.ts`).
 Put the App's client id and client secret in `ogm-commit.env` as `GITHUB_APP_CLIENT_ID` and
 `GITHUB_APP_CLIENT_SECRET`. Without them the ownership route answers 503 and Connect GitHub cannot link an account,
-so an installation id learned elsewhere is never enough to claim one.
+so an installation id learned elsewhere is never enough to claim one. `GET /internal/installations/ownership` tells the
+API so, and the app then says that connecting isn't available yet instead of offering it.
 
 Repository permissions, each with the calls that need it:
 
@@ -72,9 +73,9 @@ Repository permissions, each with the calls that need it:
 No organization or account permissions: the service never creates a repository or changes one's visibility, because the
 instance repository already exists and its visibility belongs to the operator. `GET /app/installations`,
 `GET /app/installations/{installation_id}` and `GET /app` are signed with the App's JWT and need none
-(`src/auth/app.ts:83`, `:162`, `:173`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
+(`src/auth/app.ts`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
 `GET https://api.github.com/user/installations` need no App permission either: they act as the authorizing user
-(`src/auth/app.ts:120`, `:136`).
+(`src/auth/app.ts`, `src/auth/installation-user.ts`).
 
 ### Events
 
@@ -87,7 +88,8 @@ active repos every 60 seconds (`src/boundary/poller.ts:87`).
 
 Not configured. For each owner the service lists the App's installations, picks the one whose account login matches
 the owner (case-insensitive), and caches it for 10 minutes; installation tokens are cached until 5 minutes before they
-expire (`src/auth/app.ts:56`, `:79`). An owner without an installation fails the operation with
+expire, or until a repository the token can't reach yet is asked for (`src/auth/app.ts`,
+`src/auth/installation-token.ts`). An owner without an installation fails the operation with
 `GitHub App is not installed for <owner>`. `GITHUB_APP_INSTALLATION_ID` in `.env.example` is read by nothing.
 
 ## Env
