@@ -53,9 +53,9 @@ export const workerPercent = ({ percent, source }: { percent: number | null; sou
   percentUnread: source === 'failed',
 });
 /** An open task always shows a percent (Kevin, #2598): 0 until somebody reports one, unknown only after an error. */
-const openPercent = (entry: ActivityEntry) =>
+export const openPercent = (entry: ActivityEntry) =>
   entry.percent ?? (entry.percentUnread || entry.status === 'Status unknown' ? 'unknown' : 0);
-const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
+export const percentText = (percent: number | 'unknown') => (percent === 'unknown' ? 'N/A' : `${Math.round(percent)}%`);
 const progressTone = ({ bucket }: ActivityEntry) => (bucket === 'you' ? 'you' : bucket === 'next' ? 'wait' : 'work');
 
 const wideViewport = '(min-width: 1000px)';
