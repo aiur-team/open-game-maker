@@ -28,6 +28,7 @@ import {
   commandLineageKey,
   sentSummary,
 } from './ReviewInboxAnswers';
+import { shownReviewKey } from './shown-review-key';
 import { useMissingReviewMedia } from './MissingMedia';
 import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
@@ -132,13 +133,7 @@ export function ReviewInbox({
     })),
   ];
   const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
-  const activeKey = current
-    ? keyOf(current)
-    : command
-      ? commandKey(command)
-      : target
-        ? `target:${targetSource(target)}:${target.ticket}`
-        : undefined;
+  const activeKey = shownReviewKey(current, command, target);
   // Inline cards mount independently; the modal queue requests all missing media once.
   const missingStatus = useMissingReviewMedia(
     inline ? queue.filter((entry) => entry.key === activeKey) : queue,
@@ -250,9 +245,12 @@ export function ReviewInbox({
     }
   });
   if (conversation) {
-    return (
-      <TicketConversation ticket={conversation} creatorId={creatorId} onClose={() => setConversation(undefined)} />
-    );
+    const close = () => {
+      setConversation(undefined);
+      // The chat opened on an answer. That review is done, so the next open one takes its place.
+      if (activeKey && answered.has(activeKey)) show(queue[0]);
+    };
+    return <TicketConversation ticket={conversation} creatorId={creatorId} onClose={close} />;
   }
   const { actions, jumpBar } = requestRowActions({
     inline,

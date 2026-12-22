@@ -11,6 +11,7 @@ import {
 import { ReviewCardGrid } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { ReviewCardViewer } from './ReviewCardViewer';
+import { scrollToMessage } from './scroll-to-message';
 import {
   chooseReviewVote,
   initialReviewDraft,
@@ -226,7 +227,11 @@ export function ReviewCard(props: ReviewCardProps) {
           </GlassButton>
         )}
         {props.children}
-        {(props.error || error) && <p role="alert">{props.error || error}</p>}
+        {(props.error || error) && (
+          <p role="alert" ref={scrollToMessage}>
+            {props.error || error}
+          </p>
+        )}
       </GlassReviewFrame>
       {viewer !== undefined && items[viewer] && (
         <ReviewCardViewer

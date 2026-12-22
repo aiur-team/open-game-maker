@@ -162,7 +162,13 @@ it('answers a ledger round with a note and advances to the next review', async (
       }),
     { timeout: 7000 },
   );
-  expect(await screen.findByRole('dialog', { name: 'Task 12' })).toBeVisible();
+  const chat = await screen.findByRole('dialog', { name: 'Task 12' });
+  expect(chat).toBeVisible();
+  // #3892: that review is done, so the next one stands there when its chat closes, without a tap on Next.
+  fireEvent.click(within(chat).getByRole('button', { name: 'Close' }));
+  expect(screen.getByRole('article', { name: 'Second?' })).toBeVisible();
+  expect(screen.queryByRole('article', { name: 'First?' })).toBeNull();
+  expect(screen.getByText('1 left')).toBeVisible();
 }, 10000);
 
 it('restores a saved Command answer and resends its still-live Command', async () => {

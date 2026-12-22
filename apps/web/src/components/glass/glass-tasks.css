@@ -47,6 +47,12 @@
 .task-screen.g textarea,
 .task-screen.g select {
   font: inherit;
+}
+/* The chosen part of a segmented control keeps its own dark ink on its light fill. */
+.task-screen.g button:where(:not(.ogm-glass-segmented > [aria-pressed='true'])),
+.task-screen.g input,
+.task-screen.g textarea,
+.task-screen.g select {
   color: inherit;
 }
 .task-screen.g button {

@@ -11,6 +11,7 @@ import { apiMediaProps } from '../../lib/api/origin';
 import { type ReviewCardDraft, type ReviewCardProps, letter } from './review-card-model';
 import { ReviewAudio } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
+import { scrollToMessage } from './scroll-to-message';
 
 export function ReviewCardViewer({
   index,
@@ -174,7 +175,11 @@ export function ReviewCardViewer({
             readOnly={draftLocked}
           />
         )}
-        {props.error && <p role="alert">{props.error}</p>}
+        {props.error && (
+          <p role="alert" ref={scrollToMessage}>
+            {props.error}
+          </p>
+        )}
       </div>
     </GlassReviewViewer>
   );

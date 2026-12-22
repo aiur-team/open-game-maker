@@ -12,6 +12,7 @@ import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { RUNG_LABEL, ReviewPhases } from './ReviewPhases';
 import { TicketScenes } from './TicketScenes';
 import { commandSource, type ReviewCommand } from './review-command';
+import { scrollToMessage } from './scroll-to-message';
 import type { SentReview } from './useAnsweredReviews';
 import { decisionIdentity } from './useHistorySending';
 
@@ -101,7 +102,9 @@ export function ReviewCommandCard({
       )}
       {sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>}
       {sending.advanceFailed && (
-        <p role="alert">Answer saved. The phase advance is pending and will retry automatically.</p>
+        <p role="alert" ref={scrollToMessage}>
+          Answer saved. The phase advance is pending and will retry automatically.
+        </p>
       )}
     </ReviewCard>
   );
