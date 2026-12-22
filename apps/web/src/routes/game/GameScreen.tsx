@@ -129,7 +129,7 @@ import { selectStartupSave, type StartupSaveOptions } from './startup-save';
 import { captureSnapshot, failSnapshotOpen, markSnapshotOpen } from './play-snapshot';
 import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
-import { useStableLaunchSnapshot } from './launch-snapshot';
+import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
@@ -1147,7 +1147,7 @@ export function GameScreen({
       return;
     }
     if (otherBuild && linkedSnapshot === undefined) return;
-    const snapshot = linkedSnapshot ?? frameSnapshot;
+    const snapshot = linkedSnapshot ?? restartSnapshot(frameSnapshot, editorShell && sessionStore?.getState());
     if (snapshot === undefined) return;
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
