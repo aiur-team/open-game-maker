@@ -1194,9 +1194,9 @@ card, verifies the job belongs to the QA maker and game, and reopens that card a
 own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
 finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
 not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
-also stays on the task for the worker, so no deploy runs it by itself. Each sends one question, waits up to
-60 seconds for the unique answer in the visible part of its thread, and refreshes the
-page to check that the question and answer persist. For game and ticket conversations, the work audit compares
+also goes to the task's worker and starts one when none is running, so no deploy runs it by itself. Each sends one
+question, waits up to 60 seconds for the unique answer in the visible part of its thread, and refreshes the page to
+check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
