@@ -200,8 +200,7 @@ export function GameConversation({
         const showReply = settledConversationReply(turn, job) && !turn.admissionError && !preflightFailureLine(job);
         return (
           <Fragment key={turn.requestId}>
-            <GlassChatMessage tone="self" className="build-chat-row text creator">
-              {turn.message.trim() && <p>{turn.message}</p>}
+            <GlassChatMessage tone="self" className="build-chat-row text creator" text={turn.message}>
               {turn.attachments.length > 0 && <Thumbnails attachments={turn.attachments} />}
             </GlassChatMessage>
             {(turn.delivery === 'failed' || retryStart) && (
@@ -217,9 +216,7 @@ export function GameConversation({
               </GlassChatMessage>
             )}
             {showReply && (
-              <GlassChatMessage tone="agent" className="build-chat-row text agent">
-                <p>{turn.reply}</p>
-              </GlassChatMessage>
+              <GlassChatMessage tone="agent" className="build-chat-row text agent" text={turn.reply ?? undefined} />
             )}
             {turn.admissionError && (
               <GlassChatMessage tone="agent" className="build-chat-row text agent" role="alert">
