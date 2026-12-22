@@ -136,6 +136,23 @@ describe('asset credits', () => {
     ).toThrow('inconsistent credit metadata');
   });
 
+  // The all-games credits list merges every game's build. Two games that ship the same font from their own folders
+  // must not turn the whole list into an error; a different author or licence still must.
+  it('merges one pack credited by two games from different licence paths', () => {
+    const pack = creditsFromLock({ assets: [entry()] }).packs[0]!;
+    const merged = mergeCreditsDocuments([
+      { version: 1, packs: [{ ...pack, licenseSource: 'src/ui/fonts/OFL.txt' }] },
+      { version: 1, packs: [{ ...pack, licenseSource: 'design/ui/assets/OFL.txt' }] },
+    ]).packs;
+    expect(merged).toEqual([{ ...pack, licenseSource: 'design/ui/assets/OFL.txt' }]);
+    expect(() =>
+      mergeCreditsDocuments([
+        { version: 1, packs: [{ ...pack, licenseSource: 'a/OFL.txt' }] },
+        { version: 1, packs: [{ ...pack, licenseSource: 'b/OFL.txt', license: 'MIT' }] },
+      ]),
+    ).toThrow('inconsistent credit metadata');
+  });
+
   // A game's credits roll is built from its lock, so every pack the lock uses appears once, with the lock's own link and
   // licence and the words for what its files gave the game. A hand-written list would drift from the inventory.
   it('rolls one credit per pack in the lock, with its link, licence and contribution', () => {

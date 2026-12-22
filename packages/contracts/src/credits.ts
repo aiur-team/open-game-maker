@@ -53,14 +53,22 @@ export function mergeCreditsDocuments(documents: readonly CreditsDocument[]): Cr
   const packs = new Map<string, CreditPack>();
   for (const pack of documents.flatMap((document) => document.packs)) {
     const previous = packs.get(pack.pack);
-    const { aiGenerated: previousGenerated, contributes: previousContributes, ...previousIdentity } = previous ?? {};
+    // licenseSource is a path inside each game's own repo, so two games crediting the same pack may differ there.
+    const {
+      aiGenerated: previousGenerated,
+      contributes: previousContributes,
+      licenseSource: previousLicenseSource,
+      ...previousIdentity
+    } = previous ?? {};
     const { aiGenerated: nextGenerated, contributes: nextContributes, ...nextIdentity } = pack;
-    if (previous !== undefined && JSON.stringify(previousIdentity) !== JSON.stringify(nextIdentity)) {
+    const { licenseSource: nextLicenseSource, ...nextComparable } = nextIdentity;
+    if (previous !== undefined && JSON.stringify(previousIdentity) !== JSON.stringify(nextComparable)) {
       throw new Error(`asset pack ${pack.pack} has inconsistent credit metadata`);
     }
     const contributes = [...new Set([...(previousContributes ?? []), ...(nextContributes ?? [])])].sort();
     packs.set(pack.pack, {
       ...pack,
+      licenseSource: [previousLicenseSource ?? nextLicenseSource, nextLicenseSource].sort()[0]!,
       ...(previousGenerated || nextGenerated ? { aiGenerated: true } : {}),
       ...(contributes.length > 0 ? { contributes } : {}),
     });
