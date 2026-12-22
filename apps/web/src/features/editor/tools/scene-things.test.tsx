@@ -134,6 +134,13 @@ describe('Select on an open map scene', () => {
     fireEvent.click(button('Undo'));
     expect(pieces()).toEqual(['crate 0,3', 'floor 1,1', 'floor 2,1']);
   });
+
+  it('takes what stands in a box, and not the floor that a brush painted under it', async () => {
+    stubMap({ ...room, objects: { ...room.objects, crate: at(CRATE, 2, 1) } });
+    await open();
+    boxBoth();
+    expect(selected()).toEqual(['crate']);
+  });
 });
 
 describe('the one selected piece of an open map scene', () => {
@@ -230,9 +237,9 @@ it('takes what stands in a box, and a floor of tiles only where nothing stands',
   const layers = () => useOpenMap.getState().selection.map(({ layer, cell }) => `${layer} ${cell}`);
   boxBoth();
   expect(layers()).toEqual(['wall 1,1', 'wall 2,1']);
-  // Each piece of the floor has another one beside it, which would be in the way.
-  await press([1, 1], [1, 0]);
-  expect(Object.keys(present().layers.wall!.tiles!).sort()).toEqual(['1,0', '2,0']);
+  // Out of the box, and without the floor under them.
+  await press([1, 1], [3, 0]);
+  expect(Object.keys(present().layers.wall!.tiles!).sort()).toEqual(['3,0', '4,0']);
   boxBoth();
   expect(layers()).toEqual(['floor 1,1', 'floor 2,1']);
 });

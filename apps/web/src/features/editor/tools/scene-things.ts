@@ -1,4 +1,4 @@
-import { editorItems, type SceneDoc } from '@ogm/contracts/browser';
+import { editorItems, editorSubcategories, type EditorCategory, type SceneDoc } from '@ogm/contracts/browser';
 
 import { BOX_PX, isBetween, RING, type PagePoint } from '../canvas-view';
 import {
@@ -14,7 +14,7 @@ import {
   type TileRef,
 } from '../map/edit';
 import { mapPoint, pagePoint, selectPieces, useOpenMap } from '../map/open-map';
-import { assetName, cellWidth, drawPiece, FACING_ORDER } from '../map/pack';
+import { assetName, cellWidth, drawPiece, FACING_ORDER, type SceneDrawPiece } from '../map/pack';
 import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
 import { useEditorShell } from '../shell';
@@ -61,6 +61,18 @@ function stepsOf(gameId: string, scene: string) {
     } satisfies Held<By>;
   };
   return { change, hold };
+}
+
+/**
+ * What a box is about: the pieces that stand on the ground, or the ground where nothing stands. The ground is a floor
+ * of tiles, and what a brush paints.
+ */
+function meant(categories: readonly EditorCategory[], boxed: readonly SceneDrawPiece[]): string[] {
+  const brushes = categories.flatMap(editorSubcategories).filter((entry) => entry.kind === 'assets' && entry.brush);
+  const painted = editorItems({ subcategories: brushes }).map(({ asset }) => asset);
+  const raised = boxed.filter(({ floor }) => !floor);
+  const standing = raised.filter(({ asset }) => !painted.includes(asset));
+  return (standing.length ? standing : raised.length ? raised : boxed).map(({ unit }) => unit);
 }
 
 /**
@@ -141,10 +153,11 @@ export function useScenePieces(): ScenePieces | undefined {
         return ref && unitOf(ref);
       },
       between(from, to) {
-        const boxed = map.drawn().pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to));
-        /* Around what stands on a floor of tiles, the floor is not meant. */
-        const standing = boxed.filter(({ floor }) => !floor);
-        return (standing.length ? standing : boxed).map(({ unit }) => unit);
+        const { pieces } = map.drawn();
+        return meant(
+          categories,
+          pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to)),
+        );
       },
       box(unit) {
         const shown = held?.doc ?? doc;
