@@ -1,10 +1,11 @@
+/* First: its stand-ins must be in place before any editor code loads. */
+import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
-import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
 
 const today = { ...editorSlots };
 const Module = () => null;
