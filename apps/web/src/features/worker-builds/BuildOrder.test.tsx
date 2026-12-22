@@ -41,14 +41,12 @@ vi.mock('../../lib/api/client', () => ({
   ),
 }));
 
-const none = { tasks: [], loading: false, error: false };
-
 it('loads a game feature and lets the creator return to activity', async () => {
   const back = vi.fn();
   const client = new QueryClient();
   const { container } = render(
     <QueryClientProvider client={client}>
-      <BuildOrder gameId="game" creatorId="owner" planned={none} onBack={back} />
+      <BuildOrder gameId="game" creatorId="owner" onBack={back} />
     </QueryClientProvider>,
   );
   const link = await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 });
@@ -95,7 +93,7 @@ it('drops a selected feature when it is no longer in the refreshed list', async 
   client.setQueryData(['build-order-features', 'owner', 'game'], { features: ['roads', 'trees'] });
   render(
     <QueryClientProvider client={client}>
-      <BuildOrder gameId="game" creatorId="owner" planned={none} onBack={() => {}} />
+      <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
     </QueryClientProvider>,
   );
   expect(screen.getByRole('combobox', { name: 'Build order' }).parentElement).toHaveClass('ogm-glass-select');
@@ -120,7 +118,7 @@ it.each([false, true])(
     const client = new QueryClient();
     const { container } = render(
       <QueryClientProvider client={client}>
-        <BuildOrder gameId="game" creatorId="owner" planned={none} activity={{ desktop }} />
+        <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityDesktop={desktop} />
       </QueryClientProvider>,
     );
     const card = await screen.findByRole('button', { name: /Road ticket/ });
@@ -149,7 +147,7 @@ it('opens desktop ticket details before chat', async () => {
     const client = new QueryClient();
     render(
       <QueryClientProvider client={client}>
-        <BuildOrder gameId="game" creatorId="owner" planned={none} onBack={() => {}} />
+        <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
       </QueryClientProvider>,
     );
     const selectedLink = await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 });

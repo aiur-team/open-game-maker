@@ -25,6 +25,22 @@
   grid-row: 1;
   margin: 0;
 }
+/* The caption of every Activity view; here because the menu's panel shows planned tasks without the page's styles. */
+.activity-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--ogm-ink-muted);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.activity-caption > .ogm-glass-tag {
+  background: var(--ogm-component-count-fill);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
 .activity-build-metrics .activity-caption {
   display: block;
 }
@@ -50,6 +66,10 @@
   font: 600 calc(12px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
   letter-spacing: normal;
   text-transform: none;
+}
+/* Tasks without a build order have no lines to leave room for. */
+.activity-planned > h3 {
+  margin: 0 0 6px 6px;
 }
 .activity-build-cards {
   display: grid;
@@ -130,6 +150,10 @@
     grid-template-columns: repeat(3, minmax(0, 380px));
     justify-content: space-between;
     row-gap: 16px;
+  }
+  /* The menu's panel has a header of its own and room for one card. */
+  .build-order-header ~ .activity-planned > .activity-build-cards {
+    grid-template-columns: minmax(0, 1fr);
   }
   .activity-build-path-phone,
   .activity-build-chain > .activity-build-path-separator {

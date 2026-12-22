@@ -19,11 +19,11 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
-import { activityTime, activityWithPlan, plannedEntries } from './activity-order';
+import { activityTime, activityWithPlan, plannedEntries, workerStatus } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
-import { jobBucket, useActivityGames, useActivityJobs, workerBucket, workerStatus } from './useActivityGames';
+import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import './activity.css';
 
@@ -279,12 +279,11 @@ export function ActivityScreen() {
   }
   const allWork = [...live, ...closed];
   const work = allWork.filter((entry) => workByKey.get(entry.key) === entry);
-  if (view === 'build') {
+  if (view === 'build')
     for (const { gameId, worker } of workers.activity) {
       const key = `${gameId}:${worker.ticket}`;
       cardMedia.set(key, { ...cardMedia.get(key), worker });
     }
-  }
   const order = build.document;
   // The ticket modal needs the plan in every view; the Timeline schedules the plain work itself.
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
@@ -373,9 +372,11 @@ export function ActivityScreen() {
               <BuildOrder
                 key={scopedGameId}
                 gameId={scopedGameId}
+                planned={{ tasks: plannedEntries(entries), known: !loading && !otherError && failedGames.length === 0 }}
                 creatorId={creatorId}
-                planned={{ tasks: plannedEntries(entries), loading, error: otherError || failedGames.length > 0 }}
-                activity={{ media: cardMedia, desktop }}
+                presentation="activity"
+                activityMedia={cardMedia}
+                activityDesktop={desktop}
                 onActivityTicket={(gameId, ticket, title, order) => {
                   setOpenedPlan({ gameId, order });
                   openTicket(gameId, ticket, title);

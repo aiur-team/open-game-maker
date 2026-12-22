@@ -155,23 +155,8 @@
 .activity-number[data-tone='fail'] {
   color: var(--ogm-role-danger-ink);
 }
-.activity-caption {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--ogm-ink-muted);
-  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
 .activity-list .activity-group > .activity-caption {
   padding-inline-start: 6px;
-}
-.activity-caption > .ogm-glass-tag {
-  background: var(--ogm-component-count-fill);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
 }
 .activity-detail-text {
   color: var(--ogm-ink-muted);

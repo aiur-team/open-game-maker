@@ -4,28 +4,31 @@ import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '..
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
-import { PlannedTasks, type Planned } from './PlannedTasks';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
+import { GamePlannedTasks, PlannedTasks, type Planned } from './PlannedTasks';
 import './build-order.css';
 import { Icon } from '../../components/Icon';
 
 export function BuildOrder({
   gameId,
+  planned,
   creatorId,
   onBack,
   onClose,
-  planned,
-  activity,
+  presentation,
+  activityMedia,
+  activityDesktop = false,
   onActivityTicket,
 }: {
   gameId: string;
+  /** The tasks that wait, for a game without a build order; where no page gives them, the view reads them itself. */
+  planned?: Planned;
   creatorId?: string;
   onBack?: () => void;
   onClose?: () => void;
-  /** The tasks that are waiting, shown while the game has no build order. */
-  planned: Planned;
-  /** Given on the Activity page, which has its own look. */
-  activity?: { media?: ActivityBuildMedia; desktop: boolean };
+  presentation?: 'activity';
+  activityMedia?: ActivityBuildMedia;
+  activityDesktop?: boolean;
   onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
 }) {
   const [selected, setSelected] = useState<string>();
@@ -44,7 +47,7 @@ export function BuildOrder({
     return () => viewport?.removeEventListener?.('change', onChange);
   }, []);
   let markup: string | undefined;
-  if (parsedOrder && !activity) {
+  if (parsedOrder && presentation !== 'activity') {
     // Replace upstream URLs with local, intercepted links to the app's chat.
     const document: BuildOrderDocument = {
       ...parsedOrder,
@@ -113,13 +116,10 @@ export function BuildOrder({
       )}
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
-      {!loading && !error && available.length === 0 && (
-        <PlannedTasks
-          {...planned}
-          quiet={Boolean(activity)}
-          onOpen={(ticket, title) => setConversation({ gameId, ticket, title })}
-        />
-      )}
+      {!loading &&
+        !error &&
+        available.length === 0 &&
+        (planned ? <PlannedTasks {...planned} /> : <GamePlannedTasks gameId={gameId} creatorId={creatorId} />)}
       {available.length > 1 && (
         <GlassSelect aria-label="Build order" value={feature} onChange={(event) => setSelected(event.target.value)}>
           {available.map((key) => (
@@ -129,12 +129,12 @@ export function BuildOrder({
           ))}
         </GlassSelect>
       )}
-      {activity && parsedOrder && (
+      {presentation === 'activity' && parsedOrder && (
         <ActivityBuildOrder
           gameId={gameId}
           order={parsedOrder}
-          media={activity.media}
-          desktop={activity.desktop}
+          media={activityMedia}
+          desktop={activityDesktop}
           onOpen={(ticket) => {
             if (ticket.number == null) return;
             if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title, parsedOrder);
@@ -142,7 +142,7 @@ export function BuildOrder({
           }}
         />
       )}
-      {!activity && (
+      {presentation !== 'activity' && (
         <div
           className="build-order-content"
           onClick={(event) => {

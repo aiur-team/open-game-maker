@@ -6,7 +6,7 @@ import { commandSource, type ReviewCommand } from './review-command';
 import { openConversation } from '../build-chat/conversation';
 import { TicketConversation } from './TicketConversation';
 import { TicketDetail } from './TicketDetail';
-import { PanelBuildOrder } from './PanelBuildOrder';
+import { BuildOrder } from './BuildOrder';
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassPane } from '../../components/glass';
 import type { PastTicket } from './usePastTickets';
 import type { ConversationTarget } from './TicketConversation';
@@ -74,7 +74,7 @@ export function BuildPanel({
   const [showBuildOrder, setShowBuildOrder] = useState(false);
   if (showBuildOrder && gameId)
     return (
-      <PanelBuildOrder
+      <BuildOrder
         key={`${gameId}:${creatorId}`}
         gameId={gameId}
         creatorId={creatorId}

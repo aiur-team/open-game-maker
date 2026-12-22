@@ -6,6 +6,35 @@ export function activityTime(value?: string | null) {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 
+/** What a task's state is called. One that waits is `queued` from the work runner and `todo` from aiur. */
+export const workerStatus = (state: string | undefined) =>
+  state === 'human-review'
+    ? 'Needs you'
+    : state === 'parked'
+      ? 'Parked'
+      : state === 'error'
+        ? 'Stopped'
+        : state === 'ci-wait'
+          ? 'Waiting for checks'
+          : state === 'queued' || state === 'todo'
+            ? 'Queued'
+            : 'Working';
+
+const LAST = Number.MAX_SAFE_INTEGER;
+
+/** The tasks still to come: those with a place in a queue first, then each game's others as they were filed. */
+export function plannedEntries(entries: readonly ActivityEntry[]) {
+  const games = entries.map(({ gameId }) => gameId);
+  return entries
+    .filter(({ bucket }) => bucket === 'next')
+    .sort(
+      (left, right) =>
+        (left.queuePosition ?? LAST) - (right.queuePosition ?? LAST) ||
+        games.indexOf(left.gameId) - games.indexOf(right.gameId) ||
+        Number(left.ticket ?? LAST) - Number(right.ticket ?? LAST),
+    );
+}
+
 export function activityWorkingCount(progress: BuildOrderDocument['progress'] | undefined) {
   const count = progress?.by_status?.running;
   return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
@@ -104,21 +133,6 @@ export function activityWithPlan(
     else merged[index] = entry;
   }
   return merged;
-}
-
-const LAST = Number.MAX_SAFE_INTEGER;
-
-/** The tasks still to come: those with a place in a queue first, then each game's others as they were filed. */
-export function plannedEntries(entries: readonly ActivityEntry[]) {
-  const games = entries.map(({ gameId }) => gameId);
-  return entries
-    .filter(({ bucket }) => bucket === 'next')
-    .sort(
-      (left, right) =>
-        (left.queuePosition ?? LAST) - (right.queuePosition ?? LAST) ||
-        games.indexOf(left.gameId) - games.indexOf(right.gameId) ||
-        Number(left.ticket ?? LAST) - Number(right.ticket ?? LAST),
-    );
 }
 
 /* The build-order wave a ticket is scheduled in (Activity.dc.html line 262, "Wave 2"). */
