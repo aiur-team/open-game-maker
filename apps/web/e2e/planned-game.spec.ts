@@ -7,6 +7,8 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 const step = 'First playable: light five fireflies';
+const scope = { included: ['One forest clearing', 'Five fireflies to light'], excluded: ['A second level'] };
+const acceptance = ['All five fireflies light up', 'The game says when all are lit'];
 const buildOrder = {
   contract: 'aiur.build_order',
   contract_version: 1,
@@ -25,7 +27,20 @@ const buildOrder = {
   tickets: [{ id: '62', number: 62, title: step, status: 'planned', wave: 1 }],
 };
 const answers: Record<string, unknown> = {
-  '/jobs': { jobs: [] },
+  '/jobs': {
+    jobs: [
+      {
+        id: 'j_62',
+        gameId: 'firefly',
+        creatorId: 'u1',
+        kind: 'feature',
+        state: 'filed',
+        aiurIssueNumber: 62,
+        plan: { title: step, summary: '', scope, tickets: [] },
+        updatedAt: '2026-12-21T21:16:00Z',
+      },
+    ],
+  },
   '/games': {
     games: [
       { id: 'firefly', title: 'Firefly Night', ownerId: 'u1' },
@@ -33,7 +48,6 @@ const answers: Record<string, unknown> = {
     ],
   },
   '/games/firefly/workers': { workers: [{ ticket: '62', title: step, state: 'parked', percent: null }] },
-  '/games/firefly/tickets/62/conversation': { messages: [], workerUnavailable: false },
   '/games/firefly/tickets/62/workflow': { workflow: null, source: 'off' },
   '/games/firefly/tickets/62/timeline': { timeline: [], source: 'off' },
   '/games/firefly/tickets/62/detail': {
@@ -44,11 +58,7 @@ const answers: Record<string, unknown> = {
     media: [],
     mediaPending: 0,
     timeline: [],
-    plan: {
-      included: ['One forest clearing', 'Five fireflies to light'],
-      excluded: ['A second level'],
-      acceptance: ['All five fireflies light up', 'The game says when all are lit'],
-    },
+    plan: { ...scope, acceptance },
   },
   '/games/firefly/build-order': { features: ['plan'], source: 'off' },
   '/games/firefly/build-order/plan': buildOrder,
@@ -61,6 +71,7 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
     if (/\/tickets\/completed$/.test(path)) return route.fulfill({ json: { tickets: [] } });
+    if (path === '/jobs/j_62/chat') return route.fulfill({ status: 404, json: { error: 'not_found' } });
     if (/\/review-rounds$/.test(path)) return route.fulfill({ json: { rounds: [] } });
     return route.fulfill({ json: answers[path] ?? {} });
   });
@@ -73,15 +84,18 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
   const details = dialog.getByLabel('Ticket details');
   await expect(details.getByText(step, { exact: true })).toBeInViewport();
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
-  await expect(details.getByRole('region', { name: 'Scope' }).getByRole('listitem')).toHaveCount(2);
-  await expect(details.getByRole('region', { name: 'Not included' })).toContainText('A second level');
-  await expect(details.getByRole('region', { name: 'Done when' })).toContainText('All five fireflies light up');
+  for (const [name, lines] of [
+    ['Scope', scope.included],
+    ['Not included', scope.excluded],
+    ['Done when', acceptance],
+  ] as const)
+    await expect(details.getByRole('region', { name }).getByRole('listitem')).toHaveText([...lines]);
   await expect(details.getByRole('alert')).toHaveCount(0);
   await expect(details.getByRole('button', { name: /Retry/ })).toHaveCount(0);
   await expect(details.getByText('Ticket timeline')).toBeHidden();
   await page.screenshot({ path: info.outputPath('ticket.png') });
 
-  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByLabel('Game', { exact: true }).selectOption({ label: 'Firefly Night' });
   await page.getByRole('button', { name: 'Build order', exact: true }).click();
   await expect(page.getByRole('button', { name: new RegExp(step) })).toContainText('Parked');
