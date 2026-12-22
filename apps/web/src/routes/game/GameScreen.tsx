@@ -2118,11 +2118,10 @@ export function GameScreen({
     roomId !== undefined &&
     room.snapshot?.status !== 'connected' &&
     (room.snapshot?.matchPause !== undefined || awayHold.current);
-  const panelEditor =
-    !!frameState.manifest?.editorPanels?.length &&
-    !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = mode === 'edit' && usesShell;
-  const mapPanel = !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
+  const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
       editJobRequest({ gameId, branchId: jobBranch }, instruction, 'now', `edit:${crypto.randomUUID()}`),
@@ -2168,25 +2167,28 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !editorShell && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
-        <SceneStrip
-          gameId={gameId}
-          dimension={frameState.manifest?.dimension}
-          canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
-          onReselect={
-            sceneLoading && scenePreviewFailed
-              ? () => {
-                  setSavedScene(undefined);
-                  setSceneReadAttempt((attempt) => attempt + 1);
-                }
-              : undefined
-          }
-          build={runningBuildId}
-          scenarios={frameState.manifest?.scenarios}
-          panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={mapPanel && !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)}
-        />
-      )}
+      {mode === 'edit' &&
+        !(editorShell && sessionView) &&
+        !externalEmptyEditor &&
+        frameState.editorPanels?.map?.visible !== false && (
+          <SceneStrip
+            gameId={gameId}
+            dimension={frameState.manifest?.dimension}
+            canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
+            onReselect={
+              sceneLoading && scenePreviewFailed
+                ? () => {
+                    setSavedScene(undefined);
+                    setSceneReadAttempt((attempt) => attempt + 1);
+                  }
+                : undefined
+            }
+            build={runningBuildId}
+            scenarios={frameState.manifest?.scenarios}
+            panelOpen={mapPanel ? panelMapOpen : undefined}
+            hideToggle={!editorShell && mapPanel && hasDesign}
+          />
+        )}
       {mode === 'edit' && !editorShell && !mapOpen && (
         <Hd2dPanel
           report={frameState.hd2d}
@@ -2403,7 +2405,8 @@ export function GameScreen({
     playing: previewPlaying,
     onEdit: () => [arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
-    onBack: panelEditor || editorShell ? () => void navigate('/all') : undefined,
+    /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
+    onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
   };
   const editorChrome =
