@@ -38,6 +38,12 @@ it('reads a ticket’s app messages from the local API with the internal token',
     expect.objectContaining({ headers: { 'x-ogm-internal': 'fixture-internal-token' } }),
   );
   expect(output).toEqual(['turn-7 2026-12-18T10:00:00.000Z\nMake it blue\n']);
+
+  await command.run(context(vi.fn()), ['o/games#6'], { unread: true });
+  expect(fetch).toHaveBeenLastCalledWith(
+    'http://127.0.0.1:4222/internal/work/messages?repo=o%2Fgames&issue=6&unread=1',
+    expect.anything(),
+  );
 });
 
 it('refuses anything but one owner/name#issue ticket', async () => {
