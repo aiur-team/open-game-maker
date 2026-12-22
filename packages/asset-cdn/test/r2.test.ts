@@ -84,7 +84,13 @@ function fakeR2(options: { failStatus?: (method: string) => number | undefined; 
 }
 
 const target = (fake: ReturnType<typeof fakeR2>) =>
-  new R2CdnTarget({ accountId: 'acct', bucket: 'ogm-assets', ...CREDENTIALS, fetch: fake.fetch });
+  new R2CdnTarget({
+    accountId: 'acct',
+    bucket: 'ogm-assets',
+    ...CREDENTIALS,
+    fetch: fake.fetch,
+    retryDelaysMs: [0, 0, 0],
+  });
 
 const object = (text: string, extension = 'png') => {
   const bytes = Buffer.from(text);
@@ -151,7 +157,36 @@ describe('R2CdnTarget', () => {
     expect(await store.head(missing.key)).toEqual({ bytes: missing.bytes, sha256: missing.sha256 });
   });
 
-  it('fails the publish when R2 refuses the upload or the HEAD, so the old build stays live', async () => {
+  it.each([429, 500, 503, 'network error'])('repeats a HEAD and a PUT that end in %s', async (fault) => {
+    const stored = object('one lost request must not cost a publish');
+    let lost = 0;
+    const fake = fakeR2({
+      failStatus: () => {
+        if (lost++ % 4 === 3) return undefined;
+        if (typeof fault === 'number') return fault;
+        throw new TypeError('fetch failed');
+      },
+    });
+    const store = target(fake);
+    await store.put(stored.key, stored.bytesValue);
+    expect(await store.head(stored.key)).toEqual({ bytes: stored.bytes, sha256: stored.sha256 });
+    expect(fake.requests.map(({ method }) => method)).toEqual([...Array(4).fill('PUT'), ...Array(4).fill('HEAD')]);
+  });
+
+  it('gives up after three repeats, and does not repeat an answer that will not change', async () => {
+    const stored = object('refused');
+    const down = fakeR2({ failStatus: () => 503 });
+    await expect(target(down).head(stored.key)).rejects.toThrow('503');
+    expect(down.requests).toHaveLength(4);
+    const refused = fakeR2({ failStatus: () => 403 });
+    await expect(target(refused).put(stored.key, stored.bytesValue)).rejects.toThrow('403');
+    expect(refused.requests).toHaveLength(1);
+    const empty = fakeR2();
+    expect(await target(empty).head(stored.key)).toBeNull();
+    expect(empty.requests).toHaveLength(1);
+  });
+
+  it('reports an upload or a HEAD that R2 keeps refusing', async () => {
     const entry = object('asset');
     const { mkdtemp, writeFile } = await import('node:fs/promises');
     const dir = await mkdtemp(`${(await import('node:os')).tmpdir()}/r2-`);
