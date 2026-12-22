@@ -19,6 +19,8 @@ export interface AppDeps {
   reviewPlayGate?: (url: string, userId: string) => import('../review-rounds/play-gate.js').ReviewPlayStatus;
   reviewLiveVersion?: (game: import('../games/games.js').GameRow, ticket: string) => Promise<string>;
   config: {
+    /** The production role. It has no build folders and shows what the studio stored about a game (#3723). */
+    production?: boolean;
     internalToken: string;
     // One bearer for prod's /internal/sync (#3322) and /internal/promotions (#3321); the studio sends it to prodApiUrl.
     promotionToken?: string;

@@ -881,6 +881,12 @@ copy holds every row. A promotion has to bring the row in the same transaction t
 events name a game that prod can't open: `published_design_failed` (studio: the design could not be read; it tries again
 each minute) and `published_design_missing` (prod: no row for the live version).
 
+Cards on prod (#3723): pictures, trailer and touch controls come from the build folder too. The studio stores the card of
+each live version and each "Coming soon" game (`published-card:<game>` in `app_meta`) and puts its pictures on the games
+Worker, at start and every minute. A promotion brings the card of its version; the card of a coming game comes with the
+studio's list of games, which it sends to prod within a minute of a change. A game made private or delisted in the studio
+leaves prod the same way. `published_card_failed` names a game whose card could not be read.
+
 ### Rehearse the whole delivery
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a

@@ -2,6 +2,7 @@ import { warmStyleFamilies } from './catalog/routes.js';
 import { createPlannerTerminals } from './jobs/planner-terminals.js';
 import { createWorkDispatch } from './jobs/work-dispatch.js';
 import { startPreviewRelay } from './previews/relay.js';
+import { startPublishedCards } from './games/published-card.js';
 import { startGameListing } from './promotions/listing.js';
 import { startPublishedDesigns } from './published-design/store.js';
 import { currentLiveVersion } from './previews/live.js';
@@ -123,6 +124,7 @@ const deps: AppDeps = {
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
     ...identitySyncConfig(env),
+    production: env.OGM_API_ROLE === 'prod',
     artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET,
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
@@ -291,6 +293,7 @@ const stopAppCheckQueue = startAppCheckQueue(deps);
 const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
 const stopTaskRetirements = startTaskRetirementSweep(deps);
 const publishedDesigns = env.OGM_API_ROLE === 'prod' ? null : startPublishedDesigns(deps);
+const publishedCards = env.OGM_API_ROLE === 'prod' ? null : startPublishedCards(deps);
 const gameListing = env.OGM_API_ROLE === 'prod' ? null : startGameListing(deps);
 // Tickets parked on a decision start as soon as it is answered, with no Executor step (#680).
 const syncReviewRounds = createReviewSync({
@@ -461,7 +464,8 @@ publicServer.once('listening', logListening(publicServer as Server, 'public_list
 process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
-      for (const timer of [resourceMailTimer, energyReminderTimer, publishedDesigns, gameListing]) timer?.stop();
+      for (const timer of [resourceMailTimer, energyReminderTimer, publishedDesigns, publishedCards, gameListing])
+        timer?.stop();
       stopWork();
       stopDraftCleanup();
       stopAnalyticsRetention();

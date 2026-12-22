@@ -104,6 +104,12 @@ The games Worker (`services/games-cdn`) serves, below its own address:
 | `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | yes | `no-store` |
 | `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | yes | `private`, kept for good |
 | `/frame-runtime/<sha256>.js` | the frame runtime, the same for every game | no | `public`, kept for good |
+| `/card/<game>/<sha256>.<ext>` | a picture or the trailer of the game's card, in parts if asked | card pass | `private`, kept for good |
+
+The card pass (#3723) has the token's format with `card` in place of a build. Production's API puts it into the addresses
+of the pictures it lists, for people who may see the card. It opens no file of the game, and it changes once a week, so that
+a browser downloads a picture once a week at most. Card files have names of their own in the store: knowing the hash of a
+game's file does not help.
 
 The token goes in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that version and that
 user for an hour, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds the same value as

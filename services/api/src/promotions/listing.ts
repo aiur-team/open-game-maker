@@ -3,32 +3,31 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
+import { PublishedCard, storeCard, storedCards } from '../games/published-card.js';
 import { putGame, rowOf } from './bundle.js';
 
-export const ListingBody = z.object({ games: z.array(rowOf(schema.games)) }).strict();
-type GameInsert = typeof schema.games.$inferInsert;
+export const ListingBody = z
+  .object({ games: z.array(rowOf(schema.games)), cards: z.record(z.string(), PublishedCard) })
+  .strict();
 
 /**
  * Prod: list the games the way the studio does now (#3723): title, who sees them, coming soon. Versions come only with a
  * promotion, so a game that is out in the studio and has no version here yet must not look as if it could be played.
  */
-export function applyListing(db: Db, rows: GameInsert[]): void {
-  for (const row of rows) {
+export function applyListing(db: Db, { games, cards }: z.infer<typeof ListingBody>): void {
+  for (const row of games) {
     const here = db
       .select({ releaseId: schema.games.publishedReleaseId })
       .from(schema.games)
       .where(eq(schema.games.id, row.id))
       .get();
     const soon = row.releaseState === 'coming_soon';
-    if (here?.releaseId || (here && soon)) putGame(db, row);
-    // No version to play yet: take its name, and take it out of sight, but never put it in sight.
-    else if (here)
-      putGame(
-        db,
-        row,
-        row.visibility === 'listed' ? { visibility: undefined, releaseState: undefined } : { releaseState: undefined },
-      );
-    else if (soon && row.visibility === 'listed' && !row.delistedAt) putGame(db, row);
+    if (!here && !(soon && row.visibility === 'listed' && !row.delistedAt)) continue;
+    // Out in the studio, but no version here to play yet: take the name, never put it in sight.
+    const waits = !soon && !here?.releaseId;
+    const hidden = row.visibility === 'listed' ? { visibility: undefined } : {};
+    putGame(db, row, waits ? { releaseState: undefined, ...hidden } : {});
+    if (soon && cards[row.id]) storeCard(db, row.id, cards[row.id]!);
   }
 }
 
@@ -42,7 +41,9 @@ export function startGameListing(deps: AppDeps, intervalMs = 60_000): { stop: ()
     const { identitySource, prodApiUrl, promotionToken } = deps.config;
     if (running || identitySource !== 'prod' || !prodApiUrl || !promotionToken) return;
     const games = deps.db.select().from(schema.games).where(eq(schema.games.test, false)).all();
-    const body = JSON.stringify({ games });
+    // A coming game has no version, so no promotion ever brings its card.
+    const coming = games.filter(({ releaseState }) => releaseState === 'coming_soon').map(({ id }) => id);
+    const body = JSON.stringify({ games, cards: Object.fromEntries(storedCards(deps.db, coming)) });
     // Now and then again: prod may have gone back to an older copy of its database.
     if (body === sent.body && Date.now() - sent.at < RESEND_MS) return;
     running = true;

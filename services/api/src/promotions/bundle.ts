@@ -11,6 +11,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import type { GameRow } from '../games/games.js';
+import { cardOf, PublishedCard, storeCard } from '../games/published-card.js';
 import { releaseDesign } from '../published-design/store.js';
 
 /** One row of `table`, held to its own columns: a missing or wrong value is refused, an unknown column dropped. */
@@ -36,6 +37,8 @@ export const PromotionBundle = z.object({
   design: z.string().min(2),
   /** The build's CDN manifest, byte for byte. */
   manifest: z.string().min(2),
+  /** What prod shows of the game: pictures, trailer, touch controls. */
+  card: PublishedCard.optional(),
 });
 export type PromotionBundle = z.infer<typeof PromotionBundle>;
 
@@ -77,7 +80,8 @@ export async function readBundle(
     .where(and(eq(branches.gameId, game.id), eq(branches.name, 'main')))
     .get();
   const all = new Map([...used, ...(main ? [main] : [])].map((branch) => [branch.id, branch]));
-  return { game, branches: [...all.values()], build, snapshot, release, design, manifest };
+  const card = await cardOf(deps, game.id, build.id);
+  return { game, branches: [...all.values()], build, snapshot, release, design, manifest, ...(card ? { card } : {}) };
 }
 
 /** The bundle must be about one game, one build and one version, or prod would point at something else. */
@@ -152,5 +156,6 @@ export function applyBundle(db: Db, bundle: PromotionBundle, now: Date): void {
     .run();
   const design = { gameId: id, releaseId: release.id, buildId: build.id, designJson: bundle.design };
   db.insert(publishedDesigns).values(design).onConflictDoUpdate({ target: publishedDesigns.gameId, set: design }).run();
+  if (bundle.card) storeCard(db, id, bundle.card);
   db.update(games).set({ publishedReleaseId: release.id }).where(eq(games.id, id)).run();
 }

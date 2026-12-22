@@ -12,6 +12,7 @@ import { canAccessDraft } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { Principal } from '@ogm/contracts';
 import { completeBuildTrailerFile } from './main-trailer.js';
+import { productionMedia } from './published-card.js';
 
 const exists = async (path: string) =>
   access(path).then(
@@ -201,6 +202,7 @@ export async function gameMedia(
   branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
   if (!gameIds.length) return new Map();
+  if (deps.config.production) return productionMedia(deps, gameIds, viewer !== undefined);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(

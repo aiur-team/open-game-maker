@@ -6,7 +6,12 @@ import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 // The publish step's own code writes the objects, so the Worker is tested against the real formats.
-import { buildRefKey, frameObjects, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
+import {
+  buildRefKey,
+  frameObjects,
+  publishCardFiles,
+  publishFrameObjects,
+} from '../../../packages/asset-cdn/src/frame.js';
 import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
 import { handle, type Bucket, type Env } from '../src/index.js';
@@ -33,13 +38,16 @@ const reads: string[] = [];
 
 /** An R2 binding over the directory store. */
 const bucket: Bucket = {
-  async get(key) {
+  async get(key, options) {
     reads.push(key);
     const bytes = await readFile(join(root, key)).catch(() => null);
     if (!bytes) return null;
+    const [, from, to] = /^bytes=(\d+)-(\d+)$/u.exec(options?.range?.get('range') ?? '') ?? [];
+    const range = from && to ? { offset: Number(from), length: Number(to) - Number(from) + 1 } : undefined;
     return {
-      body: new Blob([bytes]).stream(),
+      body: new Blob([range ? bytes.subarray(range.offset, range.offset + range.length) : bytes]).stream(),
       size: bytes.length,
+      ...(range ? { range } : {}),
       httpMetadata: { contentType: key.endsWith('.html') ? 'text/html; charset=utf-8' : 'image/png' },
       text: async () => bytes.toString('utf8'),
     };
@@ -247,5 +255,43 @@ describe('games Worker, someone who plays another game (#3324)', () => {
     const canonical = /<link rel="canonical" href="([^"]+)\/"/u.exec(await read('../../../apps/web/index.html'))?.[1];
     expect(canonical).toMatch(/^https:/u);
     expect(await read('../wrangler.toml')).toContain(`APP_ORIGINS = "${canonical}"`);
+  });
+
+  describe('pictures of a card (#3723)', () => {
+    const name = `${sha('a cover')}.png`;
+    const pass = (g = 'g_1', exp = NOW + 600) => sign({ g, v: 'card', u: '', exp });
+    beforeAll(async () => {
+      await publishCardFiles(store, await mkdtemp(join(tmpdir(), 'games-cdn-card-')), [
+        { bytes: Buffer.from('a cover'), extension: 'png' },
+      ]);
+    });
+
+    it('serves one with the pass of its game, to be kept for good', async () => {
+      const picture = await get(`/card/g_1/${name}`, pass());
+      expect([picture.status, await picture.text()]).toEqual([200, 'a cover']);
+      expect(picture.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+      expect(await status(`/card/g_1/${sha('another')}.png`, pass())).toBe(404);
+    });
+
+    it.each([
+      ['no pass', undefined],
+      ["another game's pass", pass('g_2')],
+      ['an old pass', pass('g_1', NOW - 1)],
+      ["a player's token for the game", token('g_1')],
+    ])('refuses %s', async (_what, bad) => {
+      expect(await status(`/card/g_1/${name}`, bad)).toBe(403);
+    });
+
+    it('opens nothing of the game itself', async () => {
+      expect(await status('/g/g_private/b1/index.html', pass('g_private'))).toBe(403);
+      // A game's file has another name in the store, so knowing its hash does not help either.
+      expect(await status(`/card/g_private/${secret.hero}`, pass('g_private'))).toBe(404);
+    });
+
+    it('sends a part, as Safari asks for a video', async () => {
+      const request = new Request(`${ORIGIN}/card/g_1/${name}?t=${pass()}`, { headers: { range: 'bytes=2-4' } });
+      const part = await handle(request, env, NOW);
+      expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/7', 'cov']);
+    });
   });
 });
