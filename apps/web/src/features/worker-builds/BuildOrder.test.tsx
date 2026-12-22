@@ -134,6 +134,50 @@ it.each([false, true])(
   },
 );
 
+it('says a game without a plan has no build order yet, which is not an error', async () => {
+  vi.mocked(api).mockResolvedValueOnce({ features: [], source: 'off' });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('No build order yet')).toBeVisible();
+  expect(screen.queryByText(/unavailable/)).toBeNull();
+});
+
+// #3661: a new game's plan is one task that waits for the creator. Its status has no "parked", so the live state says it.
+it('shows the one parked task of a plan, without an empty path', async () => {
+  vi.mocked(api)
+    .mockResolvedValueOnce({ features: ['plan'], source: 'off' })
+    .mockResolvedValueOnce({
+      contract: 'aiur.build_order',
+      contract_version: 1,
+      build_order_id: 'plan',
+      title: 'Firefly Night',
+      generated_at: '2026-12-21T00:00:00Z',
+      sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
+      progress: { status: 'known', total: 1, done: 0, open: 1, failed: 0, percent: 0, by_status: { running: 0 } },
+      epics: [],
+      features: [],
+      lanes: [],
+      edges: [],
+      gates: [],
+      waves: [{ index: 1, label: 'Wave 1', tickets: ['62'] }],
+      critical_path: { status: 'unknown' },
+      tickets: [{ id: '62', number: 62, title: 'First playable', status: 'planned', wave: 1 }],
+    });
+  const media = new Map([['game:62', { worker: { ticket: '62', state: 'parked' } }]]) as unknown as Parameters<
+    typeof BuildOrder
+  >[0]['activityMedia'];
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityMedia={media} />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: /First playable/ })).toHaveTextContent('Parked');
+  expect(container.querySelector('.activity-build-path')).toBeNull();
+});
+
 it('opens desktop ticket details before chat', async () => {
   let viewportChange: ((event: MediaQueryListEvent) => void) | undefined;
   vi.stubGlobal('matchMedia', () => ({

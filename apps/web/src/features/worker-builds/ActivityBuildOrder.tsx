@@ -20,6 +20,8 @@ type Props = {
 };
 
 const incompleteDependency = (state: string | null) => state === 'blocking' || state === 'terminal_unsatisfied';
+// Lane states the plan's own status can't name; a ticket in one shows it as the other Activity views do.
+const LIVE = new Set(['human-review', 'ci-wait', 'error', 'parked']);
 const estimate = (hours: number | null) => (hours == null ? undefined : `~${hours} h`);
 
 function TicketState({ status }: { status: string }) {
@@ -41,6 +43,8 @@ function TicketState({ status }: { status: string }) {
       return <GlassStatus tone="wait">Not planned</GlassStatus>;
     case 'queued':
       return <GlassStatus tone="wait">Queued</GlassStatus>;
+    case 'parked':
+      return <GlassStatus tone="wait">Parked</GlassStatus>;
     case 'planned':
     case 'open':
       return <GlassStatus tone="wait">Planned</GlassStatus>;
@@ -121,8 +125,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 {wave.tickets.map((ticket) => {
                   const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
                   const state = running?.state;
-                  const status =
-                    state === 'human-review' || state === 'ci-wait' || state === 'error' ? state : ticket.status;
+                  const status = state && LIVE.has(state) ? state : ticket.status;
                   return (
                     <div key={ticket.id} data-build-ticket={ticket.id}>
                       <GlassWorkCard
@@ -185,6 +188,8 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       </div>
     </GlassPane>
   );
+  // Tasks that don't depend on each other have no path: the pane would be a label with nothing beside it.
+  const hasPath = critical.length > 0 || order.edges.length > 0;
   return (
     <div className="activity-build-order">
       {order.status !== 'known' && (
@@ -202,7 +207,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
           ))}
         </dl>
       </GlassPane>
-      {desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
+      {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );
 }

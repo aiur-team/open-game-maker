@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
@@ -60,6 +60,79 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
   expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+});
+
+// #3661: aiur is switched off on purpose, so both of its reads answer empty and the ticket's own detail names the task.
+const ownDetail = (plan: object, title = 'First playable: light five fireflies') => ({
+  ticket: 12,
+  title,
+  status: 'parked',
+  progress: { items: [] },
+  mediaPending: 0,
+  timeline: [],
+  plan,
+});
+const whileOff = (detail: () => Response) =>
+  vi.fn(async (url: RequestInfo | URL) => {
+    if (String(url).includes('/workflow')) return Response.json({ workflow: null, source: 'off' });
+    if (String(url).includes('/timeline')) return Response.json({ timeline: [], source: 'off' });
+    return detail();
+  });
+
+it('shows what a task asks for and where it stands while aiur is off, with no error', async () => {
+  const plan = {
+    included: ['One forest clearing', 'Five fireflies to light'],
+    excluded: ['A second level'],
+    acceptance: ['All five fireflies light up'],
+  };
+  vi.stubGlobal(
+    'fetch',
+    whileOff(() => Response.json(ownDetail(plan))),
+  );
+  view(new QueryClient());
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
+  expect(screen.getByText('Parked')).toBeVisible();
+  const lines = (name: string) =>
+    within(screen.getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+  expect(lines('Scope')).toEqual(plan.included);
+  expect(lines('Not included')).toEqual(plan.excluded);
+  expect(lines('Done when')).toEqual(plan.acceptance);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  // No history is recorded while aiur is off, so the tab must not claim the task had no activity.
+  expect(screen.getByText('Ticket timeline')).not.toBeVisible();
+  expect(screen.getByText('No activity yet.')).not.toBeVisible();
+});
+
+it('says a typed request once, though it is also its own scope and acceptance', async () => {
+  const text = 'Make the fireflies brighter';
+  vi.stubGlobal(
+    'fetch',
+    whileOff(() => Response.json(ownDetail({ included: [text], excluded: [], acceptance: [text] }, text))),
+  );
+  view(new QueryClient());
+  expect(await screen.findByText('Parked')).toBeVisible();
+  expect(screen.getAllByText(text)).toHaveLength(1);
+  expect(screen.queryByRole('heading', { name: /Scope|Not included|Done when/ })).toBeNull();
+});
+
+it('reports a task it could not read, then retries it', async () => {
+  let attempts = 0;
+  vi.stubGlobal(
+    'fetch',
+    whileOff(() =>
+      ++attempts === 1
+        ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 })
+        : Response.json(ownDetail({ included: [], excluded: [], acceptance: [] })),
+    ),
+  );
+  view(new QueryClient());
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {

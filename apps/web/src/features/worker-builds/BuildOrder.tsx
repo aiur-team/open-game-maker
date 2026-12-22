@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
+import { GlassButton, GlassEmptyState, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
@@ -112,7 +112,9 @@ export function BuildOrder({
       )}
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
-      {!loading && !error && available.length === 0 && <p>Build order unavailable.</p>}
+      {!loading && !error && available.length === 0 && (
+        <GlassEmptyState message="No build order yet" icon={<Icon name="activityBuildOrder" />} />
+      )}
       {available.length > 1 && (
         <GlassSelect aria-label="Build order" value={feature} onChange={(event) => setSelected(event.target.value)}>
           {available.map((key) => (
