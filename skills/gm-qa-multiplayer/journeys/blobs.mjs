@@ -246,6 +246,47 @@ async function pilot(pages, match, me) {
   }
 }
 
+/* Players on another machine take their own time to load, join and ready up. */
+const OTHERS = { timeout: 5 * 60_000 };
+
+/** Wait until the game's own lobby shows this many players. */
+export async function seated(page, players) {
+  const frame = await gameFrame(page);
+  await frame
+    .locator('.lobby-seat')
+    .nth(players - 1)
+    .waitFor(OTHERS);
+}
+
+/** Ready these players in the game's own lobby once everyone is there. The host then presses Start once. */
+export async function start(pages, { players = pages.length, host = true } = {}) {
+  await Promise.all(pages.map((page) => seated(page, players)));
+  const frames = await Promise.all(pages.map(gameFrame));
+  await Promise.all(
+    frames.map(async (frame) => {
+      /* A rematch keeps the players ready. */
+      const ready = frame.locator('.lobby-seat--local.lobby-seat--ready');
+      if (!(await ready.isVisible()))
+        await frame.locator('.lobby-seat--local').getByRole('button', { name: 'Ready up', exact: true }).click();
+      await ready.waitFor();
+    }),
+  );
+  if (host) {
+    const ready = frames[0]
+      .getByRole('button', { name: 'Start match', exact: true })
+      .and(frames[0].locator(':enabled'));
+    await ready.click(OTHERS);
+  }
+  await Promise.all(
+    frames.map((frame) =>
+      frame
+        .locator('.lobby-seat')
+        .first()
+        .waitFor({ state: 'detached', ...OTHERS }),
+    ),
+  );
+}
+
 /** Leave both end screens for the room's next lobby. */
 export async function rematch(pages) {
   for (const page of pages) await (await gameFrame(page)).getByRole('button', { name: 'Rematch', exact: true }).click();

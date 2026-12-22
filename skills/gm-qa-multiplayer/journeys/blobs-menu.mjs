@@ -1,4 +1,4 @@
-import { gameFrame } from './blobs.mjs';
+import { gameFrame, seated, start as startInLobby } from './blobs.mjs';
 
 export { install, play, rematch } from './blobs.mjs';
 
@@ -19,8 +19,6 @@ async function toRoomScreen(page, url, character) {
 
 /** Each player's blob, so every board has its own colour. */
 const BLOBS = ['Chud', 'Snivel', 'Husk', 'Tilly'];
-/* Players on another machine take their own time to load, join and ready up. */
-const OTHERS = { timeout: 5 * 60_000 };
 
 /** Seat these players through the game's own menus. Without a code the first one creates the room and shares its code. */
 export async function enter(pages, { url, first = 0, code, share }) {
@@ -45,36 +43,14 @@ export async function enter(pages, { url, first = 0, code, share }) {
   }
 }
 
-/** Ready these players in the game's own lobby once everyone is there. The host then presses Start once. */
-export async function start(pages, { players = pages.length, host = true } = {}) {
-  const frames = await Promise.all(pages.map(gameFrame));
+/** The menu's pick must survive joining the room, or the match is Blocks. */
+export async function start(pages, room) {
   await Promise.all(
-    frames.map(async (frame) => {
-      await frame
-        .locator('.lobby-seat')
-        .nth(players - 1)
-        .waitFor(OTHERS);
-      const own = frame.locator('.lobby-seat--local');
-      /* The menu's pick must survive joining the room, or the match is Blocks. */
+    pages.map(async (page) => {
+      await seated(page, room.players);
+      const own = (await gameFrame(page)).locator('.lobby-seat--local');
       await own.getByText(/ · Blobs$/u).waitFor({ timeout: 10_000 });
-      /* A rematch keeps the players ready. */
-      if (!(await frame.locator('.lobby-seat--local.lobby-seat--ready').isVisible()))
-        await own.getByRole('button', { name: 'Ready up', exact: true }).click();
-      await frame.locator('.lobby-seat--local.lobby-seat--ready').waitFor();
     }),
   );
-  if (host) {
-    const ready = frames[0]
-      .getByRole('button', { name: 'Start match', exact: true })
-      .and(frames[0].locator(':enabled'));
-    await ready.click(OTHERS);
-  }
-  await Promise.all(
-    frames.map((frame) =>
-      frame
-        .locator('.lobby-seat')
-        .first()
-        .waitFor({ state: 'detached', ...OTHERS }),
-    ),
-  );
+  await startInLobby(pages, room);
 }

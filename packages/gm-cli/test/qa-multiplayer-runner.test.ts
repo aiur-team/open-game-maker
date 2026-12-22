@@ -188,6 +188,7 @@ it('fails when a browser does not close', async () => {
 it('plays a rematch in the same room for the other side and records it apart', async () => {
   const journey: MultiplayerJourney = {
     install: vi.fn(),
+    enter: vi.fn(),
     start: vi.fn(),
     rematch: vi.fn(),
     play: vi.fn(async (_pages, { match }) => ({ attacks: [attack, attack], ended: [true, true], facts: { match } })),
