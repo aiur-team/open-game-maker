@@ -248,6 +248,11 @@ describe('the Ticket tab while aiur is off', () => {
 
   it('shows the scope without guessing a state when the labels cannot be read', async () => {
     const { get, deps } = await setup(PLANNED);
+    const single = deps.registry.trackerTicket;
+    failTracker(deps);
+    deps.registry.trackerTicket = single;
+    // While only the list fails, the ticket is read by itself and nothing is missing.
+    expect((await get('/tickets/62/detail')).body).toMatchObject({ title: ISSUES[62]!.title, status: 'parked' });
     failTracker(deps);
     // Parked, queued and stopped differ only by label.
     expect((await get('/tickets/62/detail')).body).toMatchObject({

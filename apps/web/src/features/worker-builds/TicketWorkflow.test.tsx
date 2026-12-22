@@ -65,6 +65,7 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   view(new QueryClient());
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
   expect(await screen.findByText('Started')).toBeVisible();
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
   // The error is gone and the answer is not here yet, so its place would otherwise be empty.
@@ -143,6 +144,7 @@ it('reports a task it could not read, then retries it', async () => {
   );
   view(new QueryClient());
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
+  expect(screen.queryByText('Loading workflow…')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
   expect(await screen.findByText('Loading workflow…')).toBeVisible();
   answer(Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }));
