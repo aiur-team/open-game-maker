@@ -13,11 +13,10 @@ import {
   TransactionSchema,
   type ControlDecl,
   type DesignDoc,
-  type EditorCommand,
   type Principal,
   type Transaction,
 } from '@ogm/contracts';
-import { canonical, fold, PatchTooLargeError, reduce, validateCommands, validatePatches } from '@ogm/design-log';
+import { apply, canonical, fold, PatchTooLargeError, reduce, validateCommands, validatePatches } from '@ogm/design-log';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
@@ -43,15 +42,7 @@ import {
   switchBranchBuild,
   effectiveTransactions,
 } from './reapply.js';
-import {
-  createSlotAssetLocker,
-  patchedSlotAssets,
-  rawSlotValue,
-  sameSlotValue,
-  slotAssetIds,
-  type AssetSlot,
-  type SlotAssetLocker,
-} from './slot-assets.js';
+import { addedSlotAssets, containsCatalogueId, createSlotAssetLocker, type SlotAssetLocker } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
 import { inverseCommandsForControls } from './inverse-commands.js';
 import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
@@ -157,38 +148,6 @@ async function refreshEditorPrincipal(c: Parameters<typeof requirePrincipal>[0],
     return;
   }
   throw new HttpError(403, 'forbidden');
-}
-
-function selectsCatalogueAsset(commands: readonly EditorCommand[]): boolean {
-  return commands.some((command) => {
-    if (command.op !== 'set' || typeof command.value !== 'object' || command.value === null) return false;
-    const id = (command.value as { id?: unknown }).id;
-    return typeof id === 'string' && /^t[12]:/u.test(id);
-  });
-}
-
-function containsCatalogueId(value: unknown, key?: string | number): boolean {
-  const pending: Array<{ value: unknown; key?: string | number }> = [{ value, key }];
-  while (pending.length > 0) {
-    const current = pending.pop()!;
-    if (current.key === 'id' && typeof current.value === 'string' && /^t[12]:/u.test(current.value)) return true;
-    if (typeof current.value === 'object' && current.value !== null) {
-      pending.push(...Object.entries(current.value).map(([key, value]) => ({ key, value })));
-    }
-  }
-  return false;
-}
-
-function resetsSlot(commands: readonly EditorCommand[], slot: AssetSlot): boolean {
-  const command = [...commands]
-    .reverse()
-    .find(
-      (candidate) =>
-        candidate.op !== 'invoke' &&
-        candidate.control === slot.control.id &&
-        (candidate.targets === 'global' ? slot.target === 'global' : candidate.targets.includes(slot.target)),
-    );
-  return command?.op === 'reset';
 }
 
 function readableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
@@ -501,14 +460,13 @@ const routes = new Hono<ApiBindings>()
     }
     const branch = branchFor(c, gameId);
     validateBodyPath(body, gameId, branch.id, routeParam(c, 'branch'));
-    const patchHasCatalogueId = body.patches.some((patch) => containsCatalogueId(patch.value, patch.path.at(-1)));
-    const inspectPatches = patchHasCatalogueId;
+    const inspectPatches = body.patches.some((patch) => containsCatalogueId(patch.value, patch.path.at(-1)));
     // Fence older tabs before any validation or lock can wait long enough for a proxy timeout.
     if (
       principal.kind === 'user' &&
       branch.latestBuildId !== null &&
       c.req.header('x-ogm-asset-lock-recovery') !== 'snapshot-v1' &&
-      (selectsCatalogueAsset(body.commands) || patchHasCatalogueId)
+      (inspectPatches || body.commands.some((command) => command.op === 'set' && containsCatalogueId(command.value)))
     ) {
       if (body.sessionId) {
         releaseLease(deps.sqlite, {
@@ -537,38 +495,18 @@ const routes = new Hono<ApiBindings>()
       inverseCommands = inverseCommandsForControls(body.commands, prior);
     }
 
-    let patchSlotIds: string[] = [];
-    if (doc && inspectPatches && controls.some((control) => control.widget.kind === 'asset')) {
-      let patchSlots: ReturnType<typeof patchedSlotAssets>;
+    let slotIds: string[] = [];
+    if (doc && branch.latestBuildId && controls.some((control) => control.widget.kind === 'asset')) {
+      const buildId = branch.latestBuildId;
+      let after = doc;
       try {
-        patchSlots = patchedSlotAssets(controls, doc, body.patches);
+        if (inspectPatches) after = apply(doc, body.patches);
       } catch {
         throw new HttpError(422, 'invalid_transaction');
       }
-      if (patchSlots.changed.length > 0 && branch.latestBuildId) {
-        const baseDoc = patchSlots.changed.some((slot) => resetsSlot(body.commands, slot))
-          ? await runtime.source.load(gameId, branch.latestBuildId)
-          : undefined;
-        patchSlotIds = patchSlots.changed.flatMap((slot) => {
-          const value = rawSlotValue(patchSlots.doc, slot);
-          const previousValue = rawSlotValue(doc, slot);
-          const id = typeof value === 'object' && value !== null ? (value as { id?: unknown }).id : undefined;
-          const oldId =
-            typeof previousValue === 'object' && previousValue !== null
-              ? (previousValue as { id?: unknown }).id
-              : undefined;
-          if (typeof id !== 'string' || !/^t[12]:/u.test(id) || id === oldId) return [];
-          if (
-            baseDoc &&
-            resetsSlot(body.commands, slot) &&
-            sameSlotValue(rawSlotValue(patchSlots.doc, slot), rawSlotValue(baseDoc, slot))
-          )
-            return [];
-          return [id];
-        });
-      }
+      const shipped = () => runtime.source.load(gameId, buildId);
+      slotIds = await addedSlotAssets({ controls, before: doc, after, commands: body.commands, shipped });
     }
-    const slotIds = [...new Set([...slotAssetIds(controls, body.commands), ...patchSlotIds])];
     let lockedSlots = false;
     try {
       if (slotIds.length > 0) {

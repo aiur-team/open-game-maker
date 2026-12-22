@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { GlassButton } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { TicketModel } from '../energy/TicketModel';
+import { VisualUpdates } from './VisualUpdates';
 import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
 
 type Timeline = { at: string; kind: string; label: string | null; quote: string | null }[];
@@ -134,6 +135,7 @@ export function TicketWorkflow({
           </ol>
         )}
       </section>
+      <VisualUpdates path={`${base}/stills${query}`} scope={[creatorId, gameId, ticket, activity]} />
     </div>
   );
 }

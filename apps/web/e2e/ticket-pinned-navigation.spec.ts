@@ -42,6 +42,9 @@ test('ticket chat messages scroll beneath the pinned title and its controls', as
   await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
     route.fulfill({ json: { timeline: [] } }),
   );
+  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
+    route.fulfill({ json: { stills: [], pending: 0 } }),
+  );
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Forest task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();

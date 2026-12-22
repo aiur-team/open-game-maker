@@ -10,6 +10,7 @@ import {
   BrowserCategoryCard,
   BrowserDislikeSheet,
   BrowserImage,
+  BrowserReviewCount,
   itemImage,
 } from './AssetBrowserCards';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
@@ -69,6 +70,7 @@ export function GlassAssetBrowser({
   onRestore = onAllow,
   onDislike,
   onAttach,
+  pick,
   onOpenAsset,
   loadWaveform,
   status,
@@ -266,14 +268,8 @@ export function GlassAssetBrowser({
               aria-label={`So far: ${reviewTotals.up} thumbs up, ${reviewTotals.down} thumbs down`}
               role="status"
             >
-              <span aria-hidden="true">
-                <CatalogueIcon name="like" size={16} />
-                {reviewTotals.up}
-              </span>
-              <span aria-hidden="true">
-                <CatalogueIcon name="dislike" size={16} />
-                {reviewTotals.down}
-              </span>
+              <BrowserReviewCount icon="like" count={reviewTotals.up} />
+              <BrowserReviewCount icon="dislike" count={reviewTotals.down} />
             </GlassPane>
           )}
           <GlassPane
@@ -333,6 +329,16 @@ export function GlassAssetBrowser({
                     <CatalogueIcon name="message" size={20} />
                   </GlassOrb>
                 )}
+                {pick && (
+                  <GlassOrb
+                    tone="info"
+                    aria-label={pick.label}
+                    disabled={pick.disabled}
+                    onClick={() => pick.onPick(selected)}
+                  >
+                    <CatalogueIcon name="check" size={20} />
+                  </GlassOrb>
+                )}
               </>
             ) : (
               reviewQueue && (
@@ -341,18 +347,9 @@ export function GlassAssetBrowser({
                   role="status"
                   aria-label={`${reviewQueue.up} thumbs up, ${reviewQueue.down} thumbs down, ${reviewQueue.notes} ${reviewQueue.notes === 1 ? 'note' : 'notes'}`}
                 >
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="like" size={16} />
-                    {reviewQueue.up}
-                  </span>
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="dislike" size={16} />
-                    {reviewQueue.down}
-                  </span>
-                  <span aria-hidden="true">
-                    <CatalogueIcon name="message" size={16} />
-                    {reviewQueue.notes}
-                  </span>
+                  <BrowserReviewCount icon="like" count={reviewQueue.up} />
+                  <BrowserReviewCount icon="dislike" count={reviewQueue.down} />
+                  <BrowserReviewCount icon="message" count={reviewQueue.notes} />
                 </span>
               )
             )}
