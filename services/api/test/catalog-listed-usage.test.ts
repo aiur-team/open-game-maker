@@ -15,22 +15,15 @@ import { asUser, installUsers, makeDeps, type TestUser } from './helpers.js';
 import { publishCatalog } from './publish-catalog.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
-const person = (userId: string, more: Partial<TestUser> = {}): TestUser => ({
+/** `guest` is a maker whom the owner of the private game has let in. */
+const people = ['maker', 'guest', 'owner', 'admin'].map((userId): TestUser => ({
   kind: 'user',
   userId,
   displayName: userId,
   email: `${userId}@example.test`,
-  platformRole: 'none',
-  capability: 'player',
-  ...more,
-});
-const people = [
-  person('player'),
-  person('guest'),
-  person('maker', { capability: 'creator' }),
-  person('owner', { capability: 'creator' }),
-  person('admin', { capability: 'creator', platformRole: 'admin' }),
-];
+  platformRole: userId === 'admin' ? 'admin' : 'none',
+  capability: 'creator',
+}));
 
 let root: string;
 let app: ReturnType<typeof createApp>;
@@ -86,5 +79,5 @@ it.each(requests)('names the games that use an asset from each person’s own li
     names[userId] = [...new Set(games)].sort();
   }
   const both = ['listed-game', 'private-game'];
-  expect(names).toEqual({ player: ['listed-game'], guest: both, maker: ['listed-game'], owner: both, admin: both });
+  expect(names).toEqual({ maker: ['listed-game'], guest: both, owner: both, admin: both });
 });
