@@ -8,6 +8,7 @@ describe('joinRefusal', () => {
     ['the API says that the room ended', new ApiError(410, { error: 'room_ended' }), 'ROOM_ENDED'],
     ['the room server no longer has the room', new Error('room "r1" not found'), 'ROOM_ENDED'],
     ['the API turns the player away', new ApiError(403, { error: 'forbidden' }), 'GRANT_INVALID'],
+    ['the code is wrong', new ApiError(410, { error: 'invite_gone' }), 'GRANT_INVALID'],
     ['the room turns the player away', new Error('join failed: {"code":"ROOM_FULL","max":4}'), 'ROOM_FULL'],
   ])('is an answer when %s', (_case, error, code) => {
     expect(joinRefusal(error)).toMatchObject({ code });

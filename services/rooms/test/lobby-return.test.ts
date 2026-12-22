@@ -110,6 +110,18 @@ describe('away before a match', () => {
     await goAway(room, back, 'guest');
     await waitFor(() => room.state.phase === 'ended', 'closed after the limit', 2_500);
   });
+
+  it('stays open just as long when the last player drops while his match is about to start', async () => {
+    const room = await newLobby({ timings: { seatReconnectSec: 0.1, idleDisposeSec: 0.2, lobbyIdleSec: 30 } });
+    const host = await enter(room, 'owner');
+    host.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'match about to start');
+    await goAway(room, host, 'owner');
+    expect(room.state.epoch).toBe('');
+    await sleep(400);
+    await enter(room, 'owner');
+    expect(seatOf(room, 'owner')).toMatchObject({ seat: 0, connected: true });
+  });
 });
 
 describe('whose seat an empty one is', () => {
@@ -244,25 +256,6 @@ describe('a match in between', () => {
 });
 
 describe('what a page that comes back is told', () => {
-  type Told = { type: string; seated?: string[]; epoch?: string };
-
-  /** Everything after its welcome, which is all a page listens to. */
-  async function listen(room: GameRoom, userId: string): Promise<Told[]> {
-    const told: Told[] = [];
-    const client = await enter(room, userId);
-    client.onMessage('*', (type, message: { epoch?: string; seats?: { userId: string }[] }) => {
-      if (type === 'welcome') told.length = 0;
-      else if (String(type).startsWith('net.'))
-        told.push({
-          type: String(type),
-          epoch: message.epoch,
-          seated: message.seats?.map((seat) => seat.userId).filter(Boolean),
-        });
-    });
-    await sleep(100);
-    return told;
-  }
-
   it('sees the others arrive again, because their games forgot its choices with the emptied seat', async () => {
     const room = await newLobby();
     const host = await enter(room, 'owner');
@@ -272,23 +265,15 @@ describe('what a page that comes back is told', () => {
       order.push(message.seats.some((seat) => seat.userId === 'guest') ? 'back' : 'gone'),
     );
     await goAway(room, guest, 'guest');
-    const told = await listen(room, 'guest');
-    expect(told.filter(({ type }) => type === 'net.seats').map(({ seated }) => seated)).toEqual([
-      ['guest'],
-      ['owner', 'guest'],
-    ]);
+    const back = await enter(room, 'guest');
+    const tables: string[][] = [];
+    back.onMessage('*', (type, message: { seats?: { userId: string }[] }) => {
+      // A page listens only from its welcome on.
+      if (type === 'welcome') tables.length = 0;
+      if (type === 'net.seats') tables.push(message.seats!.map(({ userId }) => userId).filter(Boolean));
+    });
+    await sleep(100);
+    expect(tables).toEqual([['guest'], ['owner', 'guest']]);
     expect(order.at(-1)).toBe('back');
-  });
-
-  it('hears that its match is over', async () => {
-    const room = await newLobby();
-    const host = await enter(room, 'owner');
-    const guest = await enter(room, 'guest');
-    const epoch = await startMatch(room, host);
-    await guest.leave(false);
-    await waitFor(() => room.state.seats[1]?.forfeited === true, 'guest forfeited', 2_000);
-    host.send('net.end.request', { epoch });
-    await waitFor(() => room.state.epoch === '', 'match over');
-    expect(await listen(room, 'guest')).toContainEqual(expect.objectContaining({ type: 'net.epoch.end', epoch }));
   });
 });

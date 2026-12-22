@@ -138,7 +138,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private startLeadMs: number = LIMITS_V2.startLeadMs;
   private readonly rejoinTimers = new Map<number, { clear(): void }>();
   private kept!: KeptSeats;
-  private lastEpoch = '';
   private tickTimer?: { clear(): void };
   private silence!: SilentSeats;
   private matchResumeTimer?: { clear(): void };
@@ -563,14 +562,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         ...(this.state.epoch === '' ? {} : { epoch: this.state.epoch }),
         state: roomStateJson<RoomStateV2>(this.state),
       });
-      const { epoch } = this.state;
-      // The page may have been away when its match ended, and would play on alone.
-      if (epoch === '' && this.lastEpoch) client.send('net.epoch.end', { epoch: this.lastEpoch, tick: 0 });
       if (back) {
-        client.send('net.seats', { epoch, seats: onlySeatOf(this.state, grant.sub), spectators: [] });
+        const seats = onlySeatOf(this.state, grant.sub);
+        client.send('net.seats', { epoch: this.state.epoch, seats, spectators: [] });
         this.broadcastSeats();
       }
-      if (epoch === '') return;
+      if (this.state.epoch === '') return;
       const preparedPause = this.matchUsesBarrier && this.state.pausedAt !== 0;
       client.send('net.start', this.startPayload(seat?.seat, preparedPause));
       if (preparedPause && seat !== undefined && this.state.matchResumeAt === 0) this.armMatchAckTimeout();
@@ -969,7 +966,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
 
     const preEpochPauser = this.matchAwayHolds.size > 0 ? this.state.matchPausedBy : '';
     const minted = mintEpoch({ now: Date.now(), primarySeat: this.state.primarySeat, leadMs: this.startLeadMs });
-    this.state.epoch = this.lastEpoch = minted.epoch;
+    this.state.epoch = minted.epoch;
     this.state.startAt = minted.startAt;
     this.state.pausedAt = 0;
     this.state.seed = minted.seed;
@@ -1046,6 +1043,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.seed = 0;
     this.clearTickTimer();
     this.setPhase(this.initialPhase);
+    if (this.clients.length === 0) this.armIdleTimer();
     this.broadcast('net.start.cancel', { reason });
   }
 

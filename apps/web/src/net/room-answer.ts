@@ -11,7 +11,7 @@ export type JoinAnswer<T> = { joined: T } | { refused: JoinRejection };
 /** What the API or the room answered to a failed join. Undefined when nobody did, so another try can get through. */
 export function joinRefusal(error: unknown): JoinRejection | undefined {
   if (error instanceof ApiError) {
-    if (error.status === 410) return { code: 'ROOM_ENDED' };
+    if ((error.body as { error?: unknown } | undefined)?.error === 'room_ended') return { code: 'ROOM_ENDED' };
     return error.status === 429 || error.status >= 500 ? undefined : { code: 'GRANT_INVALID' };
   }
   if (!(error instanceof Error)) return undefined;

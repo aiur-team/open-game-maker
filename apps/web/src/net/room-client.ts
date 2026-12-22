@@ -16,7 +16,7 @@ import {
 import { api } from '../lib/api/client';
 import { untilAnswered } from './room-answer';
 import { useRoom, type RoomStoreApi } from './room-store';
-import { roomStateV1From, serverMessageV1 } from './room-state-v1';
+import { epochOf, roomStateV1From, serverMessageV1 } from './room-state-v1';
 
 type Signal<Listener extends (...args: never[]) => unknown> = {
   (listener: Listener): unknown;
@@ -203,6 +203,7 @@ export class RoomClient {
               state,
             },
             false,
+            epochOf(toJson(raw)),
           );
           this.syncMatchState(toJson(raw));
           return;
@@ -269,11 +270,12 @@ export class RoomClient {
     /* Accepts a protocol-1 or protocol-2 frame and hands the editor the v1 view of it. */
     const message = serverMessageV1(candidate);
     if (message === undefined) return;
-    this.acceptMessage(message, true);
-    if (parsed.success && parsed.data.t === 'welcome') this.syncMatchState(parsed.data.state);
+    const welcome = parsed.success && parsed.data.t === 'welcome' ? parsed.data.state : undefined;
+    this.acceptMessage(message, true, epochOf(welcome));
+    if (welcome) this.syncMatchState(welcome);
   }
 
-  private acceptMessage(message: ServerMessage, record: boolean): void {
+  private acceptMessage(message: ServerMessage, record: boolean, epoch?: string): void {
     if (record) this.receivedMessages.push(message);
     if (this.receivedMessages.length > receivedLimit)
       this.receivedMessages.splice(0, this.receivedMessages.length - receivedLimit);
@@ -283,7 +285,7 @@ export class RoomClient {
     switch (message.t) {
       case 'welcome':
         this.welcomed = true;
-        this.store.getState().welcome(message.you, message.state);
+        this.store.getState().welcome(message.you, message.state, epoch);
         this.startPing();
         break;
       case 'pong':

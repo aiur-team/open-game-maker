@@ -26,19 +26,21 @@ type Harness = Awaited<ReturnType<typeof startHarness>>;
 type Room = Awaited<ReturnType<typeof newRoom>>;
 type Player = Awaited<ReturnType<typeof openPlayer>>;
 type SdkGame = {
+  clock: { tick: number };
   net: {
     seats: readonly { seat: number; name: string }[];
     epoch: string;
     joinRoom(invite: string): Promise<void>;
     setReady(ready: boolean): void;
     requestStart(): void;
+    requestEnd(): void;
     onSeats(callback: (seats: SdkGame['net']['seats']) => void): () => void;
   };
 };
 type GameWindow = Window & { __pauseFixture?: SdkGame; tables?: string[][] };
 
 const pin = { gameId: 'game', branchId: 'main', buildId };
-const seated = (room: Room) => [...room.state.seats].map(({ userId }) => userId);
+const seated = (room: Room) => [...room.state.seats].map(({ userId, forfeited }) => (forfeited ? '' : userId));
 const lobbyOf = (page: Page) => page.getByRole('region', { name: 'Goblin Cellar room' });
 const playersIn = (page: Page) => lobbyOf(page).getByRole('listitem');
 
@@ -109,14 +111,28 @@ test('a game with its own lobby gets both players back, by the open page and by 
     await joinByCode(code);
     await expect.poll(() => names(code)).toEqual(['owner', 'friend']);
 
-    for (const page of [host.page, code]) await inGame(page, ({ net }) => net.setReady(true));
-    await expect.poll(() => [...room.state.seats].every(({ ready }) => ready)).toBe(true);
-    await inGame(host.page, ({ net }) => net.requestStart());
-    await expect.poll(() => room.state.epoch).not.toBe('');
-    for (const page of [host.page, code])
-      await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
+    await startMatch(room, [host.page, code]);
+
+    // The friend looks away once more and misses the end of this match. The next one has to run for him, too.
+    await lookAway({ ...friend, page: code }, room);
+    await inGame(host.page, ({ net }) => net.requestEnd());
+    await expect.poll(() => room.state.epoch).toBe('');
+    await comeBack({ ...friend, page: code });
+    await expect.poll(() => seated(room)).toEqual(['owner', 'friend']);
+    await startMatch(room, [host.page, code]);
+    const tick = (await inGame(code, ({ clock }) => clock.tick))!;
+    await expect.poll(() => inGame(code, ({ clock }) => clock.tick)).toBeGreaterThan(tick + 30);
   });
 });
+
+/** In the game's own lobby: both ready, and the first of them starts. */
+async function startMatch(room: Room, pages: readonly Page[]): Promise<void> {
+  for (const page of pages) await inGame(page, ({ net }) => net.setReady(true));
+  await expect.poll(() => [...room.state.seats].every(({ ready }) => ready)).toBe(true);
+  await inGame(pages[0]!, ({ net }) => net.requestStart());
+  await expect.poll(() => room.state.epoch).not.toBe('');
+  for (const page of pages) await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
+}
 
 async function withRoom(run: (room: Room, harness: Harness) => Promise<void>): Promise<void> {
   // One second stands for the thirty that a seat waits. The pages' own clocks jump over the two minutes.
@@ -197,6 +213,8 @@ async function openPlayer(
 /** Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. */
 async function lookAway({ page, line, userId }: Player, room: Room): Promise<void> {
   await setHidden(page, true);
+  // A match stops for everybody first.
+  if (room.state.epoch !== '') await expect.poll(() => room.state.pausedAt).not.toBe(0);
   line.cut();
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
@@ -255,6 +273,6 @@ const tables = async (page: Page) => (await gameFrame(page)?.evaluate(() => (win
 async function inGame<T>(page: Page, use: (game: SdkGame) => T | Promise<T>): Promise<T | undefined> {
   const frame = gameFrame(page);
   const game = await frame?.evaluateHandle(() => (window as GameWindow).__pauseFixture).catch(() => undefined);
-  if (!frame || !(await game?.evaluate(Boolean))) return undefined;
+  if (!frame || !(await game?.evaluate((loaded) => loaded !== undefined))) return undefined;
   return (await frame.evaluate(use as never, game)) as T;
 }
