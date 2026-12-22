@@ -24,7 +24,7 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
-const BROWSER_SAMPLE_VERSION = '1';
+const BROWSER_SAMPLE_VERSION = '2';
 export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
@@ -70,7 +70,7 @@ export function buildBrowserPaths(
     return found;
   };
   for (const scope of scopes)
-    for (const group of ['', 'visual', 'audio', 'animation', 'tools']) accumulator(scope, group ? [group] : []);
+    for (const group of ['', 'visual', 'audio', 'animation', 'vfx', 'tools']) accumulator(scope, group ? [group] : []);
   const rows = db.prepare('SELECT position FROM rows WHERE browse > 0 ORDER BY collection, status DESC, position');
   for (const row of rows.iterate() as Iterable<{ position: number }>) {
     position = row.position;
@@ -194,7 +194,11 @@ function browsePathPacks(paths: SavedBrowserPaths | undefined, query: CatalogQue
   const id = path[depth]!;
   const category = saved.browser.categories.find((item) => item.id === id);
   // A pack that curation moved into a set keeps its old path (`browserPathForQuery`), which no summary lists.
-  return [...new Set([...(category?.packIds ?? []), id])];
+  // A pack of effects that left Visual is only in the summary of the page that held it.
+  const own = path.slice(0, 3).join('/');
+  const moved = Object.prototype.hasOwnProperty.call(paths.all, own) ? paths.all[own] : undefined;
+  const packs = [category, ...(moved?.browser.categories ?? [])].flatMap((item) => item?.packIds ?? []);
+  return [...new Set([...packs, id])];
 }
 
 /** Narrow an opened pack and game allowlists in SQLite before hydrating rows; the shared filter still checks them. */

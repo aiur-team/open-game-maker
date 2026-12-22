@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "groups": [
+    { "id": "libraries", "label": "Code libraries" },
+    {
+      "id": "symbols",
+      "label": "Symbols",
+      "words": "symbol|heartbeat|level up|pickup|coin|heart burst|money|question|health|music burst|buff arrow"
+    },
+    { "id": "explosions", "label": "Explosions", "words": "explo|implosion|cluster bomb|firework|nova|barrel|grenade" },
+    {
+      "id": "lightning",
+      "label": "Lightning",
+      "words": "lightning|thunder|electr|(?<!hit )spark(?!l)|static|emp pulse|arc discharge"
+    },
+    {
+      "id": "weather",
+      "label": "Weather",
+      "words": "(?<!arrow )\\brain|snow(?!ball)|blizzard|sandstorm|fog|leaf|leaves?\\b|cloud (?:drift|placement)|wind\\b|sun ?(?:beam|shaft)|light ?ray|fireflies|storm"
+    },
+    {
+      "id": "fire",
+      "label": "Fire",
+      "words": "fire(?!ball|bolt| arrow)|flame|embers|lava|torch|candle|incinerate|meteor|phoenix|lantern|exhaust|burning"
+    },
+    {
+      "id": "projectiles",
+      "label": "Projectiles",
+      "words": "projectile|missile|arrow|bullet|bolt|fireball|kunai|shuriken|cannonball|canonball|energyball|dart|lance|thorn shot|railgun|tracer|ammo|laser beam|muzzle|flash"
+    },
+    {
+      "id": "impacts",
+      "label": "Impacts & slashes",
+      "words": "impact|\\bhits?\\b|slash|smash|splat|blood|clang|parry|shatter|shard|claw|\\bcut|uppercut|whip|thrust\\b|bash|smear|greatsword|scythe|sword|melee|splinter|woodchip|crit|guard|ground ?break|scorch|scratch|swipe|flurry|crater|death|smack|boulder|fissure|spike|spear|rockfall|(?<!lens )(?<!lens)dirt|brick"
+    },
+    { "id": "smoke", "label": "Smoke & dust", "words": "smoke|dust|cloud|puff|gas|fumes|poof|mist" },
+    {
+      "id": "trails",
+      "label": "Trails & auras",
+      "words": "aura|trail|trace|shield|dash|halo|buff|glow|ring\\b|circle|twirl|swirl|wave|wings|haste|barrier|armor|cloak|light(?! arc)"
+    },
+    { "id": "magic", "label": "Magic & beams" },
+    { "id": "screen", "label": "Screen effects", "words": "lens ?dirt" }
+  ],
+  "packs": {
+    "ansimuz-explosion-pack-1": {},
+    "ansimuz-explosion-tutorial": {},
+    "ansimuz-gothicvania-legacy": {
+      "match": "^(?:fire \\d|hits |main |loop\\d? |explosions? |\\d+ (?:electric arrow|skull explosion|double slash) |sprites (?:electro|energy|fire ball|slash |enemy death)|enemydeath |charged |crossed |warped shooting fx|spark |visual effects|assets (?:visual effects|explosions)|bolt |explosions and magic|pulse |waveform |hit )"
+    },
+    "bdragon1727-1050-rpg-effects-free": { "group": "magic" },
+    "hivemind-hearthvale": { "match": "smokevfx" },
+    "kenney-explosion-pack": { "group": "explosions" },
+    "kenney-jumper-pack": { "match": "^particles " },
+    "kenney-particle-pack": {},
+    "kenney-pirate-pack": { "match": "^effects " },
+    "kenney-platformer-assets-base": { "match": "particle" },
+    "kenney-puzzle-pack-1": { "match": "particle" },
+    "kenney-puzzle-pack-2": { "match": "^particles " },
+    "kenney-rolling-ball-assets": { "match": "^particle " },
+    "kenney-scribble-platformer": { "match": "^effect " },
+    "kenney-simple-space": { "match": "^effect " },
+    "kenney-smoke-particles": { "group": "smoke" },
+    "kenney-space-shooter-extension": { "match": "\\beffects ", "group": "fire" },
+    "kenney-space-shooter-remastered": { "match": "^effects " },
+    "kenney-splat-pack": { "group": "impacts" },
+    "kenney-topdown-tanks": { "match": "^smoke " },
+    "kenney-topdown-tanks-remastered": { "match": "^explosion" },
+    "kenney-voxel-pack": { "match": "^particles " },
+    "limezu-modern-farm": { "match": "vfx|water effect|smoke effect" },
+    "nerijs-pvfx-foundry": {},
+    "pixelboy-ninja-adventure": {
+      "match": "^(?:fx |elemental |magic (?:circle|shield|spirit) |ninja adventure asset pack fx)"
+    },
+    "pixelfrog-tiny-swords": { "match": "heal effect|^effects |particle fx" },
+    "pixelfrog-tiny-swords-enemy": { "match": "explosion|transformation spell" },
+    "smallscaleint-2d-desert-fantasy-tileset": { "match": "animations effects" },
+    "smallscaleint-2d-hd-zombie-city-tileset": { "match": "effects blood" },
+    "smallscaleint-2d-hd-zombie-interior-tiles": { "match": "effects blood" },
+    "smallscaleint-2d-hd-zombie-rural-tileset": { "match": "effects blood" },
+    "smallscaleint-2d-projectiles-character-pack-1": {},
+    "smallscaleint-2d-projectiles-character-pack-2": {},
+    "smallscaleint-character-creator-modern": { "match": "effects blood" },
+    "smallscaleint-fantasy-tileset-2d-isometric": { "match": "animations effects" },
+    "smallscaleint-projectiles-2d-hd-character-pack-1": {},
+    "smallscaleint-projectiles-barbarian-pack-hd": {},
+    "synty-polygon-particle-fx": {
+      "match": " (?:fx |polygonparticles )|candle flame|splatter|wind streaks|lens ?dirt|waterfallmask"
+    },
+    "untiedgames-super-pixel-effects-gigapack-free": {},
+    "ogm-tools": {
+      "match": "^(?:00gamedevs-vfx-library|aura-clash-ui|effekseer|effekseerforwebgl|glsl-studies|pixel-composer|pixelfx|postprocessing|xprite-phase)\\b",
+      "group": "libraries"
+    }
+  }
+}

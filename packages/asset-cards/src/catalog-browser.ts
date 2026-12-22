@@ -2,6 +2,7 @@ import type { CatalogAsset } from './catalog.js';
 import { ATLAS_COLLECTION_ID } from './atlas-identity.js';
 import { catalogTaxonomy, catalogTaxonomyEvidence } from './catalog-taxonomy.js';
 import { curatedStyleFamily, loadFamilies, type StyleSet } from './families.js';
+import { isVfxPack, VFX_GROUP_IDS, vfxGroup } from './vfx.js';
 
 export type BrowserNode = { id: string; label: string };
 export type BrowserQuery = {
@@ -15,10 +16,12 @@ export type BrowserCategory = BrowserNode & { count: number; samples: CatalogAss
 const visual = { id: 'visual', label: 'Visual' };
 const audio = { id: 'audio', label: 'Audio' };
 const animation = { id: 'animation', label: 'Animation' };
+const vfx = { id: 'vfx', label: 'VFX' };
 const pixel = { id: 'pixel', label: 'Pixel art' };
 const lowPoly = { id: 'lowpoly', label: 'Low poly' };
 const hd = { id: 'hd', label: 'HD' };
 const flat = { id: 'flat2d', label: '2D' };
+const threeD = { id: '3d', label: '3D' };
 const families = loadFamilies();
 const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
 const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
@@ -84,18 +87,36 @@ function audioPath(asset: CatalogAsset, pack: BrowserNode): BrowserNode[] {
   return [audio, group, node(genre, humanize(genre)), pack];
 }
 
+function visualPath(asset: CatalogAsset, inheritedSet?: string): BrowserNode[] {
+  const set = (inheritedSet && styles.get(inheritedSet)) || packSets.get(asset.pack.id);
+  const family = set
+    ? node(set.id, set.id === 'smallscaleint' ? 'SSI (SmallScaleInt)' : set.label)
+    : node(asset.pack.id, asset.pack.title);
+  return [visual, styleOf(asset, set), family, visualCategory(asset)];
+}
+
+/** Effects are filed by what they do, then pixel, 2D or 3D. A code library has no look of its own. */
+function vfxPath(asset: CatalogAsset, inheritedSet?: string): BrowserNode[] | undefined {
+  const group = vfxGroup(asset);
+  if (!group) return;
+  const path = [vfx, node(group.id, group.label)];
+  if (asset.kind === 'tool') return path;
+  const look = visualPath(asset, inheritedSet)[1];
+  return [...path, look === lowPoly || look === hd ? threeD : look!, node(asset.pack.id, asset.pack.title)];
+}
+
 /** A card's ancestry comes from the resolved intake card and the curated compatibility sets. */
 export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string, cachePath = true): BrowserNode[] {
   const prior = cachePath ? cache.get(asset) : undefined;
   if (prior) return prior;
   const pack = node(asset.pack.id, asset.pack.title);
+  const effect = isBrowserAudio(asset) ? undefined : vfxPath(asset, inheritedSet);
   let path: BrowserNode[];
-  if (isBrowserAudio(asset)) path = audioPath(asset, pack);
+  if (effect) path = effect;
+  else if (isBrowserAudio(asset)) path = audioPath(asset, pack);
   else if (asset.kind === 'tool') path = [node('tools', 'Tools'), pack];
   else {
-    const set = (inheritedSet && styles.get(inheritedSet)) || packSets.get(asset.pack.id);
-    const look = styleOf(asset, set);
-    const family = set ? node(set.id, set.id === 'smallscaleint' ? 'SSI (SmallScaleInt)' : set.label) : pack;
+    path = visualPath(asset, inheritedSet);
     if (asset.kind === 'animation') {
       const type = asset.type ?? '';
       const category = /^(combat|attack)/.test(type)
@@ -103,8 +124,8 @@ export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string, c
         : /^(move|movement|walk|run|locomotion)/.test(type)
           ? node('movement', 'Movement')
           : node('general', 'General');
-      path = [animation, look, family, category];
-    } else path = [visual, look, family, visualCategory(asset)];
+      path = [animation, path[1]!, path[2]!, category];
+    }
   }
   if (cachePath) cache.set(asset, path);
   return path;
@@ -118,9 +139,23 @@ export function browserViews(asset: CatalogAsset): readonly string[] {
 /** Keep saved pack paths working when curation moves a pack into a set. */
 export function browserPathForQuery(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): BrowserNode[] {
   const path = catalogBrowserPath(asset, inheritedSet);
-  const [requestedBranch, requestedLook, requestedGroup] = query.path;
+  const [requestedBranch, requestedLook, requestedGroup, requestedContent] = query.path;
+  if (path[0] === vfx && requestedBranch === visual.id && requestedGroup) {
+    const saved = visualPath(asset, inheritedSet);
+    if (requestedContent === 'effects' && saved[2]?.id === requestedGroup) return saved;
+    return vfxAliases(asset, saved).find((alias) => query.path.every((id, i) => alias[i]?.id === id)) ?? path;
+  }
   if (requestedGroup !== asset.pack.id || requestedBranch !== path[0]?.id) return path;
   return packPathForLook(asset, path, requestedLook);
+}
+
+/** Where a pack of nothing but effects sat under Visual, so links and ratings saved there still open it (#3931). */
+function vfxAliases(asset: CatalogAsset, saved: BrowserNode[]): BrowserNode[][] {
+  if (asset.kind === 'tool' || !isVfxPack(asset.pack.id)) return [];
+  const set = packSets.get(asset.pack.id);
+  const looks = new Set([saved[1]?.id, unclassifiedLook(asset).id]);
+  const packAliases = [...looks].map((look) => packPathForLook(asset, saved, look)).filter((alias) => alias !== saved);
+  return !set || set.packs.every(({ id }) => isVfxPack(id)) ? [saved, ...packAliases] : packAliases;
 }
 
 function packPathForLook(asset: CatalogAsset, path: BrowserNode[], requestedLook: string | undefined): BrowserNode[] {
@@ -137,6 +172,7 @@ function packPathForLook(asset: CatalogAsset, path: BrowserNode[], requestedLook
 
 /** Third-level summaries also need the rows reachable through a legacy pack bookmark. */
 export function browserPackAliases(asset: CatalogAsset, path: BrowserNode[]): BrowserNode[][] {
+  if (path[0] === vfx) return vfxAliases(asset, visualPath(asset));
   if (path[0] !== visual && path[0] !== animation) return [];
   const looks = new Set([path[1]?.id, unclassifiedLook(asset).id]);
   return [...looks].map((look) => packPathForLook(asset, path, look)).filter((alias) => alias !== path);
@@ -155,10 +191,12 @@ export function browserCountOrder(a: BrowserNode, b: BrowserNode): number {
     'visual',
     'audio',
     'animation',
+    'vfx',
     'pixel',
     'lowpoly',
     'hd',
     'flat2d',
+    '3d',
     'music',
     'sfx',
     'ambience',
@@ -170,6 +208,7 @@ export function browserCountOrder(a: BrowserNode, b: BrowserNode): number {
     'ui',
     'effects',
     'other',
+    ...VFX_GROUP_IDS,
   ];
   const position = (id: string) => {
     const at = order.indexOf(id);

@@ -28,6 +28,7 @@ import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
+import { browserRoot, useEffectsBranch } from './use-effects-branch';
 import { usePackFilter } from './use-pack-filter';
 import { useSearchText } from './use-search-text';
 
@@ -75,6 +76,7 @@ const names: Record<string, string> = {
   visual: 'Visual',
   audio: 'Audio',
   animation: 'Animation',
+  vfx: 'VFX',
   pixel: 'Pixel art',
   lowpoly: 'Low poly',
   flat2d: '2D',
@@ -119,7 +121,7 @@ export function AssetBrowser({
   use = 'all',
   kinds,
   initialPath = emptyPath,
-  rootPath = emptyPath,
+  rootPath: homePath = emptyPath,
   starterPicks,
   initialPacks = emptyPath,
   assetTypes = emptyPath,
@@ -146,6 +148,7 @@ export function AssetBrowser({
   const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
+  const rootPath = browserRoot(homePath, requestedPath);
   const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
   const [scope, setScope] = useState(initialScope);
   const [sort, setSort] = useState<AssetBrowserSort>('pack');
@@ -303,7 +306,7 @@ export function AssetBrowser({
   });
   useEffect(() => () => leaving.current?.(), []);
   function open(next: readonly string[]) {
-    if (!rootPath.every((id, index) => next[index] === id)) return;
+    if (!browserRoot(homePath, next).every((id, index) => next[index] === id)) return;
     if (onPathChange) onPathChange(next);
     else setPath(next);
     if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
@@ -333,9 +336,10 @@ export function AssetBrowser({
     media: preview?.(item, () => selection.toggle(item, true)),
   });
   const reviewCategory = ratings.ratesCategories ? reviewItem : undefined;
-  const categories: AssetBrowserCategory[] = (first?.categories ?? []).map((category) =>
+  const effects = useEffectsBranch(homePath, browseInput, user) ?? [];
+  const categories: AssetBrowserCategory[] = [...(first?.categories ?? []), ...effects].map((category) =>
     browserCategory(category, {
-      path,
+      path: effects.includes(category) ? emptyPath : path,
       catalogue: catalogue.data,
       taxonomy: taxonomy.data,
       revision: `${taxonomy.dataUpdatedAt}:${result.dataUpdatedAt}`,
@@ -351,7 +355,7 @@ export function AssetBrowser({
   if (sort !== 'pack') categories.sort((a, b) => (sort === 'az' ? 1 : -1) * a.label.localeCompare(b.label));
   const labels = new Map(first?.trail.map(({ id, label }) => [id, label]));
   const breadcrumbs = [
-    { id: 'assets', label: 'Assets', onClick: () => open(rootPath) },
+    { id: 'assets', label: 'Assets', onClick: () => open(homePath) },
     ...path
       .map((id, index) => ({
         id,

@@ -59,6 +59,7 @@ function browsePath(params: URLSearchParams): string[] {
   }
   if (kind === 'audio') return ['audio'];
   if (kind === 'animation') return ['animation'];
+  if (kind === 'effect') return ['vfx'];
   if (kind === 'tool') return ['tools'];
   if (style) return ['visual', legacyLooks[style] ?? style];
   return kind ? ['visual'] : [];

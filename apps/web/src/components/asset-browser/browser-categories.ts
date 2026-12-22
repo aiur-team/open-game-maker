@@ -15,6 +15,7 @@ const icons: Record<string, string> = {
   visual: 'art',
   audio: 'audio',
   animation: 'animation',
+  vfx: 'effect',
   tools: 'adjust',
   pixel: 'sprite',
   lowpoly: 'model',

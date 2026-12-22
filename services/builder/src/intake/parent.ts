@@ -154,7 +154,7 @@ function text(value: unknown): string {
 }
 
 // How deep in the catalogue's tree a pack or set sits. Everything above and below it is a plain category.
-const PACK_DEPTH: Record<string, number> = { visual: 3, animation: 3, audio: 4, tools: 2 };
+const PACK_DEPTH: Record<string, number> = { visual: 3, animation: 3, audio: 4, vfx: 4, tools: 2 };
 const loose = (value: string) => value.toLowerCase().replace(/[\s_*-]+/g, ' ');
 
 /**

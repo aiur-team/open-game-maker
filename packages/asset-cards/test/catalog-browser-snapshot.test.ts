@@ -191,10 +191,17 @@ it('opens a pack by reading that pack, not the whole library', async () => {
     const pack = { ...model.pack, id: 'elsewhere', title: 'elsewhere' };
     catalogue.assets.push({ ...model, id: `elsewhere-${i}`, pack, previews: {} });
   }
+  // A pack that moved to VFX still opens from the page it was saved on, under its set (#3931).
+  const moved = ['visual', 'flat2d', 'kenney-explosion-effects', 'effects'];
+  const pack = { ...model.pack, id: 'kenney-explosion-pack', title: 'Explosion Pack' };
+  const effect = { kind: 'effect', style: 'flat-cartoon', type: 'fx' } as const;
+  catalogue.packs.push({ ...catalogue.packs.find(({ id }) => id === model.pack.id)!, ...pack });
+  catalogue.assets.push({ ...model, ...effect, id: 'boom', title: 'Boom', pack, previews: {} });
   await writeCatalogSnapshot(root, catalogue, cards, Date.now());
   const published = openPublishedCatalog(root)!.snapshot;
-  const queries: CatalogQuery[] = [];
-  for (const branch of ['visual', 'audio', 'animation', 'tools']) {
+  const queries: CatalogQuery[] = [{ browse: { path: moved, mode: 'results' } }];
+  expect((await published.search(queries[0]!, 48)).assets.map(({ id }) => id)).toEqual(['boom']);
+  for (const branch of ['visual', 'audio', 'animation', 'vfx', 'tools']) {
     const looks = await published.search({ browse: { path: [branch], mode: 'categories' } }, 48);
     for (const look of looks.browser?.categories ?? []) {
       const groups = await published.search({ browse: { path: [branch, look.id], mode: 'categories' } }, 48);
@@ -352,7 +359,7 @@ it('matches legacy browser scans for both rights scopes and preserves their fall
   const legacy = openPublishedCatalog(root)!.snapshot;
   let secondLevel = 0;
   for (const use of [undefined, 'in-game'] as const) {
-    for (const path of [[], ['visual'], ['audio'], ['animation'], ['tools'], ['constructor']]) {
+    for (const path of [[], ['visual'], ['audio'], ['animation'], ['vfx'], ['tools'], ['constructor']]) {
       const query: CatalogQuery = { browse: { path, mode: 'categories' }, use };
       const expected = await legacy.search(query, 48);
       expect(JSON.parse(JSON.stringify(await fast.search(query, 48)))).toEqual(JSON.parse(JSON.stringify(expected)));
