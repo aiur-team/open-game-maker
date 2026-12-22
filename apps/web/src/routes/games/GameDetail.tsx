@@ -299,11 +299,7 @@ export function GameDetail({
         {downloadOpen &&
           createPortal(
             <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
-              <DeckExportSheet
-                onBack={() => setDownloadOpen(false)}
-                onClose={() => setDownloadOpen(false)}
-                resumeDisabled={false}
-              />
+              <DeckExportSheet onBack={() => setDownloadOpen(false)} onClose={() => setDownloadOpen(false)} />
             </div>,
             document.body,
           )}

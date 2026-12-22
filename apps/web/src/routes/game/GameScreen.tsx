@@ -2284,7 +2284,6 @@ export function GameScreen({
             frame={frameRef.current}
             gameId={gameId}
             {...playMenu}
-            hideDownload={isSlice || !!snapshotId || !!activePreview}
             actions={frameState.manifest.inputs.actions}
             controlBindings={frameState.manifest.controlBindings}
             controlReservedKeys={frameState.manifest.controlReservedKeys}

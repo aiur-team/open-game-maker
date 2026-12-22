@@ -21,14 +21,13 @@ import { GameControlsSheet } from './GameControlsSheet';
 import { loadGameOptions, storeGamePreference } from './game-options';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
-import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
-type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
+type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
 
 type PlatformHudProps = {
   build: 'draft' | 'published';
@@ -75,7 +74,6 @@ type PlatformHudProps = {
   onEdit?(): void;
   editDisabled?: boolean;
   playerOnly?: boolean;
-  hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
@@ -131,7 +129,6 @@ export function PlatformHud({
   onEdit,
   editDisabled,
   playerOnly = false,
-  hideDownload = false,
   onMoreHost,
   onFileBug,
   captureBugStills,
@@ -221,8 +218,8 @@ export function PlatformHud({
   }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
 
   useEffect(() => {
-    /* The bug and Download pages manage their own focus. */
-    if (!visible || page === 'bug' || page === 'download') return;
+    /* The bug page manages its own focus. */
+    if (!visible || page === 'bug') return;
     const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
     return focusMenuControl(page === 'pause' ? pauseTarget : backRef.current, page === 'pause' || page === 'controls');
   }, [page, visible]);
@@ -328,13 +325,6 @@ export function PlatformHud({
       color: 'var(--green-b)',
       shown: savesShown,
     },
-    {
-      page: 'download',
-      title: 'Download',
-      icon: 'download',
-      color: 'var(--green-b)',
-      shown: build === 'published' && !!saveContext.buildId && !hideDownload,
-    },
     { page: 'credits', title: 'Credits', icon: 'menuCredits', color: 'var(--yellow-b)', shown: true },
   ];
   const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
@@ -435,23 +425,6 @@ export function PlatformHud({
           onClose={onResume}
           resumeDisabled={!!(resumeAt || resumeDisabled)}
         />
-      ) : visible && page === 'download' ? (
-        <div
-          className="platform-pause-shade ogm-glass-scrim deck-export-scrim"
-          data-gm-overlay-allowed
-          onMouseDown={(event) => {
-            if (event.target instanceof Element && !event.target.closest('button:not(:disabled), a[href]')) {
-              event.preventDefault();
-            }
-          }}
-        >
-          <DeckExportSheet
-            onBack={back}
-            onClose={onResume}
-            resumeDisabled={!!(resumeAt || resumeDisabled)}
-            onReport={openBug}
-          />
-        </div>
       ) : visible ? (
         <div
           ref={page === 'more' ? listenForMoreKeys : undefined}
