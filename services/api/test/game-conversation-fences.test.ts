@@ -41,7 +41,13 @@ async function setup(answer: (...args: never[]) => unknown) {
       body: JSON.stringify({ requestId, message, ...(view ? { view } : {}) }),
     });
   const read = (after = 0) => app.request(`${editPath}&after=${after}`, { headers: asUser(editor) });
-  return { deps, send, read };
+  const upload = () =>
+    app.request(editPath.replace('messages', 'uploads'), {
+      method: 'POST',
+      headers: { ...asUser(editor), 'content-type': 'text/plain' },
+      body: 'not a picture',
+    });
+  return { deps, send, read, upload };
 }
 
 it('hands the adapter the thread so far and the editor view, with a deadline', async () => {
@@ -74,6 +80,46 @@ it('refuses a new turn past the daily cap but still returns answered ones, and c
   chargeTurn(deps.db, turn!.id, 800.4);
   chargeTurn(deps.db, turn!.id, 200);
   expect(deps.db.select().from(schema.gameConversationTurns).all()[0]).toMatchObject({ usageMicroUsd: 1000 });
+});
+
+it('says when the daily cap has room again, and stores no message it refused (#3791)', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ now: Date.parse('2026-12-23T08:00:00.000Z'), toFake: ['Date'] });
+  const answer = vi.fn().mockRejectedValueOnce(new Error('model down')).mockResolvedValue({ reply: 'Hi.' });
+  const { deps, send, read } = await setup(answer);
+  deps.config.gameConversationDailyTurns = 2;
+  expect((await send('old', 'yesterday')).status).toBe(502);
+  vi.setSystemTime('2026-12-24T09:00:00.000Z');
+  expect((await send('one', 'a')).status).toBe(200);
+  vi.setSystemTime('2026-12-24T10:30:00.000Z');
+  expect((await send('two', 'b')).status).toBe(200);
+
+  const limit = { error: 'conversation_daily_limit', details: { resetsAt: '2026-12-25T09:00:00.000Z' } };
+  expect(await (await send('three', 'c')).json()).toEqual(limit);
+  // A message that waits in the chat for its Retry button stays there.
+  expect(await (await send('old', 'yesterday')).json()).toEqual(limit);
+  const { messages } = (await (await read()).json()) as { messages: { message: string }[] };
+  expect(messages.map(({ message }) => message)).toEqual(['yesterday', 'a', 'b']);
+
+  vi.setSystemTime('2026-12-25T09:00:00.001Z');
+  expect((await send('three', 'c')).status).toBe(200);
+});
+
+it('says when the hourly limits end, for messages and for pictures (#3791)', async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.useFakeTimers({ now: Date.parse('2026-12-24T09:00:00.000Z'), toFake: ['Date'] });
+  const { send, upload } = await setup(vi.fn().mockResolvedValue({ reply: 'Hi.' }));
+  for (let sent = 0; sent < 60; sent += 1) expect((await send(`m${sent}`, 'hi')).status).toBe(200);
+  // A refused picture counts as well.
+  for (let sent = 0; sent < 20; sent += 1) expect((await upload()).status).toBe(415);
+  vi.setSystemTime('2026-12-24T09:20:00.000Z');
+  const details = { resetsAt: '2026-12-24T10:00:00.000Z' };
+  const [message, picture] = [await send('late', 'hi'), await upload()];
+  expect([message.status, picture.status]).toEqual([429, 429]);
+  expect(await message.json()).toEqual({ error: 'rate_limited', details });
+  expect(await picture.json()).toEqual({ error: 'conversation_upload_limit', details });
+  vi.setSystemTime('2026-12-24T10:00:00.000Z');
+  expect((await send('late', 'hi')).status).toBe(200);
 });
 
 it('turns the chats on only for OGM_GAME_CONVERSATION=on and validates the backends', async () => {

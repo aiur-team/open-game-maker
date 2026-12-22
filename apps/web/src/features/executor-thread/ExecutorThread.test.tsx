@@ -277,7 +277,7 @@ describe('executor thread', () => {
       });
       act(() => speak.mock.calls[0]![2]!.onError?.('voice-unavailable'));
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Could not play the Executor reply. Read it in the conversation. (voice: speech_playback_voice-unavailable)',
+        'Could not play the Executor reply. Read it in the conversation.',
       );
       expect(composer).toHaveAttribute('data-live-call');
       expect(journal.getByText('Image kept')).toBeVisible();

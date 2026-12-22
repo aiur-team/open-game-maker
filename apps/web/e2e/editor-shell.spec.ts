@@ -220,7 +220,7 @@ test('the message bar is the conversation itself: its draft stays while the chat
   await expect(navs(page)).toHaveCount(3);
 
   await field.press('Enter');
-  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent.');
   await expect(field).toHaveValue('Make the goblins faster');
   expect(await instance(page), 'the same game kept running').toBe(running);
 });

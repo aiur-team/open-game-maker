@@ -1,6 +1,7 @@
 import { VoiceClientError } from '@ogm/voice-client';
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../lib/api/client';
+import { agentsStartText } from '../energy/LimitReached';
 import { codedError, describeComposerError } from './composer-errors';
 
 describe('describeComposerError', () => {
@@ -35,7 +36,28 @@ describe('describeComposerError', () => {
     const failure = describeComposerError({ action, error });
     expect(failure.code).toBe(code);
     expect(failure.text.startsWith(text)).toBe(true);
-    expect(failure.text.endsWith(`(${action}: ${code})`)).toBe(true);
+    // The code is for the report only (#3791).
+    expect(failure.text).not.toContain(code);
+  });
+
+  it.each([
+    ['rate_limited', '09:20:00.000', 'Message limit reached. You can write again', '09:20'],
+    ['conversation_daily_limit', '09:20:00.001', 'Message limit reached. You can write again', '09:21'],
+    ['conversation_upload_limit', '09:20:59.000', 'Picture limit reached. You can send pictures again', '09:21'],
+  ])('says that %s is a limit, and the first full minute after it (#3791)', (code, reset, text, shown) => {
+    const error = new ApiError(429, { error: code, details: { resetsAt: `2026-12-24T${reset}Z` } });
+    const until = agentsStartText(`2026-12-24T${shown}:00.000Z`);
+    expect(describeComposerError({ action: 'send', error }).text).toBe(`${text} ${until}.`);
+  });
+
+  it('says that a limit without a time is a limit', () => {
+    for (const body of [{ error: 'rate_limited' }, undefined])
+      expect(describeComposerError({ action: 'send', error: new ApiError(429, body) }).text).toBe(
+        'Message limit reached. Try again later.',
+      );
+    expect(describeComposerError({ action: 'voice', error: new ApiError(429, {}) }).text).toBe(
+      'Voice could not start.',
+    );
   });
 
   it('tells the creator how to allow the microphone in Safari', () => {

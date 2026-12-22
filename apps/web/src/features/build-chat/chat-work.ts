@@ -40,7 +40,7 @@ export function refusalLine(code: string): string {
   if (code === 'allowance_exceeded' || code === 'energy_limit_reached')
     return "I couldn't start that: today's allowance is used up.";
   if (code === 'platform_cap_reached') return "I couldn't start that: the studio is at its limit for now.";
-  if (code === 'rate_limited') return "I couldn't start that: too many changes at once. Ask again in a minute.";
+  if (code === 'rate_limited') return "I couldn't start that: too many changes in one hour. Ask again later.";
   return "I couldn't start that change.";
 }
 

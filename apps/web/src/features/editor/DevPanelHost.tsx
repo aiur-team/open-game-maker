@@ -182,8 +182,8 @@ export function DevPanelHost({
         })}
         <GlassEditorPick
           id="chat"
-          disabled={Boolean(agentEditDisabledReason)}
-          title={agentEditDisabledReason}
+          disabled={Boolean(navigation.chatDisabledReason)}
+          title={navigation.chatDisabledReason}
           onClick={() => {
             arena?.close();
             setSelected(undefined);

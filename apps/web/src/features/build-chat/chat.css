@@ -211,6 +211,15 @@
   gap: 8px;
 }
 
+/* What stopped the last try, under the box. It looks like the chat's other notices (.ogm-message-system). */
+.build-chat-composer-stack > [role='alert'] {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-message-system-font);
+  text-align: center;
+}
+
 .build-chat-composer-chrome {
   position: relative;
   min-width: 0;
