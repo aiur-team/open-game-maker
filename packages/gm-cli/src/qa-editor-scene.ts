@@ -1,7 +1,8 @@
 import { gameScene } from './qa-editor-game.js';
-import type { EditorPlace } from './qa-editor-plan.js';
-import { openEditor, press, until, SAVE_MS, type EditorRun } from './qa-editor-run.js';
-import { backToEdit, openPlace, playShows } from './qa-editor-walk.js';
+import { placeCard } from './qa-editor-place.js';
+import { editorPlaces, type EditorPlace } from './qa-editor-plan.js';
+import { NotCovered, openEditor, press, until, SAVE_MS, type EditorRun } from './qa-editor-run.js';
+import { backToEdit, button, openPlace, playShows } from './qa-editor-walk.js';
 
 type SceneDoc = { layers?: Record<string, { tiles?: Record<string, unknown> }>; objects?: Record<string, unknown> };
 type OpenScene = { rev: number; doc: SceneDoc; models?: Record<string, unknown>; sprites?: Record<string, unknown> };
@@ -21,6 +22,57 @@ export function scenePieces(doc: unknown): Record<string, number> {
   return count;
 }
 
+const readScene = async ({ api }: EditorRun, id: string) =>
+  (await api.call('GET', `/editor/scenes/${encodeURIComponent(id)}`)) as OpenScene;
+
+/** The chip whose cards can draw a floor on a scene of this category: the one with the brush, else its first cards. */
+export function floorCards({ category }: EditorPlace): EditorPlace | undefined {
+  const cards = editorPlaces([category], []).filter(({ kind }) => kind === 'assets');
+  return cards.find(({ chip }) => chip?.kind === 'assets' && chip.brush) ?? cards[0];
+}
+
+/**
+ * Paints a small floor on the open scene and saves it: a game has nothing to play in an empty one, and may want a few
+ * cells in one piece. Without a brush it is a single piece.
+ */
+export async function paintFloor(run: EditorRun, id: string, cards: EditorPlace): Promise<true> {
+  const { page, panel } = run;
+  const save = page.locator('.map-save');
+  await save.waitFor({ timeout: run.waitMs });
+  await openPlace(run, cards);
+  const brush = button(panel, 'Brush');
+  const paints = (await brush.isVisible()) && (await brush.isEnabled());
+  if (paints && (await brush.getAttribute('aria-pressed')) !== 'true') await press(brush);
+  const all = panel.locator('.scr .tile[aria-pressed]');
+  await all
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .catch(() => {
+      throw new NotCovered(`${cards.label} shows no cards to paint with`);
+    });
+  const floors = all.and(panel.getByRole('button', { name: /\b(floor|ground)\b/iu }));
+  const spot = await placeCard(run, ((await floors.count()) ? floors : all).first(), () => save.isEnabled());
+  /* The mark under the mouse is the cell. A line past its middle goes from cell to cell over their sides, on a square
+     map and on a diamond one, and a second line below it makes the floor wide enough to stand on. */
+  const cell = paints && (await page.locator('.ev-canvas .gst > svg').first().boundingBox());
+  if (cell) {
+    const [left, right] = [spot.x - 1.25 * cell.width, spot.x + 1.25 * cell.width];
+    const [upper, lower] = [spot.y + cell.height / 4, spot.y + 1.25 * cell.height];
+    await page.mouse.move(left, upper);
+    await page.mouse.down();
+    await page.mouse.move(right, upper, { steps: 20 });
+    await page.mouse.move(right, lower, { steps: 8 });
+    await page.mouse.move(left, lower, { steps: 20 });
+    await page.mouse.up();
+  }
+  await press(save);
+  return until(
+    'the scene was not saved with its floor',
+    SAVE_MS,
+    async () => total(scenePieces((await readScene(run, id)).doc)) > 0,
+  );
+}
+
 /** A draft of the check's own, so that no scene of the game is touched. */
 async function draftScene(run: EditorRun): Promise<string> {
   const body = { name: `Editor check ${run.size.id} cards` };
@@ -35,16 +87,12 @@ export const takesScenes = ({ category }: EditorPlace) =>
   (category.canvas === 'level' && category.subcategories.some(({ kind }) => kind === 'scenes'));
 
 /** Puts the first card on an open map scene and saves it with the map's own Save, then takes it back, deletes it and plays it. */
-export async function placeOnScene(
-  run: EditorRun,
-  place: EditorPlace,
-  spotOf: () => Promise<{ x: number; y: number }>,
-) {
-  const { page, panel, api } = run;
+export async function placeOnScene(run: EditorRun, place: EditorPlace) {
+  const { page, panel } = run;
   const label = `${place.label}, map scene`;
   const top = page.locator('.ctop');
   const save = page.locator('.map-save');
-  const read = async (id: string) => (await api.call('GET', `/editor/scenes/${encodeURIComponent(id)}`)) as OpenScene;
+  const read = (id: string) => readScene(run, id);
   const id = await run.step(label, 'open a draft scene', async () => {
     const scene = await draftScene(run);
     await openEditor(run, scene);
@@ -65,12 +113,16 @@ export async function placeOnScene(
     });
   const before = await read(id);
   const card = panel.locator('.scr .tile[aria-pressed]').first();
+  await card.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  if (!(await card.isVisible())) {
+    run.add({ place: label, step: 'place a thing and save', status: 'not covered', reason: 'it shows no cards' });
+    return;
+  }
   const name = await card.getAttribute('aria-label');
   const asset =
     place.chip?.kind === 'assets' ? place.chip.items?.find((item) => item.label === name)?.asset : undefined;
   const count = (doc: unknown) => (asset ? (scenePieces(doc)[asset] ?? 0) : total(scenePieces(doc)));
   const had = count(before.doc);
-  const spot = await spotOf();
   /** Presses the map's Save and waits for the scene on the server to have so many of the piece. */
   const saved = async (want: number) => {
     await press(save);
@@ -79,17 +131,15 @@ export async function placeOnScene(
       return now === want || `the saved scene has ${now} of it, not ${want}`;
     });
   };
-  const placed = await run.step(label, `place ${name} and save`, async () => {
+  const spot = await run.step(label, `place ${name} and save`, async () => {
     if (!(await card.isEnabled())) throw new Error('its cards are there, but none of them can be pressed');
     if (asset && !before.models?.[asset] && !before.sprites?.[asset])
       throw new Error(`the game's checkout does not have ${asset}, so the editor cannot place it`);
-    await press(card);
-    await page.mouse.click(spot.x, spot.y);
-    await until('nothing was placed on the free cell', SAVE_MS, async () => (await save.isEnabled()) || false);
+    const taken = await placeCard(run, card, () => save.isEnabled());
     await saved(had + 1);
-    return true;
+    return taken;
   });
-  if (!placed) return;
+  if (!spot) return;
   const step = (name: 'Undo' | 'Redo') => press(top.getByRole('button', { name, exact: true }));
   await run.step(label, 'one Undo takes the piece back', async () => {
     await step('Undo');

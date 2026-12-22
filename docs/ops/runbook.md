@@ -1161,8 +1161,9 @@ output folder holds the design as it was, should a machine crash in between. Thr
 the saves and their undos, the scenes that the check made stay deleted, and a catalogue pick and a rating each leave
 commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
 
-On a map, a card goes onto the level and onto a map scene. The check makes a draft scene for each chip and deletes it
-again, so no scene of the game changes. A card can only stand in a scene when the game's checkout has its asset.
+On a map with scenes, a card goes onto a map scene, because the level may take no pieces where the game stands. The level
+itself is then "not covered". The check makes a draft scene for each chip and deletes it again, so no scene of the game
+changes. A card can only stand in a scene when the game's checkout has its asset.
 
 The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
 check's to fix. What a game's manifest or the editor is known to lack is "not covered"
