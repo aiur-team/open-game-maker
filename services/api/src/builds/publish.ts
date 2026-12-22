@@ -34,6 +34,7 @@ import {
   validateBuildArchive,
 } from './build-validation.js';
 import { readStagedRelease } from './release-notes.js';
+import { packageScenePool } from '../scenes/packaged-pool.js';
 import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
@@ -183,6 +184,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       deps.db.update(schema.builds).set({ artifactPath: buildTarget }).where(eq(schema.builds.id, build.id)).run();
 
       await mkdir(join(deps.config.gamesRoot, job.gameId), { recursive: true });
+      await packageScenePool(deps, job.gameId, files, manifest);
       await completeBuildCache({
         root: deps.config.gamesRoot,
         files,

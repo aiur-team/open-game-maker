@@ -104,6 +104,24 @@ empty pool. Each individual scene response must also fit within the host bridge'
 its envelope); oversized scenes are listed but their reads reject. Games remain responsible for validating scene
 content and handling missing or unavailable pools.
 
+**Settings and the pool (#3020).** What the creator decides about a scene lives beside its document, in
+`scene_settings`: its name, the values for the `fields` the game declares (`editorCategories`, kind `scenes`), whether
+it is in the pool, and what the game's own check last said about it. The document does not change, because every build
+parses it strictly. A scene nobody has decided about is in the creator's own pool, as before. A scene that is out of
+the pool, refused by the game or deleted is not. Deleting keeps the scene's history and its id.
+
+A game that declares a pool commits no pool file for its creator's scenes. Publishing writes them into the build's
+`scene-pool.v1.json` before the build is hashed and sealed, scene by scene:
+
+- in the pool, and accepted by the game at exactly its current revision and values: that revision goes in, with its
+  `fields`;
+- out of the pool, refused or deleted: it stays out, even when the build's own file holds it;
+- in the pool but not checked since it last changed: nothing changes, so only a copy the build's own file already holds
+  plays;
+- in the build's own file only, such as a fork's scenes from its original: it stays.
+
+A pool over the limits, or a file that does not parse, fails the publish with the reason instead of shipping a part.
+
 ## Storage
 
 The revision rules live in `@ogm/design-log` as pure functions (`commitScene`, `diffScene`, `migrateScene`) over a

@@ -49,7 +49,9 @@ Build the layout as a scene document with the set adapter (`gm scene pull <game>
 are assembled, not placed"). Placeholders are fine; scale is not optional. Play it with `gm run` and walk the critical
 path: can you see where to go from every room entrance? Fix the layout before dressing.
 
-When a game uses approved saved scenes at runtime, pull each scene from the game daemon's shared scene store and check
+A game that declares a pool in its editor (`editorCategories`, a `scenes` subcategory) needs no pool file for the
+creator's scenes: publishing puts every scene that is in the pool, and that the game's `loadScene` accepted, into the
+build. When any other game uses approved saved scenes at runtime, pull each scene from the game daemon's shared scene store and check
 that the working copy's `baseRev` and document are the approved revision; `gm scene pull` returns the latest head.
 Commit a source `scene-pool.v1.json` as `{ "version": 1, "scenes": [{ "rev": <baseRev>, "doc": <doc> }] }` and make
 the game build copy it to the artifact root (for a Vite game, `public/scene-pool.v1.json` does this). Keep each document
