@@ -15,6 +15,8 @@ const logoFile = fileURLToPath(
 );
 const source = [{ path: logo, width: 1600 }];
 const optimizedLogo = { width: 1600, height: 900, sources: { avif: source, webp: source, png: source } };
+const art = [{ path: cover, width: 1600 }];
+const optimizedCover = { width: 1600, height: 900, sources: { avif: art, webp: art, png: art } };
 const base = {
   ownerId: 'u1',
   repo: null,
@@ -32,6 +34,7 @@ const games = [
     title: 'Optimized Goblin',
     releaseState: 'coming_soon',
     logoImage: optimizedLogo,
+    coverImage: optimizedCover,
     updatedAt: '2026-12-03T00:00:00Z',
   },
   {
@@ -98,7 +101,11 @@ test('half saturates direct and responsive logos in the list while preserving ar
   await expect(direct.locator('.game-cover')).toHaveCSS('filter', 'none');
   await expect(optimized.locator('picture.game-display-picture > .game-logo')).toHaveCount(1);
   await expectHalfSaturated(optimized.locator('.game-logo'));
-  await expect(direct.locator('.game-cover > [data-cover-slot]')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(direct.locator('.game-cover-image')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(optimized.locator('picture.game-display-picture > .game-cover-image')).toHaveCSS(
+    'filter',
+    'grayscale(1)',
+  );
   await expect(direct.locator('.game-new-badge')).toHaveCSS('filter', 'none');
   const released = page.getByRole('button', { name: 'Released Goblin' }).locator('.game-logo');
   await expect(released).not.toHaveCSS('filter', /saturate/);
@@ -113,7 +120,7 @@ test('half saturates the opened spotlight logo', async ({ page }, testInfo) => {
   await image.evaluate((element: HTMLImageElement) => element.decode());
   await snapshot(page, testInfo, 'spotlight');
   await expectHalfSaturated(image);
-  await expect(spotlight.locator('.game-cover > [data-cover-slot]')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(spotlight.locator('.games-spotlight-media .game-cover-image')).toHaveCSS('filter', 'grayscale(1)');
   await expect(spotlight.locator('.game-new-badge')).toHaveCSS('filter', 'none');
 });
 
