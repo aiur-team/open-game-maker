@@ -128,6 +128,41 @@ it('opens with Alegreya game text and keeps an existing pick', async () => {
   expect(kept).not.toHaveBeenCalled();
 });
 
+it('does not choose a font again after Skip has cleared it', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({
+        assets: [
+          {
+            id: 'g',
+            title: 'Alegreya',
+            pack: { id: 'pack', title: 'Pack' },
+            license: 'OFL',
+            rights: { uses: ['in-game'] },
+            font: { family: 'Alegreya', style: 'Regular', weight: 400, italic: false, categories: ['serif'] },
+            previews: { source: '/api/catalog/g' },
+          },
+        ],
+        nextCursor: null,
+      }),
+    ),
+  );
+  const onChange = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const step = (value: Parameters<typeof FontsStep>[0]['value']) => (
+    <QueryClientProvider client={client}>
+      <FontsStep {...shell} value={value} onChange={onChange} />
+    </QueryClientProvider>
+  );
+  const view = render(step({}));
+  await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1));
+  view.rerender(step(onChange.mock.calls[0]![0]));
+  view.rerender(step({}));
+  expect(await screen.findByRole('button', { name: 'Alegreya' })).toHaveAttribute('aria-pressed', 'false');
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
 it('reports an empty font catalogue without inventing choices', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ assets: [], nextCursor: null }))));
   render(

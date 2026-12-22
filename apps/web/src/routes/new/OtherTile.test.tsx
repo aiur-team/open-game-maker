@@ -23,20 +23,6 @@ describe('OtherTile dictation', () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
-  it('keeps the field open while a genre saved earlier is cleared and retyped', () => {
-    function SavedGenre() {
-      const [genre, setGenre] = useState<string | undefined>('Harbour puzzle');
-      return <OtherTile title="Genre" full={false} value={genre} onChange={setGenre} />;
-    }
-    render(<SavedGenre />);
-    const field = screen.getByRole('textbox', { name: 'Your own genre' });
-    expect(field).not.toHaveFocus();
-    fireEvent.change(field, { target: { value: '' } });
-    fireEvent.change(field, { target: { value: 'Rally' } });
-    expect(screen.getByRole('textbox', { name: 'Your own genre' })).toBe(field);
-    expect(field).toHaveValue('Rally');
-  });
-
   it('marks a picked Other tile for limit feedback', () => {
     render(<OtherTile title="Vibe" value="Moonlit" full limitFeedback={1} onChange={vi.fn()} onFull={vi.fn()} />);
 
@@ -109,6 +95,20 @@ describe('OtherTile dictation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(onChange).toHaveBeenCalledWith('Very lon');
   });
+});
+
+it('keeps the field open while a genre saved earlier is cleared and retyped', () => {
+  function SavedGenre() {
+    const [genre, setGenre] = useState<string | undefined>('Harbour puzzle');
+    return <OtherTile title="Genre" full={false} value={genre} onChange={setGenre} />;
+  }
+  render(<SavedGenre />);
+  const field = screen.getByRole('textbox', { name: 'Your own genre' });
+  expect(field).not.toHaveFocus();
+  fireEvent.change(field, { target: { value: '' } });
+  fireEvent.change(field, { target: { value: 'Rally' } });
+  expect(screen.getByRole('textbox', { name: 'Your own genre' })).toBe(field);
+  expect(field).toHaveValue('Rally');
 });
 
 describe('OtherTile library controls (core 2423)', () => {
