@@ -330,6 +330,9 @@ describe('slots', () => {
     renderEditor({ slots, size: 'desktop' });
     press('Pick the goblin');
     expect(screen.getByText('About Goblin')).toBeVisible();
+    /* The settings scroll and Close stays put; editor-shell.spec.ts measures what is in view. */
+    expect(screen.getByText('About Goblin').closest('.scr')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Close properties' }).closest('.scr')).toBeNull();
     press('Close properties');
     await waitFor(() => expect(screen.queryByText('About Goblin')).toBeNull());
     expect(screen.getByRole('button', { name: 'Pick the goblin' })).toBeVisible();

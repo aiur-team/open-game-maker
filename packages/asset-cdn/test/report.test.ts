@@ -17,4 +17,13 @@ describe('month-to-date cost', () => {
     expect(reportLines({ ...report, capUsd: 5 })).toHaveLength(1);
     expect(reportLines({ ...report, capUsd: 4.99 }).at(-1)).toMatch(/^HS_ATTENTION cdn-budget: /u);
   });
+
+  it('raises workers-limit at 70% of the free requests a day, before sign-in stops', () => {
+    const report = { at: '2026-12-17T00:00:00.000Z', storedBytes: 0, objects: 0, costMonthToDateUsd: 0 };
+    expect(reportLines(report)).toHaveLength(1);
+    expect(reportLines({ ...report, workerRequests24h: 69_999 })).toHaveLength(1);
+    expect(reportLines({ ...report, workerRequests24h: 70_000 }).at(-1)).toMatch(
+      /^HS_ATTENTION workers-limit: 70000 /u,
+    );
+  });
 });

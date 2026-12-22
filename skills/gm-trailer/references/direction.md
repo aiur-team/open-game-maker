@@ -79,7 +79,8 @@ land on its downbeat.
 
 `selfcheck.py` fails a cut with too few shots, a shot over 4 s, an average over 2.5 s, an inventory item never
 shown, action under 35% of the runtime, an arc out of order (story shots with premise lines first, then the key
-moment, stages that never fall, the death with its closing line last) or an overlay over its word limit, a cut the
-scene detector cannot see, or a frozen (0.8 s) or black stretch. Then look: the contact sheet has one still per shot
+moment, stages that never fall, the death with its closing line last) or an overlay over its word limit, a hard cut the
+scene detector cannot see, or a frozen (0.8 s) or black stretch. The report lists dissolves for visual
+inspection. Then look: the contact sheet has one still per shot
 in order; read it and at least one frame every two seconds of the video, and watch it through with sound. Every
 location and every battle in the inventory must be visible in those stills.

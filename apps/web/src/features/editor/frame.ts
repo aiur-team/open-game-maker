@@ -37,8 +37,9 @@ import {
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
+import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
-import { FrameSceneWork } from './frame-scenes';
+import { FrameSceneWork, SCENE_CAPABILITIES, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 import { declaredPanelState } from './panel-reports';
 
@@ -66,13 +67,12 @@ export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload']
 export type Hd2dReport = Extract<GameToHost, { t: 'hd2d.scene' }>['payload'];
 
 export type GameLoadMeasurement = Pick<GameLoadDone, 'ms' | 'fetchedBytes' | 'cachedBytes'>;
-export type GameFrameState = {
+export type GameFrameState = FrameScenes & {
   bridgeState: 'connecting' | 'ready' | 'error';
   dropped: number;
   manifest?: GameManifest;
   /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
   manualAutoSave?: boolean;
-  sceneLoading?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -108,7 +108,8 @@ export type GameFrameController = FrameControls & {
   switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
-  applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
+  /** Without `refused`, a design the game refuses puts the frame in its error state. */
+  applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[], refused?: DesignRefused): void;
   editorAction?(id: string): void;
   /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
   loadScene?(opening: SceneOpening): Promise<string | undefined>;
@@ -258,34 +259,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let wrongOriginDrops = 0;
   let disposed = false;
   let current: Omit<GameFrameState, 'dropped'> = { bridgeState: 'connecting' };
-  type FrameDesign = { rev: number; doc: DesignDoc };
-  type PendingDesign = { design: FrameDesign; id?: string };
-  let appliedDesign: FrameDesign | undefined;
-  let pendingDesign: PendingDesign | undefined;
-  let sentDesignCount = 0;
   let frame!: FrameLike;
+  const designs = new FrameDesigns(() => frame);
+  const sendDesign: GameFrameController['applyDesign'] = (...design) => designs.send(...design);
   let pauseHolds = 0;
   let startupRestorePending = options.startupRestore !== undefined;
   const resumeFrame = () => {
     if (!disposed && !startupRestorePending && pauseHolds === 0 && options.canResume?.() !== false)
       frame.send('lifecycle.resume', {});
-  };
-  const sendDesign = (rev: number, doc: DesignDoc, patches: readonly Patch[]) => {
-    const prior = pendingDesign;
-    const pending: PendingDesign = { design: { rev, doc } };
-    pendingDesign = pending;
-    sentDesignCount += 1;
-    try {
-      if (frame.sendTracked) {
-        pending.id = frame.sendTracked('design.apply', { rev, doc, patches: [...patches] });
-        if (!pending.id) throw new Error('Design update was not sent');
-      } else if ((frame.send('design.apply', { rev, doc, patches: [...patches] }) as unknown) === false) {
-        throw new Error('Design update was not sent');
-      }
-    } catch (error) {
-      if (pendingDesign === pending) pendingDesign = prior;
-      throw error;
-    }
   };
   let stopEntryVolume: (() => void) | undefined;
   let entryReleased = false;
@@ -436,7 +417,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     marks: FrameReadyArgs[1],
     startupHold: FrameReadyArgs[2],
     manualAutoSave: FrameReadyArgs[3],
-    sceneLoading: FrameReadyArgs[4],
+    scenes: FrameScenes,
   ) => {
     if (disposed || current.bridgeState === 'error') return;
     startupRestorePending = false;
@@ -448,7 +429,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       bridgeState: 'ready',
       manifest,
       manualAutoSave,
-      sceneLoading,
+      ...scenes,
       load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
     };
     armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
@@ -481,7 +462,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       ...(options.startupRestore ? { startupHold: true } : {}),
       playerIndex: 0,
       capabilities: [
-        'scenes',
+        ...SCENE_CAPABILITIES,
         'events.achievement',
         ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
         ...(options.hostBack ? ['host.back'] : []),
@@ -523,13 +504,13 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           frame.send('navigation.back', {});
         }
       },
-      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave, sceneLoading, sceneTry) => {
         if (current.bridgeState === 'error') return;
         reportUnknownControls(manifest);
         // The games host forwards the existing game-ready event for legacy builds; new SDKs also send load.frame.
         expectsFirstFrame = true;
         sendDesign(options.design.rev, options.design.doc, []);
-        const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, sceneLoading);
+        const finish = () => finishStartup(manifest, marks, startupHold, manualAutoSave, { sceneLoading, sceneTry });
         if (!options.startupRestore) return finish();
         let timer: ReturnType<typeof setTimeout>;
         let restoring = true;
@@ -567,7 +548,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
               frame.restoreSave!(save, { allowLegacyAck: !manifest.asyncSaves }).then(() => resolve(), reject);
             });
             if (restoring && !timedOut && !disposed && (currentMode === 'play' || options.onStartupRestored)) {
-              if (options.onStartupRestored && (!appliedDesign || pendingDesign)) {
+              if (options.onStartupRestored && !designs.confirmed) {
                 throw new Error('startup design was not confirmed');
               }
               await options.onStartupRestoreSuccess?.();
@@ -635,8 +616,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         /* The game declined an optional command and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
         if (failure.code === 'apply_failed') {
-          appliedDesign = undefined;
-          pendingDesign = undefined;
+          if (designs.refuse(failure.message, failure.replyTo)) return;
+          designs.lose();
           pendingStartupRestore?.reject(new Error(failure.message));
           pendingStartupRestore = undefined;
         }
@@ -690,12 +671,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   }
   if (options.gateEntryAudio) frame.iframe?.addEventListener('load', onEntryLoad);
 
-  const stopDesignApplied = frame.on('design.applied', ({ rev }, replyTo) => {
-    if (!pendingDesign || pendingDesign.design.rev !== rev) return;
-    if (pendingDesign.id !== replyTo && (replyTo || sentDesignCount !== 1)) return;
-    appliedDesign = pendingDesign.design;
-    pendingDesign = undefined;
-  });
+  const stopDesignApplied = frame.on('design.applied', ({ rev }, replyTo) => designs.accept(rev, replyTo));
   const stopStartupWrites = frame.on('save.write', (save) => {
     const migration = (save as { reason?: string }).reason === 'migration';
     if (
@@ -794,10 +770,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     captureReport: () => frame.captureReport?.() ?? Promise.resolve(undefined),
     captureSave: (payload) => frame.captureSave?.(payload) ?? Promise.reject(new Error('Snapshot capture unavailable')),
     captureDesign: () => {
-      if (!appliedDesign || pendingDesign) throw new Error('Design update is not confirmed');
-      return structuredClone({ ...appliedDesign, buildId: options.buildId });
+      if (!designs.confirmed) throw new Error('Design update is not confirmed');
+      return structuredClone({ ...designs.confirmed, buildId: options.buildId });
     },
-    captureDesignVersion: () => sentDesignCount,
+    captureDesignVersion: () => designs.sent,
     captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
     seekReplay: async (replay, targetTick) => {
       if (!frame.request) throw new Error('game frame does not support replay');

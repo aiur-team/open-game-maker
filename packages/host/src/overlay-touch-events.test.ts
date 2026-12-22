@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 
-import { BRIDGE_MAX_MSGS_PER_S } from '@ogm/contracts/bridge';
 import type { ActionFrame } from '@ogm/contracts/input';
 
 import { TouchOverlay } from './overlay.js';
@@ -55,7 +54,7 @@ it('forwards two independent touch contacts and cancels them when the overlay st
   }
 });
 
-function stickOverlay(coarse = true) {
+function stickOverlay(coarse = true, touchEvents = true) {
   const layer = document.createElement('div');
   document.body.append(layer);
   const frames: ActionFrame[] = [];
@@ -74,7 +73,7 @@ function stickOverlay(coarse = true) {
         gameplay: {
           layout: 'stick',
           stick: 'move',
-          touchEvents: true,
+          touchEvents,
           buttons: [{ action: 'back', icon: 'back', label: 'Back', behavior: 'tap' }],
         },
         menu: { layout: 'tap', buttons: [{ action: 'back', icon: 'back', label: 'Back', behavior: 'tap' }] },
@@ -131,9 +130,90 @@ it('keeps the moves of a fast screen under the bridge limit, which would drop th
       vi.advanceTimersByTime(4);
     }
     vi.advanceTimersByTime(16);
-    expect(frames.length).toBeLessThan(BRIDGE_MAX_MSGS_PER_S * 0.6);
+    /* A game built on an older core still drops what the app sends past 120 messages a second. */
+    expect(frames.length).toBeLessThan(120 * 0.6);
     expect(frames.at(-1)?.actions).toMatchObject({ move: { x: 0, y: -1 } });
     expect(frames.flatMap((frame) => frame.touches ?? []).map(({ kind }) => kind)).toEqual(['start', 'end']);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
+it('gives the game a tap on the area of the stick, but never a touch that steers or stays', () => {
+  vi.useFakeTimers();
+  const { layer, frames, overlay, point, close } = stickOverlay();
+  const contacts = () => frames.splice(0).flatMap((frame) => frame.touches ?? []);
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 120, 60);
+    vi.advanceTimersByTime(80);
+    point(zone, 'pointerup', 1, 121, 60);
+    vi.advanceTimersByTime(40);
+    expect(contacts()).toEqual([{ kind: 'start', id: 1, position: { x: 0.105, y: 0.1 } }]);
+    vi.advanceTimersByTime(200);
+    expect(contacts()).toEqual([{ kind: 'end', id: 1, position: { x: 0.105, y: 0.1 } }]);
+
+    point(zone, 'pointerdown', 2, 120, 60);
+    point(zone, 'pointermove', 2, 150, 60);
+    point(zone, 'pointerup', 2, 120, 60);
+    point(zone, 'pointerdown', 3, 120, 60);
+    vi.advanceTimersByTime(600);
+    point(zone, 'pointerup', 3, 120, 60);
+    vi.advanceTimersByTime(200);
+    expect(contacts()).toEqual([]);
+
+    point(zone, 'pointerdown', 4, 120, 60);
+    point(zone, 'pointerup', 4, 120, 60);
+    overlay.setEnabled(false);
+    vi.advanceTimersByTime(200);
+    expect(contacts().map(({ kind, id }) => [kind, id])).toEqual([
+      ['start', 4],
+      ['cancel', 4],
+    ]);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
+it('keeps a touch that reuses the id of a tap on the stick that is still ending', () => {
+  vi.useFakeTimers();
+  const { layer, frames, surface, point, close } = stickOverlay();
+  const contacts = () => frames.splice(0).flatMap((frame) => (frame.touches ?? []).map(({ kind, id }) => [kind, id]));
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 0, 120, 60);
+    point(zone, 'pointerup', 0, 120, 60);
+    vi.advanceTimersByTime(60);
+    expect(contacts()).toEqual([['start', 0]]);
+    point(surface()!, 'pointerdown', 0, 200, 80);
+    vi.advanceTimersByTime(300);
+    expect(contacts()).toEqual([
+      ['end', 0],
+      ['start', 0],
+    ]);
+    point(surface()!, 'pointerup', 0, 200, 80);
+    vi.advanceTimersByTime(40);
+    expect(contacts()).toEqual([['end', 0]]);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
+it('keeps a tap on the stick from a game that did not ask for touches', () => {
+  vi.useFakeTimers();
+  const { layer, frames, surface, point, close } = stickOverlay(true, false);
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 120, 60);
+    vi.advanceTimersByTime(80);
+    point(zone, 'pointerup', 1, 120, 60);
+    vi.advanceTimersByTime(300);
+    expect(surface()).toBeNull();
+    expect(frames.length).toBeGreaterThan(0);
+    expect(frames.filter(({ actions, touches }) => touches || actions.back)).toEqual([]);
   } finally {
     close();
     vi.useRealTimers();

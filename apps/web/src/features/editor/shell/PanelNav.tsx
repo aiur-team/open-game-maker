@@ -101,7 +101,7 @@ function RightPanel({ onCollapse, children, section, ...panel }: PanelNavProps) 
               <EditorIcon name="down" size={18} />
             </GlassBoardButton>
           </div>
-          {section}
+          <div className="scr">{section}</div>
         </div>
       ) : null}
     </section>

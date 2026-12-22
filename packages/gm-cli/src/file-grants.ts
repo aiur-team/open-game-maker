@@ -1,24 +1,48 @@
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, posix, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 import { freeLibraryHashes } from '@ogm/asset-cards';
 import { grantsFile, hostFileGrants, standalonePublishGrants, type HostFileGrant } from '@ogm/asset-cards/host-grants';
+import { holdsStreetAddress } from '@ogm/commit/local-boundary';
 import type { AssetsLock } from '@ogm/contracts';
 
 import { CommandError } from './command.js';
 import { sha256File } from './lock.js';
+import type { ReleaseGit } from './publish-history.js';
+
+function mayNeedStreetGrant(source: string, path: string): boolean {
+  const file = join(source, path);
+  if (!lstatSync(file).isFile()) return false;
+  const bytes = readFileSync(file);
+  if (bytes.includes(0)) return false;
+  return holdsStreetAddress({
+    path,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+    text: bytes.toString('utf8'),
+  });
+}
 
 /** What the host grants a standalone game for this publish; nothing for a game in a shared repository. */
 export async function publishGrants(standalone: boolean, ...host: Parameters<typeof standalonePublishGrants>) {
   if (!standalone) return { record: () => ({}) };
   const { blobs, files } = await standalonePublishGrants(...host);
   const [home, game] = host;
-  /** Kept with the build. A grant that the host changed while the game was building does not cover it. */
-  const record = () => {
+  /**
+   * Kept with the build. A grant that the host changed while the game was building does not cover it. Staging already
+   * refused every file without its grant except a street address, so with one in the source the record stays open: that
+   * build counts as one that may hold granted files, also after its grant is gone (#3732).
+   */
+  const record = (source: string, git: ReleaseGit): { hostFileGrants?: boolean } => {
     if (!isDeepStrictEqual(hostFileGrants(home, game), files))
       throw new CommandError('the host file grants changed while the game was building; run gm publish again');
-    return { hostFileGrants: !!files?.length };
+    if (files?.length) return { hostFileGrants: true };
+    const listed = git(['-C', source, 'ls-files', '-z']);
+    if (!listed.ok) throw new CommandError('cannot list the files of the published source');
+    const paths = listed.out.split('\0').filter(Boolean);
+    return paths.some((path) => mayNeedStreetGrant(source, path)) ? {} : { hostFileGrants: false };
   };
   return { blobs, files, record };
 }

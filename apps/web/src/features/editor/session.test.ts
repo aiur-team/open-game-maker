@@ -230,7 +230,7 @@ it('reverts preview membership and scalar values locally, with undo and redo', a
   });
   expect(store.getState().doc).toEqual(base);
   expect(store.getState().saved).toBe('not-saved');
-  expect(applyDesign).toHaveBeenLastCalledWith(base, [], 7);
+  expect(applyDesign).toHaveBeenLastCalledWith(base, [], 7, expect.any(Function));
   await store.getState().undo();
   expect(store.getState().doc.entities[extraId]).toEqual(extra);
   expect(store.getState().doc.entities[entityId]!.props['enemy.speed']).toBe(4);

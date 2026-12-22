@@ -1589,6 +1589,9 @@
                         "minItems": 3,
                         "maxItems": 3
                       },
+                      "rotationY": {
+                        "type": "number"
+                      },
                       "data": {}
                     },
                     "required": [
@@ -5578,6 +5581,15 @@
                               },
                               "touchEvents": {
                                 "type": "boolean"
+                              },
+                              "padButtons": {
+                                "maxItems": 8,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 32
+                                }
                               },
                               "pc": {
                                 "type": "object",

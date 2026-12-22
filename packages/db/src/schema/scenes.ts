@@ -39,3 +39,28 @@ export const sceneRevisions = sqliteTable(
     check('scene_revisions_rev_check', sql`${table.rev} >= 1`),
   ],
 );
+
+/**
+ * What the creator decided about a scene (#3020). It lives beside the document because every published build carries a
+ * strict copy of the document's schema. A scene without a row is one nobody has decided about yet.
+ */
+export const sceneSettings = sqliteTable(
+  'scene_settings',
+  {
+    gameId: text('game_id')
+      .notNull()
+      .references(() => games.id, { onDelete: 'cascade' }),
+    scene: text('scene').notNull(),
+    /** The creator's name for it: empty until they give a new scene one, null for a scene that goes by its id. */
+    name: text('name'),
+    /** JSON: the creator's values for the fields the game declares, by field id. */
+    fields: text('fields').notNull().default('{}'),
+    inPool: integer('in_pool', { mode: 'boolean' }).notNull(),
+    /** The revision the game's own check last saw with these fields, and why it refused the scene, if it did. */
+    checkedRev: integer('checked_rev'),
+    refused: text('refused'),
+    /** A deleted scene keeps its history and its id, because the game's repository may still hold a copy. */
+    deletedAt: text('deleted_at'),
+  },
+  (table) => [primaryKey({ columns: [table.gameId, table.scene] })],
+);
