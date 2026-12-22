@@ -1101,6 +1101,20 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
 
+## Check the whole editor on the preview
+
+Run this on the API host from the repository root, whose approved boards it compares with. `ops/bin/ogm-qa-session` renews
+the QA maker's session in `qa.env`; the game must be one that account may edit, and nobody else may have it open.
+
+```sh
+gm qa editor --game <qa-game-id>
+```
+
+Every change is undone after its step, also when the step fails or the run is stopped with Ctrl+C. `before.json` in the
+output folder holds the design as it was, should a machine crash in between. Three traces stay: the game's history has
+the saves and their undos, the scene that the check made stays deleted, and a catalogue pick and a rating each leave
+commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
+
 ## Check real chat replies on the preview
 
 Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
