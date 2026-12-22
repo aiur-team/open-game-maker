@@ -102,13 +102,14 @@ The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room
 
 ## Joining during a match
 
-In host mode a newcomer drops in during a match. In a per-seat match every page waits for the input of every seat, so a new seat would stop it until its page has loaded, and end it when that page closes (#3875). Such a match takes in only the players who have a seat in it:
+In host mode a newcomer drops in during a match. In a per-seat match every page waits for the input of every seat, so a new seat would stop it until its page has loaded, and end it when that page closes (#3875). Such a match takes in only the players who have a seat in it, also while its host is in the editor:
 
 | Who joins during a per-seat match | Answer |
 | --- | --- |
 | a player inside his window, or on a second device | his seat |
 | anybody else who has a seat once it is over: a friend with the link, a player who left or was away too long, one the start did not wait for | `ROOM_FULL` with status 425 (`MATCH_RUNNING_STATUS`): his page asks again every two seconds and is in when the match ends |
-| somebody for whom no seat stays free | `ROOM_FULL` with status 429, unless spectators may watch |
+| somebody for whom no seat stays free | `ROOM_FULL` with status 429 |
+| anybody without a seat, where the room takes spectators and no seat is empty now | he watches |
 | a player who was sent out | `SEAT_TAKEN` |
 
 The refusal comes before the join, so the players of the match hear nothing of it. An app from before reads "Room is full".

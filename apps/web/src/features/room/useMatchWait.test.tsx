@@ -26,7 +26,7 @@ function setup(initialProps: Props) {
 }
 
 it('takes away the pause menu that a player left locked, and lets him open it again', () => {
-  const { awayHold, rerender, result } = setup({ status: 'joining', frameShown: false });
+  const { awayHold, rerender, result } = setup({ status: 'connecting', frameShown: false });
   // He looked at another app while the game was loading.
   awayHold.current = true;
   act(() => result.current.setOpen(true));
