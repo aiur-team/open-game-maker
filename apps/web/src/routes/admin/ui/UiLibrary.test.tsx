@@ -23,10 +23,8 @@ vi.mock('../../../components/glass/catalogue/animation-stage', () => ({
  * The catalogue is how agents find a component before writing their own (Kevin 2026-12-11: "a storybook style page
  * that makes it quick and easy for agents to pull off the shelf elements"). A component nobody can find gets rebuilt
  * on a screen, so every export of the library must be catalogued.
- *
- * Some of these tests draw the whole library more than once, which takes over 5 seconds on a busy machine (#3816).
  */
-describe('UI library catalogue', { timeout: 30_000 }, () => {
+describe('UI library catalogue', () => {
   it('lists every component the library exports', () => {
     const catalogued = new Set(COLLECTIONS.flatMap((c) => c.entries.flatMap((e) => e.exports)));
     const exported = Object.keys(library).filter((name) => /^[A-Z]/.test(name));
@@ -200,7 +198,7 @@ describe('UI library catalogue', { timeout: 30_000 }, () => {
       vi.unstubAllGlobals();
     }
   });
-});
+}, 30_000); // Some draw the whole library more than once: over 5 seconds on a busy machine (#3816).
 
 describe('glass rim token', () => {
   /* Kevin 2026-12-11: the #2156 edge change "didn't show up on most elements because they don't read the shared token". */
