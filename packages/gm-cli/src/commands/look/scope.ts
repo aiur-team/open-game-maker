@@ -7,7 +7,7 @@ import { printJson } from '../../context.js';
 import { reviewScreens, SCREEN, sheetPath } from '../../look/screens.js';
 import { captureMetadataPath } from '../../look/run-provenance.js';
 import { SCOPE, sha256, visualInputs, type Scope, type StillEvidence, type LookProof } from '../../look/scope.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameDir, gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { blobId, judge, newestLook, readLooks } from './check.js';
 import { STILL } from '../shot/index.js';
 
@@ -23,7 +23,7 @@ export const command: GmCommand = {
     const [name, extra] = args;
     if (!name || extra || !SCREEN.test(name)) throw new UsageError('name one screen', 'gm look scope add <screen>');
     const root = workspaceRoot(ctx.cwd);
-    const game = gameDir(ctx.cwd, root);
+    const game = gameMetadataDir(ctx.cwd, root);
     const screen = reviewScreens(game).find((item) => item.name === name);
     if (!screen) throw new UsageError(`no approved target for "${name}"`, 'record the screen in review/decisions.json');
     if (!screen.target)
@@ -82,7 +82,7 @@ export const command: GmCommand = {
       const path = relative(root, absolute).split(sep).join('/');
       if (
         path.startsWith('../') ||
-        relative(game, absolute).startsWith('..') ||
+        relative(gameDir(ctx.cwd, root), absolute).startsWith('..') ||
         !STILL.test(basename(absolute)) ||
         !existsSync(absolute)
       )

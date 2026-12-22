@@ -15,7 +15,13 @@ function checkout(home: string, origin: string, config: (sample: string) => stri
     title: 'Lantern',
     repo: 'example/lantern',
     port: 4210,
-    pin: { sha: 'a'.repeat(40), manifest: {}, lock: '', files: [], upstream: { path: '', content: '' } },
+    pin: {
+      sha: 'a'.repeat(40),
+      manifest: { scripts: { lint: 'eslint .' } },
+      lock: '',
+      files: [],
+      upstream: { path: '', content: '' },
+    },
   });
   for (const file of files) {
     mkdirSync(join(dir, dirname(file.path)), { recursive: true });
@@ -31,7 +37,7 @@ function checkout(home: string, origin: string, config: (sample: string) => stri
 async function register(origin: string, config: (sample: string) => string = (sample) => sample) {
   const home = tempDir();
   const dir = checkout(home, origin, config);
-  const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => {
+  const fetchMock = vi.fn<typeof fetch>(async () => {
     return new Response(JSON.stringify({ id: 'g-lantern', ownerId: 'u-owner' }), { status: 201 });
   });
   vi.stubGlobal('fetch', fetchMock);

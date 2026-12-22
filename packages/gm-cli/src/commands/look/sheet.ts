@@ -5,7 +5,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { retiredTargets, reviewScreens, SCREEN, sheetPath, targetPath } from '../../look/screens.js';
-import { gameDir } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 
 export const command: GmCommand = {
   name: 'look sheet',
@@ -22,7 +22,7 @@ export const command: GmCommand = {
       throw new UsageError('name one screen (lowercase letters, digits and -)', 'gm look sheet select --still <png>');
     if (typeof flags.still !== 'string')
       throw new UsageError('--still is required', 'gm look sheet select --still <png>');
-    const game = gameDir(ctx.cwd);
+    const game = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
     let target: string | undefined;
     if (typeof flags.target === 'string') {
       target = resolve(ctx.cwd, flags.target);

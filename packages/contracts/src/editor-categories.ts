@@ -149,8 +149,11 @@ export const editorCategorySchema = z
       .string()
       .regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/)
       .optional(),
-    /** Where its cards go: the arena's test layout, or the open map scene. Without one it places nothing. */
-    canvas: z.enum(['arena', 'scene']).optional(),
+    /**
+     * Where its cards go: the arena's test layout, the open map scene, or the level the game is showing, whose cards
+     * become entities in the game's design. Without one it places nothing.
+     */
+    canvas: z.enum(['arena', 'scene', 'level']).optional(),
     subcategories: listOf(editorSubcategorySchema, 12),
     settings: z.looseObject(controlSet).optional(),
   })

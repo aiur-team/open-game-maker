@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 import { gameManifestSchema } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { botControls, botKeys, controlNames, type BotControls, type BotKey } from '@ogm/gm-verify';
 import { z } from 'zod';
 
@@ -30,6 +31,12 @@ const sourceManifestSchema = z.looseObject({
     })
     .optional(),
 });
+
+/** The game folder the caller named, or its overlay when they named an overlay fork's root. */
+export function playtestGame(cwd: string, named: string): string {
+  const folder = resolve(cwd, named);
+  return overlayDirectory(folder) ?? folder;
+}
 
 /**
  * The modes `gm qa playtest` plays and the keys its bot may press, from the game's `gm.manifest.json`. A game that

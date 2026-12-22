@@ -150,6 +150,9 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 `gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
 publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
+For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
+core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
+[the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -977,7 +980,9 @@ and the selected build budget fails when a group exceeds its limit.
 An audio entry in a `lazy:music` or `lazy:music-<name>` group builds as streamed music whatever its file is named. A
 `lazy:<group>-<name>` group with no budget of its own uses `assetBudgets.lazy.<group>`. A music card picked in the editor
 is locked into `lazy:music-slots`; the commit records 16 MiB mobile and 32 MiB desktop for that group when the game
-tracks neither `music-slots` nor `music`.
+tracks neither `music-slots` nor `music`. In that group the limit is for each song, not the total, because the game
+downloads a song when it plays: a creator can add whole albums. For the same reason that group may hold more than the 48
+files of every other group. The build prints the total and names a song that is too big.
 
 A sprite card that lists several sheets — a SmallScaleInt character's action sheets, for instance — publishes every
 sheet its `meta.sprite` names, not only the primary file. Each one appears in the manifest's `files` record and in the

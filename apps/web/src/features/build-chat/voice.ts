@@ -1,4 +1,4 @@
-import { api, ApiError } from '../../lib/api/client';
+import { api, ApiError, type ApiInit } from '../../lib/api/client';
 
 import type { VoiceTarget, VoiceTokenRequest } from '@ogm/contracts';
 import { VoiceClientError, type DictationConnection, type FrameOf } from '@ogm/voice-client';
@@ -17,7 +17,7 @@ export type VoiceAvailability =
 
 type VoiceTokenResponse = { token: string; url: string; expires_at: string };
 
-type ProbeOptions = Omit<VoiceTokenRequest, 'target'> & { reauthenticate?: boolean; signal?: AbortSignal };
+type ProbeOptions = Omit<VoiceTokenRequest, 'target'> & Pick<ApiInit, 'reauthenticate'> & { signal?: AbortSignal };
 
 export async function probeVoice(
   target: VoiceTarget,
@@ -60,8 +60,11 @@ export function voiceProbeFailure(error: unknown): VoiceAvailability {
 
 export function connectDictation(
   target: VoiceTarget,
-  { registerBriefing = true }: { registerBriefing?: boolean } = {},
+  {
+    registerBriefing = true,
+    reauthenticate = true,
+  }: { registerBriefing?: boolean } & Pick<ApiInit, 'reauthenticate'> = {},
 ): Promise<DictationConnection> {
   const path = registerBriefing ? '/voice/dictation-token' : '/voice/dictation-token?briefing=false';
-  return api<VoiceTokenResponse>(path, { method: 'POST', reauthenticate: true, json: { target } });
+  return api<VoiceTokenResponse>(path, { method: 'POST', reauthenticate, json: { target } });
 }

@@ -13,10 +13,13 @@ import {
   settleMedia,
   swipeDeckFailures,
 } from './qa-review-checks.js';
+import type { ReviewE2eConfig, ViewportOutcome, ViewportResult } from './qa-review-e2e-types.js';
+import { watchTransfer } from './qa-transfer.js';
 import { ticketDetailSteps } from './qa-ticket-detail-e2e.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
-type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
+type Context = Awaited<ReturnType<Browser['newContext']>>;
+type Page = Awaited<ReturnType<Context['newPage']>>;
 
 /** The four sizes the review deck is approved at: phone and tablet, portrait and landscape. */
 export const REVIEW_VIEWPORTS = [
@@ -25,28 +28,6 @@ export const REVIEW_VIEWPORTS = [
   { width: 820, height: 1180 },
   { width: 1180, height: 820 },
 ] as const;
-
-export type ReviewE2eConfig = {
-  /** The app the creator opens, e.g. the deployed origin. */
-  origin: string;
-  /** The API the host reaches directly for the internal QA routes. */
-  api: string;
-  internalToken: string;
-  cookie: { name: string; value: string };
-  out: string;
-  /** Test-only: hides the round's note box, the regression the run must catch. */
-  injectRegression: boolean;
-  /** Test-only: the review picture's URL answers 404, a broken media URL the run must catch. */
-  breakMedia: boolean;
-  /** One id per run, so a viewport's fixtures never meet another's. */
-  stamp: string;
-  /** Run creator-accessible checks only; owner verdicts are checked separately. */
-  creatorOnly?: boolean;
-  /** The lease must still own the isolated daemon when every fixture is seeded. */
-  daemonLease?: string;
-};
-
-export type ViewportResult = { viewport: string; ok: boolean; failure?: string; stills: string[]; url?: string };
 
 export const NOTE = 'QA note';
 export const PICK_NOTE = 'QA pick';
@@ -130,15 +111,14 @@ async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
 }
 
 async function runViewport(
-  browser: Browser,
+  context: Context,
   config: ReviewE2eConfig,
   viewport: { width: number; height: number },
-): Promise<ViewportResult> {
+): Promise<ViewportOutcome> {
   const name = `${viewport.width}x${viewport.height}`;
   const run = `${config.stamp}-${name}`;
   const stills: string[] = [];
   const media = (file: string) => readFileSync(new URL(file, MEDIA_DIR)).toString('base64');
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true });
   let ticketPage: Page | undefined;
   let reviewPage: Page | undefined;
   // Whether --break-media found the review picture to break; a run that broke nothing proves nothing.
@@ -372,7 +352,6 @@ async function runViewport(
       };
     return { viewport: name, ok: false, failure, stills, ...(url ? { url } : {}) };
   } finally {
-    await context.close();
     await internal(config, `/review-fixtures/${run}`, { method: 'DELETE' }).catch(() => undefined);
     await internal(config, `/ticket-fixtures/${run}`, { method: 'DELETE' }).catch(() => undefined);
   }
@@ -385,6 +364,17 @@ export async function reviewE2e(browser: Browser, config: ReviewE2eConfig): Prom
   await internal(config, '/review-fixtures', { method: 'DELETE' });
   await internal(config, '/ticket-fixtures', { method: 'DELETE' });
   const results: ViewportResult[] = [];
-  for (const viewport of REVIEW_VIEWPORTS) results.push(await runViewport(browser, config, viewport));
+  const { openQaContext } = await import('@ogm/gm-verify');
+  // --break-media sets a route, which turns the HTTP cache off.
+  const kept = config.breakMedia ? undefined : config.cache;
+  for (const viewport of REVIEW_VIEWPORTS) {
+    const { context, cache } = await openQaContext(browser, { viewport, deviceScaleFactor: 2, hasTouch: true }, kept);
+    const transfer = watchTransfer(context, cache);
+    try {
+      results.push({ ...(await runViewport(context, config, viewport)), transfer: await transfer() });
+    } finally {
+      await context.close();
+    }
+  }
   return results;
 }
