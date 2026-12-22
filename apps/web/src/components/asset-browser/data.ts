@@ -105,8 +105,6 @@ export function asBrowserItem(
     ours: asset.id.startsWith('t3:') || asset.pack.id.endsWith('-generated'),
     canAllow: asset.rights.uses.includes('in-game'),
     state: dislike ? 'disliked' : allowed ? 'allowed' : approved ? 'unallowed' : undefined,
-    subtitle: dislike ? 'Disliked' : approved && !allowed ? 'Not yet allowed' : undefined,
-    dislike,
     ...(audio
       ? {
           audio: {

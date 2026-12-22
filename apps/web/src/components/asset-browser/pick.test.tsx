@@ -194,11 +194,14 @@ it('keeps a thumb that changed while the one before it was being saved', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
   fireEvent.click(button('Thumbs up on the selection'));
   fireEvent.click(button('Apply to the selection'));
-  await waitFor(() => expect(button('Apply to the selection')).toBeDisabled());
+  // It can only go in the slot once the game has saved that it is allowed.
+  expect(button('Add to Floors')).toBeDisabled();
   fireEvent.click(button('Thumbs down on the selection'));
   saved();
+  const row = button('Review not-approved, thumbs up').closest('[data-asset-state]');
+  await waitFor(() => expect(row).toHaveAttribute('data-asset-state', 'allowed'));
   // The check still applies the thumb that shows; it must not turn into the one that fills the slot.
-  await waitFor(() => expect(button('Apply to the selection')).toBeEnabled());
+  expect(button('Apply to the selection')).toBeEnabled();
   expect(button('Thumbs down on the selection')).toHaveAttribute('aria-pressed', 'true');
   expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
   expect(names()).toEqual([]);
@@ -211,7 +214,7 @@ it('keeps the selection and its thumb when saving fails, so the check works agai
   fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
   fireEvent.click(button('Thumbs up on the selection'));
   fireEvent.click(button('Apply to the selection'));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not update the game assets. Try again.');
+  expect(await screen.findByText('Could not save reviews. Try again.')).toBeVisible();
   expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(button('Apply to the selection'));
   await waitFor(() => expect(button('Add to Floors')).toBeEnabled());

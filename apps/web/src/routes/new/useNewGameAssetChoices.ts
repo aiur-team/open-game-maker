@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ScopeChoices } from '@ogm/contracts';
-import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
+import type { SoundRatings } from '../../components/asset-browser/use-asset-ratings';
 import type { AssetBrowserItem, AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import { useKept } from '../../features/scope-chat/wizard-memory';
 import { emptyAdjustSelection } from './adjust-selection';

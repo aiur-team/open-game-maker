@@ -2,7 +2,7 @@ import { ScopeChoices } from '@ogm/contracts/browser';
 import { createElement, type PropsWithChildren } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
+import type { SoundReview } from '../../components/asset-browser/use-asset-ratings';
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoices';

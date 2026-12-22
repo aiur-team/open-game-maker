@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { AssetBrowser, type SoundRatings } from './AssetBrowser';
+import { AssetBrowser } from './AssetBrowser';
+import type { SoundRatings } from './use-asset-ratings';
 import { NEW_GAME_VISUAL_KINDS, newGameVisualRoot, type StyleChoice } from '../../routes/new/catalog';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));

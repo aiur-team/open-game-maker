@@ -57,6 +57,7 @@ export function AssetBrowserRatingsDialog({
               key={item.id}
               rating={{ ...entries.get(item.id), item }}
               readOnly={ratings.readOnly}
+              noteOnDislike={ratings.noteOnDislike}
               onChange={(vote, note) => ratings.onChange(item, vote, note)}
               onRemove={(button) => remove(item, button)}
             />
@@ -70,11 +71,13 @@ export function AssetBrowserRatingsDialog({
 function RatingRow({
   rating: { item, vote, note = '' },
   readOnly,
+  noteOnDislike,
   onChange,
   onRemove,
 }: {
   rating: AssetBrowserRating;
   readOnly?: boolean;
+  noteOnDislike?: boolean;
   onChange(vote: AssetBrowserVote | null | undefined, note?: string): void;
   onRemove(button: HTMLElement): void;
 }) {
@@ -102,6 +105,7 @@ function RatingRow({
           placeholder="Note"
           value={draft}
           maxLength={500}
+          disabled={noteOnDislike && vote !== 'avoid'}
           readOnly={readOnly}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={save}

@@ -16,6 +16,13 @@ import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { lib, Row, type Collection } from './shared';
 
+type DemoRating = { vote?: AssetBrowserVote; note?: string };
+const totalsOf = ({ vote, note }: DemoRating) => ({
+  up: Number(vote === 'want'),
+  down: Number(vote === 'avoid'),
+  notes: Number(!!note),
+});
+
 function AssetBrowserDemo() {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
@@ -64,10 +71,10 @@ function AssetBrowserDemo() {
               note: note === undefined ? prior.note : note,
             })),
         })}
-        reviewTotals={{ up: Number(review.review === 'want'), down: Number(review.review === 'avoid') }}
+        reviewTotals={totalsOf({ vote: review.review ?? undefined, note: review.note })}
         onToggle={(item) => setSelected((current) => (current.length ? [] : [item]))}
         onClear={() => setSelected([])}
-        onAttach={() => setSelected([])}
+        done={{ label: 'Attach to chat', onDone: () => setSelected([]) }}
       />
       <AudioBrowserDemo />
     </div>
@@ -84,26 +91,27 @@ const demoTrack: AssetBrowserItem = {
 function AudioBrowserDemo() {
   const [selected, setSelected] = useState(false);
   const [marked, setMarked] = useState<AssetBrowserVote>();
-  const [rating, setRating] = useState<{ vote?: AssetBrowserVote; note?: string }>({});
+  const [rating, setRating] = useState<DemoRating>({});
+  const rate = (vote?: AssetBrowserVote | null, note?: string) =>
+    setRating((prior) => ({
+      vote: vote === undefined ? prior.vote : (vote ?? undefined),
+      note: note === undefined ? prior.note : note,
+    }));
   const toggle = () => setSelected((current) => !current);
   return (
     <GlassAssetBrowser
       surface="newgame"
       audioLayout
-      draftReviews
       breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
       tracks={[demoTrack]}
       albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
       view={{ title: 'Music', count: 1, selected, onToggle: toggle }}
       selected={selected ? [demoTrack] : []}
-      reviewTotals={{ up: Number(rating.vote === 'want'), down: Number(rating.vote === 'avoid') }}
+      itemReview={(item) => ({ title: item.name, ...rating, canAllow: true, onApply: rate })}
+      reviewTotals={totalsOf(rating)}
       ratings={{
         entries: rating.vote || rating.note ? [{ item: demoTrack, ...rating }] : [],
-        onChange: (_, vote, note) =>
-          setRating((prior) => ({
-            vote: vote === undefined ? prior.vote : (vote ?? undefined),
-            note: note === undefined ? prior.note : note,
-          })),
+        onChange: (_, vote, note) => rate(vote, note),
       }}
       onToggle={toggle}
       onClear={() => setSelected(false)}
@@ -111,10 +119,13 @@ function AudioBrowserDemo() {
         vote: marked,
         canAllow: true,
         onVote: (vote) => setMarked((current) => (current === vote ? undefined : vote)),
+      }}
+      done={{
+        label: 'Apply to the selection',
         onDone:
           marked &&
           (() => {
-            setRating({ vote: marked });
+            rate(marked);
             setMarked(undefined);
             setSelected(false);
           }),

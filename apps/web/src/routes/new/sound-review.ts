@@ -1,4 +1,4 @@
-import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
+import type { SoundRatings } from '../../components/asset-browser/use-asset-ratings';
 import { api, ApiError } from '../../lib/api/client';
 import { sendKnownAssets } from './adjust-resolve';
 
