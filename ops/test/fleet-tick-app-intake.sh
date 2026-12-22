@@ -79,6 +79,8 @@ def sh(args, **kwargs):
     global discover_stdout
     if args[:3] == ["gm", "work", "messages"]:
         assert args[4:] == ["--unread", "--json"] and args[3].startswith("example/games#")
+        if messages_exit is None:
+            raise FileNotFoundError("gm")
         n = args[3].split("#")[1]
         return result(args, stdout=json.dumps({"messages": [] if n in read_by_worker else [{"key": "m1"}]}), code=messages_exit)
     if args[0] == "gm":
@@ -296,7 +298,7 @@ assert launches == [note("60"), ["og", "8"]], launches
 assert thresholds == [200, 200, 75], thresholds
 assert Path(tick.WORK_STATE).read_text() != seen_before
 assert run([], [message("60")], memory=False) == [row] and not launches
-for hold in ("hold", "hold:after-review", "pc:queued", "agent:paused", "agent:parked"):
+for hold in ("hold", "hold:after-review", "pc:queued", "agent:paused", "agent:parked", "agent:cancelled"):
     labels["60"].append(hold)
     assert run([row], []) == [row] and not launches, hold
     labels["60"].pop()
@@ -328,8 +330,8 @@ read_by_worker.add("60")
 assert run([row, "og 60 --resume"], [], load15=10) == ["core 92"]
 assert launches == [["--resume", "og", "60"]], launches
 read_by_worker.clear()
-messages_exit = 1
-assert run([row], []) == [row] and not launches  # the API is down: ask again next time
+for messages_exit in (1, None):  # the API is down or gm is missing: ask again next time
+    assert run([row], []) == [row] and not launches
 messages_exit = 0
 # The run a message starts also reads the Executor's comments, so it does a PR requeue's work. A note is kept.
 requeue = "og 60 --no-prepare --resume --force"
@@ -344,6 +346,7 @@ for owned in (["own:pc"], []):
     attentions.clear()
     assert run([], [message("60")]) == [] and not launches
     assert [a[:2] for a in attentions] == [("app-message", "og#60")], attentions
+    assert attentions[0][2].endswith("example/games#60 --unread")  # looking must not mark them read
     labels["60"] = ["source:app", "agent:human-review"]
 (state / "my-cloud-skip.txt").unlink()
 
@@ -461,9 +464,6 @@ for hold in ("pr-brake", "freeze-on"):
     assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"], hold
     assert launches == [["og", "8"]], launches
     (state / hold).unlink()
-# App work starts past the load limit, so the pause rule stops our own work first; or it would stop an edit it just started.
-labels.update({"80": ["source:app", "agent:in-progress"], "81": ["agent:in-progress"]})
-assert tick.urgency("og", "80") < tick.urgency("og", "81")
 
 # The path unit, the API and the tick must name one file, and the service's flag must reach the app-only pass.
 source = (root / "fleet-tick.py").read_text()

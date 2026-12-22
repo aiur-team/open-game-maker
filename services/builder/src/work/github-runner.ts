@@ -155,6 +155,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
     const generation = await generationOf(deps.request, ref);
     const applied = await act(view);
     const at = applied ? deps.events?.record(ref, kind, { key, generation, ...detail }) : undefined;
+    // After the record: the launcher asks the API which messages are unread.
+    if (applied && (kind === 'ticket.queued' || kind === 'message.posted')) await deps.wakeWorker?.();
     return { ref, key, generation, applied, at: at ?? new Date().toISOString() };
   }
 
@@ -173,7 +175,6 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         const missing = QUEUE_LABELS.filter((label) => !view.labels.includes(label));
         for (const label of missing) await deps.issues.ensureLabel(ref.repo, label, '6f42c1', 'queued by the app');
         if (missing.length) await deps.issues.addLabels(ref.repo, ref.issue, missing);
-        await deps.wakeWorker?.();
         return true;
       }),
 
@@ -184,7 +185,6 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         key,
         async () => {
           await commentOnce(deps.request, ref, messagePointer(ref, key), messageMarker(key));
-          await deps.wakeWorker?.();
           return true;
         },
         { text },

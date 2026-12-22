@@ -288,14 +288,16 @@ describe('GitHub work runner and the host launcher', () => {
     const github = fakeGitHub();
     const { db, sqlite } = openDb(':memory:');
     migrate({ sqlite });
-    const seen: { labels: string[]; comments: number }[] = [];
+    const events = createWorkEventLog(db);
+    const seen: { labels: string[]; comments: number; recorded: number }[] = [];
     const runner = createGitHubWorkRunner({
       issues: github.client,
       request: github.request,
-      events: createWorkEventLog(db),
+      events,
       wakeWorker: async () => {
         const { labels, comments } = github.issues.get(1)!;
-        seen.push({ labels: [...labels], comments: comments.length });
+        const recorded = events.list({ repo, issue: 1 }, 'message.posted').length;
+        seen.push({ labels: [...labels], comments: comments.length, recorded });
       },
     });
     const ref = await runner.file({ ...filing, key: 'job-1' });
@@ -303,10 +305,10 @@ describe('GitHub work runner and the host launcher', () => {
     const queued = ['game:blobs', 'source:app', 'agent:todo', 'agent:queued'];
     await runner.start(ref, 'start-1');
     await runner.start(ref, 'start-1');
-    expect(seen).toEqual([{ labels: queued, comments: 0 }]);
+    expect(seen).toEqual([{ labels: queued, comments: 0, recorded: 0 }]);
     await runner.message(ref, 'Make it higher still.', 'round-1');
     await runner.message(ref, 'Make it higher still.', 'round-1');
-    expect(seen.slice(1)).toEqual([{ labels: queued, comments: 1 }]);
+    expect(seen.slice(1)).toEqual([{ labels: queued, comments: 1, recorded: 1 }]);
 
     github.edit(ref.issue, (issue) => {
       issue.labels = ['source:app', 'agent:in-progress'];
