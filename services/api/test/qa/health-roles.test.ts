@@ -87,11 +87,18 @@ async function host() {
       .values({ gameId, userId: userId(role), sourceInviteId: id })
       .run();
   };
-  const share = (gameId: string, role: string, access: 'hide' | 'play' | 'edit') =>
+  /** What the owner chose for somebody. The API drops a Hide without an audit record: an old default, not a choice. */
+  const share = (gameId: string, role: string, access: 'hide' | 'play' | 'edit') => {
+    const choice = { gameId, email: fixed(role), access };
     deps.db
       .insert(schema.gameAccess)
-      .values({ gameId, email: fixed(role), access, updatedBy: 'u_owner', updatedAt: at })
+      .values({ ...choice, updatedBy: 'u_owner', updatedAt: at })
       .run();
+    deps.db
+      .insert(schema.gameAccessAudit)
+      .values({ ...choice, id: `a_${gameId}`, actorId: 'u_owner', createdAt: at })
+      .run();
+  };
   /** Which accounts the check opens each game with, read from a copy of the database as on the host. */
   const checked = (): Record<string, string[]> => {
     const path = join(dir, 'ogm.sqlite3');
