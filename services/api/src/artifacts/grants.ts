@@ -8,7 +8,13 @@ import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
 import { hadFileGrants } from '../games/file-grants.js';
 import { isReviewAdmin } from '../games/review-admin.js';
-import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
+import {
+  currentPublishedBuild,
+  newestBuild,
+  publishedBuilds,
+  recentlySupersededBuild,
+  servesBuild,
+} from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { HttpError } from '../app/errors.js';
 import { authContextFor } from '../auth/routes.js';
@@ -56,6 +62,19 @@ export function canAccessDraft(
       ownerId: game.ownerId,
       gameAccess: getGameAccess(deps.db, game.id, principal.userId),
     }).ok
+  );
+}
+
+/** Whether somebody may play a build: the version players have or, for whoever may open drafts, main's newest (#3731). */
+export function canPlayBuild(
+  deps: AppDeps,
+  game: typeof schema.games.$inferSelect,
+  principal: Extract<Principal, { kind: 'user' }>,
+  buildId: string,
+): boolean {
+  return (
+    servesBuild(deps, game.id, buildId) ||
+    (newestBuild(deps, game.id) === buildId && canAccessDraft(deps, game, principal))
   );
 }
 
