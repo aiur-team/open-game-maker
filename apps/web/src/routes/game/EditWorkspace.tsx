@@ -31,6 +31,8 @@ type EditWorkspaceProps = {
   /** Editor v2: `editor` is the shell over the game, and the message bar is always pinned under it. */
   shell?: boolean;
   ticketChat?: boolean;
+  /** The game's name, over the messages of its own chat. A task's chat has a header with the task's name. */
+  chatTitle?: string;
   chatDisabledReason?: string;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -104,6 +106,7 @@ export function EditWorkspace({
   shell = false,
   panelChat = shell,
   ticketChat = false,
+  chatTitle,
   chatDisabledReason,
   onPanelMap,
   onPanelMapClose,
@@ -191,7 +194,7 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
-            {shell && chatOpen && !ticketChat ? <ChatHead onMinimise={() => setOpen(false)} /> : null}
+            {shell && chatOpen && !ticketChat ? <ChatHead title={chatTitle} onMinimise={() => setOpen(false)} /> : null}
             {chat}
           </GlassSheet>
         )}
@@ -296,6 +299,7 @@ export function GameEditWorkspace({
           ? tasks.length > 0
           : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
       }
+      chatTitle={conversation.title}
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}

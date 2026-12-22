@@ -90,6 +90,8 @@ for (const size of [portrait, landscape, desktop]) {
       const button = chat.getByRole('button', { name: close, exact: true });
       const [sheet, on] = [(await chat.boundingBox())!, (await button.boundingBox())!];
       expect(sheet.width).toBe(size === portrait ? size.width : 420);
+      /* ABChat.dc.html: .chat-sheet starts 250px down. */
+      if (size === portrait && job.aiurIssueNumber === null) expect(sheet.y).toBe(250);
       expect(sheet.x + sheet.width).toBeGreaterThanOrEqual(size.width - 16);
       expect(on.x).toBeGreaterThanOrEqual(sheet.x);
       expect(on.y).toBeGreaterThanOrEqual(sheet.y);
@@ -102,11 +104,9 @@ for (const size of [portrait, landscape, desktop]) {
       expect((await log.boundingBox())!.y, 'the messages end under the header').toBeGreaterThanOrEqual(
         head.y + head.height,
       );
-      if (job.aiurIssueNumber !== null) {
-        const title = chat.locator('.ticket-chat-header').getByRole('heading');
-        await expect(title).toHaveText(task);
-        expect((await title.boundingBox())!.width, 'room for the task’s own name').toBeGreaterThanOrEqual(200);
-      }
+      const title = chat.locator('.chat-head, .ticket-chat-header').getByRole('heading');
+      await expect(title).toHaveText(job.aiurIssueNumber === null ? 'Goblin Cellar' : task);
+      expect((await title.boundingBox())!.width, 'room for the name').toBeGreaterThanOrEqual(200);
       expect(await contrast(log.getByText('4-games.png'))).toBeGreaterThanOrEqual(4.5);
 
       await button.click();

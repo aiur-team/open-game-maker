@@ -417,17 +417,12 @@
     --aiur-composer-text-size: 16px;
   }
 }
-/* ChatA.dc.html's .chat-head, over the messages. It starts 13px down there (.chat-grab); the handle here is 22px. */
-.edit-workspace-chat > .chat-head {
-  display: flex;
-  flex: none;
-  justify-content: flex-end;
-  margin-top: -9px;
-  padding: 8px 12px 8px 18px;
+/* The open conversation is ABChat.dc.html's sheet across an upright phone, 250px down it. A phone too short for that
+   keeps the height every editor chat has. Elsewhere it takes the right panel's place, on the side where a task's own
+   chat opens. */
+.edit-workspace:has(> .ogm-board.ev[data-size='portrait']) {
+  --edit-chat-sheet: clamp(min(70cqh, 560px), 100cqh - var(--safe-t) - 250px, 640px);
 }
-
-/* The open conversation is ChatA's sheet across an upright phone. Elsewhere it takes the right panel's place, on the
-   side where a task's own chat opens. */
 .edit-workspace:has(> .ogm-board.ev) > .edit-workspace-chat:not(.library-composer, .ticket-chat) {
   width: 100%;
 }
