@@ -75,8 +75,10 @@ export const textEntryOptionsSchema = z.looseObject({
   maxLength: z.number().int().min(1).max(MAX_TEXT_ENTRY_LENGTH),
   charset: textEntryStringSchema.min(1).meta(textEntryLength).optional(),
   initial: textEntryValueSchema.optional(),
+  /** Replaces the kind's own heading, so a game that asks for several names can say whose name this is. */
+  title: z.string().trim().min(1).max(60).optional(),
 });
 export type TextEntryOptions = Pick<
   z.infer<typeof textEntryOptionsSchema>,
-  'kind' | 'maxLength' | 'charset' | 'initial'
+  'kind' | 'maxLength' | 'charset' | 'initial' | 'title'
 >;

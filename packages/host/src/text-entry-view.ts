@@ -63,7 +63,7 @@ export function mountTextEntry(
   const model = createTextEntry(request);
   const acceptsSpace = model.cells.some((cell) => cell.action === 'type' && cell.character === ' ');
   const view = createGlassTextEntry(document, {
-    title: TITLES[request.kind],
+    title: request.title ?? TITLES[request.kind],
     cells: model.cells,
     maxLength: request.maxLength,
     confirm,

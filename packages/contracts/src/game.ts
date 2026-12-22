@@ -95,6 +95,8 @@ export const gameManifestSchema = z.looseObject({
   genres: z.array(z.string().min(1).max(32)).max(4).optional(),
   /** Historical manifests may contain up to 160 characters; new publications use gameDescriptionSchema. */
   description: z.string().min(1).max(160).optional(),
+  /** The game's own credits, one line each ("Levels by Ada Example"). Its credits page shows them before the packs. */
+  credits: z.array(z.string().trim().min(1).max(80)).max(40).optional(),
   /** Extra tag names (vibe, art, world, players) shown as chips on the detail view. */
   tags: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Build-relative logo image under media/, displayed over game artwork. */
@@ -195,6 +197,7 @@ export function compatibleManifestField<T extends z.ZodType>(schema: T) {
 export const builtGameManifestSchema = gameManifestSchema.extend({
   /** A core that predates the field never checked it, and a bad declaration must not stop the game from loading. */
   editorCategories: compatibleManifestField(gameManifestSchema.shape.editorCategories),
+  credits: compatibleManifestField(gameManifestSchema.shape.credits),
   maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
   assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
   portable: compatibleManifestField(gameManifestSchema.shape.portable),

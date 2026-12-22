@@ -47,6 +47,11 @@ describe('live game builds', () => {
     if (description !== undefined) expect(issues(gameDescriptionSchema.safeParse(description))).toEqual([]);
   });
 
+  /* `credits` can name a creator's family, and this repository is public (#3833). */
+  it.each(manifests)('leaves the people in the credits out of $file', ({ doc }) => {
+    expect(Object.keys(doc as object)).not.toContain('credits');
+  });
+
   /* A published build inlines its manifest in `ready`; the host bridge uses the built manifest schema as its base. */
   it.each(manifests)('the bridge accepts the ready of $file', ({ doc }) => {
     const ready = { v: 1, id: 'g-2', t: 'ready', payload: { protocol: SDK_PROTOCOL, manifest: doc, marks: [] } };

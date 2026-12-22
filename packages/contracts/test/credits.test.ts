@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   contributionOf,
+  creditRows,
   creditsFromLock,
   mergeCreditsDocuments,
   renderCredits,
@@ -217,5 +218,67 @@ describe('asset credits', () => {
         { version: 1, packs: [{ ...pack, contributes: ['music', 'art'] }] },
       ]).packs[0]!.contributes,
     ).toEqual(['art', 'music']);
+  });
+});
+
+// The credits page names a licence only when it is a public one, and in words a player knows (#3833).
+describe('credit rows', () => {
+  const pack = (
+    id: string,
+    license: string,
+    credit: Partial<NonNullable<AssetsLock['assets'][number]['credit']>> = {},
+  ) => entry({ id: `t1:${id}/a@1`, license, credit: { ...entry().credit!, pack: id, title: id, ...credit } });
+  const rows = (...assets: AssetsLock['assets']) => creditRows(creditsFromLock({ assets }).packs);
+
+  it.each([
+    ['CC0-1.0', 'CC0'],
+    ['CC-BY-4.0', 'CC BY 4.0'],
+    ['CC-BY-SA-3.0', 'CC BY-SA 3.0'],
+    ['OFL-1.1', 'SIL Open Font License'],
+    ['MIT', 'MIT'],
+    ['Zlib', 'zlib License'],
+    ['Public Domain', 'Public Domain'],
+    ['LicenseRef-made-by-agent', undefined],
+  ])('names the licence %s as %s and keeps the pack, its maker and its link', (license, name) => {
+    expect(rows(pack('tiles', license))).toEqual([
+      {
+        pack: 'tiles',
+        title: 'tiles',
+        role: 'art',
+        url: 'https://example.test/source',
+        maker: 'Example Artist',
+        license: name,
+      },
+    ]);
+  });
+
+  it('lists a changed pack once, with everything it gave the game', () => {
+    const changed = { source: { label: 'derived from tiles' }, title: 'Derived for this game' };
+    const derived = { ...pack('cellar:derived:tiles', 'LicenseRef-shop', changed), path: 'walk-sprite.png' };
+    expect(rows(pack('tiles', 'LicenseRef-shop'), derived)).toMatchObject([
+      { title: 'tiles', role: 'art · sprites', maker: 'Example Artist' },
+    ]);
+  });
+
+  // Dropping one of these would lose the only mention of a maker or of a licence that has to be named.
+  it.each([
+    ['its original is not listed', []],
+    ['the original does not name its maker', [pack('tiles', 'CC-BY-4.0', { attribution: 'none required' })]],
+    ['the original has another licence', [pack('tiles', 'CC0-1.0')]],
+  ])('keeps a changed pack when %s', (_reason, originals) => {
+    const kept = rows(...originals, pack('cellar:derived:tiles', 'CC-BY-4.0', { source: { label: 'tiles' } }));
+    expect(kept).toHaveLength(originals.length + 1);
+    expect(kept).toContainEqual(
+      expect.objectContaining({ title: 'Tiles', maker: 'Example Artist', license: 'CC BY 4.0' }),
+    );
+  });
+
+  it('keeps a pack made from two others until both are listed', () => {
+    const mix = pack('cellar:derived:tiles+trees', 'CC0-1.0', { source: { label: 'tiles, trees' } });
+    expect(rows(pack('tiles', 'CC0-1.0'), mix).map((row) => row.title)).toEqual(['tiles', 'Tiles, Trees']);
+    expect(rows(pack('tiles', 'CC0-1.0'), pack('trees', 'CC0-1.0'), mix).map((row) => row.title)).toEqual([
+      'tiles',
+      'trees',
+    ]);
   });
 });

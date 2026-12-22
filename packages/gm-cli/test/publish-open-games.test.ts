@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { BoundaryVerdict, boundaryProfileTerms, githubCheckoutRepository } from '@ogm/contracts';
+import {
+  assetsLockSchema,
+  BoundaryVerdict,
+  boundaryProfileTerms,
+  codeCreditsSchema,
+  creditRows,
+  creditsFromLock,
+  githubCheckoutRepository,
+  type CreditPack,
+} from '@ogm/contracts';
 import { expect, it } from 'vitest';
 
 import { RealBoundaryGate } from '../../../services/commit/src/publish-gate/gate.js';
@@ -238,3 +247,42 @@ it.skipIf(!gameCheckout)(
   },
   300_000,
 );
+
+/** What the credits page loses from these packs: public licences with their makers, and internal codes it shows. */
+function creditFaults(packs: readonly CreditPack[]) {
+  const rows = creditRows(packs);
+  const owed = (pack: CreditPack) => `${pack.license}\n${pack.attribution}`;
+  const licensed = new Set(rows.filter(({ license }) => license).map(({ pack }) => pack));
+  const shown = new Set(packs.filter(({ pack }) => licensed.has(pack)).map(owed));
+  return {
+    lost: packs.filter((pack) => !pack.license.startsWith('LicenseRef-') && !shown.has(owed(pack))).length,
+    codes: rows.filter((row) => JSON.stringify(row).includes('LicenseRef-')).length,
+  };
+}
+
+// The credits page leaves out our own licence codes and a changed pack beside its original (#3833). Neither may cost a
+// maker the credit a public licence asks for, so this reads the locks the games really ship.
+it.skipIf(!gameCheckout)('names every public licence and its maker on the credits page of each Open Games game', () => {
+  const checkout = gameCheckout!;
+  const { tree } = committedGitTree(checkout, ref, 'games/');
+  const read = (path: string): unknown => {
+    const file = tree.find((entry) => entry.path === path);
+    return file && JSON.parse(readGit(checkout, 'cat-file', 'blob', file.sha!).toString());
+  };
+  const games = tree.flatMap(({ path }) => /^games\/([a-z0-9-]+)\/assets\.lock\.json$/u.exec(path)?.[1] ?? []);
+  if (baselineGames.some((slug) => !games.includes(slug))) throw new Error('Open Games checkout is missing locks');
+  // The locks are private and CI logs are public: report slugs and counts, and no error text from a lock.
+  const results = games.map((slug) => {
+    try {
+      const code = codeCreditsSchema.parse(read(`games/${slug}/code-credits.json`) ?? []);
+      const { packs } = creditsFromLock(assetsLockSchema.parse(read(`games/${slug}/assets.lock.json`)), code);
+      const { lost, codes } = creditFaults(packs);
+      return { ok: lost + codes === 0, line: `${slug}: ${lost} public licences lost, ${codes} codes shown` };
+    } catch {
+      return { ok: false, line: `${slug}: credits unreadable` };
+    }
+  });
+  const result = `Open Games credits\n${results.map(({ line }) => line).join('\n')}`;
+  if (results.some(({ ok }) => !ok)) throw new Error(result);
+  console.info(result);
+});
