@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { lockAssetIdSchema } from './assets.js';
 import { manifestLabelSchema as label } from './game-manifest-fields.js';
 
 const help = z.string().max(200);
@@ -19,28 +20,39 @@ export type Widget =
   | { kind: 'color'; palette?: string[] }
   | { kind: 'count'; min: number; max: number; semantics: 'param' | 'instances'; prefab?: string }
   | { kind: 'text'; maxLength: number }
-  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string }
+  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string; list?: boolean }
   | { kind: 'place'; prefab: string }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }
   | { kind: 'custom'; renderer: 'game-overlay'; id: string };
 
+export const sliderWidgetSchema = z.looseObject({
+  kind: z.literal('slider'),
+  min: z.number(),
+  max: z.number(),
+  step: z.number().positive().optional(),
+  unit: z.string().max(16).optional(),
+});
+export const toggleWidgetSchema = z.looseObject({ kind: z.literal('toggle') });
+export const choiceWidgetSchema = z.looseObject({
+  kind: z.literal('choice'),
+  options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
+});
+export const assetWidgetSchema = z.looseObject({
+  kind: z.literal('asset'),
+  assetKind: z.enum(['animation', 'music', 'sfx']),
+  rigId: z.string().min(1).max(200).optional(),
+  /** The value is a list of picks, such as the songs a floor shuffles, instead of one. */
+  list: z.boolean().optional(),
+});
+
 /** A4 §6 widget vocabulary plus B7 §3 `count.semantics`. */
 export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
   z.discriminatedUnion('kind', [
-    z.looseObject({
-      kind: z.literal('slider'),
-      min: z.number(),
-      max: z.number(),
-      step: z.number().positive().optional(),
-      unit: z.string().max(16).optional(),
-    }),
-    z.looseObject({ kind: z.literal('toggle') }),
-    z.looseObject({
-      kind: z.literal('choice'),
-      options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
-    }),
+    sliderWidgetSchema,
+    toggleWidgetSchema,
+    choiceWidgetSchema,
     z.looseObject({ kind: z.literal('color'), palette: z.array(z.string()).optional() }),
     z.looseObject({
       kind: z.literal('count'),
@@ -50,11 +62,7 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
       prefab: z.string().min(1).max(200).optional(),
     }),
     z.looseObject({ kind: z.literal('text'), maxLength: z.number().int().positive() }),
-    z.looseObject({
-      kind: z.literal('asset'),
-      assetKind: z.enum(['animation', 'music', 'sfx']),
-      rigId: z.string().min(1).max(200).optional(),
-    }),
+    assetWidgetSchema,
     z.looseObject({ kind: z.literal('place'), prefab: z.string().min(1) }),
     z.looseObject({ kind: z.literal('path') }),
     z.looseObject({ kind: z.literal('tilemap'), tileset: z.string().min(1) }),
@@ -103,11 +111,25 @@ export const arenaEnemySchema = z.looseObject({
 export const arenaPlacementSchema = z.looseObject({
   id: z.string().min(1).max(64),
   enemy: z.string().min(1).max(64),
+  /** The approved asset to show when the card came from the catalogue; `enemy` is then the subcategory it came from. */
+  asset: lockAssetIdSchema.optional(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
   data: z.unknown().optional(),
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
 export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
+
+/** The placed things to answer for with `editor.screen`. Each list replaces the last; an empty one stops. */
+export const screenTrackSchema = z.looseObject({ ids: z.array(z.string().min(1).max(200)).max(500) });
+/** Where the tracked things that moved are now, as 0..1 of the frame. One message holds them all (#3015). */
+export const screenReportSchema = z.looseObject({
+  things: z.array(
+    z.union([
+      z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
+      z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
+    ]),
+  ),
+});
 
 export const editorPanelSchema = z.looseObject({
   id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),

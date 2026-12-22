@@ -93,6 +93,10 @@ export interface GameInstance<D, S> {
   pick?(nx: number, ny: number): TargetRef[];
   /** Project a normalized frame point onto the editable surface, or return null when it misses. */
   screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
+  /**
+   * Where a placed thing is on screen, as 0..1 of the frame, or null when it is gone or out of view. `id` names a design
+   * entity or an arena placement. The editor selects, moves and deletes placed things by it.
+   */
   worldToScreen?(id: string): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
   setSelection?(ids: string[]): void;

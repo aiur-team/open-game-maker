@@ -7,6 +7,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
+import { declaresEditorAction } from './editor-declarations.js';
 import { captureGameSave } from './capture-game-save.js';
 import { createNativeSaveOperations, savePrivacy, type SaveFlushOptions } from './native-save-operations.js';
 import { EventRing } from './events.js';
@@ -17,6 +18,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { loadEditorScene, sceneSupport } from './scene-load.js';
+import { createScreenTracker, projectPoint } from './screen-tracker.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -260,6 +262,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     },
     onRestored: invalidateSaveThumbnail,
   });
+  const trackScreen = createScreenTracker(send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -448,6 +451,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       manualAutoSave: true,
       ...sceneSupport(instance),
+      ...(instance.worldToScreen ? { screenTracking: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -673,9 +677,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'editor.action': {
-          const declared = module.manifest.editorPanels?.some((panel) =>
-            panel.actions?.some((action) => action.id === envelope.payload.id),
-          );
+          const declared = declaresEditorAction(module.manifest, envelope.payload.id);
           if (active.mode !== 'edit' || !declared || !active.instance.editorAction) {
             send('error', { code: 'unsupported', message: 'editor action is unavailable' }, envelope.id);
             return;
@@ -741,17 +743,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           );
           return;
         case 'editor.project':
-          send(
-            'editor.projected',
-            {
-              position:
-                (envelope.payload.prefab === undefined
-                  ? active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y)
-                  : active.instance.screenToWorld?.(envelope.payload.x, envelope.payload.y, envelope.payload.prefab)) ??
-                null,
-            },
-            envelope.id,
-          );
+          send('editor.projected', projectPoint(active.instance, envelope.payload), envelope.id);
           return;
         case 'editor.validatePlacement':
           send(
@@ -763,6 +755,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
+        case 'editor.track':
+          return trackScreen(active, envelope.payload.ids);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';
