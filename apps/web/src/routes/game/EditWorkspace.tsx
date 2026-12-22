@@ -12,13 +12,14 @@ import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
 import type { EditorBar } from '../../features/editor/GameEditor';
+import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
-import { ChatUnavailable, MinimiseChat, usePinnedChat } from './PinnedChat';
+import { ChatHead, ChatUnavailable, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -170,7 +171,6 @@ export function EditWorkspace({
             placement="bottom"
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
-            {shell && chatOpen && !ticketChat ? <MinimiseChat onMinimise={() => setOpen(false)} /> : null}
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -187,6 +187,7 @@ export function EditWorkspace({
                 swipeFrom.current = undefined;
               }}
             />
+            {shell && chatOpen && !ticketChat ? <ChatHead onMinimise={() => setOpen(false)} /> : null}
             {chat}
           </GlassSheet>
         )}
@@ -284,7 +285,10 @@ export function GameEditWorkspace({
       editing={editing}
       shell={shell}
       panelChat={shell || panelChat}
-      ticketChat={(conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null}
+      /* The private conversation never shows a task's header, so it keeps the button that closes it. */
+      ticketChat={
+        !privateGameConversationEnabled() && (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+      }
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}

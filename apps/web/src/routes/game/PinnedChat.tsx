@@ -1,7 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
-import { GlassBoardButton } from '../../components/glass';
+import { GlassOrb } from '../../components/glass';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { EditorIcon } from '../../features/editor/shell';
 
@@ -33,11 +33,13 @@ export function usePinnedChat(pinned: boolean, openChat: () => void) {
   };
 }
 
-/** ChatA.dc.html's Minimise: the open conversation folds back to the message bar. */
-export const MinimiseChat = ({ onMinimise }: { onMinimise(): void }) => (
-  <GlassBoardButton className="orb sm chat-minimise" aria-label="Minimise" onClick={onMinimise}>
-    <EditorIcon name="down" size={18} />
-  </GlassBoardButton>
+/** ChatA.dc.html's head over the messages: its Minimise folds the open conversation back to the message bar. */
+export const ChatHead = ({ onMinimise }: { onMinimise(): void }) => (
+  <div className="chat-head">
+    <GlassOrb size="sm" aria-label="Minimise" onClick={onMinimise}>
+      <EditorIcon name="down" size={18} />
+    </GlassOrb>
+  </div>
 );
 
 /** The message bar where agent edits aren't available: it keeps its place, switched off, and says why. */
