@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
-import { useGameMenu } from '../../../app/GameMenu';
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
 import {
   CatalogueChip,
@@ -33,7 +32,6 @@ export function AllowlistScreen() {
   const { search, state } = useLocation();
   const outlet = useOutletContext<{ readOnly?: boolean; jobBranch?: string } | null>();
   const session = useSession().data;
-  const { setOpen } = useGameMenu();
   const gamePath = `/g/${encodeURIComponent(gameId)}`;
   const game = useQuery({
     queryKey: ['game', gameId, session?.user.id, session?.session?.id],
@@ -95,14 +93,9 @@ export function AllowlistScreen() {
         </GlassOrb>
         <h1>{returnToEditor ? `Add to ${game.data?.title ?? 'game'}` : 'Allowed assets'}</h1>
         {!returnToEditor && (
-          <>
-            <GlassOrb aria-label="Asset scope" onClick={() => navigate(`${gamePath}/assets/scope${search}`, { state })}>
-              <CatalogueIcon size={20} name="layers" />
-            </GlassOrb>
-            <GlassOrb aria-label="Menu" onClick={() => setOpen(true)}>
-              <CatalogueIcon size={20} name="menu" />
-            </GlassOrb>
-          </>
+          <GlassOrb aria-label="Asset scope" onClick={() => navigate(`${gamePath}/assets/scope${search}`, { state })}>
+            <CatalogueIcon size={20} name="layers" />
+          </GlassOrb>
         )}
       </header>
       {editorKind && (

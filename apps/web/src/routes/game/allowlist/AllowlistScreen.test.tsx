@@ -72,6 +72,8 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
   expect(screen.getByRole('button', { name: 'Allowed', pressed: true })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: 'Asset scope' })).toHaveClass('ogm-glass-orb');
+  // The studio menu is hidden on this page, so a button for it opened nothing and paused the next game (#3645).
+  expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Knight' })).getByRole('button', { name: 'Details' }));
   expect(screen.getByRole('dialog', { name: 'Knight' })).toBeVisible();
