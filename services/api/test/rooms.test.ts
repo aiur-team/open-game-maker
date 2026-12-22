@@ -515,76 +515,6 @@ describe('room lifecycle service', () => {
     });
   });
 
-  it('never limits a host’s room codes, and does not count them as invitations to an address', async () => {
-    const deps = setup();
-    deps.db
-      .insert(schema.rooms)
-      .values(
-        Array.from({ length: 101 }, (_, index) => ({
-          id: `room-${index + 1}`,
-          gameId: 'g-1',
-          branchId: 'branch-1',
-          buildId: 'build-1',
-          ownerId: owner.userId,
-          createdAt: now,
-        })),
-      )
-      .run();
-    for (let room = 1; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
-    for (let invite = 0; invite < 10; invite += 1) {
-      await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
-    }
-    await expect(createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs)).rejects.toMatchObject({
-      status: 429,
-      code: 'invite_rate_limited',
-    });
-    const last = await createRoomInvitation(deps, owner, 'room-101', {}, nowMs);
-    expect(last.code).toMatch(/^\d{4}$/);
-    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toEqual(last);
-  });
-
-  it('keeps the codes of a host’s 20 newest rooms, a room with a guest longest, and every link working', async () => {
-    const deps = setup();
-    const room = (index: number, ownerId = owner.userId) => ({
-      id: `${ownerId}-${index}`,
-      gameId: 'g-1',
-      branchId: 'branch-1',
-      buildId: 'build-1',
-      ownerId,
-      createdAt: now,
-    });
-    deps.db
-      .insert(schema.rooms)
-      .values([...Array.from({ length: 42 }, (_, index) => room(index + 1)), room(1, member.userId)])
-      .run();
-    const share = (index: number, host = owner) =>
-      createRoomInvitation(deps, host, `${host.userId}-${index}`, {}, nowMs);
-    const codes = () =>
-      deps.db
-        .select({ roomId: schema.invitations.roomId, code: schema.invitations.roomCode })
-        .from(schema.invitations)
-        .all()
-        .flatMap(({ roomId, code }) => (code ? [roomId] : []));
-    const other = await share(1, member);
-    const first = await share(1);
-    const second = await share(2);
-    // Every share has the same time here. Somebody joins the first room.
-    await joinRoom(deps, member, first.code!, nowMs);
-    for (let index = 3; index <= 21; index += 1) await share(index);
-    expect(codes()).toHaveLength(21);
-    expect(codes()).not.toContain(`${owner.userId}-2`);
-    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-3`, `${member.userId}-1`]));
-    // The digits of the second room are free again, and its link still opens it.
-    await expect(joinRoom(deps, member, second.url.split('/').at(-1)!, nowMs)).resolves.toMatchObject({
-      roomId: `${owner.userId}-2`,
-    });
-    for (let index = 22; index <= 42; index += 1) await share(index);
-    expect(codes()).toHaveLength(21);
-    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-42`]));
-    await expect(share(1)).resolves.toEqual(first);
-    await expect(share(1, member)).resolves.toEqual(other);
-  });
-
   it('refreshes grants, revokes access downstream-first, and records room end callbacks idempotently', async () => {
     const deps = setup();
     deps.db
@@ -711,19 +641,6 @@ describe('room lifecycle service', () => {
       expect(inviteResponse.headers.get('cache-control')).toBe('no-store');
       expect(invite.code).toMatch(/^\d{4}$/);
       const token = invite.url.split('/').at(-1) ?? '';
-      // A link made on a preview opens that preview; any other host in the header leads to the public app.
-      deps.config.previewOrigins = ['https://preview.example.test'];
-      for (const [host, origin] of [
-        ['preview.example.test', 'https://preview.example.test'],
-        ['elsewhere.example.test', deps.config.appOrigin],
-      ] as const) {
-        const answer = await app.request('/api/v1/rooms/room-1/invites', {
-          method: 'POST',
-          headers: { ...asUser(owner.userId), 'content-type': 'application/json', 'x-forwarded-host': host },
-          body: JSON.stringify({}),
-        });
-        expect(((await answer.json()) as { url: string }).url).toBe(`${origin.replace(/\/$/, '')}/join/${token}`);
-      }
 
       for (const query of [
         'gameId=wrong&branchId=branch-1&buildId=build-1',

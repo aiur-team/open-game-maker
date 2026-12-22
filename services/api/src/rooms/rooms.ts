@@ -219,11 +219,7 @@ export async function createRoomInvitation(
         deps,
         actor,
         { kind: 'room', email: input.email, gameId: room.gameId, roomId },
-        {
-          nowMs,
-          ttlMs: ROOM_INVITE_TTL_MS,
-          delivery: 'link',
-        },
+        { nowMs, ttlMs: ROOM_INVITE_TTL_MS, delivery: 'link' },
       )
     : openRoomShare(deps, room, nowMs, ROOM_INVITE_TTL_MS);
   const url = `${origin.replace(/\/$/, '')}/join/${created.token}`;
