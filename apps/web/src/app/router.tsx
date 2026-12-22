@@ -3,10 +3,11 @@ import { createBrowserRouter, matchPath, Navigate, useLocation, type RouteObject
 
 import { BuildChatDock } from '../features/build-chat/BuildChatDock';
 import { NameForm } from '../features/account/NameForm';
-import { GlassButton, GlassPane } from '../components/glass/Glass';
+import { GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
+import { AccountGap, SessionGate, useGap } from './AccountGap';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import { gameRootMode, type ScreenRoute } from './screen';
@@ -50,6 +51,10 @@ export function collectScreenRoutes(routeModules: Record<string, ScreenModule>):
       } else if (screen.path === '/' || screen.path === '/play/:ref') {
         element = <RequireNameIfSignedIn>{element}</RequireNameIfSignedIn>;
       }
+      // The title page needs no account, so it shows without an answer.
+      if (screen.auth === 'required' || screen.path === '/play/:ref' || screen.path === '/signin') {
+        element = <SessionGate>{element}</SessionGate>;
+      }
       element = <GameMenuProvider>{element}</GameMenuProvider>;
 
       return {
@@ -84,16 +89,9 @@ function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
 
 function RequireName({ children }: { children: ReactNode }) {
   const account = useCapability();
+  const gap = useGap(!account.data && account.isError, account.isPending);
+  if (gap) return <AccountGap ask={account.refetch} />;
   if (account.isPending) return null;
-  if (!account.data && account.isError)
-    return (
-      <div role="alert">
-        Could not load your account.{' '}
-        <GlassButton size="sm" onClick={() => void account.refetch()}>
-          Try again
-        </GlassButton>
-      </div>
-    );
   if (account.data?.nameSetupRequired)
     return (
       <main className="auth-screen signin-screen">

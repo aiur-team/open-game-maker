@@ -644,7 +644,7 @@ describe('BuildChatDock', () => {
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('keeps finished build settings without a direct-admission quote in the dock header', async () => {
+  it('shows a finished build no model settings and no direct-admission quote in the dock header', async () => {
     const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
     jobState.jobs = [finished];
     const { container } = renderDock();
@@ -653,7 +653,7 @@ describe('BuildChatDock', () => {
     const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     enterDraft(composer, draftText);
 
-    expect(screen.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
     expect(estimateApi).not.toHaveBeenCalled();
   });
 
