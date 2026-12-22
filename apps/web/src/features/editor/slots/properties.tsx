@@ -16,6 +16,8 @@ export default function Properties({ category, thing }: { category: EditorCatego
   useEffect(() => {
     if (gone) openProperties(undefined);
   }, [gone, openProperties]);
-  if (arena && placement) return <ArenaProperties category={category} arena={arena} placement={placement} />;
-  return entity ? <EntityProperties entity={entity} /> : null;
+  /* Each thing has its own rows, so a value that is still moving is saved for the thing it was moved on. */
+  if (arena && placement)
+    return <ArenaProperties key={placement.id} category={category} arena={arena} placement={placement} />;
+  return entity ? <EntityProperties key={entity.id} entity={entity} /> : null;
 }

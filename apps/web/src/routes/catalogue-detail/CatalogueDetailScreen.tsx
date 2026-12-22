@@ -18,6 +18,7 @@ import {
   previewUrl,
   type Asset,
 } from '../catalogue/api';
+import { idleClip, playableAnimations } from '../catalogue/idle-clip';
 import { useAnimationRigs } from './use-animation-rigs';
 import { FlagForGame } from './FlagForGame';
 
@@ -81,16 +82,10 @@ export function CatalogueDetailScreen({
     enabled: kind === 'model' && !!asset.data?.rigId,
   });
   const previewRigs = useAnimationRigs(asset.data, rigId);
-  const idle = useMemo(() => {
-    if (!asset.data?.rigId || resources.length) return undefined;
-    for (const entry of animations.data?.assets ?? []) {
-      if (entry.targetRigId !== asset.data.rigId) continue;
-      const source = catalogueMediaUrl(entry.previews.source);
-      const clip = entry.clips?.find((candidate) => candidate.canonical === 'idle');
-      if (source && clip) return { source, name: clip.name };
-    }
-    return undefined;
-  }, [asset.data?.rigId, animations.data?.assets, resources]);
+  const idle = useMemo(
+    () => (resources.length ? undefined : idleClip(asset.data?.rigId, animations.data?.assets)),
+    [asset.data?.rigId, animations.data?.assets, resources],
+  );
   const clips = useMemo(
     () => (asset.data?.clips ?? []).map((clip) => ({ ...clip, thumb: catalogueMediaUrl(clip.thumb) })),
     [asset.data?.clips],
@@ -124,15 +119,7 @@ export function CatalogueDetailScreen({
       }),
     ),
   ];
-  const animation = item.sprite?.animations.find(
-    (entry) =>
-      entry.fps &&
-      entry.fps > 0 &&
-      entry.frames.length > 0 &&
-      entry.frames.every(
-        (frame) => Number.isInteger(frame) && frame >= 0 && frame < (sheet?.cols ?? 0) * (sheet?.rows ?? 0),
-      ),
-  );
+  const [animation] = playableAnimations(item.sprite);
   let player = image ? <img src={image} alt={item.title} /> : <p>Preview unavailable</p>;
   // Only rendered video packs carry a portrait clip; most collection clips are OGG audio samples, not video.
   const phoneClip = item.cardType === 'collection' ? catalogueMediaUrl(item.previews.phone) : undefined;

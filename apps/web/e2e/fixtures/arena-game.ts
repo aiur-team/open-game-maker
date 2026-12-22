@@ -1,0 +1,94 @@
+import { boot } from '@gm/sdk/core';
+import type { ArenaPlacement, ArenaUpdate, GameInstance, GameModule, Vec3 } from '@ogm/contracts';
+
+import {
+  createCounterGame,
+  type CounterDesign,
+  type CounterSave,
+} from '../../../../packages/sdk/src/test/fixtures/counter-game';
+
+/*
+ * An SDK game with an arena, for Editor v2's specs. Its run counts its steps. The arena is 8 by 16 cells inside walls,
+ * with one thing to a cell, and its things walk to the right while it plays. It has no model for an asset named
+ * `unshipped`, which only its arena finds out.
+ */
+const COLUMNS = 8;
+const ROWS = 16;
+const WALL_ROWS = 3;
+const isWall = (x: number, z: number) => x === 0 || x === COLUMNS - 1 || z < WALL_ROWS || z === ROWS - 1;
+
+let arena: ArenaPlacement[] | undefined;
+let playing = false;
+let selected: string[] = [];
+
+const { module } = createCounterGame();
+const manifest = await (await fetch('./manifest.json')).json();
+const game: GameModule<CounterDesign, CounterSave> = {
+  ...module,
+  manifest,
+  controls: manifest.controls,
+  async mount(...args) {
+    const instance: GameInstance<CounterDesign, CounterSave> = await module.mount(...args);
+    return Object.assign(instance, {
+      liveEdit: { setMode() {}, applyScene() {} },
+      editorArena({ phase, layout }: ArenaUpdate) {
+        if (phase !== 'close' && layout.some(({ asset }) => asset?.includes('unshipped')))
+          throw new Error('This build has no model for it.');
+        playing = phase === 'play';
+        arena = phase === 'close' ? undefined : layout;
+      },
+      screenToWorld(nx: number, ny: number): Vec3 | null {
+        const [x, z] = [Math.floor(nx * COLUMNS), Math.floor(ny * ROWS)];
+        const taken = arena?.some(({ position }) => position[0] === x && position[2] === z);
+        return isWall(x, z) || taken ? null : [x, 0, z];
+      },
+      worldToScreen(id: string) {
+        const thing = arena?.find((placed) => placed.id === id);
+        return thing ? { x: (thing.position[0] + 0.5) / COLUMNS, y: (thing.position[2] + 0.5) / ROWS } : null;
+      },
+      setSelection: (ids: string[]) => void (selected = ids),
+    });
+  },
+};
+
+const runtime = await boot(game, { hostOrigin: new URL(document.referrer).origin, build: 'test' });
+runtime.onStep(() => {
+  if (arena) {
+    if (playing) for (const thing of arena) thing.position[0] += 0.02;
+    return;
+  }
+  const save = runtime.instance.serialize();
+  save.data.counter += 1;
+  runtime.instance.restore(save);
+});
+const state = () => ({ run: runtime.instance.serialize().data.counter, arena, playing, selected });
+export type ArenaGameState = ReturnType<typeof state>;
+Object.assign(window, { __arenaGame: state });
+
+const canvas = document.body.appendChild(document.createElement('canvas'));
+Object.assign(canvas.style, { position: 'fixed', inset: 0 });
+const context = canvas.getContext('2d')!;
+runtime.onFrame(() => {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  const [w, h] = [innerWidth / COLUMNS, innerHeight / ROWS];
+  if (!arena) {
+    context.font = '24px sans-serif';
+    context.fillStyle = 'white';
+    context.fillText(`Run ${state().run}`, w, h * WALL_ROWS);
+    return;
+  }
+  for (let z = 0; z < ROWS; z += 1)
+    for (let x = 0; x < COLUMNS; x += 1) {
+      context.fillStyle = isWall(x, z) ? 'dimgray' : 'tan';
+      context.fillRect(x * w, z * h, w - 1, h - 1);
+    }
+  context.fillStyle = 'seagreen';
+  for (const { position } of arena) {
+    context.beginPath();
+    context.arc((position[0] + 0.5) * w, (position[2] + 0.5) * h, w / 3, 0, 2 * Math.PI);
+    context.fill();
+  }
+});
+// The games host's frame observer reports a real game's first drawn frame; see solo-sdk-game.ts.
+window.dispatchEvent(new Event('gm-frame-ready'));

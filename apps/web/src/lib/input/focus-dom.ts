@@ -5,6 +5,13 @@ export function activeControl(document: Document): Element | null {
   return active;
 }
 
+/** The dialogs on screen, the top one last. The page also holds closed ones. */
+export function openModals(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], dialog[open]')].filter(
+    (element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && element.getClientRects().length > 0,
+  );
+}
+
 /** Query focusable descendants, including controls inside open shadow roots. */
 export function queryControls(root: ParentNode, selector: string): HTMLElement[] {
   const found: HTMLElement[] = [];

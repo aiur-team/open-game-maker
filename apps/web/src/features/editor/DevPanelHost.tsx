@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import type { ControlDecl, DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
+import type { ControlDecl, DesignDoc, EditorCommand, GameManifest, PlacementResult } from '@ogm/contracts/browser';
 import {
   GlassDevAction,
   GlassDevControlGroup,
@@ -9,7 +9,8 @@ import {
 } from '../../components/glass/GlassDevPanel';
 import { FocusZone } from '../../lib/input';
 import { DevPanel, groupActions } from './DevPanel';
-import { ArenaPanel, useArenaButtonFocus, type ArenaControls } from './arena';
+import type { ArenaControls } from './arena';
+import { ArenaPanel, useArenaButtonFocus } from './ArenaPanel';
 import { DevPanelControls } from './DevPanelControls';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SplitCompare } from './SplitCompare';
@@ -17,7 +18,6 @@ import { usePanelNavigation } from './panel-navigation';
 import { UiLibraryPanel, withUiPick, type UiLibraryGallery } from './UiLibraryPanel';
 import { panelChanges, type PanelChange } from './panel-changes';
 import type { InstanceCountChange } from './instanceCount';
-import type { PlacementResult } from '@ogm/contracts/browser';
 
 type Panel = NonNullable<GameManifest['editorPanels']>[number];
 type Props = {

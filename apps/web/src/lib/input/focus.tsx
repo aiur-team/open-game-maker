@@ -68,8 +68,10 @@ export function useInitialFocus(id: string): void {
 function cycleZone(dir: 'prev' | 'next'): void {
   const active = document.activeElement;
   const scope = active?.closest('[aria-modal="true"]') ?? document;
+  const here = active?.closest('[data-focus-zone]');
   const zones = [...scope.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
-    (zone) => !zone.closest('[hidden], [inert]'),
+    // A zone around the current one would hand the focus straight back to it.
+    (zone) => !zone.closest('[hidden], [inert]') && (zone === here || !zone.contains(active)),
   );
   if (zones.length === 0) return;
   const current = zones.findIndex((z) => z.contains(active));

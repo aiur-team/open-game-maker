@@ -231,14 +231,14 @@ test('a controller’s shoulder buttons step through the navs', async ({ page })
   expect([...seen]).toEqual(expect.arrayContaining(['editor-bar', 'editor-rail', 'editor-palette']));
 });
 
-test('a game whose places are not all filled keeps today’s editor', async ({ page }) => {
+test('a game whose places are all filled has this editor without the preview switch', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');
   /* A player's browser has no preview switch. */
   await page.addInitScript(() => localStorage.removeItem('ogm.editor.shell'));
   await page.reload();
-  await expect(page.locator('summary[aria-label="Game editor"]')).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toHaveCount(0);
+  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  await expect(page.locator('summary[aria-label="Game editor"]')).toHaveCount(0);
 });
 
 const folds = ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'];

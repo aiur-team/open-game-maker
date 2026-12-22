@@ -42,4 +42,14 @@ describe('placed things on the bridge', () => {
     expect(place('t1:kenney-graveyard-kit/models/coffin.glb@1.0')).toBe(true);
     expect(place('coffin')).toBe(false);
   });
+
+  it('says how far an arena placement is turned', () => {
+    const place = (rotationY: unknown) =>
+      accepts(hostToGameSchema, 'editor.arena', {
+        phase: 'edit',
+        layout: [{ id: 'one', enemy: 'brute', position: [1, 0, 2], rotationY }],
+      });
+    expect(place(270)).toBe(true);
+    expect(place('270')).toBe(false);
+  });
 });

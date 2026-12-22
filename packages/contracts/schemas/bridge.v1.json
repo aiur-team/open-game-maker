@@ -1589,6 +1589,9 @@
                         "minItems": 3,
                         "maxItems": 3
                       },
+                      "rotationY": {
+                        "type": "number"
+                      },
                       "data": {}
                     },
                     "required": [

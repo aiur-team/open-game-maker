@@ -94,6 +94,15 @@ it.each(['Back', 'Escape'])(
   },
 );
 
+it('goes back to its button on a phone too, where the sheet hides the editor until it is gone', async () => {
+  const { search } = open();
+  /* jsdom has no styles, so this stands in for the rule in glass-editor-place.css. */
+  const seen = vi.fn(() => document.querySelector('[data-editor-asset-overlay]') === null);
+  Object.defineProperty(search, 'checkVisibility', { value: seen });
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
+  await waitFor(() => expect(search).toHaveFocus());
+});
+
 it('closes the sheet that was open when the panel beside it opens another', () => {
   renderEditor({ size: 'desktop', slots: { sound: Sound } });
   fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
