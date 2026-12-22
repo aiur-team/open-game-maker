@@ -32,7 +32,7 @@ test("a task's chat from Activity names the task and keeps messages out of its h
   // A phone pins the title and tabs over the messages. The wide window has room for the number, and no tabs.
   if (info.project.name === 'phone')
     await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-tabs', job.plan.title);
-  else await expectClearHeader(chat, '.tkm-h', '.tkm-h', `#${job.aiurIssueNumber}${job.plan.title}`);
+  else await expectClearHeader(chat, '.tkm-h', '.tkm-h', `#${job.aiurIssueNumber} ${job.plan.title}`);
 });
 
 test('the in-play chat names the task and keeps messages out of its header', async ({ page }) => {
