@@ -47,6 +47,13 @@
   font-weight: 800;
 }
 
+/* On a phone in landscape a note would push the title and the buttons out of the publish window. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .versioning-dialog-form:has(> .release-public-note) textarea {
+    max-height: 90px;
+  }
+}
+
 .release-actions {
   display: flex;
   flex-wrap: wrap;
