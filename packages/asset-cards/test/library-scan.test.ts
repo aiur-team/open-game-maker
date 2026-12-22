@@ -9,10 +9,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { dirname, join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
 import { expect, it } from 'vitest';
 
@@ -114,25 +111,23 @@ it('finds bytes that only a card or a list of hashes names, as the card index re
   expect(await holdsOwn(root)).toBe(true);
 });
 
-it('answers a request while it reads the library', async () => {
+it('leaves the main thread free while it reads the library', async () => {
   const root = library();
-  // One big file that takes no room on the disk, so that reading it takes much longer than a request.
-  const size = 256 * 1024 * 1024;
+  // One big file that takes no room on the disk, so that reading it takes much longer than any other pause.
+  const size = 512 * 1024 * 1024;
   write(root, 'previews/big.webp', '');
   truncateSync(join(root, 'previews/big.webp'), size);
-  const server = createServer((_, response) => response.end('ok'));
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const started = performance.now();
-  try {
-    const [read, answered] = await Promise.all([
-      scanLibrary(root, new Set([sha(OWN)]), new Set([size])).then(() => performance.now() - started),
-      sleep(20)
-        .then(() => fetch(url))
-        .then(() => performance.now() - started),
-    ]);
-    expect(answered).toBeLessThan(read / 2);
-  } finally {
-    server.close();
-  }
+  let turn = started;
+  let longest = 0;
+  const next = () => {
+    const now = performance.now();
+    longest = Math.max(longest, now - turn);
+    turn = now;
+  };
+  const turns = setInterval(next, 5);
+  await scanLibrary(root, new Set([sha(OWN)]), new Set([size])).finally(() => clearInterval(turns));
+  next();
+  // The commit service answers in its main thread, so a request must never wait for most of the reading.
+  expect(longest).toBeLessThan((turn - started) / 2);
 });
