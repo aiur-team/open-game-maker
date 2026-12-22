@@ -27,6 +27,12 @@ import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaun
 import { navigateFrameAssets, type FrameCdnOptions } from './owned-data-authenticated.js';
 import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
+/**
+ * The browser downloads the frame's runtime by itself, so nobody sees whether its bytes still arrive. Its 902 KB take
+ * 36 s at 200 kbit/s, and 72 s while the loading music shares the connection.
+ */
+const RUNTIME_TIMEOUT_MS = 90_000;
+
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
@@ -89,8 +95,8 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /** The frame's page or runtime arrived, or bytes of the game did: the only signs of life before the game reports. */
-  onOpening?: (opening: Opening) => void;
+  /** Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. */
+  onAssetProgress?: (opening: Opening) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
@@ -256,7 +262,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         ownedData,
         (opening) => {
           reportAuthenticatedProgress();
-          options.onOpening?.(opening);
+          options.onAssetProgress?.(opening);
         },
         () => fail('owned-data-frame'),
       );
@@ -309,11 +315,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       return;
     }
     if (observedInput(event, overlay)) return;
-    if (authenticated && event.data?.type === 'ogm.frame.page') {
-      // The browser fetches the runtime next, where nobody sees its bytes: it gets as long as the navigation has.
-      bridge.noteAuthenticatedBootProgress(120_000);
-      return options.onOpening?.({ runtime: false, loaded: 0, total: 0 });
-    }
+    if (authenticated && event.data?.type === 'ogm.frame.page')
+      return bridge.noteAuthenticatedBootProgress(RUNTIME_TIMEOUT_MS);
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -453,9 +456,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   }
   if (navigation) {
     void navigation.connected.then((connected) => {
-      if (disposed) return;
-      if (connected) return options.onOpening?.({ runtime: true, loaded: 0, total: 0 });
-      fail('frame-bootstrap');
+      if (!connected && !disposed) fail('frame-bootstrap');
     });
   }
   bridge.onError((failure) => options.onError?.(failure));

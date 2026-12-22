@@ -132,7 +132,7 @@ const errorResponse = (status: number) =>
     },
   });
 
-/** The runtime can take seconds on a slow phone, so first the app hears that the frame itself has arrived (#3357). */
+/** Tells the app that this page arrived, before the browser starts on the runtime: that can take over 30 s (#3767). */
 const PAGE_ARRIVED = `<script>document.currentScript.remove();window.parent.postMessage({type:'ogm.frame.page'},'*');</script>`;
 
 /** Public, unprivileged bootstrap: the proof binds a parent-owned port, never an asset request. */

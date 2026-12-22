@@ -596,8 +596,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
       },
       onLoad: handleLoad,
-      onOpening: (opening) => {
-        // Bytes are arriving: a slow connection must not run into the limits for a load that stands still.
+      onAssetProgress: (opening) => {
+        // A slow connection is not a stalled one: while bytes arrive, both limits start again.
         loadStallTimer.refresh();
         firstFrameTimer.refresh();
         if (disposed || loadObserved) return;

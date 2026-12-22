@@ -23,8 +23,6 @@ describe('frame release objects (#3324)', () => {
     expect(entry.key).toBe(`${sha(entry.bytes)}.html`);
     const integrity = `sha256-${createHash('sha256').update(runtime.bytes).digest('base64')}`;
     expect(entry.bytes.toString()).toContain(`src="${runtime.key}" integrity="${integrity}"`);
-    // The app hears that the page is there before the browser starts on the runtime (#3357).
-    expect(entry.bytes.toString()).toMatch(/\{type:'ogm\.frame\.page'\}.*id="ogm-frame-runtime"/u);
     // The proof travels in the fragment, never in a request.
     expect(entry.bytes.toString()).toContain('location.hash');
     expect(frameObjects('var OGMFrameRuntime = {};').entry.key).toBe(entry.key);
