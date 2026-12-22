@@ -240,20 +240,22 @@ async function expectTurn(thread: Locator, prompt: string, marker: string, timeo
   return reply;
 }
 
-/** Playwright calls a message visible even where the thread hides it below its last line (#3257). */
+/** Playwright calls a message visible even below the thread's last line, or before its chat has faded in (#3257). */
 async function expectOnScreen(reply: Locator) {
   const shown = await reply.evaluate(async (row) => {
     const log = row.closest('[role=log]')!;
+    const fadedIn = (element: Element | null): boolean =>
+      !element || (getComputedStyle(element).opacity === '1' && fadedIn(element.parentElement));
     const until = performance.now() + 5_000;
     for (;;) {
       const { top, bottom } = log.getBoundingClientRect();
       const end = row.getBoundingClientRect().bottom;
-      if (end > top && end <= bottom + 1) return true;
+      if (end > top && end <= bottom + 1 && fadedIn(row)) return true;
       if (performance.now() > until) return false;
       await new Promise(requestAnimationFrame);
     }
   });
-  if (!shown) throw new Error('the reply is outside the visible part of the thread');
+  if (!shown) throw new Error('the reply cannot be seen in the thread');
 }
 
 async function checkTurn(
