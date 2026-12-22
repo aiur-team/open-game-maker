@@ -152,7 +152,7 @@ export function EditWorkspace({
       <div
         ref={pinnedChat.workspace}
         className={editing ? 'edit-workspace' : 'edit-workspace is-playing'}
-        /* Its boards are dark in every theme (#3866). */
+        /* Its boards are dark in every theme: tokens.css and glass-tokens.css give this part their dark values. */
         data-ogm-theme={editing && shell ? 'dark' : undefined}
         style={{ '--edit-chat-rise': `${rise}px` } as CSSProperties}
       >
