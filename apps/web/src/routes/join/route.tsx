@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import type { ScreenRoute } from '../../app/screen';
 import { GlassButton, GlassField, GlassInput, GlassPane } from '../../components/glass';
@@ -122,8 +122,15 @@ export function JoinScreen() {
   }
   if (!failure) return null;
   return (
-    <main aria-live="polite">
-      <p role="status">{failure}</p>
+    <main className="auth-screen" aria-live="polite">
+      <GlassPane strong className="auth-card signin-form">
+        <p className="auth-refusal" role="status">
+          {failure}
+        </p>
+        <Link className="ogm-glass-button ogm-tone-go ogm-size-lg ogm-block" to="/all">
+          Your games
+        </Link>
+      </GlassPane>
     </main>
   );
 }

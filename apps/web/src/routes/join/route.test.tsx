@@ -145,5 +145,6 @@ describe('JoinScreen', () => {
     renderJoin();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Your games' })).toHaveAttribute('href', '/all');
   });
 });
