@@ -24,10 +24,15 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
+export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
 export function currentBrowserPaths(meta: Record<string, string | undefined>): boolean {
-  return Boolean(meta.browserPaths) && meta.browserPathDepth === BROWSER_PATH_DEPTH;
+  return (
+    Boolean(meta.browserPaths) &&
+    meta.browserPathDepth === BROWSER_PATH_DEPTH &&
+    meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION
+  );
 }
 
 /** Precompute the ordinary rows in browse order; Atlas remains live and is merged at request time. */

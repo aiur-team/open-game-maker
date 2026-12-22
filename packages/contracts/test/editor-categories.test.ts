@@ -98,6 +98,7 @@ it.each([
   ['no declaration', undefined],
   ['no category', []],
   ['one category', [arena()]],
+  ['cards for the level it is showing', [{ ...arena(), canvas: 'level' }]],
 ])('accepts a game with %s', (_, categories) => {
   expect(issues(manifest(categories))).toEqual([]);
   expect(gameJson(manifest(categories))).toBe(true);

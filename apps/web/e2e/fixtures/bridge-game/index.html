@@ -59,7 +59,12 @@
             : manifest.capabilities;
           send(
             'ready',
-            { protocol: 1, manifest: { ...manifest, capabilities }, marks: [['fixture-ready', performance.now()]] },
+            {
+              protocol: 1,
+              manifest: { ...manifest, capabilities },
+              marks: [['fixture-ready', performance.now()]],
+              screenTracking: true,
+            },
             message.id,
           );
           /* A real SDK game reports its first frame; without it the shell raises Try again after 20 s. */
@@ -93,7 +98,8 @@
           );
         } else if (message.t === 'editor.select') {
           fixture.selected = message.payload.ids;
-          for (const id of fixture.selected) send('editor.screen', { id, x: 50, y: 30 });
+        } else if (message.t === 'editor.track') {
+          send('editor.screen', { things: message.payload.ids.map((id) => ({ id, x: 0.5, y: 0.3 })) });
         } else if (message.t === 'hd2d.apply') {
           /* Echo it the way the SDK does: the edited document, now running. */
           fixture.hd2d.push(message.payload);

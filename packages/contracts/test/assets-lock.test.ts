@@ -18,6 +18,14 @@ function fixture(): LockFixture {
   return loadJson<LockFixture>('fixtures/assets.lock.json');
 }
 
+it('accepts Stylized 3D and preserves legacy lockfile family IDs', () => {
+  for (const family of ['stylized-3d', 'simple-low-poly']) {
+    const doc = { ...fixture(), family };
+    expect(AssetsLockSchema.parse(doc).family).toBe(family);
+    expect(emittedValidator('assets-lock.v1')(doc)).toBe(true);
+  }
+});
+
 describe('assets lock contract', () => {
   it('accepts the canonical fixture in Zod and the emitted JSON Schema', () => {
     const doc = fixture();
