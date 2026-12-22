@@ -8,7 +8,6 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { readBoundedBody } from '../app/read-body.js';
-import { createRateLimiter } from '../auth/rate-limit.js';
 import { displayName } from '../build-chat/attachments.js';
 import { carryChatImages } from '../build-chat/routes.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
@@ -21,10 +20,10 @@ import { resourceOrigin } from '../app/browser-origins.js';
 import { ConversationAnswer, WorkProposal, type GameConversationScope, type TurnImage } from './adapter.js';
 import { configureGameConversation } from './config.js';
 import { EditorView, creatorEditStatus, fileCreatorEdit } from './creator-edit.js';
+import { hasNoLimit, requireDailyRoom, requireRate } from './limits.js';
 import {
   answeringTurnIds,
   beginTurn,
-  capReachedBy,
   claimAnswer,
   history,
   latestRunning,
@@ -72,34 +71,11 @@ const messageBody = z
 const TURN_TIMEOUT_MS = 60_000;
 const ANSWER_LEASE_MS = 2 * TURN_TIMEOUT_MS + 15_000;
 const RECENT_TURNS = 10;
-const DAY_MS = 24 * 60 * 60_000;
 // Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
 // waits for that reply instead of asking the model again.
 const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
-const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
-const uploadRateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 // Job states in which "stop" still has something to stop.
 const RUNNING = ['queued', 'admitted', 'filed', 'running', 'paused_budget'] as const;
-
-/** A refusal at a limit. `resetsAt` tells the chat when its owner can send again. */
-const limitReached = (code: string, resetAt?: number) =>
-  new HttpError(429, code, undefined, resetAt ? { resetsAt: new Date(resetAt).toISOString() } : undefined);
-
-function requireHourly(store: typeof rateByApp, deps: AppDeps, perHour: number, userId: string, code: string) {
-  let limiter = store.get(deps);
-  if (!limiter) {
-    limiter = createRateLimiter(perHour);
-    store.set(deps, limiter);
-  }
-  if (!limiter(userId)) throw limitReached(code, limiter.resetAt(userId));
-}
-
-function requireDaily(deps: AppDeps, userId: string, turnId: string) {
-  const cap = deps.config.gameConversationDailyTurns;
-  const since = new Date(Date.now() - DAY_MS).toISOString();
-  const sentAt = cap && capReachedBy(deps.db, userId, since, turnId, cap);
-  if (sentAt) throw limitReached('conversation_daily_limit', Date.parse(sentAt) + DAY_MS);
-}
 
 function threadFor(c: Context<ApiBindings>, branch: string | undefined, jobId: string | undefined) {
   const deps = c.get('deps');
@@ -308,8 +284,9 @@ export default new Hono<ApiBindings>()
     const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
-    const { deps, principal, thread } = ctx;
-    requireHourly(uploadRateByApp, deps, 20, principal.userId, 'conversation_upload_limit');
+    const { deps, principal, game, thread } = ctx;
+    requireRate(deps, 'burst', principal.userId);
+    if (!hasNoLimit(game, principal)) requireRate(deps, 'pictures', principal.userId);
     const type = (c.req.header('content-type') ?? '').split(';', 1)[0]!.trim().toLowerCase();
     if (!type.startsWith('image/')) throw new HttpError(415, 'unsupported_attachment_type');
     const length = c.req.header('content-length');
@@ -328,18 +305,21 @@ export default new Hono<ApiBindings>()
     const ctx = threadFor(c, branch, job);
     requireOwner(ctx);
     requireFreshCreator(c, ctx);
-    const { deps, principal, scope, thread, adapter } = ctx;
+    const { deps, principal, game, scope, thread, adapter } = ctx;
+    const noLimit = hasNoLimit(game, principal);
     const { requestId, message, view, attachments = [] } = await parseBody(c, messageBody);
-    requireHourly(rateByApp, deps, 60, principal.userId, 'rate_limited');
+    if (!noLimit) requireRate(deps, 'messages', principal.userId);
     requireMeteredDispatch(c);
     const origin = resourceOrigin(deps.config, c.req.raw);
-    // The turn and its images are stored together: a refused image stores no turn. Nor does a new message past the
-    // daily cap: the chat gives it back to its sender.
+    // The turn and its images are stored together: a refused image stores no turn. Nor does a new message at a limit:
+    // the chat gives it back to its sender.
     const turn = deps.sqlite.transaction(() => {
       const begun = beginTurn(deps.db, thread, requestId, message);
       if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
       claimUploads(deps.db, thread, begun.id, attachments);
-      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDaily(deps, principal.userId, begun.id);
+      // Only a message sent again has a claim already, and it never counts twice.
+      if (begun.answerClaim === null) requireRate(deps, 'burst', principal.userId);
+      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDailyRoom(deps, begun, noLimit);
       return begun;
     })();
     if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn, view), origin));

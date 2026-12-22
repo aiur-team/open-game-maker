@@ -9,7 +9,7 @@ import { listSince } from '../src/build-chat/store.js';
 import type { GameConversationAdapter } from '../src/game-conversation/adapter.js';
 import { APOLOGY } from '../src/game-conversation/headless.js';
 import { beginTurn } from '../src/game-conversation/store.js';
-import { resumeTaskAnswers, STOP_FAILED_TEXT, TASK_LIMIT_TEXT } from '../src/game-conversation/task-turns.js';
+import { resumeTaskAnswers, STOP_FAILED_TEXT } from '../src/game-conversation/task-turns.js';
 import { ids, insertJob, NOW, plan } from './budget/fixture.js';
 import { asUser, installUsers, makeApp, makeDeps } from './helpers.js';
 
@@ -225,15 +225,14 @@ it('stops nothing for someone who gave the game away before the answer came', as
   expect(runner.cancel).not.toHaveBeenCalled();
 });
 
-it('says so when no answer could be made or the day’s answers are used up', async () => {
-  const answer = vi.fn().mockRejectedValue(new Error('every backend refused'));
+it('says so when no answer could be made, and never runs out of answers for the owner', async () => {
+  const answer = vi.fn().mockRejectedValueOnce(new Error('every backend refused')).mockResolvedValue({ reply: 'Yes.' });
   const { deps, send, chat } = await setup(answer);
   deps.config.gameConversationDailyTurns = 1;
   await send(question);
   await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', APOLOGY]));
   await send(question);
-  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', TASK_LIMIT_TEXT]));
-  expect(answer).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(chat().at(-1)).toEqual(['agent', 'Yes.']));
 });
 
 it('leaves a message from anyone but the owner to the worker', async () => {
