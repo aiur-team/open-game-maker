@@ -57,7 +57,7 @@ export class ViewportTracker {
     this.held = held;
     // The keyboard of the last field can still be there when the next one opens.
     if (held) this.uncovered ??= this.visualViewport?.height;
-    else if (!this.covered()) this.uncovered = undefined;
+    else this.scheduleVisual();
   }
 
   sendNow(): void {

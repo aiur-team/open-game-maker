@@ -196,6 +196,8 @@ it('takes what is typed or pasted, and shows what a name can keep', () => {
 it('leaves a word alone while a phone keyboard composes it, and shows what counts', () => {
   const entry = open({ ...NAME, maxLength: 5 }, { input: 'touch' });
   const shown = () => entry.dialog.querySelector('.ogm-text-entry-echo')!.textContent;
+  /* Without suggestions most Android keyboards hand over each letter by itself. */
+  expect(entry.input.getAttribute('autocomplete')).toBe('off');
   entry.type('Jos\u00e9', true);
   expect(entry.input.value).toBe('Jos\u00e9');
   expect(entry.field.hasAttribute('data-composing')).toBe(true);

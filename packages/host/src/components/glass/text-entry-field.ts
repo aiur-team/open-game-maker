@@ -49,8 +49,8 @@ export function createTextEntryField(document: Document, options: TextEntryField
       after.data = text.slice(caret);
       echo.toggleAttribute('data-full', full);
       const differs = input.value !== text;
-      /* Most phone keyboards compose every word. A new value in the middle of that makes them type it twice, so the echo
-         shows what counts until the word is done. */
+      /* Some phone keyboards compose a whole word, although the field wants no suggestions. A new value in the middle of
+         that makes them type it twice, so the echo shows what counts until the word is done. */
       field.toggleAttribute('data-composing', differs && composing);
       if (!differs || composing) return;
       input.value = text;

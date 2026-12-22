@@ -133,9 +133,11 @@ it("keeps the game's size while a phone's keyboard serves the host's own field (
   /* A keyboard for a field of the game's own changes its size again. */
   expect(show(500).at(-1)).toBe(500);
 
-  expect(show(844).at(-1)).toBe(844);
+  /* It goes while the host's field is open: the game hears of that at the end. */
   tracker.hold(true);
+  expect(show(844).at(-1)).toBe(500);
   tracker.hold(false);
+  expect(heights().at(-1)).toBe(844);
   expect(show(600).at(-1)).toBe(600);
 
   /* Turned while the host's field was open: the lower screen is the whole one now. */
