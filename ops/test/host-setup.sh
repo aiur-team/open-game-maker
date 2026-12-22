@@ -187,7 +187,7 @@ assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-milestone-unblock.timer"
 # New app work starts at once (#3313). The wake file goes before the pass runs, or a failed pass would start again forever.
 assert_grep 'PathExists=%h/.local/state/ogm/codex-driver/app-wake' "$unit_dir/ogm-app-wake.path"
 assert_grep 'ExecStartPre=/bin/rm -f %h/.local/state/ogm/codex-driver/app-wake' "$unit_dir/ogm-app-wake.service"
-assert_grep 'ExecStart=%h/.local/state/ogm/scratch/fleet-tick.sh --app' "$unit_dir/ogm-app-wake.service"
+assert_grep '"%h/.local/state/ogm/scratch/fleet-tick.sh" --app' "$unit_dir/ogm-app-wake.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-sync-identities" "$unit_dir/ogm-sync-identities.service"
 assert_grep 'EnvironmentFile=%h/.config/ogm/env/api.env' "$unit_dir/ogm-sync-identities.service"
 assert_grep 'OnUnitInactiveSec=5min' "$unit_dir/ogm-sync-identities.timer"

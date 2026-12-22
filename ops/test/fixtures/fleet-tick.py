@@ -14,6 +14,15 @@ LOG = f"{S}/fleet-tick.log"
 NOW = time.time()
 
 
+def urgency(kind, n):
+    """0 = needed for the MVP, 1 = priority:1, 2 = the rest. 12-20: pausing the newest stopped core 3546, which Kevin had just said not to block."""
+    info = gh_json(["issue", "view", n, "-R", REPO[kind], "--json", "labels"])
+    labels = {l["name"] for l in (info or {}).get("labels", [])}
+    if info is None or any(l.startswith("mvp-") for l in labels):
+        return 0
+    return 1 if "priority:1" in labels else 2
+
+
 def gh_json(args):
     r = sh(["gh"] + args)
     return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None

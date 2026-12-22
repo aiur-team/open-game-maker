@@ -116,8 +116,11 @@ stay in the queue for the tick. If every worker place is taken or memory is low,
 
 A creator's "needs changes" answer reaches an open ticket as an app message. Discovery turns new messages into an
 `--app-message` row, which starts the ticket's worker again with them, ahead of new work. The row stays queued while the
-ticket is running or on hold, or if the launch fails. `work-ingest.json` in the scratch directory records the messages
-already queued. Without that file, the next pass only logs tickets with older messages and doesn't resume them.
+ticket is running or on hold. It is dropped once a worker has read the messages. If three launches fail, or another
+coordinator owns the ticket, the row is dropped and `exec-attention.txt` gets an `app-message` line. `work-ingest.json`
+in the scratch directory records the messages already queued.
+
+The pause rule stops app work last, because app work starts past the load limit.
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a

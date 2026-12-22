@@ -38,7 +38,7 @@ active = {("og", "32"): 1}
 tick.live_units = lambda: active.copy()
 logs, launches, thresholds, discoveries = [], [], [], []
 tick.log = logs.append
-tick.attention = lambda *args: None
+tick.attention = lambda *args: attentions.append(args)
 tick.CD = str(state / "driver")
 tick.backend_for = lambda *args: "codex"
 
@@ -57,6 +57,9 @@ labels = {
 
 
 closed = set()
+read_by_worker = set()  # tickets whose worker has read every app message
+messages_exit = 0
+attentions = []
 blockers = {}  # ticket -> the issues GitHub lists as blocking it, as its API returns them
 
 
@@ -73,13 +76,17 @@ def result(args, code=0, stdout=""):
 
 
 def sh(args, **kwargs):
+    global discover_stdout
+    if args[:3] == ["gm", "work", "messages"]:
+        assert args[4:] == ["--unread", "--json"] and args[3].startswith("example/games#")
+        n = args[3].split("#")[1]
+        return result(args, stdout=json.dumps({"messages": [] if n in read_by_worker else [{"key": "m1"}]}), code=messages_exit)
     if args[0] == "gm":
         assert args == ["gm", "work", "ingest", "--state", tick.WORK_STATE + ".next", "--json"]
         discoveries.append(1)
         if discover_exit is None:
             raise FileNotFoundError("gm")
-        if discover_exit == 0:
-            Path(args[4]).write_text(f"read {len(discoveries)}")
+        Path(args[4]).write_text(f"read {len(discoveries)} {discover_stdout}")
         return result(args, discover_exit, discover_stdout)
     if args[0] == "ssh":
         return result(args)
@@ -91,6 +98,10 @@ def sh(args, **kwargs):
         return subprocess.run(["jq", "-r", args[4]], input=json.dumps(blockers.get(n, [])), capture_output=True, text=True, check=True)
     if args[0] == "./codex-launch.sh":
         launches.append(args[1:])
+        # A started ticket is labelled in progress and its message is handed on: gm doesn't list it again.
+        if discover_stdout.startswith("{"):
+            left = [line for line in json.loads(discover_stdout)["lines"] if line.split()[:2] != args[-2:]]
+            discover_stdout = json.dumps({"lines": left})
         if len(launches) == 1:
             # The live writer preserves work the operator appends while a launch is going on.
             with queue.open("a") as out:
@@ -133,10 +144,10 @@ def gate(threshold):
 tick.gate = gate
 
 
-def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80, start=lambda: tick.main()):
+def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80, raw=None, start=lambda: tick.main()):
     global discover_exit, discover_stdout, memory_ok, load
     queue.write_text("".join(line + "\n" for line in lines))
-    discover_stdout = json.dumps({"lines": candidates})
+    discover_stdout = raw or json.dumps({"lines": candidates})
     discover_exit, memory_ok, tick.DRY = rc, memory, dry
     load = load15
     logs.clear()
@@ -259,6 +270,11 @@ def cancelled_during_launch(args, **kwargs):
 tick.sh = cancelled_during_launch
 run([], ["og 54"])
 assert launches == [["og", "54"]] and stopped == ["codex-og-54-20261222T000000Z"], (launches, stopped)
+# The same while a worker starts again for a creator's answer.
+closed.discard("54")
+labels["54"] = ["source:app", "agent:human-review"]
+run(["og 54 --resume --app-message"], [])
+assert len(launches) == 1 and stopped == ["codex-og-54-20261222T000000Z"], (launches, stopped)
 tick.sh = sh
 closed.clear()
 
@@ -280,9 +296,10 @@ assert launches == [note("60"), ["og", "8"]], launches
 assert thresholds == [200, 200, 75], thresholds
 assert Path(tick.WORK_STATE).read_text() != seen_before
 assert run([], [message("60")], memory=False) == [row] and not launches
-labels["60"].append("hold:after-review")
-assert run([row], []) == [row] and not launches
-labels["60"].pop()
+for hold in ("hold", "hold:after-review", "pc:queued", "agent:paused", "agent:parked"):
+    labels["60"].append(hold)
+    assert run([row], []) == [row] and not launches, hold
+    labels["60"].pop()
 running("og", "60")
 assert run([], [message("60")]) == [row] and not launches
 del active[("og", "60")]
@@ -297,9 +314,38 @@ def failing_launch(args, **kwargs):
     return result(args, 7, "failed") if args[0] == "./codex-launch.sh" else launch(args, **kwargs)
 
 
+# A failed launch tries again twice, then asks the Executor instead of holding first place forever.
 tick.sh = failing_launch
+attentions.clear()
 assert run([], [message("60"), "og 8"]) == [row]
+assert run([row], []) == [row]
+assert run([row], []) == []
+assert [a for a in attentions if a[0] == "app-message"][0][1] == "og#60", attentions
 tick.sh = sh
+
+# A message can land while a run is starting, and that run reads it. Its row must not start a second run (#3313).
+read_by_worker.add("60")
+assert run([row, "og 60 --resume"], [], load15=10) == ["core 92"]
+assert launches == [["--resume", "og", "60"]], launches
+read_by_worker.clear()
+messages_exit = 1
+assert run([row], []) == [row] and not launches  # the API is down: ask again next time
+messages_exit = 0
+# The run a message starts also reads the Executor's comments, so it does a PR requeue's work. A note is kept.
+requeue = "og 60 --no-prepare --resume --force"
+noted = "og 60 --resume --note 'Kevin asked for this'"
+assert run([requeue, noted], [message("60")]) == [noted, "core 92"]
+assert launches == [note("60")], launches
+
+# Another coordinator's ticket never starts here. The Executor hears about the message, because it is not found again.
+for owned in (["own:pc"], []):
+    labels["60"] += owned
+    (state / "my-cloud-skip.txt").write_text("" if owned else "og60")
+    attentions.clear()
+    assert run([], [message("60")]) == [] and not launches
+    assert [a[:2] for a in attentions] == [("app-message", "og#60")], attentions
+    labels["60"] = ["source:app", "agent:human-review"]
+(state / "my-cloud-skip.txt").unlink()
 
 
 # A tick that dies before it writes the queue leaves its messages to be found again.
@@ -316,10 +362,10 @@ except KeyboardInterrupt:
     pass
 assert Path(tick.WORK_STATE).read_text() == seen_before
 tick.sh = sh
-# With no record of what was handed on, old messages are only noted: a worker may have answered them already.
-Path(tick.WORK_STATE).unlink()
-assert run([], [message("60"), "og 8"]) == ["core 92"]
-assert launches == [["og", "8"]] and any("og-60 has older messages" in msg for msg in logs), (launches, logs)
+# So does a failed or garbled read of GitHub.
+for broken in ({"rc": 1}, {"raw": "not json"}):
+    assert run(["core 90"], [], memory=False, **broken) == ["core 90"]
+    assert Path(tick.WORK_STATE).read_text() == seen_before, broken
 
 # A wake from the API starts app work at once and leaves everything else to the ten-minute tick, in its place.
 slept = []
@@ -347,13 +393,25 @@ def wake(lines, candidates, after_sleep=lambda: None, **kwargs):
 fleet = ["core 90", "og 12 --app-intake", "not a row", "core 91"]
 last_tick = json.loads(Path(tick.STATE).read_text())["last_tick"]
 assert wake(fleet, ["og 8", message("60")], load15=10) == fleet + ["core 92"]
-assert launches == [note("60"), ["og", "8"]] and not slept, launches
+assert launches == [note("60"), ["og", "8"]], launches
 assert json.loads(Path(tick.STATE).read_text())["last_tick"] == last_tick  # the tick still reports every worker exit since its own last run
 assert "og-8" in json.loads(Path(tick.STATE).read_text())["track"]
 
-# GitHub's list can lag the write that woke it: look once more, then leave it to the tick.
+# GitHub's list can lag the write that woke it: look once more, then leave it to the tick. Another creator's ticket that
+# starts or waits on the first look doesn't replace the second.
 assert wake(fleet, []) == fleet
 assert slept == [15] and len(discoveries) == 2 and not launches
+
+
+def og_9_appears():
+    global discover_stdout
+    if len(slept) == 1:
+        discover_stdout = json.dumps({"lines": ["og 9"]})
+
+
+labels["9"] = todo
+assert wake(fleet, ["og 8"], og_9_appears) == fleet + ["core 92"]
+assert launches == [["og", "8"], ["og", "9"]], launches
 
 # Every place taken, the two extra ones too: wait for one without asking GitHub again, then start at once. A manual row for
 # the ticket counts as app work here as well, or the wait would end in a pass that can't start it, over and over.
@@ -367,14 +425,14 @@ def finishes_after_a_minute():
 
 
 assert wake(fleet, ["og 8"], finishes_after_a_minute) == fleet + ["core 92"]
-assert launches == [["og", "8"]] and len(slept) == 4 and len(discoveries) == 2, (launches, slept, discoveries)
+assert launches == [["og", "8"]] and len(slept) == 4 and len(discoveries) == 3, (launches, slept, discoveries)
 tick.MAX_RUNNING = 0
 running("og", "70")
 assert wake(["og 8 --note 'manual note'"], ["og 8"]) == ["core 92"]
-assert launches == [["--note", "manual note", "og", "8"]] and not slept
+assert launches == [["--note", "manual note", "og", "8"]], launches
 tick.MAX_RUNNING = -1
 assert wake(fleet, ["og 8"]) == ["og 8 --app-intake"] + fleet
-assert not launches and sum(slept) == 540 and len(discoveries) == 1
+assert not launches and sum(slept) == 540 and len(discoveries) == 2
 active.clear()
 tick.MAX_RUNNING = 8
 
@@ -386,13 +444,13 @@ def memory_frees():
 
 
 assert wake(fleet, ["og 8"], memory_frees, memory=False, load15=120) == fleet + ["core 92"]
-assert launches == [["og", "8"]] and len(slept) == 2 and set(thresholds) == {200}
+assert launches == [["og", "8"]] and len(slept) == 2 and set(thresholds) == {200}, (launches, slept)
 
 # A follow-up waiting for its own ticket's run must not delay another creator: a newer wake ends this one, and the path
 # unit starts it again.
 running("og", "60")
 assert wake(fleet, [message("60")], lambda: Path(tick.WAKE).touch()) == [row] + fleet
-assert slept == [15] and len(discoveries) == 1 and not launches
+assert slept == [15] and len(discoveries) == 2 and not launches
 Path(tick.WAKE).unlink()
 active.clear()
 
@@ -403,5 +461,17 @@ for hold in ("pr-brake", "freeze-on"):
     assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"], hold
     assert launches == [["og", "8"]], launches
     (state / hold).unlink()
+# App work starts past the load limit, so the pause rule stops our own work first; or it would stop an edit it just started.
+labels.update({"80": ["source:app", "agent:in-progress"], "81": ["agent:in-progress"]})
+assert tick.urgency("og", "80") < tick.urgency("og", "81")
+
+# The path unit, the API and the tick must name one file, and the service's flag must reach the app-only pass.
+source = (root / "fleet-tick.py").read_text()
+assert 'WAKE = f"{CD}/app-wake"' in source and 'CD = os.path.expanduser("~/.local/state/ogm/codex-driver")' in source
+entry = source[source.index('if __name__ == "__main__":'):]
+for argv, expected in ((["tick", "--app"], ["app"]), (["tick"], ["main"])):
+    ran = []
+    exec(entry, {"__name__": "__main__", "sys": SimpleNamespace(argv=argv), "app_wake": lambda: ran.append("app"), "main": lambda: ran.append("main")})
+    assert ran == expected, ran
 print("ok fleet tick app intake")
 PY

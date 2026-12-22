@@ -363,7 +363,7 @@ gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
-gm work messages <owner/name>#<issue> [--api <url>] [--json]
+gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -405,6 +405,8 @@ it has not delivered. Only an owner's, member's or collaborator's comment counts
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
+With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
+decide whether a ticket still needs a run.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.

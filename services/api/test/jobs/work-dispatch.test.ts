@@ -1,16 +1,26 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { createWorkEventLog } from '@ogm/builder';
 import { ConfigError } from '@ogm/config';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { createWorkDispatch } from '../../src/jobs/work-dispatch.js';
 import { makeDeps } from '../helpers.js';
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 function dispatch(mode?: string) {
   if (mode !== undefined) vi.stubEnv('OGM_WORK_RUNNER', mode);
   const deps = makeDeps();
   const fleet = { ensureDaemon: vi.fn(), daemonFor: vi.fn() };
-  const issues = {} as Parameters<typeof createWorkDispatch>[2]['issues'];
+  const issues = { ensureLabel: vi.fn(), addLabels: vi.fn() } as unknown as Parameters<
+    typeof createWorkDispatch
+  >[2]['issues'];
   const lifecycle = {} as Parameters<typeof createWorkDispatch>[2]['lifecycle'];
   const result = createWorkDispatch(
     deps,
@@ -62,4 +72,30 @@ it('reads worker stills from the launcher’s folder, when the host names one (#
   expect(dispatch('github').deps.registry.workRunner!.stills).toBeTypeOf('function');
   vi.stubEnv('OGM_RUN_LOGS_DIR', '');
   expect(dispatch('github').deps.registry.workRunner!.stills).toBeUndefined();
+});
+
+// Unwired, an edit waits for the launcher's next tick and the turnaround report shows a late start (#3313).
+it("wakes the launcher for a queued ticket and records the launcher's start time", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'work-dispatch-'));
+  vi.stubEnv('OGM_RUN_LOGS_DIR', dir);
+  let labels = ['source:app'];
+  vi.stubGlobal('fetch', async (url: string) =>
+    Response.json(url.includes('/timeline') ? [] : { state: 'open', labels, updated_at: '2026-12-22T00:00:00Z' }),
+  );
+  const { deps } = dispatch('github');
+  const runner = deps.registry.workRunner!;
+  const ref = { repo: 'owner/game', issue: 12 };
+
+  await runner.start(ref, 'intake-1');
+  expect(existsSync(join(dir, 'app-wake'))).toBe(true);
+
+  mkdirSync(join(dir, 'og-12'));
+  writeFileSync(join(dir, 'og-12/prepare.log'), 'workspace=/w/owner/game/12\n');
+  writeFileSync(join(dir, 'og-12/run-20991222T000100Z.jsonl'), '');
+  labels = ['source:app', 'agent:in-progress'];
+  await runner.read(ref);
+  expect(createWorkEventLog(deps.db).list(ref, 'ticket.started')[0]!.detail).toEqual({
+    launchedAt: '2099-12-22T00:01:00.000Z',
+  });
+  rmSync(dir, { recursive: true });
 });
