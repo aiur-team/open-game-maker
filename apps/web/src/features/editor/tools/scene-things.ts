@@ -14,7 +14,7 @@ import {
   type TileRef,
 } from '../map/edit';
 import { mapPoint, pagePoint, selectPieces, useOpenMap } from '../map/open-map';
-import { assetName, cellCorners, drawPiece, FACING_ORDER } from '../map/pack';
+import { assetName, cellWidth, drawPiece, FACING_ORDER } from '../map/pack';
 import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
 import { useEditorShell } from '../shell';
@@ -155,8 +155,7 @@ export function useScenePieces(): ScenePieces | undefined {
         const { center } = drawPiece(map.pack, shown, ref) ?? { center: map.pack.cellCenter(shown, cell) };
         const { x, y } = pagePoint(map, center);
         const { left, top } = stage.getBoundingClientRect();
-        const across = cellCorners(map.pack, shown, cell).map((corner) => corner.x * map.view.scale);
-        const px = Math.max(BOX_PX[size], Math.max(...across) - Math.min(...across));
+        const px = Math.max(BOX_PX[size], cellWidth(map.pack, shown) * map.view.scale);
         return {
           left: x - left - stage.clientLeft - px / 2,
           top: y - top - stage.clientTop - px * RING,

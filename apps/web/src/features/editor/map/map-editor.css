@@ -184,6 +184,30 @@
   --map-select-fill: transparent;
 }
 
+/* The handles of a selected piece (13) lie over the map, and the map's own buttons over them. */
+.edit-workspace:has(> .ogm-board.ev) .map-editor:has(> .map-canvas) {
+  z-index: auto;
+}
+
+.edit-workspace:has(> .ogm-board.ev) .map-editor > .map-canvas {
+  z-index: 12;
+  background: inherit;
+}
+
+.edit-workspace:has(> .ogm-board.ev) .map-editor > :is(.map-topbar, .map-tray) {
+  z-index: 14;
+}
+
+/* The map fills the page, also in a game whose own picture has a fixed, wide shape. */
+.edit-workspace:has(> .ogm-board.ev[data-framed][data-size]) .game-stage:has(> .map-editor) {
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+
 /* Its bars, drawer and message bar lie over the map. The map's own bar stands clear of them, and so does the tray in a
    game whose categories have no canvas. */
 .edit-workspace:has(> .ogm-board.ev) .map-editor > .map-tray {

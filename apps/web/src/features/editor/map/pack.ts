@@ -82,6 +82,12 @@ export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point
     ] as const
   ).map(([dx, dy]) => pack.cellCenter(doc, { x: x + dx, y: y + dy }));
 
+/** How wide a cell is on the map. */
+export function cellWidth(pack: MapPack, doc: SceneDoc): number {
+  const xs = cellCorners(pack, doc, { x: 0, y: 0 }).map(({ x }) => x);
+  return Math.max(...xs) - Math.min(...xs);
+}
+
 /** One piece as it is drawn. Nothing around it changes that, so the rest of the scene is not drawn for it. */
 export function drawPiece(
   pack: MapPack,

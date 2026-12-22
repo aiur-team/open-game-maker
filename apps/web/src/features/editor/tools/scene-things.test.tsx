@@ -120,9 +120,9 @@ describe('Select on an open map scene', () => {
     const [left, top] = middle(1, 1);
     const [right] = middle(2, 1);
     mouse.down(left - 25, top - 60);
-    mouse.move(right + 25, top + 20);
+    mouse.move(right + 25, top + 30);
     expect(document.querySelector('.boxed')).not.toBeNull();
-    mouse.up(right + 25, top + 20);
+    mouse.up(right + 25, top + 30);
     expect(selected()).toEqual(['left', 'right']);
     await press([1, 1], [1, 0]);
     expect(pieces()).toEqual(['crate 0,3', 'floor 1,0', 'floor 2,0']);

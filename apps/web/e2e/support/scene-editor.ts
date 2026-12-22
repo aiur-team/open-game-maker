@@ -151,7 +151,7 @@ export async function openNewScene(page: Page, models: readonly string[], manife
   await expect(canvas).toHaveAttribute('data-view', /./u);
   await button('Floors & walls').click();
   return {
-    /** The middle of a cell on the page. A cell is 128 by 64 pixels of the map. */
+    /** The middle of a cell on the page, of 128 by 64 pixels of the map. A phone shows those around 8, 8. */
     async cell(x: number, y: number): Promise<Point> {
       const view = (await canvas.getAttribute('data-view'))!.split(' ').map(Number);
       const [scale, left, top] = view as [number, number, number];

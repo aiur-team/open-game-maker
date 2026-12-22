@@ -6,6 +6,7 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 import type { PagePoint } from '../canvas-view';
 import type { TileRef } from './edit';
 import type { MapCanvas } from './MapCanvas';
+import type { Inset } from './opening-view';
 import type { MapPack, Point, SceneDrawPiece } from './pack';
 
 /** Map pixel → screen pixel: `screen = map * scale + offset`. */
@@ -20,7 +21,7 @@ export type MapPresses = Pick<Canvas, 'onPress' | 'onDrag' | 'onRelease' | 'onCa
 /** The editor's own tools on the map. */
 export type MapTools = {
   presses: MapPresses;
-  inset: Canvas['inset'];
+  inset: Inset;
   /** The editor's Undo and Redo are for the steps of the scene. */
   undoes: boolean;
 };

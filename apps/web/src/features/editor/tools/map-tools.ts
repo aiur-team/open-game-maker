@@ -2,18 +2,18 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { PagePoint } from '../canvas-view';
 import type { MapPointer } from '../map/MapCanvas';
-import { pagePoint, useOpenMap, type MapPresses, type MapTools } from '../map/open-map';
+import { pagePoint, useOpenMap, type MapPresses } from '../map/open-map';
+import type { Inset } from '../map/opening-view';
 import { useEditorShell, type EditorSize } from '../shell';
 import { DRAG_PX, followed, useStopped, type Drag, type Press } from './press';
 
-/**
- * What the editor's bars, its panel at its usual size and the map's own buttons cover, from the boards. On a short phone
- * the map is as wide as the screen all the same, and its lower half comes out when the drawer is folded.
- */
-const INSET: Record<EditorSize, MapTools['inset']> = {
-  portrait: { top: 188, bottom: 390, least: 200 },
-  landscape: { top: 116, bottom: 62, left: 62, right: 316 },
-  desktop: { top: 126, bottom: 72, left: 72, right: 416 },
+/** A cell is wide enough for a finger, and at most as wide as V2SceneCrypt draws it. */
+const cell = [44, 96] as const;
+/** What the editor's bars, its panel at its usual size and the map's own buttons cover, from the boards. */
+const INSET: Record<EditorSize, Inset> = {
+  portrait: { top: 188, bottom: 390, cell },
+  landscape: { top: 116, bottom: 62, left: 62, right: 316, cell },
+  desktop: { top: 126, bottom: 72, left: 72, right: 416, cell },
 };
 
 /** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */

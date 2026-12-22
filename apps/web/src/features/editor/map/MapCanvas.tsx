@@ -4,6 +4,7 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 import { sceneImageUrl } from '../scene-media';
 import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { mapPoint, useMapOnPage, type View } from './open-map';
+import { openingView, type Inset } from './opening-view';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
@@ -141,8 +142,7 @@ export function MapCanvas({
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
-  /** Screen space the editor's own bars cover, kept clear when the map is fitted into at least this height. */
-  inset: { top: number; bottom: number; left?: number; right?: number; least?: number };
+  inset: Inset;
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
   onRelease(pointer: MapPointer): void;
@@ -194,20 +194,10 @@ export function MapCanvas({
     return () => observer.disconnect();
   }, []);
 
-  /* Fit the whole map between the bars when it opens and whenever the space changes shape. */
-  const { top, bottom, left = 0, right = 0, least = 80 } = inset;
-  const fitKey = [doc.game, doc.scene, size.width, size.height, top, bottom, left, right].join();
+  /* Fit the map between the bars when it opens and whenever the space changes shape, and not when it is drawn on. */
+  const fitKey = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
   useLayoutEffect(() => {
-    if (size.width === 0 || size.height === 0) return;
-    const extent = pack.extent(doc);
-    const room = { width: size.width - left - right - 24, height: Math.max(least, size.height - top - bottom - 24) };
-    const scale = Math.min(room.width / extent.width, room.height / extent.height, 1.5);
-    setView({
-      scale,
-      x: left + 12 + (room.width - extent.width * scale) / 2 - extent.left * scale,
-      y: top + 12 + (room.height - extent.height * scale) / 2 - extent.top * scale,
-    });
-    /* refit only when the scene or the space changes */
+    if (size.width > 0 && size.height > 0) setView(openingView(pack, doc, pieces, size, inset));
   }, [fitKey]);
 
   useEffect(() => {

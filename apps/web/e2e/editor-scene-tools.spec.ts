@@ -11,80 +11,89 @@ test.describe.configure({ timeout: 180_000 });
 test.afterAll(cleanupSceneRoots);
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const floor = [model('floor'), 8, 3, 0];
+const floor = [model('floor'), 10, 6, 0];
 const wall = (x: number, y: number, turned = 0) => [model('wall'), x, y, turned];
 
 /** A scene with a floor and a wall apart from each other, and nothing selected. */
 async function placed(page: Page, touch: boolean) {
   const hand = await creator(page, touch);
   const scene = await openNewScene(page, ['floor', 'wall']);
-  for (const [name, x] of [
-    ['Floor', 8],
-    ['Wall', 3],
+  for (const [name, x, y] of [
+    ['Floor', 10, 6],
+    ['Wall', 6, 9],
   ] as const) {
     await card(page, name).click();
-    await hand.tap(await scene.cell(x, 3));
+    await hand.tap(await scene.cell(x, y));
     await expect(button(page, 'Rotate')).toBeVisible();
-    await hand.tap(await scene.cell(5, 9));
+    await hand.tap(await scene.cell(9, 8));
     await expect(button(page, 'Rotate')).toHaveCount(0);
   }
-  expect(await scene.saved()).toEqual([floor, wall(3, 3)]);
+  expect(await scene.saved()).toEqual([floor, wall(6, 9)]);
   return { ...scene, hand };
 }
 
 test('Select moves and turns the pieces of a scene, and Undo takes each step back', async ({ page }, { project }) => {
   const { cell, hand, saved } = await placed(page, project.name === 'phone');
-  await hand.drag(await cell(3, 3), await cell(4, 6));
-  expect(await saved()).toEqual([floor, wall(4, 6)]);
+  await hand.drag(await cell(6, 9), await cell(8, 9));
+  expect(await saved()).toEqual([floor, wall(8, 9)]);
   await button(page, 'Undo').click();
-  expect(await saved()).toEqual([floor, wall(3, 3)]);
+  expect(await saved()).toEqual([floor, wall(6, 9)]);
   await button(page, 'Redo').click();
-  expect(await saved()).toEqual([floor, wall(4, 6)]);
+  expect(await saved()).toEqual([floor, wall(8, 9)]);
 
-  await hand.tap(await cell(4, 6));
-  await button(page, 'Rotate').click();
-  expect(await saved()).toEqual([floor, wall(4, 6, 270)]);
+  /* The handle at its right goes around it to below. */
+  await hand.tap(await cell(8, 9));
+  const [handle, around] = [await middle(button(page, 'Rotate')), await middle(page.locator('.ev-canvas .orbit'))];
+  await hand.drag(handle, { x: around.x, y: around.y + handle.x - around.x });
+  expect(await saved()).toEqual([floor, wall(8, 9, 270)]);
 
   /* A box around both, from empty ground, and one drag onto Trash deletes them as one step. */
-  const [left, right] = [await cell(4, 6), await cell(8, 3)];
-  await hand.drag({ x: left.x - 30, y: left.y + 20 }, { x: right.x + 20, y: right.y - 30 });
+  const [left, right] = [await cell(8, 9), await cell(10, 6)];
+  await hand.drag({ x: right.x + 52, y: right.y - 36 }, { x: left.x - 30, y: left.y + 8 });
   await hand.down(right);
   await hand.move(await middle(tool(page, 'Trash')));
   await expect(tool(page, 'Trash')).toHaveAttribute('aria-pressed', 'true');
   await hand.up();
   expect(await saved()).toEqual([]);
   await button(page, 'Undo').click();
-  expect(await saved()).toEqual([floor, wall(4, 6, 270)]);
+  expect(await saved()).toEqual([floor, wall(8, 9, 270)]);
 });
 
 test('Trash, Hand and Edit work on a scene, and a piece goes to the chat', async ({ page }, { project }) => {
   const touch = project.name === 'phone';
   const { cell, hand, saved, unchanged } = await placed(page, touch);
-  await tool(page, 'Hand').click();
-  const before = await cell(3, 3);
-  await hand.drag(before, { x: before.x + 40, y: before.y + 30 });
-  const after = await cell(3, 3);
-  expect([after.x - before.x, after.y - before.y].map(Math.round)).toEqual([40, 30]);
+  const message = page.locator('.ev-canvas .ent').getByRole('button', { name: 'Attach to the chat' });
+  const pan = async (x: number, y: number) => {
+    await tool(page, 'Hand').click();
+    const before = await cell(6, 9);
+    await hand.drag(before, { x: before.x + x, y: before.y + y });
+    const after = await cell(6, 9);
+    expect([after.x - before.x, after.y - before.y].map(Math.round)).toEqual([x, y].map(Math.round));
+  };
+  /* A piece's own buttons come to lie under Save, which stays there to press. */
+  await hand.tap(await cell(6, 9));
+  const [around, save] = [await middle(message), await middle(button(page, 'Saved'))];
+  await pan(save.x - around.x, save.y - around.y);
   await unchanged();
-
   await tool(page, 'Trash').click();
-  await hand.tap(await cell(8, 3));
-  expect(await saved()).toEqual([wall(3, 3)]);
+  await hand.tap(await cell(10, 6));
+  expect(await saved()).toEqual([wall(6, 9)]);
+  await pan(60, 12);
 
   await tool(page, 'Edit').click();
-  await hand.tap(await cell(3, 3));
+  await hand.tap(await cell(6, 9));
   const opened = touch ? page.getByRole('navigation', { name: 'Breadcrumbs' }) : page.locator('.ev .sect');
   await expect(opened).toContainText('Wall');
   const facing = page.getByRole('group', { name: 'Facing' });
   await expect(facing.getByRole('button', { name: 'E' })).toHaveAttribute('aria-pressed', 'true');
   await facing.getByRole('button', { name: 'W' }).click();
-  expect(await saved()).toEqual([wall(3, 3, 180)]);
+  expect(await saved()).toEqual([wall(6, 9, 180)]);
   await button(page, 'Copy').click();
   expect(await saved()).toHaveLength(2);
   await button(page, 'Delete').click();
-  expect(await saved()).toEqual([wall(3, 3, 180)]);
+  expect(await saved()).toEqual([wall(6, 9, 180)]);
 
-  await hand.tap(await cell(3, 3));
-  await page.locator('.ev-canvas .ent').getByRole('button', { name: 'Attach to the chat' }).click();
+  await hand.tap(await cell(6, 9));
+  await message.click();
   await expect(page.locator('#edit-chat').getByRole('button', { name: 'Remove Wall' })).toBeVisible();
 });

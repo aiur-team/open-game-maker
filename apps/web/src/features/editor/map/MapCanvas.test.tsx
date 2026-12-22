@@ -62,35 +62,6 @@ it('places selected actions above the elevated sprite, not the ground cell', () 
   expect(parseFloat(handle.style.top)).toBeCloseTo(initial - 32 * 0.94);
 });
 
-it('fits the map between the bars, and into its least height where they leave none', () => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(424);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(700);
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  const pack = { extent: () => ({ left: 0, top: 0, width: 400, height: 200 }), draw: () => [] } as unknown as MapPack;
-  const none = () => {};
-  const canvas = (inset: Parameters<typeof MapCanvas>[0]['inset']) => (
-    <MapCanvas
-      {...{ pack, inset, doc: { game: 'game', scene: 'scene' } as SceneDoc, sprites: {}, onPress: () => 'pan' }}
-      {...{ onDrag: none, onRelease: none, onCancel: none, onHover: none }}
-    />
-  );
-  const { rerender } = render(canvas({ top: 100, bottom: 100 }));
-  const view = () => screen.getByLabelText('Map').getAttribute('data-view');
-  // As wide as the screen, in the middle of what is left.
-  expect(view()).toBe('1 12 250');
-  rerender(canvas({ top: 100, bottom: 100, left: 200 }));
-  expect(view()).toBe('0.5 212 300');
-  rerender(canvas({ top: 200, bottom: 400, least: 200 }));
-  expect(view()).toBe('1 12 212');
-});
-
 it('takes a tap to where it was let go, and pans or pinches when it was none', () => {
   vi.stubGlobal(
     'ResizeObserver',
