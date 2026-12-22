@@ -1,6 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
 import { create } from 'zustand';
 
+import type { ArenaControls } from './arena';
 import { normalizeFramePoint, type NormalizedPoint } from './canvas';
 import type { GameFrameController } from './frame';
 import { useEditorShell, type EditorSize } from './shell';
@@ -44,8 +45,12 @@ export function movedPlace(stage: HTMLElement | null | undefined, place: Normali
   return width && height ? { x: place.x + by.x / width, y: place.y + by.y / height } : place;
 }
 
-/** Keeps the places of these things as the game reports them. */
-export function useFollowed(frame: GameFrameController | undefined, ids: readonly string[]): void {
+/** Keeps the places of these things as the game reports them; `watch` is the arena's while they are its things. */
+export function useFollowed(
+  frame: GameFrameController | undefined,
+  ids: readonly string[],
+  watch?: ArenaControls['watch'],
+): void {
   useEffect(() => {
     const stop = frame?.onThings?.((things) => {
       const places = new Map(useCanvasView.getState().places);
@@ -64,10 +69,15 @@ export function useFollowed(frame: GameFrameController | undefined, ids: readonl
   const list = JSON.stringify(ids);
   useEffect(() => {
     const followed = JSON.parse(list) as string[];
-    frame?.trackThings?.(followed);
+    const ask = () => void frame?.trackThings?.(followed);
+    ask();
     const { places } = useCanvasView.getState();
     useCanvasView.setState({ places: new Map([...places].filter(([id]) => followed.includes(id))) });
-  }, [frame, list]);
+    /* What the game refused to move stands where it was, and the game only reports what moves. */
+    return watch?.((_layout, before) => {
+      if (!before) ask();
+    });
+  }, [frame, list, watch]);
 }
 
 /** The style of the boards' `.ent` around a thing, inside a layer that fills the stage. Nothing while it is out of view. */

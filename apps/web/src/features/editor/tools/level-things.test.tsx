@@ -1,14 +1,27 @@
 import { act, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { cleanUp, crates, on, openTools, pointer, settle, TRASH, type OpenEditor } from './tools.testing';
+import {
+  cleanUp,
+  crates,
+  creator,
+  on,
+  openTools,
+  pointer,
+  properties,
+  rings,
+  settle,
+  TRASH,
+  type OpenEditor,
+} from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
 afterEach(cleanUp);
 
 describe('in a level', () => {
-  const manifest = { gizmos: { crate: ['translate', 'rotateYaw'] } } as never;
+  const gizmos = { crate: ['translate', 'rotateYaw'], lamp: ['translate'], rock: ['translate'] };
+  const manifest = { gizmos } as never;
   const level = (props: Parameters<typeof openTools>[0] = {}) =>
     openTools({ at: 'stage', doc: crates({ one: [0.25, 0.25], two: [0.5, 0.25] }), manifest, ...props });
   const poses = (editor: OpenEditor) =>
@@ -79,6 +92,92 @@ describe('in a level', () => {
     finger.down(...on(0.5, 0.25));
     finger.up(...on(0.5, 0.25));
     await saved(editor, 2);
+    expect(Object.keys(poses(editor))).toEqual(['one']);
+  });
+
+  it('calls a thing by its card, in the properties and in the saved steps', async () => {
+    const { drag, tap } = creator('mouse');
+    const editor = await level({ size: 'desktop' });
+    const steps = () => editor.posted.mock.calls.map(([body]) => (body as { label?: string }).label);
+    await tap(editor, ...on(0.25, 0.25));
+    expect(properties()).toBe('Crate here');
+    await drag(editor, on(0.25, 0.25), on(0.25, 0.5));
+    await saved(editor, 1);
+    const handle = editor.button('Rotate');
+    fireEvent.click(handle, { detail: 0 });
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    fireEvent.click(handle, { detail: 0 });
+    await saved(editor, 2);
+    editor.choose('Trash');
+    await tap(editor, ...on(0.25, 0.5));
+    await saved(editor, 3);
+    expect(steps()).toEqual(['Moved Crate', 'Turned Crate', 'Removed Crate']);
+  });
+
+  it('knows today’s palette too, and has the id of anything else', async () => {
+    const palette = { items: [{ prefab: 'lamp', label: 'Lamp' }] };
+    const lamp = crates({ one: [0.25, 0.25] }, 'lamp');
+    const rock = crates({ two: [0.5, 0.25] }, 'rock');
+    const editor = await level({
+      size: 'desktop',
+      doc: { ...lamp, entities: { ...lamp.entities, ...rock.entities } },
+      manifest: { gizmos, palette } as never,
+    });
+    act(() => editor.session().setSelection(['one']));
+    expect(properties()).toBe('Lamp here');
+    act(() => editor.session().setSelection(['two']));
+    expect(properties()).toBe('rock here');
+  });
+
+  it('goes on from where a thing is while its last moves still wait to be saved', async () => {
+    const { drag } = creator('mouse');
+    const editor = await level({ doc: crates({ one: [0.2, 0.25] }) });
+    const box = () => document.querySelector<HTMLElement>('.ent')!.style;
+    let answer!: () => void;
+    editor.posted.mockImplementationOnce(({ baseRev }) => {
+      return new Promise((resolve) => (answer = () => resolve({ ok: true, rev: baseRev + 1 })));
+    });
+    await drag(editor, on(0.2, 0.25), on(0.5, 0.25));
+    await vi.waitFor(() => expect(editor.posted).toHaveBeenCalledTimes(1));
+    await drag(editor, on(0.5, 0.25), on(0.5, 0.5));
+    await vi.waitFor(() => expect(box().top).toMatch(/^calc\(50%/u));
+    await drag(editor, on(0.5, 0.5), on(0.8, 0.5));
+    await vi.waitFor(() => expect(box().left).toMatch(/^calc\(80%/u));
+    expect(box().top).toMatch(/^calc\(50%/u);
+    act(answer);
+    await saved(editor, 3);
+    expect(poses(editor)).toEqual({ one: { position: [8, 0, 10] } });
+  });
+
+  it('goes on with a move the game could not be shown, and saves it', async () => {
+    const editor = await level({ doc: crates({ one: [0.2, 0.25] }) });
+    editor.game.applyDesign.mockImplementationOnce(() => {
+      throw new Error('Design update was not sent');
+    });
+    const finger = pointer(editor.surface());
+    finger.down(...on(0.2, 0.25));
+    finger.move(...on(0.2, 0.4));
+    await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalledTimes(1));
+    finger.move(...on(0.2, 0.5));
+    await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalledTimes(2));
+    finger.up(...on(0.2, 0.5));
+    await saved(editor, 1);
+    expect(poses(editor)).toEqual({ one: { position: [2, 0, 10] } });
+  });
+
+  it('leaves the level alone while a test chip has the arena open', async () => {
+    const { tap } = creator('mouse');
+    const editor = await level({ doc: crates({ one: [0.25, 0.25] }) });
+    await editor.press('Bosses');
+    act(() => editor.arena().select({ id: 'boss', label: 'Boss' }));
+    await tap(editor, 200, 444);
+    act(() => editor.arena().disarm());
+    await tap(editor, ...on(0.5, 0.5));
+    expect(rings()).toBe(1);
+    editor.choose('Trash');
+    await tap(editor, ...on(0.25, 0.25));
+    await tap(editor, ...on(0.5, 0.5));
+    expect(editor.arena().layout).toEqual([]);
     expect(Object.keys(poses(editor))).toEqual(['one']);
   });
 });

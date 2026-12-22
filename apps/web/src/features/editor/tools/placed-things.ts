@@ -1,7 +1,7 @@
-import type { GameManifest } from '@ogm/contracts/browser';
+import { editorItems, type GameManifest } from '@ogm/contracts/browser';
 
 import type { PagePoint } from '../canvas-view';
-import { useEditorShell } from '../shell';
+import { useEditorShell, type EditorShell } from '../shell';
 import { arenaThings } from './arena-things';
 import { levelThings } from './level-things';
 
@@ -37,12 +37,16 @@ const NOTHING: PlacedThings = {
   turn: () => ({ to: () => {}, drop: () => {}, cancel: () => {} }),
 };
 
-/** What the tools act on: the things in the open arena, or the level's own. */
+/** What the tools act on: the things in the open arena, which a level's test chip opens too, or the level's own. */
 export function usePlacedThings(): PlacedThings {
   const shell = useEditorShell();
-  if (shell.category?.canvas === 'level') return levelThings(shell);
-  return shell.editor.arena?.active ? arenaThings(shell) : NOTHING;
+  if (shell.editor.arena?.active) return arenaThings(shell);
+  return shell.category?.canvas === 'level' ? levelThings(shell) : NOTHING;
 }
+
+/** The label of the card a thing was placed from. An id is unique in its category only, so the open one goes first. */
+export const cardLabel = ({ categories, category }: EditorShell, id: string): string | undefined =>
+  (category ? [category, ...categories] : categories).flatMap(editorItems).find((item) => item.id === id)?.label;
 
 /** A thing's rotation once it is turned: in 3D, seen from above, degrees count the other way around. */
 export function turned(from: number | undefined, clockwise: number, { dimension }: GameManifest): number {
