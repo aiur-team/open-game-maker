@@ -40,6 +40,13 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** The whole vendored core at the head of a diff that touches it. A tree already lists it in `files`. */
+  coreFiles?: BoundaryFile[];
+  /** Paths whose bytes equal this host's own build of a core main commit. */
+  verifiedCoreFiles?: ReadonlySet<string>;
+  /** The verified files' SHA-512 integrity by path, for the lockfile entries that name them. */
+  coreArchives?: ReadonlyMap<string, string>;
+  corePinFailure?: string | undefined;
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;

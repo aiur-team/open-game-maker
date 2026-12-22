@@ -71,3 +71,29 @@ test('the real local publish policy refuses an ungranted blob before running gam
   assert(verdict.reasons.some((reason) => reason.detail.includes('no trusted per-game authorization')));
   assert.equal(f.callsRead().filter((call) => call.realStep).length, 0);
 });
+
+test('runs an overlay game from ogm inside the whole fork', { timeout: 120_000 }, () => {
+  const f = fixture({ realGates: true, overlay: true });
+  const ci = JSON.parse(f.invoke('check'));
+  assert.deepEqual(ci.steps, ['release', 'install', 'typecheck', 'lint', 'build', 'test', 'ready']);
+  assert.equal(ci.tree, f.git(f.checkout, 'rev-parse', `${ci.candidate}^{tree}`));
+  const gates = f.callsRead().filter((call) => call.realStep);
+  assert.deepEqual(gates[0].realStep, ['install', '--offline', '--frozen-lockfile', '--ignore-workspace']);
+  const directories = f
+    .callsRead()
+    .filter((call) => call.ciScope?.some((arg) => arg.endsWith('/pnpm')))
+    .map(({ ciScope }) => ciScope[ciScope.indexOf('-C') + 1]);
+  assert.equal(directories.length, 5);
+  assert(directories.every((directory) => directory.endsWith('/ogm')));
+});
+
+test('refuses an overlay candidate that changes a pinned upstream file', { timeout: 120_000 }, () => {
+  const f = fixture({ realGates: true, overlay: true, changedUpstream: true });
+  assert.throws(() => f.invoke('check'));
+  const ran = f.callsRead().filter((call) => call.realStep);
+  assert.deepEqual(
+    ran.map(({ realStep }) => realStep[1]),
+    ['--offline', 'typecheck'],
+  );
+  assert.equal(f.callsRead().filter((call) => call.ready || call.publish).length, 0);
+});

@@ -67,7 +67,7 @@ function installTools({ dir, bin, bare, meta, factsPath, calls, assets, blobs, u
   return { publisher, gm, health, gameHealth };
 }
 
-function writeRealGame(source, blob) {
+function writeRealGame(source, blob, overlay) {
   json(join(source, 'assets.lock.json'), { version: 1, minor: 0, family: 'any', pov: 'iso', assets: [] });
   json(join(source, 'package.json'), {
     name: 'lantern',
@@ -88,16 +88,42 @@ function writeRealGame(source, blob) {
   const inputCheck = blob
     ? `const path=require('node:path'); assert.equal(process.env.OGM_ASSETS_ROOT,process.env.OGM_PUBLISH_STAGED_ASSETS); assert.equal(process.env.OGM_BLOB_ROOT,path.join(process.env.OGM_ASSETS_ROOT,'blob-store')); assert.equal(fs.readFileSync(path.join(process.env.OGM_BLOB_ROOT,'blobs/sha256',${JSON.stringify(blobHash)}),'utf8'),${JSON.stringify(blobBytes)}); assert(fs.existsSync(process.env.GM_ASSET_CACHE_DIR));`
     : '';
+  const root = overlay ? '../' : '';
+  const pinnedUpstream = overlay ? "assert.equal(fs.readFileSync('../game/main.lua','utf8'),'return {}\\n');" : '';
   writeFileSync(
     join(source, 'gate.cjs'),
-    `const fs=require('node:fs'); const assert=require('node:assert/strict'); const step=process.argv[2]; assert.equal(fs.readFileSync('source.txt','utf8'),'candidate\\n'); assert.equal(fs.readFileSync('base-only.txt','utf8'),'base update\\n'); assert.equal(process.env.NODE_ENV,'production'); ${inputCheck} if(step==='build'){assert(process.argv.includes('--base=./'));assert(process.argv.includes('--mode=published'));fs.mkdirSync('dist');for(const f of ['index.html','game.css','game.js'])fs.copyFileSync(f,'dist/'+f)} if(step==='test')assert(fs.readFileSync('dist/game.js','utf8').includes('__ready'));`,
+    `const fs=require('node:fs'); const assert=require('node:assert/strict'); const step=process.argv[2]; ${pinnedUpstream} assert.equal(fs.readFileSync('${root}source.txt','utf8'),'candidate\\n'); assert.equal(fs.readFileSync('${root}base-only.txt','utf8'),'base update\\n'); assert.equal(process.env.NODE_ENV,'production'); ${inputCheck} if(step==='build'){assert(process.argv.includes('--base=./'));assert(process.argv.includes('--mode=published'));fs.mkdirSync('dist');for(const f of ['index.html','game.css','game.js'])fs.copyFileSync(f,'dist/'+f)} if(step==='test')assert(fs.readFileSync('dist/game.js','utf8').includes('__ready'));`,
   );
 }
 
-function setupRepo({ dir, source, bare, checkout, git, manager, testScript, realGates, unsafe, home, blobs, blob }) {
+function setupRepo({
+  dir,
+  source,
+  bare,
+  checkout,
+  git,
+  manager,
+  testScript,
+  realGates,
+  unsafe,
+  home,
+  blobs,
+  blob,
+  overlay,
+  changedUpstream,
+}) {
   git(source, 'init', '-q', '-b', 'main');
   writeFileSync(join(source, '.gitignore'), 'node_modules/\ndist/\ngenerated/\n.gm/\nsneaky.txt\n');
-  if (realGates) writeRealGame(source, blob);
+  if (overlay) {
+    // The fork keeps its own package and workspace at the root. Neither belongs to the game's package.
+    json(join(source, 'package.json'), { name: 'original', private: true });
+    writeFileSync(join(source, 'pnpm-workspace.yaml'), 'packages:\n  - ogm\n');
+    mkdirSync(join(source, 'game'));
+    writeFileSync(join(source, 'game/main.lua'), 'return {}\n');
+    mkdirSync(join(source, 'ogm'));
+    writeFileSync(join(source, 'ogm/gm.manifest.json'), '{}');
+    writeRealGame(join(source, 'ogm'), blob, true);
+  } else if (realGates) writeRealGame(source, blob, false);
   else
     writeFileSync(
       join(source, 'package.json'),
@@ -122,6 +148,7 @@ function setupRepo({ dir, source, bare, checkout, git, manager, testScript, real
   git(source, 'commit', '-qm', 'base');
   git(source, 'switch', '-qc', 'feature');
   writeFileSync(join(source, 'source.txt'), 'candidate\n');
+  if (changedUpstream) writeFileSync(join(source, 'game/main.lua'), 'return { changed = true }\n');
   if (unsafe) writeFileSync(join(source, 'unsafe.txt'), `ghp_${'x'.repeat(30)}\n`);
   git(source, 'add', '.');
   git(source, 'commit', '-qm', 'candidate');
@@ -270,7 +297,15 @@ function fixtureEnvironment({ dir, home, bin, alias, blobs, data }) {
   return env;
 }
 
-export function fixture({ manager = 'pnpm', testScript = 'true', realGates = false, unsafe = false, blob } = {}) {
+export function fixture({
+  manager = 'pnpm',
+  testScript = 'true',
+  realGates = false,
+  unsafe = false,
+  blob,
+  overlay = false,
+  changedUpstream = false,
+} = {}) {
   const { dir, home, bin, source, bare, checkout, executor, assets, alias, blobs, unrelated, data } = makeDirectories();
   const env = fixtureEnvironment({ dir, home, bin, alias, blobs, data });
   const git = (cwd, ...args) =>
@@ -292,6 +327,8 @@ export function fixture({ manager = 'pnpm', testScript = 'true', realGates = fal
     home,
     blobs,
     blob,
+    overlay,
+    changedUpstream,
   });
   const meta = join(dir, 'pr.json');
   const factsPath = join(dir, 'facts.json');

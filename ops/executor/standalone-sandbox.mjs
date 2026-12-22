@@ -41,13 +41,13 @@ async function sandboxRoots(home, configured, checkout, tree, stateRoot) {
   return roots;
 }
 
-async function stageCandidateAssets(tree, scratch, home, configured, registration) {
+async function stageCandidateAssets(tree, game, scratch, home, configured, registration) {
   const { stagePublishAssets } = await import('../../packages/gm-cli/dist/publish-assets.js');
   const { standaloneBlobGrants } = await import('../../packages/gm-cli/dist/standalone-blob-grants.js');
   const { createPublishMetadataSnapshot } = await import('../../packages/gm-cli/dist/stage-game-manifest.js');
   const staged = join(scratch, 'assets');
   const cache = join(scratch, 'asset-cache');
-  const snapshot = createPublishMetadataSnapshot(tree, scratch, true);
+  const snapshot = createPublishMetadataSnapshot(game, scratch, true);
   const visibility =
     registration.listed && registration.instanceAudience === 'private' ? 'private' : registration.repoVisibility;
   await stagePublishAssets(
@@ -72,7 +72,7 @@ async function stageCandidateAssets(tree, scratch, home, configured, registratio
   };
 }
 
-export async function prepareSandbox(tree, state, target, registration) {
+export async function prepareSandbox(tree, state, target, registration, game = tree) {
   const { publishSandboxEnv, sandboxExecutable, sandboxPath, trustedExecutable, writePublishSandbox } =
     await import('../../packages/gm-cli/dist/publish-sandbox.js');
   const { hostEnv } = await import('../../packages/gm-cli/dist/commands/publish/index.js');
@@ -81,7 +81,7 @@ export async function prepareSandbox(tree, state, target, registration) {
   const home = homedir();
   const workspaces = [target.checkout, tree];
   const safePath = sandboxPath(workspaces, process.env.PATH ?? '/usr/bin:/bin');
-  const manager = forkBuildRecipe(tree, tree) ? 'npm' : 'pnpm';
+  const manager = forkBuildRecipe(game, game) ? 'npm' : 'pnpm';
   const executable = trustedExecutable(manager, workspaces, safePath);
   const node = trustedExecutable('node', workspaces, safePath);
   const launcher = sandboxExecutable(workspaces, safePath);
@@ -100,7 +100,7 @@ export async function prepareSandbox(tree, state, target, registration) {
     mkdirSync(temp, { recursive: true, mode: 0o700 });
     copyStandaloneDependencySeed(home, manager, target.repo, target.slug, store);
     mkdirSync(join(store, 'projects'), { recursive: true });
-    const assets = await stageCandidateAssets(tree, scratch, home, configured, registration);
+    const assets = await stageCandidateAssets(tree, game, scratch, home, configured, registration);
     writePublishSandbox(
       profile,
       home,
@@ -120,7 +120,7 @@ export async function prepareSandbox(tree, state, target, registration) {
         CI: 'true',
         NODE_ENV: 'production',
         ...assets.env,
-        ...(manager === 'npm' ? { OGM_BUILD_OUTPUT_DIR: join(tree, 'dist') } : {}),
+        ...(manager === 'npm' ? { OGM_BUILD_OUTPUT_DIR: join(game, 'dist') } : {}),
         ...(manager === 'npm'
           ? { npm_config_cache: store, npm_config_logs_max: '0' }
           : { npm_config_store_dir: store }),
@@ -218,18 +218,23 @@ function runGate(sandbox, lock, cwd, profile, command) {
   );
 }
 
-/** Run untrusted game scripts in the same offline profiles as the publisher. */
-export async function rootGates(tree, state, target, registration, verifySource, workerLock) {
+/**
+ * Run untrusted game scripts in the same offline profiles as the publisher. An overlay game's package is in `ogm/`;
+ * git identity, asset paths and the sandbox still cover the whole fork.
+ */
+export async function rootGates(tree, state, target, registration, verifySource, workerLock, overlay = '') {
   const { assertForkBuildOutput, assertRegularBuildFiles, readGamePackage } =
     await import('../../packages/gm-cli/dist/fork-build.js');
   const { publishBuildHash } = await import('../../packages/gm-cli/dist/publish-build-hash.js');
   const { publishBuildArgs } = await import('../../packages/gm-cli/dist/publish-build-args.js');
   const { safePublishTestScript } = await import('../../packages/gm-cli/dist/publish-test-script.js');
-  const sandbox = await prepareSandbox(tree, state, target, registration);
+  const game = join(tree, overlay);
+  if (overlay) assertForkBuildOutput(tree, game);
+  const sandbox = await prepareSandbox(tree, state, target, registration, game);
   try {
     verifySource();
     const { executable, manager } = sandbox;
-    const pkg = readGamePackage(tree, true);
+    const pkg = readGamePackage(game, true);
     if (!pkg.scripts?.build || !pkg.scripts?.test) throw new Error('standalone game needs build and test scripts');
     const needsTestBuild = /^\s*gm\s+test(?:\s|$)/u.test(pkg.scripts.test);
     if (
@@ -242,7 +247,7 @@ export async function rootGates(tree, state, target, registration, verifySource,
         'install',
         manager === 'npm'
           ? ['ci', '--offline', '--include=dev', '--no-audit', '--no-fund']
-          : ['install', '--offline', '--frozen-lockfile'],
+          : ['install', '--offline', '--frozen-lockfile', ...(overlay ? ['--ignore-workspace'] : [])],
       ],
       ['typecheck', ['run', 'typecheck']],
       ['lint', ['run', 'lint']],
@@ -257,9 +262,10 @@ export async function rootGates(tree, state, target, registration, verifySource,
         ],
       ],
     ];
-    const dist = join(tree, 'dist');
+    const dist = join(game, 'dist');
     const outputHash = () => {
-      assertForkBuildOutput(tree, dist);
+      if (overlay) assertForkBuildOutput(tree, game);
+      assertForkBuildOutput(game, dist);
       assertRegularBuildFiles(dist, 'standalone CI builds');
       return publishBuildHash(dist);
     };
@@ -271,7 +277,7 @@ export async function rootGates(tree, state, target, registration, verifySource,
         rmSync(dist, { recursive: true, force: true });
         const testArgs =
           manager === 'npm' ? ['run', 'ogm:test-build'] : ['exec', 'vite', 'build', '--mode', 'test', '--base=./'];
-        runGate(sandbox, workerLock, tree, 'gamebuilder', [executable, ...testArgs]);
+        runGate(sandbox, workerLock, game, 'gamebuilder', [executable, ...testArgs]);
         verifySource();
         testBuild = outputHash();
       }
@@ -283,7 +289,7 @@ export async function rootGates(tree, state, target, registration, verifySource,
             ? 'npminstall'
             : 'gameinstall'
           : 'gamebuilder';
-      runGate(sandbox, workerLock, tree, profileName, [executable, ...args]);
+      runGate(sandbox, workerLock, game, profileName, [executable, ...args]);
       verifySource();
       if (step === 'build') {
         built = outputHash();

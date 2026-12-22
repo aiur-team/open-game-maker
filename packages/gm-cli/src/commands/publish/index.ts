@@ -172,7 +172,7 @@ export const command: GmCommand = {
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
     keep: { type: 'boolean', default: false, help: 'keep the scratch worktree and the archive' },
     'dry-run': { type: 'boolean', default: false, help: 'show registered game facts without building or publishing' },
-    check: { type: 'boolean', default: false, help: 'check the committed game tree offline without publishing' },
+    check: { type: 'boolean', default: false, help: 'check the committed game tree without publishing' },
     'repo-visibility': { type: 'string', help: 'verified GitHub repository visibility for --check' },
   },
   async run(ctx, args, flags) {

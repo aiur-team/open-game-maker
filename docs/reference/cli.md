@@ -150,6 +150,9 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 `gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
 publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
+For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
+core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
+[the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed

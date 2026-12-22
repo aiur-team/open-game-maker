@@ -5,6 +5,13 @@ import { GitHubRequestError } from '../github-request.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
+import {
+  provenCoreArchive,
+  RegistryUnavailableError,
+  withVerifiedCore,
+  withVerifiedLockfile,
+  type CoreEvidence,
+} from './core-pin.js';
 import { evaluateDiff } from './evaluate.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
@@ -42,22 +49,23 @@ export class BoundaryChecker {
   readonly #api: BoundaryApi;
   readonly #blocklist: BlocklistLoader;
   readonly #poster: BoundaryCheckPoster;
-  readonly #registryFetch: typeof fetch;
+  readonly #core: CoreEvidence;
   readonly #assetsRoot: string | undefined;
 
-  constructor(options: {
-    app: GitHubApp;
-    api: BoundaryApi;
-    blocklist: BlocklistLoader;
-    poster?: BoundaryCheckPoster;
-    registryFetch?: typeof fetch;
-    assetsRoot?: string;
-  }) {
+  constructor(
+    options: {
+      app: GitHubApp;
+      api: BoundaryApi;
+      blocklist: BlocklistLoader;
+      poster?: BoundaryCheckPoster;
+      assetsRoot?: string;
+    } & CoreEvidence,
+  ) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#poster = options.poster ?? new BoundaryCheckPoster();
-    this.#registryFetch = options.registryFetch ?? fetch;
+    this.#core = options;
     this.#assetsRoot = options.assetsRoot;
   }
 
@@ -98,10 +106,13 @@ export class BoundaryChecker {
       return null;
     });
     if (!built) return;
+    built.input = withVerifiedCore(built.input, this.#core.corePins);
     const lockPath = dependencyLockPath(built.input);
     const packagePath = ogmMetadataPath(built.input, 'package.json');
     const lock = changed.find((file) => file.filename === lockPath);
-    if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
+    if (lock?.status === 'added') {
+      built.input = await withVerifiedLockfile(built.input, this.#core.registryFetch);
+    } else if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
       const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
         'GET /repos/{owner}/{repo}/pulls/{pull_number}',
         { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
@@ -127,10 +138,12 @@ export class BoundaryChecker {
             head,
             game.path === ROOT_GAME_PATH ? '.' : game.path,
             manifest,
+            built.input.coreArchives,
           );
           if (built.input.scopedRootLockfile) {
-            const metadata = await verifiedLockfileMetadata(base, head, this.#registryFetch);
-            if (metadata.unavailable) throw new Error('npm registry unavailable for lockfile verification');
+            const proven = provenCoreArchive(built.input);
+            const metadata = await verifiedLockfileMetadata(base, head, this.#core.registryFetch, proven);
+            if (metadata.unavailable) throw new RegistryUnavailableError();
             built.input.scopedRootLockfile = metadata.complete;
             built.input.verifiedLockfileIntegrities = metadata.integrities;
             built.input.publicLockfileEmailMatches = metadata.emailMatches;

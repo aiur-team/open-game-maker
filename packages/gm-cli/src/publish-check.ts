@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } from '@ogm/commit/local-boundary';
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
+import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
 
 import { EXIT, UsageError, type GmContext } from './command.js';
 import { printJson } from './context.js';
@@ -232,6 +233,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       checkout,
       gitSettings,
       assetsRoot: policy.commitAssetsRoot,
+      corePins: corePinDirectory(gitSettings.home),
       privateInstance: policy.listed && policy.instanceAudience === 'private',
       ref: commit,
     });

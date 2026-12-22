@@ -72,6 +72,49 @@ against the game's lock, and the Executor stages only the verified inputs into d
 entry alone is not a grant. Keep grant files, credentials, and private bytes off the repository and out of fixture CI.
 Standalone preview and daemon hook builds still reject shared blobs without their own authorization path.
 
+### Vendored core packages
+
+A rendered standalone game commits core's packages as archives under `vendor/core/`. The game's own hashes prove
+nothing about them, so the host builds the same core commit itself and records the result:
+
+```sh
+gm games core-pin --checkout <checkout> --sha <game-commit>
+```
+
+The command takes only the commit id and package names from the game's `vendor/core.json` (`ogm/vendor/core.json` for an
+overlay). It refuses a commit that is not on core main, builds the rest in a disposable clone, and writes
+`~/.config/ogm/core-pins/<sha256-of-vendor/core.json>.json`. The directory is host-owned with mode `0700` and the file
+with mode `0600`. It exits 1 when the game's committed files differ from the build. It needs GitHub, the npm registry
+and about 1.5 GB of free space for a minute or two. One record serves every game with the same pin.
+
+The pull request check, `gm publish --check` and the release gate accept `vendor/core.json` and `vendor/core/` only when
+every path, file mode and byte equals a record. Every package in the game's lockfile must also match the npm registry or
+a recorded archive. Any other archive, extra file or unconfirmed digest is refused.
+
+Record the pin before opening the pull request. A refused check is final for that head, so a pin recorded later needs a
+new commit. An unreadable record or an npm outage gives no verdict, and the check runs again.
+
+### First publish of an overlay game
+
+The Executor flow below needs a game that is already registered and released. Publish an overlay game the first time in
+this order:
+
+1. Render `ogm/` from a commit on core main and commit it to the game repository's main branch, together with
+   `.github/workflows/ogm.yml`. The pull request check refuses `.github` changes, so the workflow has to be there before
+   the game is registered.
+2. `gm games core-pin --checkout <checkout> --sha <game-commit>`
+3. In `<checkout>/ogm`, run `pnpm install --frozen-lockfile --ignore-workspace` once. Publishing installs offline from
+   the host's pnpm store.
+4. In `<checkout>/ogm`, run `gm check`.
+5. `gm games register <slug> --repo <owner/repo> --folder . --title <title> --checkout <checkout> --visibility private`
+6. `gm publish <slug> --check --sha <game-commit> --checkout <checkout> --repo-visibility <public|private>`
+7. `gm publish <slug> --sha <game-commit> --checkout <checkout>`
+
+For a later core bump, run step 2 on the bump commit before its pull request opens. The Executor runs an overlay game's
+scripts in `ogm/`; git identity, pinned upstream files and the release policy still cover the whole repository.
+
+### Check and release a candidate
+
 Use the registered canonical checkout path and its daemon port. Save the currently serving build and release IDs
 before checking the fixture PR. The check logs the full `head` and `base` before the root gates and saves both in the
 passing receipt. It tests the merge of those commits in a detached worktree, checks the release policy before executing

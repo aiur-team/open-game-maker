@@ -88,6 +88,9 @@ async function checkCandidate(tree, state, before, registration, head, base) {
   );
   const candidate = git(tree, 'rev-parse', 'HEAD');
   const testedTree = git(tree, 'rev-parse', 'HEAD^{tree}');
+  const { committedOverlayDirectory } = await import('../../packages/gm-cli/dist/publish-overlay.js');
+  const overlay = committedOverlayDirectory((args) => git(tree, ...args), candidate, '');
+  const output = (path) => `:(exclude)${overlay ? `${overlay}/` : ''}${path}/**`;
   const verify = () => {
     const ignored = git(
       tree,
@@ -97,12 +100,7 @@ async function checkCandidate(tree, state, before, registration, head, base) {
       '--exclude-standard',
       '--',
       '.',
-      ':(exclude)node_modules/**',
-      ':(exclude)dist/**',
-      ':(exclude)generated/**',
-      ':(exclude).gm/**',
-      ':(exclude)public/a/**',
-      ':(exclude)public/assets/**',
+      ...['node_modules', 'dist', 'generated', '.gm', 'public/a', 'public/assets'].map(output),
     );
     if (
       git(tree, 'rev-parse', 'HEAD') !== candidate ||
@@ -131,7 +129,7 @@ async function checkCandidate(tree, state, before, registration, head, base) {
   if (boundary.allowed !== true || !Array.isArray(boundary.reasons) || boundary.reasons.length)
     throw new Error('candidate failed the publish policy gate');
   const steps = await locked(join(state.root, 'ci.lock'), () =>
-    rootGates(tree, state, target, registration, verify, join(state.root, 'ci-worker.lock')),
+    rootGates(tree, state, target, registration, verify, join(state.root, 'ci-worker.lock'), overlay),
   );
   steps.unshift('release');
   checkReady(target, before, prInfo(target));
