@@ -1,5 +1,5 @@
 import type { MemberJob } from '@ogm/contracts';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type Query } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { useMyJobs } from '../../features/build-chat/jobs';
@@ -7,7 +7,8 @@ import { useAdminReviewGames } from '../../features/worker-builds/useAdminReview
 import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
-import { useCheckStands } from '../admin/last-answer';
+import { untilAnswered, useCheckStands } from '../admin/last-answer';
+import type { Round } from '../review/RoundReviews';
 
 /** Whose activity this account may see: its own games, or every game for an administrator. */
 export function useActivityGames() {
@@ -57,6 +58,22 @@ export function useActivityJobs(
   const known = useCheckStands(scope, adminJobs, !adminJobs.isError);
   const list = allGames.data ? (known ? (adminJobs.data?.jobs ?? []) : []) : jobs.jobs;
   return { adminJobs, list };
+}
+
+/** The pictures and questions of the reviews behind that activity, page by page. */
+export function useActivityArtifacts(pages: { gameId: string; page: number }[], creatorId?: string, busy = false) {
+  return useQueries({
+    queries: pages.map(({ gameId, page }) => ({
+      queryKey: ['activity-artifacts', creatorId, gameId, page],
+      enabled: Boolean(creatorId),
+      queryFn: () =>
+        api<{ rounds: Round[] }>(
+          `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
+        ),
+      retry: false,
+      refetchInterval: (query: Query<unknown>) => untilAnswered(query) || (busy ? 60_000 : 300_000),
+    })),
+  });
 }
 
 export type Bucket = 'you' | 'work' | 'next';

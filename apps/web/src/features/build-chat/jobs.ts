@@ -9,6 +9,7 @@ import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
+import { untilAnswered } from '../../routes/admin/last-answer';
 import { subscribeNotification } from '../../lib/notify';
 
 type GameSummary = {
@@ -42,8 +43,8 @@ export function useMyJobs(enabled = true) {
     enabled: permitted,
     queryFn: ({ client, queryKey }) =>
       fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
-    refetchInterval: ({ state }) =>
-      (state.data as JobsData | undefined)?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false,
+    refetchInterval: (query) =>
+      untilAnswered(query) || (query.state.data?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false),
   });
 
   useEffect(() => subscribeNotification(refreshJobsForNotification), []);

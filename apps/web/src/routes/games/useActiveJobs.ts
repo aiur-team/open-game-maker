@@ -4,6 +4,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { useAdminMe } from '../admin/api';
+import { untilAnswered } from '../admin/last-answer';
 import { TERMINAL_JOB_STATES, type JobView } from './types';
 
 type JobsResponse = JobView[] | { jobs: JobView[] };
@@ -25,7 +26,7 @@ export function useActiveJobs() {
     queryKey: ['jobs', 'active', userId, capability, role, session?.session?.id],
     enabled,
     queryFn: () => pollWithAccess(session?.session?.id, '/jobs?state=active', fetchActiveJobs),
-    refetchInterval: (query) => nextActiveJobsPoll(query.state.data),
+    refetchInterval: (query) => untilAnswered(query) || nextActiveJobsPoll(query.state.data),
   });
   return { ...query, data: enabled ? query.data : undefined };
 }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TasksPage } from '@ogm/contracts/browser';
 import { api, ApiError } from '../../lib/api/client';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { useCheckStands } from '../../routes/admin/last-answer';
 
 export function useTasks(creatorId?: string, sessionId?: string) {
   const query = useQuery({
@@ -17,10 +18,13 @@ export function useTasks(creatorId?: string, sessionId?: string) {
     retry: false,
   });
   const denied = query.error instanceof ApiError && [401, 403, 409].includes(query.error.status);
+  // Without an answer the last list still counts (#3890).
+  const known = useCheckStands(JSON.stringify([creatorId, sessionId]), query, !query.isError);
+  const list = creatorId && !denied && known ? query.data : undefined;
   return {
-    tasks: creatorId && !denied && !query.isError ? (query.data?.tasks ?? []) : [],
+    tasks: list?.tasks ?? [],
     loading: Boolean(creatorId) && query.isLoading,
-    error: !denied && (query.isError || query.data?.incomplete === true),
+    error: !denied && (list ? list.incomplete === true : query.isError),
     denied,
   };
 }

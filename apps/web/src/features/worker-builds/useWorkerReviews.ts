@@ -1,5 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
+import { unread } from '../../routes/admin/last-answer';
 import type { Preview } from '../../routes/review/PreviewReviews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { CreatorCommand, TaskItem } from '@ogm/contracts/browser';
@@ -87,7 +88,7 @@ export function useWorkerReviews(games: readonly Game[], creatorId?: string, tas
   );
   return {
     reviews: [...history.reviews, ...reviews],
-    error: queries.some((query) => query.isError) || history.error,
+    error: queries.some(unread) || history.error,
     loading: loading || history.loading,
   };
 }

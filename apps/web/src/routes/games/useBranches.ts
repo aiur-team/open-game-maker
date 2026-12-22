@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, ApiError } from '../../lib/api/client';
+import { untilAnswered } from '../admin/last-answer';
 import type { Branch } from './types';
 
 type BranchesResponse = Branch[] | { branches: Branch[] };
@@ -23,6 +24,7 @@ export function useBranches(gameId: string | null) {
         throw error;
       }
     },
+    refetchInterval: untilAnswered,
   });
 }
 

@@ -37,9 +37,18 @@ export function useBuildChatMessages(
   return { messages, thinking, addMessage, removeMessage };
 }
 
+/** The message that got no answer. It keeps its key, so sending it again never makes it a second message (#3890). */
+let unsent: { message: string; key: string } | undefined;
+
 export async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {
-  return api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
+  const message = JSON.stringify([jobId, text, attachments]);
+  const attempt = unsent?.message === message ? unsent : { message, key: crypto.randomUUID() };
+  unsent = attempt;
+  const sent = await api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
     method: 'POST',
+    headers: { 'idempotency-key': attempt.key },
     json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
   });
+  if (unsent === attempt) unsent = undefined;
+  return sent;
 }

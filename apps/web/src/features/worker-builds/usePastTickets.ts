@@ -1,5 +1,6 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, type Query } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
+import { orDenied, untilAnswered } from '../../routes/admin/last-answer';
 
 export type PastTicket = {
   gameId: string;
@@ -16,10 +17,13 @@ export function usePastTickets(games: readonly { id: string }[], creatorId?: str
       queryKey: ['completed-tickets', creatorId, game.id],
       enabled: Boolean(creatorId),
       queryFn: () =>
-        api<{ tickets: Omit<PastTicket, 'gameId'>[]; stale?: boolean }>(
-          `/games/${encodeURIComponent(game.id)}/tickets/completed`,
+        orDenied(
+          api<{ tickets: Omit<PastTicket, 'gameId'>[]; stale?: boolean }>(
+            `/games/${encodeURIComponent(game.id)}/tickets/completed`,
+          ),
+          { tickets: [] },
         ),
-      refetchInterval: 60_000,
+      refetchInterval: (query: Query<unknown>) => untilAnswered(query) || 60_000,
       retry: false,
     })),
   });
@@ -27,7 +31,7 @@ export function usePastTickets(games: readonly { id: string }[], creatorId?: str
     tickets: creatorId
       ? queries
           .flatMap((query, index) =>
-            (query.isError ? [] : (query.data?.tickets ?? [])).map((ticket) => ({
+            (query.data?.tickets ?? []).map((ticket) => ({
               ...ticket,
               gameId: games[index]!.id,
             })),
@@ -35,7 +39,7 @@ export function usePastTickets(games: readonly { id: string }[], creatorId?: str
           .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
       : [],
     // A stale list is the last one the server read: at most the newest tasks are missing from it.
-    error: queries.some((query) => query.isError || (query.data?.stale && query.data.tickets.length === 0)),
+    error: queries.some(({ isError, data }) => isError || data?.denied || (data?.stale && data.tickets.length === 0)),
     loading: queries.some((query) => query.isLoading),
   };
 }

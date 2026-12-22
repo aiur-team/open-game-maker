@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
+import { untilAnswered } from '../admin/last-answer';
 import { clearGamesDenial, denyGames, gamesDenialEpoch, gamesDenied, readGames, saveGames } from './gamesCache';
 import type { GameSummary } from './types';
 
@@ -14,8 +15,10 @@ export function useGames(role: 'creator' | 'player' | undefined) {
   return useQuery({
     queryKey: ['games', userId, role],
     enabled: role !== undefined,
-    refetchInterval: ({ state }) =>
-      state.data?.some((game) => game.logoStatus === 'pending' || game.creationStatus === 'creating') ? 5000 : false,
+    refetchInterval: (query) =>
+      query.state.data?.some((game) => game.logoStatus === 'pending' || game.creationStatus === 'creating')
+        ? 5000
+        : untilAnswered(query),
     // A denied snapshot must be revalidated even if React Query still considers its old data fresh.
     ...(gamesDenied(userId, role) ? { staleTime: 0 } : {}),
     initialData: () => (role === 'creator' && !gamesDenied(userId) ? readGames(userId) : undefined),

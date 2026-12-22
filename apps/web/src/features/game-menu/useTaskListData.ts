@@ -109,7 +109,10 @@ export function useTaskListData(input: Input) {
       canReadLedger,
       onScopeChange: setActiveScope,
       onVisibleTicketsChange: setVisibleTickets,
-      error: input.error || scope.orderError || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      error:
+        input.error ||
+        scope.orderError ||
+        Boolean(needsOther && (otherWorkers.failed.length > 0 || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
         scope.retryOrders();

@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { adminKeys, adminRequest } from '../admin/api';
+import { untilAnswered } from '../admin/last-answer';
 import type { AdminGame } from '../admin/types';
 import { mergeShowcase } from './showcase';
 import type { GameSummary } from './types';
@@ -29,6 +30,7 @@ export function useModerationDirectory(
         return data.games;
       }),
     enabled: Boolean(scope),
+    refetchInterval: untilAnswered,
     retry: false,
   });
   const denied = directory.error instanceof ApiError && [401, 403].includes(directory.error.status);

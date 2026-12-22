@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import type { TaskItem } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
+import { unread } from '../../routes/admin/last-answer';
 import type { Preview } from '../../routes/review/PreviewReviews';
 import type { Round } from '../../routes/review/RoundReviews';
 import type { WorkerReview } from './useWorkerReviews';
@@ -87,6 +88,6 @@ export function useTaskReviewHistory(
   return {
     reviews,
     loading: history.some((query) => query.isLoading) || previews.some((query) => query.isLoading),
-    error: history.some((query) => query.isError) || previews.some((query) => query.isError),
+    error: history.some(unread) || previews.some(unread),
   };
 }

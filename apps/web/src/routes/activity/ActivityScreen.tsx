@@ -4,7 +4,7 @@ import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import type { MemberJob } from '@ogm/contracts';
 import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
-import type { Round } from '../review/RoundReviews';
+import { unread } from '../admin/last-answer';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../components/glass';
@@ -23,7 +23,7 @@ import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
-import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
+import { jobBucket, useActivityArtifacts, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import './activity.css';
 
@@ -74,18 +74,7 @@ export function ActivityScreen() {
   const roundRequests = scopedGames.flatMap((game) =>
     Array.from({ length: artifactPages }, (_, page) => ({ gameId: game.id, page })),
   );
-  const artifacts = useQueries({
-    queries: roundRequests.map(({ gameId, page }) => ({
-      queryKey: ['activity-artifacts', creatorId, gameId, page],
-      enabled: Boolean(creatorId),
-      queryFn: () =>
-        api<{ rounds: Round[] }>(
-          `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&activity=1&activityOffset=${page * 20}`,
-        ),
-      retry: false,
-      refetchInterval: workers.activity.length > 0 ? 60_000 : 300_000,
-    })),
-  });
+  const artifacts = useActivityArtifacts(roundRequests, creatorId, workers.activity.length > 0);
   const { adminJobs, list: activityJobs } = useActivityJobs(scopedGames, { session, creatorId, allGames, jobs });
   const [picked, setConversation] = useState<{
     owner: string;
@@ -176,7 +165,7 @@ export function ActivityScreen() {
     });
   };
   artifacts.forEach((query, index) => {
-    if (query.isError) return;
+    if (unread(query)) return;
     const gameId = roundRequests[index]!.gameId;
     for (const round of query.data?.rounds ?? []) {
       const pending = !round.superseded && !round.verdict;
@@ -188,7 +177,7 @@ export function ActivityScreen() {
     }
   });
   detailQueries.forEach((query, index) => {
-    if (query.isError || !query.data) return;
+    if (unread(query) || !query.data) return;
     const { gameId, ticket } = visibleTickets[index]!;
     const key = `${gameId}:${ticket}`;
     updateCardMedia(key, undefined, undefined, { issueUrl: query.data.issueUrl });
