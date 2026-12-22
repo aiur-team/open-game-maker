@@ -47,6 +47,8 @@ export type StyleChoice = {
   familyId: string;
   views: string[];
   packs: CatalogPack[];
+  /** The still shown for its look on the Look step. */
+  lookImage?: string;
   showcase?: CatalogShowcase;
   showcasePack?: string;
   perspective?: string;
@@ -89,7 +91,9 @@ export function useCatalog() {
 
 /** The board always shows an asset still: the chosen look's, else the first look that has one. */
 export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
-  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+  return looks
+    .map((look) => look?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl ?? look?.lookImage)
+    .find(Boolean);
 }
 
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
@@ -196,6 +200,7 @@ function choiceForFamily(family: CatalogFamily): StyleChoice {
     familyId: family.id,
     views: family.views,
     packs: family.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(family.dimension === '3d' ? { perspective: '3d' } : {}),
   };
 }
@@ -207,6 +212,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
     familyId: family.id,
     views: family.views,
     packs: set.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(set.showcase
       ? { showcase: set.showcase, ...(set.showcasePack ? { showcasePack: set.showcasePack } : {}) }
       : {}),

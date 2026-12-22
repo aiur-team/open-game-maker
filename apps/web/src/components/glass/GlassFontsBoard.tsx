@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { apiMediaProps } from '../../lib/api/origin';
 import { CatalogueIcon } from './CatalogueIcon';
 import { CatalogueSearch } from './CatalogueSearch';
 import { GlassMenu, GlassMenuItem } from './GlassChrome';
@@ -105,7 +106,7 @@ export function FontsBoardPreview({
 }) {
   return (
     <div className="cover fprev" role="img" aria-label={sample}>
-      {image && <img src={image} alt="" />}
+      {image && <img {...apiMediaProps(image)} alt="" />}
       <div className="shade" />
       <div className="tx">
         <span className="sb" style={sampleStyle}>
