@@ -214,7 +214,7 @@ it('copies a selected model beside its restored position after undoing a move', 
   expect(canvas.current.doc.objects.wall!.pose).toEqual(end);
 
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-  expect(canvas.current.selected).toEqual({ layer: 'objects', cell: '4,4', objectId: 'wall' });
+  expect(canvas.current.selected).toEqual([{ layer: 'objects', cell: '4,4', objectId: 'wall' }]);
   fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
 
   expect(canvas.current.doc.objects.wall!.pose).toEqual(start);

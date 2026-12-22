@@ -9,6 +9,7 @@ import { manifestControls } from './manifest-controls';
 import type { EditorSessionState } from './session';
 import { EditorShell } from './shell/EditorShell';
 import { unfilledSlots, type EditorSlots } from './shell/slots';
+import { useSceneSteps } from './tools/scene-steps';
 
 /** The top bar's state, whichever editor draws it. */
 export type EditorBar = {
@@ -51,5 +52,6 @@ function previewsShell(): boolean {
 }
 
 export function GameEditor({ shell, ...props }: GameEditorProps & { shell: boolean }) {
-  return shell ? <EditorShell {...props} /> : <EditorChrome {...props} />;
+  const editor = useSceneSteps(props);
+  return shell ? <EditorShell {...editor} /> : <EditorChrome {...props} />;
 }
