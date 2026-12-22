@@ -90,12 +90,8 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
   );
   const { progress } = order;
   const metrics = [
-    ['Complete', progress.percent == null ? '—' : `${Math.round(progress.percent)}%`, 'work'],
-    ['Done', progress.done ?? '—', undefined],
-    ['Open', progress.open ?? '—', undefined],
-    ['Waiting', order.status === 'known' ? waiting.size : '—', 'fail'],
-    ['Total', progress.total ?? '—', undefined],
-    ['Critical path', estimate(order.critical_path.hours) ?? '—', 'you'],
+    ['Complete', progress.percent == null ? 'N/A' : `${Math.round(progress.percent)}%`, 'work'],
+    ['Total', progress.total ?? 'N/A', undefined],
   ] as const;
   const cover = (ticket: BuildOrderTicket) => ({
     image: media?.get(`${gameId}:${ticket.number}`)?.image,
@@ -206,18 +202,16 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {order.status !== 'known' && (
         <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
       )}
-      <GlassPane className="activity-build-metrics" surface="card">
-        <dl>
-          {metrics.map(([label, value, tone]) => (
-            <div key={label} data-desktop={label === 'Done' || label === 'Total' ? '' : undefined}>
-              <dt className="activity-caption">{label}</dt>
-              <dd className="activity-number" data-tone={tone}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </GlassPane>
+      <dl className="activity-build-metrics">
+        {metrics.map(([label, value, tone]) => (
+          <div key={label}>
+            <dt className="activity-caption">{label}</dt>
+            <dd className="activity-number" data-tone={tone}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
       {!hasPath ? wavesPane : desktop ? [wavesPane, pathPane] : [pathPane, wavesPane]}
     </div>
   );
