@@ -39,6 +39,15 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   await expect(alert).toHaveText('Message not sent.');
   await artifactShot(page, { path: testInfo.outputPath('edit-admission-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
+
+  /* #3791: a phone keeps its lowest 34px for the bar that leads home, and the cause stays above it. */
+  await page.addStyleTag({ content: ':root { --safe-b: 34px; }' });
+  const room = async () => {
+    const [box, cause] = [(await composer.boundingBox())!, (await alert.boundingBox())!];
+    return { above: cause.y - box.y - box.height, below: 844 - cause.y - cause.height };
+  };
+  await expect.poll(async () => (await room()).below).toBeGreaterThanOrEqual(34);
+  expect((await room()).above).toBeLessThanOrEqual(12);
 });
 
 async function openEditChat(page: Page): Promise<unknown[]> {

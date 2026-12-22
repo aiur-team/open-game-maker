@@ -58,9 +58,9 @@ describe('describeComposerError', () => {
       expect(describeComposerError({ action: 'send', error: new ApiError(429, body) }).text).toBe(
         'Message limit reached. Try again later.',
       );
-    expect(describeComposerError({ action: 'voice', error: new ApiError(429, {}) }).text).toBe(
-      'Voice could not start.',
-    );
+    const refusal = { error: new ApiError(429, { error: 'rate_limited' }) };
+    expect(describeComposerError({ action: 'voice', ...refusal }).text).toBe('Voice could not start.');
+    expect(describeComposerError({ action: 'upload', ...refusal }).text).toBe('Attachment not added.');
   });
 
   it('tells the creator how to allow the microphone in Safari', () => {

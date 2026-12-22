@@ -72,7 +72,7 @@ function creatorText(action: ComposerErrorDetail['action'], code: string): strin
 
 export function describeComposerError({ action, error }: ComposerErrorDetail): ComposerFailure {
   const code = errorCode(error);
-  const limit = action === 'send' || action === 'upload' ? chatLimitLine(error) : undefined;
+  const limit = action === 'send' ? chatLimitLine(error) : undefined;
   return { code, message: errorMessage(error), text: limit ?? creatorText(action, code) };
 }
 
