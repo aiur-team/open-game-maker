@@ -232,3 +232,38 @@ it('reconstructs DOM touch lists without collapsing a pinch or twist into one po
     vi.unstubAllGlobals();
   }
 });
+
+it('delivers the same touch lists in a browser that refuses to construct Touch and TouchEvent', () => {
+  // Desktop WebKit: both interfaces exist, and `new` throws. The error used to close the running game.
+  class Illegal {
+    constructor() {
+      throw new TypeError('Illegal constructor');
+    }
+  }
+  vi.stubGlobal('Touch', Illegal);
+  vi.stubGlobal('TouchEvent', Illegal);
+  try {
+    const canvas = document.createElement('canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 200, 100));
+    const events: { type: string; ids: number[]; changed: object }[] = [];
+    for (const type of ['touchstart', 'touchmove', 'touchend'])
+      canvas.addEventListener(type, (event) => {
+        const { touches, changedTouches } = event as unknown as { touches: Touch[]; changedTouches: Touch[] };
+        events.push({ type, ids: touches.map(({ identifier }) => identifier), changed: changedTouches[0]! });
+      });
+    const receive = createDomTouchSink(canvas);
+    receive({ kind: 'start', id: 1, position: { x: 0.1, y: 0.1 } });
+    receive({ kind: 'start', id: 2, position: { x: 0.8, y: 0.8 } });
+    receive({ kind: 'move', id: 1, position: { x: 0.2, y: 0.3 } });
+    receive({ kind: 'end', id: 2, position: { x: 0.8, y: 0.8 } });
+    expect(events.map(({ type, ids }) => [type, ids])).toEqual([
+      ['touchstart', [1]],
+      ['touchstart', [1, 2]],
+      ['touchmove', [1, 2]],
+      ['touchend', [1]],
+    ]);
+    expect(events[2]!.changed).toMatchObject({ identifier: 1, target: canvas, clientX: 140, clientY: 80, pageX: 140 });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
