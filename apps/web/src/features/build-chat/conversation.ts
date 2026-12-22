@@ -7,15 +7,17 @@ import type { TaskTab } from '../worker-builds/TicketReviewLayout';
 type ConversationStore = {
   jobId?: string;
   task?: ConversationTarget;
+  /** Who opened the task. The page outlives a sign-out, so the next account must not find it open. */
+  taskOwner?: string;
   taskTab?: TaskTab;
   open(jobId: string): void;
-  openTask(task: ConversationTarget, taskTab?: TaskTab): void;
+  openTask(task: ConversationTarget, taskOwner: string | undefined, taskTab?: TaskTab): void;
   close(): void;
 };
 
 export const useConversation = create<ConversationStore>()((set) => ({
   open: (jobId) => set({ jobId, task: undefined }),
-  openTask: (task, taskTab) => set({ task, taskTab, jobId: undefined }),
+  openTask: (task, taskOwner, taskTab) => set({ task, taskOwner, taskTab, jobId: undefined }),
   close: () => set({ jobId: undefined, task: undefined }),
 }));
 
@@ -25,8 +27,8 @@ export function openConversation(jobId: string): void {
   useConversation.getState().open(jobId);
 }
 
-export function openTask(task: ConversationTarget, tab?: TaskTab): void {
-  useConversation.getState().openTask(task, tab);
+export function openTask(task: ConversationTarget, owner: string | undefined, tab?: TaskTab): void {
+  useConversation.getState().openTask(task, owner, tab);
 }
 
 export function closeConversation(): void {

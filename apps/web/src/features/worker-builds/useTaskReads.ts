@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import type { TicketAgentView } from '@ogm/contracts/browser';
 import { useId, useRef } from 'react';
 
 import { api, ApiError } from '../../lib/api/client';
@@ -42,9 +43,21 @@ const readOptions = <T>(read: TaskRead, name: string) => ({
   retry: false as const,
 });
 
-/** A lost connection keeps what this visit already read. An answer that refuses the read does not. */
-const kept = <T>({ data, error }: { data: T | undefined; error: unknown }) =>
-  error instanceof ApiError ? undefined : data;
+/**
+ * What this visit's read last said. A lost connection keeps the data it already has; an answer that refuses the read
+ * does not. The query itself drops its error while it tries again, and a refusal once the connection is lost after it,
+ * so both are remembered here until the read succeeds.
+ */
+export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { key }: TaskRead) {
+  const visit = JSON.stringify(key);
+  const last = useRef<{ visit: string; error: Error | null }>({ visit, error: null });
+  if (last.current.visit !== visit) last.current = { visit, error: null };
+  if (isSuccess) last.current.error = null;
+  else if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
+    last.current.error = error;
+  const problem = last.current.error;
+  return { data: problem instanceof ApiError ? undefined : data, error: problem };
+}
 
 export function useTaskDetail(read: TaskRead) {
   const detail = useQuery({
@@ -52,7 +65,14 @@ export function useTaskDetail(read: TaskRead) {
     // Media still copying arrives on a later read.
     refetchInterval: ({ state }) => (state.data?.mediaPending ? 5_000 : 30_000),
   });
-  return { data: kept(detail), failed: detail.isError };
+  const { data, error } = useAnswer(detail, read);
+  return { data, failed: error !== null };
+}
+
+/** The model a task runs on. Saving writes the new answer under `queryKey`. */
+export function useTaskModel(read: TaskRead) {
+  const options = readOptions<TicketAgentView>(read, 'model');
+  return { data: useAnswer(useQuery(options), read).data, queryKey: options.queryKey };
 }
 
 export function useTaskWorkflow(read: TaskRead) {
@@ -64,10 +84,12 @@ export function useTaskWorkflow(read: TaskRead) {
     ...readOptions<Pick<TicketDetailView, 'timeline'>>(read, 'timeline'),
     refetchInterval: 30_000,
   });
+  const stages = useAnswer(workflow, read);
+  const events = useAnswer(timeline, read);
   return {
-    stages: kept(workflow)?.workflow?.stages,
-    timeline: kept(timeline)?.timeline,
-    failed: { workflow: workflow.isError, timeline: timeline.isError },
+    stages: stages.data?.workflow?.stages,
+    timeline: events.data?.timeline,
+    failed: { workflow: stages.error !== null, timeline: events.error !== null },
     retry: { workflow: () => void workflow.refetch(), timeline: () => void timeline.refetch() },
   };
 }

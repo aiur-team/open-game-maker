@@ -94,7 +94,10 @@ export function TicketConversationBody({
     </TaskDetails>
   );
   return (
-    <TaskScope layout={layout} thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null }}>
+    <TaskScope
+      layout={layout}
+      thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null, settling: !ready }}
+    >
       {/* TicketChatHistory.dc.html line 39; the desktop board has no glows. */}
       <div className="ogm-board history-part">
         <div className="glows" aria-hidden="true">

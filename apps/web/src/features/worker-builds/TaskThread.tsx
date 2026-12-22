@@ -56,7 +56,11 @@ export function TaskThread({ jobId, rows = [] }: { jobId?: string; rows?: Stream
         orderThread<never>(messages, []).map((entry) => <Fragment key={entry.key}>{line(entry.item)}</Fragment>)
       )}
       {loading && <p role="status">Loading conversation…</p>}
-      {failed && <p role="alert">Could not load this conversation.</p>}
+      {failed && (
+        <p role="alert">
+          {messages.length ? 'Some messages could not be loaded.' : 'Could not load this conversation.'}
+        </p>
+      )}
       {history.loadingOlder && <p role="status">Loading earlier messages…</p>}
       {chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
       {chat && messages.length === 0 && <p>No messages yet.</p>}

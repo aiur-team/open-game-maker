@@ -58,10 +58,22 @@ it('keeps an open chat and its draft when its task is filed', () => {
 // Activity, the menu and the build order hand over a task, not a job; the same window opens for both.
 it('opens a task with no job of the creator’s in the same window', () => {
   state.jobs = [];
-  openTask({ gameId: 'g_1', ticket: '12', title: 'Fix door angles' }, 'ticket');
+  openTask({ gameId: 'g_1', ticket: '12', title: 'Fix door angles' }, 'admin', 'ticket');
   renderModal();
   expect(screen.getByRole('dialog', { name: 'Fix door angles' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Task' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+// The page outlives a sign-out, so a window left open must not greet the next account with someone else's task.
+it('closes an open task when another account signs in on the same page', () => {
+  state.jobs = [];
+  openTask({ gameId: 'g_1', ticket: '12', title: 'Fix door angles' }, 'admin');
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(jobModal(client));
+  expect(screen.getByRole('dialog', { name: 'Fix door angles' })).toBeVisible();
+  state.userId = 'someone-else';
+  view.rerender(jobModal(client));
   expect(screen.queryByRole('dialog')).toBeNull();
 });

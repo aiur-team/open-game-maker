@@ -6,6 +6,7 @@ import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
 import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
+import { conversationKey } from '../worker-builds/review-conversation-target';
 import { TicketConversation } from '../worker-builds/TicketConversation';
 import { useAgentModelSettings } from './AgentModelSettings';
 import { conversationJobQueryKey, useConversation } from './conversation';
@@ -18,7 +19,7 @@ import { Icon } from '../../components/Icon';
 // A conversation over the current screen (M2, A2b): the task window, or a plain chat for a job that has no ticket yet.
 // When aiur ships the embeddable conversation the element replaces the chat inside; until then it is the build chat.
 export function JobConversationModal() {
-  const { jobId, task, taskTab, close } = useConversation();
+  const { jobId, task, taskOwner, taskTab, close } = useConversation();
   const { jobs } = useMyJobs();
   const { data: session } = useSession();
   const principal = useAdminMe(Boolean(session?.user?.id));
@@ -45,7 +46,16 @@ export function JobConversationModal() {
       ? other.data
       : undefined);
   const creatorId = session?.user?.id;
-  if (task) return <TicketConversation ticket={task} creatorId={creatorId} initialTab={taskTab} onClose={close} />;
+  if (task && creatorId && taskOwner === creatorId)
+    return (
+      <TicketConversation
+        key={conversationKey(task)}
+        ticket={task}
+        creatorId={creatorId}
+        initialTab={taskTab}
+        onClose={close}
+      />
+    );
   if (!job) return null;
   return <JobWindow key={job.id} job={job} creatorId={creatorId} close={close} />;
 }
@@ -59,7 +69,7 @@ function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: stri
     <TicketConversation
       ticket={{ gameId: job.gameId, ticket: String(ticket), title: job.plan.title }}
       creatorId={creatorId}
-      job={job}
+      jobs={[job]}
       onClose={close}
     />
   );

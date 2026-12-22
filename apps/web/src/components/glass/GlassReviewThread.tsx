@@ -77,14 +77,21 @@ export function GlassReplyMessage({
   children,
 }: {
   quote: GlassReplyQuote;
-  onSource(): void;
+  /** Shows the quoted message. A chat that does not hold it leaves this out. */
+  onSource?(): void;
   children: ReactNode;
 }) {
   return (
     <div className="re">
-      <button type="button" className="re-l" aria-label="Show what this answers" onClick={onSource}>
-        <QuoteContent quote={quote} />
-      </button>
+      {onSource ? (
+        <button type="button" className="re-l" aria-label="Show what this answers" onClick={onSource}>
+          <QuoteContent quote={quote} />
+        </button>
+      ) : (
+        <span className="re-l">
+          <QuoteContent quote={quote} />
+        </span>
+      )}
       {children}
     </div>
   );

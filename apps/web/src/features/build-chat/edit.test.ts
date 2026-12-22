@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { CreateJobRequest } from '@ogm/contracts';
 
-import { editJobRequest } from './edit';
+import { encodeReply } from '../worker-builds/ticket-reply';
+import { editJobRequest, ownWords } from './edit';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 
@@ -23,6 +24,18 @@ describe('editJobRequest', () => {
       },
     });
     expect(CreateJobRequest.safeParse(request).success).toBe(true);
+  });
+
+  // The worker needs the message a reply answers; the creator knows the build by what they asked for.
+  it('names a reply by the creator’s own words and still sends the message it answers', () => {
+    const reply = encodeReply({ key: 'answer:doors', text: 'Do these doors fit?' }, 'Make them\ntaller');
+    const { plan } = editJobRequest({ gameId, branchId: 'main' }, reply, 'now', 'edit:k');
+
+    expect(plan.title).toBe('Make them taller');
+    expect(plan.scope.included).toEqual([reply]);
+    expect(reply).toContain('Do these doors fit?');
+    expect(ownWords(reply)).toBe('Make them\ntaller');
+    expect(ownWords('Make them taller')).toBe('Make them taller');
   });
 
   it('stays within the plan limits for a long message', () => {

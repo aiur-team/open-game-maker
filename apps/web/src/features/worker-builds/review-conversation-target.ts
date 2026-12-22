@@ -13,6 +13,10 @@ export type ConversationTarget = (
   { gameId: string; ticket: string; title: string } | { source: 'core'; daemon?: 'pc'; ticket: string; title: string }
 ) & { recentAnswer?: RecentTicketAnswer; reviewKey?: string; replyTo?: GlassReplyQuote };
 
+/** Which task a target is, whatever it is called or opened for. */
+export const conversationKey = (target: ConversationTarget) =>
+  JSON.stringify(['source' in target ? `core:${target.daemon ?? 'core'}` : target.gameId, target.ticket]);
+
 export function commandConversation(
   command: ReviewCommand,
   review: SentReview,

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
+import { encodeReply } from '../worker-builds/ticket-reply';
 import { Conversation } from './Conversation';
 import { MessageRows } from './MessageList';
 import type { StreamedChatMessage } from './stream';
@@ -143,6 +144,17 @@ describe('MessageList', () => {
     });
     expect(screen.getByRole('button', { name: 'Wooden' })).toBeDisabled();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['build-chat', 'jobs'] });
+  });
+
+  // A reply that starts a build is stored with a marker for the worker. The creator reads the quote and their own words.
+  it('shows a creator’s reply with the message it answers instead of its marker', () => {
+    const text = encodeReply({ key: 'answer:doors', text: 'Do these doors fit?' }, 'Make them taller');
+    render(<MessageList messages={[{ ...base, id: 'm_reply', actor: 'creator', kind: 'text', text }]} />);
+    expect(screen.getByText('Do these doors fit?')).toBeVisible();
+    expect(screen.getByText('Make them taller')).toBeVisible();
+    expect(screen.queryByText(/^Reply to/u)).toBeNull();
+    // This chat does not hold the message, so there is nowhere to go.
+    expect(screen.queryByRole('button', { name: 'Show what this answers' })).toBeNull();
   });
 
   it('falls back to text for an unknown kind', () => {

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { buildChatJob } from '../build-chat/test-fixtures';
 import { TicketConversation } from './TicketConversation';
 
 vi.mock('../../lib/api/session', () => ({
@@ -9,15 +10,22 @@ vi.mock('../../lib/api/session', () => ({
 }));
 vi.mock('./useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [], loading: false, error: false }) }));
 vi.mock('../build-chat/AiurComposer', () => ({
-  AiurComposer: ({ voiceTarget, dictationTarget }: { voiceTarget?: object; dictationTarget?: object }) => (
-    <div>{voiceTarget ? 'calls and dictation' : dictationTarget ? 'dictation only' : 'text only'}</div>
+  AiurComposer: (bar: { voiceTarget?: object; dictationTarget?: object; isVisible?: boolean }) => (
+    <div>
+      {bar.voiceTarget ? 'calls and dictation' : bar.dictationTarget ? 'dictation only' : 'text only'}
+      <textarea aria-label="Message" data-visible={bar.isVisible} />
+    </div>
   ),
 }));
+vi.mock('../build-chat/JobChat', () => ({ JobChat: ({ job }: { job: { id: string } }) => <p>Build chat {job.id}</p> }));
 
 let outage = false;
+/** Holds the chat service's answers back until it resolves. */
+let slow: Promise<void> | undefined;
 let workers: object[] = [];
 afterEach(() => {
   outage = false;
+  slow = undefined;
   workers = [];
   cleanup();
   vi.unstubAllGlobals();
@@ -63,12 +71,13 @@ const option = (id: string, label: string) => ({
   media: { url: `https://app.example.test/blobs/sha256/${hash}`, width: 480, height: 270, kind: 'image' },
 });
 
-function show(wide: boolean, reviewVoice?: ReactNode) {
+function show(wide: boolean, reviewVoice?: ReactNode, jobs?: ReturnType<typeof buildChatJob>[]) {
   vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
+      if (path.includes('/conversation')) await slow;
       if (outage && path.includes('/conversation'))
         return Response.json({ error: 'ticket_conversation_unavailable' }, { status: 503 });
       const body = path.includes('/conversation')
@@ -136,6 +145,7 @@ function show(wide: boolean, reviewVoice?: ReactNode) {
         ticket={{ gameId: 'g', ticket: '41', title: 'Forest road' }}
         creatorId="owner"
         reviewVoice={reviewVoice}
+        jobs={jobs}
         onClose={() => {}}
       />
     </QueryClientProvider>,
@@ -186,26 +196,69 @@ it('shows a task’s messages, details and requests side by side on desktop', as
   expect(side.queryByRole('region', { name: 'Waits on' })).toBeNull();
 });
 
+/** The window of task 41, and of the stall it unblocks once that is opened over it. */
+async function openRelated() {
+  const road = await screen.findByRole('dialog', { name: '#41Forest road' });
+  const bar = await within(road).findByLabelText('Message');
+  const unblocks = within(await within(road).findByRole('region', { name: 'Unblocks' }));
+  return {
+    road,
+    bar,
+    openStall() {
+      fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
+      return screen.findByRole('dialog', { name: /^#42/u });
+    },
+  };
+}
+
 it('opens a related task over this one, and closing it returns here', async () => {
   show(true);
-  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
-  const unblocks = within(await within(dialog).findByRole('region', { name: 'Unblocks' }));
-  fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
-  const related = await screen.findByRole('dialog', { name: /^#42/u });
-  fireEvent.click(within(related).getByRole('button', { name: 'Close' }));
+  const { road, openStall } = await openRelated();
+  const stall = await openStall();
+  fireEvent.click(within(stall).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
-  expect(screen.getByRole('dialog', { name: '#41Forest road' })).toBe(dialog);
+  expect(screen.getByRole('dialog', { name: '#41Forest road' })).toBe(road);
+});
+
+// Tasks point at each other, so following them round must not stack a second window with an empty message bar.
+it('goes back to a task that is already open, with its half-written message', async () => {
+  show(true);
+  const { road, bar, openStall } = await openRelated();
+  fireEvent.change(bar, { target: { value: 'Half-written' } });
+  const stall = await openStall();
+  const waitsOn = within(await within(stall).findByRole('region', { name: 'Waits on' }));
+  fireEvent.click(waitsOn.getByRole('button', { name: /Forest road/u }));
+  expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
+  expect(screen.getAllByRole('dialog')).toEqual([road]);
+  expect(within(road).getByLabelText('Message')).toHaveValue('Half-written');
+});
+
+// A hidden message bar hangs up, so only the window on top can hold a call.
+it('hides the message bar of the task underneath until it is on top again', async () => {
+  show(true);
+  const { bar, openStall } = await openRelated();
+  expect(bar).toHaveAttribute('data-visible', 'true');
+  const stall = await openStall();
+  expect(await within(stall).findByLabelText('Message')).toHaveAttribute('data-visible', 'true');
+  expect(bar).toHaveAttribute('data-visible', 'false');
+  fireEvent.click(within(stall).getByRole('button', { name: 'Close' }));
+  expect(bar).toHaveAttribute('data-visible', 'true');
+});
+
+// Activity lists builds that are not the administrator's own; a related task must not lose its live chat for that.
+it('opens a related task on the build its opener knows', async () => {
+  show(true, undefined, [buildChatJob({ id: 'j_stall', gameId: 'g', aiurIssueNumber: 42 })]);
+  const { openStall } = await openRelated();
+  expect(await within(await openStall()).findByText('Build chat j_stall')).toBeVisible();
 });
 
 it('keeps a review’s call the only one, here and in a related task opened over it', async () => {
   show(true, <button type="button">End voice</button>);
-  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
-  expect(await within(dialog).findByText('dictation only')).toBeInTheDocument();
-  const unblocks = within(await within(dialog).findByRole('region', { name: 'Unblocks' }));
-  fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
-  const related = await screen.findByRole('dialog', { name: /^#42/u });
-  expect(await within(related).findByText('dictation only')).toBeInTheDocument();
-  expect(within(related).getByRole('button', { name: 'End voice' })).toBeVisible();
+  const { road, openStall } = await openRelated();
+  expect(await within(road).findByText('dictation only')).toBeInTheDocument();
+  const stall = await openStall();
+  expect(await within(stall).findByText('dictation only')).toBeInTheDocument();
+  expect(within(stall).getByRole('button', { name: 'End voice' })).toBeVisible();
 });
 
 it('asks the open decision last in the thread and carries its note into the review', async () => {
@@ -231,16 +284,29 @@ it('keeps the thread and a half-written note when a chat refresh fails', async (
   fireEvent.change(within(ask).getByRole('textbox', { name: 'Review note' }), { target: { value: 'More trees' } });
   outage = true;
   await act(() => client.refetchQueries({ queryKey: ['ticket-conversation'] }));
-  expect(await screen.findByText('Could not load this conversation.')).toBeVisible();
+  expect(await screen.findByText('Some messages could not be loaded.')).toBeVisible();
   expect(screen.getByText('Round 2 is up.')).toBeVisible();
   expect(screen.getByDisplayValue('More trees')).toBeVisible();
 });
 
-it('still asks the open decision while the chat service is down', async () => {
+it('still asks the open decision while the chat service is down, through every retry', async () => {
   outage = true;
-  show(true);
-  expect(await screen.findByRole('article', { name: 'Which bend reads better?' })).toBeVisible();
+  const client = show(true);
+  const ask = await screen.findByRole('article', { name: 'Which bend reads better?' });
   expect(screen.getByText('Could not load this conversation.')).toBeVisible();
+  // The query forgets its error while it tries again; taking the request away then would lose the answer in it.
+  let answer!: () => void;
+  slow = new Promise((resolve) => {
+    answer = resolve;
+  });
+  const chat = { queryKey: ['ticket-conversation'] };
+  act(() => void client.refetchQueries(chat));
+  await waitFor(() => expect(client.isFetching(chat)).toBe(1));
+  expect(screen.getByRole('article', { name: 'Which bend reads better?' })).toBe(ask);
+  expect(screen.getByText('Could not load this conversation.')).toBeVisible();
+  answer();
+  await waitFor(() => expect(client.isFetching(chat)).toBe(0));
+  expect(screen.getByRole('article', { name: 'Which bend reads better?' })).toBe(ask);
 });
 
 it('keeps a scoped selection and note while opening the same request from the Task tab', async () => {

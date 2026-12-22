@@ -15,7 +15,7 @@ import { FinishedTaskConversation } from './FinishedTaskConversation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
-import { editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
+import { editAdmissionKey, editJobRequest, ownWords, savedRequestScope } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { TaskScope } from '../worker-builds/TaskScope';
@@ -154,7 +154,7 @@ export function Chat({
         }
         setWaitingForAdmin(false);
         if (result.error === 'energy_limit_reached') {
-          const saved = { text, resetsAt: result.resetsAt };
+          const saved = { text: ownWords(text), resetsAt: result.resetsAt };
           saveRefusedRequest(limitScope, saved);
           setLimit(saved);
           setRefusal(undefined);

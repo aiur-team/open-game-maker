@@ -32,6 +32,7 @@ import { RequestWorkRows } from './RequestWorkRows';
 export function NeedsYou({
   workers,
   pastTasks = [],
+  pastTasksError = false,
   reviews,
   commands,
   targets,
@@ -69,6 +70,7 @@ export function NeedsYou({
 }: {
   workers: WorkerBuild[];
   pastTasks?: readonly PastTicket[];
+  pastTasksError?: boolean;
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
   targets: readonly ReviewTarget[];
@@ -543,7 +545,19 @@ export function NeedsYou({
                   ) : (
                     <ScopedRequestRows {...requestRows} answerScope={historyScope} />
                   ))}
-                {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && workRows}
+                {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
+                  <>
+                    {workRows}
+                    {pastTasksError && (
+                      <GlassTaskMessage
+                        alert
+                        title="Could not load past tasks"
+                        detail="Check your connection and try again."
+                        onRetry={onRetry}
+                      />
+                    )}
+                  </>
+                )}
                 {scope === 'chat' && historyLoading && (
                   <p className="sub" role="status">
                     Loading past requests…

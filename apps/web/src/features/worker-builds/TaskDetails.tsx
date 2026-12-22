@@ -75,9 +75,7 @@ export function TaskDetails({
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
       {data && <TicketScenes gameId={gameId} ticket={ticket} />}
       {data && <TicketMedia media={data.media} />}
-      {creatorId && (
-        <TicketModel gameId={gameId} ticket={ticket} title={data?.title ?? task.title} activity={read.activity} />
-      )}
+      {creatorId && <TicketModel gameId={gameId} ticket={ticket} title={data?.title ?? task.title} read={read} />}
       {children}
     </div>
   );

@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
+import { TaskCovered, useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
 import { TicketComposerDock, useReviewLayout } from '../worker-builds/TicketReviewLayout';
 import { AiurComposer } from './AiurComposer';
 import './chat.css';
@@ -25,7 +25,7 @@ export function Conversation({
   children,
   composer: given,
   beforeComposer,
-  composerVisible,
+  composerVisible: shown,
   composerLocked,
   ...logProps
 }: LogProps & {
@@ -36,6 +36,7 @@ export function Conversation({
   composerLocked?: boolean;
 }) {
   const layout = useReviewLayout();
+  const composerVisible = useContext(TaskCovered) ? false : shown;
   const inCall = useTaskThread()?.inCall;
   const composer =
     given && inCall

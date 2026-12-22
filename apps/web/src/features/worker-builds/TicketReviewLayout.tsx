@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useId, useRef, useState, type ComponentProps } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { GlassReplyDraft, GlassReviewDock, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import type { ReviewCardDraft } from './ReviewCard';
@@ -45,8 +46,15 @@ export function useTicketReviewLayout(
   const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const [list, setList] = useState<HTMLDivElement | null>(null);
   const { draftProps, sendingProps } = useReviewDraftStore();
-  const [requestCount, setRequestCount] = useState(0);
+  const [requestCount, setCount] = useState(0);
   const [collapsed, setCollapsed] = useState(Boolean(initialReply));
+  /** Set by the message bar: whether it holds a call, dictation or a message that is not sent. */
+  const barBusy = useRef<() => boolean>(undefined);
+  // An open request folds over the message bar and ends its call, so one that arrives while the bar is in use waits.
+  const setRequestCount = useCallback((count: number) => {
+    if (count > 0 && barBusy.current?.()) setCollapsed(true);
+    setCount(count);
+  }, []);
   const [activeKey, setActiveKey] = useState(initialKey);
   const [expandedPast, setExpandedPast] = useState<string>();
   const [expandedList, setExpandedList] = useState<string>();
@@ -87,6 +95,7 @@ export function useTicketReviewLayout(
     setList,
     requestCount,
     setRequestCount,
+    barBusy,
     collapsed,
     setCollapsed,
     activeKey,
@@ -134,13 +143,25 @@ function replyComposer(
       },
     };
   }
-  const { postText, onOptimistic } = composer;
+  const { postText, onOptimistic, startJob } = composer;
+  // A reply that starts a build is quoted in its request, so files that follow without words need no second quote.
+  let quoted = false;
+  const lineText = (text: string) => (quoted && !text ? text : textWithReply(text));
   return {
     ...composer,
     // The stored line carries the quote, so the line shown while it sends must too.
-    onOptimistic: onOptimistic && ((line) => onOptimistic({ ...line, text: textWithReply(line.text ?? '') })),
+    onOptimistic: onOptimistic && ((line) => onOptimistic({ ...line, text: lineText(line.text ?? '') })),
+    startJob:
+      startJob &&
+      (async (text, assets) => {
+        const started = await startJob(textWithReply(text), assets);
+        if (!started) return started;
+        quoted = true;
+        onSent();
+        return started;
+      }),
     postText: async (job, text, ids) => {
-      const posted = await postText(job, textWithReply(text), ids);
+      const posted = await postText(job, lineText(text), ids);
       onSent();
       return posted;
     },
@@ -158,8 +179,20 @@ export function TicketComposerDock({
   locked?: boolean;
 }) {
   const layout = useReviewLayout()!;
+  const { barBusy, reply } = layout;
   const open = layout.requestCount > 0 && !layout.collapsed;
-  const reply = layout.reply;
+  const ownRef = useRef<ComposerElement>(null);
+  const bar = composer?.draftRef ?? ownRef;
+  useEffect(() => {
+    barBusy.current = () => {
+      const element = bar.current;
+      return Boolean(
+        !open &&
+        element &&
+        (element.value.trim() || element.attachments.length || element.matches('[data-recording], [data-live-call]')),
+      );
+    };
+  }, [bar, barBusy, open]);
   return (
     <GlassReviewDock
       active={layout.requestCount > 0}
@@ -176,6 +209,7 @@ export function TicketComposerDock({
               if (reply) layout.setExpandedPast((current) => (current === reply.key ? undefined : current));
               layout.followLatest();
             })}
+            draftRef={bar}
             isVisible={visible && layout.tab === 'chat' && !open}
             autoFocus={Boolean(layout.reply)}
           />

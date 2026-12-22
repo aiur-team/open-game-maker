@@ -9,10 +9,14 @@ export type TaskThreadData = {
   data: TicketConversationData;
   /** A review's own call is open over this chat, so its message bar takes dictation only. */
   inCall?: boolean;
+  /** Another log may still replace this one, so a jump waits for the one that stays. */
+  settling?: boolean;
 };
 
 const TaskThreadContext = createContext<TaskThreadData | undefined>(undefined);
 export const useTaskThread = () => useContext(TaskThreadContext);
+/** Another task is open over this window. Its message bar counts as hidden, which ends a call it holds. */
+export const TaskCovered = createContext(false);
 
 /** One task's requests, replies and thread, for whichever chat shows them. */
 export function TaskScope({
@@ -42,7 +46,7 @@ export function useTaskLog() {
     logClassName: 'build-chat-messages thread history-thread',
     firstKey: reading ? `${history.loadingOlder}:${messages[0]?.id}` : undefined,
     latestRequest: layout.latestRequest,
-    jumpTarget: reading && layout.jump ? layout.sourceId(layout.jump) : undefined,
+    jumpTarget: reading && !thread.settling && layout.jump ? layout.sourceId(layout.jump) : undefined,
     onJumpResolved: layout.clearJump,
     onNearTop: reading && history.hasOlder ? () => void history.loadOlder() : undefined,
   };

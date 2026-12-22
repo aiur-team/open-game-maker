@@ -1,9 +1,14 @@
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import { decodeReply } from './ticket-reply';
-import { ReviewLayoutContext, TicketComposerDock, useTicketReviewLayout } from './TicketReviewLayout';
+import {
+  ReviewLayoutContext,
+  TicketComposerDock,
+  useTicketReviewLayout,
+  type TicketReviewLayout,
+} from './TicketReviewLayout';
 
 vi.mock('../build-chat/AiurComposer', () => ({ AiurComposer: vi.fn(() => null) }));
 
@@ -60,6 +65,77 @@ it('encodes a submitDraft reply and preserves the original draft and attachments
   expect(decodeReply(submitDraft.mock.lastCall![0])).toEqual({ quote, text: 'Asset IDs: door\nYes' });
   expect(submitDraft.mock.lastCall!.slice(1)).toEqual([attachments, ' Yes ']);
   expect(screen.queryByRole('button', { name: 'Cancel reply' })).toBeNull();
+});
+
+// A reply can also be the first words of a new build. The build's worker sees only its request, so the quote goes there.
+it('quotes the message once in the build a reply starts', async () => {
+  const startJob = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce('j_new');
+  const postText = vi.fn().mockResolvedValue({ id: 'files' });
+  renderDock({ jobId: 'ticket', postText, startJob });
+  const props = vi.mocked(AiurComposer).mock.lastCall![0];
+  // Refused: nothing was sent, so the reply stays to be tried again.
+  await act(async () => {
+    await expect(props.startJob!('Taller', [])).resolves.toBeUndefined();
+  });
+  expect(screen.getByRole('button', { name: 'Cancel reply' })).toBeVisible();
+  await act(async () => {
+    await expect(props.startJob!('Taller', [])).resolves.toBe('j_new');
+  });
+  expect(decodeReply(startJob.mock.lastCall![0])).toEqual({ quote, text: 'Taller' });
+  expect(screen.queryByRole('button', { name: 'Cancel reply' })).toBeNull();
+  // Files follow the request as a message of their own, with no words to quote again.
+  await act(async () => {
+    await props.postText!('j_new', '', ['image']);
+  });
+  expect(postText).toHaveBeenCalledWith('j_new', '', ['image']);
+});
+
+describe('a request that arrives', () => {
+  type Bar = { value?: string; attachments?: object[]; recording?: true; liveCall?: true };
+  /** The dock over a message bar in the given state. */
+  function openDock({ value = '', attachments = [], recording, liveCall }: Bar) {
+    const bar = Object.assign(document.createElement('div'), { value, attachments });
+    bar.toggleAttribute('data-recording', Boolean(recording));
+    bar.toggleAttribute('data-live-call', Boolean(liveCall));
+    const draftRef = { current: bar } as unknown as ComponentProps<typeof AiurComposer>['draftRef'];
+    let layout!: TicketReviewLayout;
+    function Dock() {
+      layout = useTicketReviewLayout('chat', () => {});
+      return (
+        <ReviewLayoutContext.Provider value={layout}>
+          <TicketComposerDock composer={{ jobId: 'ticket', postText: vi.fn(), draftRef }} />
+        </ReviewLayoutContext.Provider>
+      );
+    }
+    render(<Dock />);
+    return { bar, folded: () => layout.collapsed, arrive: (count: number) => act(() => layout.setRequestCount(count)) };
+  }
+
+  // An open request folds over the message bar, which hangs up a call and stops dictation.
+  it.each<[string, Bar]>([
+    ['a half-written message', { value: 'Half-written' }],
+    ['files waiting to be sent', { attachments: [{ name: 'door.png' }] }],
+    ['dictation', { recording: true }],
+    ['a call', { liveCall: true }],
+  ])('stays folded over %s', (_name, bar) => {
+    const dock = openDock(bar);
+    dock.arrive(1);
+    expect(dock.folded()).toBe(true);
+  });
+
+  it('opens over an idle message bar', () => {
+    const dock = openDock({});
+    dock.arrive(1);
+    expect(dock.folded()).toBe(false);
+  });
+
+  it('leaves the request being answered open when another arrives behind it', () => {
+    const dock = openDock({});
+    dock.arrive(1);
+    dock.bar.value = 'Kept underneath';
+    dock.arrive(2);
+    expect(dock.folded()).toBe(false);
+  });
 });
 
 it('moves an expanded past request from the ticket list to the chat', () => {

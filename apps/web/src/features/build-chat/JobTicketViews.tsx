@@ -85,7 +85,7 @@ export function useJobTicketViews(
           read={read}
           detail={detail}
           refused={data.failed && !data.canReadReviews}
-          onOpen={(related) => openTask(related, 'ticket')}
+          onOpen={(related) => openTask(related, creatorId, 'ticket')}
         >
           <div className="ogm-board ogm-task-links">
             <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />

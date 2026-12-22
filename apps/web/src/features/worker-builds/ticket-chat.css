@@ -37,12 +37,12 @@
   mask-image: none;
 }
 
-/* The whole cover beside the title: 16:9 at the band's 86px, its faded sides under the gaps. */
+/* The whole cover beside the title: 16:9 at the band's 86px, its faded sides under the gaps and clear of the words. */
 .ticket-chat-cover {
   flex: none;
   width: 153px;
   height: 86px;
-  margin: -14px -10px 0 -24px;
+  margin: -14px -10px 0;
   background: var(--ticket-image) center / cover no-repeat;
   -webkit-mask-image: var(--games-tags-fade);
   mask-image: var(--games-tags-fade);

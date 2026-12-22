@@ -89,6 +89,7 @@ export async function installBuildRoutes(page: Page, options: { brokenPicker?: b
   );
   await page.route('**/api/v1/jobs?gameId=*', (route) => json(route, { jobs: [job] }));
   await page.route('**/api/v1/jobs?state=active', (route) => json(route, { jobs: [] }));
+  await page.route('**/api/v1/games/*/tickets/*/conversation', (route) => json(route, { messages: [] }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
   await page.route('**/api/v1/notifications/stream', (route) =>

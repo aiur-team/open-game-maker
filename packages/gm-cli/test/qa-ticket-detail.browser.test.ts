@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { decodeQaMedia } from '../src/qa-review-media.js';
 import { settleMedia } from '../src/qa-review-checks.js';
-import { detailFailures, summary } from '../src/qa-ticket-detail-e2e.js';
+import { detailFailures, NOTES, RUNNING_TITLE, summary } from '../src/qa-ticket-detail-e2e.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Locator = Parameters<typeof detailFailures>[0];
@@ -15,14 +15,15 @@ const TYPES: Record<string, string> = { 'still.png': 'image/png', 'clip.mp4': 'v
 const ORIGIN = 'http://detail.test';
 
 /** `before` is the details dialog of a build deployed before the task window. */
-type Shape = { still?: string; quote?: boolean; wide?: boolean; summary?: boolean; before?: boolean };
+type Shape = { still?: string; quote?: boolean; wide?: boolean; summary?: string; before?: boolean };
 
-function html({ still = 'still.png', quote = true, wide = false, summary = true, before = false }: Shape) {
+function html({ still = 'still.png', quote = true, wide = false, summary, before = false }: Shape) {
+  const note = summary ?? (before ? 'QA: building the forest backdrop.' : 'Capturing stills');
   return `<!doctype html><body style="margin:0">
 <section role="dialog" aria-label="QA running ticket"><h2>QA running ticket</h2>
   ${before ? '' : '<img class="th" src="still.png" alt="">'}
   <div class="${before ? 'ticket-detail-body' : 'task-details'}" style="overflow-x:hidden;overflow-y:auto;width:360px">
-    ${summary ? `<p class="${before ? 'ticket-detail-summary' : 'ogm-task-context-note'}">QA: building the forest backdrop.</p>` : ''}
+    ${note ? `<p class="${before ? 'ticket-detail-summary' : 'ogm-task-context-note'}">${note}</p>` : ''}
     <ul class="ticket-detail-media">
       <li><img src="${still}" alt="Forest still" style="width:100%"></li>
       <li><video src="clip.mp4" controls playsinline muted style="width:100%"></video></li>
@@ -46,7 +47,7 @@ afterAll(async () => {
 async function failures(shape: Shape, settleMs = 10_000) {
   return withDetail(shape, async (dialog) => {
     await settleMedia(dialog, settleMs);
-    return detailFailures(dialog, 'the running ticket');
+    return detailFailures(dialog, 'the running ticket', NOTES[RUNNING_TITLE]);
   });
 }
 
@@ -113,6 +114,13 @@ describe('the ticket detail check', () => {
   // wait failed in strict mode at every size, and a detail with no summary passed on the quote alone.
   it('finds the summary apart from a verdict quote with the same prefix', async () => {
     await withDetail({}, (dialog) => summary(dialog).waitFor({ timeout: 5_000 }));
-    expect(await failures({ summary: false })).toEqual(['the running ticket: no summary']);
+    expect(await failures({ summary: '' })).toEqual(['the running ticket: no summary']);
+  });
+
+  // The task window always has that line: with no word from the agent it falls back to the last step's name.
+  it('fails when the line says something other than what this ticket was given', async () => {
+    expect(await failures({ summary: 'Needs changes' })).toEqual([
+      'the running ticket: says "Needs changes", not its summary',
+    ]);
   });
 });

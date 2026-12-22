@@ -7,6 +7,7 @@ import { useConversation } from './conversation';
 import { JobConversationModal } from './JobConversationModal';
 
 const state = vi.hoisted(() => ({
+  userId: 'admin',
   canAdmin: true,
   modelSettings: { configuredRoutes: null } as JobModelSettings,
   jobs: [] as Array<{
@@ -42,7 +43,7 @@ vi.mock('../worker-builds/useAdminReviewGames', () => ({
 }));
 
 vi.mock('../../lib/api/session', () => ({
-  useSession: () => ({ data: { user: { id: 'admin' } } }),
+  useSession: () => ({ data: { user: { id: state.userId } } }),
 }));
 
 vi.mock('./stream', async (importOriginal) => ({
@@ -55,6 +56,7 @@ export const calls: Array<{ url: string; method: string; body: unknown }> = [];
 beforeEach(() => {
   localStorage.clear();
   calls.length = 0;
+  state.userId = 'admin';
   state.canAdmin = true;
   state.modelSettings = { configuredRoutes: null };
   state.jobs = [

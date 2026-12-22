@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api/client';
 import type { ConversationTarget } from './review-conversation-target';
-import { useTaskRead } from './useTaskReads';
+import { useAnswer, useTaskRead } from './useTaskReads';
 import { useTicketDictationTarget } from './useTicketDictationTarget';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketSend } from './useTicketSend';
@@ -30,7 +30,8 @@ export function useTicketConversationData(target: ConversationTarget | undefined
     retry: false,
     refetchInterval: 15_000,
   });
-  const refusal = conversation.error instanceof ApiError ? conversation.error : undefined;
+  const { error } = useAnswer(conversation, read);
+  const refusal = error instanceof ApiError ? error : undefined;
   const body = refusal?.body;
   // The work service is away, so the thread cannot be read, but the task's requests still can.
   const unavailable =
@@ -47,7 +48,7 @@ export function useTicketConversationData(target: ConversationTarget | undefined
     return () => conversation.refetch();
   });
   const composer =
-    !target || (conversation.isError && !chat)
+    !target || (error && !chat)
       ? undefined
       : {
           dictationTarget,
@@ -62,8 +63,8 @@ export function useTicketConversationData(target: ConversationTarget | undefined
           attachmentsEnabled: !core,
         };
   return {
-    loading: conversation.isPending,
-    failed: conversation.isError,
+    loading: conversation.isPending && !error,
+    failed: error !== null,
     chat,
     history,
     messages: chat ? history.messages : [],
@@ -71,7 +72,7 @@ export function useTicketConversationData(target: ConversationTarget | undefined
     composer,
     refetch: () => void conversation.refetch(),
     sending,
-    sendError: sendError && !conversation.isError,
+    sendError: sendError && !error,
     resend,
   };
 }

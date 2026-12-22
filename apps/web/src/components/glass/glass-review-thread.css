@@ -56,6 +56,7 @@
   padding-left: 12px;
   border-left: 3px solid var(--ogm-role-chat);
 }
+.re .build-chat-row,
 .re .msg,
 .ogm-board.tkm .tkm-chat .re .msg {
   max-width: 100%;

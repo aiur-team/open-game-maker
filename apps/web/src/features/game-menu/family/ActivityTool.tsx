@@ -48,7 +48,7 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
     <GlassMenuItem
       key={item.key}
       onClick={() => {
-        if (item.ticket) openTask({ gameId, ticket: item.ticket, title: item.title });
+        if (item.ticket) openTask({ gameId, ticket: item.ticket, title: item.title }, creatorId);
         else if (item.jobId) openConversation(item.jobId);
       }}
     >

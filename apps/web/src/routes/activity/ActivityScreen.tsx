@@ -11,7 +11,7 @@ import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../co
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
-import { taskJob } from '../../features/build-chat/useTaskJob';
+import { conversationKey } from '../../features/worker-builds/review-conversation-target';
 import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
 import { parseTicketLink, ticketLinkTarget } from '../../features/worker-builds/ticket-link';
 import { BuildOrder } from '../../features/worker-builds/BuildOrder';
@@ -385,11 +385,12 @@ export function ActivityScreen() {
                 (game) => 'gameId' in conversation.target && game.id === conversation.target.gameId,
               )) && (
               <TicketConversation
-                key={`${'source' in conversation.target ? `core:${conversation.target.daemon ?? 'core'}` : conversation.target.gameId}:${conversation.target.ticket}`}
+                key={conversationKey(conversation.target)}
                 ticket={conversation.target}
                 creatorId={creatorId}
                 showArtifacts
-                job={'source' in conversation.target ? undefined : taskJob(scopedJobs, conversation.target)}
+                jobs={scopedJobs}
+                jobsLoading={admin && (allGames.isLoading || adminJobs.isLoading)}
                 onClose={closeConversation}
               />
             )}

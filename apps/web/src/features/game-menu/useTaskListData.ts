@@ -93,6 +93,7 @@ export function useTaskListData(input: Input) {
     props: {
       workers,
       pastTasks: past.tickets,
+      pastTasksError: past.error,
       reviews,
       commands,
       targets: [],
@@ -119,6 +120,7 @@ export function useTaskListData(input: Input) {
         for (const key of [
           'tasks',
           'game-workers',
+          'completed-tickets',
           'game-review-rounds',
           'game-previews',
           'task-review-history',
