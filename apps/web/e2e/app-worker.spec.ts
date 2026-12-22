@@ -223,18 +223,21 @@ test('the deploy check plays a game, and refuses one that comes through the API 
   test.setTimeout(300_000);
   await expect(deployCheck()).rejects.toThrow('a game file came through the API');
   await stack.uploadGame();
-  expect(await deployCheck()).toEqual([
+  const plays = [
     expect.stringMatching(/^PASS the game opens/u),
     'PASS it draws a picture',
     expect.stringMatching(/^PASS it answers/u),
     expect.stringMatching(/^files: \d+ from https:\/\/app\.ogm\.test:\d+, \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
     'PASS no file came through the API, and hashed files are kept for good',
     expect.stringMatching(/^PASS a second visit downloads /u),
-  ]);
+  ];
+  expect(await deployCheck()).toEqual(plays);
   const back = await stack.switchToProductionApi();
   try {
-    // #3723: once the production role lets a game open, expect it to play here too.
+    // Production can't open a game until the studio has stored the design that it starts with (#3723).
     await expect(deployCheck(60_000)).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
+    await stack.system.storePublishedDesigns();
+    expect(await deployCheck()).toEqual(plays);
   } finally {
     await back();
   }
@@ -247,6 +250,7 @@ test('a published game opens and plays with the API from its Railway image', asy
   // The first check signs a player in and publishes the game, so that both are in the copy of the data.
   await deployCheck().catch(() => undefined);
   await stack.uploadGame();
+  await stack.system.storePublishedDesigns();
   const back = await stack.switchToProductionApi(true);
   try {
     await deployCheck();

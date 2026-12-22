@@ -12,7 +12,9 @@ import { schema } from '@ogm/db';
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
 import type { LogLine } from '../src/app/types.js';
 import { completeBuildCache } from '../src/builds/cache-plan.js';
+import { FsBaseDocSource } from '../src/design/base-doc.js';
 import { ensureMainBranch } from '../src/design/store.js';
+import { storePublishedDesigns } from '../src/published-design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { type DirectApiFixture, SESSION_SECRET, setBrowserSystemEnv } from './browser-system-env.js';
@@ -109,6 +111,8 @@ export async function startBrowserSystem(
         await new Promise((resolve) => productionServer!.once('listening', resolve));
         return `http://127.0.0.1:${(productionServer.address() as AddressInfo).port}`;
       },
+      /** What the studio does every minute (#3723): keep the design a published game starts with, for the prod role. */
+      storePublishedDesigns: () => storePublishedDesigns(deps!, new FsBaseDocSource(deps!.config.gamesRoot)),
       saveDatabase: (file: string) => void deps!.sqlite.prepare('VACUUM INTO ?').run(file),
       /** The secrets behind what a player already holds. Another API on the same data has to share them. */
       playerSecrets: () => ({
