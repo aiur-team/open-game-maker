@@ -11,11 +11,12 @@ const items = (id: string) => [...page.querySelectorAll(`#${id} li`)].map((item)
 
 describe('home page', () => {
   it('tells the story in the order the creator asked for (#3747)', () => {
-    expect([...page.querySelectorAll('h1 span')].map((line) => line.textContent)).toEqual([
-      'Make open games.',
-      'Play open games.',
+    expect([...page.querySelectorAll('h1')].map((title) => title.textContent)).toEqual([
+      'Game Factory that Supports Humans',
     ]);
-    expect(sections.map((section) => [section.id, section.querySelector('h2')?.textContent])).toEqual([
+    expect(page.querySelector('#top .hv-sub')?.textContent).toBe('Make open games.');
+    expect(page.querySelector('#top .hv-wrap > img')?.getAttribute('alt')).toBe('Open Game Maker');
+    expect(sections.map((section) => [section.id, section.querySelector('h1, h2')?.textContent])).toEqual([
       ['top', 'Game Factory that Supports Humans'],
       ['create', 'Create a game'],
       ['assets', 'Bring your own assets'],
@@ -66,14 +67,25 @@ describe('home page', () => {
       expect(logo.getAttribute('src')).toBe(`/hero/logo.webp?v=${version}`);
   });
 
-  it('ends with the logo and the two requested actions', () => {
-    const end = page.querySelector('#end')!;
-    expect(end.querySelector('img')?.getAttribute('alt')).toBe('Open Game Maker');
-    expect([...end.querySelectorAll('a')].map((link) => [link.textContent?.trim(), link.getAttribute('href')])).toEqual(
-      [
-        ['Try it', '/signin'],
-        ['Host it', '/setup'],
-      ],
-    );
+  it('ends in Every screen, with the two ways in', () => {
+    expect(page.querySelector('main')!.lastElementChild!.id).toBe('devices');
+    expect(
+      [...page.querySelectorAll('#devices .hv-acts a')].map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Try it', '/signin'],
+      ['Host it', '/setup'],
+    ]);
+  });
+
+  it('gives each section a colour of its own in both modes, the whole rainbow down the page', () => {
+    const css = readFileSync(`${dist}/home/home.css`, 'utf8');
+    const names = ['top', 'talk', 'assets', 'games', 'edit', 'hands', 'factory', 'review', 'live', 'screens'];
+    for (const name of names) {
+      const colours = [...css.matchAll(new RegExp(`--hv-${name}: (#[0-9a-f]{6});`, 'g'))].map(([, colour]) => colour);
+      expect(new Set(colours).size, name).toBe(2);
+    }
   });
 });

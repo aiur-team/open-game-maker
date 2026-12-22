@@ -3,7 +3,7 @@
 `index.html` is the page at `/`; the build versions its logo URL. Its stylesheet is `public/home/home.css`, with the
 device frames in `devices.css` and the sections about how games get made in `factory.css`; its only script plays the
 four player film (`src/page/match.ts`). The design is the page "Home page v3" on the "makeopen.games website" canvas:
-both boards are generated from these two files, and sizes follow the `.hv` container, so a board and a phone of the same
+its boards, light and dark, are generated from these two files, and sizes follow the `.hv` container, so a board and a phone of the same
 width lay out the same.
 
 Every picture is a capture of the running app or game, in several widths, listed in `screenshots.json`.

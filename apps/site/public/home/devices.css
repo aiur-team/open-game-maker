@@ -6,10 +6,12 @@
 .hv-dev {
   width: 100%;
   max-width: var(--max);
-  border: 9px solid var(--hv-ink);
+  border: 9px solid var(--hv-frame);
   border-radius: 34px;
-  background: var(--hv-ink);
-  box-shadow: 0 28px 48px -16px var(--hv-shade);
+  background: var(--hv-frame);
+  box-shadow:
+    0 0 0 1px var(--hv-edge),
+    0 28px 48px -16px var(--hv-shade);
 }
 .hv-shot {
   position: relative;

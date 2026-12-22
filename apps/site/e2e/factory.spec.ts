@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
 const types: Record<string, string> = {
@@ -66,7 +66,7 @@ for (const [width, height] of [
     });
     await page.setViewportSize({ width, height });
     await page.goto(origin, { waitUntil: 'load' });
-    await expect(page.locator('#splash')).toHaveCSS('min-height', `${height}px`);
+    await expect(page.locator('#top')).toHaveCSS('min-height', `${height}px`);
     const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight);
     const before = await pageHeight();
     for (const picture of await page.locator('.hv-shot img, .hv-options img').all()) {
@@ -105,7 +105,7 @@ test('the four phones play one film while they are in view', async ({ page }) =>
   const picture = () => screens.first().evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   const first = await picture();
   await expect.poll(picture).not.toBe(first);
-  await page.locator('#splash').scrollIntoViewIfNeeded();
+  await page.locator('#top').scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
   const stopped = await picture();
   await page.waitForTimeout(500);
@@ -118,4 +118,30 @@ test('the match keeps its stills when motion is reduced', async ({ page }) => {
   await page.locator('#live').scrollIntoViewIfNeeded();
   await page.waitForTimeout(1000);
   await expect(page.locator('#live canvas')).toHaveCount(0);
+});
+
+/** The colours behind the page, as painted now. */
+const clouds = (page: Page) => page.locator('.hv-flow').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+
+test('the colours drift slowly, and stand still when motion is reduced', async ({ page }) => {
+  await page.goto(origin, { waitUntil: 'load' });
+  const first = await clouds(page);
+  await expect.poll(() => clouds(page)).not.toBe(first);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForTimeout(500);
+  const stopped = await clouds(page);
+  await page.waitForTimeout(500);
+  expect(await clouds(page)).toBe(stopped);
+});
+
+test('dark mode follows the device, and the visitor’s own choice wins and stays', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto(origin, { waitUntil: 'load' });
+  const theme = page.getByRole('button', { name: 'Dark mode' });
+  await expect(theme).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.hv')).toHaveCSS('color', 'rgb(251, 246, 234)');
+  await theme.click();
+  await expect(page.locator('.hv')).toHaveCSS('color', 'rgb(29, 27, 22)');
+  await page.reload({ waitUntil: 'load' });
+  await expect(theme).toHaveAttribute('aria-pressed', 'false');
 });

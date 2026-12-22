@@ -8,6 +8,12 @@
       name="description"
       content="Make open games by talking. Bring your own assets, edit while you play, and play together on any screen."
     />
+    <script>
+      /* Before the first picture: the visitor's own choice, else what their device asks for. */
+      document.documentElement.dataset.theme =
+        localStorage.getItem('ogm-site-theme') ??
+        (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
     <link rel="stylesheet" href="/home/home.css" />
     <link rel="stylesheet" href="/home/devices.css" />
     <link rel="stylesheet" href="/home/factory.css" />
@@ -15,27 +21,37 @@
   <body class="hv-page">
     <div class="hv">
       <a class="hv-skip" href="#main">Skip to content</a>
-      <section class="hv-splash" id="splash">
-        <div class="hv-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-        <img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" />
-        <h1><span>Make open games.</span> <span>Play open games.</span></h1>
-      </section>
       <main id="main">
         <div class="hv-bar">
           <nav aria-label="Main">
-            <a href="#splash"><img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" /></a>
+            <a href="#top"><img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" /></a>
             <div>
               <a class="hv-in" href="#create">Create</a><a class="hv-in" href="#editor">Editor</a
               ><a class="hv-in" href="#factory">Factory</a><a class="hv-in" href="#review">Review</a
               ><a class="hv-in" href="#devices">Devices</a><a href="/docs/">Docs</a
+              ><button type="button" id="theme" aria-label="Dark mode" aria-pressed="false">
+                <svg class="hv-moon" viewBox="0 0 256 256" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M216 152A92 92 0 1 1 104 40a72 72 0 0 0 112 112Z" />
+                  </g></svg
+                ><svg class="hv-sun" viewBox="0 0 256 256" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="128" cy="128" r="44" />
+                    <path
+                      d="M128 28v16M128 212v16M28 128h16M212 128h16M57 57l12 12M187 187l12 12M57 199l12-12M187 69l12-12"
+                    />
+                  </g>
+                </svg></button
               ><a class="hv-go" href="/signin">Try it</a>
             </div>
           </nav>
         </div>
         <section class="hv-sec hv-banner" id="top">
           <div class="hv-wrap">
-            <h2>Game Factory that Supports Humans</h2>
+            <img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" />
             <div>
+              <h1>Game Factory that Supports Humans</h1>
+              <p class="hv-sub">Make open games.</p>
               <p>Bring human art, agents write code.</p>
               <a class="hv-start" href="/signin"
                 >Start a game<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
@@ -1064,26 +1080,24 @@
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-        <section class="hv-end" id="end">
-          <img src="/hero/logo.webp" width="1388" height="554" alt="Open Game Maker" loading="lazy" />
-          <div>
-            <a href="/signin"
-              >Try it<svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
-                <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M88 56v144l112-72Z" fill="currentColor" />
-                </g></svg></a
-            ><a href="/setup"
-              >Host it<svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
-                <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
-                  <g transform="rotate(35 128 136)"><path d="M68 52h104v48H68ZM120 100v128M172 64h20v24h-20" /></g>
-                </g></svg
-            ></a>
+            <div class="hv-acts">
+              <a href="/signin"
+                >Try it<svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M88 56v144l112-72Z" fill="currentColor" />
+                  </g></svg></a
+              ><a href="/setup"
+                >Host it<svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
+                  <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                    <g transform="rotate(35 128 136)"><path d="M68 52h104v48H68ZM120 100v128M172 64h20v24h-20" /></g>
+                  </g></svg
+              ></a>
+            </div>
           </div>
         </section>
       </main>
     </div>
+    <script type="module" src="/page/flow.js"></script>
     <script type="module" src="/page/match.js"></script>
   </body>
 </html>
