@@ -497,7 +497,7 @@ export function NeedsYou({
         onClick={() => setOpen(true)}
       >
         <span className="studio-reviews-entry-icon">
-          <Icon name="reviews" />
+          <Icon name="request" />
         </span>
         <strong>Requests</strong>
         <GlassStatus tone="you">{totalCount}</GlassStatus>

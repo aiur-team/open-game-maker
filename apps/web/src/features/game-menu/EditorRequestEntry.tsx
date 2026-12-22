@@ -21,7 +21,7 @@ export function EditorRequestEntry({
           to="/all?menu=reviews"
           onClick={onClose}
         >
-          <Icon name="reviews" />
+          <Icon name="request" />
           <span>All games requests</span>
           <GlassStatus tone="you">{badge}</GlassStatus>
         </Link>

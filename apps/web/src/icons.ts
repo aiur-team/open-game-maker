@@ -281,9 +281,8 @@ const artwork: Record<string, string> = {
   decisions: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M108 96a20 20 0 1 1 28 18c-6 3-8 7-8 14M128 148v2"/>',
   ),
-  reviews: line(
-    '<rect x="32" y="75" width="139" height="149" rx="27"/><path d="M85 37h112a27 27 0 0 1 27 27v117M69 149l27 27 43-53"/>',
-  ),
+  /* What waits for the creator's answer, wherever it stands (Kevin 2026-12-22; GamesOpenRequest.dc.html). */
+  request: mock('<path d="M12 4.5v9.5M12 19.4v.01"/>', 3.4),
   chat: line(
     '<path d="M44 56h168v112H120l-48 40v-40H44Z"/><path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24"/>',
   ),
