@@ -27,8 +27,8 @@ export type BrowseParams = {
   editorStyle?: string;
   results?: boolean;
   includeWaveforms?: false;
-  /** Leave out the counts, so the server stops reading once the page is full. */
-  includeFacets?: false;
+  /** Only the first assets, without counts, so the server stops reading once it has them. */
+  limit?: number;
   facetsOnly?: boolean;
 };
 export type BrowserNode = { id: string; label: string };

@@ -32,7 +32,6 @@ type Options = GroupOptions & {
 };
 type GroupItems = ReadonlyMap<string, AssetBrowserItem>;
 
-const pageSize = 48;
 const tooManyText = (limit: number) => `Select up to ${limit} assets at a time`;
 
 /** Everything in a group, under the open view's own filters. */
@@ -42,24 +41,12 @@ async function loadGroup(
   signal: AbortSignal,
 ): Promise<GroupItems | 'changed' | 'too many'> {
   if (group.items.length >= group.count) return new Map(group.items.map((item) => [item.id, item]));
-  const input: BrowseParams = { ...browse, results: true, includeWaveforms: false, includeFacets: false };
+  const input: BrowseParams = { ...browse, results: true, includeWaveforms: false, limit };
   if (group.packId) input.packs = [group.packId];
-  const items = new Map<string, AssetBrowserItem>();
-  const requested = new Set<string>();
-  let cursor: string | undefined;
-  do {
-    const page = await browserPage(input, cursor, signal);
-    if (page.generation !== generation) return 'changed';
-    for (const asset of page.assets) {
-      const item = toItem(asset);
-      if (!group.packId || (item.audio && item.packId === group.packId)) items.set(item.id, item);
-    }
-    cursor = page.nextCursor ?? undefined;
-    if (items.size > limit || (cursor && (requested.has(cursor) || requested.size * pageSize > 2 * limit)))
-      return 'too many';
-    if (cursor) requested.add(cursor);
-  } while (cursor);
-  return items;
+  const page = await browserPage(input, undefined, signal);
+  if (page.generation !== generation) return 'changed';
+  if (page.nextCursor) return 'too many';
+  return new Map(page.assets.map((asset) => [asset.id, toItem(asset)]));
 }
 
 /** Loads one group at a time, and remembers which assets each list holds past the pages on screen. */

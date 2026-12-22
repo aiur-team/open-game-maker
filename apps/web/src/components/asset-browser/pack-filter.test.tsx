@@ -46,7 +46,7 @@ function serve(library: ReturnType<typeof asset>[], { categories = false, tablet
           listed && matches.length
             ? [{ id: 'things', label: 'Things', count: matches.length, packs: 1, samples: [] }]
             : [],
-        assets: listed || body.facetsOnly ? [] : matches,
+        assets: listed || body.facetsOnly ? [] : matches.slice(0, body.limit),
         packs,
         tags: tabletop ? { 'use:tabletop': 1 } : {},
         nextCursor: null,
@@ -115,7 +115,7 @@ it('pictures each pack from its own matches in the open category', async () => {
     packs: ['knights'],
     results: true,
     includeWaveforms: false,
-    includeFacets: false,
+    limit: 2,
   });
 });
 
