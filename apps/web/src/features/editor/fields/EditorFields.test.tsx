@@ -171,6 +171,15 @@ describe('a catalogue pick', () => {
     expect(screen.queryByRole('group', { name: 'Attack' })).toBeNull();
   });
 
+  it('has a name in words where only its id or a clip is known', async () => {
+    const swing = field({ id: 'swing', label: 'Swing', kind: 'asset', assetKind: 'animation' });
+    show(swing, { swing: { id: 't1:mini-dungeon/character-human@2.0', clip: 'attack-melee-right' } });
+    expect(await screen.findByRole('button', { name: 'Swing: Attack melee right' })).toBeVisible();
+    cleanup();
+    show(attack, { attack: { id: 't1:ambient/cluster-b@v1' } });
+    expect(await screen.findByRole('button', { name: 'Attack: Cluster b' })).toHaveTextContent('Cluster b');
+  });
+
   it('keeps a list for a field that takes several', async () => {
     const onChange = show(cries, { cries: [{ id: 't1:pack/slash' }] });
     const picker = await choose('Cries', 'choose', /Roar/);

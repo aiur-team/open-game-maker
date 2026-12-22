@@ -12,7 +12,7 @@ export {
 } from './publish.js';
 export type { CdnManifest, CdnObject, PlanEntry } from './publish.js';
 export { buildRefKey, FRAME_FILE, frameEntryHtml, frameObjects, publishFrameObjects } from './frame.js';
-export type { BuildRef } from './frame.js';
+export type { BuildRef, FrameFile, FrameList } from './frame.js';
 export { collectObjects, DEFAULT_GRACE_DAYS, readLedger, updateLedger, writeLedger } from './ledger.js';
 export type { GcLine, Ledger } from './ledger.js';
 export { monthToDateCost, reportLines, storageReport } from './report.js';

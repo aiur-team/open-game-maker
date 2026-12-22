@@ -7,6 +7,7 @@ import { queryClient } from '../../app/query';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
+import { isTransientAdminError } from '../../routes/admin/AdminError';
 import { useAdminMe } from '../../routes/admin/api';
 import { subscribeNotification } from '../../lib/notify';
 
@@ -39,7 +40,8 @@ export function useMyJobs(enabled = true) {
   const query = useQuery({
     queryKey: [...myJobsQueryKey, creatorId, session?.session?.id],
     enabled: permitted,
-    queryFn: () => fetchMyJobs(creatorId!, session?.session?.id),
+    queryFn: ({ client, queryKey }) =>
+      fetchMyJobs(creatorId!, session?.session?.id, client.getQueryData<JobsData>(queryKey)),
     refetchInterval: ({ state }) =>
       (state.data as JobsData | undefined)?.jobs.some((job) => !isTerminal(job.state)) ? 30_000 : false,
   });
@@ -98,7 +100,8 @@ export function refreshJobsForNotification(
   }
 }
 
-export async function fetchMyJobs(creatorId: string, sessionId?: string): Promise<JobsData> {
+/** `known` is the answer before this one: a game whose list gets no answer keeps its tasks, and an open chat (#3825). */
+export async function fetchMyJobs(creatorId: string, sessionId?: string, known?: JobsData): Promise<JobsData> {
   const { games } = await api<{ games: GameSummary[] }>('/games');
   const owned = games.filter((game) => game.ownerId === creatorId);
   const results = await Promise.allSettled(
@@ -115,10 +118,14 @@ export async function fetchMyJobs(creatorId: string, sessionId?: string): Promis
     );
     if (failed) throw failed.reason;
   }
+  const unanswered = owned.filter((_, index) => {
+    const result = results[index]!;
+    return result.status === 'rejected' && isTransientAdminError(result.reason);
+  });
+  const kept = known?.jobs.filter((job) => unanswered.some(({ id }) => id === job.gameId)) ?? [];
   return {
     games,
-    jobs: pages
-      .flatMap(({ jobs }) => jobs)
+    jobs: [...pages.flatMap(({ jobs }) => jobs), ...kept]
       .filter((job) => job.creatorId === creatorId)
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)),
   };

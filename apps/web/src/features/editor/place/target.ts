@@ -15,6 +15,8 @@ export type PlaceTarget = Omit<CardCanvas, 'brush'> & {
   brush?(from: PagePoint): Drag;
   pick(card: PlaceCard): void;
   putDown(): void;
+  /** Opens the list of map scenes, once the running game refused a card that only a scene takes. */
+  openScenes?(): void;
   /** Place the picked card there and select the new thing. Where it is refused, do nothing and show why. */
   land(point: PagePoint): Promise<boolean>;
 };
@@ -31,14 +33,16 @@ function useCardCanvas(): CardCanvas | undefined {
 }
 
 export function usePlaceTarget(): PlaceTarget | undefined {
-  const { category, editor, setTool } = useEditorShell();
+  const { category, editor, open, scene, setTool } = useEditorShell();
   const { arena } = editor;
   const canvas = useCardCanvas();
   const pressed = usePlacing((state) => state.card);
+  const missed = usePlacing((state) => state.missed);
   if (!canvas) return undefined;
   const inArena = category?.canvas === 'arena';
   // The arena keeps what is picked for it too.
   const card = inArena && arena?.selected !== pressed?.item.id ? undefined : pressed;
+  const scenes = category?.canvas === 'level' && category.subcategories.find(({ kind }) => kind === 'scenes');
   const putDown = () => {
     emptyHand();
     arena?.disarm();
@@ -53,10 +57,11 @@ export function usePlaceTarget(): PlaceTarget | undefined {
       if (inArena) arena?.select(next.item, next.asset);
     },
     putDown,
+    openScenes: missed && scenes && scene === undefined ? () => open(category.id, scenes.id) : undefined,
     async land(point) {
       const { card, spot, landing } = usePlacing.getState();
       if (!card || landing) return false;
-      usePlacing.setState({ landing: true });
+      usePlacing.setState({ landing: true, missed: undefined });
       const { contents } = canvas;
       const inHand = () => usePlacing.getState().card === card;
       // A refusal can be out of date by now, or the game was too slow to answer.
@@ -67,7 +72,10 @@ export function usePlaceTarget(): PlaceTarget | undefined {
       if (select) {
         if (inHand()) putDown();
         select();
-      } else if (inHand()) usePlacing.setState({ landing: undefined, aim: point, spot: { ...point, cell, contents } });
+      } else if (inHand()) {
+        const spot = { ...point, cell, contents };
+        usePlacing.setState({ landing: undefined, missed: true, aim: point, spot });
+      }
       return select !== undefined;
     },
   };
