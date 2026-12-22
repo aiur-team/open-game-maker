@@ -217,6 +217,13 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
     expect(closeDraft).toHaveBeenCalledExactlyOnceWith('d_1');
   });
 
+  it('fails a thread that leaves the reply below its last visible line', async () => {
+    const short = talkPage(true).replace('</style>', '[role=log] { height: 60px; overflow: auto; }</style>');
+    const { serve } = talkApi(short);
+    const result = await check(talk, serve, { closeDraft: async () => {} });
+    expect(result.failures).toEqual(['the reply is outside the visible part of the thread']);
+  });
+
   it('gets an answer in the chat of a task that is not finished, before and after a refresh', async () => {
     const { serve, drafts } = talkApi(activityPage);
     drafts.set('j_1', [{ actor: 'creator', text: 'An older question nobody answered' }]);
