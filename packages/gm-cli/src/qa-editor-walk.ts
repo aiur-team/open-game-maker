@@ -4,6 +4,7 @@ import { gameArena, gameMode, gameScene, missingChange, notRestored, type Locato
 import { placeAsset } from './qa-editor-place.js';
 import { dragTarget, holds, same, type EditorPlace, type SetCommand } from './qa-editor-plan.js';
 import {
+  dropDraft,
   editorState,
   NotCovered,
   openEditor,
@@ -14,6 +15,7 @@ import {
   until,
   type EditorRun,
 } from './qa-editor-run.js';
+import { floorCards, paintFloor } from './qa-editor-scene.js';
 
 export const button = (scope: { getByRole: EditorRun['page']['getByRole'] }, name: string) =>
   scope.getByRole('button', { name, exact: true });
@@ -56,17 +58,24 @@ export async function openPlace(run: EditorRun, { category, chips, kind }: Edito
 export async function playShows(run: EditorRun, missing: () => Promise<string | undefined>): Promise<void> {
   await press(button(run.page, 'Play'));
   await until('the change was not in the running game', run.waitMs, async () => {
+    await runningGame(run);
     if (gameMode(await run.game.messages()) !== 'play') return 'the game never got Play';
     return (await missing()) ?? true;
   });
   await gameShows(run);
 }
 
+/** What the app says about the game. One that stopped will never show anything, so nobody waits for it. */
+async function runningGame(run: EditorRun) {
+  const state = await editorState(run.page);
+  if (state?.errorCode) throw new Error(`the game stopped: ${state.errorCode}`);
+  return state;
+}
+
 /** A game that took the change and then broke or never finished loading has not shown it. */
 async function gameShows(run: EditorRun): Promise<void> {
   await until('the game did not show', run.waitMs, async () => {
-    const state = await editorState(run.page);
-    if (state?.errorCode) throw new Error(`the game stopped: ${state.errorCode}`);
+    const state = await runningGame(run);
     if (state?.bridgeState !== 'ready') return `the game is ${state?.bridgeState}`;
     return (await run.page.locator('.game-loading-layer').isVisible()) ? 'it is still loading' : true;
   });
@@ -267,9 +276,40 @@ async function changeSceneField(run: EditorRun, place: EditorPlace, saved: () =>
   });
 }
 
+/** Tries the open scene in the game, or presses Play where the game has no Try. */
+async function playScene(run: EditorRun, { id, name }: ListedScene, field?: { id: string; value: unknown }) {
+  const { game, page, panel } = run;
+  const tryIt = button(panel, 'Try it');
+  const trying = await tryIt.isVisible();
+  const from = trying ? (await game.messages()).length : 0;
+  /* What a try came to when it does not play. A message goes away again; the game's own answer stays. */
+  const said = page
+    .locator('.ogm-glass-toast')
+    .filter({ hasText: `${name}: ` })
+    .first();
+  await press(trying ? tryIt : button(page, 'Play'));
+  await until('the scene was not in the running game', run.waitMs, async () => {
+    const log = await game.messages();
+    const told = gameScene(log, from, trying);
+    /* Without Try the scene is only shown for editing until Play, and an older answer can still stand there. */
+    if (told?.refused && (trying || gameMode(log) === 'play'))
+      throw new Error(`the game refused the scene: ${told.refused}`);
+    if (trying && (await said.isVisible()))
+      throw new Error(`the scene did not play: ${await said.innerText({ timeout: 1_000 }).catch(() => 'no reason')}`);
+    await runningGame(run);
+    if ((told?.opening.doc as { scene?: string } | undefined)?.scene !== id)
+      return 'the game was never given this scene';
+    const fields = told?.opening.fields as Record<string, unknown> | undefined;
+    if (field && !same(fields?.[field.id], field.value))
+      return `the game has ${field.id} as ${JSON.stringify(fields?.[field.id])}, not ${JSON.stringify(field.value)}`;
+    return gameMode(log) === 'play' || 'the game never got Play';
+  });
+  await gameShows(run);
+}
+
 /** A new scene as a draft, so that no scene of the game itself is touched. */
 async function walkScenes(run: EditorRun, place: EditorPlace) {
-  const { panel, api, game } = run;
+  const { panel, api, game, draft } = run;
   const list = async () =>
     /* A game without any scene yet answers "not found". */
     (
@@ -279,17 +319,18 @@ async function walkScenes(run: EditorRun, place: EditorPlace) {
       })) as { scenes: ListedScene[] }
     ).scenes;
   const before = await list();
+  const fresh = async () => (await list()).find(({ id }) => before.every((old) => old.id !== id));
   const name = `Editor check ${run.size.id}`;
+  let asked = false;
   let made: ListedScene | undefined;
   try {
     made = await run.step(place.label, 'make a new scene, name it and save', async () => {
       const create = button(panel, 'New scene');
       if (!(await create.isVisible())) throw new NotCovered('this game cannot make scenes from the editor');
+      asked = true;
       await press(create);
-      const scene = await until('no new scene on the server', run.waitMs, async () =>
-        (await list()).find(({ id }) => before.every((old) => old.id !== id)),
-      );
-      made = scene;
+      const scene = await until('no new scene on the server', run.waitMs, fresh);
+      draft.scene = scene.id;
       const input = panel.getByRole('textbox', { name: 'Scene name' });
       await input.fill(name);
       await input.press('Enter');
@@ -299,6 +340,14 @@ async function walkScenes(run: EditorRun, place: EditorPlace) {
     });
     const scene = made;
     if (!scene) return;
+    const cards = floorCards(place);
+    const painted =
+      !cards ||
+      (await run.step(place.label, 'paint some floor and save', async () => {
+        await paintFloor(run, scene.id, cards);
+        await openPlace(run, place);
+        return true;
+      }));
     const changed = await changeSceneField(run, place, async () => (await list()).find(({ id }) => id === scene.id));
     const field = (await game.ready())?.sceneFields ? changed : undefined;
     if (changed && !field)
@@ -308,28 +357,18 @@ async function walkScenes(run: EditorRun, place: EditorPlace) {
         status: 'not covered',
         reason: "this build of the game is too old to be told a scene's settings",
       });
-    await run.step(place.label, 'Play opens the new scene in the game', async () => {
-      const tryIt = button(panel, 'Try it');
-      if (await tryIt.isVisible()) await press(tryIt);
-      else await press(button(run.page, 'Play'));
-      await until('the scene was not in the running game', run.waitMs, async () => {
-        const log = await game.messages();
-        const told = gameScene(log);
-        const doc = told?.opening.doc as { scene?: string } | undefined;
-        if (doc?.scene !== scene.id) return 'the game was never given this scene';
-        const answer = told?.reply?.payload as { ok?: boolean; reason?: string } | undefined;
-        const fields = told?.opening.fields as Record<string, unknown> | undefined;
-        if (field && !same(fields?.[field.id], field.value))
-          return `the game has ${field.id} as ${JSON.stringify(fields?.[field.id])}, not ${JSON.stringify(field.value)}`;
-        if (answer?.ok === false) throw new Error(`the game refused the scene: ${answer.reason?.slice(0, 160)}`);
-        return gameMode(log) === 'play' || 'the game never got Play';
-      });
-      await gameShows(run);
-    });
+    if (!painted) {
+      const [step, reason] = ['Play opens the new scene in the game', 'the scene has nothing in it to play'];
+      run.add({ place: place.label, step, status: 'not covered', reason });
+      return;
+    }
+    await run.step(place.label, 'Play opens the new scene in the game', () => playScene(run, scene, field));
     await run.step(place.label, 'back to Edit', () => backToEdit(run), false);
   } finally {
-    if (made) {
-      const { id } = made;
+    /* The server can have made it after the step gave up. */
+    if (asked) draft.scene ??= (await fresh())?.id;
+    const id = draft.scene;
+    if (id)
       await run.step(
         place.label,
         'delete the new scene',
@@ -339,13 +378,15 @@ async function walkScenes(run: EditorRun, place: EditorPlace) {
           if (await remove.isVisible().catch(() => false))
             await remove.click({ timeout: 5_000 }).catch(() => undefined);
           const gone = async () => (await list()).every((scene) => scene.id !== id);
-          if (await until('gone', 5_000, gone).catch(() => false)) return;
-          await api.call('PATCH', `/editor/scenes/${encodeURIComponent(id)}`, { deleted: true });
+          if (await until('gone', 5_000, gone).catch(() => false)) {
+            draft.scene = undefined;
+            return;
+          }
+          await dropDraft(run);
           throw new Error('Delete did not remove it; the check deleted it on the server');
         },
         false,
       );
-    }
   }
 }
 
