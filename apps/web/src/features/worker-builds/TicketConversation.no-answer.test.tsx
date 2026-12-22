@@ -24,7 +24,7 @@ const says =
     Response.json({ error }, { status });
 
 const chat = { messages: [{ id: 'm1', text: 'Placing the gate' }], workerUnavailable: false };
-const issueUrl = 'https://github.com/example/game/issues/12';
+const title = 'Gate with an arch';
 const draft = 'Use the taller gate';
 /** The screen hears of an answer a moment after the request ends. */
 const settle = (ms = 0) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
@@ -35,7 +35,7 @@ async function openTask() {
       if (path.startsWith('/voice/')) return voiceToken;
       if (path === '/me') return { user: owner, capability: 'creator', platformRole: 'none' };
       if (path === '/games') return { games: [] };
-      if (path.endsWith('/detail')) return { issueUrl, status: 'working', media: [], timeline: [] };
+      if (path.endsWith('/detail')) return { title, status: 'working', media: [], timeline: [] };
       return path.endsWith('/conversation') ? chat : {};
     },
     { proof: true },
@@ -52,6 +52,7 @@ async function openTask() {
     </QueryClientProvider>,
   );
   await screen.findByText('Placing the gate');
+  await screen.findByRole('heading', { name: title });
   await waitFor(() => expect(chatComposer()).not.toBeNull());
   const composer = chatComposer();
   await startCall(composer, () => settle(50));
@@ -75,8 +76,9 @@ async function openTask() {
     },
   };
 }
-const failure = () => screen.queryByText('Could not load this conversation.');
-const issueLink = () => screen.queryByRole('link', { name: 'Open the issue' });
+const failure = () => screen.queryByText('Some messages could not be loaded.');
+/** The title the task itself gives. The list it was opened from only knows "Gate". */
+const header = () => screen.queryByRole('heading', { name: title });
 
 afterEach(() => {
   cleanup();
@@ -91,7 +93,7 @@ it.each([
   const { poll, expectOpen } = await openTask();
   await poll(answer);
   expectOpen();
-  expect(issueLink()).toBeVisible();
+  expect(header()).toBeVisible();
   expect(failure()).toBeVisible();
   await poll();
   expectOpen();
@@ -106,7 +108,7 @@ it.each([401, 403, 404])(
     expectClosed();
     await poll(lost);
     expectClosed();
-    expect(issueLink()).toBeNull();
+    expect(header()).toBeNull();
   },
 );
 
