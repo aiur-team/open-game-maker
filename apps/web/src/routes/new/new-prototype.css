@@ -107,8 +107,6 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 8px;
-  width: min(100%, 900px);
-  margin-inline: auto;
 }
 
 .new-sound-browser .asset-browser-body {
@@ -185,7 +183,6 @@
   }
 
   .new-sound-browser:not([hidden]) {
-    width: 100%;
     grid-template-rows: 52px minmax(0, 1fr);
   }
 

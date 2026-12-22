@@ -148,6 +148,10 @@
   min-height: 0;
   min-width: 0;
 }
+/* Raised parts of the list, like the tiles' corner circles, stay under the selection bar that floats over it. */
+.asset-browser-results {
+  isolation: isolate;
+}
 .asset-browser-column {
   flex-direction: column;
 }
@@ -659,7 +663,7 @@
 @container (min-width: 650px) {
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
-    grid-template-columns: 234px minmax(0, 1fr);
+    grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);
     grid-template-rows: 44px minmax(0, 1fr);
   }
   .asset-browser-results:has(.asset-browser-audio-rail) > .asset-browser-column {
@@ -679,7 +683,6 @@
     grid-column: 1;
     grid-row: 2;
     gap: 14px;
-    width: 234px;
     padding: 2px 0 72px 14px;
     flex: none;
     overflow-y: auto;
@@ -805,7 +808,7 @@
 
 @container (min-width: 700px) {
   .asset-browser-grid {
-    --asset-browser-tile: 168px;
+    --asset-browser-tile: 160px;
     gap: 16px;
   }
 }
