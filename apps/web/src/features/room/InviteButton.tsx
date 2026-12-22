@@ -116,11 +116,13 @@ export function InviteButton({
           <p style={{ marginInline: 'var(--ogm-space-4)' }}>
             Room code <strong>{invitation.code}</strong>
           </p>
-          <GlassButton tone="go" onClick={() => void share(invitation.url)}>
-            Share link
-          </GlassButton>
-          <GlassButton onClick={() => setInvitation(undefined)}>Close</GlassButton>
-          {confirmation ? <output aria-live="polite">{confirmation}</output> : null}
+          <div style={{ display: 'grid', gap: 'var(--ogm-space-2)', marginInline: 'var(--ogm-space-4)' }}>
+            <GlassButton tone="go" onClick={() => void share(invitation.url)}>
+              Share link
+            </GlassButton>
+            <GlassButton onClick={() => setInvitation(undefined)}>Close</GlassButton>
+            {confirmation ? <output aria-live="polite">{confirmation}</output> : null}
+          </div>
         </GlassDialog>
       ) : null}
     </span>
