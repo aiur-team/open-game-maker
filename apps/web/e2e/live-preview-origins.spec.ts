@@ -36,6 +36,8 @@ type World = {
 
 async function signIn(page: Page, stack: Stack, email: string) {
   const sent = stack.system.outbox().length;
+  /* With Google on, only an invitation shows the email form. Tell the page that Google is off to get it. */
+  await page.route('**/auth/providers', answer({ providers: ['magic-link', 'passkey'] }));
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
@@ -53,14 +55,18 @@ async function signIn(page: Page, stack: Stack, email: string) {
 
 async function seedWorld(stack: Stack, browser: Browser): Promise<Omit<World, 'cutOff'>> {
   const people: Partial<Record<Who, Awaited<ReturnType<BrowserContext['storageState']>>>> = {};
-  const newContext = (who: Who) =>
-    browser.newContext({
+  const newContext = async (who: Who) => {
+    const context = await browser.newContext({
       ignoreHTTPSErrors: true,
       serviceWorkers: 'block',
       reducedMotion: 'reduce',
       viewport: { width: 390, height: 844 },
       storageState: people[who],
     });
+    /* A control that is gone fails its own step. Without a limit it would hold the whole setup for ten minutes. */
+    context.setDefaultTimeout(60_000);
+    return context;
+  };
   for (const [who, email] of [
     ['owner', 'player@example.test'],
     ['peer', 'peer@example.test'],
@@ -350,7 +356,8 @@ test('someone without access gets no preview and none of its files', async ({ wo
     const page = await device(who);
     for (const link of [preview, live]) {
       await page.goto(link);
-      await expect(who === 'peer' ? page.getByText('The game did not load.') : page.getByLabel('Email')).toBeVisible();
+      const google = page.getByRole('button', { name: 'Continue with Google' });
+      await expect(who === 'peer' ? page.getByText('The game did not load.') : google).toBeVisible();
       await expect(page.locator('iframe')).toHaveCount(0);
     }
     /* Their own pass opens their own files, and must not open these. */
