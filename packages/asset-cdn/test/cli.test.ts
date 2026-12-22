@@ -106,7 +106,7 @@ describe('ogm-asset-cdn report', () => {
     const lines = output();
     expect(await runAssetCdnCli([...args, '--cap-usd', '5'], now)).toBe(0);
     expect(lines).toEqual([
-      'CDN storage at=2026-12-17T10:00:00.000Z stored=0.000 GB objects=1 egress_24h=5000000000 bytes requests_24h=1200 cost_mtd=$2.30',
+      'CDN storage at=2026-12-17T10:00:00.000Z stored=0.000 GB objects=1 egress_24h=5000000000 bytes requests_24h=1200 cost_mtd=$2.30 worker_requests_24h=n/a',
     ]);
     await expect(readFile(attention, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
 

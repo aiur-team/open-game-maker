@@ -98,7 +98,9 @@ test.describe.configure({ mode: 'default' });
 let stack: Stack;
 let proxy: Server;
 const viaEdge = () => ({ server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` });
-test.beforeAll(async () => {
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test.beforeAll(async ({}, { project }) => {
+  if (project.use.isMobile) return; // every test is skipped there
   test.setTimeout(300_000);
   stack = await startDirectOriginSystem(false, true);
   proxy = await edgeProxy(stack.edgePort);
