@@ -44,7 +44,7 @@ test('Activity stays quiet about late finished tasks, and the deploy check names
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(failures).toEqual([
     expect.stringMatching(
-      /^\/all\/activity: page or required reads did not finish; still open: GET \/api\/v1\/games\/dusk-helm\/tickets\/completed \(\d+ s\)$/u,
+      /^\/all\/activity: page or required reads did not finish; waited for its other requests; still open: GET \/api\/v1\/games\/dusk-helm\/tickets\/completed \(\d+ s\)$/u,
     ),
   ]);
 });

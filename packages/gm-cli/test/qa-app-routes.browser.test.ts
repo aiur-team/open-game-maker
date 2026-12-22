@@ -48,7 +48,8 @@ async function run(
     | 'preview-delayed-alert'
     | 'preview-missing-frame'
     | 'preview-stuck'
-    | 'slow-history',
+    | 'slow-history'
+    | 'slow-start-and-history',
 ) {
   const context = await browser.newContext();
   await context.route(`${origin}/**`, (route) => {
@@ -81,11 +82,15 @@ async function run(
               : failure === 'blank'
                 ? ''
                 : content[screen];
+    const history = failure === 'slow-history' || failure === 'slow-start-and-history';
     const late = failure === 'late-alert' ? '<p role="alert">A later read failed</p>' : '';
+    // A busy machine: the browser already calls the network quiet, because the app hasn't asked for anything yet.
+    const start = failure === 'slow-start-and-history' ? 1_000 : 0;
     const html = `<!doctype html><body><script>
-      Promise.all(${JSON.stringify(requests[screen])}.map((url) => fetch(url)))
+      new Promise((resolve) => setTimeout(resolve, ${start}))
+        .then(() => Promise.all(${JSON.stringify(requests[screen])}.map((url) => fetch(url))))
         .then(() => { document.body.innerHTML = ${JSON.stringify(rendered)};
-          if (${failure === 'slow-history'}) void fetch('/api/v1/games/${game}/tickets/completed?token=secret');
+          if (${history}) void fetch('/api/v1/games/${game}/tickets/completed?token=secret');
           if (${Boolean(late)}) setTimeout(() => { document.body.innerHTML += ${JSON.stringify(late)}; }, 250);
           if (${failure === 'preview-delayed-alert'}) setTimeout(() => {
             document.body.insertAdjacentHTML('beforeend', '<p role="alert">A review read failed</p>');
@@ -107,7 +112,7 @@ async function run(
       origin,
       game,
       screen,
-      failure === 'blank' || failure === 'slow-history' ? 2_000 : 15_000,
+      failure === 'blank' || failure?.endsWith('history') ? 2_000 : 15_000,
       previewTimeout,
     );
   } finally {
@@ -180,14 +185,24 @@ describe('the post-deploy screen checks', () => {
   it('fails a preview card with no playable frame', async () => {
     expect(await run('review', 'preview-missing-frame')).not.toEqual([]);
   });
-  it.each(['activity', 'energy', 'review'] as const)('does not pass a blank %s screen', async (screen) => {
-    expect(await run(screen, 'blank')).not.toEqual([]);
-  });
-  it('names the request that a screen still waits for', async () => {
-    const [failure, ...others] = await run('activity', 'slow-history');
+  it.each([
+    ['activity', '.activity-table-ticket'],
+    ['energy', '[aria-label="Minerals"]'],
+    ['review', '.review-deck'],
+  ] as const)('does not pass a blank %s screen, and names the content it waited for', async (screen, wanted) => {
+    const [failure, ...others] = await run(screen, 'blank');
     expect(others).toEqual([]);
-    expect(failure).toMatch(
-      /^\/all\/activity: page or required reads did not finish; still open: GET \/api\/v1\/games\/qa-game\/tickets\/completed \(\d+ s\)$/u,
-    );
+    expect(failure).toMatch(/: page or required reads did not finish; waited for [^;]+$/u);
+    expect(failure).toContain(wanted);
   });
+  it.each(['slow-history', 'slow-start-and-history'] as const)(
+    'names the request that a screen still waits for (%s)',
+    async (slow) => {
+      const [failure, ...others] = await run('activity', slow);
+      expect(others).toEqual([]);
+      expect(failure).toMatch(
+        /^\/all\/activity: page or required reads did not finish; waited for its other requests; still open: GET \/api\/v1\/games\/qa-game\/tickets\/completed \(\d+ s\)$/u,
+      );
+    },
+  );
 });

@@ -1,4 +1,4 @@
-import { answerTo, openRequests, type Page } from './qa-page-requests.js';
+import { answerTo, followRequests, type Page } from './qa-page-requests.js';
 
 export type AppRoute = 'activity' | 'energy' | 'review';
 
@@ -52,7 +52,8 @@ export async function checkAppRoute(
   const target = routes[screen];
   const errors: string[] = [];
   page.on('pageerror', () => errors.push(`${target.path}: page error`));
-  const stillOpen = openRequests(page);
+  const requests = followRequests(page);
+  let wanted: string = target.ready;
   try {
     const reads = target.reads.map((read) => answerTo(page, new URL(read, origin), timeout));
     const [navigation, ...responses] = await Promise.allSettled([
@@ -73,12 +74,13 @@ export async function checkAppRoute(
       if (!allowed) errors.push(`${target.path}: required read ${target.reads[index]} returned ${response?.status()}`);
     }
     if (errors.length) return errors;
-    // Allow follow-on reads and their UI updates to settle before judging a screen that may already have rows.
-    await page.waitForLoadState('networkidle', { timeout });
     await page
       .locator(`${target.ready}, [role="alert"], a[href*="reauth=1"]`)
       .first()
       .waitFor({ state: 'visible', timeout });
+    // Allow follow-on reads and their UI updates to settle before judging a screen that may already have rows.
+    wanted = 'its other requests';
+    await requests.settle(timeout);
     if (await page.locator('[role="alert"]:visible, a[href*="reauth=1"]:visible').count())
       errors.push(`${target.path}: screen shows an error or requests sign-in`);
     if (!(await page.locator(target.ready).first().isVisible()))
@@ -88,6 +90,7 @@ export async function checkAppRoute(
     if (screen === 'energy' && !(await page.getByRole('region', { name: 'Gas' }).isVisible()))
       errors.push(`${target.path}: gas balance is missing`);
     if (screen === 'review' && !errors.length) {
+      wanted = 'its preview games';
       await page.waitForFunction(
         () =>
           Array.from(document.querySelectorAll('section[aria-label^="Preview for ticket "]')).every((preview) => {
@@ -108,8 +111,7 @@ export async function checkAppRoute(
       if (!errors.includes(`${target.path}: a preview game did not load`))
         errors.push(`${target.path}: a preview game did not load`);
   } catch {
-    const open = stillOpen();
-    errors.push(`${target.path}: page or required reads did not finish${open && `; still open: ${open}`}`);
+    errors.push(`${target.path}: page or required reads did not finish; waited for ${wanted}${requests.open()}`);
   }
   return errors;
 }

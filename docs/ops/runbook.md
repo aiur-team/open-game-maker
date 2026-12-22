@@ -952,8 +952,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
 
    Every app deploy also runs `gm qa app-routes` with the fresh QA session. It opens `/all/activity`,
    `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
-   an error or incomplete screen. A screen that did not finish names the requests that were still open. Its log is
-   `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
+   an error or incomplete screen. A screen that did not finish names what it waited for and the requests that were
+   still open. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 
    Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
    Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
