@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { newChatWork } from '../src/qa-chat-audit.js';
 import { chatSendPath, chatWriteGuard } from '../src/qa-chat-e2e.js';
 import { matchesChatScope, type ChatTarget, type TerminalChatTarget } from '../src/qa-chat-surfaces.js';
+import { editorReplyWasSpoken, isEditorVoicePhrase } from '../src/qa-editor-voice.js';
 
 const origin = 'https://preview.example.test';
 const sha = 'a'.repeat(40);
@@ -104,6 +105,60 @@ describe('preview chat write guard', () => {
       expect(guard.allow('POST', new URL(path + '/turn/confirm?branch=main', origin), {}, sha)).toBe(false);
     },
   );
+});
+
+describe('preview private conversation voice guard', () => {
+  it.each(['editor', 'game'] as const)(
+    'allows a private %s voice probe only for the selected game and branch',
+    (surface) => {
+      const guard = chatWriteGuard(origin, { surface, gameId: 'qa-game' }, prompt, sha);
+      const url = new URL('/api/v1/voice/token', origin);
+      const target = {
+        kind: 'game_conversation',
+        game_id: 'qa-game',
+        branch_id: 'main',
+        creator_id: 'qa-owner',
+        session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
+      };
+      expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+      expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
+      expect(guard.allow('POST', url, { target: { ...target, branch_id: 'other' } }, sha)).toBe(false);
+      expect(guard.allow('POST', url, { target: { ...target, kind: 'edit' } }, sha)).toBe(false);
+    },
+  );
+
+  it('allows only the fixture question for the editor voice audit', () => {
+    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
+    const url = new URL(chatSendPath({ surface: 'editor', gameId: 'qa-game' }) + '?branch=main', origin);
+    guard.arm();
+    expect(guard.allow('POST', url, { message: 'Make the sky blue.' }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, 'b'.repeat(40))).toBe(false);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, sha)).toBe(false);
+  });
+
+  it('permits only the selected editor dictation target before the call', () => {
+    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
+    const url = new URL('/api/v1/voice/dictation-token', origin);
+    const target = {
+      kind: 'edit',
+      game_id: 'qa-game',
+      creator_id: 'qa-owner',
+      session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
+    };
+    expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...target, job_id: 'job' } }, sha)).toBe(false);
+  });
+});
+
+it('requires the entire spoken question and the entire actual private reply in the speech probe', () => {
+  expect(isEditorVoicePhrase('Hello? Can you hear me?')).toBe(true);
+  expect(isEditorVoicePhrase('Can you hear me?')).toBe(false);
+  expect(isEditorVoicePhrase('Hello? Can you hear me? Add a door.')).toBe(false);
+  const reply = 'Yes, I can hear you. What is your question?';
+  expect(editorReplyWasSpoken(reply, ['Yes, I can hear you.'])).toBe(false);
+  expect(editorReplyWasSpoken(reply, ['Yes, I can hear you.', 'What is your question?'])).toBe(true);
 });
 
 it('detects new jobs and issues even if another disappears or issue numbers overlap across trackers', () => {

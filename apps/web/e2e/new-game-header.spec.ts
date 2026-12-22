@@ -33,6 +33,9 @@ for (const { step, title } of [
       expect(backBox!.x).toBeCloseTo(14, 0);
       expect(backBox!.width).toBe(44);
       expect(Math.abs(backBox!.y + backBox!.height / 2 - headingBox!.y - headingBox!.height / 2)).toBeLessThan(16);
+      if (step === 'sound' && viewport.name === 'landscape') {
+        expect(backBox!.y).toBeCloseTo(12, 0);
+      }
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',

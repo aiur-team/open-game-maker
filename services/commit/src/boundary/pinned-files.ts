@@ -6,6 +6,7 @@ import { mapConcurrent } from '../concurrency.js';
 import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository } from '../types.js';
 import { gameRelative } from './game-relative.js';
+import { readCommitTree, type TreeEntry } from './overlay.js';
 import type { BoundaryFile, BoundaryInput } from './types.js';
 
 export type PinnedFile = { path: string; sha256: string; bytes: number };
@@ -24,22 +25,13 @@ type SnapshotOptions = {
   baseLockfile: AssetsLock | null | undefined;
   lockfile: AssetsLock | null;
   verifyChangedModes?: boolean;
+  tree?: TreeEntry[] | undefined;
 };
-type TreeEntry = { path?: string; type?: string; mode?: string; sha?: string; size?: number };
-
 async function readTree(options: SnapshotOptions): Promise<Map<string, TreeEntry>> {
-  const commit = await options.request<{ tree: { sha: string } }>(
-    'GET /repos/{owner}/{repo}/git/commits/{commit_sha}',
-    { ...options.repository, repo: options.repository.name, commit_sha: options.ref },
-  );
-  const tree = await options.request<{ truncated: boolean; tree: TreeEntry[] }>(
-    'GET /repos/{owner}/{repo}/git/trees/{tree_sha}',
-    { ...options.repository, repo: options.repository.name, tree_sha: commit.data.tree.sha, recursive: '1' },
-  );
-  if (tree.data.truncated) throw new Error('cannot check vendored files in a truncated tree');
+  const tree = options.tree ?? (await readCommitTree(options.request, options.repository, options.ref));
   const prefix = options.gamePath === undefined ? '' : gameSourcePrefix(normalizeGamePath(options.gamePath));
   return new Map(
-    tree.data.tree
+    tree
       .filter((item) => item.type === 'blob' && item.path?.startsWith(prefix))
       .map((item) => [gameRelative(item.path!, options.gamePath), item]),
   );

@@ -8,7 +8,7 @@ import { cachePlanSchema, type BoundaryVerdict, type LockEntry } from '@ogm/cont
 import { lockEntrySchema } from '@ogm/contracts/assets';
 
 import { exportPack } from '../../../assets-export/plan.js';
-import type { GmContext } from '../../../command.js';
+import { EXIT, type GmContext } from '../../../command.js';
 import { InvalidLockError } from '../../../lock.js';
 import { checkPublishManifests } from '../../../publish-assets.js';
 import { unlisted, type References } from '../../../references.js';
@@ -157,4 +157,43 @@ export async function stagedManifestRefusals(cwd: string): Promise<Refusal[]> {
   /* Publish stages loading-assets.json and host-media beside the lock; one bad id there blocked Blobs (#2028). */
   const staging = await checkPublishManifests(cwd);
   return staging ? [{ code: 'rights', rule: 'stale-rights', id: 'staged manifests', detail: staging }] : [];
+}
+
+export async function missingLock(
+  cwd: string,
+  files: string[],
+  references: References | null,
+  refusals: Refusal[],
+  { overlay, artifact, checkingExport }: { overlay: boolean; artifact: boolean; checkingExport: boolean },
+): Promise<Refusal[]> {
+  const missingLockRefusals = untrackedFileRefusals(files);
+  if (overlay)
+    missingLockRefusals.push({
+      code: 'rights',
+      rule: 'missing-file',
+      id: 'assets.lock.json',
+      path: 'ogm/assets.lock.json',
+      detail: 'an overlay requires its asset lock',
+    });
+  missingLockRefusals.push(...unlistedRefusals([], references));
+  missingLockRefusals.push(...refusals);
+  if (artifact) {
+    if (checkingExport) {
+      missingLockRefusals.push({
+        code: 'rights',
+        rule: 'export',
+        id: 'assets.lock.json',
+        path: 'assets.lock.json',
+        detail: 'a built release needs an asset lock for an export rights check',
+      });
+    }
+    missingLockRefusals.push(...(await shippedRefusals(cwd, new Set(), checkingExport)));
+  }
+  return missingLockRefusals;
+}
+
+export function finishCheck(ctx: GmContext, publish: boolean, refusals: Refusal[]): number {
+  printRefusals(ctx, refusals);
+  ctx.emit('assets.check', { publish, violations: refusals.length });
+  return refusals.length === 0 ? EXIT.ok : EXIT.failed;
 }

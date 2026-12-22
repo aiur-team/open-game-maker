@@ -175,3 +175,24 @@ it('registers a standalone game at the repository root and publishes from that r
   );
   expect(wrong.code).toBe(2);
 });
+
+it('registers an OGM overlay as a root game and validates its description', async () => {
+  const home = tempDir();
+  const checkout = fixtureCheckout(home);
+  mkdirSync(join(checkout, 'ogm'));
+  writeFileSync(join(checkout, 'package.json'), '{"name":"upstream"}');
+  const manifest = join(checkout, 'ogm/gm.manifest.json');
+  writeFileSync(manifest, JSON.stringify({ description: 'x'.repeat(31) }));
+  const args = registerArgs.map((arg) => (arg === 'games/fixture' ? '.' : arg));
+  const env = { OGM_INTERNAL_TOKEN: 'fixture-token-long-enough', OGM_API_PORT: '8000' };
+  const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+    expect(JSON.parse(String(init?.body))).toMatchObject({ repo: { path: '' } });
+    return new Response(JSON.stringify({ id: 'g-fixture', ownerId: 'u-owner' }), { status: 201 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  expect((await gm([...args, '--repo-visibility', 'private'], { home, env })).code).toBe(2);
+  expect(fetchMock).not.toHaveBeenCalled();
+  writeFileSync(manifest, JSON.stringify({ description: 'A fork' }));
+  expect((await gm([...args, '--repo-visibility', 'private'], { home, env })).code).toBe(0);
+  expect(fetchMock).toHaveBeenCalledOnce();
+});

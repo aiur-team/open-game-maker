@@ -91,6 +91,7 @@ export async function readPublishInventory(game: string, allowPrivateAudience = 
   }
   return {
     lock: lock ? { ...lock, assets: entries } : null,
+    gameAssets: lock?.assets ?? [],
     gameAssetIds: lock?.assets.map((entry) => entry.id) ?? [],
     restricted: [...new Set(restricted)],
   };
