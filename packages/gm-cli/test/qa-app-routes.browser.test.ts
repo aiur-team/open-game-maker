@@ -22,6 +22,16 @@ const paths: Record<AppRoute, string> = {
   energy: '/settings/energy',
   review: `/${game}/review`,
 };
+/** Preview cards that start their game on a press, each ending in the given state. */
+const cards = (...ends: ('ready' | 'error' | 'loading')[]) => {
+  const sections = ends.map(
+    (end, index) => `<section class="review-deck" aria-label="Preview for task ${index + 12}"
+      data-qa-preview-state="playable"><button onclick="const card = this.parentElement;
+        card.dataset.qaPreviewState = 'loading';
+        setTimeout(() => { card.dataset.qaPreviewState = '${end}'; }, 500)">Play</button></section>`,
+  );
+  return `<main class="review-screen-body">${sections.join('')}</main>`;
+};
 let browser: Browser;
 
 beforeAll(async () => {
@@ -48,8 +58,10 @@ async function run(
     | 'preview-delayed-alert'
     | 'preview-missing-frame'
     | 'preview-stuck'
+    | 'card-stuck'
     | 'slow-history'
     | 'slow-start-and-history',
+  loaded = content[screen],
 ) {
   const context = await browser.newContext();
   await context.route(`${origin}/**`, (route) => {
@@ -81,7 +93,7 @@ async function run(
               ? '<p role="alert">The screen could not be loaded</p>'
               : failure === 'blank'
                 ? ''
-                : content[screen];
+                : loaded;
     const history = failure === 'slow-history' || failure === 'slow-start-and-history';
     const late = failure === 'late-alert' ? '<p role="alert">A later read failed</p>' : '';
     // A busy machine: the browser already calls the network quiet, because the app hasn't asked for anything yet.
@@ -106,7 +118,7 @@ async function run(
   });
   try {
     const page = await context.newPage();
-    const previewTimeout = failure === 'preview-stuck' || failure === 'preview-missing-frame' ? 3_000 : 30_000;
+    const previewTimeout = failure?.endsWith('-stuck') || failure === 'preview-missing-frame' ? 3_000 : 30_000;
     return await checkAppRoute(
       page,
       origin,
@@ -184,6 +196,16 @@ describe('the post-deploy screen checks', () => {
   });
   it('fails a preview card with no playable frame', async () => {
     expect(await run('review', 'preview-missing-frame')).not.toEqual([]);
+  });
+  // Without the press a card's game never starts, and one press must not hide the other card from the check.
+  it('presses Play in every preview card and passes once each game shows', async () => {
+    expect(await run('review', undefined, cards('ready', 'ready'))).toEqual([]);
+  });
+  it('fails when the last played card does not load', async () => {
+    expect(await run('review', undefined, cards('ready', 'error'))).not.toEqual([]);
+  });
+  it('fails when the last played card never finishes loading', async () => {
+    expect(await run('review', 'card-stuck', cards('ready', 'loading'))).not.toEqual([]);
   });
   it.each([
     ['activity', '.activity-table-ticket'],

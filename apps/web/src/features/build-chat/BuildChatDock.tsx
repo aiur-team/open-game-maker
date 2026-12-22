@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useMatch } from 'react-router';
 
 import type { MemberJob } from '@ogm/contracts';
 
@@ -20,9 +21,11 @@ import { useDock } from './dock';
 import { buildChatTitle } from './edit';
 import { privateGameConversationEnabled } from './game-conversation-flag';
 import { needsChatConfirmation, useChatConfirmation } from './useChatConfirmation';
+import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { lostGameConversationAccess } from './useGameConversation';
 import { JobList } from './JobList';
 import { isTerminal, useBudgetUnitLabel, useMyJobs } from './jobs';
+import { ChatCovered } from './stop-composer-voice';
 import type { StreamedChatMessage } from './stream';
 import './dock.css';
 import './chat.css';
@@ -41,9 +44,12 @@ export function BuildChatDock() {
   const { draft } = dock;
   const { data: session } = useSession();
   const viewerId = session?.user?.id;
+  // review-screen.css hides the dock on both review links, and a call nobody can see must not go on listening.
+  const covered = [useMatch('/:slug/review/*'), useMatch('/game/:gameId/review/:commandId')].some(Boolean);
   const privateConversation = privateGameConversationEnabled();
   // Scoped import updates are an explicit work action reached from the source-update control.
   const privateDraft = draft && !draft.scopeKey && !dock.openJobId && privateConversation ? draft : undefined;
+  const { editTarget } = useChatVoiceTarget({ canPost: false, draftGameId: privateDraft?.gameId });
   const listed =
     dock.openJobId !== undefined
       ? jobs.find(({ id }) => id === dock.openJobId)
@@ -128,6 +134,7 @@ export function BuildChatDock() {
         viewerId={viewerId}
         title={title ?? privateDraft.title}
         initialDraft={privateDraft.initialDraft}
+        dictationTarget={editTarget}
         onBack={() => dock.back(jobs)}
         onOpenJob={(id) => dock.openChat(id, jobs)}
       />
@@ -147,7 +154,7 @@ export function BuildChatDock() {
     </AiurConversation>
   );
   return (
-    <>
+    <ChatCovered value={covered}>
       <aside className="build-chat-dock" data-state={dock.view} inert={settingsOpen}>
         <GlassPane className="build-chat-panel" strong>
           {dock.view === 'chat' && (selected || draft || waitingForJob) ? (
@@ -195,6 +202,6 @@ export function BuildChatDock() {
         </GlassPane>
       </aside>
       {settingsSheet}
-    </>
+    </ChatCovered>
   );
 }
