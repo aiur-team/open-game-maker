@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { editorCategoriesSchema } from './editor-categories.js';
-import { gamePaletteSchema } from './game-editor.js';
+import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
   gameMenusSchema,
   gameModesSchema,
@@ -20,10 +20,12 @@ import { portableManifestSchema } from './portable.js';
 
 export * from './editor-categories.js';
 export {
+  arenaEnemySchema,
   arenaPlacementSchema,
   CONTROL_ID_PATTERN,
   controlDeclSchema,
   editorActionSchema,
+  editorPanelSchema,
   selectorSchema,
   widgetSchema,
   type ArenaPlacement,
@@ -78,7 +80,9 @@ const title = z.string().min(1).max(80);
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
   wasmRuntime: wasmRuntimeSchema.optional(),
-  /** What the editor offers for this game. */
+  /** Optional game-declared developer panels; unsupported panels stay hidden. */
+  editorPanels: z.array(editorPanelSchema).max(6).optional(),
+  /** The categories the Editor v2 host draws for this game. Its chrome (#3013) replaces `editorPanels`. */
   editorCategories: editorCategoriesSchema.optional(),
   id: z.string().min(1).max(64),
   /** Semver range of the SDK the game targets. */

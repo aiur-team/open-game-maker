@@ -7,7 +7,17 @@ Object.defineProperty(navigator, 'getGamepads', {
   value: () => [{ index: 0, connected: true, id: 'fixture', mapping: 'standard', buttons: [], axes: [], timestamp: 0 }],
 });
 
-const stats = { inputDowns: 0, proof: '', restored: '', focus: '', quit: false, touches: [] };
+const stats = {
+  inputDowns: 0,
+  proof: '',
+  restored: '',
+  focus: '',
+  quit: false,
+  touches: [],
+  text: '',
+  backspaces: 0,
+  returned: null,
+};
 const signal = (kind, value, id) =>
   parent.postMessage({ kind, value, id, time: performance.timeOrigin + performance.now() }, '*');
 addEventListener('ogm-love-message', ({ detail }) => {
@@ -20,6 +30,9 @@ addEventListener('ogm-love-message', ({ detail }) => {
   if (detail.startsWith('ogm-url:fixture:focus:')) stats.focus = detail.slice('ogm-url:fixture:focus:'.length);
   if (detail === 'ogm-url:fixture:quit') stats.quit = true;
   if (detail.startsWith('ogm-url:fixture:touch:')) stats.touches.push(detail.slice('ogm-url:fixture:touch:'.length));
+  if (detail.startsWith('ogm-url:fixture:text:')) stats.text += detail.slice('ogm-url:fixture:text:'.length);
+  if (detail === 'ogm-url:fixture:backspace') stats.backspaces++;
+  if (detail.startsWith('ogm-url:fixture:return:')) stats.returned = detail.slice('ogm-url:fixture:return:'.length);
 });
 addEventListener('securitypolicyviolation', ({ effectiveDirective, blockedURI }) =>
   signal('csp', { effectiveDirective, blockedURI }),
