@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 
 import type { ActiveRepository } from './api-client.js';
-import type { BoundaryCheck, BoundaryCheckRequest } from './poller.js';
+import { boundaryGame, type BoundaryCheck, type BoundaryCheckRequest } from './poller.js';
 
 type Payload = {
   action?: string;
@@ -52,7 +52,7 @@ function requestOf(payload: Payload, games: ActiveRepository[]): BoundaryCheckRe
   return {
     repository: { owner: first.owner, name: first.name, visibility: first.visibility },
     pull: { number: pull.number, draft: pull.draft, headSha: pull.head.sha },
-    games: games.map((game) => ({ gameId: game.gameId, path: game.path })),
+    games: games.map(boundaryGame),
   };
 }
 

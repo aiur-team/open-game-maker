@@ -9,7 +9,7 @@ import { RepositoryRebindRequestSchema, ReviewSubmission, reviewPath } from '@og
 import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { requireOperator } from '../app/internal-auth.js';
+import { PUBLISH_ACTOR, requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { findGameBySlugOrId } from '../games/slug.js';
@@ -19,7 +19,7 @@ import { gameResponse } from '../games/games.js';
 import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
-import { PUBLISH_ACTOR, publishArchive } from './publish.js';
+import { publishArchive } from './publish.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
 import { operatorReviewCloseRoutes } from './review-close.js';
