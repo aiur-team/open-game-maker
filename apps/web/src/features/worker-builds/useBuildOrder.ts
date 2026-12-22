@@ -5,7 +5,8 @@ import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 const orderPath = (gameId: string | undefined) => `/games/${encodeURIComponent(gameId ?? '')}/build-order`;
 const featuresQuery = (gameId: string | undefined, creatorId: string | undefined) => ({
   queryKey: ['build-order-features', creatorId, gameId],
-  queryFn: ({ signal }: { signal: AbortSignal }) => api<{ features: string[] }>(orderPath(gameId), { signal }),
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    api<{ features: string[]; plan?: string; source?: 'off' }>(orderPath(gameId), { signal }),
   enabled: Boolean(creatorId && gameId),
   staleTime: 60_000,
 });
@@ -17,17 +18,37 @@ const documentQuery = (gameId: string | undefined, creatorId: string | undefined
   staleTime: 15_000,
 });
 
-export function useBuildOrder(gameId: string | undefined, creatorId: string | undefined, selected: string | undefined) {
-  const features = useQuery(featuresQuery(gameId, creatorId));
-  const available = features.isError ? [] : (features.data?.features ?? []);
+/**
+ * A game's published build orders and the selected one. While aiur is off none are published, and `plan` reads the steps
+ * the game's planner filed instead (#3661). Only Build order asks for them: the other views count every task of a game.
+ * `live` keeps that plan current while the view stays open, as the other Activity views are.
+ */
+export function useBuildOrder(
+  gameId: string | undefined,
+  creatorId: string | undefined,
+  selected: string | undefined,
+  { plan = false, live = false }: { plan?: boolean; live?: boolean } = {},
+) {
+  const features = useQuery({
+    ...featuresQuery(gameId, creatorId),
+    refetchInterval: ({ state }) => (live && state.data?.source === 'off' ? 30_000 : false),
+  });
+  const off = features.data?.source === 'off';
+  const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
+  const available = features.isError ? [] : listed;
   const feature = selected && available.includes(selected) ? selected : available[0];
-  const order = useQuery(documentQuery(gameId, creatorId, feature));
+  const order = useQuery({
+    ...documentQuery(gameId, creatorId, feature),
+    refetchInterval: live && off ? 30_000 : false,
+  });
   const parsed = order.data && !order.isError ? parseBuildOrder(order.data) : undefined;
+  // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
+  const waiting = features.isPending || (Boolean(feature) && order.isPending);
   return {
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
-    loading: features.isLoading || order.isLoading,
+    loading: plan ? waiting : features.isLoading || order.isLoading,
     error: features.isError || order.isError || parsed?.ok === false,
     retry: () => void (features.isError ? features.refetch() : order.refetch()),
   };

@@ -96,7 +96,7 @@ export function TrackWaveform({
   loadWaveform,
   className = 'asset-browser-track-wave',
 }: {
-  item: AssetBrowserItem;
+  item: Pick<AssetBrowserItem, 'audio'>;
   playback?: TrackPlayback;
   loadWaveform?: AssetBrowserWaveformLoader;
   className?: string;

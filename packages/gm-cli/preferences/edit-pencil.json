@@ -11,5 +11,6 @@
     "kind": "review-only",
     "reason": "apps/web/src/icons.test.ts guards the shared line pencil and retired glyphs. Review any new drawings for alternate pencils."
   },
-  "status": "active"
+  "status": "superseded",
+  "superseded_by": "edit-pencil-weight"
 }

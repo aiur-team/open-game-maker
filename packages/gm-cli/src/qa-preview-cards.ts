@@ -1,5 +1,4 @@
-type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
-type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
+import type { Page } from './qa-page-requests.js';
 
 /** The review page's preview cards. Builds before the "Task" wording call them "Preview for ticket …". */
 export const previewCards = 'section[aria-label^="Preview for "]';

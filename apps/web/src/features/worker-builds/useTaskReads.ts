@@ -75,7 +75,7 @@ export function useTaskDetail(read: TaskRead) {
     refetchInterval: ({ state }) => (state.data?.mediaPending ? 5_000 : 30_000),
   });
   const { data, error } = useAnswer(detail, read);
-  return { data, failed: error !== null };
+  return { data, failed: error !== null, retry: () => void detail.refetch() };
 }
 
 /** The model a task runs on. Saving writes the new answer under `queryKey`. */
@@ -96,7 +96,8 @@ export function useTaskWorkflow(read: TaskRead) {
   const stages = useAnswer(workflow, read);
   const events = useAnswer(timeline, read);
   return {
-    stages: stages.data?.workflow?.stages,
+    // Empty once the task is known to have no workflow.
+    stages: stages.data && (stages.data.workflow?.stages ?? []),
     etaSeconds: stages.data?.workflow?.etaSeconds,
     timeline: events.data?.timeline,
     failed: { workflow: stages.error !== null, timeline: events.error !== null },

@@ -23,6 +23,7 @@ const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
   blocked: { tone: 'fail', label: 'Blocked' },
   error: { tone: 'fail', label: 'Stopped' },
   done: { tone: 'done', label: 'Done' },
+  unknown: { tone: 'wait', label: 'Status unknown' },
 };
 export const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 export const taskStatus = (status: string) => STATUS[status] ?? { tone: 'wait' as const, label: words(status) };

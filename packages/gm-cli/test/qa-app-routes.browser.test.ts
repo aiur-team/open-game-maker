@@ -58,7 +58,9 @@ async function run(
     | 'preview-delayed-alert'
     | 'preview-missing-frame'
     | 'preview-stuck'
-    | 'card-stuck',
+    | 'card-stuck'
+    | 'slow-history'
+    | 'slow-start-and-history',
   loaded = content[screen],
 ) {
   const context = await browser.newContext();
@@ -72,6 +74,8 @@ async function run(
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"other"}' });
     if (url.pathname.endsWith('/commands') && failure !== 'command-allowed' && failure !== 'request')
       return route.fulfill({ status: 403, contentType: 'application/json', body: '{"error":"forbidden"}' });
+    // Finished tasks that never arrive; the token must not reach the deploy log.
+    if (url.pathname.endsWith('/tickets/completed')) return;
     if (url.pathname.startsWith('/api/'))
       return route.fulfill({ status: failure === 'request' ? 503 : 200, contentType: 'application/json', body: '{}' });
     if (url.pathname !== paths[screen]) return route.fulfill({ status: 404, body: 'wrong screen' });
@@ -90,10 +94,15 @@ async function run(
               : failure === 'blank'
                 ? ''
                 : loaded;
+    const history = failure === 'slow-history' || failure === 'slow-start-and-history';
     const late = failure === 'late-alert' ? '<p role="alert">A later read failed</p>' : '';
+    // A busy machine: the browser already calls the network quiet, because the app hasn't asked for anything yet.
+    const start = failure === 'slow-start-and-history' ? 1_000 : 0;
     const html = `<!doctype html><body><script>
-      Promise.all(${JSON.stringify(requests[screen])}.map((url) => fetch(url)))
+      new Promise((resolve) => setTimeout(resolve, ${start}))
+        .then(() => Promise.all(${JSON.stringify(requests[screen])}.map((url) => fetch(url))))
         .then(() => { document.body.innerHTML = ${JSON.stringify(rendered)};
+          if (${history}) void fetch('/api/v1/games/${game}/tickets/completed?token=secret');
           if (${Boolean(late)}) setTimeout(() => { document.body.innerHTML += ${JSON.stringify(late)}; }, 250);
           if (${failure === 'preview-delayed-alert'}) setTimeout(() => {
             document.body.insertAdjacentHTML('beforeend', '<p role="alert">A review read failed</p>');
@@ -110,7 +119,14 @@ async function run(
   try {
     const page = await context.newPage();
     const previewTimeout = failure?.endsWith('-stuck') || failure === 'preview-missing-frame' ? 3_000 : 30_000;
-    return await checkAppRoute(page, origin, game, screen, failure === 'blank' ? 2_000 : 15_000, previewTimeout);
+    return await checkAppRoute(
+      page,
+      origin,
+      game,
+      screen,
+      failure === 'blank' || failure?.endsWith('history') ? 2_000 : 15_000,
+      previewTimeout,
+    );
   } finally {
     await context.close();
   }
@@ -191,7 +207,24 @@ describe('the post-deploy screen checks', () => {
   it('fails when the last played card never finishes loading', async () => {
     expect(await run('review', 'card-stuck', cards('ready', 'loading'))).not.toEqual([]);
   });
-  it.each(['activity', 'energy', 'review'] as const)('does not pass a blank %s screen', async (screen) => {
-    expect(await run(screen, 'blank')).not.toEqual([]);
+  it.each([
+    ['activity', '.activity-table-ticket'],
+    ['energy', '[aria-label="Minerals"]'],
+    ['review', '.review-deck'],
+  ] as const)('does not pass a blank %s screen, and names the content it waited for', async (screen, wanted) => {
+    const [failure, ...others] = await run(screen, 'blank');
+    expect(others).toEqual([]);
+    expect(failure).toMatch(/: page or required reads did not finish; waited for [^;]+$/u);
+    expect(failure).toContain(wanted);
   });
+  it.each(['slow-history', 'slow-start-and-history'] as const)(
+    'names the request that a screen still waits for (%s)',
+    async (slow) => {
+      const [failure, ...others] = await run('activity', slow);
+      expect(others).toEqual([]);
+      expect(failure).toMatch(
+        /^\/all\/activity: page or required reads did not finish; waited for its other requests; still open: GET \/api\/v1\/games\/qa-game\/tickets\/completed \(\d+ s\)$/u,
+      );
+    },
+  );
 });

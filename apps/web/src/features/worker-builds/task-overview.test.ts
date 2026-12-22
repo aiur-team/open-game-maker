@@ -74,6 +74,8 @@ describe('task facts', () => {
   it('gives an unknown state its own words, never a blank', () => {
     expect(taskStatus('waiting_on_creator')).toEqual({ tone: 'you', label: 'Needs review' });
     expect(taskStatus('new_state')).toEqual({ tone: 'wait', label: 'New state' });
+    // The API sends this rather than guess when it reads a task and not its labels (#3661).
+    expect(taskStatus('unknown').label).toBe('Status unknown');
   });
 });
 

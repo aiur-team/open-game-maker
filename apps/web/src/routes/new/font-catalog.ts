@@ -94,34 +94,12 @@ export function groupFontAssets(assets: readonly FontAsset[]): FontGroup[] {
   );
 }
 
-/** Each picker's order on the NgFonts boards (NgFonts, NgFontsSearch, NgFontsFilter); other families follow alphabetically. */
-export const boardFontOrder = {
-  title: [
-    'Cinzel',
-    'Pirata One',
-    'MedievalSharp',
-    'Uncial Antiqua',
-    'Press Start 2P',
-    'Grenze Gotisch',
-    'UnifrakturMaguntia',
-    'Almendra',
-  ],
-  gameText: ['Alegreya', 'Spectral', 'IM Fell English', 'VT323', 'Patrick Hand', 'Nunito', 'Almendra'],
-} as const;
+/** Game text picker order from the NgFonts boards; other families follow alphabetically. */
+const boardFontOrder = ['Alegreya', 'Spectral', 'IM Fell English', 'VT323', 'Patrick Hand', 'Nunito', 'Almendra'];
 
-/** NgFontsSearch ranks title results in its own order, which differs from the unsearched board's. */
-const boardSearchOrder: Partial<Record<keyof typeof boardFontOrder, readonly string[]>> = {
-  title: ['MedievalSharp', 'UnifrakturMaguntia', 'Grenze Gotisch', 'Pirata One', 'Almendra', 'Uncial Antiqua'],
-};
-
-export function filterFontGroups(
-  groups: readonly FontGroup[],
-  query: string,
-  category?: string,
-  slot?: keyof typeof boardFontOrder,
-): FontGroup[] {
+export function filterFontGroups(groups: readonly FontGroup[], query: string, category?: string): FontGroup[] {
   const words = query.trim().toLocaleLowerCase();
-  const order: readonly string[] = (slot && ((words && boardSearchOrder[slot]) || boardFontOrder[slot])) || [];
+  const order = boardFontOrder;
   const rank = (group: FontGroup) => {
     const curated = order.indexOf(group.family);
     /* Name matches first in search, then the board's order; the rest keep groupFontAssets' alphabetical order. */
@@ -140,7 +118,7 @@ export function filterFontGroups(
     .sort((a, b) => rank(a) - rank(b));
 }
 
-export type FontSelection = { assetId: string; bold: boolean; italic: boolean };
+export type FontSelection = { assetId: string; family?: string; bold: boolean; italic: boolean };
 
 /** Select a real face, preferring a regular face where the pack provides one. */
 export function selectFontGroup(group: FontGroup): FontSelection | undefined {
@@ -151,23 +129,16 @@ export function selectFontGroup(group: FontGroup): FontSelection | undefined {
     [true, true],
   ] as const) {
     const face = resolveFontFace(group.faces, bold, italic);
-    if (face) return { assetId: face.id, bold, italic };
+    if (face) return { assetId: face.id, family: group.family, bold, italic };
   }
   return undefined;
 }
 
-const defaultFamilies = { title: ['Cinzel', 'display'], gameText: ['Alegreya', 'serif'] } as const;
-
-/** The board's default pick for a slot (NgFonts.dc.html); other fonts only once the whole catalogue has loaded. */
-export function defaultFontSelection(
-  groups: readonly FontGroup[],
-  slot: keyof typeof defaultFamilies,
-  complete: boolean,
-): FontSelection | undefined {
-  const [family, category] = defaultFamilies[slot];
+/** The board's game text default; other fonts only once the whole catalogue has loaded. */
+export function defaultFontSelection(groups: readonly FontGroup[], complete: boolean): FontSelection | undefined {
   const group =
-    groups.find((item) => item.family === family) ??
-    (complete ? (groups.find((item) => item.categories.includes(category)) ?? groups[0]) : undefined);
+    groups.find((item) => item.family === 'Alegreya') ??
+    (complete ? (groups.find((item) => item.categories.includes('serif')) ?? groups[0]) : undefined);
   return group && selectFontGroup(group);
 }
 
@@ -181,5 +152,5 @@ export function changeFontStyle(
   const bold = style.bold ?? current.bold;
   const italic = style.italic ?? current.italic;
   const face = resolveFontFace(group.faces, bold, italic);
-  return face ? { assetId: face.id, bold, italic } : undefined;
+  return face ? { assetId: face.id, family: group.family, bold, italic } : undefined;
 }

@@ -1,8 +1,5 @@
+import { answerTo, followRequests, type Page } from './qa-page-requests.js';
 import { previewFailed } from './qa-preview-cards.js';
-
-type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
-type Page = Awaited<ReturnType<Awaited<ReturnType<Browser['newContext']>>['newPage']>>;
-type Response = Awaited<ReturnType<Page['waitForResponse']>>;
 
 export type AppRoute = 'activity' | 'energy' | 'review';
 
@@ -33,7 +30,8 @@ export async function checkAppRoute(
       path: '/all/activity',
       // Workers and completed tickets come from the aiur tracker, which can be off; the screen still loads without them.
       reads: [`/api/v1/jobs?gameId=${game}`, `/api/v1/games/${game}/review-rounds`],
-      ready: '.activity-content .activity-card:not(.activity-error), .activity-content .ogm-glass-empty-state',
+      // A task on a phone, a task in the desktop table, or the words that there are none.
+      ready: '.activity-content :is(.activity-work-item, .activity-table-ticket, .ogm-glass-empty-state)',
     },
     energy: {
       path: '/settings/energy',
@@ -55,22 +53,10 @@ export async function checkAppRoute(
   const target = routes[screen];
   const errors: string[] = [];
   page.on('pageerror', () => errors.push(`${target.path}: page error`));
+  const requests = followRequests(page);
+  let wanted: string = target.ready;
   try {
-    const reads = target.reads.map((expected) => {
-      const wanted = new URL(expected, origin);
-      return page.waitForResponse(
-        (response: Response) => {
-          const url = new URL(response.url());
-          return (
-            response.request().method() === 'GET' &&
-            url.origin === wanted.origin &&
-            url.pathname === wanted.pathname &&
-            [...wanted.searchParams].every(([key, value]) => url.searchParams.get(key) === value)
-          );
-        },
-        { timeout },
-      );
-    });
+    const reads = target.reads.map((read) => answerTo(page, new URL(read, origin), timeout));
     const [navigation, ...responses] = await Promise.allSettled([
       page.goto(`${origin}${target.path}`, { waitUntil: 'domcontentloaded', timeout }),
       ...reads,
@@ -78,7 +64,7 @@ export async function checkAppRoute(
     if (navigation.status !== 'fulfilled' || !navigation.value?.ok()) errors.push(`${target.path}: page did not load`);
     for (const [index, result] of responses.entries()) {
       if (result.status !== 'fulfilled') {
-        errors.push(`${target.path}: required read ${index + 1} did not finish`);
+        errors.push(`${target.path}: required read ${target.reads[index]} did not finish`);
         continue;
       }
       const response = result.value;
@@ -86,15 +72,16 @@ export async function checkAppRoute(
       const ownerOnlyFeed = screen === 'review' && target.reads[index]?.endsWith('/commands');
       const denial = ownerOnlyFeed && response?.status() === 403 ? await response.json().catch(() => null) : null;
       const allowed = ownerOnlyFeed ? response?.status() === 403 && denial?.error === 'forbidden' : response?.ok();
-      if (!allowed) errors.push(`${target.path}: required read ${index + 1} returned ${response?.status()}`);
+      if (!allowed) errors.push(`${target.path}: required read ${target.reads[index]} returned ${response?.status()}`);
     }
     if (errors.length) return errors;
-    // Allow follow-on reads and their UI updates to settle before judging a screen that may already have rows.
-    await page.waitForLoadState('networkidle', { timeout });
     await page
       .locator(`${target.ready}, [role="alert"], a[href*="reauth=1"]`)
       .first()
       .waitFor({ state: 'visible', timeout });
+    // Allow follow-on reads and their UI updates to settle before judging a screen that may already have rows.
+    wanted = 'its other requests';
+    await requests.settle(timeout);
     if (await page.locator('[role="alert"]:visible, a[href*="reauth=1"]:visible').count())
       errors.push(`${target.path}: screen shows an error or requests sign-in`);
     if (!(await page.locator(target.ready).first().isVisible()))
@@ -104,6 +91,7 @@ export async function checkAppRoute(
     if (screen === 'energy' && !(await page.getByRole('region', { name: 'Gas' }).isVisible()))
       errors.push(`${target.path}: gas balance is missing`);
     if (screen === 'review' && !errors.length) {
+      wanted = 'its preview games';
       if (await previewFailed(page, previewTimeout)) errors.push(`${target.path}: a preview game did not load`);
       if (await page.locator('[role="alert"]:visible, a[href*="reauth=1"]:visible').count())
         errors.push(`${target.path}: screen shows an error or requests sign-in`);
@@ -112,7 +100,7 @@ export async function checkAppRoute(
       if (!errors.includes(`${target.path}: a preview game did not load`))
         errors.push(`${target.path}: a preview game did not load`);
   } catch {
-    errors.push(`${target.path}: page or required reads did not finish`);
+    errors.push(`${target.path}: page or required reads did not finish; waited for ${wanted}${requests.open()}`);
   }
   return errors;
 }

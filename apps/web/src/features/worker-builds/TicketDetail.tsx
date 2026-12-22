@@ -21,6 +21,8 @@ export type TicketDetailView = {
   }[];
   mediaPending: number;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
+  /** The ticket's scope and acceptance from OGM's own job plan, sent while aiur is off (#3661). */
+  plan?: { included: string[]; excluded: string[]; acceptance: string[] };
 };
 
 /** The files captured on the task itself, separate from its review rounds. */

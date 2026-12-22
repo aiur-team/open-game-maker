@@ -56,12 +56,14 @@ it('draws the background for the logo on screen and saves it only when Next is p
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const { result } = renderHook(() => useNewGameImages(true, 'Lantern Bay', { lookId: 'lantern' }), {
+  const look = newGameLogoLook({ genre: { picks: ['rpg'], other: 'Harbour puzzle' } }, []);
+  const { result } = renderHook(() => useNewGameImages(true, 'Lantern Bay', look), {
     wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
   });
 
   await act(() => result.current.send('A lantern.'));
   await waitFor(() => expect(result.current.selected?.requestId).toBe('logo'));
+  expect(requests[0]).toMatchObject({ context: { genre: 'RPG, Harbour puzzle' } });
   act(() => result.current.confirm('next'));
   await act(() => result.current.background.send('A harbour at dusk.'));
   await waitFor(() => expect(result.current.background.selected?.requestId).toBe('bg'));
@@ -69,6 +71,7 @@ it('draws the background for the logo on screen and saves it only when Next is p
     kind: 'background',
     messages: ['A harbour at dusk.'],
     logo: { requestId: 'logo', index: 0 },
+    context: { genre: 'RPG, Harbour puzzle' },
   });
 
   act(() => result.current.background.confirm('skip'));

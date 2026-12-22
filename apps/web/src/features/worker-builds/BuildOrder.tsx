@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassOrb, GlassSelect } from '../../components/glass';
+import { GlassEmptyState, GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
@@ -28,7 +28,10 @@ export function BuildOrder({
   onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
-  const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
+  // A failed refresh closes the chat opened below, so only Activity, which opens its chat outside this, stays live.
+  const live = presentation === 'activity';
+  const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
+  const { available, feature, document: parsedOrder, loading, error } = build;
   const [conversation, setConversation] = useState<ConversationTarget>();
   const sectionRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
@@ -96,7 +99,9 @@ export function BuildOrder({
       )}
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
-      {!loading && !error && available.length === 0 && <p>Build order unavailable.</p>}
+      {!loading && !error && available.length === 0 && (
+        <GlassEmptyState message="No build order yet" icon={<Icon name="activityBuildOrder" />} />
+      )}
       {available.length > 1 && (
         <GlassSelect aria-label="Build order" value={feature} onChange={(event) => setSelected(event.target.value)}>
           {available.map((key) => (

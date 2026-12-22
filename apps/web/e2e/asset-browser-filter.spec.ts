@@ -1,0 +1,182 @@
+import { fileURLToPath } from 'node:url';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { installAuthRoutes } from './fixtures/auth-routes';
+
+// The approved board's own five characters (docs/design/ux-canvas/project/ABCatalogueFilters.dc.html).
+const characters = [
+  ['ssi-knight-hd', 'Knight', 'hd-knight', 'SSI 2D HD Character Knight', '0f39ec62dbeca3a9f7e3dc1a6555ae49'],
+  ['ssi-player', 'Player', 'tileset', 'SSI Fantasy Tileset Isometric', '5e13d91aba568994ed4a0c4657ed2c51'],
+  ['ssi-knight2d', 'Knight', 'knight', 'SSI 2D Character Knight', '62744318cc9e5f96146b4960a68e452a'],
+  ['ssi-spearman', 'Spearman', 'pack-2', 'SSI 2D Character Pack 2', '2f990f2e76e5e08942d756e1a93294e8'],
+  ['ssi-shaman', 'Shaman', 'pack-2', 'SSI 2D Character Pack 2', 'be6decd04f7619f238e27410fe00f9cd'],
+] as const;
+const assets = characters.map(([id, title, pack, packTitle, blob]) => ({
+  id,
+  title,
+  kind: 'sprite',
+  pack: { id: pack, title: packTitle },
+  license: 'In-game',
+  rights: { uses: ['in-game'], attribution: null },
+  previews: { thumb: `/api/catalog/assets/${blob}/media/tile` },
+}));
+const siblings = ['Characters', 'Monsters', 'Environment', 'Items'];
+const trail = [
+  { id: 'visual', label: 'Visual' },
+  { id: 'pixel', label: 'Pixel art' },
+  { id: 'smallscaleint', label: 'SSI' },
+  { id: 'characters', label: 'Characters' },
+];
+const catalogue = `/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`;
+
+test.use({ serviceWorkers: 'block' });
+
+async function installCatalogue(page: Page, { chatBar = false } = {}) {
+  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+  if (!chatBar) await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ status: 404, json: {} }));
+  await installAuthRoutes(page, { signedIn: true });
+  await page.route('**/api/catalog/packs', (route) =>
+    route.fulfill({ json: { packs: [...new Map(assets.map(({ pack }) => [pack.id, pack])).values()] } }),
+  );
+  await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/catalog/assets/*/media/tile', (route) => {
+    const blob = new URL(route.request().url()).pathname.split('/').at(-3)!;
+    return route.fulfill({
+      path: fileURLToPath(new URL(`../../../docs/design/ux-canvas/_blob/${blob}`, import.meta.url)),
+      contentType: characters[3][4] === blob ? 'image/webp' : 'image/png',
+    });
+  });
+  // Answers as the catalogue API does: packs narrow the assets, the counts and the facets together.
+  await page.route('**/api/catalog/browser', (route) => {
+    const { path, packs, facetsOnly } = route.request().postDataJSON() as {
+      path: string[];
+      packs?: string[];
+      facetsOnly?: boolean;
+    };
+    const matches = assets.filter(({ pack }) => !packs || packs.includes(pack.id));
+    const counts: Record<string, number> = {};
+    for (const { pack } of matches) counts[pack.id] = (counts[pack.id] ?? 0) + 1;
+    const leaf = path.length === trail.length;
+    return route.fulfill({
+      json: {
+        trail: trail.slice(0, path.length),
+        categories: leaf
+          ? []
+          : siblings.map((label) => ({ id: label.toLowerCase(), label, count: 1, packs: 1, samples: [] })),
+        assets: leaf && !facetsOnly ? matches : [],
+        packs: counts,
+        nextCursor: null,
+      },
+    });
+  });
+}
+
+async function attachState(page: Page, testInfo: TestInfo, name: string) {
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path, animations: 'disabled' });
+  await testInfo.attach(name, { path, contentType: 'image/png' });
+}
+
+const cards = (page: Page) => page.locator('.asset-browser-asset');
+const imagesLoaded = (page: Page, selector: string) =>
+  expect
+    .poll(() =>
+      page
+        .locator(selector)
+        .evaluateAll(
+          (images) => images.length > 0 && images.every((img) => (img as HTMLImageElement).naturalWidth > 0),
+        ),
+    )
+    .toBe(true);
+
+test('phone: the filter sheet shows pack pictures and narrows the results only when applied', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installCatalogue(page);
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(cards(page)).toHaveCount(5);
+  await imagesLoaded(page, '.asset-browser-asset img');
+  const trigger = page.getByRole('button', { name: 'Filter', exact: true });
+  await trigger.click();
+  const sheet = page.getByRole('dialog', { name: 'Filter' });
+  const pack = sheet.getByRole('checkbox', { name: '2D Character Pack 2', exact: true });
+  await expect(sheet.locator('.asset-browser-pack-thumb img')).toHaveCount(5);
+  await expect(sheet.locator('.asset-browser-pack-thumb[data-stack]')).toHaveCount(1);
+  await imagesLoaded(page, '.asset-browser-filter-sheet img');
+  await expect(sheet.getByRole('button', { name: 'Close filters' })).toBeFocused();
+  await expect
+    .poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height))
+    .toBe(844);
+  await attachState(page, testInfo, 'sheet-open');
+
+  await pack.check();
+  await expect(sheet.locator('.asset-browser-pack-thumb[data-stack]')).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(5);
+  await attachState(page, testInfo, 'sheet-selected');
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect(cards(page)).toHaveCount(5);
+
+  await trigger.click();
+  await expect(pack).not.toBeChecked();
+  await pack.check();
+  await sheet.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.getByText('2 assets', { exact: true })).toBeVisible();
+  await attachState(page, testInfo, 'filtered');
+
+  await page.getByRole('button', { name: 'Filter, 1 selected' }).click();
+  await expect(pack).toBeChecked();
+  await expect(sheet.getByRole('checkbox')).toHaveCount(4);
+  await attachState(page, testInfo, 'reopened');
+  await sheet.getByRole('button', { name: 'Reset' }).click();
+  await sheet.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(cards(page)).toHaveCount(5);
+});
+
+test('wide: the rail lists the packs with pictures and narrows the results at once', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installCatalogue(page);
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await expect(cards(page)).toHaveCount(5);
+  const rail = page.getByRole('complementary', { name: 'Asset filters' });
+  await expect(page.getByRole('button', { name: /^Filter/ })).toHaveCount(0);
+  await expect(rail.locator('.asset-browser-pack-thumb img')).toHaveCount(5);
+  await imagesLoaded(page, '.glass-asset-browser img');
+  await attachState(page, testInfo, 'rail');
+  await rail.getByRole('checkbox', { name: 'SSI 2D Character Pack 2' }).check();
+  await expect(cards(page)).toHaveCount(2);
+  await expect(page.getByText('2 assets', { exact: true })).toBeVisible();
+  await attachState(page, testInfo, 'rail-filtered');
+  await rail.getByRole('button', { name: 'Reset pack filter' }).click();
+  await expect(cards(page)).toHaveCount(5);
+});
+
+test("phone: the sheet's buttons stay clear of the owner's chat bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installCatalogue(page, { chatBar: true });
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  const bar = page.locator('.executor-chat-bar');
+  await expect(bar).toBeVisible();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const apply = page.getByRole('button', { name: 'Apply filters' });
+  await expect
+    .poll(async () => (await apply.boundingBox())!.y + (await apply.boundingBox())!.height)
+    .toBeLessThanOrEqual((await bar.boundingBox())!.y);
+  await page.getByRole('checkbox', { name: '2D Character Pack 2', exact: true }).check();
+  await apply.click();
+  await expect(cards(page)).toHaveCount(2);
+});
+
+test('turning the phone swaps the open sheet for the rail', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installCatalogue(page);
+  await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Filter' })).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByRole('dialog', { name: 'Filter' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'SSI 2D Character Pack 2' })).toBeAttached();
+  await attachState(page, testInfo, 'landscape');
+});

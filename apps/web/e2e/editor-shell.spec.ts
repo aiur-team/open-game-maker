@@ -116,6 +116,27 @@ for (const size of [portrait, landscape, desktop]) {
   }
 }
 
+test('a message bar that is off says why in full on a phone (#3791)', async ({ page }) => {
+  await page.setViewportSize(portrait);
+  await openShell(page, 'Goblin Cellar', {
+    /* The mock knows the main version only, so another one gets its answers. */
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/other/**', (route) =>
+        route.fallback({ url: route.request().url().replace('/branches/other/', '/branches/main/') }),
+      ),
+  });
+  await page.goto('/g/game?mode=edit&v=other&test');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await expect(field).toHaveAttribute('placeholder', 'Agent edits are only available on the main version.');
+  await expect(field).toBeDisabled();
+  const cut = await field.evaluate((node: HTMLTextAreaElement) => {
+    const room = node.clientHeight;
+    node.value = node.placeholder;
+    return node.scrollHeight - room;
+  });
+  expect(cut, 'pixels missing for the whole sentence').toBe(0);
+});
+
 for (const size of [{ width: 1280, height: 720 }, desktop]) {
   test(`a picked thing’s settings leave the cards in view at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
@@ -220,7 +241,7 @@ test('the message bar is the conversation itself: its draft stays while the chat
   await expect(navs(page)).toHaveCount(3);
 
   await field.press('Enter');
-  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('#edit-chat [role="alert"]')).toHaveText('Message not sent.');
   await expect(field).toHaveValue('Make the goblins faster');
   expect(await instance(page), 'the same game kept running').toBe(running);
 });

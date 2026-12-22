@@ -67,16 +67,6 @@ const tree = (thumbnail: { url: string; url2x: string }, scope = 'allowed') => (
         { id: 'pixel-art', children: [{ id: 'smallscaleint', thumbnail }] },
       ],
     },
-    {
-      id: 'audio',
-      children: [
-        {
-          id: 'voice',
-          thumbnail,
-          children: [{ id: 'dialogue', thumbnail, children: [{ id: 'voice-pack', thumbnail }] }],
-        },
-      ],
-    },
   ],
 });
 
@@ -112,27 +102,13 @@ it('translates only known legacy look positions and preserves complete descendan
   expect(thumbnailTaxonomyPath(['visual', 'pixel', 'smallscaleint', 'characters'])).toEqual([...path, 'characters']);
   expect(thumbnailTaxonomyPath(['visual', 'lowpoly', 'kenney'])).toEqual(['visual', 'low-poly', 'kenney']);
   expect(thumbnailTaxonomyPath(['visual', 'flat2d'])).toEqual(['visual', '2d']);
-  expect(thumbnailTaxonomyPath(['audio', 'music', 'ambient', 'sound-pack'])).toEqual([
-    'audio',
-    'music',
-    'ambient',
-    'sound-pack',
-  ]);
-  expect(thumbnailTaxonomyPath(['audio', 'voice'])).toEqual(['audio', 'voice']);
-  expect(thumbnailTaxonomyPath(['audio', 'voice', 'other', 'voice-pack'])).toEqual([
-    'audio',
-    'voice',
-    'unknown',
-    'voice-pack',
-  ]);
-  expect(thumbnailTaxonomyPath(['audio', 'voice', 'dialogue', 'voice-pack'])).toEqual([
-    'audio',
-    'voice',
-    'dialogue',
-    'voice-pack',
-  ]);
   expect(thumbnailTaxonomyPath(['animation', 'pixel'])).toBeUndefined();
   expect(thumbnailTaxonomyPath(['visual', 'unknown-look'])).toBeUndefined();
+});
+
+it('never swaps an audio category’s own art for a server waveform picture', () => {
+  for (const path of [['audio'], ['audio', 'music'], ['audio', 'voice', 'other', 'voice-pack']])
+    expect(thumbnailTaxonomyPath(path)).toBeUndefined();
 });
 
 it('reads only the exact node of the selected scope and game', () => {
@@ -142,23 +118,6 @@ it('reads only the exact node of the selected scope and game', () => {
   expect(categoryTaxonomyThumbnail(data, 'other-game', 'allowed', path)).toBeUndefined();
   expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['smallscaleint'])).toBeUndefined();
   expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['visual', 'pixel-art', 'missing'])).toBeUndefined();
-  expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['audio', 'voice'])).toEqual({
-    src: url,
-    src2x: url2x,
-    mode: 'cover',
-  });
-  expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['audio', 'voice', 'dialogue'])).toEqual({
-    src: url,
-    src2x: url2x,
-    mode: 'cover',
-  });
-  expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['audio', 'voice', 'unknown', 'voice-pack'])).toEqual({
-    src: url,
-    src2x: url2x,
-    mode: 'cover',
-  });
-  expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['audio', 'voice', 'missing'])).toBeUndefined();
-  expect(categoryTaxonomyThumbnail(data, 'game', 'allowed', ['audio', 'voice', 'unknown', 'missing'])).toBeUndefined();
 });
 
 it.each([

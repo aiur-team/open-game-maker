@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
 import {
+  GlassButton,
   GlassStatus,
   GlassTaskContext,
   GlassTaskRows,
@@ -53,18 +54,23 @@ export function TaskDetails({
   const { order, item } = useTaskOrder(gameId, ticket, creatorId);
   const { activity } = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
   const worker = activity.find((entry) => entry.worker.ticket === ticket)?.worker;
-  const { data, failed } = detail;
+  const { data, failed, retry } = detail;
   const { waitsOn, unblocks } = taskNeighbours(order, item, data && data.status === 'done');
   const facts = { detail: data, worker, item, stages: workflow.stages, etaSeconds: workflow.etaSeconds };
   const related = { gameId, creatorId, onOpen };
   return (
     <div className="task-details task-screen">
       {failed && !data ? (
-        <p role="alert">Could not load this task.</p>
+        <div role="alert">
+          <p>Could not load this task.</p>
+          <GlassButton size="sm" aria-label="Retry task" onClick={retry}>
+            Retry
+          </GlassButton>
+        </div>
       ) : (
         <GlassTaskContext
           status={data && taskStatus(data.status)}
-          facts={data ? contextFacts(data, taskFacts(facts)) : []}
+          facts={data ? contextFacts(data, taskFacts(facts)) : ['Loading task…']}
           percent={data && taskPercent(facts)}
           {...(data && latest(data))}
         />
@@ -72,7 +78,7 @@ export function TaskDetails({
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow}>
+      <TicketWorkflow {...workflow} task={data}>
         {creatorId && <VisualUpdates path={read.path('stills')} scope={read.key} />}
       </TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />

@@ -52,13 +52,14 @@ export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, ty
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
 export {
+  FontsBoardList,
   FontsBoardPreview,
+  FontsBoardRow,
   FontsBoardScreen,
   FontsBoardSearch,
   FontsBoardSection,
   FontsBoardStyles,
   FontsBoardTabs,
-  FontsBoardTile,
 } from './GlassFontsBoard';
 export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';

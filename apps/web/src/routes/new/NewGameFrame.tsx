@@ -10,7 +10,7 @@ import {
 } from '../../components/glass';
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import type { StepKey } from './options';
+import { STEP_ORDER, type StepKey } from './options';
 
 /* The step shell copies the Ng* boards (NgLook.dc.html:16-21): `.glows` (GlowBackdrop canvas, the shipped port of
    glass.css 28-33), `.top` header, `.gb.round` Back, `.dots`. Boards whose root is `g cat phone rim` get `.rim`. */
@@ -80,8 +80,7 @@ export function NewGameFrame({
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  // The released sequence reserves step 10 for the Logo screen (#2590).
-  const stepNumber = step === 'talk' ? 11 : index + 1;
+  const stepNumber = index + 1;
   const canvasHeader = step === 'genre' || step === 'sound';
   if (assetAdvance) {
     return (
@@ -92,7 +91,7 @@ export function NewGameFrame({
           </GlassOrb>
           <div>
             <h1>{title}</h1>
-            <GlassStepDots appearance="new-game" step={stepNumber} total={11} />
+            <GlassStepDots appearance="new-game" step={stepNumber} total={STEP_ORDER.length} />
           </div>
           <GlassOrb
             aria-label={assetAdvance.label}
@@ -154,12 +153,12 @@ export function NewGameFrame({
         {talk ? (
           <div className="sp">
             <h1 className="h1">{title}</h1>
-            <GlassStepDots step={stepNumber} total={11} tone="create" />
+            <GlassStepDots step={stepNumber} total={STEP_ORDER.length} tone="create" />
           </div>
         ) : (
           <>
             <h1>{title}</h1>
-            <GlassBoardDots className="new-dots" step={stepNumber} total={11} />
+            <GlassBoardDots className="new-dots" step={stepNumber} total={STEP_ORDER.length} />
           </>
         )}
       </Header>

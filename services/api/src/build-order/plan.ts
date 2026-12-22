@@ -1,0 +1,121 @@
+import type { WorkFacts } from '@ogm/contracts';
+import { schema, type Db } from '@ogm/db';
+import { and, asc, eq, sql } from 'drizzle-orm';
+
+import { HttpError } from '../app/errors.js';
+import type { AppDeps } from '../app/types.js';
+import type { GameRow } from '../games/games.js';
+import { ticketScope } from '../worker-progress/scope.js';
+import type { TrackerTicket } from '../worker-progress/tracker.js';
+import { boardState, settled, trackerRow, workReader, workRef } from '../worker-progress/work-view.js';
+
+/** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
+export const PLAN_FEATURE = 'plan';
+
+/**
+ * The issues of a planned game's steps, oldest first: the tickets its planner filed. Later requests are not steps of that
+ * plan; Activity's other views list them.
+ */
+export function plannedIssues(db: Db, game: GameRow): number[] {
+  return db
+    .select({ issue: schema.jobTickets.issueNumber })
+    .from(schema.jobTickets)
+    .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
+    .where(
+      and(
+        eq(schema.jobs.gameId, game.id),
+        sql`substr(${schema.jobs.idempotencyKey}, 1, 8) = 'planner:'`,
+        sql`lower(${schema.jobTickets.repo}) = ${`${game.githubOwner}/${game.githubRepo}`.toLowerCase()}`,
+      ),
+    )
+    .orderBy(asc(schema.jobTickets.issueNumber))
+    .all()
+    .map(({ issue }) => issue);
+}
+
+// The contract's word for each board state; every other lane state has a worker on it, so it reads as running.
+const STATUS: Record<string, string> = {
+  queued: 'queued',
+  parked: 'planned',
+  error: 'failed',
+  stopped: 'failed',
+  done: 'done',
+};
+
+function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: ReadonlySet<string>): string {
+  if (facts.outcome === 'cancelled') return 'not_planned';
+  const state = boardState(facts, row?.labels ?? [], slugs);
+  // Only its labels say whether a step that has not started is queued, parked or stopped: without them, nothing does.
+  if (state === null) return row ? 'planned' : 'unknown';
+  return STATUS[state] ?? 'running';
+}
+
+/**
+ * A planned game's steps and their states in the `aiur.build_order` document the web already reads. They share one wave,
+ * because a planner's step may not depend on another (`admitPlannerChild`). A step that could not be read is `unknown`,
+ * which marks the whole document incomplete instead of hiding the rest.
+ */
+export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
+  const issues = plannedIssues(deps.db, game);
+  if (issues.length === 0) throw new HttpError(404, 'build_order_not_found');
+  const runner = workReader(deps);
+  if (!runner || !game.slug || !game.githubOwner || !game.githubRepo || !deps.registry.trackerTickets)
+    throw new HttpError(503, 'build_order_unavailable');
+  const repo = { owner: game.githubOwner, name: game.githubRepo };
+  const repository = `${repo.owner}/${repo.name}`;
+  const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
+  const [rows, reads] = await Promise.all([
+    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
+  ]);
+  const tickets = issues.map((issue, index) => {
+    const row = rows[index] ?? null;
+    const read = reads[index]!;
+    return {
+      id: String(issue),
+      number: issue,
+      title: row?.title ?? `Task #${issue}`,
+      url: row?.url ?? null,
+      kind: 'executable',
+      feature: PLAN_FEATURE,
+      lane: PLAN_FEATURE,
+      phase: 1,
+      wave: 1,
+      status: read.status === 'fulfilled' ? stepStatus(read.value, row, slugs) : 'unknown',
+    };
+  });
+  const count = (...statuses: string[]) => tickets.filter(({ status }) => statuses.includes(status)).length;
+  const at = new Date().toISOString();
+  const known = count('unknown') === 0;
+  const source = { status: known ? 'known' : 'unknown', observed_at: at };
+  const progress = {
+    ...source,
+    total: tickets.length,
+    // A step that could not be read may be done or failed, so no other number is known.
+    ...(known && {
+      done: count('done'),
+      open: tickets.length - count('done', 'failed', 'not_planned'),
+      failed: count('failed'),
+      percent: Math.round((count('done') * 100) / tickets.length),
+      by_status: { running: count('running') },
+    }),
+  };
+  return {
+    contract: 'aiur.build_order',
+    contract_version: 1,
+    build_order_id: PLAN_FEATURE,
+    title: game.title,
+    repository,
+    generated_at: at,
+    sources: { pack: source, tracker: source, progress: source },
+    progress,
+    tickets,
+    waves: [{ index: 1, tickets: tickets.map(({ id }) => id) }],
+    edges: [],
+    gates: [],
+    epics: [],
+    features: [],
+    lanes: [{ key: PLAN_FEATURE, title: 'Plan', progress }],
+    critical_path: { status: 'unknown' },
+  };
+}

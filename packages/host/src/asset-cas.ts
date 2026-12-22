@@ -232,9 +232,11 @@ export function frameHashStore(
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
     if (!hash) return {};
+    // Looked up before the device answers: a download that ends meanwhile left its file there, and the answer misses it.
+    const before = inflight.get(hash);
     let cached = await held(hash);
     // A range never waits on another request's download: it would sit silent past the idle timeout. It streams instead.
-    const pending = cached || range ? undefined : inflight.get(hash);
+    const pending = cached || range ? undefined : (inflight.get(hash) ?? before);
     if (pending) {
       await waitFor(pending, progress);
       cached = await held(hash);
