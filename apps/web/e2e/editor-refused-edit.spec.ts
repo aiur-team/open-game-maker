@@ -36,8 +36,9 @@ test('takes back a change the game refused, and the game runs again', async ({ p
   await change();
   await takeBack();
 
-  /* The value was saved before the game saw it, so a page opened later starts with it and is refused at once. */
+  /* The value is saved all the same, so a page opened after that starts with it and is refused at once. */
   await change();
+  await expect(page.getByRole('button', { name: 'Revert', exact: true })).toBeEnabled();
   await page.reload();
   await expect.poll(() => bridgeState(page)).toBe('error (apply_failed)');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
