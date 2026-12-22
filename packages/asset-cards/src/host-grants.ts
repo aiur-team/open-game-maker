@@ -186,13 +186,16 @@ export function hasFileGrants(home: string, { gameId, slug, owner, name }: Regis
 
 /** Whether the host grants files to any game of this repository, or without one to any game at all. */
 export function anyFileGrants(home: string, repository?: string): boolean {
-  const root = grantsRoot(home);
+  const root = repository ? join(grantsRoot(home), grantFolder(repository)) : grantsRoot(home);
   try {
-    return (repository ? [grantFolder(repository)] : readdirSync(root)).some((folder) =>
-      readdirSync(join(root, folder)).some((file) => !!readDocument(join(root, folder, file))?.files?.length),
+    if (!lstatSync(root, { throwIfNoEntry: false })) return false;
+    const folders = repository ? [root] : readdirSync(root).map((folder) => join(root, folder));
+    return folders.some((folder) =>
+      readdirSync(folder).some((file) => !!readDocument(join(folder, file))?.files?.length),
     );
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== 'ENOENT';
+  } catch {
+    // One entry that cannot be read may hide the grants in the others.
+    return true;
   }
 }
 
