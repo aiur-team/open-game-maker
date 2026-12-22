@@ -31,8 +31,9 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelecti
     (surface !== 'editor' && surface !== 'game' && surface !== 'executor' && surface !== 'ticket')
   )
     throw new UsageError('choose one surface: editor, game, executor or ticket', HELP);
-  if (flags.voice && surface !== 'editor') throw new UsageError('--voice requires the editor surface', HELP);
   const terminalJobId = flags['terminal-job'];
+  if (flags.voice && surface !== 'editor' && surface !== 'game' && terminalJobId === undefined)
+    throw new UsageError('--voice requires the editor, the game or --terminal-job', HELP);
   if (terminalJobId !== undefined && surface !== 'ticket')
     throw new UsageError('--terminal-job is only for ticket chat', HELP);
   if (surface === 'executor') return { surface };
@@ -61,7 +62,7 @@ export const command: GmCommand = {
     game: { type: 'string', help: 'editable QA game ID (with a published build for game chat)' },
     ticket: { type: 'string', help: 'existing worker-backed QA issue number for ticket chat' },
     'terminal-job': { type: 'string', help: 'existing done, failed or cancelled QA job; opens its Activity card' },
-    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback on the private editor' },
+    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback in a private game chat' },
     out: { type: 'string', help: 'private evidence directory (default: assets-local/review/app/chat-e2e/<sha>/<run>)' },
   },
   async run(ctx, args, flags) {
