@@ -137,6 +137,31 @@ it('serves blobs on the asset origin only with a live, unexpired asset pass', as
   expect((await app.request(withPass, { headers: image })).status).toBe(401);
 });
 
+it('sends a file in parts on the asset origin, each only with a live pass', async () => {
+  const { deps, app, pass, blobUrl } = await fixture();
+  const embed = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'image' };
+  const withPass = `${blobUrl}?ogm_pass=${encodeURIComponent(pass)}`;
+  const first = await app.request(withPass, { headers: { ...embed, range: 'bytes=0-3' } });
+  expect(first.status).toBe(206);
+  expect(first.headers.get('content-range')).toBe('bytes 0-3/10');
+  // Without this the browser throws the part away: the app is another site.
+  expect(first.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  expect(first.headers.get('vary')?.toLowerCase()).toContain('sec-fetch-dest');
+  expect(await first.text()).toBe('test');
+  // The app's own cards ask in CORS mode instead.
+  const card = { origin: appOrigin, 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'cors', range: 'bytes=5-' };
+  const rest = await app.request(withPass, { headers: card });
+  expect(rest.status).toBe(206);
+  expect(rest.headers.get('access-control-allow-origin')).toBe(appOrigin);
+  expect(await rest.text()).toBe('image');
+
+  expect((await app.request(blobUrl, { headers: { ...embed, range: 'bytes=5-' } })).status).toBe(401);
+  deps.db.delete(schema.session).where(eq(schema.session.id, 'owner-session')).run();
+  const next = await app.request(withPass, { headers: { ...embed, range: 'bytes=5-' } });
+  expect(next.status).toBe(401);
+  expect(next.headers.get('content-range')).toBeNull();
+});
+
 it('serves game media on the asset origin with the pass, embeddable by the app, and answers only its CORS preflight', async () => {
   const { app, pass } = await fixture();
   vi.stubGlobal(

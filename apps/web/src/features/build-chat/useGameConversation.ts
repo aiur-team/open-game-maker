@@ -122,8 +122,9 @@ function historyReader(
   expectedUserId: string,
   sending: ReadonlyMap<string, unknown>,
 ) {
-  let reading: Promise<void> | undefined;
+  let reading: Promise<ReadonlySet<string> | undefined> | undefined;
 
+  /** Resolves to the turns the agent is still on, or nothing when the history cannot be read. */
   async function read() {
     try {
       let after = store.getState().after;
@@ -147,10 +148,12 @@ function historyReader(
             accessDenied: false,
           };
         });
-        if (page.nextAfter <= after) break;
+        if (caughtUp) {
+          store.setState({ loading: false, historyError: false });
+          return answering;
+        }
         after = page.nextAfter;
       }
-      store.setState({ loading: false, historyError: false });
     } catch (error) {
       const ownerOnly = refusedWith(error, 'conversation_owner_only');
       store.setState({
@@ -275,7 +278,7 @@ type FirstSend = 'typed' | 'spoken' | undefined;
 type DeliveryContext = {
   store: StoreApi<ThreadState>;
   pending: PendingSends;
-  reload: () => Promise<void>;
+  reload: ReturnType<typeof historyReader>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
 };
@@ -294,6 +297,7 @@ async function deliverTurn(
   const { store, pending, reload, paths, viewerId } = context;
   const { requestId, message } = turn;
   let uploading = Boolean(draft);
+  let answering: ReadonlySet<string> | undefined;
   try {
     const uploaded = draft ? await images.uploadAll(draft) : turn.attachments.map(({ id }) => id);
     uploading = false;
@@ -320,10 +324,13 @@ async function deliverTurn(
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
     if (!uploading && refusedWith(error, 'attachment_not_found'))
       for (const image of draft ?? []) image.uploaded = undefined;
-    const current = store.getState().turns.find((row) => row.requestId === requestId);
     // At a limit, typed words go back into the box. Spoken ones have only their row.
     const limit = chatLimitLine(error);
     const refused = firstSendRefused(error) || (uploading && refusedUpload(error)) || (limit && firstSend === 'typed');
+    // The app's proxy stops waiting before a slow answer ends, so the history says whether the message was lost.
+    if (!refused && !limit && !uploading) answering = await reload();
+    const current = store.getState().turns.find((row) => row.requestId === requestId);
+    if (!refused && !limit && current && (current.reply || answering?.has(current.id))) return;
     const removeEcho = firstSend && refused && current?.seq === OPTIMISTIC_SEQ;
     if (removeEcho) images.release(requestId, true);
     store.setState(({ turns }) => ({
@@ -339,7 +346,7 @@ async function deliverTurn(
   } finally {
     pending.delete(requestId);
     store.setState(({ turns }) => ({
-      turns: turns.map((row) => (row.requestId === requestId ? withDelivery(row, pending) : row)),
+      turns: turns.map((row) => (row.requestId === requestId ? withDelivery(row, pending, answering) : row)),
     }));
     void reload();
   }
@@ -363,7 +370,7 @@ function conversationDelivery(context: DeliveryContext) {
     // Publish the local row before starting any network work, including the uploads.
     const promise = Promise.resolve().then(() => deliverTurn(context, images, turn, draft, firstSend));
     pending.set(requestId, { message, promise });
-    acceptTurn(context, { ...turn, uploading: draft?.length ? true : undefined });
+    acceptTurn(context, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
     return promise;
   }
 
