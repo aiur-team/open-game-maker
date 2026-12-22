@@ -5,8 +5,8 @@
 //
 // usage: check-game.mjs <app origin> <game id or slug> [--tap '<text> > <text>'] [--delivery]
 //   --tap       the buttons from the title into play; @x,y is a place on the picture, from 0,0 to 1,1
-//   --delivery  also hold the game's files to the agreed rules: none comes through the API, a file named by its hash is
-//               kept for good, and a second visit downloads almost nothing
+//   --delivery  also hold the files to the agreed rules: none of the game's comes through the API; a file named by its
+//               hash, the app's own included, is kept for good; and a second visit downloads none of those again
 // OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE hold the session of an account that may play the game. Neither is
 // printed. exit 0 it plays; 1 it does not; 64 bad usage.
 import { resolve } from 'node:path';
@@ -24,14 +24,15 @@ const FAILED_MS = 8_000;
 /** The least of the picture that one input has to change, and how far above the game's own movement. */
 const ANSWER_SHARE = 0.005;
 const OVER_IDLE = 2;
-/** A second visit may download this share of the first: the start page and the manifest are never cached. */
+/** A second visit may download this share of the first: a start page and a file list are never kept. */
 const AGAIN_SHARE = 0.05;
 /** The click comes first: like a player's, it also gives the game the keyboard. Until then a key goes to the app. */
 const INPUTS = ['click', 'ArrowRight', 'ArrowLeft', 'Space', 'ArrowDown', 'Enter'];
 
 const THROUGH_API = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
 const GAME_FILE = /^\/(?:g\/[^/]+\/[^/]+|a|d|frame-bootstrap)\/./u;
-const HASHED = /\/[0-9a-f]{64}\.[a-z0-9]+$/u;
+/** Named by its hash: the game's files, and what Vite builds for the app. */
+const HASHED = /\/[0-9a-f]{64}\.[a-z0-9]+$|^\/assets\/.+-[\w-]{8}\.[a-z0-9]+$/u;
 const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
 
 /** Runs in an empty page: how flat picture `a` is, and the share of it that differs in `b`. */
@@ -57,7 +58,7 @@ async function comparePictures([a, b]) {
   return { spread: Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2)), changed: changed / count };
 }
 
-/** What the page gets of the game's files, and every request that the app's servers refuse. */
+/** What the page gets of the game's and the app's files, and every request that the app's servers refuse. */
 function watch(page) {
   const files = [];
   const refused = new Set();
@@ -67,7 +68,7 @@ function watch(page) {
     const { pathname } = url;
     if (response.status() >= 400 && /^\/(?:api|auth|blobs|g|a|d|frame-bootstrap)\//u.test(pathname))
       refused.add(`HTTP ${response.status()} ${pathname}`);
-    if (!response.ok() || !(THROUGH_API.test(pathname) || GAME_FILE.test(pathname))) return;
+    if (!response.ok() || ![THROUGH_API, GAME_FILE, HASHED].some((kind) => kind.test(pathname))) return;
     const file = { url, bytes: 0, cache: response.headers()['cache-control'] ?? '' };
     files.push(file);
     const sizing = response
@@ -168,7 +169,7 @@ async function checkDelivery(seen, openAgain, say) {
   const { files } = seen;
   const byApi = files.find(({ url }) => THROUGH_API.test(url.pathname));
   if (byApi) throw new Error(`a game file came through the API: ${byApi.url.origin}${byApi.url.pathname}`);
-  if (!files.length)
+  if (!files.some(({ url }) => GAME_FILE.test(url.pathname)))
     throw new Error("no game file was seen, so the check does not know this app's way of loading games");
   const stale = files.find(
     ({ url, cache }) => HASHED.test(url.pathname) && !/max-age=31536000.*immutable/u.test(cache),
@@ -176,9 +177,13 @@ async function checkDelivery(seen, openAgain, say) {
   if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
   say('PASS no file came through the API, and hashed files are kept for good');
   const first = await seen.bytes();
+  const count = files.length;
   await openAgain();
   await delay(3_000);
   const again = (await seen.bytes()) - first;
+  const twice = files.slice(count).filter(({ url, bytes }) => HASHED.test(url.pathname) && bytes);
+  if (twice.length)
+    throw new Error(`a second visit downloads ${twice.length} hashed files again, such as ${twice[0].url.pathname}`);
   if (again > first * AGAIN_SHARE)
     throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
   say(`PASS a second visit downloads ${megabytes(again)}`);

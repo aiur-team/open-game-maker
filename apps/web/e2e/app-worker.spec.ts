@@ -227,7 +227,7 @@ test('the deploy check plays a game, and refuses one that comes through the API 
     expect.stringMatching(/^PASS the game opens/u),
     'PASS it draws a picture',
     expect.stringMatching(/^PASS it answers/u),
-    expect.stringMatching(/^files: \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
+    expect.stringMatching(/^files: \d+ from https:\/\/app\.ogm\.test:\d+, \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
     'PASS no file came through the API, and hashed files are kept for good',
     expect.stringMatching(/^PASS a second visit downloads /u),
   ]);

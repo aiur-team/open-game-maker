@@ -34,6 +34,11 @@ const dryRun = args[1] === '--dry-run';
 const registry = new URL('../../packages/config/dist/names.js', import.meta.url);
 if (!existsSync(registry)) stop('build @ogm/config first (pnpm --filter @ogm/config build)', 65);
 const { OGM_ENV_NAMES } = await import(registry.href);
+// .env.example lists every name (its test sees to that). One the build lacks would be left out without a word.
+const built = new Set(OGM_ENV_NAMES.map(({ name }) => name));
+const example = readFileSync(new URL('../../.env.example', import.meta.url), 'utf8');
+const unknown = [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gmu)].find(([, name]) => !built.has(name));
+if (unknown) stop(`the build of @ogm/config is older than ${unknown[1]}: pnpm --filter @ogm/config build`, 65);
 
 const env = process.env;
 const envDir = env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');

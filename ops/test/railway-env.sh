@@ -110,6 +110,19 @@ done
 assert_not_grep 'secret-' "$scratch/out"
 assert_not_grep 'https://app.example' "$scratch/out"
 
+# A build from before a name was added: refuse, or that name would silently stay behind.
+old=$scratch/old
+mkdir -p "$old/ops/bin" "$old/packages/config/dist"
+cp "$sync" "$old/ops/bin/"
+echo 'export const OGM_ENV_NAMES = [];' > "$old/packages/config/dist/names.js"
+echo 'NEW_SETTING=' > "$old/.env.example"
+set +e
+"$old/ops/bin/${sync##*/}" sync --dry-run > "$scratch/out" 2>&1
+code=$?
+set -e
+assert_eq 65 "$code" 'an old build of the names exits 65'
+assert_grep 'the build of @ogm/config is older than NEW_SETTING' "$scratch/out"
+
 # A failed set is reported by name and fails the run.
 printf 'exit 1\n' >> "$OGM_RAILWAY_BIN"
 set +e
