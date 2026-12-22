@@ -113,8 +113,8 @@ Details and code in [music.md](references/music.md).
   `{"assetBudgets":{"lazy":{"music":{"mobile":8388608,"desktop":16777216}}}}` (bytes). Stream-only groups may use up to
   32 MiB on mobile/low and 64 MiB on desktop; groups with preloaded assets stay capped at 1.5 MiB and 4 MiB. The build
   report shows the measured bytes and rejects values above those ceilings. Set `loadingMusic` in `gm.manifest.json`.
-  A music card the creator picks in the editor is locked into `lazy:music-slots` (budgeted by `music-slots`, else
-  `music`); play it by id when the manifest has it, and never preload it at boot.
+  A music card the creator picks in the editor is locked into `lazy:music-slots`, where the `music-slots` budget (else
+  `music`) limits each song, not the group; play it by id when the manifest has it, and never preload it at boot.
 - MP3 loops can click at the seam on Safari (encoder padding); the SDK tapers loop edges over 5 ms. Prefer the card's
   `loop_points` (`loop: [start, end]`) or a track whose card says `loopable: true`, and listen to the seam.
 - When the host requests iOS audio fallback, enable `GmAudio.relay(true)`: samples and loops leave through the

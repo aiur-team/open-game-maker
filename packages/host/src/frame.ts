@@ -81,7 +81,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
     marks: [string, number][],
     startupHold?: boolean,
     manualAutoSave?: boolean,
-    sceneLoading?: boolean,
+    ...scenes: [sceneLoading?: boolean, sceneTry?: boolean]
   ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
@@ -529,7 +529,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   });
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave, sceneLoading, sceneTry }) => {
     closeFrame.ready(manifest.asyncSaves === true);
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
@@ -556,7 +556,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true, sceneLoading, sceneTry);
   });
   wireFrameEvents(bridge, haptics, options);
   bridge.on('event', ({ kind, payload }) => {

@@ -7,10 +7,10 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
   assetManifestSchema,
-  SLOT_MUSIC_BUDGET,
   SLOT_MUSIC_PHASE,
   type AssetManifest,
   type AssetMetadata,
+  type CachePlan,
 } from '@ogm/contracts';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
@@ -695,33 +695,31 @@ describe('gm build assets', () => {
   );
 
   // #2341: a music card the editor picker locks may carry no music word in its id or path; its group makes it music.
+  // #3018: a creator can pick a whole album, so the limit is for each song and the total is only reported.
   it.skipIf(!ffmpegAvailable)(
-    'streams an editor-slot music entry under the stream budget whatever its file is named',
+    'streams editor-slot music and holds each song to the limit, not the album',
     async () => {
       const cwd = tempDir('gm-build-slot-music-');
-      const path = 'assets/audio/silencia.wav';
-      writeAsset(cwd, path, noiseWav(4, 7));
-      await writeLock(cwd, [{ id: 't3:fixture/silencia', path }]);
-      updateLockEntry(cwd, 't3:fixture/silencia', { phase: SLOT_MUSIC_PHASE });
-      writeFileSync(
-        join(cwd, 'gm.manifest.json'),
-        JSON.stringify({ assetBudgets: { lazy: { 'music-slots': SLOT_MUSIC_BUDGET } } }),
-      );
-      const result = await gm(['build', 'assets', '--json'], { cwd, env: {} });
-      expect(result, JSON.stringify(result.err)).toMatchObject({ code: 0 });
-      const plan = JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')) as {
-        entries: Array<{ ids?: string[]; kind: string; phase: string }>;
-      };
-      expect(plan.entries.find((entry) => entry.ids?.includes('t3:fixture/silencia'))).toMatchObject({
-        kind: 'music',
-        phase: 'stream',
+      const songs = [4, 4, 8].map((seconds, index) => {
+        const path = `assets/audio/silencia-${index}.wav`;
+        writeAsset(cwd, path, noiseWav(seconds, index + 1));
+        return { id: `t3:fixture/silencia-${index}`, path };
       });
-      const reports = JSON.parse(readFileSync(join(cwd, 'public/assets/budget.json'), 'utf8')) as Array<{
-        tier: string;
-        phase: string;
-        bytes: number;
-      }>;
-      expect(reports.find((report) => report.tier === 'mobile' && report.phase === 'boot')?.bytes).toBe(0);
+      await writeLock(cwd, songs);
+      for (const { id } of songs) updateLockEntry(cwd, id, { phase: SLOT_MUSIC_PHASE });
+      const build = (mobile: number) => {
+        writeFileSync(join(cwd, 'gm.manifest.json'), `{"assetBudgets":{"lazy":{"music-slots":{"mobile":${mobile}}}}}`);
+        return gm(['build', 'assets'], { cwd, env: {} });
+      };
+      const album = await build(100_000);
+      expect(album, JSON.stringify(album.err)).toMatchObject({ code: 0, err: [] });
+      const row = (phase: string) => album.out.find((line) => line.startsWith(`mobile ${phase} `))!.split(/ +/u);
+      expect(row('boot').slice(2, 4)).toEqual(['0', '0']);
+      expect(Number(row(SLOT_MUSIC_PHASE)[2])).toBeGreaterThan(100_000);
+      const { entries } = JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')) as CachePlan;
+      expect(entries.map(({ kind, phase }) => `${kind} ${phase}`)).toEqual(Array(3).fill('music stream'));
+      const tooBig = await build(60_000);
+      expect(tooBig).toMatchObject({ code: 1, err: [expect.stringContaining('t3:fixture/silencia-2 bytes 76')] });
     },
     60_000,
   );
