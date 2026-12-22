@@ -791,8 +791,8 @@ session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Andro
 Executor, editor, game menu, finished task, ticket and New Game Talk surfaces, an editor reply slower than the public
 app's 26-second proxy limit, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
 and New Game preflight. Release checklist cases with no check yet (create, edit and play; Blobs online after reconnect;
-the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
-for the ticket chat item.
+the first playable build) are listed as unchecked, and so is the chat of an unfinished task, which is checked by hand
+(see `--open-job` below). Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket for the ticket chat item.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
 `ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
@@ -821,7 +821,7 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   (api from `api.env`, rooms from `rooms.env`, shared names to both). It prints names only and skips a blank value.
   Ports, paths, NUC URLs and `OGM_API_ROLE` are not flagged: the container config (#3320) sets those.
 - `ops/bin/ogm-railway-deploy <sha> [--dry-run]` refuses unless the SHA is on `origin/main` and its MVP preview report
-  has no failure (only the items with no automated check may stay unchecked). It snapshots the database on the api
+  has no failure (only the items no deploy checks by itself may stay unchecked). It snapshots the database on the api
   volume when the diff since the last prod SHA adds a migration, notes each service's current deployment, runs
   `railway up` for api and then rooms from a clean checkout, and smoke-checks prod: both `/healthz`, the QA session,
   the games list and a room grant. A red check rolls each deployed service back to its noted deployment. A failed SHA
@@ -1142,7 +1142,7 @@ card, verifies the job belongs to the QA maker and game, and reopens that card a
 own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
 finished job with no tracker issue and is unchecked when there is none. `--open-job` does the same for a task that has
 not finished, in any of the QA maker's games: `latest` picks the newest and is unchecked when there is none. Its question
-also stays on the task for the worker, so the post-deploy check leaves this one out. Each sends one question, waits up to
+also stays on the task for the worker, so no deploy runs it by itself. Each sends one question, waits up to
 60 seconds for the unique answer in the visible part of its thread, and refreshes the
 page to check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
