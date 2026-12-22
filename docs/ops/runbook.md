@@ -1258,9 +1258,9 @@ An explicit missing game grant for an authenticated, verified player, maker or a
 The notice rearms after all player, maker and admin legs pass. Unrelated failures and unverified identities are still reported;
 a 404 alone does not establish a missing invite.
 Canvas-only title controls can use `@x,y` in the tap path, where each coordinate is a fraction from 0 to 1 of the
-visible canvas (for example, `@0.5,0.8`). A game that asks for a name uses `host:done`, after `type:<text>` for another
-name, once per name. The same path works for an account whose save shows Continue instead (see the
-[CLI reference](../reference/cli.md)).
+visible canvas (for example, `@0.5,0.8`). A game that asks for a name adds `host:done` after the step that opens OGM's
+keyboard, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
+instead (see the [CLI reference](../reference/cli.md)).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 

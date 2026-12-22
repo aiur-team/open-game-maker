@@ -251,11 +251,12 @@ The iPhone profile uses an emulated DPR of 1 to avoid software WebKit starvation
 Tap paths in
 play-check, health-check and playtest also accept `host:confirm` and `host:cancel` for the shell's confirm and back
 controls, and `host:done` to press Done on OGM's name keyboard. In `gm qa drive`, use the same values as the `text` of a
-tap step. Play-check and health-check also accept `type:<text>`, which types up to 24 letters, digits, spaces, hyphens
-and apostrophes on that keyboard or in the game's own text field, and `host:<action>`, which holds the on-screen button
-of that declared action. For example, `host:confirm>type:Ada>host:done` opens the keyboard, types a name and accepts it.
-A game's first visit must ask for the name, or the step fails. A game that was handed a save may show Continue instead:
-its `type:` and `host:done` steps then pass after 3 s without a keyboard. Health-check's JSON output and saved report include
+tap step. Play-check and health-check also accept `type:<text>` and `host:<action>`. `type:` types up to 24 letters,
+digits, spaces, hyphens and apostrophes in the game's own text field, or after the offered name on OGM's keyboard, which
+has only letters and a space for a name. `host:<action>` holds the on-screen button of that declared action. For example,
+`host:confirm>type:Ada>host:done` opens the keyboard, types a name and accepts it. A new game must ask for the name, or
+the step fails. A game that was handed a save may show Continue instead: its `type:` and `host:done` steps then pass
+after 3 s without a keyboard. Health-check's JSON output and saved report include
 `missingQaInvite` when an authenticated session receives an explicit missing-grant denial;
 the matrix verifies the session's role before treating that diagnosis as a skip. The saved report records
 `observedBuildMatches` when, after a load signal, a visible iframe's URL identifies a build on the configured games host,
