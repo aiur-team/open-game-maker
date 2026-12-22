@@ -6,11 +6,15 @@
   padding: 4px;
 }
 
+/* No shadow: the scrolling step would cut it off square around the card. */
 .chat-signin-form.si-card {
+  display: grid;
+  gap: 12px;
   width: 100%;
   padding: 12px;
+  box-shadow: none;
 }
 
-.chat-signin-form h3 {
-  margin: 0 0 12px;
+.chat-signin-form.si-card :is(h3, p, .si-or) {
+  margin: 0;
 }
