@@ -185,7 +185,8 @@ it('serves the last release while a broken build is checked, then restores it if
 
 it('backfills changed design on the same build and rehearses the effective player snapshot', async () => {
   const { deps, source } = setup();
-  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
+  // Before the switch a private game plays main; a public one already plays its release (#3731).
+  deps.db.insert(schema.gameEarlyAccess).values({ gameId: ids.game, userId: 'u-player' }).run();
   insertBuild(deps, source);
   deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
   const design = join(deps.config.gamesRoot, ids.game, ids.build, 'design');
@@ -245,6 +246,7 @@ it('backfills changed design on the same build and rehearses the effective playe
   expect(await current()).toEqual(before);
 
   // A manually released revision of the same build is checked again, and can roll back to its earlier design.
+  deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
   deps.config.gameReleaseCheck = true;
   edit(ids.tx2, 2, 6);
   expect(await (await publish(app)).json()).toEqual({ error: 'release_check_required' });

@@ -15,7 +15,7 @@ import { ids, setup } from './release-fixtures.js';
  * refused, main keeps the new version: players must stay on the last released one, on every way into the game. */
 const people = {
   admin: { platformRole: 'admin', capability: 'creator' },
-  creator: { platformRole: 'none', capability: 'creator' },
+  maker: { platformRole: 'none', capability: 'creator' },
   member: { platformRole: 'none', capability: 'player' },
   guest: { platformRole: 'none', capability: 'player' },
   hidden: { platformRole: 'none', capability: 'player' },
@@ -32,7 +32,7 @@ const visitors: Record<string, Record<string, string>> = {
   'a member': signedIn('u-member'),
   'a member the game is shared with': signedIn('u-guest'),
   'a member the game is hidden from': signedIn('u-hidden'),
-  'another creator': signedIn('u-creator'),
+  'another creator': signedIn('u-maker'),
   'the owner': signedIn(ids.user),
   'an admin': signedIn('u-admin'),
 };
@@ -53,8 +53,8 @@ async function releasedGame() {
   const session = deps.sqlite.prepare(
     'INSERT INTO session (id, user_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, 0, 0)',
   );
-  for (const id of [...accounts.map(({ userId }) => userId), ids.user]) {
-    account.run(id, id, id === ids.user ? 'creator@example.test' : `${id.slice(2)}-account@example.test`);
+  for (const { userId: id, email } of [...accounts, { userId: ids.user, email: 'creator@example.test' }]) {
+    account.run(id, id, email);
     session.run(`${id}-session`, id, `${id}-token`, Date.now() + HOUR);
   }
   const share = deps.sqlite.prepare(
@@ -115,10 +115,18 @@ async function open({ ask }: World, name: string, from: 'the games list' | 'a li
 
 describe('after a refused release', () => {
   it.each([
-    { game: 'a public game', set: {}, member: 'released', guest: 'released', fromList: 'released' },
+    {
+      game: 'a public game',
+      set: { releaseState: 'released' as const },
+      publish: 422,
+      member: 'released',
+      guest: 'released',
+      fromList: 'released',
+    },
     {
       game: 'a game that is coming soon',
       set: { releaseState: 'coming_soon' as const },
+      publish: 422,
       member: 403,
       guest: 'released',
       fromList: 'released',
@@ -127,14 +135,15 @@ describe('after a refused release', () => {
     {
       game: 'a private game',
       set: { visibility: 'private' as const },
+      publish: 201,
       member: 404,
       guest: 'newest',
       fromList: 'newest',
     },
-  ])('opens the right version of $game', async ({ set, member, guest, fromList }) => {
+  ])('opens the right version of $game', async ({ set, publish, member, guest, fromList }) => {
     const world = await releasedGame();
     world.change(set);
-    const refused = await world.refuse('visibility' in set ? 201 : 422);
+    const refused = await world.refuse(publish);
     expect(refused).not.toBe(world.released);
     const opened = async (from: 'the games list' | 'a link') => {
       const versions: Record<string, unknown> = {};
