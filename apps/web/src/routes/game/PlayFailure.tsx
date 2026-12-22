@@ -1,4 +1,6 @@
 import { GlassButton } from '../../components/glass';
+import { PlayLinkMessage } from '../play/PlayScreen';
+import { playLinkDenial } from '../play/api';
 import './play-failure.css';
 
 /** What stopped the game, by the frame's error code. A refused change says so beside its setting. */
@@ -14,7 +16,23 @@ const REASONS: Record<string, string | undefined> = {
 const FINAL = new Set(['runtime-unsupported', 'runtime-out-of-memory']);
 
 /** Stands in for a game that did not start or stopped, with what happened in plain words and a way on. */
-export function PlayFailure({ code = '', onRetry }: { code?: string; onRetry(): void }) {
+export function PlayFailure({
+  code = '',
+  accessError,
+  onRetry,
+}: {
+  code?: string;
+  /** Why the server did not hand over the game. A refusal reads as on the game's short address. */
+  accessError?: unknown;
+  onRetry(): void;
+}) {
+  const denial = playLinkDenial(accessError);
+  if (denial !== 'unavailable')
+    return (
+      <div className="screen-error">
+        <PlayLinkMessage denial={denial} />
+      </div>
+    );
   const reason = code in REASONS ? REASONS[code] : 'The game could not load.';
   return (
     <div className="screen-error" role="alert">
