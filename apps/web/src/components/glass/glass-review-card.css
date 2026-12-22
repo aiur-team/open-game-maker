@@ -137,7 +137,7 @@
 }
 @container (min-width: 600px) {
   .review-card-root .rv-ab.n3 {
-    grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr));
   }
   .review-card-root .rv-ab.n3 .cell {
     aspect-ratio: auto;

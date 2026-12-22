@@ -9,7 +9,7 @@
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--muted);
+  color: var(--ogm-ink-muted);
 }
 .history-part.past-w {
   display: block;

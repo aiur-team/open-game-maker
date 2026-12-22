@@ -170,7 +170,7 @@ function TaskRow({
         </GlassStatus>
       }
       detail={detail}
-      titleBadge={waiting > 0 ? <GlassStatus tone="you">{waiting}</GlassStatus> : undefined}
+      titleBadge={waiting > 0 ? <span className="cnt ask">{waiting}</span> : undefined}
       onSelect={() => onOpen(taskTarget(task))}
     />
   );
