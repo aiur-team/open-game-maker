@@ -22,16 +22,7 @@
 .build-chat-dock[data-state='chat'] .build-chat-panel {
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100svh - var(--safe-t) - var(--safe-b) - 24px);
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-}
-
-/* A long text takes its room from the messages above it, so the message box keeps its corner buttons on the page. */
-.build-chat-chat-layout {
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 
 .build-chat-panel-head,
@@ -163,6 +154,9 @@
   flex: 1 1 100%;
 }
 
+/* A long text takes its room from the messages above it, so the message box keeps its corner buttons on the page. */
+.build-chat-dock[data-state='chat'] .build-chat-panel,
+.build-chat-chat-layout,
 .build-chat-chat {
   min-height: 0;
   display: flex;
