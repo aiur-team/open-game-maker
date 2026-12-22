@@ -7,6 +7,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizedReviewGame } from '../games/authorize.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { PLAN_FEATURE, plannedBuildOrder, plannedIssues } from './plan.js';
 import { gameBuildOrderTickets, requireGameBuildOrder, settleDiscoveryBatch, withDiscoveryLease } from './scope.js';
 
 export const prefix = '/api/v1';
@@ -20,7 +21,10 @@ routes.get('/games/:gameId/build-order', async (c) => {
   if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
   if (aiurOff(deps)) {
     c.header('Cache-Control', 'no-store');
-    return c.json({ features: [], ...AIUR_OFF });
+    // Kept out of `features`: a published app heads its List and Timeline with those totals, and a plan is only part of
+    // a game's work.
+    const planned = plannedIssues(deps.db, game).length > 0;
+    return c.json({ features: [], ...(planned && { plan: PLAN_FEATURE }), ...AIUR_OFF });
   }
   if (!game.githubOwner && !game.githubRepo) {
     c.header('Cache-Control', 'no-store');
@@ -78,7 +82,11 @@ routes.get('/games/:gameId/build-order/:feature', async (c) => {
   const feature = c.req.param('feature');
   if (!/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(feature)) throw new HttpError(404, 'build_order_not_found');
   const deps = c.get('deps');
-  if (aiurOff(deps)) throw new HttpError(404, 'build_order_not_found');
+  if (aiurOff(deps)) {
+    if (feature !== PLAN_FEATURE) throw new HttpError(404, 'build_order_not_found');
+    c.header('Cache-Control', 'no-store');
+    return c.json(await plannedBuildOrder(deps, game));
+  }
   const tickets = await gameBuildOrderTickets(deps, game);
   const repository = `${game.githubOwner}/${game.githubRepo}`;
   const allowed = new Set(tickets.map((ticket) => ticket.ticket));

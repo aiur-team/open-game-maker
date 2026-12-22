@@ -28,6 +28,8 @@ export type TicketDetailView = {
   }[];
   mediaPending: number;
   timeline: { at: string; kind: string; label: string | null; quote: string | null }[];
+  /** The ticket's scope and acceptance from OGM's own job plan, sent while aiur is off (#3661). */
+  plan?: { included: string[]; excluded: string[]; acceptance: string[] };
 };
 
 const STATUS: Record<string, string> = {
@@ -40,6 +42,7 @@ const STATUS: Record<string, string> = {
   blocked: 'Blocked',
   error: 'Stopped',
   done: 'Done',
+  unknown: 'Status unknown',
 };
 const CI: Record<string, string> = { passed: 'Checks passed', failed: 'Checks failed', pending: 'Checks running' };
 const EVENT: Record<string, string> = {
@@ -56,6 +59,7 @@ const EVENT: Record<string, string> = {
 };
 
 const words = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
+export const statusText = (status: string) => STATUS[status] ?? words(status);
 const when = (at: string) =>
   new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -100,7 +104,7 @@ export function TicketDetail({
         {data && (
           <>
             <p className="ticket-detail-chips">
-              <GlassTag>{STATUS[data.status] ?? words(data.status)}</GlassTag>
+              <GlassTag>{statusText(data.status)}</GlassTag>
               {data.phase && <GlassTag>{words(data.phase)}</GlassTag>}
               {data.pr && (
                 <a href={data.pr.url} target="_blank" rel="noreferrer">
