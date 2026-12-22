@@ -63,7 +63,8 @@ export function useKept<T>(
   pack?: (value: T) => T,
 ): [T, Dispatch<SetStateAction<T>>] {
   const memory = useContext(WizardMemoryContext);
-  const [value, setValue] = useState<T>(memory.read<T>(name) ?? initial);
+  const kept = memory.read<T>(name);
+  const [value, setValue] = useState<T>(kept === undefined ? initial : kept);
   useEffect(() => memory.write(name, pack ? pack(value) : value), [memory, name, pack, value]);
   return [value, setValue];
 }
