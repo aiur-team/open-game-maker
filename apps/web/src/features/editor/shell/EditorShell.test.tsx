@@ -1,0 +1,177 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { useEditorShell } from './context';
+import { PanelTools } from './panel-parts';
+import { renderEditor, testCategories } from './shell.testing';
+import type { EditorSize } from './size';
+import { collectSlots, type EditorSlots } from './slots';
+
+vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
+
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const navs = () =>
+  [...document.querySelectorAll('[data-editor-nav]')].map((nav) => nav.getAttribute('data-editor-nav'));
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+/* A breadcrumb has the same name as its category tile, chip or gear. */
+const tiles = () => within(screen.getByRole('navigation', { name: 'Categories' }));
+const chips = () => within(screen.getByRole('group', { name: 'Subcategories' }));
+const crumbs = () => within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
+
+describe('the navs', () => {
+  it.each<[EditorSize, string[]]>([
+    ['portrait', ['top', 'left', 'bottom']],
+    ['landscape', ['top', 'left', 'right']],
+    ['desktop', ['top', 'left', 'right']],
+  ])('has three in %s, with the drawer or the right panel but never both', (size, expected) => {
+    renderEditor({ size });
+    expect(navs()).toEqual(expected);
+  });
+
+  it.each<EditorSize>(['portrait', 'landscape', 'desktop'])(
+    'never has more than three in %s, whatever is open or folded',
+    (size) => {
+      renderEditor({ size });
+      const check = () => {
+        expect(navs().length).toBeLessThanOrEqual(3);
+        expect(new Set(navs()).size).toBe(navs().length);
+        expect(navs()).not.toEqual(expect.arrayContaining(['bottom', 'right']));
+      };
+      for (const name of ['Settings', 'Environment', 'Set dressing']) {
+        fireEvent.click(chips().getByRole('button', { name }));
+        check();
+      }
+      for (const name of ['Collapse the panel', 'Collapse the categories']) {
+        press(name);
+        check();
+      }
+    },
+  );
+
+  it('folds each nav and keeps it folded after a reload, per game and screen size', () => {
+    const { unmount } = renderEditor({ size: 'landscape' });
+    press('Collapse the categories');
+    press('Collapse the tools');
+    press('Collapse the panel');
+    unmount();
+
+    const again = renderEditor({ size: 'landscape' });
+    expect(screen.queryByRole('button', { name: 'Sound' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Select tool, show the tools' })).toBeVisible();
+    expect(screen.getByRole('navigation', { name: 'Subcategories' })).toHaveClass('strip');
+    again.unmount();
+
+    const other = renderEditor({ size: 'landscape', gameId: 'another' });
+    expect(screen.getByRole('button', { name: 'Collapse the panel' })).toBeVisible();
+    other.unmount();
+    renderEditor({ size: 'desktop' });
+    expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
+  });
+
+  it('opens a folded category nav from its one tile', () => {
+    renderEditor({ size: 'landscape' });
+    press('Collapse the categories');
+    fireEvent.click(tiles().getByRole('button', { name: 'Arena' }));
+    expect(tiles().getByRole('button', { name: 'Sound' })).toBeVisible();
+  });
+
+  it('leaves only the bar while the game runs from the editor', () => {
+    renderEditor({ bar: { playing: true } });
+    expect(navs()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('has no category nav for one category, no tools without a canvas, and only the bar for none', () => {
+    const one = renderEditor({ categories: [testCategories[1]!] });
+    expect(navs()).toEqual(['bottom']);
+    one.unmount();
+    renderEditor({ categories: [] });
+    expect(navs()).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+  });
+});
+
+describe('where the creator is', () => {
+  it('steps into a group and back up its breadcrumbs', () => {
+    renderEditor();
+    press('Environment');
+    expect(chips().getByRole('button', { name: 'Walls' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(chips().getByRole('button', { name: 'Set dressing' }));
+    const trail = crumbs().getAllByRole('button');
+    expect(trail.map(({ textContent }) => textContent)).toEqual(['Arena', 'Environment', 'Set dressing']);
+    fireEvent.click(trail[0]!);
+    expect(chips().getByRole('button', { name: 'Monsters' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('closes the arena when the creator leaves its category', () => {
+    const close = vi.fn();
+    renderEditor({ arena: { active: true, close } as never });
+    press('Sound');
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('opens the category settings from the gear', () => {
+    renderEditor();
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('slider', { name: 'Enemy speed' })).toBeVisible();
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('slider', { name: 'Enemy speed' })).toBeNull();
+  });
+});
+
+describe('slots', () => {
+  it('fills a place from a module named after it', () => {
+    const TestPanel: EditorSlots['test'] = ({ category, subcategory }) => (
+      <p>
+        {category.label}: {subcategory.items[0]!.label}
+        <PanelTools>
+          <button aria-label="Search assets" />
+        </PanelTools>
+      </p>
+    );
+    const slots = collectSlots({
+      '../slots/test.tsx': { default: TestPanel as never },
+      '../slots/canvas.drag.tsx': { default: () => <p>Drag layer</p> },
+    });
+    const stage = document.body.appendChild(document.createElement('div'));
+    renderEditor({ slots, compareRoot: stage });
+    press('Enemies');
+    expect(screen.getByText('Arena: Chief')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Search assets' }).closest('.ab-tools')).not.toBeNull();
+    expect(within(stage).getByText('Drag layer')).toBeVisible();
+    stage.remove();
+  });
+
+  it('gives music and effects slots to the sound module and other lists to the controls module', () => {
+    renderEditor({ slots: { sound: () => <p>Sound list</p>, controls: () => <p>Control list</p> } });
+    press('Sound');
+    expect(screen.getByText('Sound list')).toBeVisible();
+    press('Mix');
+    expect(screen.getByText('Control list')).toBeVisible();
+  });
+
+  it('shows a picked thing in the panel’s place on a phone and under the cards on desktop', async () => {
+    const Pick = () => {
+      const { openProperties } = useEditorShell();
+      return <button onClick={() => openProperties({ id: 'g1', label: 'Goblin' })}>Pick the goblin</button>;
+    };
+    const slots: Partial<EditorSlots> = { assets: Pick, properties: ({ thing }) => <p>About {thing.label}</p> };
+    const phone = renderEditor({ slots });
+    press('Pick the goblin');
+    expect(screen.getByText('About Goblin')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Pick the goblin' })).toBeNull();
+    phone.unmount();
+
+    renderEditor({ slots, size: 'desktop' });
+    press('Pick the goblin');
+    expect(screen.getByText('About Goblin')).toBeVisible();
+    press('Close properties');
+    await waitFor(() => expect(screen.queryByText('About Goblin')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Pick the goblin' })).toBeVisible();
+  });
+});

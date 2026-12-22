@@ -8,15 +8,17 @@ import {
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
-import { useArenaButtonFocus } from '../../features/editor/arena';
+import { ArenaCloseRetry } from '../../features/editor/ArenaCloseRetry';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { GameFrameController } from '../../features/editor/frame';
+import type { EditorBar } from '../../features/editor/GameEditor';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
+import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
+import { MinimiseChat, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -25,6 +27,8 @@ type EditWorkspaceProps = {
   editor?: ReactNode;
   editing?: boolean;
   panelChat?: boolean;
+  /** Editor v2: `editor` is the shell over the game, and the message bar is always pinned under it. */
+  shell?: boolean;
   ticketChat?: boolean;
   chatDisabledReason?: string;
   onPanelMap?(): void;
@@ -96,7 +100,8 @@ export function EditWorkspace({
   chat,
   editor,
   editing = true,
-  panelChat = false,
+  shell = false,
+  panelChat = shell,
   ticketChat = false,
   chatDisabledReason,
   onPanelMap,
@@ -124,6 +129,7 @@ export function EditWorkspace({
   }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
   const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && !chatDisabledReason;
+  const pinnedChat = usePinnedChat(shell && composerOnly, () => setOpen(true));
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -138,6 +144,7 @@ export function EditWorkspace({
       }}
     >
       <div
+        ref={pinnedChat.workspace}
         className={editing ? 'edit-workspace' : 'edit-workspace is-playing'}
         style={{ '--edit-chat-rise': `${rise}px` } as CSSProperties}
       >
@@ -146,6 +153,8 @@ export function EditWorkspace({
         </div>
         {editing && (
           <GlassSheet
+            ref={pinnedChat.chat}
+            onClick={pinnedChat.onClick}
             className={
               composerOnly
                 ? 'edit-workspace-chat library-composer'
@@ -158,6 +167,7 @@ export function EditWorkspace({
             placement="bottom"
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
+            {shell && chatOpen ? <MinimiseChat onMinimise={() => setOpen(false)} /> : null}
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -192,7 +202,8 @@ export function EditWorkspace({
             <Icon name={chatOpen ? 'close' : 'chat'} />
           </GlassOrb>
         )}
-        {editing && editor != null && (
+        {editing && shell ? editor : null}
+        {editing && !shell && editor != null && (
           <details className="edit-workspace-editor">
             {/* The panel editor (board EditorUiLibrary.dc.html) has no pencil orb; its rail and panels portal out. */}
             <summary aria-label="Game editor" hidden={panelChat}>
@@ -212,6 +223,7 @@ export function GameEditWorkspace({
   conversation,
   editing,
   suspendEditorPortals,
+  shell,
   panelChat,
   chatDisabledReason,
   onPanelMap,
@@ -220,6 +232,7 @@ export function GameEditWorkspace({
 }: {
   game: ReactNode;
   editor?: ReactNode;
+  shell?: boolean;
   panelChat?: boolean;
   barUntilSent?: boolean;
   chatDisabledReason?: string;
@@ -266,7 +279,8 @@ export function GameEditWorkspace({
       game={game}
       editor={editor}
       editing={editing}
-      panelChat={panelChat}
+      shell={shell}
+      panelChat={shell || panelChat}
       ticketChat={(conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null}
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
@@ -292,26 +306,7 @@ export function GameEditWorkspace({
   );
 }
 
-export function EditPlayBar({
-  disabled,
-  playing,
-  onPlay,
-  onEdit,
-  onRetryArenaClose,
-  saved,
-  onBack,
-  title,
-}: {
-  disabled: boolean;
-  playing: boolean;
-  onPlay(): void;
-  onEdit(): void;
-  onRetryArenaClose?(): void;
-  saved: string;
-  /** The panel editor's top bar (board EditorUiLibrary.dc.html): Back to the games list left of the mode toggle. */
-  onBack?(): void;
-  title?: string;
-}) {
+export function EditPlayBar({ disabled, playing, onPlay, onEdit, onRetryArenaClose, saved, onBack, title }: EditorBar) {
   return (
     <>
       <FocusZone
@@ -396,15 +391,6 @@ const boardModeOptions = [
     ),
   },
 ] as const;
-
-function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
-  const focus = useArenaButtonFocus(!disabled, true);
-  return (
-    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
-      Retry arena close
-    </GlassButton>
-  );
-}
 
 /** Keeps the frame's mode in step with the editor; a live-edit game holds its simulation in place while editing. */
 export function useEditorFrameMode(
