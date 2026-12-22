@@ -5,18 +5,19 @@
  * canvas.
  */
 /* The canvas sets `.g button{font:inherit}`, so its `.btn` keeps the body face at the `.btn` size. */
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-canvas {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-button.ogm-button-canvas {
   font-family: var(--ogm-font-body);
   line-height: 1.35;
   border: 1px solid var(--ogm-component-button-edge);
   background: var(--gloss), var(--ogm-glass-card-fill-hi);
   box-shadow: var(--ogm-component-button-shadow);
 }
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   :is(.ogm-glass-button.ogm-button-canvas, .ogm-glass-orb.ogm-orb-canvas)::after {
   content: none;
 }
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-glass-button.ogm-button-canvas:is(
     .ogm-tone-go,
     .ogm-tone-create,
@@ -28,39 +29,44 @@
   background: var(--gloss), var(--ogm-action-color);
   box-shadow: var(--ogm-component-action-shadow);
 }
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-button.ogm-button-canvas.ogm-tone-ghost {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-button.ogm-button-canvas.ogm-tone-ghost {
   border-color: var(--ogm-ink-rule);
   background: transparent;
   box-shadow: none;
 }
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-glass {
   border: 1px solid var(--orb-edge);
   background: var(--gloss), var(--ogm-component-orb-fill);
   box-shadow: var(--ogm-component-orb-shadow);
 }
 
 /* The canvas's `.orb.go`: the action fill with the 1 px action edge and its coloured shadow. */
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-orb.ogm-orb-canvas.ogm-tone-go {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-orb.ogm-orb-canvas.ogm-tone-go {
   border: 1px solid var(--ogm-component-action-edge);
   background: var(--gloss), var(--ogm-action-color);
   box-shadow: var(--ogm-component-action-shadow);
 }
 
 /* The canvas's flat card (ReportReviewCard `.rc-card`). */
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-pane.ogm-pane-canvas {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-pane-canvas {
   border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   background: var(--ogm-glass-card-fill);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']) .ogm-glass-pane.ogm-pane-canvas::before {
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
+  .ogm-glass-pane.ogm-pane-canvas::before {
   content: none;
 }
 
 /* The canvas's report list row (ReportReviewList `.report-link`): a flat ink edge and fill, no shine or drop shadow.
    Draft and sent rows keep their state colour; light themes keep the glass row. */
-:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism'])
+:is(:root:not([data-ogm-theme='light']):not([data-ogm-theme='prism']), [data-ogm-theme='dark'])
   .ogm-canvas-row:not([data-state='draft'], [data-state='sent']) {
   border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
   background: var(--canvas-row-fill);
