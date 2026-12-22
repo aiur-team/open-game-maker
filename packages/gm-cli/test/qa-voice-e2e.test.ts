@@ -251,11 +251,7 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
     dispatchEvent: async () => {},
     getAttribute: async () => 'true',
     getByRole: (_role: string, options: { pressed?: boolean }) =>
-      options.pressed === true
-        ? {
-            or: () => ({ first: () => ({ waitFor: startCall }) }),
-          }
-        : locator,
+      options.pressed === true ? { or: () => ({ first: () => ({ waitFor: startCall }) }) } : locator,
     filter: () => locator,
     first: () => locator,
     innerText: async () => 'Hello, can you hear me?',
