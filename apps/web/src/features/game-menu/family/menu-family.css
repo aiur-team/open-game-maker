@@ -106,7 +106,6 @@
 }
 .mf.mf-panel {
   position: relative;
-  flex: none;
   inset: auto;
   width: min(380px, calc(100vw - 20px - var(--safe-l) - var(--safe-r)));
   max-height: calc(100svh - max(10px, var(--safe-t)) - 10px - var(--safe-b));
