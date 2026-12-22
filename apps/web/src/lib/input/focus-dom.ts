@@ -5,6 +5,18 @@ export function activeControl(document: Document): Element | null {
   return active;
 }
 
+/** Where a key was pressed, also inside open shadow roots. */
+export function keyTarget(event: KeyboardEvent): Element | undefined {
+  const [target] = event.composedPath();
+  return target instanceof Element ? target : undefined;
+}
+
+const FIELD =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="combobox"]';
+
+/** A page-wide shortcut leaves its key to a field. The chat's message box is one, in a shadow root. */
+export const isTyping = (event: KeyboardEvent): boolean => Boolean(keyTarget(event)?.closest(FIELD));
+
 /** The dialogs on screen, the top one last. The page also holds closed ones. */
 export function openModals(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], dialog[open]')].filter(

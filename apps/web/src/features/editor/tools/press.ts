@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, type PointerEvent, type RefObject } from 'react';
 
 import type { PagePoint } from '../canvas-view';
 
@@ -10,11 +10,52 @@ export type Press = { tap?(): void; drag?(): Drag | undefined };
 export type Pinch = { move(first: PagePoint, second: PagePoint): void; end(): void };
 
 /** A press that moves this far is a drag. A finger is less steady than a mouse. */
-const DRAG_PX = { mouse: 6, touch: 12 };
-
-type Going = { press: Press; from: PagePoint; slack: number; drag?: Drag; moved?: boolean } | { pinch?: Pinch };
+export const DRAG_PX = { mouse: 6, touch: 12 };
 
 const pageOf = (event: PointerEvent): PagePoint => ({ x: event.clientX, y: event.clientY });
+
+/** Follows one press until it is let go or taken away. */
+export function followed({ tap, drag }: Press, from: PagePoint, slack: number): Drag {
+  let moved = false;
+  let going: Drag | undefined;
+  return {
+    move(at) {
+      if (!moved) {
+        if (Math.hypot(at.x - from.x, at.y - from.y) < slack) return;
+        moved = true;
+        going = drag?.();
+      }
+      going?.move(at);
+    },
+    end(at) {
+      if (moved) going?.end(at);
+      else tap?.();
+    },
+    cancel: () => going?.cancel(),
+  };
+}
+
+/** Escape, a lost window and a closed editor stop what is going on. */
+export function useStopped(going: RefObject<unknown>, stop: () => void): void {
+  const latest = useRef(stop);
+  latest.current = stop;
+  useEffect(() => {
+    const now = () => latest.current();
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !going.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      now();
+    };
+    window.addEventListener('keydown', key, true);
+    window.addEventListener('blur', now);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      window.removeEventListener('blur', now);
+      now();
+    };
+  }, [going]);
+}
 
 /**
  * One finger presses, a second one takes that back and pinches where the tool can. Escape, a lost window and whatever
@@ -22,27 +63,13 @@ const pageOf = (event: PointerEvent): PagePoint => ({ x: event.clientX, y: event
  */
 export function usePress(begin: (at: PagePoint) => Press, pinch?: (first: PagePoint, second: PagePoint) => Pinch) {
   const fingers = useRef(new Map<number, PagePoint>());
-  const going = useRef<Going>(undefined);
+  const going = useRef<{ press: Drag } | { pinch?: Pinch }>(undefined);
   const stop = () => {
     const now = going.current;
     going.current = undefined;
-    if (now && 'press' in now) now.drag?.cancel();
+    if (now && 'press' in now) now.press.cancel();
   };
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !going.current) return;
-      event.preventDefault();
-      event.stopPropagation();
-      stop();
-    };
-    window.addEventListener('keydown', key, true);
-    window.addEventListener('blur', stop);
-    return () => {
-      window.removeEventListener('keydown', key, true);
-      window.removeEventListener('blur', stop);
-      stop();
-    };
-  }, []);
+  useStopped(going, stop);
   const taken = (event: PointerEvent) => {
     if (fingers.current.delete(event.pointerId)) stop();
   };
@@ -56,7 +83,7 @@ export function usePress(begin: (at: PagePoint) => Press, pinch?: (first: PagePo
       stop();
       if (third) return;
       const slack = DRAG_PX[event.pointerType === 'mouse' ? 'mouse' : 'touch'];
-      going.current = first && second ? { pinch: pinch?.(first, second) } : { press: begin(at), from: at, slack };
+      going.current = first && second ? { pinch: pinch?.(first, second) } : { press: followed(begin(at), at, slack) };
     },
     onPointerMove(event: PointerEvent) {
       if (!fingers.current.has(event.pointerId)) return;
@@ -64,32 +91,20 @@ export function usePress(begin: (at: PagePoint) => Press, pinch?: (first: PagePo
       fingers.current.set(event.pointerId, at);
       const now = going.current;
       if (!now) return;
-      if (!('press' in now)) {
-        const [first, second] = fingers.current.values();
-        if (first && second) now.pinch?.move(first, second);
-        return;
-      }
-      if (!now.moved) {
-        if (Math.hypot(at.x - now.from.x, at.y - now.from.y) < now.slack) return;
-        now.moved = true;
-        now.drag = now.press.drag?.();
-      }
-      now.drag?.move(at);
+      if ('press' in now) return now.press.move(at);
+      const [first, second] = fingers.current.values();
+      if (first && second) now.pinch?.move(first, second);
     },
     onPointerUp(event: PointerEvent) {
       if (!fingers.current.delete(event.pointerId)) return;
       const now = going.current;
       going.current = undefined;
       if (!now) return;
-      if ('press' in now) {
-        if (now.moved) now.drag?.end(pageOf(event));
-        else now.press.tap?.();
-        return;
-      }
+      if ('press' in now) return now.press.end(pageOf(event));
       now.pinch?.end();
       /* The finger that stays goes on by itself. */
       const [rest] = fingers.current.values();
-      if (rest && now.pinch) going.current = { press: { drag: begin(rest).drag }, from: rest, slack: 0 };
+      if (rest && now.pinch) going.current = { press: followed({ drag: begin(rest).drag }, rest, 0) };
     },
     onPointerCancel: taken,
     onLostPointerCapture: taken,
