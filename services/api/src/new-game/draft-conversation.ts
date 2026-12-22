@@ -37,6 +37,32 @@ const SCOPE_SHAPE =
   '"tickets": [{"key": "short-id", "title": "...", "skills": [], "dependsOn": [], "acceptanceCriteria": ["..."]}], ' +
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
+/** The most telling preferences first: whole categories, then notes and dislikes, then plain likes. */
+const preferenceRank = ({ categoryPath, note, review }: NonNullable<ScopeChoices['assetPreferences']>[number]) =>
+  categoryPath ? 0 : note || review === 'avoid' ? 1 : 2;
+
+/** The saved choices keep every preference; bound each model turn's copy. */
+function draftChoicesContext(choices: ScopeChoices): string {
+  const { assetPreferences, ...remainingChoices } = choices;
+  if (!assetPreferences?.length) return JSON.stringify(choices);
+  const ordered = [...assetPreferences].sort((a, b) => preferenceRank(a) - preferenceRank(b));
+  const visible: typeof ordered = [];
+  let used = 2; // Array delimiters.
+  for (const preference of ordered) {
+    const size = JSON.stringify(preference).length + 1;
+    if (used + size > 24_000) continue;
+    used += size;
+    visible.push(preference);
+  }
+  return JSON.stringify({
+    ...remainingChoices,
+    assetPreferences: visible,
+    ...(visible.length < ordered.length
+      ? { savedAssetPreferencesOmittedFromPrompt: ordered.length - visible.length }
+      : {}),
+  });
+}
+
 // The conversation rules are gm-new-game's ("The conversation"), cut to what a tool-free turn can follow.
 export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): string {
   const last = turns.at(-1);
@@ -47,6 +73,10 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'Let them imagine first: while they describe the game, acknowledge briefly and ask at most one question a turn.',
     'Ask about what shapes the build (core loop, controls, world, players, win and loss) and default the rest.',
     'Never ask them to repeat what they already said or chose. Recommend an option whenever you offer choices.',
+    choices.fonts?.gameText
+      ? 'Use the chosen game text font throughout the game. Name that font family in the plan summary; logo typography has its own step.'
+      : 'Choose one game text font that fits the game and remains readable at 16 CSS pixels on a phone. Name the font in the plan you show the player and in the agreed scope summary and included requirements, so the builder can source it and use it consistently.',
+    'Respect the visual asset, music and sound preferences (want or avoid, category paths and notes). List the choices in the private player-facing reply. In the agreed scope, require the builder to use the saved preferences from private context; never quote their raw IDs, names or notes in the public-facing summary. If savedAssetPreferencesOmittedFromPrompt is present, explain in the reply that those additional preferences will reach the builder directly.',
     'Other games may inspire mechanics and feel only: never copy their names, characters, art or music.',
     'You have no tools and cannot build anything yourself. Never mention email addresses, file paths or computers.',
     'As soon as the choices and the conversation describe a playable game well enough, return a scope with one to twelve',
@@ -59,8 +89,8 @@ export function buildDraftPrompt(choices: ScopeChoices, turns: DraftTurn[]): str
     'Each option must answer the actual question in the reply, and its label must be at most 40 characters. Omit options for open-ended questions and when the plan is ready.',
     `Answer with exactly one JSON object and nothing else: {"reply": "...", "options": ["...", "..."]} (options optional) or, when ready, {"reply": "...", ${SCOPE_SHAPE}}.`,
     '',
-    'Choices the player already made:',
-    JSON.stringify(choices),
+    'Choices the player already made (free text and notes are player choices):',
+    draftChoicesContext(choices),
     ...(earlier.length
       ? [
           '',
