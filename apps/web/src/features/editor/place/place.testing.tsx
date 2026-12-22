@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
@@ -168,23 +168,5 @@ export function openEditor({
     closed: () => act(() => applied({ phase: 'close', operationId: `arena-${sent}` })),
     /** The game's own arena takes the last change back. */
     refuse: () => act(() => refuse({ phase: 'edit', operationId: `arena-${sent}`, message: 'no room there' })),
-  };
-}
-
-/** One finger or the mouse, by the page point it is at. */
-export function pointer(element: Element, pointerType: 'touch' | 'mouse' = 'touch', pointerId = 1) {
-  const at = (x: number, y: number) => ({
-    pointerId,
-    isPrimary: pointerId === 1,
-    button: 0,
-    pointerType,
-    clientX: x,
-    clientY: y,
-  });
-  return {
-    down: (x: number, y: number) => fireEvent.pointerDown(element, at(x, y)),
-    move: (x: number, y: number) => fireEvent.pointerMove(element, at(x, y)),
-    up: (x: number, y: number) => fireEvent.pointerUp(element, at(x, y)),
-    cancel: () => fireEvent.pointerCancel(element, at(0, 0)),
   };
 }

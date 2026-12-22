@@ -9,7 +9,6 @@ import type { ArenaPlacement, ArenaUpdate, DesignDoc, EditorCategory, Entity, Ta
 import { useArena, type ArenaControls } from '../arena';
 import { useCanvasView } from '../canvas-view';
 import type { GameFrameController } from '../frame';
-import { pointer } from '../place/place.testing';
 import { createEditorSession } from '../session';
 import type { EditorThing } from '../shell';
 import { EditorShell } from '../shell/EditorShell';
@@ -47,7 +46,10 @@ export const categories: EditorCategory[] = [
     label: 'Stage',
     icon: 'bricks',
     canvas: 'level',
-    subcategories: [{ id: 'props', label: 'Props', kind: 'assets', items: [{ id: 'crate', label: 'Crate' }] }],
+    subcategories: [
+      { id: 'props', label: 'Props', kind: 'assets', items: [{ id: 'crate', label: 'Crate' }] },
+      { id: 'bosses', label: 'Bosses', kind: 'test', items: [{ id: 'boss', label: 'Boss' }] },
+    ],
   },
   {
     id: 'sound',
@@ -77,17 +79,23 @@ function pretendGame(doc: DesignDoc) {
   let refuse: (failure: Refusal) => void = () => {};
   let applied: (result: { phase: 'close'; operationId: string }) => void = () => {};
   let sent = 0;
-  const report = () =>
-    tell(
-      tracked.map((id) => {
-        const at = where.get(id);
-        return at ? { id, x: at[0]! / 10, y: at[2]! / 20 } : { id, offscreen: true };
-      }),
-    );
+  let throwing = false;
+  /* As the SDK does, only what moved since it was last said. */
+  const said = new Map<string, string>();
+  const report = () => {
+    const things = tracked.map((id) => {
+      const at = where.get(id);
+      return at ? { id, x: at[0]! / 10, y: at[2]! / 20 } : { id, offscreen: true };
+    });
+    const moved = things.filter((thing) => said.get(thing.id) !== JSON.stringify(thing));
+    for (const thing of moved) said.set(thing.id, JSON.stringify(thing));
+    if (moved.length) tell(moved);
+  };
   const controller = {
     editorArena: vi.fn(({ phase, layout }: ArenaUpdate) => {
-      where.clear();
-      if (phase !== 'close') for (const { id, position } of layout) where.set(id, position);
+      if (!throwing) where.clear();
+      if (!throwing && phase !== 'close') for (const { id, position } of layout) where.set(id, position);
+      throwing = false;
       report();
       return `arena-${++sent}`;
     }),
@@ -103,6 +111,7 @@ function pretendGame(doc: DesignDoc) {
     project: vi.fn(async (x: number, y: number): Promise<[number, number, number] | null> => positionAt(x, y)),
     trackThings: vi.fn((ids: readonly string[]) => {
       tracked = ids;
+      said.clear();
       report();
       return true;
     }),
@@ -113,6 +122,8 @@ function pretendGame(doc: DesignDoc) {
   };
   return {
     controller,
+    /** Leaves everything as it is on the next layout, which `refuse` then reports. */
+    throwOnNext: () => void (throwing = true),
     refuse: () => refuse({ phase: 'edit', operationId: `arena-${sent}`, message: 'no room' }),
     closed: () => applied({ phase: 'close', operationId: `arena-${sent}` }),
   };
@@ -191,8 +202,9 @@ export async function openTools({
   const { shell, unmount } = renderEditor({ categories, size, ...props });
   unmount();
   let arena!: ArenaControls;
-  function Editor({ playing = false, run = 0 }: { playing?: boolean; run?: number }) {
-    arena = useArena(controller, `game-${run}`, vi.fn());
+  type Now = { playing?: boolean; run?: number; room?: boolean };
+  function Editor({ playing = false, run = 0, room = false }: Now) {
+    arena = useArena(controller, `game-${run}`, vi.fn(), false, !room);
     return (
       <EditorShell
         {...shell}
@@ -220,7 +232,7 @@ export async function openTools({
     );
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (props: { playing?: boolean; run?: number } = {}) => (
+  const tree = (props: Now = {}) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <Editor {...props} />
@@ -247,7 +259,7 @@ export async function openTools({
     picture,
     session,
     posted,
-    game: { ...game.controller, closed: game.closed },
+    game: { ...game.controller, closed: game.closed, throwOnNext: game.throwOnNext },
     arena: () => arena,
     button,
     /** The canvas as the creator touches it. */
@@ -264,6 +276,7 @@ export async function openTools({
     play: (playing: boolean) => view.rerender(tree({ playing })),
     /** Another run of the game, whose arena is empty. */
     restart: () => act(async () => view.rerender(tree({ run: 1 }))),
+    joinRoom: () => act(async () => view.rerender(tree({ room: true }))),
   };
 }
 
@@ -311,3 +324,21 @@ export const on = (x: number, y: number) => [x * 400, 44 + y * 800 - 30] as cons
 export const rings = () => document.querySelectorAll('.selring').length;
 /** What the open properties say. */
 export const properties = () => screen.queryByText(/ here$/)?.textContent;
+
+/** One finger or the mouse, by the page point it is at. */
+export function pointer(element: Element, pointerType: 'touch' | 'mouse' = 'touch', pointerId = 1) {
+  const at = (x: number, y: number) => ({
+    pointerId,
+    isPrimary: pointerId === 1,
+    button: 0,
+    pointerType,
+    clientX: x,
+    clientY: y,
+  });
+  return {
+    down: (x: number, y: number) => fireEvent.pointerDown(element, at(x, y)),
+    move: (x: number, y: number) => fireEvent.pointerMove(element, at(x, y)),
+    up: (x: number, y: number) => fireEvent.pointerUp(element, at(x, y)),
+    cancel: () => fireEvent.pointerCancel(element, at(0, 0)),
+  };
+}

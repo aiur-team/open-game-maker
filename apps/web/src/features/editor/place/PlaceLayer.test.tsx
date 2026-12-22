@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { arenaCategories, asset, openEditor, pointer, stubAssets } from './place.testing';
+import { pointer } from '../tools/tools.testing';
+import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 vi.mock('../../../lib/api/session', () => ({

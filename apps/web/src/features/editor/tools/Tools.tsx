@@ -1,7 +1,4 @@
-import type { ComponentProps } from 'react';
-
 import { GlassBoardButton } from '../../../components/glass';
-import { useFocusable } from '../../../lib/input';
 import { useCanvasView } from '../canvas-view';
 import { EDITOR_TOOLS, EditorIcon, useEditorShell } from '../shell';
 import { usePlacedThings } from './placed-things';
@@ -19,8 +16,9 @@ export function Tools() {
     if (id === 'edit' && selected) openProperties({ id: selected.id, label: selected.label });
   };
   return EDITOR_TOOLS.map(({ id, label }) => (
-    <Tool
+    <GlassBoardButton
       key={id}
+      className="pick"
       data-editor-tool={id}
       aria-label={label}
       aria-pressed={id === tool || (id === 'trash' && overTrash)}
@@ -28,12 +26,6 @@ export function Tools() {
       onClick={() => choose(id)}
     >
       <EditorIcon name={id} />
-    </Tool>
+    </GlassBoardButton>
   ));
-}
-
-/** Registered with the controller's focus, so its shoulder buttons come to the tools too. */
-function Tool(props: ComponentProps<typeof GlassBoardButton>) {
-  const { ref } = useFocusable({ focusable: !props.disabled });
-  return <GlassBoardButton ref={ref} className="pick" {...props} />;
 }

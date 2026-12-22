@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as gamepad from '../../../lib/input/gamepad';
 import { initFocus } from '../../../lib/input';
-import { pointer } from '../place/place.testing';
-import { categories, cleanUp, openTools, settle } from './tools.testing';
+import { categories, cleanUp, openTools, pointer, settle } from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 

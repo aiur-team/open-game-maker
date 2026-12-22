@@ -7,7 +7,7 @@ import {
 } from '@ogm/contracts/input';
 
 import type { Runtime } from '../core/runtime.js';
-import { forwardTouch } from './touch.js';
+import { forwardTouch, type Area } from './touch.js';
 
 type Position = Readonly<{ x: number; y: number }>;
 type PointerRuntime = Pick<Runtime<unknown, unknown>, 'localPlayerIndex' | 'onHostInputConsumed'> & {
@@ -84,7 +84,6 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
           cancel();
           selected = controls;
         }
-        if (!controls) continue;
         if (frame.touches && frame.source === 'touch' && options.receiveTouch) {
           if (source && source !== 'touch') cancel();
           if (disposed) return;
@@ -95,6 +94,7 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
           }
           continue;
         }
+        if (!controls) continue;
         if (contacts.size && frame.source !== 'touch') cancelTouches();
         const actions = frame.actions;
         const point = actions[controls.position];
@@ -138,15 +138,19 @@ export function connectExternalPointer(runtime: PointerRuntime, options: Externa
   };
 }
 
-/** Delivers move, down, up, cancel and wheel in the chosen DOM family. Engines using click or contextmenu need their own sink. */
+/**
+ * Delivers move, down, up, cancel and wheel in the chosen DOM family. Engines using click or contextmenu need their own
+ * sink. Pass the `area` the host's positions refer to when the target does not fill it.
+ */
 export function createDomPointerSink(
   target: HTMLElement,
   family: 'pointer' | 'mouse',
+  area: () => Area = () => target.getBoundingClientRect(),
 ): ExternalPointerOptions['receive'] {
   return (event) => {
     const view = target.ownerDocument.defaultView;
     if (!view) return;
-    const bounds = target.getBoundingClientRect();
+    const bounds = area();
     const init: MouseEventInit = {
       bubbles: true,
       cancelable: true,

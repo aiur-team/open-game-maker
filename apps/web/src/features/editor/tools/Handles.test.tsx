@@ -1,8 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { pointer } from '../place/place.testing';
-import { cleanUp, creator, keys, KINDS, on, openTools, settle } from './tools.testing';
+import { cleanUp, creator, keys, KINDS, on, openTools, pointer, settle } from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 

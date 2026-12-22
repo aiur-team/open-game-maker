@@ -1,5 +1,7 @@
 import type { TextEntryOptions } from '@ogm/contracts';
 
+type LoveKey = { code: string; key: string; keyCode: number };
+
 /** Game-owned inputs for the pinned LÖVE 11.5 preset. */
 export interface LoveConfigV1 {
   version: 1;
@@ -9,7 +11,8 @@ export interface LoveConfigV1 {
   /** Stable save-format identity; change only when existing saves are incompatible. */
   saveCompatibility?: string;
   saveFiles: string[];
-  keys: Record<string, { code: string; key: string; keyCode: number }>;
+  /** The key each action presses; a stick action presses one of four keys, or two on a diagonal. */
+  keys: Record<string, LoveKey | Record<'up' | 'down' | 'left' | 'right', LoveKey>>;
   textInput?: TextEntryOptions;
   canvasId: string;
   viewport: { width: number; height: number };

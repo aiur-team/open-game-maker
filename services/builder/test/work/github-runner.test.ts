@@ -164,6 +164,27 @@ describe('GitHub work runner messages and cancel', () => {
     expect(issue.comments).toHaveLength(0);
   });
 
+  // #3667: the worker kept going after Stop. Stopped before the close, the launcher could start the ticket again.
+  it('stops the worker once the ticket is closed, and only for a ticket it cancelled', async () => {
+    const github = fakeGitHub();
+    const stopped: { issue: number; state: string }[] = [];
+    const runner = createGitHubWorkRunner({
+      issues: github.client,
+      request: github.request,
+      stopWorker: async ({ issue }) => void stopped.push({ issue, state: github.issues.get(issue)!.state }),
+    });
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    const merged = await runner.file({ ...filing, key: 'job-2' });
+    github.edit(merged.issue, (issue) => {
+      issue.state = 'closed';
+      issue.state_reason = 'completed';
+    });
+
+    await runner.cancel(ref, 'The creator stopped this change.', 'cancel-1');
+    await runner.cancel(merged, 'The creator stopped this change.', 'cancel-2');
+    expect(stopped).toEqual([{ issue: ref.issue, state: 'closed' }]);
+  });
+
   it('refuses keys that could break out of the HTML comment marker', async () => {
     const { runner } = setup();
     await expect(runner.file({ ...filing, key: 'x --> <b>' })).rejects.toThrow('Invalid work key');
