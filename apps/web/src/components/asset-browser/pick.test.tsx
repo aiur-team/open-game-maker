@@ -25,7 +25,14 @@ const catalogue = [
   track('enemy-ahead', 'battle'),
   track('not-approved', 'battle'),
 ];
-type Request = { allowed?: { ids: string[] }; editorKind?: string; editorRig?: string; results?: boolean };
+type Request = {
+  allowed?: { ids: string[] };
+  editorKind?: string;
+  editorRig?: string;
+  results?: boolean;
+  sort?: string;
+  packs?: string[];
+};
 
 afterEach(() => {
   cleanup();
@@ -58,7 +65,9 @@ function open(
       if (!input.endsWith('/browser')) return Response.json({ packs: [], nodes: [] });
       browsed.push(body);
       const category = { id: 'fantasy', label: 'Fantasy', count: assets.length, packs: 2, samples: [] };
-      const found = assets.filter(({ id }) => !body.allowed || body.allowed.ids.includes(id));
+      const found = assets.filter(
+        ({ id, pack }) => (body.allowed?.ids.includes(id) ?? true) && (body.packs?.includes(pack.id) ?? true),
+      );
       const packs: Record<string, number> = {};
       for (const { pack } of found) packs[pack.id] = (packs[pack.id] ?? 0) + 1;
       return Response.json({
@@ -140,7 +149,7 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
     {
       editorKind: 'animation',
       editorRig: 'humanoid',
-      initialPath: ['animation'],
+      initialPath: [],
       pick: { label: 'Use for Attack', single: true, onPick: animation },
     },
     [track('slash', 'moves', 'animation'), track('thrust', 'moves', 'animation')],
@@ -150,6 +159,21 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
   fireEvent.click(button('Use for Attack'));
   expect(browsed[0]).toMatchObject({ editorKind: 'animation', editorRig: 'humanoid', results: true });
   expect(animation.mock.calls).toEqual([[[expect.objectContaining({ id: 'thrust' })]]]);
+});
+
+it('sorts and filters what fits a slot, although that list starts above every category', async () => {
+  const { browsed } = open(
+    { editorKind: 'animation', initialPath: [], pick: { label: 'Use for Attack', single: true, onPick: vi.fn() } },
+    [track('slash', 'swords', 'animation'), track('thrust', 'spears', 'animation')],
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Sort: pack order' }));
+  await waitFor(() => expect(browsed.at(-1)).toMatchObject({ sort: 'az' }));
+  fireEvent.click(button('Filter'));
+  const filter = within(screen.getByRole('dialog', { name: 'Filter' }));
+  fireEvent.click(await filter.findByRole('checkbox', { name: 'spears' }));
+  fireEvent.click(filter.getByRole('button', { name: 'Apply filters' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select slash' })).toBeNull());
+  expect(await screen.findByRole('button', { name: 'Select thrust' })).toBeVisible();
 });
 
 it('offers nothing for a slot when an older API did not keep what does not fit out of the list', async () => {

@@ -32,7 +32,6 @@ export function EditorAssetBrowser({
   game,
   opener,
   host = document.body,
-  grab = false,
   onClose,
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
@@ -42,15 +41,13 @@ export function EditorAssetBrowser({
   game?: EditorGame;
   opener?: HTMLButtonElement;
   host?: HTMLElement;
-  /** The board's handle, for Editor v2. */
-  grab?: boolean;
   onClose(): void;
 }) {
   useOnlySheet(onClose);
   return (
     <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label}>
-        {grab ? <div className="editor-asset-browser-grab" aria-hidden="true" /> : null}
+        <div className="editor-asset-browser-grab" aria-hidden="true" />
         <AssetBrowser
           {...browser}
           surface="picks"

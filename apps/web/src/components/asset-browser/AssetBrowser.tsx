@@ -215,7 +215,7 @@ export function AssetBrowser({
   const packList = useQuery({
     queryKey: ['catalogue-packs', user],
     queryFn: ({ signal }) => cataloguePacks(signal),
-    enabled: path.length > 0,
+    enabled: path.length > 0 || listed,
     staleTime: 300_000,
     retry: false,
   });
@@ -586,7 +586,7 @@ export function AssetBrowser({
       }
       packs={packFilter}
       facet={viewFacet}
-      sort={path.length ? { value: sort, onCycle: () => setSort(sorts[sort]), onChange: setSort } : undefined}
+      sort={path.length || listed ? { value: sort, onCycle: () => setSort(sorts[sort]), onChange: setSort } : undefined}
       selected={selected}
       onToggle={selection.toggle}
       onClear={selection.clear}

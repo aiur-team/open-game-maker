@@ -69,7 +69,7 @@ afterEach(() => {
 it.each(screens)(
   'selects and rates assets in %s as on every other screen',
   { timeout: 30_000 },
-  async (_, assets, openScreen) => {
+  async (name, assets, openScreen) => {
     stubCatalogue(assets);
     openScreen();
     const [first, second, third] = assets.map(({ title }) => title) as [string, string, string];
@@ -100,6 +100,8 @@ it.each(screens)(
     fireEvent.click(button(`Select ${third}`));
     fireEvent.click(bar.getByRole('button', { name: 'Thumbs up on the selection' }));
     fireEvent.click(bar.getByRole('button', { name: 'Apply to the selection' }));
+    // What was just allowed for a slot stays selected, because it still has to go in it.
+    if (name === 'an editor slot') fireEvent.click(button('Clear the selection'));
 
     // Without a selection, the bar counts the ratings and opens them, newest first.
     fireEvent.click(await screen.findByRole('button', { name: 'Edit ratings, 2 thumbs up, 1 thumbs down, 1 note' }));
