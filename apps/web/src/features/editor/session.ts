@@ -10,7 +10,7 @@ import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
 import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
 import { intentSfx, type EditorSfx } from './sfx';
-import { answerOf, isUnanswered, newest, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
+import { answerOf, isUnanswered, samePatches, soon, UnsentEdits, type UnsentEdit } from './unsent-edits';
 
 import type { DesignSnapshot, InstanceResetRequest, LeaseResult, TransactionBody, TransactionPostResult } from './api';
 import { coalesceIntents, toTransactionBody, type EditorIntent } from './transactions';
@@ -570,7 +570,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     const readOnly = { saved: 'read-only', readOnly: true, error } as const;
     store.setState(readOnly);
     try {
-      const snapshot = await newest(options.api.getSnapshot, store);
+      const snapshot = await unsent.newest();
       if (isActive()) showSnapshot(snapshot, readOnly);
     } catch {
       if (isActive()) store.setState(readOnly);

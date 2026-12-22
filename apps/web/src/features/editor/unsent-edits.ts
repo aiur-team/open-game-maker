@@ -65,6 +65,8 @@ export class UnsentEdits {
   private saved: DesignDoc | undefined;
   /** Somebody else has changed the saved design. */
   private behind = false;
+  /** The newest revision of the saved design that this page has heard of. */
+  private heard = 0;
   private sending = false;
   /** Tries without an answer since the last one. */
   private misses = 0;
@@ -109,6 +111,7 @@ export class UnsentEdits {
 
   /** Takes a change of the saved design, unless nothing waits any more, though the last answer may still be on its way. */
   receive(transaction: Transaction): boolean {
+    this.heard = transaction.rev;
     if (!this.sending || !this.open) return false;
     const isFirst = this.isFirst(transaction);
     if (isFirst) this.line[0]!.logged = transaction.rev;
@@ -116,6 +119,14 @@ export class UnsentEdits {
     this.behind = !isFirst;
     this.wake();
     return true;
+  }
+
+  /** The saved design, read again if somebody else has saved while it was read. */
+  async newest(): Promise<DesignSnapshot> {
+    const { getSnapshot } = this.session.options.api;
+    let snapshot = await getSnapshot();
+    for (let again = 0; again < 5 && snapshot.rev < this.heard; again += 1) snapshot = await getSnapshot();
+    return snapshot;
   }
 
   private get open(): boolean {
@@ -292,13 +303,6 @@ function sayNotSavedYet(): () => void {
 /** The server knows how to undo a step once it has saved it, so an Undo made in the gap learns it late. */
 function withUndoCommands({ intent, undoes }: UnsentEdit): EditorIntent {
   return undoes ? { ...intent, commands: undoes.inverseCommands ?? [] } : intent;
-}
-
-/** The saved design, read again if somebody else has saved while it was read. */
-export async function newest(read: () => Promise<DesignSnapshot>, store: StoreApi<EditorSessionState>) {
-  let snapshot = await read();
-  for (let again = 0; again < 5 && snapshot.rev < store.getState().headRev; again += 1) snapshot = await read();
-  return snapshot;
 }
 
 const isAway = (status: number) => status >= 500 || status === 408 || status === 429;

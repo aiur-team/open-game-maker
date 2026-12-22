@@ -91,13 +91,22 @@ describe('a tab that another one has taken over from', () => {
     }
   });
 
-  it('shows it also when that one saves while this one reads the design', async () => {
-    const { server, store, another } = open();
-    const lost = store.getState().loseLease('other-session');
-    store.getState().receive(another('light', 'cave'));
-    await lost;
-    expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: 5, doc: server.doc });
-  });
+  it.each([false, true])(
+    'shows it also when that one saves while this one reads the design (behind: %s)',
+    async (behind) => {
+      const { server, store, edit, another } = open();
+      if (behind) {
+        server.is = 'away';
+        await edit('light', 'night');
+        store.getState().receive(another('fog', true));
+        server.is = 'well';
+      }
+      const lost = store.getState().loseLease('other-session');
+      store.getState().receive(another('light', 'cave'));
+      await lost;
+      expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: server.rev, doc: server.doc });
+    },
+  );
 });
 
 describe('an answer that gets lost after the stream has brought the change', () => {
