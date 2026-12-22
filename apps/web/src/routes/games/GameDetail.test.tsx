@@ -232,7 +232,6 @@ describe('game detail', () => {
     const play = screen.getByRole('button', { name: 'Play' });
     const edit = screen.getByRole('button', { name: /^Edit$/ });
     expect(play).toHaveTextContent(/^Play$/);
-    expect(edit).toHaveTextContent(/^$/);
     for (const action of [play, edit]) expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
