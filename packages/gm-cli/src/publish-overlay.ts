@@ -61,7 +61,7 @@ export function publishSourceIntegrityProblem(
         ...sourcePaths,
         `:(exclude)${buildPrefix}public/a/**`,
         `:(exclude)${buildPrefix}public/assets/**`,
-        ...(overlay ? [`:(exclude)${buildPrefix}generated/**`] : []),
+        `:(exclude)${buildPrefix}generated/**`,
       ])
     : undefined;
   const sourceStatus = git(['status', '--porcelain', '--untracked-files=all', ...sourcePaths]);

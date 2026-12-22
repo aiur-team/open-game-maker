@@ -42,7 +42,7 @@ export function createEngine() {
       context.fillStyle = '#161922';
       context.fillRect(0, 0, 320, 180);
       context.fillStyle = `hsl(${(hue! / 256) * 360} 80% ${held ? 75 : 55}%)`;
-      context.fillRect(x! + 24, 82, 16, 16);
+      context.fillRect(x! + 24, 30, 80, 120);
     },
     state: () => ({ held, gain, ticks, audioTicks }),
   };

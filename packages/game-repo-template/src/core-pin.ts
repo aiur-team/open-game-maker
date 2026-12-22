@@ -18,6 +18,8 @@ import {
   type RunCommand,
 } from '@ogm/core-release';
 
+import { cleanBuild } from './clean-build.js';
+
 const ROOTS = ['@gm/sdk', '@ogm/contracts'];
 const KIT = 'packages/gm-verify/src/shims/conformance.ts';
 // The #2694 conformance kit imports nothing, so its one source file is the package; it moves with the core pin.
@@ -86,7 +88,7 @@ export async function assembleCorePin(input: {
   if (dirty.trim() !== '') throw new Error(`the core checkout has local changes:\n${dirty}`);
   // Stale `dist/` output would be vendored under this commit's name.
   const filters = order.flatMap((pkg) => ['--filter', pkg.name]);
-  await must(run, 'pnpm', [...filters, 'run', 'build'], coreRoot);
+  await cleanBuild(order, () => must(run, 'pnpm', [...filters, 'run', 'build'], coreRoot));
   const names = new Map(order.map((pkg) => [pkg.name, pkg.name]));
   const versions = new Map(order.map((pkg) => [pkg.name, coreVersion(pkg.version, sha)]));
   const work = await mkdtemp(join(tmpdir(), 'ogm-core-pin-'));

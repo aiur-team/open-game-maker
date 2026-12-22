@@ -1,6 +1,7 @@
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import { summarizeBoundaryVerdict } from '../result.js';
+import { corePinRule } from './core-pin.js';
 import { denylistRule } from './rules/denylist.js';
 import { gameFolderRule } from './rules/game-folder.js';
 import { derivativeRightsRule, lockTransitionRule } from './rules/lock-transition.js';
@@ -21,6 +22,7 @@ export const boundaryRules: readonly BoundaryRule[] = [
   secretRule,
   piiRule,
   vendoredRule,
+  corePinRule,
   rightsRule,
   derivativeRightsRule,
   lockTransitionRule,
