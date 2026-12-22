@@ -86,7 +86,9 @@ test('a room pause freezes both game frames until the shared countdown ends', as
     );
     await owner.evaluate(() => (window as Window & { __ogmHost: { room: { play(): void } } }).__ogmHost.room.play());
     await expect.poll(() => room.state.phase).toBe('playing');
-    await owner.getByRole('button', { name: 'Menu' }).click({ force: true });
+    // Escape pauses the room as the Menu button does (#3774), once the page has left the editor.
+    await expect(owner.locator('.is-game-playing')).toBeVisible();
+    await owner.keyboard.press('Escape');
     await expect(peer.getByText('Paused by owner')).toBeVisible();
     await expect.poll(() => framePaused(owner)).toBe(true);
     await expect.poll(() => framePaused(peer)).toBe(true);
