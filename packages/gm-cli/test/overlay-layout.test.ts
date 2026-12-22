@@ -74,6 +74,15 @@ it('checks and builds a root-relative vendored asset from the overlay lock', asy
   expect((await gm(['check', 'assets', '--repo-visibility', 'private'], { cwd: root, env })).code).toBe(1);
 });
 
+it('checks presentation images against the overlay manifest', async () => {
+  const { root, overlay } = fork();
+  for (const cwd of [root, overlay, join(root, 'game')]) {
+    const checked = await gm(['check', 'images'], { cwd });
+    expect(checked.err).toEqual([]);
+    expect(checked.code).toBe(0);
+  }
+});
+
 it('refuses a linked overlay marker before using its metadata', () => {
   const root = tempDir();
   const target = tempDir();
