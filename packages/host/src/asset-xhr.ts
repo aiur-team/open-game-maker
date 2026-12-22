@@ -248,7 +248,7 @@ export function installAssetXhr(
       return this.xml;
     }
     private fire(type: string, bytes = 0, size = 0) {
-      const total = Number.isFinite(size) && size >= bytes ? size : 0;
+      const total = size >= bytes ? size : 0;
       const event =
         type === 'readystatechange'
           ? new NativeEvent(type)
@@ -369,7 +369,7 @@ export function installAssetXhr(
           }
           this.state(this.LOADING);
           if (!this.active || sequence !== this.sequence) return;
-          this.fire('progress', buffer.byteLength, Number(this.headers.get('content-length')));
+          this.fire('progress', buffer.byteLength, buffer.byteLength);
           if (!this.active || sequence !== this.sequence) return;
           if (this.kind === 'arraybuffer') this.result = buffer;
           else if (this.kind === 'blob') this.result = new NativeBlob([buffer], { type: mime.split(';', 1)[0] });

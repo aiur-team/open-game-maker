@@ -105,6 +105,8 @@ it.each([
   await frame.arrive('data.bin', 1_500);
   frame.finish('data.bin');
   await vi.waitFor(() => expect(xhr.readyState).toBe(4));
+  // The last report names the whole size too: a bar must not fall back when the file is complete.
+  expect(events.at(-1)).toEqual([4_000, 4_000]);
   expect((xhr.response as ArrayBuffer).byteLength).toBe(4_000);
 });
 
