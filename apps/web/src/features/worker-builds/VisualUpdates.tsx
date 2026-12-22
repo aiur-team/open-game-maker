@@ -1,12 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
-
 import { GlassButton, GlassTaskSection } from '../../components/glass';
-import { api } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { blobUrl } from '../../lib/blob-url';
-
-type Stills = { stills: { id: string; at: string; lane: string; blobId: string }[]; pending: number };
+import type { useTaskStills } from './useTaskReads';
 
 /** The board's age words: "3 min ago", "1 h ago". */
 function age(at: string, now: number) {
@@ -18,39 +13,11 @@ function age(at: string, now: number) {
 }
 
 /* WorkflowProgress.dc.html "Visual updates": the stills its workers took, newest first. No stills, no section. */
-export function VisualUpdates({ path, scope }: { path: string; scope: readonly unknown[] }) {
-  const viewId = useId();
-  const feed = useQuery({
-    queryKey: ['ticket-workflow-stills', ...scope, viewId],
-    queryFn: ({ signal }) => api<Stills>(path, { signal }),
-    staleTime: 0,
-    retry: false,
-    refetchOnMount: 'always',
-    // A still being copied arrives on a later read.
-    refetchInterval: ({ state }) => (state.data?.pending ? 5_000 : 30_000),
-  });
-  const data = feed.isFetchedAfterMount && feed.isSuccess ? feed.data : undefined;
-  const loading = !feed.isFetchedAfterMount || (data?.stills.length === 0 && data.pending > 0);
-  if (!loading && data?.stills.length === 0) return null;
+export function VisualUpdates({ data, failed, readAt, retry }: ReturnType<typeof useTaskStills>) {
+  if (data && !data.stills.length && !data.pending) return null;
   return (
     <GlassTaskSection label="Visual updates">
-      {loading && (
-        <div className="ogm-glass-pane pane skeleton" role="status" aria-label="Loading visual updates">
-          <i />
-          <i />
-          <i />
-        </div>
-      )}
-      {feed.isFetchedAfterMount && feed.isError && (
-        <div className="ogm-glass-pane pane state-message" role="alert">
-          <h4>Couldn’t load visual updates</h4>
-          <p>Check your connection and try again.</p>
-          <GlassButton size="sm" className="btn sm" onClick={() => void feed.refetch()}>
-            Try again
-          </GlassButton>
-        </div>
-      )}
-      {data && data.stills.length > 0 && (
+      {data?.stills.length ? (
         <div className="feed-grid">
           {data.stills.map(({ id, at, lane, blobId }) => (
             <figure key={id}>
@@ -66,11 +33,25 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
                   </time>
                 </b>
                 {/* Each read refreshes the age. */}
-                <span>{age(at, feed.dataUpdatedAt)}</span>
+                <span>{age(at, readAt)}</span>
                 <span>{lane}</span>
               </figcaption>
             </figure>
           ))}
+        </div>
+      ) : failed ? (
+        <div className="ogm-glass-pane pane state-message" role="alert">
+          <h4>Couldn’t load visual updates</h4>
+          <p>Check your connection and try again.</p>
+          <GlassButton size="sm" className="btn sm" onClick={retry}>
+            Try again
+          </GlassButton>
+        </div>
+      ) : (
+        <div className="ogm-glass-pane pane skeleton" role="status" aria-label="Loading visual updates">
+          <i />
+          <i />
+          <i />
         </div>
       )}
     </GlassTaskSection>

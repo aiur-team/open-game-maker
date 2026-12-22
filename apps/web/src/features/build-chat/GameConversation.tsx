@@ -248,7 +248,7 @@ export function GameConversation({
   if (taskJobId) return content;
   return (
     <section className="build-chat-chat" aria-label={`Private chat for ${title}`}>
-      {onBack && <ChatHead title={title} onBack={onBack} />}
+      {onBack && <ChatHead title={title} gameId={gameId} onBack={onBack} />}
       {content}
     </section>
   );

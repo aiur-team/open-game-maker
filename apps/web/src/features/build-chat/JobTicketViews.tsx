@@ -44,6 +44,7 @@ export function useJobTicketViews(
   const read = useTaskRead(task, creatorId);
   const detail = useTaskDetail(read);
   const picture = useTaskPicture(task, creatorId, {
+    read,
     detail: detail.data,
     rows: messages,
     canRead: data.canReadReviews,

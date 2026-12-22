@@ -11,7 +11,6 @@ it('names the task over the picture of its work', () => {
   );
   const header = container.querySelector('header.ticket-chat-header') as HTMLElement;
   expect(header).toHaveAttribute('data-image');
-  expect(header.querySelector('.ticket-chat-cover')).toBeNull();
   expect(header.style.getPropertyValue('--ticket-image')).toBe('url("/blobs/sha256/abc")');
   expect(within(header).getByRole('heading', { name: 'Fix door angles' })).toBeVisible();
   // The state and percent live in the Task tab, so the header never repeats them.
@@ -21,11 +20,16 @@ it('names the task over the picture of its work', () => {
   expect(back).toHaveBeenCalledOnce();
 });
 
-// "if we load the logo in the header, we can remove the text game name": a logo is words, so no words go over it.
-it('sets the game’s cover beside the title, never behind it', () => {
-  const { container } = render(<TicketChatHeader title="Fix door angles" image="/cover.png" cover onBack={() => {}} />);
-  expect(container.querySelector('header')).not.toHaveAttribute('data-image');
-  expect(screen.getByRole('heading').nextElementSibling).toHaveClass('ticket-chat-cover');
+// Kevin 2026-12-22: "defaults to game logo+thum to background of nav when no relevant screenshot exists for the convo".
+it.each([
+  ['with its logo painted in', { image: '/cover.png' }, ['url("/cover.png")', '']],
+  ['under its logo', { image: '/cover.png', logo: '/logo.png' }, ['url("/cover.png")', 'url("/logo.png")']],
+  ['as a logo alone', { logo: '/logo.png' }, ['', 'url("/logo.png")']],
+])('stands on the game’s cover %s', (_name, picture, layers) => {
+  const { container } = render(<TicketChatHeader title="Fix door angles" {...picture} onBack={() => {}} />);
+  const header = container.querySelector('header')!;
+  expect(header).toHaveAttribute('data-image');
+  expect(['--ticket-image', '--ticket-logo'].map((name) => header.style.getPropertyValue(name))).toEqual(layers);
 });
 
 it('leaves out the picture until there is one, and the menu inside the editor, which has its own', () => {

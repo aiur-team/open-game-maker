@@ -81,6 +81,19 @@ export function useTaskDetail(read: TaskRead) {
   return { data, failed: error !== null, retry: () => void detail.refetch() };
 }
 
+type TaskStills = { stills: { id: string; at: string; lane: string; blobId: string }[]; pending: number };
+
+/** The stills its workers took, newest first. */
+export function useTaskStills(read: TaskRead) {
+  const stills = useQuery({
+    ...readOptions<TaskStills>(read, 'stills'),
+    // A still being copied arrives on a later read.
+    refetchInterval: ({ state }) => (state.data?.pending ? 5_000 : 30_000),
+  });
+  const { data, error } = useAnswer(stills, read);
+  return { data, failed: error !== null, readAt: stills.dataUpdatedAt, retry: () => void stills.refetch() };
+}
+
 /** The model a task runs on. Saving writes the new answer under `queryKey`. */
 export function useTaskModel(read: TaskRead) {
   const options = readOptions<TicketAgentView>(read, 'model');

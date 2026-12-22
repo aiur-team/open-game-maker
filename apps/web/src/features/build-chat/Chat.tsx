@@ -232,7 +232,13 @@ export function Chat({
   return (
     <TaskScope layout={ticketViews.layout} thread={ticketViews.thread}>
       <section className="build-chat-chat" aria-label={`${title} build chat`}>
-        <ChatHead title={title} onBack={onBack} costPills={costPills} heading={heading && !ticketViews.ticketChat} />
+        <ChatHead
+          title={title}
+          gameId={target.gameId}
+          onBack={onBack}
+          costPills={costPills}
+          heading={heading && !ticketViews.ticketChat}
+        />
         {ticketViews.navigation}
         {paused && (
           <p className="build-chat-paused" role="status">

@@ -21,7 +21,7 @@ import { useReviewLayout } from './TicketReviewLayout';
 import { TicketScenes } from './TicketScenes';
 import { eventLabel, TicketWorkflow } from './TicketWorkflow';
 import { useTaskOrder } from './useBuildOrder';
-import { useTaskWorkflow, type useTaskDetail, type TaskRead } from './useTaskReads';
+import { useTaskStills, useTaskWorkflow, type useTaskDetail, type TaskRead } from './useTaskReads';
 import { useWorkers } from './useWorkers';
 import { VisualUpdates } from './VisualUpdates';
 import './task-details.css';
@@ -52,6 +52,7 @@ export function TaskDetails({
   const layout = useReviewLayout();
   const { gameId, ticket } = task;
   const workflow = useTaskWorkflow(read);
+  const stills = useTaskStills(read);
   const { order, item } = useTaskOrder(gameId, ticket, creatorId);
   const workers = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
   const worker = workers.activity.find((entry) => entry.worker.ticket === ticket)?.worker;
@@ -87,9 +88,7 @@ export function TaskDetails({
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow}>
-        {creatorId && <VisualUpdates path={read.path('stills')} scope={read.key} />}
-      </TicketWorkflow>
+      <TicketWorkflow {...workflow}>{creatorId && <VisualUpdates {...stills} />}</TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
       {data && <TicketScenes gameId={gameId} ticket={ticket} />}
       {data && <TicketMedia media={data.media} />}

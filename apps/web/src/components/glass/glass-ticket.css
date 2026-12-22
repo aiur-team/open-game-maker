@@ -209,8 +209,28 @@
   display: block;
   background: var(--resources-art-1);
 }
+/* chat.css .ticket-image-nav: the picture of the conversation fills its header (Kevin 2026-12-22, at every size). */
+.ticket-image-nav[data-image]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    var(--ticket-image-shade),
+    var(--ticket-logo, none) center / auto 76% no-repeat,
+    var(--ticket-image, none) center 52% / cover;
+  content: '';
+  pointer-events: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* The title stands in the middle and gives way only to what needs the room beside it. */
 .tkm-h {
-  display: flex;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
   padding: 14px 16px 14px 14px;
@@ -225,11 +245,8 @@
   object-fit: cover;
 }
 .tkm-h .tt {
-  flex: 1;
+  grid-column: 2;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 .ogm-board .tkm-h .tt h2 {
   overflow: hidden;
@@ -245,6 +262,8 @@
   font-size: calc(18px * var(--ogm-text-scale, 1));
 }
 .tkm-h .tkm-act {
+  grid-column: 3;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 8px;

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { HeaderPicture } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
 import { useGames } from '../../routes/games/useGames';
@@ -8,6 +9,7 @@ import type { ConversationTarget } from './review-conversation-target';
 import { roundImage } from './ticket-thread';
 import type { TicketDetailView } from './TicketDetail';
 import { ticketRounds } from './ticket-rounds';
+import { useTaskStills, type TaskRead } from './useTaskReads';
 
 /** How many requests wait on the creator outside this task, from the menu's own feed. */
 export function useRequestsElsewhere(target: ConversationTarget, creatorId?: string) {
@@ -22,17 +24,31 @@ export function useRequestsElsewhere(target: ConversationTarget, creatorId?: str
   }).length;
 }
 
+/** A game's own picture: its cover, with its logo where the cover has none painted in. */
+export function useGamePicture(gameId: string | undefined): HeaderPicture {
+  const { data: session } = useSession();
+  const games = useGames(session?.user && gameId ? 'creator' : undefined);
+  const game = Array.isArray(games.data) ? games.data.find(({ id }) => id === gameId) : undefined;
+  return { image: game?.coverUrl ?? undefined, logo: (!game?.logoInArt && game?.logoUrl) || undefined };
+}
+
 /**
- * The picture that goes with a task's title: the newest its agent took, posted in the chat or asked about. Until there
- * is one the game's cover, with its logo, stands in. The creator's own uploads never count.
+ * The picture behind a task's title: the newest its agent took, posted in the chat or asked about. Until there is one
+ * the game's own stands in (Kevin 2026-12-22). The creator's own uploads never count.
  */
 export function useTaskPicture(
   target: ConversationTarget | undefined,
   creatorId: string | undefined,
-  { detail, rows, canRead }: { detail?: TicketDetailView; rows: readonly StreamedChatMessage[]; canRead: boolean },
-) {
+  {
+    read,
+    detail,
+    rows,
+    canRead,
+  }: { read: TaskRead; detail?: TicketDetailView; rows: readonly StreamedChatMessage[]; canRead: boolean },
+): HeaderPicture {
   const task = target && !('source' in target) ? target : undefined;
-  const games = useGames(creatorId && task ? 'creator' : undefined);
+  const game = useGamePicture(creatorId && task?.gameId);
+  const stills = useTaskStills(read);
   const rounds = useQuery(ticketRounds(task?.gameId, task?.ticket, creatorId));
   const taken = [
     ...rows.map(({ actor, kind, media, at }) => ({
@@ -43,6 +59,7 @@ export function useTaskPicture(
       url: kind === 'image' ? blobUrl(blobId) : undefined,
       at: capturedAt,
     })),
+    ...(stills.data?.stills ?? []).map(({ blobId, at }) => ({ url: blobUrl(blobId), at })),
     ...(canRead ? (rounds.data?.rounds ?? []) : []).map((round) => ({ url: roundImage(round), at: round.postedAt })),
   ].filter(({ url }) => url);
   const time = (at: string | null | undefined) => Date.parse(at ?? '') || 0;
@@ -50,6 +67,5 @@ export function useTaskPicture(
     (best, picture) => (!best || time(picture.at) >= time(best.at) ? picture : best),
     undefined,
   );
-  const game = Array.isArray(games.data) ? games.data.find(({ id }) => id === task?.gameId) : undefined;
-  return newest?.url ? { image: newest.url } : { image: game?.coverUrl ?? undefined, cover: true };
+  return newest ? { image: newest.url } : game;
 }

@@ -5,22 +5,31 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { StreamedChatMessage } from '../build-chat/stream';
 import type { TicketDetailView } from './TicketDetail';
-import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { useGamePicture, useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { useTaskRead } from './useTaskReads';
 
-const state = vi.hoisted(() => ({ rounds: [] as object[], tasks: [] as object[] }));
+const state = vi.hoisted(() => ({
+  rounds: [] as object[],
+  stills: [] as object[],
+  tasks: [] as object[],
+  games: [] as object[],
+}));
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'owner' }, session: { id: 's' } } }),
 }));
 vi.mock('../../routes/games/useGames', () => ({
-  useGames: () => ({ data: [{ id: 'game', coverUrl: 'https://media.example.test/cover.png' }] }),
+  useGames: () => ({ data: state.games }),
 }));
 vi.mock('../game-menu/useTasks', () => ({ useTasks: () => ({ tasks: state.tasks }) }));
 
+const cover = { image: 'https://media.example.test/cover.png' };
 beforeEach(() => {
   state.rounds = [];
+  state.stills = [];
+  state.games = [{ id: 'game', coverUrl: cover.image, logoInArt: true }];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ rounds: state.rounds })),
+    vi.fn(async () => Response.json({ rounds: state.rounds, stills: state.stills, pending: 0 })),
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -46,15 +55,30 @@ const round = (at: string) => ({
 });
 const task = { gameId: 'game', ticket: '41', title: 'Fix door angles' };
 const picture = (input: Partial<Parameters<typeof useTaskPicture>[2]>) =>
-  renderHook(() => useTaskPicture(task, 'owner', { rows: [], canRead: true, ...input }), { wrapper }).result;
+  renderHook(
+    () => useTaskPicture(task, 'owner', { read: useTaskRead(task, 'owner'), rows: [], canRead: true, ...input }),
+    { wrapper },
+  ).result;
 
 /* Kevin 2026-12-22: "once an agent chat has established a preview screenshot, either defined in the ticket or by the
    agent, replace the game logo with the preview screenshot relevant to the work of the ticket". */
 it('shows the game’s cover until the task has a picture of its own', () => {
-  expect(picture({}).current).toEqual({ image: 'https://media.example.test/cover.png', cover: true });
-  const { image, cover } = picture({ detail: detail('2026-12-20T10:00:00Z') }).current;
-  expect(image).toContain('a'.repeat(64));
-  expect(cover).toBeUndefined();
+  expect(picture({}).current).toEqual(cover);
+  const own = picture({ detail: detail('2026-12-20T10:00:00Z') }).current;
+  expect(own.image).toContain('a'.repeat(64));
+  expect(own.logo).toBeUndefined();
+});
+
+// Kevin 2026-12-22: "defaults to game logo+thum". A cover painted with the game's name needs no second one.
+it('adds the game’s logo where its cover has none', () => {
+  const read = () => renderHook(() => useGamePicture('game'), { wrapper }).result.current;
+  const logo = 'https://media.example.test/logo.png';
+  state.games = [{ id: 'game', coverUrl: cover.image, logoUrl: logo, logoInArt: true }];
+  expect(read()).toEqual(cover);
+  state.games = [{ id: 'game', coverUrl: cover.image, logoUrl: logo }];
+  expect(read()).toEqual({ ...cover, logo });
+  state.games = [{ id: 'game', coverUrl: null, logoUrl: logo }];
+  expect(read()).toEqual({ logo });
 });
 
 it('takes the newest picture, wherever the agent posted it', async () => {
@@ -64,15 +88,19 @@ it('takes the newest picture, wherever the agent posted it', async () => {
   state.rounds = [round('2026-12-20T12:00:00Z')];
   const asked = picture({ detail: early });
   await waitFor(() => expect(asked.current.image).toBe('https://media.example.test/round.png'));
+  // The ones under "Visual updates", which nobody posts in the chat.
+  state.stills = [{ id: 'd', at: '2026-12-20T13:00:00Z', lane: 'Doors', blobId: blob('d') }];
+  const saved = picture({ detail: early });
+  await waitFor(() => expect(saved.current.image).toContain('ddd'));
 });
 
 it('never uses what the creator uploaded, or a review the viewer may not read', async () => {
-  expect(picture({ rows: [row('creator', 'c', '2026-12-20T11:00:00Z')] }).current.cover).toBe(true);
+  expect(picture({ rows: [row('creator', 'c', '2026-12-20T11:00:00Z')] }).current).toEqual(cover);
   state.rounds = [round('2026-12-20T12:00:00Z')];
   const refused = picture({ canRead: false });
   await waitFor(() => expect(fetch).toHaveBeenCalled());
   await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(refused.current.cover).toBe(true);
+  expect(refused.current).toEqual(cover);
 });
 
 // The orange number on the menu is about other places: this task's own requests are already on screen.

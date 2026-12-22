@@ -9,6 +9,7 @@ import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
 import { GlassDialog } from '../../components/glass';
 import { conversationKey } from '../worker-builds/review-conversation-target';
 import { TicketChatHeader } from '../worker-builds/TicketChatHeader';
+import { useGamePicture } from '../worker-builds/useTaskHeader';
 import { TicketConversation } from '../worker-builds/TicketConversation';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { conversationJobQueryKey, useConversation } from './conversation';
@@ -80,6 +81,7 @@ function JobWindow({ job, creatorId, close }: { job: MemberJob; creatorId?: stri
 
 /** A job without a task yet has only its chat, under the task window's header. */
 function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
+  const picture = useGamePicture(job.gameId);
   return (
     <GlassDialog
       backdropClassName="job-conversation-backdrop"
@@ -89,7 +91,7 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
       renderHeading={(_title, id) => (
         <>
           <GlowBackdrop presentation="canvas" />
-          <TicketChatHeader title={job.plan.title} titleId={id} onBack={close} />
+          <TicketChatHeader title={job.plan.title} titleId={id} {...picture} onBack={close} />
           <JobChat job={job} title={buildChatTitle(job.branchId, job.plan.title)} onClose={close} />
         </>
       )}

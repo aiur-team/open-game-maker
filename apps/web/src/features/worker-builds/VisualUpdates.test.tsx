@@ -2,10 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { useTaskRead, useTaskStills } from './useTaskReads';
 import { VisualUpdates } from './VisualUpdates';
+
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'owner' }, session: { id: 's' } } }),
+}));
 
 const PATH = '/games/game/tickets/12/stills';
 const HASH = `sha256:${'a'.repeat(64)}`;
+const Section = () => <VisualUpdates {...useTaskStills(useTaskRead({ gameId: 'game', ticket: '12' }, 'owner'))} />;
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -16,7 +22,7 @@ function show(...replies: (() => Response | Promise<Response>)[]) {
   vi.stubGlobal('fetch', fetch);
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <VisualUpdates path={PATH} scope={['owner', 'game', '12', false]} />
+      <Section />
     </QueryClientProvider>,
   );
   return fetch;
@@ -75,7 +81,7 @@ it('never shows a prior visit’s stills before a fresh access check', async () 
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
   const view = () => (
     <QueryClientProvider client={client}>
-      <VisualUpdates path={PATH} scope={['owner', 'game', '12', false]} />
+      <Section />
     </QueryClientProvider>
   );
   vi.stubGlobal(

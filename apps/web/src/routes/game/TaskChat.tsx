@@ -7,7 +7,7 @@ import { Chat } from '../../features/build-chat/Chat';
 import { chatWorkQuery } from '../../features/build-chat/chat-work';
 import { restoreComposerDraft } from '../../features/build-chat/composer-attachments';
 import { PanelNavigationContext, usePanelNavigation } from '../../features/editor/panel-navigation';
-import { TicketChatHeader } from '../../features/worker-builds/TicketChatHeader';
+import { ChatHead } from '../../features/build-chat/ChatHead';
 
 type Panel = RefObject<HTMLDivElement | null>;
 const messageBox = (panel: Panel) => panel.current?.querySelector('aiur-composer');
@@ -48,7 +48,9 @@ export function TaskChat({
     <PanelNavigationContext value={{ ...navigation, closeChat: onBack, openTask: onOpenTask }}>
       <div ref={panel} style={{ display: 'contents' }} {...trackFocus} {...escapeTo(onBack)}>
         {/* The chat draws the header itself once the task is filed. */}
-        {job?.aiurIssueNumber == null && <TicketChatHeader title={job?.plan.title ?? ''} onBack={onBack} />}
+        {job?.aiurIssueNumber == null && (
+          <ChatHead title={job?.plan.title ?? ''} gameId={job?.gameId} onBack={onBack} />
+        )}
         <Chat
           jobId={jobId}
           job={job ?? undefined}

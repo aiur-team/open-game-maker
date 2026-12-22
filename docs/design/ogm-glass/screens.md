@@ -134,7 +134,7 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 
 ## Chat and Requests (Kevin 2026-12-20)
 
-A task opens in one window everywhere (Kevin 2026-12-22): from a chat, the editor, the menu, a request list or Activity. Its header is the task's title over the task's own screenshot. On a phone or tablet the window has Messages and Task tabs; on desktop the details sit beside the messages. An open request stays fixed at the bottom of Messages. Collapse it to reveal the composer. Replies to requests and agent messages retain a quoted source.
+A task opens in one window everywhere (Kevin 2026-12-22): from a chat, the editor, the menu, a request list or Activity. Its header is the task's title in the middle over the newest picture of its work, or the game's cover and logo until there is one. On a phone or tablet the window has Messages and Task tabs; on desktop the details sit beside the messages. An open request stays fixed at the bottom of Messages. Collapse it to reveal the composer. Replies to requests and agent messages retain a quoted source.
 
 The details run in one order: the context card (state, running time, one progress bar with its percent, latest activity), the requests that need an answer, Waits on, the workflow stages and timeline, Unblocks, then scenes and media. Waits on shows only while unfinished work blocks the task. Stages show only when the task has a workflow.
 

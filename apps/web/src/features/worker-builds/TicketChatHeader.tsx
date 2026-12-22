@@ -1,49 +1,42 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { GlassOrb, GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { GlassOrb, GlassPinnedNav, GlassSegmented, headerPicture, type HeaderPicture } from '../../components/glass';
 import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
 import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import type { TaskTab } from './TicketReviewLayout';
 import './ticket-chat.css';
 
 /**
- * A task's chat header (TicketChat.dc.html lines 20-28; Kevin 2026-12-22): back, the task's title over the picture of its
- * work and, outside the editor, the menu with the requests that wait elsewhere. The game's cover stands beside the title
- * instead, since its logo is words too.
+ * A task's chat header (TicketChat.dc.html lines 20-28; Kevin 2026-12-22): back, the task's title in the middle over the
+ * picture of its work and, outside the editor, the menu with the requests that wait elsewhere.
  */
 export function TicketChatHeader({
   title,
   titleId,
   image,
-  cover,
+  logo,
   requestsElsewhere,
   onBack,
   children,
-}: {
+}: HeaderPicture & {
   title: string;
   titleId?: string;
-  image?: string;
-  /** `image` is the game's cover. */
-  cover?: boolean;
   requestsElsewhere?: number;
   onBack(): void;
   /** What stands beside the title, such as a request's cost. */
   children?: ReactNode;
 }) {
   return (
-    <GlassPinnedNav
-      className="ticket-chat-header top pinned-nav ticket-image-nav"
-      data-image={image && !cover ? '' : undefined}
-      style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
-    >
+    <GlassPinnedNav className="ticket-chat-header top pinned-nav ticket-image-nav" {...headerPicture({ image, logo })}>
       <GlassOrb size="sm" material="canvas" className="orb sm" aria-label="Back" onClick={onBack}>
         <ReviewGlyph name="back" />
       </GlassOrb>
-      <h2 id={titleId} className="ticket-chat-title h3">
-        <span>{title}</span>
-      </h2>
-      {children}
-      {image && cover && <span className="ticket-chat-cover" />}
+      <div className="ticket-chat-heading">
+        <h2 id={titleId} className="ticket-chat-title h3">
+          <span>{title}</span>
+        </h2>
+        {children}
+      </div>
       {requestsElsewhere !== undefined && <GlassReviewMenuLink count={requestsElsewhere} compact />}
     </GlassPinnedNav>
   );

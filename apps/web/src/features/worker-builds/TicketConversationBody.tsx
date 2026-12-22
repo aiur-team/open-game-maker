@@ -45,6 +45,8 @@ export function TicketConversationBody({
   // Core tickets have messages only.
   const task = 'source' in ticket ? undefined : ticket;
   const [openTab, setTab] = useState<TaskTab>(ticket.reviewKey || ticket.replyTo ? 'chat' : initialTab);
+  // A wide window shows the messages beside the details, so turning the tablet must not leave them, or end a call there.
+  if (desktop && openTab !== 'chat') setTab('chat');
   const tab = desktop || !task ? 'chat' : openTab;
   const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
   const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
@@ -53,7 +55,7 @@ export function TicketConversationBody({
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);
   const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
   const count = useRequestsElsewhere(ticket, creatorId);
-  const picture = useTaskPicture(ticket, creatorId, { detail: detail.data, rows, canRead: data.canReadReviews });
+  const picture = useTaskPicture(ticket, creatorId, { read, detail: detail.data, rows, canRead: data.canReadReviews });
   const title = detail.data?.title ?? ticket.title;
   const game = task && `/g/${encodeURIComponent(task.gameId)}`;
   const links = task && <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />;
@@ -107,7 +109,7 @@ export function TicketConversationBody({
           titleId={titleId}
           ticket={ticket.ticket}
           title={title}
-          image={picture.image}
+          {...picture}
           links={links}
           menu={<GlassReviewMenuLink count={count} />}
           onClose={onClose}
