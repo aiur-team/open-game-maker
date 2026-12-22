@@ -141,7 +141,7 @@ it('keeps host keys away from the page, whose listeners would read them as a phy
 it.each([
   { how: 'as a key event', extra: {} },
   { how: 'directly', extra: { onInputFrame: () => undefined } },
-])('asks the browser for held-back sound on a press the engine takes $how', async ({ extra }) => {
+])('asks the browser for held-back sound on each press and release the engine takes $how', async ({ extra }) => {
   const resume = vi.fn(async () => undefined);
   class HeldContext extends EventTarget {
     readonly state = 'suspended';
@@ -159,6 +159,12 @@ it.each([
   expect(resume).toHaveBeenCalledTimes(1);
   hold({ back: true });
   expect(resume).toHaveBeenCalledTimes(2);
+  resume.mockClear();
+  hold({ move: { x: 0, y: 0 }, back: false });
+  expect(resume).toHaveBeenCalled();
+  resume.mockClear();
+  hold({ move: { x: 0, y: 0 }, back: false });
+  expect(resume).not.toHaveBeenCalled();
   runtime.dispose();
 });
 

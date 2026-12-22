@@ -436,24 +436,27 @@ async function listen(tapped: boolean) {
   const cdp = await page.context().newCDPSession(page);
   const read = async (expression: string) =>
     (await cdp.send('Runtime.evaluate', { expression, returnByValue: true })).result.value as never;
-  const tap = async (x: number, y: number) => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x, y }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  /* A finger rests before it lifts. The browser counts a page's first touch only when it does. */
+  const tap = async ([x, y]: [number, number], pull = 0) => {
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Point[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await touch('touchStart', [{ id: 1, x, y }]);
+    if (pull) await touch('touchMove', [{ id: 1, x: x + pull, y }]);
+    await page.waitForTimeout(300);
+    await touch('touchEnd', []);
   };
+  const control = (selector: string): Promise<[number, number]> =>
+    read(`(({ x, y }) => [x + 20, y + 20])(document.querySelector('${selector}').getBoundingClientRect())`);
   const games = gameServer!.url.replace('127.0.0.1', 'localhost');
   await page.goto(`${hostServer!.url}?${new URLSearchParams({ games, fixture: 'stick', ...(tapped && { tap: '' }) })}`);
-  if (tapped) await tap(422, 60);
+  if (tapped) await tap([422, 60]);
   await expect.poll(() => lines, { timeout: 30_000 }).toContain('ready');
   await page.waitForTimeout(1000);
   expect(lines).not.toContain('heard');
   const press = {
-    async button() {
-      const box = await read(
-        `(({ x, y }) => [x + 20, y + 20])(document.querySelector('[data-action="back"]').getBoundingClientRect())`,
-      );
-      await tap(...(box as [number, number]));
-    },
-    touch: () => tap(422, 60),
+    button: async () => tap(await control('[data-action="back"]')),
+    touch: () => tap([422, 60]),
+    stick: async () => tap(await control('[data-stick="move"]'), 50),
     async controller() {
       await read('pressBack(true)');
       await page.waitForTimeout(100);
@@ -463,8 +466,13 @@ async function listen(tapped: boolean) {
   return { page, lines, press };
 }
 
-test.each(['button', 'touch', 'controller'] as const)('starts the sound on a host %s', async (route) => {
-  const { page, lines, press } = await listen(true);
+test.each([
+  { route: 'button', tapped: false },
+  { route: 'touch', tapped: false },
+  { route: 'stick', tapped: false },
+  { route: 'controller', tapped: true },
+] as const)('starts the sound on a host $route (page tapped before: $tapped)', async ({ route, tapped }) => {
+  const { page, lines, press } = await listen(tapped);
   try {
     await press[route]();
     await expect.poll(() => lines, { timeout: 10_000 }).toContain('heard');

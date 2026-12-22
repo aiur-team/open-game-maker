@@ -114,6 +114,7 @@ class PrebuiltSession {
   private releaseMain: (() => void) | undefined;
   private disposeFactory: (() => void) | undefined;
   private storageHandle: ReturnType<typeof preparePrebuiltMemfs> | undefined;
+  private pressed = false;
   private paused = false;
   private initialized = false;
   private started = false;
@@ -274,8 +275,11 @@ class PrebuiltSession {
   dispatchInput(frame: InputFrame) {
     if (this.disposed || frame.playerIndex !== 0 || ('source' in frame && frame.source === 'network')) return;
     if (this.options.onInputFrame) {
-      // These engines take a press without the key event that `hosted` listens for.
-      if (Object.values(frame.actions).some(isPress)) this.audio.hostPress();
+      // These engines take input without the key events that `hosted` listens for. A release asks for sound again,
+      // because the browser counts a player's first touch only when the finger lifts.
+      const pressed = Object.values(frame.actions).some(isPress);
+      if (pressed || this.pressed) this.audio.hostPress();
+      this.pressed = pressed;
       if (this.started && !this.paused) this.options.onInputFrame(frame);
       return;
     }
