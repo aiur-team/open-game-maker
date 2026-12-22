@@ -180,10 +180,11 @@ it('reports preview loading, first frame and failure to the QA check', async () 
 // The card scrolls inside the chat's message bar, so a game under the note starts out of sight there.
 it('plays the build with the options, above the note, and brings it into view', () => {
   frame.mount.mockImplementation(() => ({ dispose: frame.dispose }));
-  const scrollIntoView = vi.fn();
+  // As Chromium answers it. React calls whatever an effect returns when the card goes away after the answer.
+  const scrollIntoView = vi.fn(() => Promise.resolve());
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
   try {
-    render(
+    const { unmount } = render(
       <QueryClientProvider client={queryClient}>
         <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
       </QueryClientProvider>,
@@ -193,6 +194,7 @@ it('plays the build with the options, above the note, and brings it into view', 
     expect(scrollIntoView.mock.contexts).toEqual([game]);
     expect(screen.getByRole('button', { name: 'A, thumbs up' })).toAppearBefore(game);
     expect(game).toAppearBefore(screen.getByLabelText('Review note'));
+    expect(unmount).not.toThrow();
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   }

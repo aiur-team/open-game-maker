@@ -168,6 +168,23 @@ it('reads the conversation once the sign-in is confirmed', async () => {
   expect(posts(path)).toHaveLength(0);
 });
 
+it('says the conversation is loading, not that it failed, while it is read after the sign-in', async () => {
+  openTicket({ proof: false });
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  const answer = globalThis.fetch;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.stubGlobal('fetch', async (...request: Parameters<typeof fetch>) => {
+    if (server.proof && String(request[0]).endsWith(path)) await held;
+    return answer(...request);
+  });
+  await confirmSignIn('Confirm');
+  expect(await screen.findByText('Loading conversation…')).toBeVisible();
+  expect(screen.queryByText('Could not load this conversation.')).toBeNull();
+  release();
+  expect(await screen.findByText('Placing the gate')).toBeVisible();
+});
+
 it('confirms before resending an unconfirmed message under its own id', async () => {
   openTicket({ proof: true, pending: true });
   const retry = await screen.findByRole('button', { name: 'Retry' });

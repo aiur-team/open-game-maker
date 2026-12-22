@@ -13,12 +13,19 @@ export function useTicketSignIn(
   const missing = needsChatConfirmation(error);
   // A chat that cannot open asks at once. Once read it waits for a send, so a poll never interrupts typing.
   const refused = missing && visible;
-  const opened = useRef<string>(undefined);
+  const opened = useRef(false);
   const onOpened = useEffectEvent(() => {
-    if (opened.current === path) return;
-    opened.current = path;
+    if (opened.current) return;
+    opened.current = true;
     if (!read) void confirmation.ask();
   });
+  // The editor's chat stays mounted while it is closed, without a path. Opening it again counts as a new opening.
+  useEffect(
+    () => () => {
+      opened.current = false;
+    },
+    [path],
+  );
   useEffect(() => {
     if (read || refused) onOpened();
   }, [path, read, refused]);

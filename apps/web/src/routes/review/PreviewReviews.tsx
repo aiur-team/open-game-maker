@@ -226,8 +226,11 @@ export function PreviewCard({
           : playing
             ? 'ready'
             : 'playable';
-  // The game stands under the card's options, which can be past the edge of the chat.
-  useEffect(() => container?.scrollIntoView?.({ block: 'nearest' }), [container]);
+  // The game stands under the card's options, which can be past the edge of the chat. The effect must return nothing:
+  // Chromium answers a scroll with a promise, which React would call as the cleanup when the card goes away.
+  useEffect(() => {
+    container?.scrollIntoView?.({ block: 'nearest' });
+  }, [container]);
   const playable = (
     <div className="review-deck-playable">
       <div className="review-deck-playable-frame" ref={setContainer} />

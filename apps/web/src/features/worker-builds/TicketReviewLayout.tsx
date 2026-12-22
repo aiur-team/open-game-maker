@@ -166,7 +166,8 @@ function replyComposer(
       startJob &&
       (async (text, assets) => {
         const started = await startJob(textWithReply(text), assets);
-        if (!started) return started;
+        // A request that joined a running build is posted there next, and may fail: the quote stays until it is sent.
+        if (!started || composer.wasAdmissionReused?.()) return started;
         quoted = true;
         onSent();
         return started;

@@ -40,6 +40,8 @@ export function useTicketConversationData(
   const history = useTicketHistory(path, chat);
   const { confirmation, missing } = useTicketSignIn(creatorId, path, { read: chat !== undefined, error }, visible);
   const messages = chat ? history.messages : [];
+  // Once the sign-in is confirmed the refused read runs again. That is loading, not a failure.
+  const loading = conversation.isPending && (!error || (missing && confirmation.confirmed));
   const { sending, sendError, resend, upload, post } = useTicketSend(path, confirmation, async () => {
     await queryClient.cancelQueries({ queryKey });
     return () => conversation.refetch();
@@ -60,9 +62,9 @@ export function useTicketConversationData(
           attachmentsEnabled: !core,
         };
   return {
-    loading: conversation.isPending && !error,
+    loading,
     // The sign-in step says what a refused read needs, and what was read stays.
-    failed: error !== null && !(missing && (confirmation.confirming || messages.length > 0)),
+    failed: error !== null && !loading && !(missing && (confirmation.confirming || messages.length > 0)),
     chat,
     history,
     messages,

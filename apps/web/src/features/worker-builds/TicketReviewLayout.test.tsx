@@ -90,6 +90,27 @@ it('quotes the message once in the build a reply starts', async () => {
   expect(postText).toHaveBeenCalledWith('j_new', '', ['image']);
 });
 
+// Its request is then posted to that build as a message, which can still fail.
+it('keeps the quote for the retry when a reply joins a running build', async () => {
+  const startJob = vi.fn().mockResolvedValue('j_running');
+  const postText = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({ id: 'sent' });
+  renderDock({ jobId: 'ticket', postText, startJob, wasAdmissionReused: () => true });
+  // The composer on screen now, as a retry finds it.
+  const bar = () => vi.mocked(AiurComposer).mock.lastCall![0];
+  await act(async () => {
+    await expect(bar().startJob!('Taller', [])).resolves.toBe('j_running');
+  });
+  await act(async () => {
+    await expect(bar().postText!('j_running', 'Taller')).rejects.toThrow('Offline');
+  });
+  expect(screen.getByRole('button', { name: 'Cancel reply' })).toBeVisible();
+  await act(async () => {
+    await bar().postText!('j_running', 'Taller');
+  });
+  expect(decodeReply(postText.mock.lastCall![1])).toEqual({ quote, text: 'Taller' });
+  expect(screen.queryByRole('button', { name: 'Cancel reply' })).toBeNull();
+});
+
 describe('a request that arrives', () => {
   type Bar = { value?: string; attachments?: object[]; recording?: true; liveCall?: true; asking?: boolean };
   /** The dock over a message bar in the given state. */
