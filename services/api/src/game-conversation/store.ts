@@ -84,17 +84,20 @@ export function recentTurns(db: Db, thread: Thread, beforeSeq: number, limit: nu
 }
 
 /**
- * How many of a user's other turns, in any game, were sent since `since` (ISO time) and reached a model: the daily turn
- * cap. A turn counts once claimed, so turns still in flight and turns whose answer failed count too.
+ * The daily turn cap: when a user (in any game) sent the turn that has to age out before another one fits, or nothing
+ * while there is room. A turn counts once claimed, so turns still in flight and turns whose answer failed count too.
  */
-export function claimedSince(db: Db, userId: string, since: string, exceptId: string): number {
+export function capReachedBy(db: Db, userId: string, since: string, exceptId: string, cap: number): string | undefined {
   return db
-    .select({ count: sql<number>`count(*)` })
+    .select({ sentAt: turns.sentAt })
     .from(turns)
     .where(
       and(eq(turns.userId, userId), gte(turns.sentAt, since), isNotNull(turns.answerClaim), ne(turns.id, exceptId)),
     )
-    .get()!.count;
+    .orderBy(desc(turns.sentAt))
+    .limit(1)
+    .offset(cap - 1)
+    .get()?.sentAt;
 }
 
 /** This API process; a claim from another generation belongs to a process that has since restarted. */

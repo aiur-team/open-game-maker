@@ -20,7 +20,7 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   const voice = composer.getByRole('button', { name: 'Voice', exact: true });
 
   await voice.click();
-  await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
+  await expect(alert).toHaveText(/^Microphone blocked\..*Safari, Microphone\.$/);
   await artifactShot(page, { path: testInfo.outputPath('edit-mic-denied.png') });
   await expect
     .poll(() => reports)
@@ -28,7 +28,7 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
 
   await voice.click();
   await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
-  await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
+  await expect(alert).toHaveText('Voice unavailable.');
   await artifactShot(page, { path: testInfo.outputPath('edit-token-403.png') });
   await expect
     .poll(() => reports)
@@ -36,9 +36,18 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
 
   await composer.locator('textarea').fill('Make the goblins faster');
   await composer.locator('textarea').press('Enter');
-  await expect(alert).toHaveText('Message not sent. (send: api_500)');
+  await expect(alert).toHaveText('Message not sent.');
   await artifactShot(page, { path: testInfo.outputPath('edit-admission-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
+
+  /* #3791: a phone keeps its lowest 34px for the bar that leads home, and the cause stays above it. */
+  await page.addStyleTag({ content: ':root { --safe-b: 34px; }' });
+  const room = async () => {
+    const [box, cause] = [(await composer.boundingBox())!, (await alert.boundingBox())!];
+    return { above: cause.y - box.y - box.height, below: 844 - cause.y - cause.height };
+  };
+  await expect.poll(async () => (await room()).below).toBeGreaterThanOrEqual(34);
+  expect((await room()).above).toBeLessThanOrEqual(12);
 });
 
 async function openEditChat(page: Page): Promise<unknown[]> {

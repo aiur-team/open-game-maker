@@ -61,8 +61,8 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
 the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
-instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
-staging); standalone forks always run `build`. A signed-in reviewer can open
+instead of `build`, for example to skip the typecheck. Keep every step that writes files the game loads: a clean checkout
+doesn't have staged art. Standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build
@@ -220,7 +220,8 @@ See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-pr
 the save, presses Play, reads the change back from the game's side of the bridge, and puts the old value back with Undo.
 It also picks from the catalogue, rates an asset and takes the rating back, writes in the chat, goes Back, and lays each
 screen next to its approved board. It exits 1 when a step fails. A step it could not do is listed as not covered with the
-reason, never as passed. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
+reason, never as passed. On a map it places a card on the level and on a draft scene of its own, which it saves, undoes,
+empties with Trash and plays. Its write guard stops paid jobs and publishing; only `--send-chat` sends a message.
 `--size`, `--only "Sound > Music"` and `--wait <seconds>` narrow a run. `report.md`, `editor.json`, the stills and the
 board sheets go to `assets-local/review/app/editor/<run>`. See the [editor runbook](../ops/runbook.md#check-the-whole-editor-on-the-preview).
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
@@ -377,7 +378,7 @@ gm decisions sync
 gm work search <topic or feature> [--aiur-root <launch directory>] [--json]
 gm work pr-check --body <file> --base <ref> --pr <number> [--json]
 gm work ingest (--state <file> | --ready-only) [--repo <kind>=<owner/name>]... [--json]
-gm work messages <owner/name>#<issue> [--api <url>] [--json]
+gm work messages <owner/name>#<issue> [--unread] [--api <url>] [--json]
 ```
 
 `gm check audio` measures an audio render with ffmpeg's EBU R128 analyzer. It passes integrated loudness from -20 to
@@ -415,10 +416,12 @@ other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.
+With `--unread` it prints only messages no worker has read yet and leaves them unread; the fleet tick uses that to
+decide whether a ticket still needs a run.
 In ticket PR mode, pass `--body <file>` and `--base <ref>` to also reject open creator decisions and
 creator-visible changes without a prototype review section (or `Prototype review: none` for code-only changes), and a
 Play link that starts no `scenario=`.

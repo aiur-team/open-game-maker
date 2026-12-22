@@ -7,8 +7,11 @@ import { workJsonLines, workRead } from '../../work-io.js';
 /** The fleet tick's queue kinds and the repositories app-filed work lands in. */
 const DEFAULT_REPOS = ['og=its-everdred/open-games', 'core=its-everdred/open-game-maker'];
 const LIVE = new Set(['in-progress', 'rework', 'ci-wait', 'human-review', 'merging']);
+const COMMENT_BODIES = '.[] | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) | .body | tojson';
 const MARKER = /<!-- ogm-msg:([A-Za-z0-9_.:-]{1,128}) -->/;
 const DELIVERED_LIMIT = 5_000;
+// GitHub's issue list can lag a comment posted moments before this run, so each run looks a little further back.
+const LIST_LAG_MS = 120_000;
 
 type Issue = { number: number; labels: string[]; updated_at: string; comments: number; pull: boolean };
 type State = { lastRun?: string; delivered: string[] };
@@ -34,11 +37,10 @@ async function openIssues(ctx: GmContext, repo: string): Promise<Issue[]> {
   return workJsonLines<Issue>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', jq, url]));
 }
 
+// Anyone can comment on a public ticket, so only a collaborator's marker, as the API's account is, counts as a message.
 async function messageKeys(ctx: GmContext, repo: string, issue: number): Promise<string[]> {
   const url = `repos/${repo}/issues/${issue}/comments?per_page=100`;
-  const bodies = workJsonLines<string>(
-    await workRead(ctx, 'gh', ['api', '--paginate', '--jq', '.[].body | tojson', url]),
-  );
+  const bodies = workJsonLines<string>(await workRead(ctx, 'gh', ['api', '--paginate', '--jq', COMMENT_BODIES, url]));
   return bodies.flatMap((body) => MARKER.exec(body)?.[1] ?? []);
 }
 
@@ -69,7 +71,7 @@ export const command: GmCommand = {
     const path = !readyOnly && typeof flags.state === 'string' ? resolve(ctx.cwd, flags.state) : null;
     const state: State = path ? readState(path) : { delivered: [] };
     const delivered = new Set(state.delivered);
-    const startedAt = new Date().toISOString();
+    const since = new Date(Date.now() - LIST_LAG_MS).toISOString();
     const lines: string[] = [];
     for (const [, kind, repo] of repos as RegExpExecArray[]) {
       for (const issue of await openIssues(ctx, repo!)) {
@@ -104,7 +106,7 @@ export const command: GmCommand = {
       }
     }
     if (path) {
-      const next: State = { lastRun: startedAt, delivered: [...delivered].slice(-DELIVERED_LIMIT) };
+      const next: State = { lastRun: since, delivered: [...delivered].slice(-DELIVERED_LIMIT) };
       writeFileSync(`${path}.new`, `${JSON.stringify(next, null, 1)}\n`);
       renameSync(`${path}.new`, path);
     }

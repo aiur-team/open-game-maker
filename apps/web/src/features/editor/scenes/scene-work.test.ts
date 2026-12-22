@@ -111,6 +111,21 @@ it('opens the newest saved head again, not the one the unsaved steps started fro
   expect(watcher.onHead).toHaveBeenLastCalledWith({ rev: 5, doc: doc(4) });
 });
 
+it('can still undo a saved step after Play, until somebody else saves the scene', async () => {
+  draw(2);
+  api.saveEditorScene.mockResolvedValueOnce({ rev: 2, doc: doc(2), saved: true });
+  await saveScene('game', hall);
+  api.getEditorScene.mockResolvedValueOnce(opened(2, 2)); // Back from Play, the same scene opens.
+  await readScene('game', hall);
+  expect(isDrawingSaved(sceneWork('game', hall))).toBe(true);
+  expect(sceneWork('game', hall).drawing!.history.past).toHaveLength(1);
+
+  api.getEditorScene.mockResolvedValueOnce(opened(3, 4));
+  await readScene('game', hall);
+  expect(torches()).toBe(4);
+  expect(sceneWork('game', hall).drawing!.history.past).toHaveLength(0);
+});
+
 it('saves a scene only after a read that is under way, so it never starts from a revision being replaced', async () => {
   let finish!: (scene: unknown) => void;
   api.getEditorScene.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));

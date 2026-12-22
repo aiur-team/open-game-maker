@@ -4,6 +4,8 @@ import { createContext, useContext } from 'react';
 export const PanelNavigationContext = createContext<{
   chat(): void;
   openChat?(): void;
+  /** Why the chat is switched off, if it is. */
+  chatDisabledReason?: string;
   closeChat(): void;
   map(): void;
   closeMap(): void;

@@ -48,7 +48,7 @@
   --place-art-2: rgba(15,14,22,.75);
 }
 /* prettier-ignore */
-.ogm-work-card-media {
+.ogm-work-card-media, .asset-browser-audio-art {
   --ogm-work-card-gradient-0: linear-gradient(135deg, color-mix(in srgb, var(--ogm-role-agents) 80%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-working) 64%, var(--ogm-ground-night)));
   --ogm-work-card-gradient-1: radial-gradient(120% 140% at 22% 28%, color-mix(in srgb, var(--ogm-role-needs-you) 86%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 46%, color-mix(in srgb, var(--ogm-component-work-card-pink) 30%, var(--ogm-ground-night)) 100%);
   --ogm-work-card-gradient-2: radial-gradient(90% 120% at 0 0, color-mix(in srgb, var(--ogm-role-focus) 82%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 100% 100%, color-mix(in srgb, var(--ogm-resource-minerals-2) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-resource-minerals-3) 34%, var(--ogm-ground-night));
@@ -61,4 +61,12 @@
   --ogm-work-card-gradient-9: radial-gradient(120% 150% at 30% 70%, color-mix(in srgb, var(--ogm-resource-gas-1) 82%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-resource-gas-2) 62%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-resource-gas-3) 40%, var(--ogm-ground-night)) 100%);
   --ogm-work-card-gradient-10: linear-gradient(105deg, color-mix(in srgb, var(--ogm-role-danger) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-role-agents) 56%, var(--ogm-ground-night)));
   --ogm-work-card-gradient-11: radial-gradient(90% 120% at 18% 84%, color-mix(in srgb, var(--ogm-role-focus) 84%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 86% 22%, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-agents) 34%, var(--ogm-ground-night));
+}
+/* prettier-ignore */
+.asset-browser-audio-art {
+  --ogm-audio-art-rings: repeating-radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 5%, transparent 6% 14%);
+  --ogm-audio-art-rays: repeating-conic-gradient(from 8deg at 14% 90%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 9deg, transparent 10deg 20deg);
+  --ogm-audio-art-bands: linear-gradient(155deg, transparent 28%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 29% 42%, transparent 43% 54%, color-mix(in srgb, var(--ogm-ink-ink) 14%, transparent) 55% 78%, transparent 79%);
+  --ogm-audio-art-moons: radial-gradient(circle at 70% 34%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 24%, transparent 25%), radial-gradient(circle at 22% 86%, color-mix(in srgb, var(--ogm-ink-ink) 14%, transparent) 0 46%, transparent 47%);
+  --ogm-audio-art-dots: radial-gradient(circle, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 30%, transparent 33%) 0 0 / 25% 25%;
 }

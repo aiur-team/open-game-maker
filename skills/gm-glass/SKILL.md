@@ -58,6 +58,11 @@ carries it to the canvas and the export. Building from an exported design is [gm
 - No licence label on asset tiles or rows (catalogue, editor drawer, picks, New Game assets, sound rows, review and
   selection windows; preference `asset-licence-labels`, 2026-12-20). The licence stays in the asset data and in its
   detail preview.
+- Every asset view is the shared `AssetBrowser` and follows Kevin's 2026-12-21 rules: rows fill the width, never a fixed
+  column count (`asset-view-columns`); filter and sort are separate controls with the same choices at every size
+  (`asset-filter-sort`); one control selects a whole album, category or filtered list (`asset-select-all`); colour marks
+  only a chosen thumb (`asset-selection-thumbs`); the rating totals open a list to edit them (`asset-ratings-list`);
+  audio without a cover gets a varied gradient design (`asset-audio-art`).
 - Icons in circle buttons are always centred (Kevin, 2026-12-08), by construction: use `GlassOrb` (or a class listed in
   `components/glass/circle-button.css`) with an SVG icon, never a text glyph or a per-icon nudge. Off-centre artwork is
   fixed in its icon set; `vitest run e2e/icon-centring.test.ts` in `apps/web` fails past 1 px at 1x or 2x.

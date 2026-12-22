@@ -1,0 +1,62 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import * as assetNavigate from './asset-navigate.js';
+import { createGameFrame, type GameFrame } from './frame.js';
+
+let frame: GameFrame;
+let bytesArrive: () => void;
+const onAssetProgress = vi.fn();
+const onError = vi.fn();
+const gaveUp = expect.objectContaining({ code: 'ready-timeout' });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.spyOn(assetNavigate, 'navigateAssetFrame').mockImplementation((_frame, { onProgress }) => {
+    bytesArrive = () => onProgress?.();
+    return { connected: new Promise(() => undefined), dispose: vi.fn() };
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  frame = createGameFrame({
+    container,
+    gamesOrigin: 'https://games.test',
+    appOrigin: 'https://app.test',
+    gameId: 'g',
+    buildId: 'b',
+    authenticatedAssets: true,
+    build: 'published',
+    mode: 'play',
+    playerIndex: 0,
+    capabilities: [],
+    role: () => 'player',
+    readyTimeoutMs: 30_000,
+    onAssetProgress,
+    onError,
+  });
+});
+afterEach(() => {
+  frame.dispose();
+  vi.resetAllMocks();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it('gives up after thirty seconds in which nothing arrives', async () => {
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(onError).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(onError).toHaveBeenCalledWith(gaveUp);
+});
+
+// On a slow phone a game takes minutes to arrive, and no game ever opened there (#3767).
+it('tells the app about every sign of life and gives up thirty seconds after the last one', async () => {
+  for (let seconds = 0; seconds < 100; seconds += 20) {
+    await vi.advanceTimersByTimeAsync(20_000);
+    bytesArrive();
+  }
+  expect(onAssetProgress).toHaveBeenCalledTimes(5);
+  await vi.advanceTimersByTimeAsync(29_999);
+  expect(onError).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(onError).toHaveBeenCalledWith(gaveUp);
+});

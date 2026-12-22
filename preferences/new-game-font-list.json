@@ -1,0 +1,15 @@
+{
+  "id": "new-game-font-list",
+  "date": "2026-12-21",
+  "quote": "i dont like huge cards for this, instead use the same style as music list items connected. this should let us fit far more on the screen at once. feel free to use multiple columns of them to fit well",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "new-game-font-list",
+  "value": "connected-rows-in-columns",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "The Fonts step uses the shared connected list. Review the number of fonts in view at each screen size."
+  },
+  "status": "active"
+}
