@@ -7,9 +7,10 @@ import { CatalogueIcon, GlassBoardButton, type AssetBrowserItem } from '../../..
 import { catalogueAsset } from '../../../routes/catalogue/api';
 import { useThingBox } from '../canvas-view';
 import { usePanelNavigation } from '../panel-navigation';
-import { useEditorShell } from '../shell';
+import { useEditorShell, type EditorShell } from '../shell';
+import { usePlacedThings } from '../tools/placed-things';
 import { useItemPictures } from './approved-assets';
-import { itemAttachment } from './cards';
+import { itemAttachment, type Item } from './cards';
 
 /** Puts assets and things into the next message and opens the chat. Nothing while the chat cannot change the game. */
 export function useAttach() {
@@ -22,30 +23,41 @@ export function useAttach() {
   };
 }
 
-/** The game's own thing with this id, and where it is declared first. An id is only unique within its category. */
-function declaredItem(categories: readonly EditorCategory[], id: string | undefined) {
-  for (const category of id === undefined ? [] : categories)
+/** The game's own thing that is the one looked for, and where it is declared first. */
+function declaredItem(categories: readonly EditorCategory[], isIt: (item: Item) => boolean) {
+  for (const category of categories)
     for (const chip of editorSubcategories(category)) {
-      const item = chip.kind === 'assets' ? chip.items?.find((entry) => entry.id === id) : undefined;
+      const item = chip.kind === 'assets' ? chip.items?.find(isIt) : undefined;
       if (item) return { category: category.id, chip: chip.id, item };
     }
   return undefined;
 }
 
-/** What a thing in the arena is in the chat: its approved asset, or the game's own item. */
-function useThing(id: string | undefined): AssetBrowserItem | undefined {
+/** What was placed under an id, in the arena or in the level: the game's own item, or an approved asset. */
+function placedAs(
+  { arena, session }: EditorShell['editor'],
+  id: string | undefined,
+): { item?: string; asset?: string } {
+  const thing = arena?.layout.find((placed) => placed.id === id);
+  if (thing) return thing.asset === undefined ? { item: thing.enemy } : { asset: thing.asset };
+  const prefab = id === undefined ? undefined : session.doc.entities[id]?.prefab;
+  return prefab?.startsWith('scenery:') ? { asset: prefab.slice('scenery:'.length) } : { item: prefab };
+}
+
+/** What a placed thing is in the chat. A piece of a map scene has only its asset. */
+function useThing(id: string | undefined, piece: string | undefined): AssetBrowserItem | undefined {
   const { categories, category, editor } = useEditorShell();
-  const thing = editor.arena?.layout.find((placed) => placed.id === id);
+  const { asset: placed, item } = piece === undefined ? placedAs(editor, id) : { asset: piece };
   const asset = useQuery({
-    queryKey: ['catalogue-asset', thing?.asset],
-    queryFn: ({ signal }) => catalogueAsset(thing!.asset!, signal),
-    enabled: thing?.asset !== undefined,
+    queryKey: ['catalogue-asset', placed],
+    queryFn: ({ signal }) => catalogueAsset(placed!, signal),
+    enabled: placed !== undefined,
     staleTime: 300_000,
     retry: false,
   }).data;
-  const own = declaredItem(
-    category ? [category, ...categories] : categories,
-    thing?.asset === undefined ? thing?.enemy : undefined,
+  /* An id is only unique within its category. */
+  const own = declaredItem(category ? [category, ...categories] : categories, (declared) =>
+    piece === undefined ? declared.id === item : declared.asset === piece,
   );
   const pictures = useItemPictures(own ? [own.item] : undefined);
   if (own) return itemAttachment(own.category, own.chip, own.item, pictures);
@@ -54,11 +66,12 @@ function useThing(id: string | undefined): AssetBrowserItem | undefined {
 
 /** V2PlaceDrop's message button beside the one selected thing. */
 export function AttachThing() {
-  const { editor, playing } = useEditorShell();
-  const { selection } = editor.session;
+  const { playing } = useEditorShell();
+  const { map, selection, thing: find } = usePlacedThings();
   const id = selection.length === 1 && !playing ? selection[0] : undefined;
-  const box = useThingBox(id);
-  const thing = useThing(id);
+  const inGame = useThingBox(id);
+  const box = (id !== undefined && map?.box(id)) || inGame;
+  const thing = useThing(id, find(id)?.asset);
   const attach = useAttach();
   if (!box || !thing || !attach) return null;
   return (

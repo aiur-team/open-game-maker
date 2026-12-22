@@ -2,15 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
-import { parseCell, tileLayersFrontToBack, type Cell, type TileRef } from './edit';
-import type { MapPack, Point, SceneDrawPiece, Sprites } from './pack';
+import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
+import { mapPoint, useMapOnPage, type View } from './open-map';
+import { openingView, type Inset } from './opening-view';
+import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
-/** Map pixel → screen pixel: `screen = map * scale + offset`. */
-type View = { scale: number; x: number; y: number };
 export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef };
-/** What a press starts: a drag the editor follows, or a pan of the map. */
-export type PressResult = 'drag' | 'pan';
+/** What a press starts: a drag the editor follows, a pan of the map, or a tap, which pans once it moves. */
+export type PressResult = 'drag' | 'pan' | 'tap';
+/** A press that moves this far is no tap. */
+const TAP_PX = 6;
+const NONE: readonly TileRef[] = [];
 
 type ImageCache = {
   images: Map<string, HTMLImageElement>;
@@ -110,18 +113,9 @@ function imageBounds(
   };
 }
 
-/** A cell's outline, from the pack's own cell centres at its corners (a diamond on an iso grid). */
 function cellShape(context: CanvasRenderingContext2D, pack: MapPack, doc: SceneDoc, cell: Cell) {
   context.beginPath();
-  for (const [dx, dy] of [
-    [-0.5, -0.5],
-    [0.5, -0.5],
-    [0.5, 0.5],
-    [-0.5, 0.5],
-  ] as const) {
-    const point = pack.cellCenter(doc, { x: cell.x + dx, y: cell.y + dy });
-    context.lineTo(point.x, point.y);
-  }
+  for (const { x, y } of cellCorners(pack, doc, cell)) context.lineTo(x, y);
   context.closePath();
 }
 
@@ -129,7 +123,7 @@ export function MapCanvas({
   doc,
   pack,
   sprites,
-  selected,
+  selected = NONE,
   ghost,
   hover,
   inset,
@@ -144,12 +138,11 @@ export function MapCanvas({
   doc: SceneDoc;
   pack: MapPack;
   sprites: Sprites;
-  selected?: TileRef;
+  selected?: readonly TileRef[];
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
-  /** Screen space the editor's own bars cover, kept clear when the map is fitted. */
-  inset: { top: number; bottom: number };
+  inset: Inset;
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
   onRelease(pointer: MapPointer): void;
@@ -168,9 +161,10 @@ export function MapCanvas({
   const modelCache = useRef<ReturnType<typeof createModelPreviewCache>>(undefined);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<
-    { kind: 'drag' | 'pan'; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
+    { kind: PressResult; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
   >(undefined);
   const pieces = pack.draw(doc);
+  useMapOnPage(canvas, pack, view, { pieces, pick: (point) => pick(point, pack.cellAt(doc, point)).pick });
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -200,19 +194,10 @@ export function MapCanvas({
     return () => observer.disconnect();
   }, []);
 
-  /* Fit the whole map between the bars when it opens and whenever the space changes shape. */
-  const fitKey = `${doc.game}/${doc.scene}:${size.width}x${size.height}:${inset.top}:${inset.bottom}`;
+  /* Fit the map between the bars when it opens and whenever the space changes shape, and not when it is drawn on. */
+  const fitKey = [doc.game, doc.scene, size.width, size.height, JSON.stringify(inset)].join();
   useLayoutEffect(() => {
-    if (size.width === 0 || size.height === 0) return;
-    const extent = pack.extent(doc);
-    const room = { width: size.width - 24, height: Math.max(80, size.height - inset.top - inset.bottom - 24) };
-    const scale = Math.min(room.width / extent.width, room.height / extent.height, 1.5);
-    setView({
-      scale,
-      x: (size.width - extent.width * scale) / 2 - extent.left * scale,
-      y: inset.top + 12 + (room.height - extent.height * scale) / 2 - extent.top * scale,
-    });
-    /* refit only when the scene or the space changes */
+    if (size.width > 0 && size.height > 0) setView(openingView(pack, doc, pieces, size, inset));
   }, [fitKey]);
 
   useEffect(() => {
@@ -276,7 +261,7 @@ export function MapCanvas({
     }
     for (const piece of pieces) {
       drawPiece(piece);
-      if (piece.floor && selected && piece.unit === `tile:${selected.layer}:${selected.cell}`) {
+      if (piece.floor && selected.some((ref) => piece.unit === unitOf(ref))) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-select-fill');
         context.fill();
@@ -289,7 +274,7 @@ export function MapCanvas({
       context.stroke();
     };
     if (hover) outline(hover, color('--map-hover'));
-    if (selected) outline(parseCell(selected.cell), color('--map-select'));
+    for (const { cell } of selected) outline(parseCell(cell), color('--map-select'));
     if (ghost) {
       context.globalAlpha = 0.6;
       const center = pack.cellCenter(doc, ghost.cell);
@@ -304,12 +289,8 @@ export function MapCanvas({
   });
 
   const pointer = (event: { clientX: number; clientY: number }): MapPointer | undefined => {
-    const box = canvas.current?.getBoundingClientRect();
-    if (!box || !view) return undefined;
-    const point = {
-      x: (event.clientX - box.left - view.x) / view.scale,
-      y: (event.clientY - box.top - view.y) / view.scale,
-    };
+    if (!canvas.current || !view) return undefined;
+    const point = mapPoint(canvas.current, view, { x: event.clientX, y: event.clientY });
     const cell = pack.cellAt(doc, point);
     return { point, ...(cell ? { cell } : {}), ...pick(point, cell) };
   };
@@ -353,15 +334,12 @@ export function MapCanvas({
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
+  const [first] = selected;
   const selectedCenter =
-    selected && view
+    first && view
       ? (() => {
-          const piece = pieces.find(
-            (candidate) =>
-              candidate.unit ===
-              (selected.objectId ? `object:${selected.objectId}` : `tile:${selected.layer}:${selected.cell}`),
-          );
-          const center = piece?.center ?? pack.cellCenter(doc, parseCell(selected.cell));
+          const piece = pieces.find(({ unit }) => unit === unitOf(first));
+          const center = piece?.center ?? pack.cellCenter(doc, parseCell(first.cell));
           const preview = piece ? previewOf(sprites, piece, modelCache.current) : undefined;
           const img = preview ? imageCache.images.get(preview.image) : undefined;
           /* Just above the piece's visible top, or the cell's diamond when its picture has not loaded. */
@@ -386,7 +364,7 @@ export function MapCanvas({
           event.currentTarget.setPointerCapture?.(event.pointerId);
           pointers.current.set(event.pointerId, local(event));
           if (pointers.current.size === 2) {
-            if (gesture.current?.kind === 'drag') onCancel();
+            onCancel();
             const [a, b] = [...pointers.current.values()] as [Point, Point];
             gesture.current = {
               kind: 'pinch',
@@ -423,11 +401,16 @@ export function MapCanvas({
             gesture.current = { kind: 'pinch', distance, mid };
             return;
           }
+          if (current.kind === 'tap') {
+            if (Math.hypot(now.x - current.last.x, now.y - current.last.y) < TAP_PX) return;
+            current.kind = 'pan';
+            onCancel();
+            onHover(undefined);
+          }
           if (current.kind === 'pan') {
-            setView(
-              (view) => view && { ...view, x: view.x + now.x - current.last.x, y: view.y + now.y - current.last.y },
-            );
+            const { last } = current;
             current.last = now;
+            setView((view) => view && { ...view, x: view.x + now.x - last.x, y: view.y + now.y - last.y });
             return;
           }
           const at = pointer(event);
@@ -437,17 +420,16 @@ export function MapCanvas({
           pointers.current.delete(event.pointerId);
           const current = gesture.current;
           gesture.current = undefined;
-          if (current?.kind === 'drag') {
-            const at = pointer(event);
-            if (at) onRelease(at);
-          }
+          const at = current?.kind === 'drag' || current?.kind === 'tap' ? pointer(event) : undefined;
+          if (at) onRelease(at);
         }}
         onPointerCancel={(event) => {
           pointers.current.delete(event.pointerId);
-          if (gesture.current?.kind === 'drag') onCancel();
+          onCancel();
           gesture.current = undefined;
         }}
-        onPointerLeave={() => onHover(undefined)}
+        /* A lifted finger leaves too, and what its tap showed stays. */
+        onPointerLeave={(event) => event.pointerType === 'mouse' && onHover(undefined)}
         onWheel={(event) => zoomAt(local(event), Math.exp(-event.deltaY / 400))}
         onContextMenu={(event) => event.preventDefault()}
       />

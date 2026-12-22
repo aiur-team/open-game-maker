@@ -46,7 +46,9 @@ Without `--target-dir` the command uses the R2 names from its environment.
 
 `ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour R2 downloads and operations,
 and the estimated month-to-date storage and egress cost. Above the monthly cap it prints and appends
-`HS_ATTENTION cdn-budget: …` to the attention file.
+`HS_ATTENTION cdn-budget: …` to the attention file. It also prints how many requests the account's Workers got in 24
+hours, and from 70,000 on it appends `HS_ATTENTION workers-limit: …`: at 100,000 in a day nobody can sign in until
+midnight UTC. Both counts need the analytics token below; without it they show `n/a` and nothing warns.
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`.
 2. Create `~/.config/ogm/env/asset-cdn.env` (mode `0600`) with the store names above, `OGM_ASSET_CDN_DIR=` blank for
@@ -100,6 +102,16 @@ token. There is no NUC fallback on this path, and a build published before this 
 (frames from the NUC games host) until the Worker is deployed with the bucket, secret and route and every live build
 has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
 `<root><sha256>.<ext>`.
+
+### Deploy the games Worker
+
+Only with `ops/bin/ogm-games-cdn-deploy`, which comes with #3324. Don't deploy it by hand before that: the Worker still
+gives a listed game's files to anybody with the address. `APP_ORIGINS` in its `wrangler.toml` must be the app's address,
+or browsers refuse to show any game.
+
+Then set `VITE_GAMES_CDN_ORIGIN=https://games.makeopen.games` in `web.env` and deploy the app. Only `ogm-app-deploy` reads
+it, so `ogm-app-deploy rollback` puts games back on the games host. Every file a player loads is one Worker request, and
+the app's Worker shares the same daily limit ([limits](web-deploy.md#limits-of-the-free-plan)).
 
 ## Not built yet
 

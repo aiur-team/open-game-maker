@@ -10,6 +10,7 @@ const now = new Date('2026-11-16T00:00:00Z');
 const pricing = JSON.stringify({ storagePerGbMonth: 0.015, freeStorageGb: 10, egressPerGb: 0 });
 const account = {
   operations24h: [{ sum: { requests: 12 } }],
+  workers24h: [{ sum: { requests: 56 } }],
   bandwidth24h: [{ sum: { bytesDownload: 34 } }],
   bandwidthMonth: [{ sum: { bytesDownload: 56 } }],
 };
@@ -54,7 +55,9 @@ describe('R2 hourly report', () => {
     expect(
       await runAssetCdnCli(['report', '--pricing', pricing, '--cap-usd', '0.1', '--attention', attention], now),
     ).toBe(0);
-    expect(lines[0]).toContain('stored=30.000 GB objects=1 egress_24h=34 bytes requests_24h=12 cost_mtd=$0.15');
+    expect(lines[0]).toContain(
+      'stored=30.000 GB objects=1 egress_24h=34 bytes requests_24h=12 cost_mtd=$0.15 worker_requests_24h=56',
+    );
     expect(await readFile(attention, 'utf8')).toContain('HS_ATTENTION cdn-budget:');
     expect(request).toHaveBeenCalledTimes(2);
   });

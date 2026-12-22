@@ -74,8 +74,12 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   object-fit: contain;
 }
 
-/* Over the game, under the root of glass-editor-canvas.css: the mark on the spot, and the message button of a placed
-   thing. Models are drawn on .studio and copied from there: nobody sees it, and it is larger than they are shown. */
+/* Over the game, under the root of glass-editor-canvas.css, or over the open map (12): the mark on the spot, and the
+   message button of a placed thing. Models are drawn on .studio and copied from there: nobody sees it, and it is larger
+   than they are shown. */
+.ogm-board.ev-canvas.on-map {
+  z-index: 13;
+}
 .ev-canvas .studio {
   position: absolute;
   width: 156px;
@@ -85,9 +89,7 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
 .ev-canvas .gst {
   position: absolute;
   z-index: 3;
-  width: 100px;
-  height: 100px;
-  translate: -50% -75%;
+  translate: -50% -100%;
   color: var(--acc);
   pointer-events: none;
 }
@@ -100,6 +102,7 @@ body:has(> [data-editor-asset-overlay]) .ev > .ctop > .r:first-child > .orb:firs
   bottom: 0;
   width: 100%;
   height: auto;
+  overflow: visible;
 }
 .ev-canvas .gst > :not(:first-child) {
   position: absolute;

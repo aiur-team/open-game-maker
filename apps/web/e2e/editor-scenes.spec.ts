@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { SceneEntry } from '@ogm/contracts';
 
 import { cleanupSceneRoots } from '../../../services/api/test/scenes-fixture';
+import { card, tool } from './support/editor-arena';
 import { openSceneEditor } from './support/scene-editor';
 
 /*
@@ -26,16 +27,19 @@ async function tapCell(page: Page, x: number) {
   await page.mouse.click(box.x + left + (16 + x) * 64 * scale, box.y + top + 15 * 32 * scale);
 }
 
-/** Puts a piece there with the map maker's own tray. */
-async function place(page: Page, piece: string, x: number) {
-  await page.getByRole('option', { name: piece }).click();
-  await tapCell(page, x);
-}
-
 const savePieces = async (page: Page) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible();
 };
+
+/** Puts a card there, saves the scene, and goes back to the list. */
+async function place(page: Page, piece: string, x: number) {
+  await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
+  await card(page, piece).click();
+  await tapCell(page, x);
+  await savePieces(page);
+  await page.getByRole('button', { name: 'Scenes', exact: true }).click();
+}
 
 test('a creator builds a scene, and only one the game accepts plays', async ({ page }) => {
   const { call, game } = await openSceneEditor(page, ['doorway', 'wall']);
@@ -51,19 +55,13 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   const row = (list: typeof pool) => list.getByRole('button', { name: /^Crypt hall/u });
   const tryIt = page.getByRole('button', { name: 'Try it' });
 
-  await page.getByRole('button', { name: 'Collapse the panel' }).click();
   await place(page, 'Wall', -2);
-  await savePieces(page);
-  await page.getByRole('button', { name: /^(?:Expand|Show) the panel$/u }).click();
   await expect(row(drafts)).toContainText('Draft: no doorway');
   await tryIt.click();
   await expect(page.locator('.ogm-glass-toast')).toHaveText('Crypt hall: no doorway');
   expect(await game()).toMatchObject({ mode: 'edit', pool: [] });
 
-  await page.getByRole('button', { name: 'Collapse the panel' }).click();
   await place(page, 'Doorway', 2);
-  await savePieces(page);
-  await page.getByRole('button', { name: /^(?:Expand|Show) the panel$/u }).click();
   await expect(row(drafts)).toContainText(/Draft$/u);
   await tryIt.click();
   await expect.poll(game).toMatchObject({ mode: 'play', room: 'scene-1', pool: [] });
@@ -89,11 +87,11 @@ test('a creator builds a scene, and only one the game accepts plays', async ({ p
   /* Without its doorway the game refuses it again, and it leaves the pool on its own. */
   await page.goto('/g/game?mode=edit&scene=scene-1&test');
   await expect(row(pool)).toBeVisible();
-  await page.getByRole('button', { name: 'Collapse the panel' }).click();
-  await page.getByRole('button', { name: 'Erase' }).click();
+  await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
+  await tool(page, 'Trash').click();
   await tapCell(page, 2);
   await savePieces(page);
-  await page.getByRole('button', { name: /^(?:Expand|Show) the panel$/u }).click();
+  await page.getByRole('button', { name: 'Scenes', exact: true }).click();
   await expect(row(drafts)).toContainText('Draft: no doorway');
   expect(await inPool()).toEqual([]);
 });
@@ -119,10 +117,7 @@ test('a creator copies, deletes and goes back in time', async ({ page }) => {
   await row('Crypt hall copy').click();
   await expect(row('Crypt hall copy')).toHaveAttribute('aria-current', 'true');
   await row('Crypt hall').click();
-  await button('Collapse the panel').click();
   await place(page, 'Wall', 0);
-  await savePieces(page);
-  await page.getByRole('button', { name: /^(?:Expand|Show) the panel$/u }).click();
   await button('History').click();
   const history = page.getByRole('region', { name: 'Crypt hall' });
   await expect(history).toContainText('Revision 2');
