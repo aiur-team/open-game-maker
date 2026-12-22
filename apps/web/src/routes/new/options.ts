@@ -7,14 +7,13 @@ export const STEP_ORDER = [
   'world',
   'players',
   'adjust',
-  'summary',
-  'fonts',
   'sound',
+  'fonts',
   'logo',
   'talk',
 ] as const;
 export type StepKey = (typeof STEP_ORDER)[number];
-export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'logo' | 'talk'>;
+export type ChoiceKey = Exclude<StepKey, 'adjust' | 'fonts' | 'logo' | 'talk'>;
 export type Option = { id: string; label: string; disabled?: boolean; image?: string | null };
 export type StepDefinition = {
   key: ChoiceKey;
@@ -137,18 +136,21 @@ function labelsFor(key: 'genre' | 'vibe' | 'world', picks: string[]): string[] {
 
 function customScopeAnswers(choices: NewGameChoices, except?: ChoiceKey): string {
   return (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
-    .flatMap(([key, value]) => (key !== 'sound' && key !== except && value?.other ? [`${key}: ${value.other}`] : []))
+    .flatMap(([key, value]) =>
+      key !== 'genre' && key !== 'sound' && key !== except && value?.other ? [`${key}: ${value.other}`] : [],
+    )
     .join('\n');
 }
 
-export function customScopeAnswerLimit(
-  choices: NewGameChoices,
-  key: ChoiceKey,
-  soundNotes: readonly string[] = [],
-): number | undefined {
+export function customScopeAnswerLimit(choices: NewGameChoices, key: ChoiceKey): number | undefined {
+  if (key === 'genre') {
+    // Reserve space for the two other preset choices even if the creator picks them after typing.
+    const longestLabel = Math.max(...STATIC_STEPS.genre.options.map(({ label }) => label.length));
+    return (ScopeChoices.shape.genre.maxLength ?? 200) - (STATIC_STEPS.genre.max - 1) * (longestLabel + 2);
+  }
   const maxLength = ScopeChoices.shape.other.unwrap().maxLength;
   if (maxLength === null) return undefined;
-  const otherAnswers = [customScopeAnswers(choices, key), ...soundNotes].filter(Boolean).join('\n');
+  const otherAnswers = customScopeAnswers(choices, key);
   const prefix = `${otherAnswers ? '\n' : ''}${key}: `;
   return Math.max(0, maxLength - otherAnswers.length - prefix.length);
 }
@@ -162,7 +164,9 @@ export function scopeChoicesFrom(
   const other = customScopeAnswers(choices);
   const audio = audioDirectionFrom(choices);
   return {
-    genre: labelsFor('genre', choices.genre?.picks ?? []).join(', ') || 'Open-ended',
+    genre:
+      [...labelsFor('genre', choices.genre?.picks ?? []), choices.genre?.other?.trim()].filter(Boolean).join(', ') ||
+      'Open-ended',
     vibe: labelsFor('vibe', choices.vibe?.picks ?? []).join(', ') || 'Open-ended',
     family: choices.family?.picks[0] ?? 'any',
     world: labelsFor('world', choices.world?.picks ?? []).join(', ') || 'Open-ended',

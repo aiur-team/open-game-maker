@@ -1,0 +1,15 @@
+{
+  "id": "asset-filter-sort",
+  "date": "2026-12-21",
+  "quote": "make sure the filter and sorting capabilities work the same on mobile as on wide screen. wide separates filtering from sorting, so we may need a separate mobile button for filter.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "asset-filter-sort",
+  "value": "separate-controls-equal-on-every-size",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared browser tests compare the wide rail with the phone sheet. Review asset views on a phone for the same filter and sort choices as on a wide screen."
+  },
+  "status": "active"
+}

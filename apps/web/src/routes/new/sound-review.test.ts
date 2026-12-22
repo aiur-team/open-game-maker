@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SoundRatings, SoundReview } from '../../components/asset-browser/AssetBrowser';
-import { saveSoundDislikes, soundPacksOf, updatedSoundRatings } from './sound-review';
+import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
+import { saveSoundDislikes } from './sound-review';
 
 const dislike = (id: string): SoundReview => ({
   id,
   name: id,
+  item: { id, name: id },
   kind: 'avoid',
   note: 'Too sharp',
   at: '2026-12-12T00:00:00Z',
@@ -35,6 +36,31 @@ describe('saveSoundDislikes', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
+  it('saves the dislike without its note when the repository refuses the note', async () => {
+    const request = vi.fn(async (_path: string, init: RequestInit) => {
+      const { note } = JSON.parse(String(init.body)) as { note?: string };
+      return note
+        ? Response.json({ ok: false, verdict: { allowed: false, reasons: [] } }, { status: 403 })
+        : Response.json({ ok: true });
+    });
+    vi.stubGlobal('fetch', request);
+    const settled = new Set<string>();
+    const ratings = { street: { ...dislike('street'), note: 'Sounds like 12 Rainy Lane' } };
+
+    await saveSoundDislikes('g_1', ratings, settled);
+
+    expect(settled).toEqual(new Set(['street']));
+    expect(JSON.parse(String(request.mock.calls.at(-1)![1].body))).toEqual({ ids: ['street'], source: 'New Game' });
+  });
+
+  it('stops when the creator may not change this game, with or without a note', async () => {
+    const request = vi.fn(async () => Response.json({ error: 'forbidden' }, { status: 403 }));
+    vi.stubGlobal('fetch', request);
+
+    await expect(saveSoundDislikes('g_1', { a: dislike('a') }, new Set())).rejects.toMatchObject({ status: 403 });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('retries the unconfirmed batch after a transient error', async () => {
     const request = vi
       .fn()
@@ -50,14 +76,4 @@ describe('saveSoundDislikes', () => {
 
     expect(request.mock.calls.map(([, { body }]) => JSON.parse(body).ids)).toEqual([['first'], ['second'], ['second']]);
   });
-});
-
-// A rated album is looked up by its pack, not track by track, and a refresh brings back only the ratings (#3257).
-it('keeps the pack of each rated sound with its rating', () => {
-  const album = ['hum', 'drip'].map((id) => ({ id, name: id, pack: 'Caves', packId: 'caves' }));
-  const kept = JSON.parse(JSON.stringify(updatedSoundRatings({}, album, 'want'))) as SoundRatings;
-  expect([...soundPacksOf(kept)]).toEqual([
-    ['hum', 'caves'],
-    ['drip', 'caves'],
-  ]);
 });

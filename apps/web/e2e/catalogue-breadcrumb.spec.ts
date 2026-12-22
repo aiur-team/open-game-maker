@@ -8,8 +8,9 @@ const trail = [
   { id: pack, label: 'SIDEKICK Goblin Fighters' },
   { id: 'characters', label: 'Characters' },
 ];
-const longCurrent = 'Goblin equipment, character models and other detailed supplies for the whole party';
-const longTrail = [...trail.slice(0, 3), { id: 'long-characters', label: longCurrent }];
+const longCategory = 'Goblin equipment, character models and other detailed supplies for the whole party';
+const longCurrent = 'Goblin Equipment, Character Models And Other Detailed Supplies For The Whole Party';
+const longTrail = [...trail.slice(0, 3), { id: 'long-characters', label: longCategory }];
 
 test.use({ serviceWorkers: 'block' });
 
@@ -32,7 +33,7 @@ async function installCatalogue(page: Page) {
         : path[0] === 'long-category'
           ? [{ id: 'long-category', label: 'SIDEKICK Goblin Fighters' }]
           : path[0] === 'long-shallow-category'
-            ? [{ id: 'long-shallow-category', label: longCurrent }]
+            ? [{ id: 'long-shallow-category', label: longCategory }]
             : path.includes('long-characters')
               ? longTrail
               : trail;
@@ -115,7 +116,7 @@ for (const width of [320, 390]) {
     const nav = page.getByRole('navigation', { name: 'Breadcrumbs' });
     const packCrumb = nav.getByRole('button', { name: 'SIDEKICK Goblin Fighters', exact: true });
     await expect(packCrumb).toBeVisible();
-    await expectBreadcrumbsInView(nav, ['Assets', 'Low poly', 'SIDEKICK Goblin Fighters', 'Characters']);
+    await expectBreadcrumbsInView(nav, ['Assets', 'Low Poly', 'SIDEKICK Goblin Fighters', 'Characters']);
     const packLabel = packCrumb.locator('span').last();
     expect((await packLabel.boundingBox())!.width).toBeGreaterThanOrEqual(20);
     await page.keyboard.press('Tab');
@@ -149,9 +150,9 @@ for (const width of [320, 390]) {
     await packCrumb.click();
     await expect(packCrumb).toHaveAttribute('aria-current', 'page');
     await expect.poll(() => packLabel.evaluate((element) => element.scrollLeft)).toBe(0);
-    await expectBreadcrumbsInView(nav, ['Assets', 'Visual', 'Low poly', 'SIDEKICK Goblin Fighters']);
-    await nav.getByRole('button', { name: 'Low poly', exact: true }).click();
-    await expect(nav.getByRole('button', { name: 'Low poly', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expectBreadcrumbsInView(nav, ['Assets', 'Visual', 'Low Poly', 'SIDEKICK Goblin Fighters']);
+    await nav.getByRole('button', { name: 'Low Poly', exact: true }).click();
+    await expect(nav.getByRole('button', { name: 'Low Poly', exact: true })).toHaveAttribute('aria-current', 'page');
 
     await page.goto(`/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`);
     await packCrumb.focus();
@@ -168,7 +169,7 @@ for (const width of [320, 390]) {
     await page.goto(`/all/catalogue?${longTrail.map(({ id }) => `browse=${id}`).join('&')}`);
     const longCrumb = nav.getByRole('button', { name: longCurrent, exact: true });
     await expect(longCrumb).toBeVisible();
-    await expectBreadcrumbsInView(nav, ['Assets', 'Low poly', 'SIDEKICK Goblin Fighters', longCurrent]);
+    await expectBreadcrumbsInView(nav, ['Assets', 'Low Poly', 'SIDEKICK Goblin Fighters', longCurrent]);
     await page.keyboard.press('Tab');
     await longCrumb.focus();
     await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
@@ -196,14 +197,14 @@ for (const width of [320, 390]) {
       await page.setViewportSize({ width: 900, height: 844 });
       await page.goto(`/all/catalogue?${trail.map(({ id }) => `browse=${id}`).join('&')}`);
       await expect(packCrumb).toBeVisible();
-      await expectBreadcrumbsInView(nav, ['Assets', 'Visual', 'Low poly', 'SIDEKICK Goblin Fighters', 'Characters']);
+      await expectBreadcrumbsInView(nav, ['Assets', 'Visual', 'Low Poly', 'SIDEKICK Goblin Fighters', 'Characters']);
       await page.goto(`/all/catalogue?${longTrail.map(({ id }) => `browse=${id}`).join('&')}`);
       await expect(nav.getByRole('button', { name: longCurrent, exact: true })).toBeVisible();
       for (const containerWidth of ['649.5px', '320px']) {
         await page.locator('.glass-asset-browser').evaluate((element, size) => {
           (element as HTMLElement).style.width = size;
         }, containerWidth);
-        await expectBreadcrumbsInView(nav, ['Assets', 'Low poly', 'SIDEKICK Goblin Fighters', longCurrent]);
+        await expectBreadcrumbsInView(nav, ['Assets', 'Low Poly', 'SIDEKICK Goblin Fighters', longCurrent]);
       }
     }
   });

@@ -77,7 +77,7 @@ it.each([
 ])('only browses while the chat takes no requests (%j, %s)', async (edits, chat) => {
   const { sheet } = open({ onAttachAssets: vi.fn(), ...edits }, chat);
   fireEvent.click(await sheet.findByRole('button', { name: /^Select Dawn/u }));
-  expect(sheet.getByRole('button', { name: 'Dislike the selection' })).toBeVisible();
+  expect(sheet.getByRole('button', { name: 'Thumbs down on the selection' })).toBeVisible();
   expect(sheet.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
 });
 

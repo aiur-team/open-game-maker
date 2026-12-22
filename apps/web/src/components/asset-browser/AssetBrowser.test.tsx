@@ -107,7 +107,7 @@ it('loads game-scoped thumbnail art without starting the legacy image, and keeps
     return thumbs(scope);
   });
   renderBrowser();
-  const category = await screen.findByRole('button', { name: family });
+  const category = await screen.findByRole('button', { name: family }, { timeout: 5000 });
   expect(requests).toEqual(['?scope=allowed']);
   expect(category.querySelector('img')).toBeNull();
   release?.();

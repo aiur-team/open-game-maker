@@ -17,11 +17,31 @@ afterEach(() => vi.unstubAllGlobals());
 const names = Array.from({ length: 12 }, (_, index) => `media/sprite-${index}.webp`);
 const text = (path: string) => `bytes of ${path}`;
 
-/** A games API: `batches` off is one deployed before batches; `spoil` changes the parts it sends. */
-function api({ batches = true, storage = true, spoil = (parts: { path: string; body: string }[]) => parts } = {}) {
+/**
+ * A games API: `batches` off is one deployed before batches; `spoil` changes the parts it sends. The device answers
+ * the `late` file's own request "not here" only after the batch has saved it.
+ */
+function api({
+  batches = true,
+  storage = true,
+  late = '',
+  spoil = (parts: { path: string; body: string }[]) => parts,
+} = {}) {
+  const lateKey = late && `https://cas.ogm.invalid/${sha(text(late))}`;
+  let looking = () => undefined as void;
+  const looked = new Promise<void>((resolve) => (looking = resolve));
+  let batchAsked = false;
   vi.stubGlobal('caches', {
     open: async () => ({
-      match: async (key: string) => kept.get(key)?.clone(),
+      match: async (key: string) => {
+        const found = kept.get(key)?.clone();
+        if (key === lateKey && batchAsked && !found) {
+          looking();
+          await vi.waitFor(() => expect(kept.has(key)).toBe(true));
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        return found;
+      },
       put: async (key: string, response: Response) => {
         if (!storage) throw new DOMException('full', 'QuotaExceededError');
         kept.set(key, new Response(await response.arrayBuffer(), { headers: response.headers }));
@@ -50,6 +70,10 @@ function api({ batches = true, storage = true, spoil = (parts: { path: string; b
           { headers },
         );
       if (!batches || paths.length === 1) return new Response(text(path), { headers });
+      if (paths.includes(late)) {
+        batchAsked = true;
+        await looked;
+      }
       const parts = spoil(paths.map((name) => ({ path: name, body: text(name) })));
       const head = JSON.stringify(
         parts.map((part) => ({ path: part.path, size: part.body.length, type: 'image/webp' })),
@@ -78,7 +102,8 @@ async function open(paths = names): Promise<Record<string, string>> {
   const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build');
   receive({ id: 'plan', path: 'assets/cache-plan.json' });
   await vi.waitFor(() => expect(replies.has('plan')).toBe(true));
-  for (const path of paths) receive({ id: path, path });
+  // With the limit the game's loader sends, four requests run at once.
+  for (const path of paths) receive({ id: path, path, limit: 1024 * 1024 });
   await vi.waitFor(() => expect(replies.size).toBe(paths.length + 1));
   await new Promise((resolve) => setTimeout(resolve, 10));
   stop();
@@ -104,6 +129,12 @@ it('asks for the small files that wait together in one request, each once', asyn
   fetched = [];
   expect(await open()).toEqual(everyFile);
   expect(fetched).toEqual([]);
+});
+
+it('asks once for a file that is saved while its own request still looks for it on the device', async () => {
+  api({ late: names[4] });
+  expect(await open()).toEqual(everyFile);
+  expect(timesAsked()).toEqual(names.map(() => 1));
 });
 
 it('gets every file from an API that answers one file per request', async () => {

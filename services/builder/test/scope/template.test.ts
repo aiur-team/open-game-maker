@@ -10,20 +10,36 @@ const choices = JSON.parse(
 ) as ScopeChoices;
 
 describe('scope ticket template', () => {
-  it('carries the selected fonts into the scope request', () => {
+  it('carries the selected game text font into the scope request', () => {
     const issue = renderScopeTicket({
       jobId: 'j_1',
       sessionId: 's_1',
       choices: {
         ...choices,
         fonts: {
-          title: { assetId: 't1:fonts/title@1', bold: true, italic: false },
-          gameText: { assetId: 't1:fonts/body@1', bold: false, italic: true },
+          gameText: { assetId: 't1:fonts/body@1', family: 'Alegreya', bold: false, italic: true },
         },
       },
     });
-    expect(issue.body).toContain('- Title font: t1:fonts/title@1 (bold)');
-    expect(issue.body).toContain('- Game text font: t1:fonts/body@1 (italic)');
+    expect(issue.body).not.toContain('Title font:');
+    expect(issue.body).toContain('- Game text font: Alegreya [t1:fonts/body@1] (italic)');
+  });
+
+  it('counts visual and audio preferences without exposing their IDs, names or notes in the issue', () => {
+    const issue = renderScopeTicket({
+      jobId: 'j_1',
+      sessionId: 's_1',
+      choices: {
+        ...choices,
+        assetPreferences: [
+          { id: 'folder:props', name: 'Secret props', review: 'want', categoryPath: ['visual', 'furniture'] },
+          { id: 'track:march@1', name: 'March', review: 'avoid' },
+          { id: 'track:waltz@1', name: 'Waltz', note: 'Only in menus' },
+        ],
+      },
+    });
+    expect(issue.body).toContain('Asset preferences: 1 liked, 1 disliked, 1 with notes.');
+    expect(issue.body).not.toMatch(/folder:props|Secret props|track:march|Only in menus|furniture/);
   });
 
   it('renders the scope marker, skill, acceptance, and final label set', () => {
@@ -39,6 +55,7 @@ describe('scope ticket template', () => {
     expect(issue.body).toContain('gm-job:j_88000000-0000-4000-8000-000000000001');
     expect(issue.body).toContain('gm-ticket:scope');
     expect(issue.body).toContain('- Audio direction: chiptune, playful');
+    expect(issue.body).toContain('- Game text font: Use the game text font in the agreed plan');
     expect(issue.body).toContain('gm-scope:s_88000000-0000-4000-8000-000000000001');
     expect(issue.body).toContain('## Load skills\n- gm-scope-options');
     expect(issue.body).toContain('ask at most five questions');
