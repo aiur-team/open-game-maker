@@ -274,11 +274,17 @@ it('finds unclaimed files in a partially carded pack without exposing owned dire
     );
     const index = await loadCatalog(root);
     expect(index.assets.some((asset) => asset.title === 'lantern')).toBe(true);
+    // Recovered assets follow curated pack classifications even with an old collection tag.
+    expect(
+      searchCatalogPage(index, { words: 'deep space', style: 'chunky-low-poly' }, 10).assets.some(
+        (asset) => asset.title === 'lantern',
+      ),
+    ).toBe(true);
     expect(
       searchCatalogPage(index, { words: 'deep space', style: 'pixel-art' }, 10).assets.some(
         (asset) => asset.title === 'lantern',
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(index.packs.find((entry) => entry.id === 'kenney-mini-dungeon')!.counts.model).toBe(2);
     expect(index.assets.some((asset) => asset.title === 'possibly owned')).toBe(false);
     expect(index.assets.some((asset) => asset.title === 'companion')).toBe(false);
