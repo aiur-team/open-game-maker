@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { countConsoleErrors } from '../src/qa-multiplayer-browser.js';
-import { multiplayerOrigin, sessionPaths, validMatchEvidence } from '../src/qa-multiplayer-config.js';
+import { multiplayerOrigin, qaRoles, sessionPaths, validMatchEvidence } from '../src/qa-multiplayer-config.js';
 import type { QaPage } from '../src/qa-multiplayer-types.js';
 
 const attack = { id: 'epoch:1:7:attack', from: 0, to: 1 };
@@ -34,6 +34,14 @@ describe('multiplayer QA configuration', () => {
       sessionPaths({ OGM_QA_MAKER_STORAGE_STATE: maker, OGM_QA_PLAYER_STORAGE_STATE: alias }, dir),
     ).toThrow();
     expect(() => sessionPaths({}, dir)).toThrow();
+    const admin = { OGM_QA_ADMIN_STORAGE_STATE: maker, OGM_QA_QA_STORAGE_STATE: player };
+    expect(sessionPaths(admin, dir, ['admin', 'qa'])).toEqual([maker, player]);
+    expect(() => sessionPaths(admin, dir)).toThrow('storage state is required');
+  });
+
+  it('plays only as different fixed QA accounts', () => {
+    expect(qaRoles('admin,qa')).toEqual(['admin', 'qa']);
+    for (const roles of ['maker,maker', 'maker,kevin', '', undefined]) expect(() => qaRoles(roles)).toThrow('--roles');
   });
 
   it('accepts only the same cross-seat attack on both clients and two end screens', () => {
