@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
-import { FsCdnTarget } from '@ogm/asset-cdn';
+import { buildRefKey, FsCdnTarget } from '@ogm/asset-cdn';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // The Worker that players read games from: prod has to find a version there before it makes it live.
@@ -67,11 +67,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+let worlds = 0;
 /** A studio with two released versions of a listed game on the games Worker, and a prod that knows only the accounts. */
 async function world() {
+  // The Worker keeps a build's file list for a minute, so no two tests may share a build.
+  worlds += 1;
+  const builds = [1, 2].map((n) => `${ids.build.slice(0, -3)}${worlds * 10 + n + 100}`);
   const { deps: studio, source } = setup();
   studio.sqlite.exec("UPDATE games SET visibility = 'listed'");
-  for (const id of [ids.build, ids.build2]) {
+  for (const id of builds) {
     insertBuild(studio, source, { id });
     const folder = join(studio.config.gamesRoot, ids.game, id);
     const page = `<h1>${id} ${Math.random()}</h1>`;
@@ -85,8 +89,7 @@ async function world() {
     await uploadBuildObjects({ ...studio, assetCdn: store, frameRuntimeSource }, folder, ids.game, id);
   }
   const { app: studioApp } = await makeApp(studio);
-  await publish(studioApp, ids.build);
-  await publish(studioApp, ids.build2);
+  for (const id of builds) await publish(studioApp, id);
   const ask = async <T>(path: string) => {
     const url = `/internal/operator/games/castle-game/${path}`;
     return (await (await studioApp.request(url, { headers: { 'x-ogm-internal': INTERNAL_TOKEN } })).json()) as T;
@@ -226,7 +229,7 @@ describe('how prod lists games between promotions', () => {
     expect((await w.open(w.v1)).title).toBeUndefined();
     w.studio.sqlite.exec("UPDATE games SET release_state = 'coming_soon'");
     await synced(w);
-    expect(await w.open(w.v1)).toEqual({ title: 'Game', design: 404, pass: 404 });
+    expect(await w.open(w.v1)).toEqual({ title: 'Game', design: 403, pass: 403 });
     // Out in the studio: here it stays "coming soon" until the version is there.
     w.studio.sqlite.exec("UPDATE games SET release_state = 'released', title = 'Castle'");
     await synced(w);
@@ -263,8 +266,9 @@ describe('game version promotion refusals', () => {
   it('keeps the old version when a file of the new one is missing, and says which', async () => {
     const { v1, v2, promote, open, history } = await world();
     await promote(v1);
-    const manifest = JSON.parse(stored(`${v2.manifestSha}.json`)!.toString()) as { entries: { key: string }[] };
-    const lost = manifest.entries[0]!.key;
+    const ref = JSON.parse(stored(buildRefKey(ids.game, v2.buildId))!.toString()) as { files: string };
+    const { files } = JSON.parse(stored(ref.files)!.toString()) as { files: Record<string, { key: string }> };
+    const lost = files['index.html']!.key;
     rmSync(join(storeDir, lost));
     const refused = await promote(v2);
     expect(refused.status).toBe(409);
