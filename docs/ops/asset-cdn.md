@@ -101,6 +101,9 @@ token. There is no NUC fallback on this path, and a build published before this 
 has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
 `<root><sha256>.<ext>`.
 
+The entry tells the app that it arrived, so a slow download of the runtime gets 90 seconds instead of 30 (#3767). A
+build published before that keeps its old entry, and the 30 seconds, until it is published again.
+
 ## Not built yet
 
 - Text files (html, js, css, json) and the cache plan still come through the API frame binding, so the NUC stays in the
