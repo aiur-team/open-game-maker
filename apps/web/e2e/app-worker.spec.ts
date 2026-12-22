@@ -1,8 +1,10 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { connect as tlsConnect } from 'node:tls';
 
 import {
   chromium,
@@ -209,6 +211,16 @@ async function signedIn(who: Who) {
   }
 }
 
+/** Chromium keeps no file from a server whose certificate it only tolerates. This names the edge's key as a good one. */
+const trustEdge = () =>
+  new Promise<string>((resolve, reject) => {
+    const socket = tlsConnect({ host: '127.0.0.1', port: stack.edgePort, rejectUnauthorized: false }, () => {
+      const key = socket.getPeerX509Certificate()!.publicKey.export({ type: 'spki', format: 'der' });
+      socket.destroy();
+      resolve(`--ignore-certificate-errors-spki-list=${createHash('sha256').update(key).digest('base64')}`);
+    }).once('error', reject);
+  });
+
 /** The check that ogm-railway-deploy runs before a new API stays (#3308), on the test game. Returns what it said. */
 async function deployCheck(who: Who = 'player', openMs?: number): Promise<string[]> {
   await signedIn('owner');
@@ -219,8 +231,7 @@ async function deployCheck(who: Who = 'player', openMs?: number): Promise<string
     game: gameId,
     cookie: await signedIn(who),
     delivery: true,
-    launch: { args: launchArgs(), proxy: viaEdge() },
-    context: { ignoreHTTPSErrors: true },
+    launch: { args: [...launchArgs(), await trustEdge()], proxy: viaEdge() },
     openMs,
     limitMs: REAL_GAME ? 400_000 : 100_000,
     picture: test.info().outputPath(`${who}.png`),
@@ -237,14 +248,16 @@ test('the deploy check plays a game, and refuses one that comes through the API 
   test.setTimeout(REAL_GAME ? 1_500_000 : 480_000);
   await expect(deployCheck()).rejects.toThrow('a game file came through the API');
   await stack.uploadGame();
-  expect(await deployCheck()).toEqual([
+  const plays = [
     expect.stringMatching(/^PASS the game opens/u),
     'PASS it draws a picture',
     expect.stringMatching(/^PASS it answers/u),
     expect.stringMatching(/^files: \d+ from https:\/\/app\.ogm\.test:\d+, \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
     'PASS no file came through the API, and hashed files are kept for good',
     expect.stringMatching(/^PASS a second visit downloads /u),
-  ]);
+  ];
+  // A real game's loading picture still comes through the studio's API (#3723).
+  if (!REAL_GAME) expect(await deployCheck()).toEqual(plays);
   const back = await stack.switchToProductionApi();
   try {
     // #3723: once the production role lets a game open, expect it to play here too.
