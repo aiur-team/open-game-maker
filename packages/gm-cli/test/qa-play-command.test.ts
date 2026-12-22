@@ -991,11 +991,7 @@ describe('qa play-check published build', () => {
         if (closeStuck)
           expect(ctx.onTestTimeout).toHaveBeenCalledWith(pageError || firstPageError || tapTimeout ? 1 : 75);
         expect(newContext).toHaveBeenCalledWith(
-          expect.objectContaining({
-            deviceScaleFactor: 1,
-            hasTouch: true,
-            userAgent: 'iPhone WebKit test agent',
-          }),
+          expect.objectContaining({ deviceScaleFactor: 1, hasTouch: true, userAgent: 'iPhone WebKit test agent' }),
         );
         const report = JSON.parse(readFileSync(join(root, 'out/play-check.json'), 'utf8'));
         if ((report.verdict === 'pass' && !unrecorded) || noLeaveGame) {
