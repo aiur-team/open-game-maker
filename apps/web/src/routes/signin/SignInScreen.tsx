@@ -22,7 +22,11 @@ export function SignInScreen() {
   const reauth = params.get('reauth') === '1';
   // An expired invite link also returns here with `error`, but with `magic=1`.
   const googleFailed = params.has('error') && params.get('magic') !== '1';
-  const { data: session, isPending: sessionPending } = useSession();
+  const { data: session, isPending } = useSession();
+  // Coming back from the mail app asks who is signed in again. That must not take the typed digits away (#3912).
+  const answered = useRef(false);
+  if (!isPending) answered.current = true;
+  const sessionPending = isPending && !answered.current;
   const [email, setEmail] = useState('');
   // Null until the API says which methods it has; the email form is the fallback while Google is off.
   const [googleAvailable, setGoogleAvailable] = useState<boolean | null>(preview ? false : null);
