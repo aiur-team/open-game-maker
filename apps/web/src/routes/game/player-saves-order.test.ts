@@ -32,6 +32,7 @@ vi.mock('@gm/sdk/saves', () => ({
     confirmLocal = mocks.confirmLocal;
     protectUnversioned = mocks.protectUnversioned;
     loadLocalSlots = mocks.loadLocalSlots;
+    recoveryCopies = async () => [];
     cacheCloud = mocks.cacheCloud;
     start = mocks.start;
     lease = mocks.lease;
