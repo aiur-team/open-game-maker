@@ -4,6 +4,7 @@ import { GlassSlider } from '../GlassForms';
 import { LicenceBadge, type LicenceKind } from '../Catalogue';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { poseKey, type Clip, useAnimationStages } from './use-animation-stages';
+import { clipTitle } from './clip-title';
 import { PlaybackClock } from './playback-clock';
 import './cat-board.css';
 import './animation-preview.css';
@@ -339,12 +340,6 @@ export function AnimationPreview({
       {clipList}
     </div>
   );
-}
-
-function clipTitle(name: string) {
-  return name
-    .replaceAll('_', ' ')
-    .replace(/(\s)([A-Z])/g, (_, space: string, letter: string) => space + letter.toLowerCase());
 }
 
 function ClipThumbnail({ src }: { src?: string }) {

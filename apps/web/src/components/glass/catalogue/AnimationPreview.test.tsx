@@ -216,10 +216,11 @@ it('sends the same playhead to both views and releases them on unmount', () => {
 it('keeps only play, position and loop in the compact editor layout', () => {
   const clips = [
     { name: 'Knight_Slash', duration_s: 0.8, note: 'Now' },
-    { name: 'Sword_Attack', duration_s: 1.3 },
+    { name: 'attack-melee-right', duration_s: 1.3 },
   ];
   const view = render(<AnimationPreview compact source="/rig.glb" license="CC0" clips={clips} />);
   expect(screen.getByRole('button', { name: /Knight slash\s*Now/ })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Attack melee right/ })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: '1×' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Compare two' })).not.toBeInTheDocument();
   expect(screen.queryByText('CC0')).not.toBeInTheDocument();

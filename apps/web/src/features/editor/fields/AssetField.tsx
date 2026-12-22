@@ -4,8 +4,8 @@ import type { EditorField } from '@ogm/contracts/browser';
 
 import { useAllowlist } from '../../../components/asset-browser/use-allowlist';
 import { GlassBoardButton } from '../../../components/glass';
+import { clipTitle } from '../../../components/glass/catalogue/clip-title';
 import { nameFromId, slotPicks, type SlotPick } from '../asset-slots';
-import { readable } from '../hd2d/controls';
 import { EditorIcon, useEditorShell } from '../shell';
 import { SlotBrowser } from '../SlotBrowser';
 import { fieldContext } from './field-context';
@@ -33,7 +33,7 @@ export function AssetField({
   const buttons = useRef<HTMLDivElement>(null);
   const known = useAllowlist(gameId, picks.length > 0).data?.assets;
   const nameOf = ({ id, clip }: SlotPick) =>
-    clip === undefined ? (known?.find((entry) => entry.id === id)?.asset?.title ?? nameFromId(id)) : readable(clip);
+    clip === undefined ? (known?.find((entry) => entry.id === id)?.asset?.title ?? nameFromId(id)) : clipTitle(clip);
 
   function remove(index: number) {
     // This button goes away, so a keyboard or a controller goes on from the first one.
