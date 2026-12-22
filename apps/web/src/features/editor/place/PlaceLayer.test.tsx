@@ -132,8 +132,9 @@ describe('a card carried by a finger', () => {
 
     finger.move(200, 283);
     // The held thing is in the middle of the finger; its spot is at its top edge, on the 400 by 800 stage at (0, 44).
+    // The mark's diamond is 50 high, and has its middle on the spot.
     expect(held()).toHaveStyle({ left: '200px', top: '283px' });
-    expect(ghost()).toHaveStyle({ left: '200px', top: '200px' });
+    expect(ghost()).toHaveStyle({ left: '200px', top: '225px', width: '100px', height: '100px' });
     await wait(50);
     expect(editor.project).toHaveBeenLastCalledWith(0.5, 0.25, 'scout');
     expect(ghost()).not.toHaveAttribute('data-refused');
@@ -324,13 +325,13 @@ describe('a picked card', () => {
     vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 44, 400, 800));
     const border = vi.spyOn(editor.stage, 'clientLeft', 'get').mockReturnValue(3);
     fireEvent.pointerMove(surface(), { pointerType: 'mouse', clientX: 40, clientY: 84 });
-    expect(ghost()).toHaveStyle({ left: '37px', top: '40px' });
+    expect(ghost()).toHaveStyle({ left: '37px', top: '65px' });
     fireEvent.pointerLeave(surface());
     expect(ghost()).toBeNull();
     border.mockRestore();
     fireEvent.keyDown(surface(), { key: 'ArrowRight' });
     expect(parseFloat(ghost()!.style.left)).toBeCloseTo(220);
-    expect(parseFloat(ghost()!.style.top)).toBeCloseTo(400);
+    expect(parseFloat(ghost()!.style.top)).toBeCloseTo(425);
     fireEvent.keyDown(surface(), { key: 'Enter' });
     await wait(50);
     expect(editor.project).toHaveBeenLastCalledWith(0.55, 0.5, 'scout');
@@ -358,13 +359,18 @@ describe('a picked card', () => {
     expect(editor.project).toHaveBeenLastCalledWith(0.25, 0.25, 'scout');
     expect(editor.arena().layout).toHaveLength(1);
   });
+});
 
-  it('is put down by Escape', () => {
-    const editor = openEditor();
-    fireEvent.click(scout());
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    nothingPlaced(editor);
-  });
+it('puts a picked card down with Escape, but not from the chat, whose message box is in a shadow root', () => {
+  const editor = openEditor();
+  fireEvent.click(scout());
+  const chat = document.body.appendChild(document.createElement('div'));
+  const box = chat.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'));
+  fireEvent.keyDown(box, { key: 'Escape', composed: true });
+  expect(scout()).toHaveAttribute('aria-pressed', 'true');
+  chat.remove();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  nothingPlaced(editor);
 });
 
 describe('what is in hand', () => {

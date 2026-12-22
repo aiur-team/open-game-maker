@@ -14,7 +14,7 @@ The app requests each game or pack asset using the signed-in player's session. T
 
 The games host refuses to start with `OGM_REQUIRE_GAME_GRANTS=false` and denies public `/g/` and `/a/` requests. After deploying the authenticated web shell, enable `OGM_ENFORCE_FRAME_ASSET_AUTH` in the API and games host to deny the legacy `/d/`, `/p/` and `/l/` routes. Follow the rollout and verification steps in the [operations runbook](ops/runbook.md). The release gate still controls which build Players can access.
 
-With the release gate enabled, Players receive the published build and its saved design snapshot. Until a legacy game has releases enabled, its tested main build and current main-branch overrides remain its live version.
+Players of a public game receive its live release: the published build and its saved design snapshot. A newer build whose release was refused, and design changes saved since, reach only people who can edit the game. With the release gate off, a private game, and a public game without a playable release, play their tested main build with its current main-branch design; with the gate on, every game needs a release.
 
 ## Cloud saves
 

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as gamepad from '../../../lib/input/gamepad';
 import { initFocus } from '../../../lib/input';
+import type { PlaceCard } from '../place/cards';
+import { usePlacing } from '../place/placing';
 import { categories, cleanUp, openTools, pointer, settle } from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
@@ -46,12 +48,18 @@ it('keeps only Hand where a category has nothing to place', async () => {
   expect(tools().map((tool) => tool.disabled)).toEqual([false, false, false, false]);
 });
 
-it('puts a picked card down when a tool is chosen, and leaves the arena open', async () => {
-  const editor = await openTools({ placed: { one: [0.5, 0.5] } });
-  act(() => editor.arena().select({ id: 'brute', label: 'Brute' }));
+it.each(['arena', 'stage'])('puts a picked card down when a tool is chosen in the %s, and stays there', async (at) => {
+  const inArena = at === 'arena';
+  const editor = await openTools({ at, placed: inArena ? { one: [0.5, 0.5] } : {} });
+  const item = { id: 'brute', label: 'Brute' };
+  act(() => {
+    usePlacing.setState({ card: { ...item, item } as PlaceCard });
+    if (inArena) editor.arena().select(item);
+  });
   expect(editor.surface()).toHaveAttribute('tabindex', '-1');
   editor.choose('Trash');
-  expect(editor.arena()).toMatchObject({ selected: undefined, active: true });
+  expect(usePlacing.getState().card).toBeUndefined();
+  expect(editor.arena()).toMatchObject({ selected: undefined, active: inArena });
   expect(editor.surface()).toHaveAttribute('tabindex', '0');
 });
 

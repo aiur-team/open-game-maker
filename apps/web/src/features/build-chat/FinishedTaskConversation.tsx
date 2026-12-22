@@ -3,6 +3,7 @@ import type { AiurComposer } from '@aiur/conversation';
 import type { MemberJob } from '@ogm/contracts';
 import { GlassChatMessage } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
+import { usePanelNavigation } from '../editor/panel-navigation';
 import { TaskThread } from '../worker-builds/TaskThread';
 import { useTaskThread } from '../worker-builds/TaskScope';
 import { Conversation } from './Conversation';
@@ -31,6 +32,7 @@ export function FinishedTaskConversation({
 }) {
   const viewerId = useSession().data?.user?.id;
   const available = Boolean(viewerId && privateGameConversationEnabled());
+  const { openTask = openConversation } = usePanelNavigation();
   const { editTarget } = useChatVoiceTarget({
     canPost: false,
     draftGameId: available ? job.gameId : undefined,
@@ -81,7 +83,7 @@ export function FinishedTaskConversation({
       composerDraftRef={draftRef}
       dictationTarget={editTarget}
       priorMessages={priorMessages}
-      onOpenJob={openConversation}
+      onOpenJob={openTask}
     />
   );
 }

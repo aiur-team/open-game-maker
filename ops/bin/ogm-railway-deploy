@@ -32,23 +32,17 @@ state=${OGM_RAILWAY_STATE:-$HOME/.local/state/ogm/railway}
 token_file=${OGM_RAILWAY_TOKEN_FILE:-$HOME/.config/ogm/railway.token}
 railway_bin=${OGM_RAILWAY_BIN:-railway}
 smoke_wait=${OGM_RAILWAY_SMOKE_WAIT_SEC:-180}
-# MVP items that have no automated check yet (ogm-qa-mvp `unchecked`); any other unchecked item blocks the deploy.
-manual_items=' create-edit-play chat-delayed-reply blobs-online first-playable '
 
 finish() {
   printf 'exit=%s railway-deploy\n' "$1"
   exit "$1"
 }
 say() { printf 'railway-deploy: %s\n' "$*"; }
+# shellcheck source=deploy-checks.sh
+source "$bin_dir/deploy-checks.sh"
 usage() {
   sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
   finish 64
-}
-
-# value <file> <name>: one value from a KEY=VALUE file, without sourcing it.
-value() {
-  [[ -f $1 ]] || return 0
-  sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
 
 token=
@@ -135,28 +129,6 @@ smoke() {
   [[ $rooms_url == "${rooms_origin%/}" || $rooms_url == "${rooms_origin%/}"/* ]] ||
     { say 'smoke: FAIL grant roomsUrl is not the Railway rooms origin (set OGM_ROOMS_PUBLIC_URL on api)'; return 1; }
   say 'smoke: PASS grant roomsUrl'
-}
-
-# staged <sha>: the preview's MVP report for this SHA has no failure and no unchecked item that has a check.
-staged() {
-  local report=$qa_root/mvp/${1:0:12}/report.md result item passes=0
-  [[ -s $report ]] || { say "no MVP preview report for ${1:0:12} ($report)"; return 1; }
-  # ogm-qa-mvp holds this lock while it runs and writes the report; never read a half-written one.
-  if [[ -e $qa_root/mvp/.lock ]]; then
-    exec 8< "$qa_root/mvp/.lock"
-    flock -s -n 8 || { say 'an MVP check is running; retry later'; return 1; }
-  fi
-  grep -Fq -- "Preview \`$1\`" "$report" || { say "the MVP report at $report is for another SHA"; return 1; }
-  while read -r _ result item _; do
-    item=${item%:}
-    case $result in
-      pass) passes=$((passes + 1)) ;;
-      unchecked) [[ $manual_items == *" $item "* ]] || { say "MVP item $item is unchecked"; return 1; } ;;
-      *) say "MVP item $item: $result"; return 1 ;;
-    esac
-  done < <(grep -E '^- ' "$report")
-  ((passes > 0)) || { say 'the MVP report has no passing item'; return 1; }
-  say "staging passed for ${1:0:12} ($passes MVP items)"
 }
 
 # The snapshot runs inside the api container with node:sqlite (Node 24), next to the database on the volume.

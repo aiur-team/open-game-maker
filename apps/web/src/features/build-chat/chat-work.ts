@@ -1,5 +1,5 @@
 import type { MemberJob } from '@ogm/contracts';
-import { useQueries } from '@tanstack/react-query';
+import { queryOptions, useQueries } from '@tanstack/react-query';
 
 import { api } from '../../lib/api/client';
 import { isTerminal } from './jobs';
@@ -9,25 +9,27 @@ const POLL_MS = 5_000;
 
 export const chatWorkQueryKey = (jobId: string) => ['game-conversation-work', jobId] as const;
 
+/** One of those jobs; null once the viewer may not read it. */
+export const chatWorkQuery = (jobId: string, viewerId: string) =>
+  queryOptions<MemberJob | null>({
+    queryKey: chatWorkQueryKey(jobId),
+    queryFn: ({ signal }) =>
+      api<MemberJob>(`/jobs/${encodeURIComponent(jobId)}`, { expectedUserId: viewerId, signal }).catch(
+        (error: unknown) => {
+          if (lostGameConversationAccess(error)) return null;
+          throw error;
+        },
+      ),
+    retry: false,
+    // Lost access stops polling. A transient error should keep checking for the job's real state.
+    refetchInterval: ({ state }) =>
+      state.data === null || (state.data && isTerminal(state.data.state)) ? false : POLL_MS,
+  });
+
 /** The live state of each job the chat started, polled until it finishes. */
 export function useChatWork(turns: readonly GameConversationTurn[], viewerId: string) {
   const ids = [...new Set(turns.flatMap(({ jobId }) => (jobId ? [jobId] : [])))];
-  const results = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: chatWorkQueryKey(id),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        api<MemberJob>(`/jobs/${encodeURIComponent(id)}`, { expectedUserId: viewerId, signal }).catch(
-          (error: unknown) => {
-            if (lostGameConversationAccess(error)) return null;
-            throw error;
-          },
-        ),
-      retry: false,
-      // Lost access stops polling. A transient error should keep checking for the job's real state.
-      refetchInterval: (query: { state: { data?: MemberJob | null } }) =>
-        query.state.data === null || (query.state.data && isTerminal(query.state.data.state)) ? false : POLL_MS,
-    })),
-  });
+  const results = useQueries({ queries: ids.map((id) => chatWorkQuery(id, viewerId)) });
   return new Map(ids.map((id, index) => [id, results[index]?.data]));
 }
 
