@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { Dictation, unlockSpeech, VoiceClient, VoiceClientError, type ServerFrame } from '@ogm/voice-client';
+import { Dictation, unlockSpeech, VoiceClient, type ServerFrame } from '@ogm/voice-client';
 import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
@@ -15,6 +15,12 @@ import { VoiceLive } from './VoiceLive';
 import { keepVoiceProbed, useHoldAwake } from './voice-refresh';
 import { GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
+import { composerGameVoice } from './composer-game-voice';
+import { composerDictationStart } from './composer-dictation';
+import { bindLiveEvents } from './composer-live-events';
+import { openingVoiceTurn } from './composer-live-opening';
+import { journalVoiceToken } from './composer-live-token';
+import type { OpenGameVoice } from './game-conversation-voice';
 import { composerLayout } from './composer-layout';
 import { bindComposerVoiceControls, handleComposerKey } from './composer-voice-controls';
 import { codedError, describeComposerError, reportComposerError } from './composer-errors';
@@ -57,6 +63,7 @@ type Props = {
   voicePending?: boolean;
   isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
+  openGameVoice?: OpenGameVoice;
 } & (
   | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
   | {
@@ -95,6 +102,7 @@ export function AiurComposer({
   voicePending = false,
   isVisible = true,
   openExecutorVoice,
+  openGameVoice,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
   const returnVoiceFocus = useRef(false);
@@ -117,6 +125,7 @@ export function AiurComposer({
   const uploadedFiles = useRef(new WeakMap<ComposerAttachment, { target: string; uploaded: ChatAttachment }>());
   const lastAdmittedJob = useRef<string | undefined>(undefined);
   const lastVoiceSession = useRef<string | undefined>(undefined);
+  const lastGameVoiceTarget = useRef<VoiceTarget | undefined>(undefined);
   const initialDraftApplied = useRef(false);
   const callbacks = useRef({
     postText,
@@ -129,6 +138,7 @@ export function AiurComposer({
     uploadAttachment,
     wasAdmissionReused,
     openExecutorVoice,
+    openGameVoice,
     sendDisabled,
     publishedChat,
   });
@@ -143,6 +153,7 @@ export function AiurComposer({
     uploadAttachment,
     wasAdmissionReused,
     openExecutorVoice,
+    openGameVoice,
     sendDisabled,
     publishedChat,
   };
@@ -162,6 +173,8 @@ export function AiurComposer({
   useEffect(() => () => stopComposerVoice(ref.current, voiceRef.current, cancelDictation.current), [isVisible]);
   useEffect(() => {
     if (sendDisabled && voiceTarget?.kind !== 'executor') voiceRef.current?.end();
+    if (lastGameVoiceTarget.current && lastGameVoiceTarget.current !== voiceTarget) voiceRef.current?.end();
+    lastGameVoiceTarget.current = voiceTarget?.kind === 'game_conversation' ? voiceTarget : undefined;
     if (voiceTarget?.kind === 'edit' && lastVoiceSession.current !== voiceTarget.session_id) {
       lastVoiceSession.current = voiceTarget.session_id;
       lastAdmittedJob.current = undefined;
@@ -225,12 +238,13 @@ export function AiurComposer({
       endCall: () => stopVoiceRef.current?.(),
       prepareVoice: () => {
         if (!voiceTarget) return;
-        if (voiceTarget.kind === 'executor') unlockSpeech();
+        const journal = voiceTarget.kind === 'executor' || voiceTarget.kind === 'game_conversation';
+        if (journal) unlockSpeech();
         discardPreparedAudio();
         try {
           // Dictation finishes asynchronously. Resume audio before the activating tap returns on Safari.
           preparedAudio.captureContext = prepareContext();
-          if (voiceTarget.kind !== 'executor') preparedAudio.playbackContext = prepareContext();
+          if (!journal) preparedAudio.playbackContext = prepareContext();
           preparedTimer = window.setTimeout(discardPreparedAudio, 30_000);
         } catch {
           discardPreparedAudio();
@@ -276,6 +290,93 @@ export function AiurComposer({
       !draftOnly && attachmentsEnabled && input
         ? bindComposerAttachments(element, input, pastedText.current)
         : undefined;
+    const prepareLiveCall = (
+      voiceTarget: VoiceTarget,
+      available: Extract<VoiceAvailability, { available: true }>,
+      initialText: string,
+    ) => {
+      const executor = voiceTarget.kind === 'executor';
+      const journal = executor || voiceTarget.kind === 'game_conversation';
+      const openingAssets = readChatAssets(assetsKey);
+      const openingMessage = withChatAssetIds(initialText, openingAssets);
+      if (openingAssets.length) checkTaggedMessageLength(openingMessage.length, 8_000);
+      setError('');
+      const target = journal ? { ...voiceTarget, session_id: crypto.randomUUID() } : voiceTarget;
+      const showVoiceError = (action: 'voice' | 'send', code: string, message: string, guidance?: string) => {
+        const failure = describeComposerError({ action, error: codedError(code, message) });
+        setError(guidance ? `${guidance} ${failure.text}` : failure.text);
+        reportComposerError(action, failure, target.kind);
+      };
+      const executorSession = executor
+        ? callbacks.current.openExecutorVoice?.({
+            onEnd: () => voiceRef.current?.recoverMicrophone(),
+            onError: (code) => showVoiceError('voice', `speech_playback_${code}`, 'Executor reply playback failed.'),
+          })
+        : undefined;
+      const sessionState = { ready: false };
+      const audio = preparedAudio;
+      preparedAudio = {};
+      window.clearTimeout(preparedTimer);
+      const voice = new VoiceClient({
+        ...audio,
+        url: available.url,
+        token: journal
+          ? journalVoiceToken(target, () => executorSession?.point() ?? Promise.resolve(undefined))
+          : available.token,
+        target,
+        reconnectToken: () => {
+          sessionState.ready = false;
+          return voiceReconnectToken(target);
+        },
+        playAgentAudio: !journal,
+        shouldSendAudio: journal ? () => !globalThis.speechSynthesis?.speaking : undefined,
+        onLevel: (level) => drawComposerWave(element, microphoneMuted.current ? 0 : level),
+      });
+      microphoneMuted.current = false;
+      const existingMessageIds = new Set(callbacks.current.publishedChat?.map(({ id }) => id));
+      let nextTranscript = emptyVoiceTranscript;
+      let started = false;
+      setVoiceMuted(false);
+      setVoiceStatus('connecting');
+      const opening = openingVoiceTurn(
+        element,
+        initialText,
+        openingMessage,
+        () => removeChatAssets(assetsKey, openingAssets),
+        (guidance) =>
+          showVoiceError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance),
+      );
+      const updateTranscript = (frame: ServerFrame) => {
+        if (voiceRef.current !== voice) return;
+        nextTranscript = reduceVoiceTranscript(nextTranscript, frame);
+        if (started) setVoiceTranscript(nextTranscript);
+      };
+      const gameSession = composerGameVoice({
+        target,
+        open: callbacks.current.openGameVoice,
+        voice,
+        voiceRef,
+        updateTranscript,
+        setVoiceStatus,
+        showVoiceError,
+      });
+      return {
+        voice,
+        target,
+        opening,
+        openingMessage,
+        gameSession,
+        executorSession,
+        sessionState,
+        showVoiceError,
+        updateTranscript,
+        activateTranscript() {
+          started = true;
+          messagesBeforeVoice.current = existingMessageIds;
+          setVoiceTranscript(nextTranscript);
+        },
+      };
+    };
     element.adapters = {
       ...(attachmentsEnabled && !draftOnly
         ? {
@@ -288,70 +389,17 @@ export function AiurComposer({
       ...(dictation
         ? {
             dictation: {
-              start: async ({ onPartial, onLevel }) => {
-                activeDictation.current = dictation;
-                setError('');
-                setCaption();
-                const replacesDraft = input?.selectionStart === 0 && input.selectionEnd === input.value.length;
-                let hadDictationText = false;
-                let stopRequested = false;
-                let resolveCancelled: () => void = () => {};
-                let cleanup: () => void = () => {};
-                let offLevel = () => {};
-                const result = new Promise<string>((resolve, reject) => {
-                  resolveCancelled = () => {
-                    cleanup();
-                    resolve('');
-                  };
-                  const offTranscript = dictation.on('transcript', (value) => {
-                    if (value.kind !== 'final') {
-                      hadDictationText = Boolean(value.text.trim());
-                      onPartial(value.text);
-                      setCaption(value.settled, value.interim ?? value.text);
-                      // The vendor updates the textarea value without firing an input event.
-                      element.dispatchEvent(new Event('input'));
-                      return;
-                    }
-                    // An appended transcript still leaves the unconfirmed words in the draft.
-                    if (replacesDraft && value.text.trim()) dictationFailed.current = false;
-                    cleanup();
-                    resolve(value.text);
-                  });
-                  const offError = dictation.on('error', (value) => {
-                    // The composer tries to send the remaining draft even if stopping dictation failed.
-                    dictationFailed.current ||=
-                      hadDictationText || stopRequested || value.code === 'dictation_interrupted';
-                    cleanup();
-                    reject(codedError(value.code, value.message));
-                    // Stop without posting so an interrupted transcript can be reviewed.
-                    if (element.hasAttribute('data-recording'))
-                      element.shadowRoot?.querySelector<HTMLButtonElement>('[part="stop"]')?.click();
-                  });
-                  cleanup = () => {
-                    offTranscript();
-                    offError();
-                    offLevel();
-                    if (activeDictation.current === dictation) activeDictation.current = undefined;
-                  };
-                });
-                offLevel = dictation.on('level', (level) => onLevel(microphoneMuted.current ? 0 : level));
-                // The microphone or token can fail before the user releases the button.
-                void result.catch(() => {});
-                cancelDictation.current = () => {
-                  dictation.cancel();
-                  cleanup();
-                  resolveCancelled();
-                };
-                dictation.pressStart();
-                return {
-                  stop: () => {
-                    stopRequested = true;
-                    dictation.pressEnd();
-                    return result;
-                  },
-                  cancel: () => cancelDictation.current?.(),
-                };
-              },
+              start: composerDictationStart({
+                dictation,
+                element,
+                input,
+                activeDictation,
+                dictationFailed,
+                cancelDictation,
+                microphoneMuted,
+                setCaption,
+                setError,
+              }),
             },
           }
         : {}),
@@ -374,8 +422,10 @@ export function AiurComposer({
                 )
                   throw codedError('starting', 'The conversation is starting');
                 const executor = voiceTarget.kind === 'executor';
+                const game = voiceTarget.kind === 'game_conversation';
+                const journal = executor || game;
                 let available = voiceAvailability.current;
-                if (executor && !available.available && available.code === 'api_401') {
+                if (journal && !available.available && available.code === 'api_401') {
                   voiceStarting.current = true;
                   const enableComposer = disableComposer();
                   try {
@@ -390,74 +440,8 @@ export function AiurComposer({
                 }
                 if (!available.available)
                   throw codedError(available.code ?? 'voice_unavailable', 'Voice is unavailable');
-                const openingAssets = readChatAssets(assetsKey);
-                const openingMessage = withChatAssetIds(initialText, openingAssets);
-                if (openingAssets.length) checkTaggedMessageLength(openingMessage.length, 8_000);
-                setError('');
-                const target = executor ? { ...voiceTarget, session_id: crypto.randomUUID() } : voiceTarget;
-                const showVoiceError = (action: 'voice' | 'send', code: string, message: string, guidance?: string) => {
-                  const failure = describeComposerError({ action, error: codedError(code, message) });
-                  setError(guidance ? `${guidance} ${failure.text}` : failure.text);
-                  reportComposerError(action, failure, target.kind);
-                };
-                const executorSession = executor
-                  ? callbacks.current.openExecutorVoice?.({
-                      onEnd: () => voiceRef.current?.recoverMicrophone(),
-                      onError: (code) =>
-                        showVoiceError('voice', `speech_playback_${code}`, 'Executor reply playback failed.'),
-                    })
-                  : undefined;
-                const sessionToken = async () => {
-                  try {
-                    const point = await executorSession?.point();
-                    const value = await probeVoice(target, { executor_point: point, reauthenticate: true });
-                    if (!value.available) throw codedError(value.code ?? 'voice_unavailable', 'Voice is unavailable');
-                    return value.token;
-                  } catch (error) {
-                    const failure = describeComposerError({ action: 'voice', error });
-                    throw new VoiceClientError(failure.code, failure.message);
-                  }
-                };
-                let sessionReady = false;
-                const audio = preparedAudio;
-                preparedAudio = {};
-                window.clearTimeout(preparedTimer);
-                const voice = new VoiceClient({
-                  ...audio,
-                  url: available.url,
-                  token: executor ? sessionToken : available.token,
-                  target,
-                  reconnectToken: () => {
-                    sessionReady = false;
-                    return voiceReconnectToken(target);
-                  },
-                  playAgentAudio: !executor,
-                  shouldSendAudio: executor ? () => !globalThis.speechSynthesis?.speaking : undefined,
-                  onLevel: (level) => drawComposerWave(element, microphoneMuted.current ? 0 : level),
-                });
-                microphoneMuted.current = false;
-                const existingMessageIds = new Set(callbacks.current.publishedChat?.map(({ id }) => id));
-                let nextTranscript = emptyVoiceTranscript;
-                let started = false;
-                setVoiceMuted(false);
-                setVoiceStatus('connecting');
-                let openingPending = Boolean(openingMessage);
-                let openingAttempted = false;
-                let socketStarted = false;
-                let expirationMessage: string | undefined;
-                const restoreOpening = () => {
-                  if (openingPending && initialText && element.isConnected)
-                    element.value = [initialText, element.value.trim()].filter(Boolean).join(' ');
-                  openingPending = false;
-                };
-                const finishOpening = () => {
-                  openingPending = false;
-                  removeChatAssets(assetsKey, openingAssets);
-                };
-                const openingOutcomeUnknown = (guidance?: string) => {
-                  openingPending = false;
-                  showVoiceError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance);
-                };
+                const call = prepareLiveCall(voiceTarget, available, initialText);
+                const { voice, gameSession, executorSession } = call;
                 voiceStarting.current = true;
                 voiceRef.current = voice;
                 const resetVoice = () => {
@@ -471,85 +455,23 @@ export function AiurComposer({
                   syncControls();
                 };
                 const stopVoice = async () => {
+                  gameSession?.close();
                   voice.end();
                   resetVoice();
                 };
-                voice.on('ended', (frame) => {
-                  if (frame.reason === 'transport_lost') setError('Live voice disconnected. Try again.');
-                  executorSession?.close();
-                  if (openingPending && openingAttempted) {
-                    openingOutcomeUnknown(expirationMessage);
-                  } else {
-                    restoreOpening();
-                  }
-                  resetVoice();
-                  onEnd();
-                });
-                const updateTranscript = (frame: ServerFrame) => {
-                  if (voiceRef.current !== voice) return;
-                  nextTranscript = reduceVoiceTranscript(nextTranscript, frame);
-                  if (started) setVoiceTranscript(nextTranscript);
-                };
-                voice.on('transcript', (frame) => {
-                  // The composer caption shows the interim words; the transcript keeps each turn.
-                  setCaption(undefined, frame.kind === 'partial' ? frame.text : '');
-                  updateTranscript(frame);
-                });
-                if (executor) {
-                  voice.on('delivery', (frame) => {
-                    if (frame.status === 'failed') {
-                      if (frame.input === 'text' && openingPending && openingAttempted) openingOutcomeUnknown();
-                      else showVoiceError('send', 'delivery_unknown', 'The voice turn was not acknowledged.');
-                      if (executorSession?.hasPendingPoint()) voice.end();
-                    } else {
-                      if (frame.input === 'text' && openingPending && openingAttempted) finishOpening();
-                      executorSession?.delivered(frame);
-                    }
-                  });
-                } else {
-                  voice.on('agent_text', updateTranscript);
-                  voice.on('interrupted', updateTranscript);
-                }
-                voice.on('error', (frame) => {
-                  if (frame.code === 'session_expired') {
-                    expirationMessage = frame.message;
-                    setError(frame.message);
-                    reportComposerError(
-                      'voice',
-                      describeComposerError({ action: 'voice', error: codedError(frame.code, frame.message) }),
-                      target.kind,
-                    );
-                    if (executor && voiceRef.current === voice) voice.end();
-                  } else if (frame.code === 'mic_lost') {
-                    setError(frame.message);
-                  } else if (socketStarted) {
-                    if (executor && frame.code === 'unsupported_frame' && openingAttempted) {
-                      restoreOpening();
-                      showVoiceError('send', frame.code, frame.message);
-                    } else {
-                      showVoiceError('voice', frame.code, frame.message);
-                      if (!sessionReady) voice.end();
-                    }
-                  }
-                });
-                voice.on('state', (frame) => {
-                  if (voiceRef.current !== voice) return;
-                  if (frame.state === 'speaking' || frame.state === 'listening') setVoiceStatus(frame.state);
-                });
-                voice.on('state', (frame) => {
-                  const capabilities = frame.capabilities as { text?: boolean } | undefined;
-                  if (!executor || capabilities?.text) sessionReady = true;
-                  if (!capabilities?.text) return;
-                  if (openingPending && !openingAttempted && voiceRef.current === voice) {
-                    openingAttempted = true;
-                    voice.sendText(openingMessage);
-                    if (!executor) finishOpening();
-                  }
+                const markSocketStarted = bindLiveEvents(call, {
+                  voiceRef,
+                  setError,
+                  setCaption,
+                  setVoiceStatus,
+                  resetVoice,
+                  onEnd,
                 });
                 const enableComposer = disableComposer();
                 try {
                   await voice.startFromGesture();
                 } catch (error) {
+                  gameSession?.close();
                   executorSession?.close();
                   voice.end();
                   resetVoice();
@@ -559,10 +481,8 @@ export function AiurComposer({
                   enableComposer();
                 }
                 if (voiceRef.current !== voice) throw codedError('cancelled', 'Voice ended before the call was ready.');
-                socketStarted = true;
-                started = true;
-                messagesBeforeVoice.current = existingMessageIds;
-                setVoiceTranscript(nextTranscript);
+                markSocketStarted();
+                call.activateTranscript();
                 // The Executor's call stays in its composer beside the journal; chat calls open Live voice.
                 if (!executor) {
                   returnVoiceFocus.current = true;
@@ -747,7 +667,9 @@ export function AiurComposer({
   const turns = voiceTurns(voiceTranscript);
   // The Executor journal shows delivered turns, and the composer caption shows the words still being spoken.
   const stackTurns =
-    voiceTarget?.kind === 'executor' ? [] : turns.filter(({ interim, speaker }) => !interim || speaker !== 'user');
+    voiceTarget?.kind === 'executor' || voiceTarget?.kind === 'game_conversation'
+      ? []
+      : turns.filter(({ interim, speaker }) => !interim || speaker !== 'user');
   return (
     <>
       <div className="build-chat-composer-stack">

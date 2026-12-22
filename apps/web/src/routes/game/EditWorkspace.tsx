@@ -135,6 +135,7 @@ export function EditWorkspace({
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
+        chatVisible: editing && (chatOpen || composerOnly),
       }}
     >
       <div

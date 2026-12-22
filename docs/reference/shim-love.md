@@ -59,6 +59,9 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   execution and modal alerts out of the frame.
 - Set `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT` to the private prebuilt keyboard target. The prebuilt profile masks physical
   gamepads and their connection events while the game runs. Host action edges are sent to the private target.
+- Return false from the SDL fullscreen capability check. The app host owns fullscreen and denies it inside the game
+  frame to keep its controls accessible. WebKit emits a permission-policy error even when SDL only reads the denied
+  fullscreen capability properties.
 - Resolve upstream's hard-coded `#canvas` event target to the configured canvas. When a pointer set is active, ignore
   trusted native mouse and touch events there and deliver the host's synthetic pointer and touch events instead.
 - Expose lifecycle hooks that run the Lua boot layer's control step. Pause calls `love.focus(false)` before stopping the

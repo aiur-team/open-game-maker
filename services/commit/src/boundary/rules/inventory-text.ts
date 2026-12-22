@@ -1,6 +1,7 @@
 import { LIBRARY_INVENTORY_FILE } from '@ogm/asset-cards';
 
 import { gameRelative } from '../game-relative.js';
+import { ogmMetadataPath } from '../overlay.js';
 import type { BoundaryFile, BoundaryInput } from '../types.js';
 
 /** The verified hash payload is not a secret; leave all other original text visible to the scanners. */
@@ -11,7 +12,7 @@ export function scanText(input: BoundaryInput, file: BoundaryFile): string | und
     text === undefined ||
     expected === undefined ||
     text !== input.inventoryText ||
-    gameRelative(file.path, input.gamePath) !== LIBRARY_INVENTORY_FILE
+    gameRelative(file.path, undefined) !== ogmMetadataPath(input, LIBRARY_INVENTORY_FILE)
   )
     return text;
   const pattern = /(?<!\\)"hashes"\s*:\s*"([A-Za-z0-9+/=]*)"/gu;

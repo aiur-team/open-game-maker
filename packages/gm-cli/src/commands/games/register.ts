@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { githubCheckoutRepository } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
@@ -80,7 +81,7 @@ export async function runRegistration(
     typeof flags.checkout === 'string' ? flags.checkout : join(home, 'games', repo[2]!),
   );
   const port = registrationPort(checkout, `${repo[1]}/${repo[2]}`);
-  const gameDirectory = join(checkout, path);
+  const gameDirectory = path === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, path);
   if (['gm.manifest.json', 'src/manifest.ts', 'src/game.ts'].some((path) => existsSync(join(gameDirectory, path)))) {
     const errors = checkDescription(gameDirectory);
     if (errors.length) throw new UsageError(errors.join('; '), 'shorten the game description');
