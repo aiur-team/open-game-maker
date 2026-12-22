@@ -247,6 +247,17 @@
 .app-chrome:has(.ogm-board.ev:not([inert] *)) > .studio-menu-control > .studio-menu-button {
   color: var(--ogm-ink-ink);
 }
+/* Its count is the board's .dot (glass.css 66). */
+.app-chrome:has(.ogm-board.ev:not([inert] *)) > .studio-menu-control > .studio-menu-button > .studio-menu-badge {
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  background: var(--ogm-role-needs-you);
+  color: var(--ogm-ink-dark);
+  font-size: calc(12px * var(--ogm-text-scale, 1));
+  box-shadow: 0 0 0 2px var(--ogm-ground-night-2);
+}
 
 /* The game under the navs fills the page (.bg), without v1's framed stage. */
 .edit-workspace:has(> .ogm-board.ev) .game-stage {
