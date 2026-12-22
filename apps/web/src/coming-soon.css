@@ -2,6 +2,12 @@
   --ogm-coming-soon-logo-saturation: 0.5;
 }
 
+/* Cover art is grey. The trailer and badge keep their colour, and a separate logo keeps half. */
+.game-cover[data-coming-soon] > :not([data-cover-slot], .game-new-badge, .game-logo, :has(.game-logo)),
+.game-cover[data-coming-soon] [data-cover-slot] :is(img, .game-cover-placeholder, .game-showcase-canvas) {
+  filter: grayscale(1);
+}
+
 .games-screen .game-cover[data-coming-soon] .game-logo {
   filter: saturate(var(--ogm-coming-soon-logo-saturation)) drop-shadow(0 6px 14px var(--shadow-color-strong));
 }
