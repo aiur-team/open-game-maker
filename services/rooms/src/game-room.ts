@@ -678,11 +678,12 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.state.matchResumeAt = 0;
       this.matchResumeRequested = false;
       if (this.matchUsesBarrier) {
-        this.broadcast('net.pause', {
-          epoch: this.state.epoch,
-          tick: this.matchPauseTick,
-          startAt: this.state.startAt,
-        });
+        const { epoch, startAt } = this.state;
+        // The countdown has told every page to go on. One that had not stopped yet needs its stop again, not a plain pause.
+        for (const peer of this.clients)
+          if (this.matchPauseAcks.has(peer.sessionId))
+            peer.send('net.pause', { epoch, tick: this.matchPauseTick, startAt });
+          else peer.send('net.pause.prepare', { epoch, tick: this.matchPauseTick });
         this.armMatchAckTimeout();
       }
       this.broadcast('match.pause', { by: this.state.matchPausedBy, name: this.state.matchPauseName });
