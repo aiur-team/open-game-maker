@@ -30,7 +30,10 @@ export function sceneryOf(doc: DesignDoc): Map<string, Entity> {
   );
 }
 
-/** A thing of the game stays as the creator placed it. Its other values follow the new build where he left them alone. */
+/**
+ * A thing of the game stays as the creator placed it. Its other values follow the new build where he left them alone.
+ * The scenery file has those in a form of its own, so scenery stays as a whole.
+ */
 function followBuild(operation: Placed, from: Entity, to: Entity): Placed {
   const place = ['pose', 'scale'];
   const props = structuredClone(to.props);
@@ -47,8 +50,11 @@ function followBuild(operation: Placed, from: Entity, to: Entity): Placed {
   };
 }
 
-/** What the creator did to the things of one build, for the next one. */
-export function rebaseThings(entityOps: Things, from: DesignDoc, to: DesignDoc): Things {
+/**
+ * What the creator did to the things of one build, for the next one. A thing that he changed stays out if the next build
+ * took it out. That takes a build known to be made from a release of this one: an older one never had it.
+ */
+export function rebaseThings(entityOps: Things, from: DesignDoc, to: DesignDoc, fromRelease: boolean): Things {
   const levels = new Set(Object.values(to.entities).map((entity) => entity.level));
   const rebasedEntityOps: Things = {};
   const foldedScenery = sceneryOf(to);
@@ -71,8 +77,9 @@ export function rebaseThings(entityOps: Things, from: DesignDoc, to: DesignDoc):
     if (operation.kind === 'create') {
       const levelRemoved = !levels.has(operation.parent) && removedLevels.has(operation.parent);
       if (asShown) rebasedEntityOps[entityId] = structuredClone(operation);
-      else if (before && now) rebasedEntityOps[entityId] = followBuild(operation, before, now);
-      else if (removed.has(entityId) || levelRemoved) continue;
+      else if (before && now && now.props.sceneryItemId === undefined)
+        rebasedEntityOps[entityId] = followBuild(operation, before, now);
+      else if ((fromRelease && removed.has(entityId)) || levelRemoved) continue;
       else if (folded === undefined) rebasedEntityOps[entityId] = structuredClone(operation);
       else {
         /*
@@ -88,8 +95,8 @@ export function rebaseThings(entityOps: Things, from: DesignDoc, to: DesignDoc):
           };
       }
     } else {
-      const shipped = now ?? folded;
-      if (shipped) rebasedEntityOps[shipped.id] = { ...structuredClone(operation), entityId: shipped.id };
+      const id = (now ?? folded)?.id ?? (asShown && entityId);
+      if (id) rebasedEntityOps[id] = { ...structuredClone(operation), entityId: id };
     }
   }
   return rebasedEntityOps;

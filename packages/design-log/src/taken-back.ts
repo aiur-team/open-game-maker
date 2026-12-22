@@ -5,6 +5,14 @@ import type { DesignDoc, Entity, OverrideEntry } from '@ogm/contracts';
 import { fold, type Edits } from './fold.js';
 import { sceneryOf } from './reapply-things.js';
 
+/** What the creator's edits on the present build were before. */
+export type Earlier = {
+  /** At each of its releases, the newest first, and last when the build came. */
+  edits: readonly Edits[];
+  /** Which of these releases the new build was made from, if that is known. */
+  source?: number | undefined;
+};
+
 function valueIn(doc: DesignDoc, { controlId, targetId }: OverrideEntry): unknown {
   return targetId === 'global' ? doc.globals[controlId] : doc.entities[targetId]?.props[controlId];
 }
@@ -15,52 +23,83 @@ function asPlaced({ id: entityId, level: parent, prefab, props }: Entity, txId: 
   return { kind: 'create' as const, entityId, parent, prefab, props, txId };
 }
 
+/** The things that these edits change, each with one of the changes. */
+function thingsOf(edits: readonly Edits[]): Map<string, string> {
+  const things = new Map<string, string>();
+  for (const { entries, entityOps } of edits) {
+    for (const { targetId, txId } of Object.values(entries)) things.set(targetId, txId);
+    for (const { entityId, txId } of Object.values(entityOps)) things.set(entityId, txId);
+  }
+  things.delete('global');
+  return things;
+}
+
 /**
- * A release writes the creator's edits into the game's files, so the next build has them as its own. What he took back
+ * A release writes the creator's edits into the game's files, so a later build has them as its own. What he took back
  * or changed since then would return with that build (#3864), so it becomes an edit here: as the editor shows it now.
- * What he left alone since then belongs to the build, which may have changed it for him.
+ * It does so too for a build that was made without the release, because the next one may have it.
+ *
+ * What he left alone since the release that the build was made from belongs to the build, which may have changed it for
+ * him. Where that release is not known, his edits stay as they are.
  */
 export function keepTakenBack(
   edits: Edits,
-  released: Edits,
+  { edits: earlier, source }: Earlier,
   from: DesignDoc,
   to: DesignDoc,
   defaults: (controlId: string) => unknown,
 ): Edits {
+  const since = source === undefined ? earlier : earlier.slice(0, source + 1);
+  if (since.length === 0) return edits;
   const entries = { ...edits.entries };
   const entityOps = { ...edits.entityOps };
-  for (const shipped of Object.values(released.entries)) {
-    // A thing the creator placed is placed again with the values it has now.
-    if (shipped.targetId !== 'global' && !from.entities[shipped.targetId]) continue;
-    const own = valueIn(from, shipped);
-    const returns = isDeepStrictEqual(valueIn(to, shipped), shipped.value) && !isDeepStrictEqual(own, shipped.value);
-    if (entries[shipped.key] || !returns) continue;
-    const value = own ?? defaults(shipped.controlId);
-    if (value !== undefined) entries[shipped.key] = { ...shipped, value, baseValueAtEdit: shipped.value };
-  }
+  const things = thingsOf(since);
+  const known = {
+    ...from,
+    entities: Object.fromEntries(Object.entries(from.entities).filter(([id]) => things.has(id))),
+  };
+  const designs = since.map((had) => fold(known, had).doc);
 
-  const then = fold(from, released).doc.entities;
-  const now = fold(from, edits).doc.entities;
+  for (const [index, had] of since.entries())
+    for (const entry of Object.values(had.entries)) {
+      // A thing the creator placed is placed again with the values it has now.
+      if (entries[entry.key] || (entry.targetId !== 'global' && !from.entities[entry.targetId])) continue;
+      const [own, then, next] = [from, designs[index]!, to].map((doc) => valueIn(doc, entry));
+      const returns = isDeepStrictEqual(next, then) || (source !== 0 && isDeepStrictEqual(next, own));
+      const value = own ?? defaults(entry.controlId);
+      if (returns && !isDeepStrictEqual(then, own) && value !== undefined)
+        entries[entry.key] = { ...entry, value, baseValueAtEdit: next ?? null };
+    }
+
+  // What he removed stays removed until a release says so, even if only a later build has it again.
+  for (const [id, op] of Object.entries(entityOps)) if (op.kind === 'delete') entityOps[id] = { ...op, asShown: true };
+  const now = fold(known, edits).doc.entities;
   const scenery = sceneryOf(to);
-  const things = new Map(Object.values(released.entries).map(({ targetId, txId }) => [targetId, txId]));
-  for (const { entityId, txId } of Object.values(released.entityOps)) things.set(entityId, txId);
-  things.delete('global');
   for (const [id, txId] of things) {
-    const [before, shown] = [then[id], now[id]];
-    const next = scenery.get(id) ?? to.entities[id];
-    const unchanged = isDeepStrictEqual(before, shown);
+    const shown = now[id];
+    const [own, op, next] = [from.entities[id], entityOps[id], scenery.get(id) ?? to.entities[id]];
+    const before = designs.map(({ entities }) => entities[id]);
+    const leftAlone = before.every((then) => isDeepStrictEqual(then, shown));
     const item = next?.props.sceneryItemId;
-    if (!shown) entityOps[id] = { kind: 'delete', entityId: id, txId };
-    else if (!before) entityOps[id] = { ...(entityOps[id] ?? asPlaced(shown, txId)), asShown: true };
-    else if (next && (unchanged || item !== undefined)) {
+    const theBuilds = leftAlone && source !== undefined;
+    // The scenery file has it in a form of its own, perhaps under another id, so it is kept as a whole.
+    const whole = item !== undefined && (theBuilds || !leftAlone || !own);
+    if (whole) for (const { key, targetId } of Object.values(entries)) if (targetId === id) delete entries[key];
+
+    if (theBuilds) {
+      if (shown || next) delete entityOps[id];
+      else if (op) entityOps[id] = { ...op, asShown: false };
+    } else if (!shown) entityOps[id] = { kind: 'delete', entityId: id, txId, asShown: true };
+    else if (next && whole) {
       delete entityOps[id];
-      if (item === undefined) continue;
-      // The scenery file has it in a form of its own, perhaps under another id, so it is kept as a whole.
-      for (const { key, targetId } of Object.values(entries)) if (targetId === id) delete entries[key];
       const props = { ...shown.props, sceneryItemId: item };
-      if (!unchanged) entityOps[next.id] = { ...asPlaced({ ...shown, id: next.id, props }, txId), asShown: true };
-    } else if (!entityOps[id] && !isDeepStrictEqual(place(before), place(shown)))
-      entityOps[id] = asPlaced(from.entities[id]!, txId);
+      entityOps[next.id] = { ...asPlaced({ ...shown, id: next.id, props }, txId), asShown: true };
+    } else if (own && before.some((then) => !then)) {
+      // He had removed it and brought it back, so it stays, even if the build does not have it.
+      entityOps[id] = { ...(op ?? asPlaced(shown, txId)), asShown: !next };
+    } else if (own && !op && before.some((then) => then && !isDeepStrictEqual(place(then), place(shown)))) {
+      entityOps[id] = asPlaced(own, txId);
+    }
   }
   return { entries, entityOps };
 }

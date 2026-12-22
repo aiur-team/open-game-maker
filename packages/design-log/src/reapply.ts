@@ -13,9 +13,8 @@ import {
   type WorkingSet,
 } from '@ogm/contracts';
 
-import type { Edits } from './fold.js';
 import { rebaseThings } from './reapply-things.js';
-import { keepTakenBack } from './taken-back.js';
+import { keepTakenBack, type Earlier } from './taken-back.js';
 import { validateValue } from './validate.js';
 
 export type ReapplyBuild = { buildId: string; baseDoc: DesignDoc; manifest: GameManifest };
@@ -23,8 +22,8 @@ export type ReapplyInput = {
   from: ReapplyBuild;
   to: ReapplyBuild;
   workingSet: WorkingSet;
-  /** The edits that the newest release of `from` wrote into the game's files. */
-  released?: Edits;
+  /** What the creator's edits on `from` were before, to see what he took back since. */
+  earlier?: Earlier | undefined;
   targetControls: readonly string[];
 };
 export type ReapplyResult = {
@@ -89,16 +88,15 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   const retired = new Set(input.to.manifest.overrides.retired);
   const migrate = new Set(input.to.manifest.overrides.migrate ?? []);
   const targetControls = new Set(input.targetControls);
-  const { entries, entityOps } = input.released
-    ? keepTakenBack(
-        input.workingSet,
-        input.released,
-        input.from.baseDoc,
-        input.to.baseDoc,
-        (id) => controls.get(id)?.default,
-      )
-    : input.workingSet;
-  const rebasedEntityOps = rebaseThings(entityOps, input.from.baseDoc, input.to.baseDoc);
+  const { entries, entityOps } = keepTakenBack(
+    input.workingSet,
+    input.earlier ?? { edits: [] },
+    input.from.baseDoc,
+    input.to.baseDoc,
+    (id) => controls.get(id)?.default,
+  );
+  const fromRelease = input.earlier?.source !== undefined;
+  const rebasedEntityOps = rebaseThings(entityOps, input.from.baseDoc, input.to.baseDoc, fromRelease);
   const report: ReapplyReport = {
     gameId: input.workingSet.gameId,
     branchId: input.workingSet.branchId,
