@@ -207,7 +207,7 @@ export function GlassAssetBrowser({
               </div>
             )}
           </div>
-          {facet && !facet.railOnly && <FacetRow facet={facet} />}
+          {facet && <FacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}

@@ -87,8 +87,6 @@ export type AssetBrowserReviewTotals = Pick<AssetBrowserReviewQueue, 'up' | 'dow
 export type AssetBrowserFacet = {
   label: string;
   icon?: 'camera' | 'view';
-  /** Offer it only in the wide rail, not above the phone's results. */
-  railOnly?: boolean;
   options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
 };
 

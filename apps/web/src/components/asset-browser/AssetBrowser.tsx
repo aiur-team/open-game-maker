@@ -586,7 +586,6 @@ export function AssetBrowser({
       ? {
           label: 'View',
           icon: 'view',
-          railOnly: path.length > 2,
           options: views.map(([id, label]) => ({
             id,
             label,

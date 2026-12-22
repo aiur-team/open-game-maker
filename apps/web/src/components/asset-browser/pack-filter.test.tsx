@@ -137,15 +137,17 @@ it('applies tabletop assets beside the packs and explains an empty result', asyn
   expect(await screen.findByRole('button', { name: 'sand' })).toBeVisible();
 });
 
-it('keeps the view choice in the rail below the pixel level, and off the phone results', async () => {
+// Kevin 2026-12-22: "make sure the filter and sorting capabilities work the same on mobile as on wide screen".
+it('offers the same view choice below the pixel level on phones and in the rail', async () => {
   const requests = serve([asset('sir', 'knights')]);
   browse(ssi);
   await screen.findByRole('button', { name: 'sir' });
-  const views = screen.getAllByRole('group', { name: 'View' });
-  expect(views).toHaveLength(1);
-  expect(screen.getByRole('complementary', { name: 'Asset filters' })).toContainElement(views[0]!);
-  fireEvent.click(within(views[0]!).getByRole('button', { name: 'Side' }));
+  const rail = screen.getByRole('complementary', { name: 'Asset filters' });
+  const phone = screen.getAllByRole('group', { name: 'View' }).filter((group) => !rail.contains(group));
+  expect(phone).toHaveLength(1);
+  fireEvent.click(within(phone[0]!).getByRole('button', { name: 'Side' }));
   await waitFor(() => expect(requests).toContainEqual(expect.objectContaining({ path: ssi, view: 'side' })));
+  expect(within(rail).getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('still lists every pack, and the way back, once tabletop assets narrow the view to one', async () => {
