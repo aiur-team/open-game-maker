@@ -93,6 +93,10 @@ async function stop(server: Server): Promise<void> {
 async function buildFixture(directory: string): Promise<string> {
   const path = join(directory, 'bridge-game');
   await cp(fixture, path, { recursive: true });
+  // One answer to a key, for the check that plays a deployed game (tools/check-game.mjs).
+  const index = await readFile(join(path, 'index.html'), 'utf8');
+  const answer = "addEventListener('keydown', () => (document.getElementById('canvas').style.background = '#7a2f1d'));";
+  await writeFile(join(path, 'index.html'), index.replace('</body>', `<script>${answer}</script></body>`));
   await mkdir(join(path, 'assets'), { recursive: true });
   await mkdir(join(path, 'media'), { recursive: true });
   await writeFile(join(path, 'media', 'thumbnail.png'), pixelPng);
@@ -155,6 +159,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   const directory = await mkdtemp(join(tmpdir(), 'ogm-direct-origin-'));
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
+  let production: Awaited<ReturnType<typeof startLocalWorker>> | undefined;
   let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
@@ -162,6 +167,7 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
     try {
       if (edge) await stop(edge);
       await staticApp?.close();
+      await production?.close();
       await system?.close();
     } finally {
       restoreFetch?.();
@@ -231,6 +237,12 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       /** Where the app itself answers. For the Worker this is its own address, like an uploaded version's. */
       staticOrigin: staticApp.origin,
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
+      /** Put the API's production role behind the app, as a switch to Railway would. Returns the way back. */
+      async switchToProductionApi() {
+        production = await startLocalWorker({ assets: outDir, apiOrigin: await system!.serveProduction() });
+        upstreams.set(appHost, production.origin);
+        return () => void upstreams.set(appHost, staticApp!.origin);
+      },
       gamesOrigin,
       system,
       async publishGame() {

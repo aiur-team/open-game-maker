@@ -1,0 +1,237 @@
+#!/usr/bin/env node
+// Open one published game at an address of the app and play it (#3308). The check answers nothing itself: the app, the
+// API and the game's files are the ones a player gets. The production API once passed every other check while no game
+// opened for anybody (#3723). ops/bin/ogm-railway-deploy runs this before a new API stays.
+//
+// usage: check-game.mjs <app origin> <game id or slug> [--tap '<text> > <text>'] [--delivery]
+//   --tap       the buttons from the title into play; @x,y is a place on the picture, from 0,0 to 1,1
+//   --delivery  also hold the game's files to the agreed rules: none comes through the API, a file named by its hash is
+//               kept for good, and a second visit downloads almost nothing
+// OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE hold the session of an account that may play the game. Neither is
+// printed. exit 0 it plays; 1 it does not; 64 bad usage.
+import { resolve } from 'node:path';
+import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { pathToFileURL, URL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+import { chromium } from 'playwright';
+
+const OPEN_MS = 150_000;
+/** "Try again" stays this long before it counts: the app retries a slow start once by itself. */
+const FAILED_MS = 8_000;
+/** The least of the picture that one input has to change, and how far above the game's own movement. */
+const ANSWER_SHARE = 0.005;
+const OVER_IDLE = 2;
+/** A second visit may download this share of the first: the start page and the manifest are never cached. */
+const AGAIN_SHARE = 0.05;
+const INPUTS = ['ArrowRight', 'ArrowLeft', 'Space', 'click', 'ArrowDown', 'Enter'];
+
+const THROUGH_API = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
+const GAME_FILE = /^\/(?:g\/[^/]+\/[^/]+|a|d|frame-bootstrap)\/./u;
+const HASHED = /\/[0-9a-f]{64}\.[a-z0-9]+$/u;
+const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)} MB`;
+
+/** Runs in an empty page: how flat picture `a` is, and the share of it that differs in `b`. */
+async function comparePictures([a, b]) {
+  const pixels = async (png) => {
+    const bitmap = await globalThis.createImageBitmap(
+      await (await globalThis.fetch(`data:image/png;base64,${png}`)).blob(),
+    );
+    const context = new globalThis.OffscreenCanvas(160, 100).getContext('2d');
+    context.drawImage(bitmap, 0, 0, 160, 100);
+    return context.getImageData(0, 0, 160, 100).data;
+  };
+  const [first, second] = [await pixels(a), await pixels(b)];
+  let [sum, squares, changed] = [0, 0, 0];
+  const count = first.length / 4;
+  for (let index = 0; index < first.length; index += 4) {
+    const light = first[index] * 0.2126 + first[index + 1] * 0.7152 + first[index + 2] * 0.0722;
+    sum += light;
+    squares += light * light;
+    const delta = [0, 1, 2].reduce((most, c) => Math.max(most, Math.abs(first[index + c] - second[index + c])), 0);
+    if (delta > 16) changed += 1;
+  }
+  return { spread: Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2)), changed: changed / count };
+}
+
+/** Throws on the first thing a player would notice. `say` gets one line per step. */
+export async function checkGame({
+  origin,
+  game,
+  cookie,
+  taps = [],
+  delivery = false,
+  launch = {},
+  context: extra = {},
+  openMs = OPEN_MS,
+  say,
+}) {
+  const browser = await chromium.launch(launch);
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      serviceWorkers: 'block',
+      ...extra,
+    });
+    await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
+    const page = await context.newPage();
+    const lab = await context.newPage();
+    let files = [];
+    const refused = new Map();
+    const settled = new Set();
+    page.on('response', (response) => {
+      const url = new URL(response.url());
+      const { pathname } = url;
+      if (response.status() >= 400 && /^\/(?:api|auth|blobs|g|a|d|frame-bootstrap)\//u.test(pathname))
+        refused.set(
+          `HTTP ${response.status()} ${pathname}`,
+          (refused.get(`HTTP ${response.status()} ${pathname}`) ?? 0) + 1,
+        );
+      if (!response.ok() || !(THROUGH_API.test(pathname) || GAME_FILE.test(pathname))) return;
+      const file = { url, bytes: 0, cache: response.headers()['cache-control'] ?? '' };
+      files.push(file);
+      const sizing = response
+        .finished()
+        .then(() => response.request().sizes())
+        .then(({ responseBodySize }) => void (file.bytes = responseBodySize))
+        .catch(() => undefined)
+        .finally(() => settled.delete(sizing));
+      settled.add(sizing);
+    });
+    const failure = (what) => {
+      const reasons = [...refused.keys()].slice(0, 5);
+      return new Error([what, ...(reasons.length ? [`refused: ${reasons.join(', ')}`] : [])].join('; '));
+    };
+
+    const failed = page.getByRole('button', { name: 'Try again' }).or(page.getByText(/^This game isn’t available/u));
+    const open = async () => {
+      const started = Date.now();
+      await page.goto(`${origin}/g/${encodeURIComponent(game)}`, { waitUntil: 'domcontentloaded' });
+      for (let failedAt; ; await delay(250)) {
+        if (await failed.first().isVisible()) failedAt ??= Date.now();
+        else failedAt = undefined;
+        if (failedAt && Date.now() - failedAt > FAILED_MS)
+          throw failure(`the game does not open: the app says "${(await failed.first().innerText()).trim()}"`);
+        const loading = await page.locator('.game-loading-layer:not(.is-done)').count();
+        if (!failedAt && !loading && (await page.locator('.game-frame iframe').count())) return Date.now() - started;
+        if (Date.now() - started > openMs)
+          throw failure(`the game does not open: still loading after ${openMs / 1000} s`);
+      }
+    };
+    say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
+
+    const picture = page.locator('.game-frame');
+    const shot = async () => (await picture.screenshot({ timeout: 30_000 })).toString('base64');
+    const frame = page.frameLocator('.game-frame iframe');
+    for (const text of taps) {
+      const place = /^@(0(?:\.\d+)?|1),(0(?:\.\d+)?|1)$/u.exec(text);
+      const box = place && (await picture.boundingBox());
+      const press = place
+        ? picture.click({ position: { x: box.width * Number(place[1]), y: box.height * Number(place[2]) } })
+        : frame.getByText(text, { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+      await press.catch(() => {
+        throw failure(`the game has no "${text}" to press`);
+      });
+      await delay(1_500);
+    }
+
+    // How much the picture moves by itself, so that an animation does not pass for an answer.
+    let before = await shot();
+    let idle = 0;
+    let spread = 0;
+    for (let window = 0; window < 3; window += 1) {
+      await delay(800);
+      const now = await shot();
+      const compared = await lab.evaluate(comparePictures, [before, now]);
+      [before, idle, spread] = [now, Math.max(idle, compared.changed), Math.max(spread, compared.spread)];
+    }
+    if (spread < 2) throw failure('the game draws nothing: its picture is one flat colour');
+    say('PASS it draws a picture');
+
+    await frame
+      .locator('body')
+      .focus()
+      .catch(() => undefined);
+    let answered;
+    for (const input of INPUTS) {
+      if (input === 'click') await picture.click({ position: await middle(picture) });
+      else await page.keyboard.press(input, { delay: 300 });
+      await delay(500);
+      const now = await shot();
+      const { changed } = await lab.evaluate(comparePictures, [before, now]);
+      before = now;
+      if (changed >= ANSWER_SHARE && changed > OVER_IDLE * idle) {
+        answered = `${input}: ${(changed * 100).toFixed(1)} % of the picture, ${(idle * 100).toFixed(1)} % by itself`;
+        break;
+      }
+    }
+    if (!answered)
+      throw failure(`the game does not answer: ${INPUTS.join(', ')} changed nothing it does not do by itself`);
+    say(`PASS it answers (${answered})`);
+
+    const total = async () => {
+      await Promise.all(settled);
+      return files.reduce((sum, file) => sum + file.bytes, 0);
+    };
+    const first = await total();
+    const from = Object.entries(Object.groupBy(files, ({ url }) => url.origin)).map(
+      ([o, list]) => `${list.length} from ${o}`,
+    );
+    say(`files: ${from.join(', ') || 'none'} (${megabytes(first)})`);
+    if (!delivery) return;
+
+    const byApi = files.find(({ url }) => THROUGH_API.test(url.pathname));
+    if (byApi) throw new Error(`a game file came through the API: ${byApi.url.origin}${byApi.url.pathname}`);
+    if (!files.length)
+      throw new Error("no game file was seen, so the check does not know this app's way of loading games");
+    const stale = files.find(
+      ({ url, cache }) => HASHED.test(url.pathname) && !/max-age=31536000.*immutable/u.test(cache),
+    );
+    if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
+    say('PASS no file came through the API, and hashed files are kept for good');
+    files = [];
+    await open();
+    await delay(3_000);
+    const again = await total();
+    if (again > first * AGAIN_SHARE)
+      throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
+    say(`PASS a second visit downloads ${megabytes(again)}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+async function middle(locator) {
+  const { width, height } = await locator.boundingBox();
+  return { x: width / 2, y: height / 2 };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const say = (line) => process.stdout.write(`check: ${line}\n`);
+  const { OGM_QA_SESSION_COOKIE_NAME: name, OGM_QA_SESSION_COOKIE: value } = process.env;
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { tap: { type: 'string', default: '' }, delivery: { type: 'boolean', default: false } },
+  });
+  const [address, game] = positionals;
+  if (positionals.length !== 2 || !URL.canParse(address) || !name || !value) {
+    process.stderr.write(
+      "usage: check-game.mjs <app origin> <game> [--tap '<text> > <text>'] [--delivery], with the QA session in the environment\n",
+    );
+    process.exit(64);
+  }
+  const taps = values.tap
+    .split('>')
+    .map((text) => text.trim())
+    .filter(Boolean);
+  const { origin, hostname } = new URL(address);
+  try {
+    // The local Workers runtime has a throwaway certificate.
+    const context = { ignoreHTTPSErrors: hostname === '127.0.0.1' };
+    await checkGame({ origin, game, cookie: { name, value }, taps, delivery: values.delivery, context, say });
+  } catch (error) {
+    say(`FAIL ${error.message.split('\n')[0]}`);
+    process.exit(1);
+  }
+}

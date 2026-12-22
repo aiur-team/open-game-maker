@@ -1,6 +1,7 @@
 /* The real auth route reads its environment at setup; isolate test-only values in this worker. */
 import { execFile } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -20,7 +21,7 @@ import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
 
-async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
+async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined, role?: 'prod') {
   if (!directApi) return (await makeApp(deps)).app.fetch;
   // Browser preparation builds the API. Use its executable routes so Playwright does not transform the full API tree.
   const [{ createApp, scanRoutes }, { publicFetch }] = await Promise.all([
@@ -28,7 +29,7 @@ async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: Direct
     import('../dist/app/public-fetch.js'),
   ]);
   const app = createApp(deps);
-  await scanRoutes(app, { deps });
+  await scanRoutes(app, { deps, ...(role ? { role } : {}) });
   return publicFetch(app.fetch, deps.config.internalToken);
 }
 
@@ -45,25 +46,20 @@ export async function startBrowserSystem(
   let deps: ReturnType<typeof makeDeps> | undefined;
   let server: ReturnType<typeof serve> | undefined;
   let gamesServer: ReturnType<typeof serve> | undefined;
+  let productionServer: ReturnType<typeof serve> | undefined;
   let pendingBuild: Promise<unknown> | undefined;
   let closing = false;
   const cleanup = async () => {
     closing = true;
     try {
       await pendingBuild?.catch(() => undefined);
-      if (gamesServer?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          gamesServer!.close((error) => (error ? reject(error) : resolve())),
+      for (const open of [productionServer, gamesServer, server]) {
+        if (!open?.listening) continue;
+        const closed = new Promise<void>((resolve, reject) =>
+          open.close((error) => (error ? reject(error) : resolve())),
         );
-        gamesServer.closeAllConnections();
-        await closing;
-      }
-      if (server?.listening) {
-        const closing = new Promise<void>((resolve, reject) =>
-          server!.close((error) => (error ? reject(error) : resolve())),
-        );
-        server.closeAllConnections();
-        await closing;
+        open.closeAllConnections();
+        await closed;
       }
     } finally {
       try {
@@ -101,6 +97,18 @@ export async function startBrowserSystem(
     const publishBuild = (owner: string) => publishBrowserSystemBuild(deps!, owner);
     return {
       origin: apiOrigin,
+      /** The same data behind the routes of the production role (#3310): what the app gets from Railway. */
+      async serveProduction() {
+        const { sqlite, db, config } = deps!;
+        const production = { ...makeDeps(), sqlite, db, config: { ...config } };
+        productionServer = serve({
+          fetch: await fixtureFetch(production, directApi, 'prod'),
+          hostname: '127.0.0.1',
+          port: 0,
+        });
+        await new Promise((resolve) => productionServer!.once('listening', resolve));
+        return `http://127.0.0.1:${(productionServer.address() as AddressInfo).port}`;
+      },
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },

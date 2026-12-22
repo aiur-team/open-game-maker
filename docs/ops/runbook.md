@@ -468,7 +468,8 @@ ogm-db maintenance on|off|status             # API writes answer 503 while on; r
 ogm-db install-litestream                    # pinned, sha256-checked, into ~/.local/share/ogm/bin
 ogm-db replicate [--once]                    # Litestream WAL shipping to OGM_DB_REPLICA_URL
 ogm-db replica-restore --data-dir <empty dir>
-ogm-db cutover --volume <railway volume> [--dry-run | --upload]
+ogm-db railway-load [--dry-run]              # copy the database to Railway; this host keeps running
+ogm-db cutover [--dry-run]                   # the switch: stop this host's API, then railway-load
 ```
 
 The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`file:///<path>` or
@@ -476,11 +477,16 @@ The replica reads `~/.config/ogm/env/db-replica.env`: `OGM_DB_REPLICA_URL` (`fil
 `LITESTREAM_SECRET_ACCESS_KEY`. Foreign-key violations do not stop a snapshot; the manifest counts them and a restore
 refuses a file whose counts differ.
 
-`cutover --dry-run` prints every step and the rollback and changes nothing. Without a flag it turns maintenance on,
-stops the NUC API units (the flag only gates requests; the API's own loops keep writing until it stops) and takes the
-snapshot, then prints the Railway upload and verify commands; `--upload` also runs them and compares the
-volume copy's sha256 with the manifest. `bash ops/test/db-tools.sh` and `services/api/test/db-cutover.test.ts` run the
-drills (CI runs both).
+`railway-load` takes a snapshot, uploads it into the running api container, compares its sha256 there and restarts the
+Railway API, whose start script puts the copy in place before anything opens it. The database that was there stays in
+`/data/replaced-<time>` on the volume. It needs `OGM_RAILWAY_API_ORIGIN` in `railway.env` and an SSH key
+([Railway setup](#set-up-railway)). Nothing on this host stops: use it for a rehearsal, as often as you like.
+
+`cutover` is the switch itself. It turns maintenance on and stops the NUC API units (the flag only gates requests; the
+API's own loops keep writing until it stops), then does the same as `railway-load` and brings the Web Push key, so that
+phones keep their notifications. A failure prints how to go back.
+`--dry-run` prints every step of either and changes nothing. `bash ops/test/db-tools.sh`, `ops/test/api-docker-start.sh`
+and `services/api/test/db-cutover.test.ts` run the drills (CI runs them).
 
 ## Core bump
 
