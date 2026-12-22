@@ -6,11 +6,13 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { serve } from '@hono/node-server';
+import type { CdnTarget } from '@ogm/asset-cdn';
 import { schema } from '@ogm/db';
 
 import { createChatJobDirectory } from '../src/build-chat/job-directory.js';
 import type { LogLine } from '../src/app/types.js';
 import { completeBuildCache } from '../src/builds/cache-plan.js';
+import { uploadBuildObjects } from '../src/builds/publish-failure.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
@@ -19,6 +21,8 @@ import { publishBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 
 const run = promisify(execFile);
+const frameRuntime = () =>
+  readFileSync(new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url), 'utf8');
 
 async function fixtureFetch(deps: ReturnType<typeof makeDeps>, directApi: DirectApiFixture | undefined) {
   if (!directApi) return (await makeApp(deps)).app.fetch;
@@ -193,10 +197,7 @@ export async function startBrowserSystem(
           root: deps!.config.gamesRoot,
           version: 'test',
           workerScript: join(scratch, 'game-cache.js'),
-          frameRuntimeSource: readFileSync(
-            new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
-            'utf8',
-          ),
+          frameRuntimeSource: frameRuntime(),
           artifactProofSecret: deps!.config.artifactProofSecret,
           requireGameGrants: true,
           authorize: async (request) => {
@@ -218,6 +219,17 @@ export async function startBrowserSystem(
         const origin = `http://127.0.0.1:${address.port}`;
         deps!.config.gamesOrigin = directApi && gamesOrigin ? gamesOrigin : origin;
         return { origin, gameId, buildId, branchId: branch.id };
+      },
+      /** What publish puts on the asset CDN for a build, and the secret that the games Worker shares (#3324). */
+      async uploadBuild(assetCdn: CdnTarget, playTokenSecret: string, gameId: string, buildId: string) {
+        deps!.config.playTokenSecret = playTokenSecret;
+        const directory = join(deps!.config.gamesRoot, gameId, buildId);
+        await uploadBuildObjects(
+          { ...deps!, assetCdn, frameRuntimeSource: frameRuntime() },
+          directory,
+          gameId,
+          buildId,
+        );
       },
       editorTransactions: () =>
         (

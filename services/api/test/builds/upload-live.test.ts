@@ -48,8 +48,8 @@ it('uploads the live version first, then what its maker can go back to, and only
   const { deps, store, lines, upload } = await world();
   await upload({ dryRun: true });
   expect(lines).toEqual([
-    `would upload live castle-game ${ids.build2}`,
-    `would upload earlier castle-game ${ids.build}`,
+    `would upload live castle-game ${ids.game}/${ids.build2}`,
+    `would upload earlier castle-game ${ids.game}/${ids.build}`,
     '0 versions uploaded, 0 failed',
   ]);
   expect(await store.head(buildRefKey(ids.game, ids.build2))).toBeNull();
@@ -60,8 +60,8 @@ it('uploads the live version first, then what its maker can go back to, and only
 
   expect(await upload()).toEqual({ uploaded: 2, failed: 0 });
   expect(lines).toEqual([
-    `ok live castle-game ${ids.build2}: 0 files sent, 1 already there`,
-    `ok earlier castle-game ${ids.build}: 1 files sent, 0 already there`,
+    `ok live castle-game ${ids.game}/${ids.build2}: 0 files sent, 1 already there`,
+    `ok earlier castle-game ${ids.game}/${ids.build}: 1 files sent, 0 already there`,
     '2 versions uploaded, 0 failed',
   ]);
   expect(await store.head(buildRefKey(ids.game, never))).toBeNull();
@@ -77,8 +77,8 @@ it('goes on with the next version after a failure, and says which one failed', a
   const { deps, lines, upload } = await world();
   writeFileSync(join(deps.config.gamesRoot, ids.game, ids.build2, 'index.html'), 'damaged');
   expect(await upload()).toEqual({ uploaded: 1, failed: 1 });
-  expect(lines[0]).toBe(`FAILED live castle-game ${ids.build2}: cdn_object_file_mismatch`);
-  expect(lines[1]).toContain(`ok earlier castle-game ${ids.build}`);
+  expect(lines[0]).toBe(`FAILED live castle-game ${ids.game}/${ids.build2}: cdn_object_file_mismatch`);
+  expect(lines[1]).toContain(`ok earlier castle-game ${ids.game}/${ids.build}`);
 });
 
 it('leaves out delisted games, test games and versions that failed their check', async () => {
@@ -88,7 +88,7 @@ it('leaves out delisted games, test games and versions that failed their check',
     .values({ key: `game-release-check:${ids.build}`, value: 'failed' })
     .run();
   await upload({ dryRun: true });
-  expect(lines).toEqual([`would upload live castle-game ${ids.build2}`, '0 versions uploaded, 0 failed']);
+  expect(lines).toEqual([`would upload live castle-game ${ids.game}/${ids.build2}`, '0 versions uploaded, 0 failed']);
   deps.sqlite.prepare('UPDATE games SET delisted_at = ?').run('2026-11-05');
   await upload({ dryRun: true });
   expect(lines).toEqual(['0 versions uploaded, 0 failed']);

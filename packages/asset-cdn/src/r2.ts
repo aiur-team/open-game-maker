@@ -19,7 +19,7 @@ export type R2Config = {
 const EMPTY_SHA256 = createHash('sha256').digest('hex');
 // Objects are immutable by hash, so the edge and browsers may keep them forever.
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
+export const R2_CONTENT_TYPES: Readonly<Record<string, string>> = {
   avif: 'image/avif',
   css: 'text/css; charset=utf-8',
   glb: 'model/gltf-binary',
@@ -123,7 +123,7 @@ export class R2CdnTarget implements CdnTarget {
       {},
       {
         'cache-control': CACHE_CONTROL,
-        'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
+        'content-type': R2_CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
         'x-amz-checksum-sha256': digest.toString('base64'),
         'x-amz-meta-sha256': digest.toString('hex'),
       },

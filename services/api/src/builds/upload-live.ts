@@ -39,7 +39,7 @@ export async function uploadLive(
   const total = { uploaded: 0, failed: 0 };
   for (const row of db.prepare(PLAYABLE).all(releaseCheckPrefix) as Row[]) {
     if (options.liveOnly && !row.live) continue;
-    const name = `${row.live ? 'live' : 'earlier'} ${row.slug} ${row.buildId}`;
+    const name = `${row.live ? 'live' : 'earlier'} ${row.slug} ${row.gameId}/${row.buildId}`;
     const directory = buildDir(deps.config.gamesRoot, row.gameId, row.buildId);
     // A new fork has no files of its own yet; it plays from the games host until its first build.
     if (resolve(row.artifactPath) !== resolve(directory)) print(`skipped ${name}: a fork of another build`);

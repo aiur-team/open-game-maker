@@ -15,7 +15,7 @@ import {
 } from '@playwright/test';
 
 import { checkApp } from '../tools/check-app.mjs';
-import { BUILD_SHA, startDirectOriginSystem } from './support/direct-origin-system';
+import { BUILD_SHA, REAL_GAME, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
 // #3644: the app's Cloudflare Worker, run by the local Workers runtime in front of the real API. It carries the app shell
@@ -189,7 +189,54 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   }
 });
 
-// Runs second: the app offers a passkey only while the account has none.
+// #3324: with the build on Cloudflare, the games host and the API serve none of its bytes, and the device keeps them.
+// OGM_GAMES_WORKER_BUILD=<a game's dist> runs the same check on a real game (docs/ops/asset-cdn.md).
+test('a published game comes from the games Worker alone, and a second visit downloads none of it again', async () => {
+  test.setTimeout(240_000);
+  let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
+  const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
+  if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
+  for (const [engine, args] of engines) {
+    const browser = await engine.launch({ args, proxy: viaEdge() });
+    try {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+      context.setDefaultTimeout(20_000);
+      await signInWithLink(await context.newPage(), stack);
+      if (!game) {
+        game = await stack.publishGame();
+        await stack.uploadGame(game);
+      }
+      // A page without a route: Playwright turns the HTTP cache off for a page that has one.
+      const page = await context.newPage();
+      const visit = async () => {
+        stack.served.length = 0;
+        await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
+        const frame = page.frameLocator('.game-frame iframe');
+        if (REAL_GAME) {
+          await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
+          await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
+        } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // Until no file has arrived for a second.
+        for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
+          before = stack.served.length;
+        const old = /^\/(?:frame-bootstrap|frame-runtime|h)\/|^\/api\/v1\/artifacts\/(?:bytes|frame-bindings)/u;
+        expect(stack.served.filter(({ host, path }) => host !== 'games.ogm.test' && old.test(path))).toEqual([]);
+        return stack.served
+          .filter(({ host }) => host === 'games.ogm.test')
+          .map(({ path, status }) => `${status} ${path.replace(`/g/${game!.gameId}/${game!.buildId}/`, '')}`);
+      };
+      const first = await visit();
+      expect(first).toEqual(expect.arrayContaining(['200 files.json', '200 index.html']));
+      expect(first.filter((line) => /^200 [0-9a-f]{64}\./u.test(line)).length).toBeGreaterThan(4);
+      expect(new Set(first).size).toBe(first.length);
+      expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
+    } finally {
+      await browser.close();
+    }
+  }
+});
+
+// Runs last: the app offers a passkey only while the account has none.
 test('an emailed code, a passkey and Google each sign in on the app host', async () => {
   test.setTimeout(120_000);
   const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
