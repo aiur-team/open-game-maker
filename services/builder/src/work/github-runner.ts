@@ -32,6 +32,10 @@ export type GitHubWorkRunnerDeps = {
   workflow?: WorkRunner['workflow'];
   /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
   stopWorker?: (ref: WorkRef) => Promise<void>;
+  /** Tells the launcher a ticket was queued or got a message; it must not throw, because GitHub already has both. */
+  wakeWorker?: () => Promise<void>;
+  /** When the launcher first started this ticket's worker at or after `since`; GitHub's labels carry no such time. */
+  workerStartedAt?: (ref: WorkRef, since?: string) => Promise<string | undefined>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -169,6 +173,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         const missing = QUEUE_LABELS.filter((label) => !view.labels.includes(label));
         for (const label of missing) await deps.issues.ensureLabel(ref.repo, label, '6f42c1', 'queued by the app');
         if (missing.length) await deps.issues.addLabels(ref.repo, ref.issue, missing);
+        await deps.wakeWorker?.();
         return true;
       }),
 
@@ -179,6 +184,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
         key,
         async () => {
           await commentOnce(deps.request, ref, messagePointer(ref, key), messageMarker(key));
+          await deps.wakeWorker?.();
           return true;
         },
         { text },
@@ -219,7 +225,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
       const etag = response.headers.etag;
       if (typeof etag === 'string') cache.set(id, { etag, facts });
-      track(deps.events, ref, facts);
+      await track(deps.events, ref, facts, deps.workerStartedAt);
       return facts;
     },
   };

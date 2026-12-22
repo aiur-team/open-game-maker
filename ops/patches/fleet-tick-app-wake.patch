@@ -1,0 +1,285 @@
+--- a/fleet-tick.py
++++ b/fleet-tick.py
+@@ -10,7 +10,8 @@
+ Queue line: `<og|core> <ticket> [codex-launch options]`, e.g. `core 2711 --no-prepare --resume --force --note "..."`.
+ Inbox line: `<UTC> <kind> <ticket/pr> <detail>` in exec-attention.txt. Log: fleet-tick.log.
++--app (ogm-app-wake.service): step 4 for app work only, when the API leaves codex-driver/app-wake.
+ DRY=1: decide and log `DRY would ...`, change nothing, inbox lines go to exec-attention.dry.txt, state to fleet-tick.dry.json.
+ """
+-import calendar, fcntl, glob, json, os, re, shlex, subprocess, time
++import calendar, fcntl, glob, json, os, re, shlex, shutil, subprocess, sys, time
+ 
+ S = os.path.expanduser("~/.local/state/ogm/scratch")
+@@ -28,4 +29,8 @@
+ STATE = f"{S}/fleet-tick{'.dry' if DRY else ''}.json"
+ LOG = f"{S}/fleet-tick.log"
++WAKE = f"{CD}/app-wake"  # the API's "look now" file; ogm-app-wake.path starts `fleet-tick.sh --app` on it
++WORK_STATE = f"{S}/work-ingest{'.dry' if DRY else ''}.json"  # app messages already handed to a worker
++APP_MESSAGE = ["--resume", "--app-message"]  # marks a row for a ticket with new app messages; codex-launch never sees the marker
++APP_GATE = 85  # creator work may launch up to the pause boundary; memory and Zomboid checks still apply
+ NOW = time.time()
+ 
+@@ -146,12 +151,19 @@
+ 
+ def discover_app_work(units, skip):
++    """(ready tickets, tickets with new app messages). The messages count as seen once WORK_STATE replaces its .next copy."""
++    first = not os.path.exists(WORK_STATE)
++    if first:
++        if os.path.exists(f"{WORK_STATE}.next"):
++            os.remove(f"{WORK_STATE}.next")
++    else:
++        shutil.copyfile(WORK_STATE, f"{WORK_STATE}.next")
+     try:
+-        result = sh(["gm", "work", "ingest", "--ready-only", "--json"], timeout=300)
++        result = sh(["gm", "work", "ingest", "--state", f"{WORK_STATE}.next", "--json"], timeout=300)
+     except OSError:
+         log("APP INTAKE failed: gm work ingest unavailable")
+-        return []
++        return [], []
+     if result.returncode:
+         log(f"APP INTAKE failed: gm work ingest exit={result.returncode}")
+-        return []
++        return [], []
+     try:
+         lines = json.loads(result.stdout)["lines"]
+@@ -160,36 +172,45 @@
+     except (ValueError, KeyError, TypeError):
+         log("APP INTAKE failed: invalid gm work ingest result")
+-        return []
+-    keys = []
++        return [], []
++    ready, messages = [], []
+     for line in lines:
+-        if not isinstance(line, str) or not re.fullmatch(r"(og|core) [1-9][0-9]*", line):
++        m = re.fullmatch(r"(og|core) ([1-9][0-9]*)( --resume --note '[^']*')?", line) if isinstance(line, str) else None
++        if not m:
+             log("APP INTAKE ignored malformed queue line")
+             continue
+-        kind, n = line.split()
+-        key = (kind, n)
+-        if key in units or (f"og{n}" if kind == "og" else n) in skip or f"{kind}{n}" in skip:
++        kind, n = key = m.group(1, 2)
++        if (f"og{n}" if kind == "og" else n) in skip or f"{kind}{n}" in skip:
+             continue
+-        if key not in keys:
+-            keys.append(key)
+-    return keys
++        if m.group(3) and first:  # nothing says which of these a worker has already answered
++            log(f"APP MESSAGES first read: {kind}-{n} has older messages, not resumed")
++        elif m.group(3):  # kept even while the ticket runs: its follow-up waits for that run
++            messages.append(key)
++        elif key not in units and key not in ready:
++            ready.append(key)
++    return ready, messages
+ 
+ 
+-def prioritize_app_work(lines, keys):
++def prioritize_app_work(lines, keys, messages):
++    """(app rows, fleet rows). Creators waiting on an answer go first, then new work, oldest first."""
+     # Existing manual rows keep their options. Discovery contributes at most one row per missing issue.
+     matches = {key: [] for key in keys}
+     fleet = []
++    messages = list(messages)
+     for line in lines:
+         key = tuple(line.split()[:2])
+-        if key in matches:
++        if line.split()[2:] == APP_MESSAGE:
++            messages.append(key)
++        elif key in matches:
+             if line not in matches[key]:
+                 matches[key].append(line)
+         else:
+             fleet.append(line)
+-    priority = []
++    # A ticket about to start fresh reads its messages then.
++    priority = [" ".join([*key, *APP_MESSAGE]) for key in dict.fromkeys(messages) if key not in matches]
+     for key in keys:
+         # A marker belongs only to discovery-created rows. When a manual row also exists, use its options first.
+         generated = " ".join(key) + " --app-intake"
+         priority.extend(sorted(matches[key], key=lambda line: line == generated) or [generated])
+-    return priority + fleet
++    return priority, fleet
+ 
+ 
+@@ -203,4 +224,8 @@
+ 
+ 
++def held_app(labels):
++    return any(l == "hold" or l.startswith(("hold:", "pc:", "agent:paused", "agent:parked")) for l in labels)
++
++
+ def stop_cancelled(units):
+     """Stop workers whose ticket was cancelled in the app. The API stops the unit when Stop is pressed; this catches a
+@@ -216,4 +241,45 @@
+ 
+ 
++def owned_elsewhere():
++    skip = set()
++    for f in ("pc/cloud-owned.txt", "my-cloud-skip.txt", "nuc-skip.txt"):
++        if os.path.exists(f"{S}/{f}"):
++            skip |= set(open(f"{S}/{f}").read().split())
++    return skip
++
++
++def save_state(st):
++    with open(STATE + ".new", "w") as f:
++        json.dump(st, f, indent=1)
++    os.replace(STATE + ".new", STATE)
++
++
++def app_pass():
++    """Launch app work only, under the tick's lock. Returns (launched, tickets waiting for room on this host)."""
++    global NOW
++    with open(f"{S}/fleet-tick{'.dry' if DRY else ''}.lock", "w") as lk:
++        fcntl.flock(lk, fcntl.LOCK_EX)
++        NOW = time.time()
++        st = json.load(open(STATE)) if os.path.exists(STATE) else {}
++        launched, keep, waiting = launch(live_units(), owned_elsewhere(), st.setdefault("track", {}), app_only=True)
++        save_state(st)
++    log(f"app wake: launched={launched} waiting={len(waiting)} queue={len(keep)}")
++    return launched, waiting
++
++
++def app_wake():
++    """Start app work when the app queues it, or when this host next has room; after nine minutes the ten-minute tick takes over."""
++    until = time.time() + 540
++    launched, waiting = app_pass()
++    if not launched and not waiting:  # GitHub's issue list can lag the write that woke us
++        time.sleep(15)
++        launched, waiting = app_pass()
++    while waiting and time.time() < until and not os.path.exists(WAKE):  # a newer wake starts this service again
++        time.sleep(15)
++        live = live_units()
++        if len(live) < MAX_RUNNING and waiting - set(live) and gate(APP_GATE)[0]:
++            launched, waiting = app_pass()
++
++
+ def main():
+     lk = open(f"{S}/fleet-tick{'.dry' if DRY else ''}.lock", "w")
+@@ -323,8 +389,5 @@
+     qlines = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
+     queued = {tuple(l.split()[:2]) for l in qlines}
+-    skip = set()
+-    for f in ("pc/cloud-owned.txt", "my-cloud-skip.txt", "nuc-skip.txt"):
+-        if os.path.exists(f"{S}/{f}"):
+-            skip |= set(open(f"{S}/{f}").read().split())
++    skip = owned_elsewhere()
+     rq_seen = st.setdefault("requeue_seen", {})  # "kind#pr" -> "sha reason"
+     top, end, cands = [], [], []
+@@ -384,15 +447,29 @@
+         open(QUEUE, "w").write("".join(l + "\n" for l in qlines[:cut] + top + qlines[cut:] + end))
+ 
++    launched, keep, _ = launch(units, skip, track)
++    report_usage(st)
++    st["last_tick"] = NOW
++    save_state(st)
++    log(f"tick done: load15={l15} running={len(live_units())} launched={launched} queue={len(keep)}")
++
++
++def launch(units, skip, track, app_only=False):
+     # 4. Launch from the queue while the gate passes. Intake is under the tick's existing lock,
+     # after requeues so they cannot displace creator work; the final queue writer persists held rows.
+-    stop_cancelled(units)
+-    app_keys = discover_app_work(units, skip)
+-    lines = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
+-    lines = prioritize_app_work(lines, app_keys)
+-    if app_keys:
+-        log(f"APP INTAKE prioritized {len(app_keys)} issue(s)")
++    if not app_only:
++        stop_cancelled(units)
++    app_keys, app_messages = discover_app_work(units, skip)
++    read = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
++    app_rows, fleet_rows = prioritize_app_work(read, app_keys, app_messages)
++    if app_rows:
++        log(f"APP INTAKE prioritized {len(app_rows)} row(s)")
++    lines = app_rows + fleet_rows
++    waiting = set()  # app tickets held only by room on this host
++    waits = lambda i: waiting.update(tuple(l.split()[:2]) for l in lines[i:len(app_rows)])
+     keep, launched = [], 0
+     pc_live = None
+     for i, line in enumerate(lines):
++        if app_only and i >= len(app_rows):
++            keep += lines[i:]; break
+         try:
+             parts = shlex.split(line)
+@@ -406,7 +483,12 @@
+         if app_intake:
+             opts = []  # The fleet owns this marker; codex-launch never sees it.
++        app_message = opts == APP_MESSAGE
++        if app_message:
++            opts = ["--resume", "--note", f"New messages from the app since your last run: read them with gm work messages {REPO[kind]}#{n}"]
+         if len(live_units()) + (launched if DRY else 0) >= MAX_RUNNING:
+-            keep += lines[i:]; log(f"FULL {MAX_RUNNING} running; {len(lines) - i} queued"); break
++            waits(i); keep += lines[i:]; log(f"FULL {MAX_RUNNING} running; {len(lines) - i} queued"); break
+         if (kind, n) in units and "--resume" in opts:  # a follow-up run: new notes are on the ticket, start it when this run ends
++            if app_message:
++                waiting.add((kind, n))
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: running, its follow-up waits"); continue
+         if (kind, n) in units:
+@@ -415,5 +497,5 @@
+             log(f"QUEUE drop {kind}-{n}: cloud-owned or nuc-skip"); continue
+         top = {" ".join(l.split()[:2]) for l in open(f"{S}/kevin-six.txt") if l.strip()} if os.path.exists(f"{S}/kevin-six.txt") else set()
+-        if os.path.exists(f"{S}/pr-brake") and "--resume" not in opts and f"{kind} {n}" not in top:  # 12-21: too many open PRs, finish those first (pr-backlog.py)
++        if os.path.exists(f"{S}/pr-brake") and "--resume" not in opts and f"{kind} {n}" not in top and not app_intake:  # an edit a creator asked for in the app isn't backlog. 12-21: too many open PRs, finish those first (pr-backlog.py)
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: PR brake on, only PR work and Kevin's priorities launch"); continue
+         if os.path.exists(f"{S}/freeze-on") and "--resume" not in opts:
+@@ -429,4 +511,6 @@
+         labels = {l["name"].lower() for l in info["labels"]}
+         app_ready = ready_app(labels)
++        if app_message and held_app(labels):
++            keep.append(line); log(f"QUEUE keep {kind}-{n}: on hold, its app messages wait"); continue
+         # Recheck only rows created by discovery; an operator or PR requeue can target app rework.
+         if app_intake and not app_ready:
+@@ -434,5 +518,5 @@
+         if any("worker is on this ticket on the PC" in c["body"] and c.get("createdAt", "") > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 172800)) for c in info["comments"]):  # 12-21: only a claim from the last 2 days counts; old PC claims held 2882 after the PC stopped
+             log(f"QUEUE drop {kind}-{n}: PC-owned (Executor comment)"); continue
+-        if pc_live is None:
++        if pc_live is None and kind == "core":  # og tickets never run there, and an unreachable PC costs ten seconds
+             r = sh(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", PC,
+                     'for d in ~/ogm-codex/state/*/; do p=$(cat $d/pid 2>/dev/null); [ -n "$p" ] && [ ! -f $d/exit ] && kill -0 $p 2>/dev/null && basename $d; done'], timeout=40)
+@@ -447,9 +531,8 @@
+         if b.stdout.strip():
+             keep.append(line); log(f"QUEUE keep {kind}-{n}: blocked by {b.stdout.strip()}"); continue
+-        # Creator work may launch up to the existing pause boundary; memory and Zomboid checks still apply.
+-        threshold = 85 if app_ready else 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
++        threshold = APP_GATE if app_ready or app_message else 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
+         ok, why = gate(threshold)
+         if not ok:
+-            keep += lines[i:]; log(f"HELD {kind}-{n}: {why}"); break
++            waits(i); keep += lines[i:]; log(f"HELD {kind}-{n}: {why}"); break
+         cmd = ["./codex-launch.sh"] + opts + [kind, n]
+         if DRY:
+@@ -472,12 +555,19 @@
+         else:
+             attention("launch-failed", f"{kind}#{n}", f"codex-launch {' '.join(opts)} -> {tail}")
++            if app_message:  # its messages are not discovered twice
++                keep.append(line)
+     if not DRY:
+         cur = open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []
+-        added = [l for l in cur if l not in lines]  # lines main appended during this tick
++        added = [l for l in cur if l not in read]  # lines main appended during this tick
+         with open(QUEUE + ".new", "w") as f:
+             first = [l for l in added if cur.index(l) < min([cur.index(k) for k in lines if k in cur] or [len(cur)])]  # put at the top during this tick: stays at the top (12-20: 3546 sank to last)
+             f.write("".join(l + "\n" for l in first + keep + [l for l in added if l not in first]))
+         os.replace(QUEUE + ".new", QUEUE)
++        if os.path.exists(f"{WORK_STATE}.next"):  # only now are its messages safe in the queue
++            os.replace(f"{WORK_STATE}.next", WORK_STATE)
++    return launched, keep, waiting
++
+ 
++def report_usage(st):
+     # 5. Codex usage (aiur usage API when fresh, else the driver's own meter) and open aiur Commands.
+     pct, src = None, ""
+@@ -511,11 +601,5 @@
+     st["commands_seen"] = seen[-500:]
+ 
+-    st["last_tick"] = NOW
+-    with open(STATE + ".new", "w") as f:
+-        json.dump(st, f, indent=1)
+-    os.replace(STATE + ".new", STATE)
+-    log(f"tick done: load15={l15} running={len(live_units())} launched={launched} queue={len(keep)}")
+-
+ 
+ if __name__ == "__main__":
+-    main()
++    app_wake() if "--app" in sys.argv[1:] else main()

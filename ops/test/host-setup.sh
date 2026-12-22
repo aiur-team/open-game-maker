@@ -184,6 +184,10 @@ assert_grep 'UMask=0077' "$unit_dir/ogm-qa-screenshot-refresh.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-qa-screenshot-refresh --repo $repo" "$unit_dir/ogm-qa-screenshot-refresh.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-milestone-unblock" "$unit_dir/ogm-milestone-unblock.service"
 assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-milestone-unblock.timer"
+# New app work starts at once (#3313). The wake file goes before the pass runs, or a failed pass would start again forever.
+assert_grep 'PathExists=%h/.local/state/ogm/codex-driver/app-wake' "$unit_dir/ogm-app-wake.path"
+assert_grep 'ExecStartPre=/bin/rm -f %h/.local/state/ogm/codex-driver/app-wake' "$unit_dir/ogm-app-wake.service"
+assert_grep 'ExecStart=%h/.local/state/ogm/scratch/fleet-tick.sh --app' "$unit_dir/ogm-app-wake.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-sync-identities" "$unit_dir/ogm-sync-identities.service"
 assert_grep 'EnvironmentFile=%h/.config/ogm/env/api.env' "$unit_dir/ogm-sync-identities.service"
 assert_grep 'OnUnitInactiveSec=5min' "$unit_dir/ogm-sync-identities.timer"
@@ -253,7 +257,7 @@ rendered_path=$(sed -n 's/^Environment="PATH=\(.*\)"$/\1/p' "$health")
 env_mode=$(stat -c '%a' "$home/.config/ogm/env")
 assert_eq "700" "$env_mode" "environment directory should be private"
 
-expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
+expected_log=$'--user daemon-reload\n--user enable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen\n--user list-units ogm-* --no-pager'
 actual_log=$(cat "$systemctl_log")
 assert_eq "$expected_log" "$actual_log" "systemctl calls should follow the required order"
 
@@ -289,7 +293,7 @@ HOME=$home \
   OGM_SYSTEMCTL_LOG=$stop_log \
   PATH=$fake_bin:$PATH \
   "$repo/ops/bin/ogm-host-setup.sh" --stop
-expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-telemetry-listen'
+expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer ogm-review-cards.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-qa-screenshot-refresh.timer ogm-milestone-unblock.timer ogm-app-wake.path ogm-telemetry-listen'
 actual_stop=$(cat "$stop_log")
 assert_eq "$expected_stop" "$actual_stop" "stop mode should disable every enabled unit"
 

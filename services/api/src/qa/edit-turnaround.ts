@@ -74,6 +74,12 @@ export function editTurnaroundTickets(db: Db, since: Date): TurnaroundTicket[] {
     if (row.repo) add(row.repo, row.ticket, { stage: 'dispatched', at: row.at });
   }
 
+  // With aiur off the NUC launcher starts the worker: its own start time, or when the poller first saw the ticket move.
+  for (const row of db.all<{ repo: string; ticket: number; at: string }>(sql`
+    SELECT repo, issue AS ticket, MIN(COALESCE(json_extract(detail, '$.launchedAt'), at)) AS at
+    FROM work_events WHERE kind = 'ticket.started' GROUP BY repo, issue`))
+    add(row.repo, row.ticket, { stage: 'dispatched', at: row.at });
+
   for (const row of db.all<{
     repo: string;
     ticket: number;

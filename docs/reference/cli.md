@@ -61,8 +61,8 @@ remove only those audited rows. The command uses the host's `OGM_INTERNAL_TOKEN`
 
 Run `gm live-build` in the game folder after each change. It builds into a separate workspace generation and switches
 the live pointer only after the build succeeds. A folder game that declares a `build:live` script gets that script
-instead of `build` (for example `gm build assets && vite build --mode published`, skipping the typecheck and card-art
-staging); standalone forks always run `build`. A signed-in reviewer can open
+instead of `build`, for example to skip the typecheck. Keep every step that writes files the game loads: a clean checkout
+doesn't have staged art. Standalone forks always run `build`. A signed-in reviewer can open
 `/live/<slug>/<ticket>?scenario=<name>` on the app to play the latest completed generation.
 
 ## Preview an unmerged build
@@ -401,7 +401,7 @@ other `agent:` state, `hold`, `hold:*` or `pc:*` label. Issues are listed oldest
 `--ready-only` mode lists these issues without reading comments and ignores any `--state` argument. With
 `--state <file>` alone, it also prints
 `<kind> <issue> --resume --note '<text>'` when a ticket a worker already took has `<!-- ogm-msg:<key> -->` comments
-it has not delivered. The `--state` file remembers delivered message keys; messages posted before a launch ride with
+it has not delivered. Only an owner's, member's or collaborator's comment counts. The `--state` file remembers delivered message keys; messages posted before a launch ride with
 it. `--repo` defaults to `og=its-everdred/open-games` and `core=its-everdred/open-game-maker`.
 The comment and the note carry only the message keys: the creator's words stay in the API. `gm work messages` prints
 them for one ticket from the local API with `OGM_INTERNAL_TOKEN` and `OGM_API_PORT` from `api.env`.

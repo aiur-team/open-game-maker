@@ -280,3 +280,65 @@ describe('work runner intake seam', () => {
     await expect((await seam.aiurForGame('blobs')).setSpendCap('1', '1.00')).resolves.toBeUndefined();
   });
 });
+
+describe('GitHub work runner and the host launcher', () => {
+  // #3313: an edit waited up to ten minutes for the launcher's next tick. A wake before GitHub has the labels or the
+  // message would find nothing to start.
+  it('wakes the launcher once a ticket is queued or gets a message, and never for a repeat', async () => {
+    const github = fakeGitHub();
+    const { db, sqlite } = openDb(':memory:');
+    migrate({ sqlite });
+    const seen: { labels: string[]; comments: number }[] = [];
+    const runner = createGitHubWorkRunner({
+      issues: github.client,
+      request: github.request,
+      events: createWorkEventLog(db),
+      wakeWorker: async () => {
+        const { labels, comments } = github.issues.get(1)!;
+        seen.push({ labels: [...labels], comments: comments.length });
+      },
+    });
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    expect(seen).toEqual([]);
+    const queued = ['game:blobs', 'source:app', 'agent:todo', 'agent:queued'];
+    await runner.start(ref, 'start-1');
+    await runner.start(ref, 'start-1');
+    expect(seen).toEqual([{ labels: queued, comments: 0 }]);
+    await runner.message(ref, 'Make it higher still.', 'round-1');
+    await runner.message(ref, 'Make it higher still.', 'round-1');
+    expect(seen.slice(1)).toEqual([{ labels: queued, comments: 1 }]);
+
+    github.edit(ref.issue, (issue) => {
+      issue.labels = ['source:app', 'agent:in-progress'];
+    });
+    await runner.start(ref, 'start-2');
+    expect(seen).toHaveLength(2);
+  });
+
+  // The poller sees a start up to a minute late, so the turnaround clock needs the launcher's own time (#3313).
+  it("records the launcher's start time for the run that followed the latest queueing", async () => {
+    const { github, events } = setup();
+    const asked: (string | undefined)[] = [];
+    const runner = createGitHubWorkRunner({
+      issues: github.client,
+      request: github.request,
+      events,
+      workerStartedAt: async (_, since) => (asked.push(since), '2026-12-18T12:00:20.000Z'),
+    });
+    const ref = await runner.file({ ...filing, key: 'job-1' });
+    await runner.start(ref, 'start-1');
+    await runner.read(ref);
+    expect(asked).toEqual([]);
+    for (const label of ['agent:in-progress', 'agent:ci-wait']) {
+      github.edit(ref.issue, (issue) => {
+        issue.labels = ['source:app', label];
+      });
+      // Two readers at once (the poller and a task page) still record one start.
+      await Promise.all([runner.read(ref), runner.read(ref)]);
+    }
+    expect(new Set(asked)).toEqual(new Set(['2026-12-18T12:00:00.000Z']));
+    expect(events.list(ref, 'ticket.started').map(({ detail }) => detail)).toEqual([
+      { launchedAt: '2026-12-18T12:00:20.000Z' },
+    ]);
+  });
+});

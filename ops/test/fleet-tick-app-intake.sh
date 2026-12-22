@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Apply the tracked patch to a representative copy of the host's launch block. Keep the original
+# Apply the tracked patches, in order, to a representative copy of the host's launch block. Keep the original
 # queue writer and the launch gates in the fixture so their interaction with app intake is tested.
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 
 cat > "$scratch/fleet-tick.py" <<'PY'
-import fcntl, json, os, re, shlex, time
+"""fleet-tick (fixture)
+Queue line: `<og|core> <ticket> [codex-launch options]`, e.g. `core 2711 --no-prepare --resume --force --note "..."`.
+Inbox line: `<UTC> <kind> <ticket/pr> <detail>` in exec-attention.txt. Log: fleet-tick.log.
+DRY=1: decide and log `DRY would ...`, change nothing, inbox lines go to exec-attention.dry.txt, state to fleet-tick.dry.json.
+"""
+import calendar, fcntl, glob, json, os, re, shlex, subprocess, time
+
+S = os.path.expanduser("~/.local/state/ogm/scratch")
+E = os.path.expanduser("~/.aiur/repo/its-everdred/open-game-maker-2000/executor")
+CD = os.path.expanduser("~/.local/state/ogm/codex-driver")
+DRY = os.environ.get("DRY") == "1"
+STATE = f"{S}/fleet-tick{'.dry' if DRY else ''}.json"
+LOG = f"{S}/fleet-tick.log"
+NOW = time.time()
+
 
 def gh_json(args):
     r = sh(["gh"] + args)
@@ -18,10 +32,19 @@ def gh_json(args):
 def main():
     lk = open(f"{S}/fleet-tick{'.dry' if DRY else ''}.lock", "w")
     fcntl.flock(lk, fcntl.LOCK_EX)
+    st = json.load(open(STATE)) if os.path.exists(STATE) else {}
+    track = st.setdefault("track", {})  # "kind-n" -> {"pr_head": {pr: sha}, "until": epoch}
     units = live_units()
-    track = {}
-    qlines = [line for line in open(QUEUE).read().splitlines() if line.strip()]
-    top, end = [], []
+    l15 = load15()
+
+    qlines = [l for l in (open(QUEUE).read().splitlines() if os.path.exists(QUEUE) else []) if l.strip()]
+    queued = {tuple(l.split()[:2]) for l in qlines}
+    skip = set()
+    for f in ("pc/cloud-owned.txt", "my-cloud-skip.txt", "nuc-skip.txt"):
+        if os.path.exists(f"{S}/{f}"):
+            skip |= set(open(f"{S}/{f}").read().split())
+    rq_seen = st.setdefault("requeue_seen", {})  # "kind#pr" -> "sha reason"
+    top, end, cands = [], [], []
     if (top or end) and not DRY:
         six = {" ".join(l.split()[:2]) for l in open(f"{S}/kevin-six.txt") if l.strip()} if os.path.exists(f"{S}/kevin-six.txt") else set()  # 12-21 Kevin's six app priorities stay ahead of every requeue
         cut = max([i + 1 for i, l in enumerate(qlines) if l.split()[:2] and " ".join(l.split()[:2]) in six] or [0])
@@ -48,6 +71,9 @@ def main():
             log(f"QUEUE drop {kind}-{n}: already running on the NUC"); continue
         if (f"og{n}" if kind == "og" else n) in skip or f"{kind}{n}" in skip:
             log(f"QUEUE drop {kind}-{n}: cloud-owned or nuc-skip"); continue
+        top = {" ".join(l.split()[:2]) for l in open(f"{S}/kevin-six.txt") if l.strip()} if os.path.exists(f"{S}/kevin-six.txt") else set()
+        if os.path.exists(f"{S}/pr-brake") and "--resume" not in opts and f"{kind} {n}" not in top:  # 12-21: too many open PRs, finish those first (pr-backlog.py)
+            keep.append(line); log(f"QUEUE keep {kind}-{n}: PR brake on, only PR work and Kevin's priorities launch"); continue
         if os.path.exists(f"{S}/freeze-on") and "--resume" not in opts:
             keep.append(line); log(f"QUEUE keep {kind}-{n}: freeze on, only --resume drain lines launch"); continue
         info = gh_json(["issue", "view", n, "-R", REPO[kind], "--json", "state,labels,comments"])
@@ -98,9 +124,25 @@ def main():
             f.write("".join(l + "\n" for l in first + keep + [l for l in added if l not in first]))
         os.replace(QUEUE + ".new", QUEUE)
 
+    # 5. Codex usage (aiur usage API when fresh, else the driver's own meter) and open aiur Commands.
+    pct, src = None, ""
+    seen = st.setdefault("commands_seen", [])
+    st["commands_seen"] = seen[-500:]
+
+    st["last_tick"] = NOW
+    with open(STATE + ".new", "w") as f:
+        json.dump(st, f, indent=1)
+    os.replace(STATE + ".new", STATE)
+    log(f"tick done: load15={l15} running={len(live_units())} launched={launched} queue={len(keep)}")
+
+
+if __name__ == "__main__":
+    main()
 PY
 
-patch --batch --silent --fuzz=0 -d "$scratch" -p1 < "$repo/ops/patches/fleet-tick-app-intake.patch"
+for name in app-intake app-wake; do
+  patch --batch --silent --fuzz=0 -d "$scratch" -p1 < "$repo/ops/patches/fleet-tick-$name.patch"
+done
 
 python3 - "$scratch" <<'PY'
 import importlib.util
@@ -108,6 +150,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 
 root = Path(sys.argv[1])
 spec = importlib.util.spec_from_file_location("tick", root / "fleet-tick.py")
@@ -118,12 +161,13 @@ state = root / "state"
 state.mkdir()
 queue = state / "queue.txt"
 tick.S, tick.QUEUE, tick.E = str(state), str(queue), str(state)
-tick.NOW, tick.MAX_RUNNING, tick.PC = 0, 8, "fake-pc"
+tick.STATE, tick.WAKE, tick.WORK_STATE = str(state / "tick.json"), str(state / "app-wake"), str(state / "work-ingest.json")
+tick.NOW, tick.MAX_RUNNING, tick.PC, tick.load15 = 0, 8, "fake-pc", lambda: load
 tick.REPO = {"og": "example/games", "core": "example/core"}
-tick.skip = {"og31", "44"}
+(state / "nuc-skip.txt").write_text("og31\n44\n")
 active = {("og", "32"): 1}
 tick.live_units = lambda: active.copy()
-logs, launches, thresholds = [], [], []
+logs, launches, thresholds, discoveries = [], [], [], []
 tick.log = logs.append
 tick.attention = lambda *args: None
 tick.CD = str(state / "driver")
@@ -161,9 +205,12 @@ def result(args, code=0, stdout=""):
 
 def sh(args, **kwargs):
     if args[0] == "gm":
-        assert args == ["gm", "work", "ingest", "--ready-only", "--json"]
+        assert args == ["gm", "work", "ingest", "--state", tick.WORK_STATE + ".next", "--json"]
+        discoveries.append(1)
         if discover_exit is None:
             raise FileNotFoundError("gm")
+        if discover_exit == 0:
+            Path(args[4]).write_text(f"read {len(discoveries)}")
         return result(args, discover_exit, discover_stdout)
     if args[0] == "ssh":
         return result(args)
@@ -217,7 +264,7 @@ def gate(threshold):
 tick.gate = gate
 
 
-def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80):
+def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80, start=lambda: tick.main()):
     global discover_exit, discover_stdout, memory_ok, load
     queue.write_text("".join(line + "\n" for line in lines))
     discover_stdout = json.dumps({"lines": candidates})
@@ -227,7 +274,7 @@ def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80):
     stopped.clear()
     launches.clear()
     thresholds.clear()
-    tick.main()
+    start()
     return queue.read_text().splitlines()
 
 
@@ -343,6 +390,142 @@ run([], ["og 54"])
 assert launches == [["og", "54"]] and stopped == ["codex-og-54-20261222T000000Z"], (launches, stopped)
 tick.sh = sh
 closed.clear()
+
+# A creator's answer to a review reaches the ticket as an app message, and its worker starts again with it (#3313). It goes
+# ahead of new work, up to the creators' load limit. A message is handed on once, so its row stays until a worker starts.
+def message(n, key="m1"):
+    return f"og {n} --resume --note 'New messages from the app ({key}): read them with gm work messages example/games#{n}'"
+
+
+def note(n):
+    return ["--resume", "--note", f"New messages from the app since your last run: read them with gm work messages example/games#{n}", "og", n]
+
+
+row = "og 60 --resume --app-message"
+labels["60"] = ["source:app", "agent:human-review"]
+seen_before = Path(tick.WORK_STATE).read_text()
+assert run([row, "core 90"], ["og 8", message("60", "m2")]) == ["core 90", "core 92"]
+assert launches == [note("60"), ["og", "8"]], launches
+assert thresholds == [85, 85, 75], thresholds
+assert Path(tick.WORK_STATE).read_text() != seen_before
+assert run([], [message("60")], memory=False) == [row] and not launches
+labels["60"].append("hold:after-review")
+assert run([row], []) == [row] and not launches
+labels["60"].pop()
+running("og", "60")
+assert run([], [message("60")]) == [row] and not launches
+del active[("og", "60")]
+# Ready again before the message was handed on: one fresh start reads it, with no second run after that.
+labels["60"] = todo
+assert run([row], ["og 60"]) == ["core 92"]
+assert launches == [["og", "60"]], launches
+labels["60"] = ["source:app", "agent:human-review"]
+
+
+def failing_launch(args, **kwargs):
+    return result(args, 7, "failed") if args[0] == "./codex-launch.sh" else launch(args, **kwargs)
+
+
+tick.sh = failing_launch
+assert run([], [message("60"), "og 8"]) == [row]
+tick.sh = sh
+
+
+# A tick that dies before it writes the queue leaves its messages to be found again.
+def dying_launch(args, **kwargs):
+    if args[0] == "./codex-launch.sh":
+        raise KeyboardInterrupt
+    return launch(args, **kwargs)
+
+
+tick.sh, seen_before = dying_launch, Path(tick.WORK_STATE).read_text()
+try:
+    run([], [message("60")])
+except KeyboardInterrupt:
+    pass
+assert Path(tick.WORK_STATE).read_text() == seen_before
+tick.sh = sh
+# With no record of what was handed on, old messages are only noted: a worker may have answered them already.
+Path(tick.WORK_STATE).unlink()
+assert run([], [message("60"), "og 8"]) == ["core 92"]
+assert launches == [["og", "8"]] and any("og-60 has older messages" in msg for msg in logs), (launches, logs)
+
+# A wake from the API starts app work at once and leaves everything else to the ten-minute tick, in its place.
+slept = []
+
+
+def sleep(seconds):
+    clock[0] += seconds
+    slept.append(seconds)
+    during_sleep()
+
+
+clock = [1000.0]
+tick.time = SimpleNamespace(time=lambda: clock[0], sleep=sleep, strftime=tick.time.strftime, gmtime=tick.time.gmtime)
+
+
+def wake(lines, candidates, after_sleep=lambda: None, **kwargs):
+    global during_sleep
+    during_sleep = after_sleep
+    clock[0] = 1000.0
+    slept.clear()
+    discoveries.clear()
+    return run(lines, candidates, start=tick.app_wake, **kwargs)
+
+
+fleet = ["core 90", "og 12 --app-intake", "not a row", "core 91"]
+last_tick = json.loads(Path(tick.STATE).read_text())["last_tick"]
+assert wake(fleet, ["og 8", message("60")], load15=10) == fleet + ["core 92"]
+assert launches == [note("60"), ["og", "8"]] and not slept, launches
+assert json.loads(Path(tick.STATE).read_text())["last_tick"] == last_tick  # the tick still reports every worker exit since its own last run
+assert "og-8" in json.loads(Path(tick.STATE).read_text())["track"]
+
+# GitHub's list can lag the write that woke it: look once more, then leave it to the tick.
+assert wake(fleet, []) == fleet
+assert slept == [15] and len(discoveries) == 2 and not launches
+
+# Every place taken: wait for one without asking GitHub again, then start at once.
+tick.MAX_RUNNING = 1
+running("og", "70")
+
+
+def finishes_after_a_minute():
+    if len(slept) == 4:
+        active.clear()
+
+
+assert wake(fleet, ["og 8"], finishes_after_a_minute) == fleet + ["core 92"]
+assert launches == [["og", "8"]] and len(slept) == 4 and len(discoveries) == 2, (launches, slept, discoveries)
+running("og", "70")
+assert wake(fleet, ["og 8"]) == ["og 8 --app-intake"] + fleet
+assert not launches and sum(slept) == 540 and len(discoveries) == 1
+active.clear()
+tick.MAX_RUNNING = 8
+
+# The load limit holds a wake too, until the load drops.
+def load_drops():
+    global load
+    if len(slept) == 2:
+        load = 80
+
+
+assert wake(fleet, ["og 8"], load_drops, load15=90) == fleet + ["core 92"]
+assert launches == [["og", "8"]] and len(slept) == 2 and set(thresholds) == {85}
+
+# A follow-up waiting for its own ticket's run must not delay another creator: a newer wake ends this one, and the path
+# unit starts it again.
+running("og", "60")
+assert wake(fleet, [message("60")], lambda: Path(tick.WAKE).touch()) == [row] + fleet
+assert slept == [15] and len(discoveries) == 1 and not launches
+Path(tick.WAKE).unlink()
+active.clear()
+
+# The PR brake holds new fleet work while too many PRs are open. An edit a creator asked for still starts.
+(state / "pr-brake").touch()
+labels["8"] = todo
+assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"]
+assert launches == [["og", "8"]], launches
+(state / "pr-brake").unlink()
 
 # Freeze still prevents a new creator launch.
 (state / "freeze-on").touch()

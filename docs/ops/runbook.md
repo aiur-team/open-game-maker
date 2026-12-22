@@ -102,11 +102,24 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 ### App work while Aiur is paused
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
-app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
+app tickets with `gm work ingest --state <file> --json` after processing fleet requeues and gives them first place in the
 launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
 ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
 the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
 existing options.
+
+App work doesn't wait for that tick (#3313). When the API queues a ticket or posts a message to one, it writes
+`$OGM_RUN_LOGS_DIR/app-wake`. `ogm-app-wake.path` watches for that file in `~/.local/state/ogm/codex-driver` and starts
+`fleet-tick.sh --app`: one launch pass over app work only, under the tick's lock and with the same checks. Fleet rows
+stay in the queue for the tick. If every worker place is taken or the load is too high, the pass checks the host every
+15 seconds and starts the work when there is room; after nine minutes the tick takes over.
+
+A creator's "needs changes" answer reaches an open ticket as an app message. Discovery turns new messages into an
+`--app-message` row, which starts the ticket's worker again with them, ahead of new work. The row stays queued while the
+ticket is running or on hold, or if the launch fails. `work-ingest.json` in the scratch directory records the messages
+already queued. Without that file, the next pass only logs tickets with older messages and doesn't resume them.
+
+The PR brake (`pr-brake` in the scratch directory) doesn't hold discovered app work; it still holds other new work.
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
@@ -120,15 +133,16 @@ The API decides who may ask before a ticket exists. It files work only for the g
 a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,
 which only repository collaborators can set, and drops a ticket another coordinator claimed with an `own:` label.
 
-After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
-apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
-lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
-changing the file. If the dry run says the patch was previously applied, it is already installed. If it fails for another
-reason, reconcile the patch with the current host script before installing it.
+After the core deploy, apply the [app intake patch](../../ops/patches/fleet-tick-app-intake.patch) and then the
+[app wake patch](../../ops/patches/fleet-tick-app-wake.patch) from the trusted core checkout, once each. The timer's
+Python script lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work
+finish before changing the file. If the dry run says a patch was previously applied, it is already installed. If it fails
+for another reason, reconcile the patch with the current host script before installing it. The commands below install the
+second; set `fleet_patch` to the first on a host without it.
 
 ```sh
 fleet_state="$HOME/.local/state/ogm/scratch"
-fleet_patch="$PWD/ops/patches/fleet-tick-app-intake.patch"
+fleet_patch="$PWD/ops/patches/fleet-tick-app-wake.patch"
 systemctl --user stop ogm-fleet-tick.timer
 flock "$fleet_state/fleet-tick.lock" bash -s -- "$fleet_state" "$fleet_patch" <<'SH'
 set -eu
@@ -138,20 +152,35 @@ SH
 systemctl --user start ogm-fleet-tick.timer
 ```
 
+Then install the wake units with the tick's own environment, after the patch: without it, a wake runs a whole tick.
+`ops/bin/ogm-host-setup.sh` installs them too, but on a host that runs only some OGM units it would enable the rest.
+
+```sh
+user_units="$HOME/.config/systemd/user"
+grep '^Environment=' "$user_units/ogm-fleet-tick.service" |
+  sed '/^\[Service\]$/r /dev/stdin' ops/systemd/ogm-app-wake.service > "$user_units/ogm-app-wake.service"
+cp ops/systemd/ogm-app-wake.path "$user_units/"
+systemctl --user daemon-reload
+systemctl --user enable --now ogm-app-wake.path
+touch "$HOME/.local/state/ogm/codex-driver/app-wake"
+```
+
+Within a minute `fleet-tick.log` has an `app wake: launched=` line.
+
 Run `gm work ingest --ready-only --json` to inspect pending app work without changing state. On the next tick, check
 `fleet-tick.log` in the scratch directory for `APP INTAKE prioritized` and a launch or a held queue line before regular
 fleet work. From the signed-in preview as a QA maker, complete New Game through Make the plan. Confirm the planner gets
 a worker without a queue edit, closes, leaves its children `agent:parked`, and adds the Build Order to the request parent.
 File an editor-chat change and verify that the new ticket reaches a worker without a queue edit.
 
-To roll back the patch, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
+To roll back, run `systemctl --user disable --now ogm-app-wake.path`, stop the timer and repeat the locked patch commands with `--reverse` in place of `--forward`.
 After the reverse patch succeeds, remove discovery-created rows inside the same locked block before restarting the timer.
-Their GitHub tickets remain available for future intake. Preserve every manual and requeue row.
+The tickets stay available for future intake, but a removed `--app-message` row needs a manual `--resume` row. Preserve every manual and requeue row.
 
 ```sh
 queue="$1/nuc-launch-queue.txt"
 if [ -f "$queue" ]; then
-  sed -i -E '/^(og|core) [1-9][0-9]* --app-intake$/d' "$queue"
+  sed -i -E '/^(og|core) [1-9][0-9]* (--app-intake|--resume --app-message)$/d' "$queue"
 fi
 ```
 
