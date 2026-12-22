@@ -71,6 +71,7 @@ export interface AppDeps {
     chatFilesEdits?: boolean;
     // The Executor's inbox file the aiur-off Executor thread appends handed-off messages to (#3431); unset writes none.
     executorInbox?: string;
+    executorStatus?: string;
     commandPollMs?: number;
     // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
     aiurEnabled?: boolean;

@@ -9,6 +9,7 @@ const question = {
   message: 'hi',
   context: null,
   games: ['Blobs'],
+  status: null,
   recent: [{ role: 'operator' as const, text: 'earlier' }],
   signal: new AbortController().signal,
 };

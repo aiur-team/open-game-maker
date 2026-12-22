@@ -250,6 +250,13 @@ as `<UTC> chat <pos> <text> [Sent from Open Game Maker: …] [attachments: sha25
 The Executor replies into the thread with `POST /internal/executor-thread/messages` on the private API port, header
 `x-ogm-internal: <OGM_INTERNAL_TOKEN>`, body `{"text": "…", "reply_to": <pos>}`.
 
+Set `OGM_EXECUTOR_INBOX` only while something reads that file and wakes the Executor; otherwise the chat promises an
+answer that never comes. `OGM_EXECUTOR_STATUS` names a note the Executor keeps: now, next, waiting for the owner, at
+most 12 lines. The model answers questions about current work from it alone. The API reads it anew for every question,
+takes its age from the file, and adds "That is from 5 hours ago." itself once it is older than three hours. Without a
+note the answer says so and passes the question on. It goes to a model provider with the question, so no names, private
+games or accounts belong in it.
+
 Deploy the API, commit service, CLI and builder hook template together before enabling a private audience.
 The API refreshes fleet-managed hooks at startup. Install the updated hook and its matching asset stager for
 separately registered publishers so they use `assetVisibility` and pin all three asset inventories. Set

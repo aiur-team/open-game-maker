@@ -44,6 +44,12 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     doc: 'file the aiur-off Executor thread appends handed-off messages to (unset: none)',
   },
   {
+    name: 'OGM_EXECUTOR_STATUS',
+    unit: 'api',
+    kind: 'string',
+    doc: 'short note on current work that the aiur-off Executor thread answers from (unset: none)',
+  },
+  {
     name: 'OGM_GAME_CONVERSATION_BACKENDS',
     unit: 'api',
     kind: 'string',

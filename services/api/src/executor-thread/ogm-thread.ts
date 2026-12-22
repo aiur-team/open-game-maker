@@ -6,6 +6,7 @@ import { schema } from '@ogm/db';
 
 import type { AppDeps } from '../app/types.js';
 import { PASSED_ON, type ExecutorAnswer } from './answer.js';
+import { readExecutorStatus } from './status.js';
 
 // The Executor thread while aiur is off (#3431): the owner's messages live in `executor_messages`, each is answered
 // at once through the app's tool-free model call, and what needs the Executor itself lands in its inbox file as
@@ -155,7 +156,14 @@ async function modelAnswer(deps: AppDeps, row: Row, contextLine: string | null) 
     .map((game) => game.title);
   try {
     const answer: ExecutorAnswer = await conversation.answer(
-      { message: row.text, context: contextLine, games, recent, signal: AbortSignal.timeout(ANSWER_DEADLINE_MS) },
+      {
+        message: row.text,
+        context: contextLine,
+        games,
+        status: await readExecutorStatus(deps.config.executorStatus),
+        recent,
+        signal: AbortSignal.timeout(ANSWER_DEADLINE_MS),
+      },
       (microUsd) => {
         usage = (usage ?? 0) + Math.round(microUsd);
       },

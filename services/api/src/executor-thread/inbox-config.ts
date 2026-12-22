@@ -5,6 +5,7 @@ import { recoverUnanswered } from './ogm-thread.js';
 
 export const executorThreadEnvSpec = {
   OGM_EXECUTOR_INBOX: { kind: 'string', required: false },
+  OGM_EXECUTOR_STATUS: { kind: 'string', required: false },
 } as const;
 
 /**
@@ -12,8 +13,9 @@ export const executorThreadEnvSpec = {
  * messages a restart left unanswered are handed over at startup.
  */
 export function configureExecutorThread(deps: AppDeps, source?: Record<string, string | undefined>): void {
-  const value = loadRoleEnv(executorThreadEnvSpec, source).OGM_EXECUTOR_INBOX;
-  if (value) deps.config.executorInbox ??= value;
+  const env = loadRoleEnv(executorThreadEnvSpec, source);
+  if (env.OGM_EXECUTOR_INBOX) deps.config.executorInbox ??= env.OGM_EXECUTOR_INBOX;
+  if (env.OGM_EXECUTOR_STATUS) deps.config.executorStatus ??= env.OGM_EXECUTOR_STATUS;
   if (aiurOff(deps))
     void recoverUnanswered(deps).catch((error: unknown) =>
       deps.log({ event: 'executor_recover_failed', error: (error as Error).name }),

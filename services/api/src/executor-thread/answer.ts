@@ -4,8 +4,11 @@ import type { LogLine } from '../app/types.js';
 import { redact, revealsLogin } from '../game-conversation/headless.js';
 import { createModelCall, firstObject } from '../game-conversation/model-call.js';
 import type { Transport } from '../game-conversation/transports.js';
+import { statusPrompt, withAge, type ExecutorStatus } from './status.js';
 
-const Answer = z.object({ reply: z.string().trim().min(1).max(8000), handoff: z.boolean() }).strict();
+const Answer = z
+  .object({ reply: z.string().trim().min(1).max(8000), handoff: z.boolean(), fromStatus: z.boolean().optional() })
+  .strict();
 export type ExecutorAnswer = z.output<typeof Answer>;
 
 export const PASSED_ON = 'I passed this on to the Executor.';
@@ -15,6 +18,7 @@ export type ExecutorQuestion = {
   /** The `[Sent from Open Game Maker: …]` note: the game, screen or element the owner sent from. */
   context: string | null;
   games: string[];
+  status: ExecutorStatus | null;
   recent: { role: 'operator' | 'executor'; text: string }[];
   signal: AbortSignal;
 };
@@ -33,7 +37,9 @@ export function buildExecutorPrompt(question: ExecutorQuestion): string {
     'Set "handoff" to true when the message needs the Executor itself: a request to build, change, fix or file ' +
       'something, priorities, operations, or a question you cannot answer from what is here. Then say in the reply ' +
       'that you passed it on to the Executor. For greetings, chat and questions you can answer, set it to false.',
-    'Answer with exactly one JSON object and nothing else: {"reply": "...", "handoff": true or false}.',
+    'Answer with exactly one JSON object and nothing else: {"reply": "...", "handoff": true or false, ' +
+      '"fromStatus": true or false}.',
+    ...statusPrompt(question.status),
     ...(question.games.length ? ['', `Games on this instance: ${question.games.join(', ')}.`] : []),
     ...(question.recent.length
       ? [
@@ -79,7 +85,7 @@ export function createExecutorConversation(options: {
         options.log({ event: 'executor_answer_withheld' });
         return { reply: PASSED_ON, handoff: true };
       }
-      return answer;
+      return answer.fromStatus ? { ...answer, reply: withAge(answer.reply, question.status) } : answer;
     },
   };
 }
