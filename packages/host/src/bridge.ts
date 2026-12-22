@@ -6,7 +6,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
-import type { SceneHead } from '@ogm/contracts/browser';
+import type { SceneOpening } from '@ogm/contracts/browser';
 import type { TextEntryOptions } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
@@ -25,6 +25,7 @@ import {
   type InboundEnvelope,
 } from './bridge-inbound.js';
 import { createLiveEditBridge } from './live-edit.js';
+import { openScene } from './scene-opening.js';
 export { canApply } from './bridge-inbound.js';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
@@ -324,19 +325,15 @@ export class HostBridge {
     return result.data.payload.targets;
   }
 
-  async loadScene(head: SceneHead): Promise<void> {
-    if (!this.readyPayload) throw new BridgeError('not_ready');
-    if (!canApply(this.options.role())) throw new Error('Scene loading is not allowed for the current role');
-    if (!this.readyPayload.sceneLoading) throw new Error('This build cannot load saved scenes');
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'editor.scene.load', payload: head });
-    const reply = await this.transport.request<Envelope<string, unknown>>(
-      request,
-      this.options.requestTimeoutMs ?? 10_000,
-    );
-    const result = gameToHostSchema.safeParse(reply);
-    if (!result.success || result.data.t !== 'editor.scene.loaded')
-      throw new TypeError('invalid editor.scene.loaded reply');
-    if (!result.data.payload.ok) throw new Error(result.data.payload.reason);
+  loadScene(opening: SceneOpening): Promise<string | undefined> {
+    return openScene(opening, {
+      ready: this.readyPayload,
+      role: this.options.role(),
+      request: (payload) => {
+        const message = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'editor.scene.load', payload });
+        return this.transport.request(message, this.options.requestTimeoutMs ?? 10_000);
+      },
+    });
   }
 
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void {

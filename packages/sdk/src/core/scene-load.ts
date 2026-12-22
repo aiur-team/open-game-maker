@@ -1,21 +1,32 @@
-import type { HostToGame } from '@ogm/contracts/bridge';
+import type { GameInstance } from '@ogm/contracts';
+import { SCENE_LOADING_UNAVAILABLE, type HostToGame } from '@ogm/contracts/bridge';
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';
+
+/** What this build takes in `editor.scene.load`, for its `ready` message. */
+export function sceneSupport(instance: Pick<GameInstance<never, never>, 'loadScene' | 'tryScene'>) {
+  if (!instance.loadScene) return {};
+  return { sceneLoading: true, sceneFields: true, ...(instance.tryScene ? { sceneTry: true } : {}) };
+}
 
 export function loadEditorScene<D, S>(
   active: RuntimeImpl<D, S>,
   envelope: Extract<HostToGame, { t: 'editor.scene.load' }>,
   send: SendEnvelope,
 ): void {
-  if (active.mode !== 'edit' || !active.instance.loadScene) {
-    send('editor.scene.loaded', { ok: false, reason: 'Scene loading is unavailable' }, envelope.id);
+  const { fields = {}, try: trying, ...head } = envelope.payload;
+  const { instance } = active;
+  const hook = trying ? 'tryScene' : 'loadScene';
+  if (active.mode !== 'edit' || !instance[hook]) {
+    send('editor.scene.loaded', { ok: false, reason: SCENE_LOADING_UNAVAILABLE }, envelope.id);
     return;
   }
+  let refused: string | undefined;
   try {
-    active.instance.loadScene(envelope.payload);
+    refused = instance[hook](head, fields)?.refused;
   } catch (error) {
     send('editor.scene.loaded', { ok: false, reason: String(error).slice(0, 200) }, envelope.id);
     return;
   }
-  send('editor.scene.loaded', { ok: true }, envelope.id);
+  send('editor.scene.loaded', { ok: true, ...(refused ? { refused: refused.slice(0, 200) } : {}) }, envelope.id);
 }

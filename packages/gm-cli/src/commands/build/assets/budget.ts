@@ -1,6 +1,7 @@
 import {
   PROFILES,
   profileSchema,
+  SLOT_MUSIC_PHASE,
   type AssetManifest,
   type CachePlan,
   type CachePlanEntry,
@@ -29,10 +30,12 @@ export function budgetReport(
   plan?: CachePlan,
 ): AssetBudgetReport {
   const names = new Set<string>();
-  for (const asset of Object.values(manifest.assets)) {
+  const ids = new Map<string, string>();
+  for (const [id, asset] of Object.entries(manifest.assets)) {
     if ((asset.phase ?? 'boot') !== phase) continue;
     const name = asset.file[tier] ?? asset.file['*'];
     if (name) names.add(name);
+    if (name) ids.set(name, id);
     for (const level of asset.lod?.[tier] ?? []) names.add(level);
   }
   for (const entry of plan?.entries ?? []) {
@@ -55,10 +58,17 @@ export function budgetReport(
     maxTexture = Math.max(maxTexture, file.maxTexture ?? 0);
   }
   const values = { bytes, files: names.size, tris, gpuTexMB, maxTexture };
-  const limits = { ...LIMITS, bytes: byteLimit };
-  const exceeded = (Object.keys(limits) as Array<keyof typeof LIMITS>)
-    .filter((metric) => values[metric] > limits[metric])
-    .map((metric) => ({ metric, value: values[metric], limit: limits[metric] }));
+  // The game downloads a picked song when it plays, never ahead of time, so the byte limit holds for each song. A creator
+  // can add whole albums, whose total and number of files are only reported.
+  const pickedMusic = phase === SLOT_MUSIC_PHASE;
+  const limits = { ...LIMITS, bytes: byteLimit, ...(pickedMusic ? { files: Infinity } : {}) };
+  const songs = [...ids].map(([name, id]) => ({ id, value: details[name]!.bytes }));
+  const exceeded = (Object.keys(limits) as Array<keyof typeof LIMITS>).flatMap((metric) => {
+    const measured = metric === 'bytes' && pickedMusic ? songs : [{ value: values[metric] }];
+    return measured
+      .filter(({ value }) => value > limits[metric])
+      .map((item) => ({ metric, ...item, limit: limits[metric] }));
+  });
   return { tier, phase, ...values, exceeded };
 }
 
