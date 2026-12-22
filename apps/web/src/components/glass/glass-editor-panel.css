@@ -326,6 +326,32 @@
 .ev .set .ogm-glass-input {
   height: 44px;
 }
+/* A thing's position, one box an axis. In a narrow panel they take a second line, so a number is never cut off. */
+.ev .set .axes {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ev .set .axis {
+  position: relative;
+  flex: 1 1 64px;
+}
+.ev .set .axis > span {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--body);
+  pointer-events: none;
+}
+.ev .set .axis > .ogm-glass-input {
+  height: 36px;
+  padding: 0 4px 0 22px;
+  font-size: calc(14px * var(--ogm-text-scale, 1));
+}
 .ev .set .two {
   display: flex;
   gap: 8px;
