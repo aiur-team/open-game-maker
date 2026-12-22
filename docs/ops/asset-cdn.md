@@ -1,7 +1,9 @@
 # Asset CDN
 
-The NUC stays the source of truth for game files. The asset CDN holds an immutable copy of every object a kept build
+The NUC stays the only source of truth for game files. The asset CDN holds an immutable copy of every object a kept build
 references, keyed `<sha256>.<ext>`, so nothing is ever invalidated or re-uploaded on demand (Kevin, 2026-12-17; #3307).
+It is never a backup (Kevin, 2026-12-21): nothing reads an original back from it, no local file is deleted because it is
+there, and its own clean-up touches only its copies.
 The provider is Cloudflare R2 (Kevin, 2026-12-17), over its S3 API. A filesystem directory is the other store: tests
 and local dry runs use it, and it exercises the same publish, GC and report paths. Configure one, never both.
 
@@ -12,9 +14,9 @@ and local dry runs use it, and it exercises the same publish, GC and report path
 | R2        | `OGM_ASSET_CDN_R2_ACCOUNT_ID`, `OGM_ASSET_CDN_R2_BUCKET`, `OGM_ASSET_CDN_R2_ACCESS_KEY_ID`, `OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY` |
 | Directory | `OGM_ASSET_CDN_DIR`                                                                                                       |
 
-The R2 token needs Object Read & Write on the bucket only. Keep the bucket private (no r2.dev or custom-domain public
-access) until the play-token Worker (#3324) guards it: private and paid-pack objects are uploaded too, and a hash is not
-authorisation. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
+The R2 token needs Object Read & Write on the bucket only. The bucket itself stays private for good (no r2.dev address, no
+domain of its own): private and paid-pack objects are in it, and a hash is not authorisation. Only the games Worker
+(#3324) reads it for players, and it asks for a play token. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
 with `Content-Type` from the extension and `Cache-Control: public, max-age=31536000, immutable`. A HEAD reads the
 checksum back.
 
@@ -22,8 +24,14 @@ checksum back.
 
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
-checks its size and SHA-256. Only then does the branch point at the new build. A failed upload or HEAD fails the job
-with `cdn_<code>` (for example `cdn_upload_failed`) and the previous build stays live.
+checks its size and SHA-256. Only then does the branch point at the new build. A HEAD or PUT that ends in a network
+error, 429 or 5xx is repeated three times, after 0.5, 2 and 8 seconds.
+
+If the store still fails, the build goes live anyway and this host serves it. The build's ref goes up last, so the games
+Worker never sees a partly uploaded build. The API logs `cdn_upload_incomplete` with the build and `cdn_<code>`, and adds
+a line to the file `OGM_ASSET_CDN_ATTENTION` names; repeat that build's upload. A build that is wrong in itself (a
+missing or changed file, an unreadable plan), a missing frame runtime or a wrong CDN setup still fails the job with
+`cdn_<code>`, and the previous build stays live.
 
 After the objects verify, publish uploads the build's manifest (`{"version":1,"entries":[{path, sha256, size, key}]}`, one
 entry per cache-plan entry) at `<sha256>.json`, HEAD-verifies it, and writes its key to the build's
@@ -77,44 +85,89 @@ streamed by range still comes from the NUC.
 Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC). The play-token Worker (#3324) serves only build paths, so
 published builds read their blobs through `VITE_GAMES_CDN_ORIGIN` instead (below).
 
-## Prod game frames from the CDN (#3324)
+## Published games from the CDN (#3324)
 
-Publish also uploads the frame runtime (`<sha256>.js`, the `@gm/host` frame bundle) and a static entry document
-(`<sha256>.html`) that pins the runtime by SRI, then a per-build ref `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`
-naming the build's manifest, entry and runtime and whether anyone may play it (listed, released, not a test game). The
-keys go in the build's `.ogm-cdn-frame`; GC keeps them while the build is kept. A host without the built bundle fails
-the publish with `cdn_frame_runtime_missing`. Publish also reads and hashes every object's local file, even when the
-store already holds it, because the Worker serves whatever a build's manifest names.
+Publish also uploads what a frame needs besides the build's own objects:
 
-The games Worker (`services/games-cdn`, on a makeopen.games subdomain, R2 binding `BUCKET`) serves:
+- the frame runtime (the `@gm/host` frame bundle) and the frame's entry page, which runs only the runtime it names by hash;
+- the cache plan, the files the games host rewrites for a frame, and the host's own scripts
+  (`services/games-host/src/frame-files.ts`). Nothing rewrites a file on the CDN, so a build keeps the scripts it was
+  uploaded with;
+- the file list (`<sha256>.json`): which object answers which path;
+- last, the build's ref, `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`, which names the list and the entry.
 
-- `/g/<game>/<build>/index.html`: the entry, `no-store`, with the games host's bootstrap CSP and `frame-ancestors` from
-  `APP_ORIGINS`;
-- `/g/<game>/<build>/<sha256>.<ext>`: the runtime, or an object in that build's manifest, `immutable`.
+The keys go in the build's `.ogm-cdn-frame`, and GC keeps them while the build is kept. A host without the built bundle
+fails the publish with `cdn_frame_runtime_missing`. Publish reads and hashes every object's local file, even when the store
+already holds it, because the Worker serves whatever a build's list names.
 
-A private build needs `?t=<play token>` for that game and build. `POST /api/v1/games/:id/play-token` (`{ buildId }`)
-signs one for an hour after the game-access check, with `OGM_PLAY_TOKEN_SECRET`; the Worker holds the same value as the
-secret `PLAY_TOKEN_SECRET`. A public build needs no token.
+An older version is uploaded before it goes live again: by Restore, by publishing an older build, and by the step back
+after a failed check. If the store fails, that version goes live from this host too, with the same log and attention
+lines. If the version's own files are wrong, the live version stays and the caller gets a 502 with `cdn_<code>`.
 
-The app takes this path for published builds when `VITE_GAMES_CDN_ORIGIN` is set: it gets a token, loads the entry with
-the token in the query and the bootstrap proof in the fragment, and reads hashed blobs from the build path with the
-token. There is no NUC fallback on this path, and a build published before this change has no ref: leave it unset
-(frames from the NUC games host) until the Worker is deployed with the bucket, secret and route and every live build
-has been published again. `VITE_ASSET_CDN_ROOT` stays unset with this Worker: it serves build paths only, not
-`<root><sha256>.<ext>`.
+The games Worker (`services/games-cdn`) serves, below its own address:
+
+| Path | What | Cache |
+| --- | --- | --- |
+| `/g/<game>/<build>/index.html` | the frame's entry page | `no-store` |
+| `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | `no-store` |
+| `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
+
+All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
+version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
+the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
+read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
+nobody without access gets a new token. What somebody already has open can go on loading files for up to ten minutes
+(Kevin, 2026-12-22). For two hours after a newer version came out, somebody who still plays the old one gets another token
+for it by sending the last one (`held`).
+
+When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
+device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
+the API. When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not
+answer, that frame plays from the games host. When it can't give a file later, a running game gets that file and the
+next ones from there, and once a minute one file tries the Worker again. So a game still works without Cloudflare while
+the NUC is up, and it gets files again after a short loss of the connection.
+`VITE_ASSET_CDN_ROOT` stays unset with this Worker.
+
+### Upload the live games
+
+`ops/bin/ogm-games-upload` copies the live version of every game to the store, then the versions its makers can go back to.
+It sends only what is missing, so it can run again at any time, and it never deletes or downloads anything. `--live` stops
+after the live versions; `--dry-run` only lists them. Run it before games first load from the CDN, and after a deploy that
+changes the frame runtime or the host's scripts. A line that starts with `FAILED` names the version and the reason, and the
+command then exits 1.
 
 ### Deploy the games Worker
 
-Only with `ops/bin/ogm-games-cdn-deploy`, which comes with #3324. Don't deploy it by hand before that: the Worker still
-gives a listed game's files to anybody with the address. `APP_ORIGINS` in its `wrangler.toml` must be the app's address,
-or browsers refuse to show any game.
+`ops/bin/ogm-games-cdn-deploy <sha>` ships a commit that passed staging, like the app's command
+([web deploy runbook](web-deploy.md)) and with the same token. It needs `OGM_PLAY_TOKEN_SECRET` and
+`OGM_ASSET_CDN_R2_BUCKET` in `api.env`, and `OGM_PUBLIC_APP_ORIGIN` and `OGM_CLOUDFLARE_ACCOUNT_ID` in `web.env`.
+
+| Command | What it does |
+| --- | --- |
+| `ogm-games-cdn-deploy <sha> --dry-run` | bundles the Worker and checks its refusals in the local Workers runtime; needs no account |
+| `ogm-games-cdn-deploy <sha>` | uploads a version, checks it on its own address with every live game, then switches to it |
+| `ogm-games-cdn-deploy domain games.makeopen.games` | gives it an address; refuses one that is in use |
+| `ogm-games-cdn-deploy check` | the same check on that address |
+| `ogm-games-cdn-deploy rollback` | back to the version before; a second one stays there |
+| `ogm-games-cdn-deploy domain off` | takes the address away |
+
+A red check never reaches players. To change the token's secret, set the new value in `api.env`, run the command again for
+the live commit, then restart the API. In between, new plays use the games host.
 
 Then set `VITE_GAMES_CDN_ORIGIN=https://games.makeopen.games` in `web.env` and deploy the app. Only `ogm-app-deploy` reads
 it, so `ogm-app-deploy rollback` puts games back on the games host. Every file a player loads is one Worker request, and
 the app's Worker shares the same daily limit ([limits](web-deploy.md#limits-of-the-free-plan)).
 
+To check a real game on this PC, without an account:
+
+```bash
+OGM_GAMES_WORKER_BUILD=<the game's dist> pnpm --filter @ogm/web exec playwright test app-worker -g 'games Worker'
+```
+
+It runs the app's Worker, the games Worker and the API together, in Chromium and in WebKit where it is installed.
+
 ## Not built yet
 
-- Text files (html, js, css, json) and the cache plan still come through the API frame binding, so the NUC stays in the
-  path for those bytes. A game made private after publish keeps a public ref until its next publish. A token is not
-  renewed: after an hour, CDN reads fall back to the NUC.
+- Previews, snapshots and live builds still come from the games host, and so do the pictures and trailers on the games
+  page and the loading screen.
+- The Worker answers no byte ranges. A file is read whole, once.

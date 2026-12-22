@@ -13,7 +13,7 @@ import { TicketMessages } from './TicketMessages';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketChatHeader } from './useTicketChatHeader';
 import { useTicketDictationTarget } from './useTicketDictationTarget';
-import { useTicketSignIn } from './useTicketSignIn';
+import { useTicketRead, useTicketSignIn } from './useTicketSignIn';
 import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
@@ -71,10 +71,10 @@ export function TicketConversation({
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
   const canReviewWithoutChat = conversation.isFetchedAfterMount && tab !== 'chat' && chatUnavailable;
-  // A previous visit's cached content must wait for the current ticket scope check.
-  const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
+  const read = useTicketRead(creatorId, path, conversation);
+  const chat = read ? conversation.data : undefined;
   const history = useTicketHistory(path, chat);
-  const signIn = useTicketSignIn(creatorId, path, conversation, history.messages, tab === 'chat');
+  const signIn = useTicketSignIn(creatorId, path, conversation, read, history.messages, tab === 'chat');
   const showConversationError = signIn.readFailed && !canReviewWithoutChat;
   const latestImage = blobUrl([...signIn.messages].reverse().find((line) => line.images?.length)?.images?.[0]?.id);
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
@@ -162,7 +162,7 @@ export function TicketConversation({
             composerVisible={tab === 'chat'}
             confirmation={signIn.confirmation}
             composer={
-              !conversation.isError || signIn.missing
+              read || !conversation.isError || signIn.missing
                 ? {
                     dictationTarget,
                     placeholder: 'Message the agent',
@@ -189,7 +189,7 @@ export function TicketConversation({
             {tab === 'chat' && chat && history.messages.length === 0 && <p>No messages yet.</p>}
             {tab === 'reviews' && (
               <GlassButton size="sm" onClick={() => setTab(modal ? 'chat' : 'ticket')}>
-                Back to ticket
+                Back to task
               </GlassButton>
             )}
             {canReadReviews && (

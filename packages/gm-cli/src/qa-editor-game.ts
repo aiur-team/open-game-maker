@@ -144,11 +144,18 @@ export function gameArena(log: readonly GameMessage[], from = 0): { arena?: Aren
   return refused === undefined ? { arena: told.payload as Arena } : { refused: refused.slice(0, 160) };
 }
 
-/** The scene the game was last asked to open or try, and its answer. */
-export function gameScene(log: readonly GameMessage[], from = 0) {
-  const recent = log.slice(from);
-  const told = last(recent, ({ way, t }) => way === 'in' && t === 'editor.scene.load');
+/** The scene the game was last asked to open, or only to try, with its answer and why it refused. */
+export function gameScene(log: readonly GameMessage[], from = 0, trying = false) {
+  const recent = log.slice(from > log.length ? 0 : from);
+  const told = last(
+    recent,
+    ({ way, t, payload }) =>
+      way === 'in' && t === 'editor.scene.load' && (!trying || (payload as { try?: boolean }).try === true),
+  );
   if (!told) return undefined;
-  const reply = recent.find(({ way, replyTo }) => way === 'out' && replyTo === told.id);
-  return { opening: told.payload as Record<string, unknown>, reply };
+  const answer = recent.find(({ way, replyTo }) => way === 'out' && replyTo === told.id)?.payload as
+    { ok?: boolean; reason?: string; refused?: string } | undefined;
+  /* A game that can read a scene and will not play it answers `ok` with what it refused. */
+  const refused = answer?.refused ?? (answer?.ok === false ? (answer.reason ?? 'it gave no reason') : undefined);
+  return { opening: told.payload as Record<string, unknown>, refused: refused?.slice(0, 160) };
 }

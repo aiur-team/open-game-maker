@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
+import { scrollToMessage } from './scroll-to-message';
 import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
 import { Icon } from '../../components/Icon';
 import './review-sheet.css';
@@ -161,7 +162,7 @@ export function SwipeVerdict({
         </GlassOrb>
       </div>
       {pending && !sending && (
-        <div role="status" className="review-deck-progress">
+        <div role="status" className="review-deck-progress" ref={scrollToMessage}>
           Sending in 5 seconds
         </div>
       )}

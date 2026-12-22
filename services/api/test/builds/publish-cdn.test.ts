@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildRefKey, frameObjects, FsCdnTarget } from '@ogm/asset-cdn';
-import { schema } from '@ogm/db';
+import { buildRefKey, frameObjects, FsCdnTarget, type BuildRef, type FrameList } from '@ogm/asset-cdn';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { builtFiles, completeRun, jobState, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
+import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
 
 const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
 
@@ -73,31 +72,38 @@ describe('publishing to the asset CDN', () => {
     }
   });
 
-  it('keeps the old version live and fails the job when an upload fails', async () => {
+  it('publishes from this host when the store fails, and names the build whose upload has to be repeated', async () => {
     const { deps, app } = world();
-    const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    const dir = mkdtempSync(join(tmpdir(), 'api-cdn-'));
+    const store = new FsCdnTarget(dir);
+    const attention = join(dir, 'attention.md');
+    vi.stubEnv('OGM_ASSET_CDN_ATTENTION', attention);
+    const logged: unknown[] = [];
+    deps.log = (entry) => void logged.push(entry);
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
     completeRun(deps);
-    const first = await upload(app, archiveOf(builtFiles()));
-    expect(first.status).toBe(201);
-    const { buildId: before } = (await first.json()) as { buildId: string };
-    // The same job takes a second build, as a rework would; this time the provider refuses every upload.
-    deps.sqlite.prepare("UPDATE jobs SET state = 'running' WHERE id = ?").run(ids.job);
-    store.put = () => Promise.reject(new Error('provider down'));
-    const second = builtFiles();
-    writeFileSync(join(second, 'index.html'), '<!doctype html><title>Second</title>\n');
+    // The build's own files arrive; the frame's files after them don't.
+    const { runtime } = frameObjects(deps.frameRuntimeSource);
+    const put = store.put.bind(store);
+    store.put = (key, bytes) => (key === runtime.key ? Promise.reject(new Error('provider down')) : put(key, bytes));
 
-    const response = await upload(app, archiveOf(second));
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_upload_failed' });
-    expect(latestBuildId(deps)).toBe(before);
-    expect(jobState(deps)).toBe('failed');
-    expect(deps.db.select().from(schema.builds).all()).toEqual([
-      expect.objectContaining({ id: before, status: 'tested' }),
-      expect.objectContaining({ status: 'failed' }),
-    ]);
-    expect(readdirSync(join(deps.config.gamesRoot, ids.game))).toEqual([before]);
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(201);
+    const { buildId } = (await response.json()) as { buildId: string };
+    expect(latestBuildId(deps)).toBe(buildId);
+    expect(logged).toContainEqual({
+      event: 'cdn_upload_incomplete',
+      gameId: ids.game,
+      buildId,
+      reason: 'cdn_upload_failed',
+    });
+    expect(readFileSync(attention, 'utf8')).toMatch(
+      new RegExp(`HS_ATTENTION asset-cdn: ${buildId} .*repeat its upload\\n$`, 'u'),
+    );
+    // Half an upload never counts as there: the games Worker finds a build only by its ref.
+    expect(await store.head(buildRefKey(ids.game, buildId))).toBeNull();
+    expect(readdirSync(join(deps.config.gamesRoot, ids.game, buildId))).not.toContain('.ogm-cdn-frame');
   });
 
   it('refuses to publish without the CDN when the R2 setup is incomplete, keeping the old version live', async () => {
@@ -134,26 +140,36 @@ describe('publishing the CDN game frame', () => {
     const root = join(deps.config.gamesRoot, ids.game, buildId);
     const { runtime, entry } = frameObjects('var OGMFrameRuntime = {};');
     const refKey = buildRefKey(ids.game, buildId);
-    expect(readFileSync(join(root, '.ogm-cdn-frame'), 'utf8').trim().split('\n')).toEqual([
-      refKey,
-      entry.key,
-      runtime.key,
-    ]);
     const stored = new Map<string, number>();
     for await (const object of store.list()) stored.set(object.key, object.bytes);
     expect(stored.get(entry.key)).toBe(entry.bytes.length);
     expect(stored.get(runtime.key)).toBe(runtime.bytes.length);
-    const ref = JSON.parse(readFileSync(join(dir, refKey), 'utf8'));
+    const ref = JSON.parse(readFileSync(join(dir, refKey), 'utf8')) as BuildRef;
     expect(ref).toEqual({
       version: 1,
       gameId: ids.game,
       buildId,
       manifest: readFileSync(join(root, '.ogm-cdn-manifest'), 'utf8').trim(),
+      files: expect.any(String),
       entry: entry.key,
-      runtime: runtime.key,
-      // The fixture game is private: the Worker asks for a play token.
-      public: false,
     });
+    // The frame's first page is the one the games host serves, with the host's scripts in it, and all of them are there.
+    const { files } = JSON.parse(readFileSync(join(dir, ref.files), 'utf8')) as FrameList;
+    const page = readFileSync(join(dir, files['index.html?frameObserver=2']!.key), 'utf8');
+    const scripts = [...page.matchAll(/src="\.\/([^"]+)"/gu)].map(([, path]) => path!);
+    expect(scripts).toHaveLength(4);
+    for (const path of [...scripts, 'assets/cache-plan.json']) expect(stored.get(files[path]!.key)).toBeGreaterThan(0);
+    // GC keeps every object of the build.
+    const kept = readFileSync(join(root, '.ogm-cdn-frame'), 'utf8').trim().split('\n');
+    expect(kept).toEqual(
+      expect.arrayContaining([
+        refKey,
+        ref.files,
+        entry.key,
+        runtime.key,
+        ...scripts.slice(0, 3).map((path) => files[path]!.key),
+      ]),
+    );
   });
 
   it('refuses the publish when the frame runtime is missing, keeping the old version live', async () => {

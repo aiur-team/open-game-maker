@@ -106,7 +106,7 @@ it('stops a filed job’s microphone when opening Ticket while preserving its dr
   composer.value = 'Unsent';
   fireEvent.click(composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!);
   await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
   await waitFor(() => expect(composer).not.toHaveAttribute('data-recording'));
   expect(fake.cancel).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));

@@ -217,7 +217,7 @@ vi.mock('../admin/api', async (importOriginal) => ({
     data: { user: { id: session.userId }, capability: session.capability, platformRole: session.platformRole },
     attested: session.attested && !session.meError,
     isError: session.meError,
-    error: session.meErrorValue,
+    error: session.meError ? (session.meErrorValue ?? new TypeError('Failed to fetch')) : null,
     refetch: session.askMe,
   }),
 }));

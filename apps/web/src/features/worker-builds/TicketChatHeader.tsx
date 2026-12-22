@@ -45,7 +45,7 @@ export function TicketChatHeader({
           </h2>
           {percent !== undefined && <b className="num">{percent}%</b>}
         </div>
-        {percent !== undefined && <GlassProgress className="bar thin" value={percent} label="Ticket progress" />}
+        {percent !== undefined && <GlassProgress className="bar thin" value={percent} label="Task progress" />}
       </div>
       {conversationUrl && (
         <a
@@ -81,7 +81,7 @@ export function TicketChatHeader({
   );
 }
 
-/** The board's full-width Messages/Ticket switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
+/** The board's full-width Messages/Task switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
 export function TicketChatTabs({ tab, onTab }: { tab: 'chat' | 'ticket'; onTab(tab: 'chat' | 'ticket'): void }) {
   return (
     <div className="ticket-chat-tabs">
@@ -90,7 +90,7 @@ export function TicketChatTabs({ tab, onTab }: { tab: 'chat' | 'ticket'; onTab(t
         value={tab}
         options={[
           { value: 'chat', label: 'Messages' },
-          { value: 'ticket', label: 'Ticket' },
+          { value: 'ticket', label: 'Task' },
         ]}
         onValueChange={(value) => onTab(value === 'ticket' ? 'ticket' : 'chat')}
       />

@@ -2,10 +2,10 @@ import { createAppAuth } from '@octokit/auth-app';
 import { request as octokitRequest } from '@octokit/request';
 import { Octokit } from 'octokit';
 
-import { withAbort } from '../abort.js';
 import { fetchWithTimeout } from '../fetch-timeout.js';
 import { GitHubRequestError, withSafeGitHubRequests } from '../github-request.js';
 import type { AuthenticatedGitHub, GitHubApp, GitHubIdentity, GitHubInstallations, GitHubRequest } from '../types.js';
+import { installationRequests } from './installation-token.js';
 import { installationForUser, type Installation } from './installation-user.js';
 import { readPrivateKey } from './private-key.js';
 
@@ -15,8 +15,6 @@ type CachedInstallation = {
   accountType: 'Organization' | 'User';
   fetchedAt: number;
 };
-type CachedToken = { token: string; expiresAt: number };
-
 export class AppNotInstalledError extends Error {
   constructor(owner: string) {
     super(`GitHub App is not installed for ${owner}`);
@@ -83,7 +81,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     cooldown,
   );
   const installations = new Map<string, CachedInstallation>();
-  const tokens = new Map<number, CachedToken>();
+  const installationRequest = installationRequests({ auth, fetch: boundedFetch, now });
   let identityValue: GitHubIdentity | undefined;
 
   async function installationFor(owner: string, signal?: AbortSignal): Promise<CachedInstallation> {
@@ -114,27 +112,6 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
     return resolved;
   }
 
-  async function tokenFor(installationId: number, signal?: AbortSignal): Promise<string> {
-    signal?.throwIfAborted();
-    const cached = tokens.get(installationId);
-    if (cached !== undefined && cached.expiresAt - now() > 5 * 60_000) return cached.token;
-    // Octokit shares in-flight installation mints across callers. Keep their transport independently
-    // bounded, and let each caller stop waiting without aborting another operation's mint.
-    const authentication = await withAbort(
-      auth({
-        type: 'installation',
-        installationId,
-        refresh: cached !== undefined,
-      }),
-      signal,
-    );
-    tokens.set(installationId, {
-      token: authentication.token,
-      expiresAt: Date.parse(authentication.expiresAt),
-    });
-    return authentication.token;
-  }
-
   /*
    * A user access token minted from the code GitHub appended to the App's setup URL. The code is single use and
    * short lived, so a second exchange for the same code answers an `error` field rather than a token.
@@ -157,13 +134,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
   return {
     async forOwner(owner: string, signal?: AbortSignal): Promise<AuthenticatedGitHub> {
       const installation = await installationFor(owner, signal);
-      const client = new Octokit({
-        auth: await tokenFor(installation.id, signal),
-        request: { fetch: boundedFetch },
-        retry: { enabled: false },
-        throttle: { enabled: false },
-      });
-      const request = client.request.bind(client) as unknown as GitHubRequest;
+      const request = await installationRequest(installation.id, signal);
       let installationCooldown = installationCooldowns.get(installation.id);
       if (installationCooldown === undefined) {
         installationCooldown = { until: 0 };
@@ -185,6 +156,7 @@ export async function createGitHubApp(config: GitHubAppConfig): Promise<GitHubAp
       };
       return identityValue;
     },
+    canProveOwnership: oauth !== null,
     async installationLogin(installationId: number): Promise<string | null> {
       try {
         const response = await appRequest<Installation>('GET /app/installations/{installation_id}', {

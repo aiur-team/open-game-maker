@@ -184,7 +184,7 @@ function ActivityTicketSide({
     );
   };
   return (
-    <aside className="activity-ticket-side" aria-label="Ticket progress">
+    <aside className="activity-ticket-side" aria-label="Task progress">
       {entry.percent != null && (
         <GlassProgress
           value={entry.percent}
