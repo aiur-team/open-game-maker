@@ -14,6 +14,11 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       overflow-wrap: anywhere;
     }
     button svg { width: 18px; height: 18px; }
+    :is(.attach, .cancel) svg { stroke-width: 2.2; }
+    :is(.voice, .send) svg { stroke-width: 2.4; }
+    .attachments { padding: 4px 4px 0; }
+    .chip { gap: 6px; padding: 0 4px 0 10px; }
+    .chip button { background: none; color: var(--ogm-ink-muted); }
     ${reading === 'inline' ? '.row { flex-wrap: nowrap; }' : ''}
     [part='voice-caption'] { display: none; }
     :host(:not([data-recording])) .card:has(textarea:placeholder-shown):not(:has(.attachments > *)) .send:disabled {
@@ -39,7 +44,7 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       font-weight: 600;
       line-height: 1.4;
     }
-    .voice-caption-interim { color: var(--_muted); }
+    .voice-caption-interim { color: var(--aiur-composer-interim); }
     [part='voice-caption']::after {
       content: '';
       display: inline-block;

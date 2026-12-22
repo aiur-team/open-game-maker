@@ -1,12 +1,11 @@
+/* ChatComposer.dc.html, the one message box of every chat: `.rim .cbox.pane` and its `.orb.sm` buttons (glass.css, chat.css). */
 .ogm-glass-composer {
-  --ogm-chat-card-fill: var(--card-fill, var(--ogm-glass-card-fill));
-  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
-  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-glass-card-gloss));
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
-  --aiur-composer-bg: var(--ogm-chat-card-gloss), var(--ogm-chat-card-fill);
+  --aiur-composer-bg: var(--ogm-glass-fill);
   --aiur-composer-fg: var(--ogm-ink-ink);
   --aiur-composer-muted: var(--ogm-component-composer-placeholder);
+  --aiur-composer-interim: var(--ogm-component-composer-interim);
   --aiur-composer-line: var(--ogm-component-border-light-tb);
   --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
   --aiur-composer-accent: var(--ogm-role-chat);
@@ -35,9 +34,30 @@
   backdrop-filter: var(--ogm-glass-blur);
 }
 
-.ogm-glass-composer aiur-composer::part(card)::before {
+.ogm-glass-composer aiur-composer::part(attach),
+.ogm-glass-composer aiur-composer::part(cancel),
+.ogm-glass-composer aiur-composer::part(mic),
+.ogm-glass-composer aiur-composer::part(voice),
+.ogm-glass-composer aiur-composer::part(stop),
+.ogm-glass-composer aiur-composer::part(send) {
+  position: relative;
+  border: var(--ogm-component-rim-width) solid transparent;
+  box-shadow: var(--ogm-component-orb-shadow);
+  -webkit-backdrop-filter: var(--ogm-component-orb-blur);
+  backdrop-filter: var(--ogm-component-orb-blur);
+}
+
+/* The rim goes around in one blended ring, as on every other glass control (glass.css), on the box and on its buttons. */
+.ogm-glass-composer aiur-composer::part(card)::before,
+.ogm-glass-composer aiur-composer::part(attach)::after,
+.ogm-glass-composer aiur-composer::part(cancel)::after,
+.ogm-glass-composer aiur-composer::part(mic)::after,
+.ogm-glass-composer aiur-composer::part(voice)::after,
+.ogm-glass-composer aiur-composer::part(stop)::after,
+.ogm-glass-composer aiur-composer::part(send)::after,
+.ogm-glass-composer aiur-composer::part(attachment)::after {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--ogm-component-rim-width));
   padding: var(--ogm-component-rim-width);
   border-radius: inherit;
   pointer-events: none;
@@ -52,16 +72,8 @@
     var(--ogm-component-mask-gradient);
   mask-composite: exclude;
 }
-
-.ogm-glass-composer aiur-composer::part(attach),
-.ogm-glass-composer aiur-composer::part(cancel),
-.ogm-glass-composer aiur-composer::part(mic),
-.ogm-glass-composer aiur-composer::part(voice),
-.ogm-glass-composer aiur-composer::part(stop),
-.ogm-glass-composer aiur-composer::part(send) {
-  border: 1px solid;
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-orb-shadow);
+.ogm-glass-composer aiur-composer::part(card)::before {
+  inset: 0;
 }
 
 .ogm-glass-composer aiur-composer::part(send),
@@ -76,12 +88,14 @@
 
 .ogm-glass-composer aiur-composer[data-mic-muted]::part(mic) {
   color: var(--ogm-role-danger);
-  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-hi);
+  background: var(--ogm-glass-gloss), var(--ogm-component-composer-card-fill-strong);
 }
 
 .ogm-glass-composer aiur-composer[data-recording]::part(voice) {
   color: var(--ogm-role-agents);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-hi));
+  background:
+    var(--ogm-glass-gloss),
+    color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-component-composer-card-fill-strong));
 }
 
 .ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
@@ -97,9 +111,14 @@
 }
 
 .ogm-glass-composer aiur-composer::part(attachment) {
+  position: relative;
   min-height: 32px;
+  border-color: transparent;
   color: var(--ogm-ink-ink);
-  background: var(--ogm-chat-card-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-hi));
+  font: var(--ogm-component-message-system-font);
+  box-shadow: var(--ogm-component-shadow-soft);
+  background:
+    var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-component-composer-card-fill-strong));
 }
 
 /* The arrow that sends tagged assets alone is as large as the box's other buttons, so they stand on one line. */

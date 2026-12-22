@@ -163,9 +163,13 @@
   flex-direction: column;
 }
 
-/* 4px inside the panel's 12px, so bubbles stand as far from its sides as in a live call (voice-live.css). */
+/* AgentChat.dc.html: bubbles stand 14px from the sides (`.chat-thread`) and the message box 10px (`.chat-foot`). The
+   panel's own padding is 12px. */
 .build-chat-dock .build-chat-messages {
-  padding-inline: 4px;
+  padding-inline: 2px;
+}
+.build-chat-dock .build-chat-composer-chrome {
+  margin-inline: -2px;
 }
 
 .build-chat-landscape-list {

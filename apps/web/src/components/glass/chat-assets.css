@@ -7,13 +7,15 @@
   height: 32px;
   padding-inline: 4px;
   border-radius: var(--ogm-radius-pill);
-  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-glass-fill));
+  background:
+    var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-component-composer-card-fill-strong));
+  box-shadow: var(--ogm-component-shadow-soft);
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
 }
 .ogm-glass-asset-chip > img {
   flex: none;
-  border-radius: var(--ogm-radius-sm);
+  border-radius: 7px;
   background: var(--ogm-component-orb-fill);
   object-fit: contain;
 }
@@ -26,6 +28,7 @@
   width: 24px;
   height: 24px;
   border: 0;
+  color: var(--ogm-ink-muted);
   background: transparent;
   box-shadow: none;
 }

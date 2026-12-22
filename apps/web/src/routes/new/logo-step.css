@@ -170,43 +170,10 @@
   min-width: 0;
 }
 
-/* NgLogo's composer card is a .cbox.pane: the plain glass fill, no gloss. */
-.new-logo-composer aiur-composer {
-  --aiur-composer-bg: var(--ogm-glass-fill);
-}
-
 /* Kevin, 2026-12-20: the standard chat composer: text, attach image, mic and the up-arrow send (no two-way voice). */
 .new-logo-composer aiur-composer::part(voice),
 .new-logo-composer [slot='asset-send'] {
   display: none;
-}
-
-/* NgLogo's composer buttons are the board's .rim .orb.sm: gloss over the orb fill, a rim ring and the orb shadow. */
-.new-logo-composer aiur-composer::part(attach),
-.new-logo-composer aiur-composer::part(mic) {
-  position: relative;
-  color: var(--ogm-ink-ink);
-  background: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
-  border-color: transparent;
-}
-
-.new-logo-composer aiur-composer::part(attach)::after,
-.new-logo-composer aiur-composer::part(mic)::after {
-  position: absolute;
-  inset: -1px;
-  padding: var(--ogm-component-rim-width);
-  border-radius: inherit;
-  pointer-events: none;
-  content: '';
-  background: var(--ogm-component-rim);
-  -webkit-mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  -webkit-mask-composite: xor;
-  mask:
-    var(--ogm-component-mask-gradient) content-box,
-    var(--ogm-component-mask-gradient);
-  mask-composite: exclude;
 }
 
 .new-logo-actions {

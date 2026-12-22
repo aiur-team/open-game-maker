@@ -94,15 +94,13 @@ test('VoiceLive returns to the conversation when the voice service ends the call
 });
 
 // #3793: once a call was over, its lines ran from one side of the chat to the other.
-test('the lines of a call keep its side margins once it is over, as typed lines do', async ({ page }) => {
+test("the lines of a call keep the chat's side margins once it is over, as typed lines do", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const session = await installEditVoiceFixture(page, installTypedLines);
   await session.start();
   session.send({ type: 'transcript', kind: 'final', text: 'Add a ladder to the tower.' });
   session.send({ type: 'agent_text', turn_id: 'builder-1', text: 'I can add a ladder by the door.', final: true });
   await expect(session.voice.getByText('I can add a ladder by the door.')).toBeVisible();
-  const during = { agent: [16], creator: [16] };
-  await expect.poll(() => bubbleMargins(session.voice)).toEqual(during);
   await session.voice.getByRole('button', { name: 'End', exact: true }).click();
 
   const chat = page.locator('.edit-workspace-chat');
@@ -114,7 +112,10 @@ test('the lines of a call keep its side margins once it is over, as typed lines 
     [1440, 900],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect.poll(() => bubbleMargins(chat), { message: `${width}x${height}` }).toEqual(during);
+    // ChatA.dc.html's `.chat-thread`.
+    await expect
+      .poll(() => bubbleMargins(chat), { message: `${width}x${height}` })
+      .toEqual({ agent: [14], creator: [14] });
   }
 });
 
