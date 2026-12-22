@@ -155,7 +155,7 @@ export function ActivityScreen() {
       question?: string | null;
       review?: boolean;
       issueUrl?: string | null;
-      worker?: { state?: string; percent: number | null };
+      worker?: (typeof workers.activity)[number]['worker'];
     }
   >();
   const updateCardMedia = (

@@ -8,7 +8,7 @@ import './activity-build-order.css';
 
 export type ActivityBuildMedia = ReadonlyMap<
   string,
-  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent'> }
+  { image?: string; worker?: Pick<WorkerBuild, 'state' | 'percent' | 'source'> }
 >;
 
 type Props = {
@@ -131,6 +131,8 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                   const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
                   const state = running?.state;
                   const status = state && LIVE.has(state) ? state : ticket.status;
+                  // As in Activity's other views (#2598): 0% until one is reported, N/A when it could not be read.
+                  const unreported = running && (running.source === 'failed' ? 'unknown' : 0);
                   return (
                     <div key={ticket.id} data-build-ticket={ticket.id}>
                       <GlassWorkCard
@@ -143,7 +145,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                         blocked={waiting.has(ticket.id)}
                         progress={
                           status === 'human-review' || status === 'running'
-                            ? (running?.percent ?? ticket.progress_percent)
+                            ? (running?.percent ?? ticket.progress_percent ?? unreported)
                             : undefined
                         }
                         progressTone={status === 'human-review' ? 'you' : 'work'}
