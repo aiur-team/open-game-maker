@@ -255,7 +255,7 @@ jobs:
             args+=(--baseline-since "$SOURCE_SIZE_BASE" --history-head "$SOURCE_SIZE_PR_HEAD")
           fi
           node scripts/source-size.mjs "${args[@]}"
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
+      - run: pnpm --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
@@ -272,7 +272,7 @@ jobs:
           node apps/web/tools/ui-lint.mjs "${args[@]}"
 
   build:
-    # The workspace is built once per run; workspace, browser and ops unpack this artifact instead of rebuilding (#3027).
+    # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
     name: build
     needs: gates
     runs-on: ubuntu-24.04
@@ -302,10 +302,12 @@ jobs:
           if-no-files-found: error
 
   workspace:
+    # Typecheck and tests for every package except the two in workspace_apps (#3637). Both jobs use the restored build,
+    # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
     name: workspace
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -317,11 +319,45 @@ jobs:
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/restore-build
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
+      - name: Generated-file checks from the pre-scripts
+        run: node .github/scripts/prebuilt-checks.mjs
+      # Nothing writes shared output without the pre-scripts, so packages can run side by side.
+      - name: Typecheck
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
+      # Two packages of two workers fill the four cores. A third pushed 2-second tests past their 5-second limit.
+      - name: Test the smaller packages
+        env:
+          VITEST_MAX_WORKERS: '2'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+      - name: Test gm-cli
+        env:
+          VITEST_MAX_WORKERS: '4'
+        run: pnpm --config.enable-pre-post-scripts=false --filter @ogm/gm-cli run test
       - name: Core package publish dry run
         run: node packages/core-release/dist/bin.js publish --root . --dry-run
       - run: node .github/scripts/smoke-workspace.mjs
+
+  workspace_apps:
+    name: workspace apps
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
+      # The two largest suites after gm-cli, one after the other: each fills the runner by itself.
+      - name: Test the API and the web app
+        env:
+          VITEST_MAX_WORKERS: '4'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @ogm/api --filter @ogm/web -r run test
 
   browser:
     name: browser tests (${{ matrix.shard }})
@@ -525,7 +561,20 @@ jobs:
 
   required:
     name: required
-    needs: [changes, pr_body, gates, build, workspace, browser, ops, voice_host, handheld_runtime, game_typecheck]
+    needs:
+      [
+        changes,
+        pr_body,
+        gates,
+        build,
+        workspace,
+        workspace_apps,
+        browser,
+        ops,
+        voice_host,
+        handheld_runtime,
+        game_typecheck,
+      ]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -537,6 +586,7 @@ jobs:
           GATES_RESULT: ${{ needs.gates.result }}
           BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
+          WORKSPACE_APPS_RESULT: ${{ needs.workspace_apps.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
           BROWSER_MATRIX: ${{ needs.changes.outputs.browser_matrix }}
           OPS_RESULT: ${{ needs.ops.result }}
@@ -557,11 +607,11 @@ jobs:
               [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
           }
 
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
       - name: Require base-aware merge runner for stacked PRs
         # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.
