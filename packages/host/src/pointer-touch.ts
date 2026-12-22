@@ -59,9 +59,15 @@ export class PointerTouch {
   }
 
   flush(): void {
+    const contacts = this.take();
+    if (contacts.length) this.send(contacts);
+  }
+
+  /** Hand over the contacts waiting for the next flush. */
+  take(): TouchContact[] {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.pending.length) this.send(this.pending.splice(0));
+    return this.pending.splice(0);
   }
 
   private enqueue(contact: TouchContact): void {

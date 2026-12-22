@@ -54,6 +54,114 @@ it('forwards two independent touch contacts and cancels them when the overlay st
   }
 });
 
+function stickOverlay(coarse = true) {
+  const layer = document.createElement('div');
+  document.body.append(layer);
+  const frames: ActionFrame[] = [];
+  const onTouchInput = vi.fn();
+  const overlay = new TouchOverlay({
+    layer,
+    playerIndex: 0,
+    onFrame: (frame) => frames.push(frame),
+    onTouchInput,
+    touch: 'tap',
+    coarsePointer: () => coarse,
+    pointerRect: () => ({ left: 100, top: 50, width: 200, height: 100 }),
+    inputs: {
+      actions: { move: 'stick', back: 'button' },
+      controls: {
+        gameplay: {
+          layout: 'stick',
+          stick: 'move',
+          touchEvents: true,
+          buttons: [{ action: 'back', icon: 'back', label: 'Back', behavior: 'tap' }],
+        },
+        menu: { layout: 'tap', buttons: [{ action: 'back', icon: 'back', label: 'Back', behavior: 'tap' }] },
+      },
+    },
+  });
+  const surface = () => layer.querySelector<HTMLElement>('[data-ogm-touch-surface]');
+  const point = (target: Element, type: string, pointerId: number, x: number, y: number, pointerType = 'touch') =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType, pointerId, clientX: x, clientY: y }));
+  const close = () => {
+    overlay.dispose();
+    layer.remove();
+  };
+  return { layer, frames, overlay, surface, point, close };
+}
+
+it('forwards touches on the game beside a held stick, on the stick frames while it moves', () => {
+  vi.useFakeTimers();
+  const { layer, frames, surface, point, close } = stickOverlay();
+  try {
+    expect(layer.firstElementChild).toBe(surface());
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 40, 200);
+    point(zone, 'pointermove', 1, 90, 200);
+    frames.length = 0;
+    point(surface()!, 'pointerdown', 2, 120, 60);
+    expect(frames).toEqual([]);
+    point(zone, 'pointermove', 1, 40, 150);
+    vi.advanceTimersByTime(40);
+    const start = { kind: 'start', id: 2, position: { x: 0.1, y: 0.1 } };
+    expect(frames).toMatchObject([{ source: 'touch', actions: { move: { x: 0, y: -1 } }, touches: [start] }]);
+    point(surface()!, 'pointerup', 2, 140, 70);
+    vi.advanceTimersByTime(40);
+    const end = { kind: 'end', id: 2, position: { x: 0.2, y: 0.2 } };
+    expect(frames.slice(1)).toMatchObject([{ actions: { move: { x: 0, y: -1 } }, touches: [end] }]);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
+it.each([
+  ['the game pauses', (overlay: TouchOverlay) => overlay.setEnabled(false)],
+  ['the game changes its controls', (overlay: TouchOverlay) => overlay.setLayout('menu')],
+  ['the player picks up a controller', (overlay: TouchOverlay) => overlay.noteGamepadInput()],
+])('releases the stick and every touch on the game when %s', (_when, stop) => {
+  const { layer, frames, overlay, surface, point, close } = stickOverlay();
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 40, 200);
+    point(zone, 'pointermove', 1, 90, 200);
+    const held = surface()!;
+    point(held, 'pointerdown', 2, 120, 60);
+    point(held, 'pointerdown', 3, 200, 100);
+    stop(overlay);
+    expect(frames.flatMap((frame) => frame.touches ?? []).map(({ kind, id }) => [kind, id])).toEqual([
+      ['start', 2],
+      ['start', 3],
+      ['cancel', 2],
+      ['cancel', 3],
+    ]);
+    expect(frames.at(-1)).toMatchObject({ cancelPending: true, actions: { move: { x: 0, y: 0 } } });
+    expect(surface()?.isConnected && !layer.hidden).toBeFalsy();
+    frames.length = 0;
+    point(held, 'pointermove', 2, 130, 60);
+    point(held, 'pointerup', 2, 130, 60);
+    expect(frames.flatMap((frame) => frame.touches ?? [])).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+it('leaves the mouse to the game, and takes touches again once a finger is back', () => {
+  const { overlay, surface, point, close } = stickOverlay(false);
+  try {
+    overlay.setOnScreenControls('show');
+    expect(surface()).toBeNull();
+    overlay.noteTouchInput();
+    expect(surface()).not.toBeNull();
+    point(surface()!, 'pointermove', 9, 120, 60, 'mouse');
+    expect(surface()).toBeNull();
+    overlay.noteTouchInput();
+    expect(surface()).not.toBeNull();
+  } finally {
+    close();
+  }
+});
+
 it('batches ordered high-rate contact samples and keeps the release', () => {
   vi.useFakeTimers();
   const surface = document.createElement('div');

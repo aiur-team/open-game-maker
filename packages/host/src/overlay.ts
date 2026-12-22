@@ -18,21 +18,14 @@ import { mountPointerOverlay } from './pointer-overlay-host.js';
 import { OverlayModality, watchTouch } from './overlay-modality.js';
 import { ControllerPlacement } from './overlay-placement.js';
 import * as style from './overlay-style.js';
+import { TouchSurface } from './touch-surface.js';
 
 export { actionIcon, actionLabel };
 
 type TouchMode = RigInputMapping['touch'];
 
-/* The overlay's one look: a dark glass disc, a light rim, and dark ink on the light nub or a count badge. */
-const SURFACE = 'rgba(0, 0, 0, 0.35)';
-const RIM = 'rgba(255, 255, 255, 0.6)';
-const INK = 'rgba(0, 0, 0, 0.7)';
+const { SURFACE, RIM, INK } = style;
 
-function createHostButton(document: Document, label: string): HTMLButtonElement {
-  const button = document.createElement('button');
-  style.styleHostButton(button, label, SURFACE, RIM);
-  return button;
-}
 export interface TouchOverlayOptions {
   layer: HTMLElement;
   inputs: GameManifest['inputs'];
@@ -77,6 +70,7 @@ export class TouchOverlay {
   private clusterObserver: ResizeObserver | undefined;
   private shortcutDrop: string | undefined;
   private pointer: PointerOverlay | undefined;
+  private readonly touches: TouchSurface;
 
   constructor(private readonly options: TouchOverlayOptions) {
     this.inputs = options.inputs;
@@ -90,12 +84,13 @@ export class TouchOverlay {
       options.coarsePointer ?? (() => this.hostWindow.matchMedia?.('(pointer: coarse)').matches ?? false);
     const refresh = () => this.refreshVisibility();
     this.modality = new OverlayModality(this.now, this.coarsePointer, () => this.deactivate(true), refresh);
-    if (!this.hostDocument.getElementById('ogm-touch-landscape-style')) {
-      const styleElement = this.hostDocument.createElement('style');
-      styleElement.id = 'ogm-touch-landscape-style';
-      styleElement.textContent = style.LANDSCAPE_CSS;
-      this.hostDocument.head.append(styleElement);
-    }
+    this.touches = new TouchSurface({
+      layer: options.layer,
+      rect: options.pointerRect ?? (() => options.layer.getBoundingClientRect()),
+      send: (contacts) => this.emit(false, contacts),
+      onOther: () => this.noteKeyboardInput(),
+    });
+    style.installLandscapeStyle(this.hostDocument);
     Object.assign(options.layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
@@ -218,6 +213,7 @@ export class TouchOverlay {
   dispose(): void {
     this.pointer?.dispose();
     this.deactivate(false);
+    this.touches.dispose();
     this.clusterObserver?.disconnect();
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
@@ -374,7 +370,7 @@ export class TouchOverlay {
       coarse: this.coarsePointer,
       surface: SURFACE,
       rim: RIM,
-      createButton: (label) => createHostButton(this.hostDocument, label),
+      createButton: (label) => style.createHostButton(this.hostDocument, label),
       track: (button, action, label, onDisabled) => this.trackButtonState(button, action, label, onDisabled),
     });
     this.pointer.setSide(this.touchSide);
@@ -694,7 +690,7 @@ export class TouchOverlay {
     declaration?: NonNullable<GameManifest['inputs']['controls']>[string]['buttons'][number],
   ): HTMLButtonElement {
     const label = declaration?.label ?? actionLabel(action);
-    const button = createHostButton(this.hostDocument, label);
+    const button = style.createHostButton(this.hostDocument, label);
     button.dataset.action = action;
     if (declaration) {
       button.dataset.behavior = declaration.behavior;
@@ -845,13 +841,14 @@ export class TouchOverlay {
     refresh();
   }
 
-  private emit(cancelPending = false): void {
+  private emit(cancelPending = false, touches = this.touches.take()): void {
     if (!this.enabled || this.modality.suppressed()) return;
     this.options.onFrame({
       playerIndex: this.options.playerIndex,
       tick: Math.max(0, Math.floor(this.now())),
       source: 'touch',
       ...(cancelPending ? { cancelPending: true } : {}),
+      ...(touches.length ? { touches } : {}),
       actions: { ...this.actions },
     });
   }
@@ -872,6 +869,8 @@ export class TouchOverlay {
     if (!hidden) this.placement.place();
     this.pointer?.setOnScreenControls(this.onScreenControls);
     this.pointer?.setEnabled(!hidden);
+    const forwards = !this.pointer && this.inputs.controls?.[this.layout]?.touchEvents === true;
+    this.touches.show(forwards && !hidden && this.modality.getSnapshot() === 'touch');
   }
 
   private startKeepalive(): void {
@@ -902,6 +901,7 @@ export class TouchOverlay {
       clearInterval(this.keepaliveTimer);
       this.keepaliveTimer = undefined;
     }
+    this.touches.cancel();
     if (emitReset && (active || Object.keys(this.actions).length > 0)) this.emit(true);
   }
 
