@@ -152,29 +152,9 @@ it.each(['server error', 'network error'])('retries one transient frame registra
   denied.receive({ id: 'one', path: 'game.js' });
   await vi.waitFor(() => expect(denied.postMessage.mock.calls.some(([message]) => message.status === 503)).toBe(true));
   expect(fetch).toHaveBeenCalledOnce();
+  denied.receive({ id: 'two', path: 'game.js' });
+  await vi.waitFor(() => expect(fetch, 'the next file registers again').toHaveBeenCalledTimes(2));
   stopDenied();
-});
-
-it('registers again after a registration that failed, for example without a connection', async () => {
-  const fetch = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError('offline'))
-    .mockRejectedValueOnce(new TypeError('offline'))
-    .mockResolvedValueOnce(Response.json({ binding: `bound.${'a'.repeat(43)}`, renewInMs: 3_600_000 }))
-    .mockResolvedValueOnce(new Response('asset'));
-  vi.stubGlobal('fetch', fetch);
-  const port = new Port();
-  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build', { frameBinding: true });
-  for (const [id, status] of [
-    ['offline', 503],
-    ['online', 200],
-  ]) {
-    port.receive({ id, path: 'game.js' });
-    await vi.waitFor(() =>
-      expect(port.postMessage.mock.calls).toContainEqual([expect.objectContaining({ id, status }), expect.anything()]),
-    );
-  }
-  stop();
 });
 
 it('retries a registration that stalls without exceeding the frame deadline', async () => {

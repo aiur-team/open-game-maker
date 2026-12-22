@@ -200,7 +200,6 @@ export function serveAssetPort(
     }
     return null;
   };
-  // Its two attempts together take no longer than idleTimeoutMs.
   let binding = frameId && !limits.files ? Promise.resolve().then(registerBinding) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
@@ -236,8 +235,13 @@ export function serveAssetPort(
     }
     return renewal;
   };
+  const bind = async (headers: Headers): Promise<void> => {
+    const current = await activeBinding();
+    if (!current) throw new Error('frame binding unavailable');
+    headers.set('x-ogm-frame-binding', current.token);
+  };
   const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
-    if (limits.files) headers.set('x-ogm-frame-binding', (await activeBinding())?.token ?? '');
+    if (limits.files) await bind(headers);
     const once = () =>
       fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
     const response = await once();
@@ -311,11 +315,7 @@ export function serveAssetPort(
         try {
           const headers = new Headers({ 'x-ogm-artifact-request': '1' });
           if (request.range) headers.set('range', request.range);
-          if (frameId && !limits.files) {
-            const current = await Promise.race([activeBinding(), aborted]);
-            if (!current) throw new Error('frame binding unavailable');
-            headers.set('x-ogm-frame-binding', current.token);
-          }
+          if (frameId && !limits.files) await Promise.race([bind(headers), aborted]);
           const found =
             hashStore && (request.method === 'GET' || limits.files)
               ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])

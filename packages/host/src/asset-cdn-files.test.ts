@@ -22,7 +22,7 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
   });
   const objects = new Map(Object.values(files).map((text) => [`${sha(text)}.bin`, text]));
   const asked: string[] = [];
-  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve(), offline: false };
+  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve(), offline: false, restarting: false };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -30,7 +30,10 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
       const url = new URL(input);
       if (url.origin === API) {
         asked.push(`API ${url.pathname.split('/').at(-1)}`);
-        if (init?.method === 'POST') return Response.json({ binding: BINDING, renewInMs: 3_600_000 });
+        if (init?.method === 'POST')
+          return state.restarting
+            ? new Response(null, { status: 503 })
+            : Response.json({ binding: BINDING, renewInMs: 3_600_000 });
         const bound = new Headers(init?.headers).get('x-ogm-frame-binding') === BINDING;
         return new Response('from the games host', { status: bound ? 200 : 404 });
       }
@@ -63,7 +66,7 @@ async function open(play: (renew: boolean) => Promise<string | undefined> = toke
   };
 }
 /** A running game: the real broker with the Worker's files. `read` asks the way the frame does. */
-async function play() {
+async function run() {
   type Message = { id?: string; status?: number; nonce?: string; body?: ArrayBuffer };
   const port = {
     onmessage: null as ((event: { data: object }) => void) | null,
@@ -192,7 +195,7 @@ it('asks for a new play token after a refused read, and gives up on the Worker w
 
 it('lets a running game go on from the games host when the Worker stops giving files', async () => {
   const { asked, state } = worker({ 'index.html': 'start', 'hero.png': 'enemy', 'song.mp3': 'song' });
-  const { read, stop } = await play();
+  const { read, stop } = await run();
   expect(await read('index.html')).toBe('200 start');
   // While the Worker answers, the API is not even asked to bind the frame.
   expect(asked).toEqual(['files.json', `${sha('start')}.bin`]);
@@ -209,13 +212,17 @@ it('lets a running game go on from the games host when the Worker stops giving f
 it('goes on after a short loss of the connection: from the games host, and a minute later from the Worker', async () => {
   const files = { 'index.html': 'home', 'boss.png': 'boss', 'map.png': 'map', 'song.mp3': 'theme', 'end.png': 'end' };
   const { state } = worker(files);
-  const { read, stop } = await play();
+  const { read, stop } = await run();
   expect(await read('index.html')).toBe('200 home');
 
   state.offline = true;
   // The second one waits for the first one's download. That one fails, and nobody may wait for good.
   expect(await Promise.all([read('boss.png'), read('boss.png')])).toEqual(['503 ', '503 ']);
   state.offline = false;
+  // Not registered yet is a 503 too: the SDK asks again after one, and never after a 404.
+  state.restarting = true;
+  expect(await read('boss.png')).toBe('503 ');
+  state.restarting = false;
   expect(await read('boss.png')).toBe('200 from the games host');
 
   const minuteLater = performance.now() + 60_000;

@@ -266,8 +266,9 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(stack.served.filter(({ path, status }) => path === bytes && status === 200)).toHaveLength(1);
 
       // The connection is gone for a few seconds, as on the way from Wi-Fi to mobile data. A game gets files again
-      // afterwards, whether it started from the Worker or from the games host.
-      for (const fromWorker of [false, true]) {
+      // afterwards, whether it started from the Worker or from the games host. The games host comes last: a game from
+      // there keeps the file on the device, and then nobody needs a connection for it.
+      for (const fromWorker of [true, false]) {
         stack.setGamesWorker(fromWorker);
         await open();
         const entry = `200 games.ogm.test /g/${game.gameId}/${game.buildId}/index.html`;
@@ -280,6 +281,7 @@ test('a published game comes from the games Worker alone, and a second visit dow
         await context.setOffline(false);
         expect(await read()).toBe(200);
       }
+      stack.setGamesWorker(true);
     } finally {
       await context.close();
     }
