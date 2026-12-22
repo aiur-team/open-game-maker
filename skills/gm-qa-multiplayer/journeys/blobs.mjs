@@ -124,7 +124,10 @@ const TAPS = { KeyZ: 3, Space: 2 };
 
 /** Put a finger on the phone's button. Playwright's own tap lifts it in the same frame, which no hand can do. */
 async function tap(page, action) {
-  const box = await page.locator(`button[data-action="${action}"]`).boundingBox({ timeout: 2000 });
+  const button = page.locator(`button[data-action="${action}"]`);
+  const box = await button.boundingBox({ timeout: 2000 }).catch(() => null);
+  /* The buttons go away with the round. */
+  if (!box) return;
   const finger = await page.context().newCDPSession(page);
   const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
   await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
@@ -190,15 +193,20 @@ const height = ({ cells, cols, style }) => (style === 'colour-pair' ? Math.ceil(
 const filled = (board) => [...board.cells].filter((cell) => cell !== '0').length;
 const kept = ({ score, ticks, cells }) => ({ score, ticks, filled: filled({ cells }) });
 
-/** Reload a player's page mid-round, press Resume wherever it shows, and read the board they come back to. */
+/** Lift a pause as a player would. A reload pauses the match for everyone, and the menu can come back once more. */
+async function resumed(page) {
+  const resume = page.getByRole('button', { name: 'Resume', exact: true });
+  if (!(await resume.isVisible().catch(() => false))) return false;
+  await resume.click({ timeout: 2000 }).catch(() => undefined);
+  return true;
+}
+
+/** Reload a player's page mid-round and read the board they come back to. */
 async function reloadPage(page, pages, board) {
   await page.reload({ waitUntil: 'domcontentloaded' });
   const until = Date.now() + 90_000;
   while (Date.now() < until) {
-    for (const each of pages) {
-      const resume = each.getByRole('button', { name: 'Resume', exact: true });
-      if (await resume.isVisible().catch(() => false)) await resume.click({ timeout: 2000 }).catch(() => undefined);
-    }
+    for (const each of pages) await resumed(each);
     const frame = await gameFrame(page).catch(() => undefined);
     const now = frame ? await look(frame) : {};
     if (now.screen === null && now.board) {
@@ -219,6 +227,10 @@ async function pilot(pages, match, me) {
   let round = 0;
   let playing = false;
   while (Date.now() < match.deadline) {
+    if (await resumed(page)) {
+      await page.waitForTimeout(500);
+      continue;
+    }
     const frame = await gameFrame(page).catch(() => undefined);
     const now = frame ? await look(frame) : { screen: 'loading' };
     if (now.heading) {
@@ -230,8 +242,8 @@ async function pilot(pages, match, me) {
         playing = true;
         round += 1;
         match.roundAt[me] = Date.now();
-        await frame.locator('canvas').first().focus();
       }
+      await frame.locator('canvas').first().focus();
       if (match.reload && guest && !match.reloaded && filled(now.board) >= 12 && now.board.score > 0) {
         match.earlier = (await evidence(frame)).landed ?? {};
         match.reloaded = await reloadPage(page, pages, now.board);
@@ -260,14 +272,17 @@ const median = (values) => values.toSorted((a, b) => a - b)[Math.floor(values.le
  * plays with the phone's own buttons instead of keys. `players` counts everyone in the room and `first` is this machine's
  * first player among them, because another machine may run the rest.
  */
-export async function play(pages, { match: index = 0, reload = false, players = pages.length, first = 0 } = {}) {
+export async function play(
+  pages,
+  { match: index = 0, reload = false, players = pages.length, first = 0, touch = index > 0 } = {},
+) {
   const winner = index % players;
   const started = Date.now();
   const crossed = pages.map(() => undefined);
   const match = {
     first,
     reload,
-    touch: index > 0,
+    touch,
     earlier: {},
     deadline: started + (5 + players * 3) * 60_000,
     results: pages.map(() => new Map()),
@@ -294,7 +309,11 @@ export async function play(pages, { match: index = 0, reload = false, players = 
     });
   };
   let done = false;
-  const pilots = Promise.all(pages.map((_, me) => pilot(pages, match, me))).finally(() => (done = true));
+  /* One player's failure ends the match for all of them, or the others would press keys until the deadline. */
+  const pilots = Promise.all(pages.map((_, me) => pilot(pages, match, me))).finally(() => {
+    done = true;
+    match.deadline = 0;
+  });
   while (!done) {
     await Promise.race([pilots, pages[0].waitForTimeout(1000)]);
     await watch().catch(() => undefined);
@@ -312,11 +331,13 @@ export async function play(pages, { match: index = 0, reload = false, players = 
   const { before, after } = match.reloaded ?? {};
   const seconds = Math.round((Date.now() - started) / 1000);
   const results = match.results.map((rounds) => [...rounds].map(([heading, result]) => `${heading}: ${result}`));
+  /* A busy browser can miss a round's short result, so compare only the screens that more than one player saw. */
+  const agreed = new Map(match.results.flatMap((rounds) => [...rounds]));
   const problems = [
     ...crossed.flatMap((landing, me) => (landing ? [] : [`no garbage landed on player ${first + me + 1}`])),
-    ...(results.every((seen) => String(seen) === String(results[0]))
-      ? []
-      : ['the screens disagree about a round or the winner']),
+    ...(match.results.some((rounds) => [...rounds].some(([heading, result]) => agreed.get(heading) !== result))
+      ? ['the screens disagree about a round or the winner']
+      : []),
     ...(own.some(({ rewinds }) => rewinds) ? ['a board went back to an older copy'] : []),
     ...(reload && !(after?.ticks >= before?.ticks && after.score >= before.score && after.filled >= before.filled - 4)
       ? ["the reload lost the player's board or score"]

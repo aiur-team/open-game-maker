@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { runInNewContext } from 'node:vm';
 
 import { expect, it } from 'vitest';
@@ -90,4 +91,53 @@ it('notices a board that goes back to an older copy, but not a new round', async
   );
   port.postMessage(JSON.stringify({ t: 'net.recovery', payload: { epoch: 'round', scope: 'seat', tick: 30 } }));
   expect(window.__gmQaFacts).toMatchObject({ sums: { 'round:30': [9] }, resyncs: 1 });
+});
+
+/** The journey's match loop over players whose pages are only what it reads from them. */
+async function playWith(...frames: object[]) {
+  const path = new URL('../../../skills/gm-qa-multiplayer/journeys/blobs.mjs', import.meta.url).href;
+  const { play } = (await import(path)) as { play(pages: unknown[]): Promise<{ problems: string[] }> };
+  const turns = { count: 0 };
+  const pages = frames.map((frame) => ({
+    getByRole: () => ({ isVisible: async () => false }),
+    locator: () => ({ elementHandle: async () => ({ contentFrame: async () => frame }) }),
+    mainFrame: () => frame,
+    waitForTimeout: async () => {
+      turns.count += 1;
+      await delay(1);
+    },
+  }));
+  return { turns, match: play(pages) };
+}
+
+it('stops every player once one of them fails, so none of them holds the run open', async () => {
+  const focus = async () => {
+    throw new Error('the game is gone');
+  };
+  const gone = {
+    evaluate: async () => ({ screen: null, board: { cells: '0', cols: 1, engine: {} } }),
+    locator: () => ({ first: () => ({ focus }) }),
+  };
+  const { match, turns } = await playWith(gone, { evaluate: async () => ({ screen: 'loading' }) });
+  await expect(match).rejects.toThrow('the game is gone');
+  await delay(20);
+  const stopped = turns.count;
+  await delay(50);
+  expect(turns.count).toBe(stopped);
+});
+
+it('compares only the results that more than one player saw', async () => {
+  const sees = (...screens: object[]) => ({
+    evaluate: async (read: () => unknown) => {
+      if (String(read).includes('__gmQaAttacks')) return { attacks: [] };
+      return screens.length > 1 ? screens.shift() : screens[0];
+    },
+  });
+  const round = { screen: 'results', heading: 'Round 1', result: 'To Side 1' };
+  const over = (side: number) => ({ screen: 'results', heading: 'Match over', result: `Side ${side} wins` });
+  const disagree = 'the screens disagree about a round or the winner';
+  const missed = await playWith(sees(round, over(1)), sees(over(1)));
+  expect((await missed.match).problems).not.toContain(disagree);
+  const split = await playWith(sees(round, over(1)), sees(over(2)));
+  expect((await split.match).problems).toContain(disagree);
 });
