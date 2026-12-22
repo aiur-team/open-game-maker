@@ -43,7 +43,7 @@ async function sandboxRoots(home, configured, checkout, tree, stateRoot) {
 
 async function stageCandidateAssets(tree, game, scratch, home, configured, registration) {
   const { stagePublishAssets } = await import('../../packages/gm-cli/dist/publish-assets.js');
-  const { standaloneBlobGrants } = await import('../../packages/asset-cards/dist/host-grants.js');
+  const { hostFileGrants, standaloneBlobGrants } = await import('../../packages/asset-cards/dist/host-grants.js');
   const { createPublishMetadataSnapshot } = await import('../../packages/gm-cli/dist/stage-game-manifest.js');
   const staged = join(scratch, 'assets');
   const cache = join(scratch, 'asset-cache');
@@ -59,6 +59,7 @@ async function stageCandidateAssets(tree, game, scratch, home, configured, regis
     await standaloneBlobGrants(home, registration),
     null,
     snapshot,
+    hostFileGrants(home, registration),
   );
   mkdirSync(cache, { mode: 0o700 });
   return {

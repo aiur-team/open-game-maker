@@ -9,6 +9,7 @@ import type { AppDeps } from '../app/types.js';
 import type { BaseDocSource } from '../design/base-doc.js';
 import { readChain, stableId } from '../design/store.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { buildGrantFlag } from '../games/file-grants.js';
 import type { CommitClient } from './commit-client.js';
 import { ReleaseError } from './errors.js';
 import {
@@ -31,7 +32,7 @@ import {
 } from './release-check-store.js';
 import { requireReleaseArtifact } from './artifact.js';
 import {
-  privateInstanceDelivery,
+  releaseGateFlags,
   releasePolicyFields,
   requireCurrentReleasePolicy,
   requireReleasePolicy,
@@ -465,7 +466,7 @@ export async function publish(
       sha: snapshot.foldSha!,
       semver: version,
       changelog: renderChangelog(prepared.changelog),
-      ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}),
+      ...releaseGateFlags(deps, game, build),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     return releaseResponse(
@@ -516,11 +517,8 @@ export async function rollback(
     const saves = await affectedSaves(runtime, input.gameId, build);
     const changelog = { summary: `Restores ${target.version}`, items: [] };
     /* Restoring rewrites only this game's folder on main; the tag then points at the commit that did it. */
-    const restored = await runtime.commit.execute({
-      kind: 'restore_game',
-      gameId: input.gameId,
-      sha: foldSha,
-    });
+    const grants = buildGrantFlag(deps, build);
+    const restored = await runtime.commit.execute({ kind: 'restore_game', gameId: game.id, sha: foldSha, ...grants });
     if (!restored.ok) throw new ReleaseError('gate_refused', 403, { verdict: restored.verdict });
     requireCurrentReleasePolicy(deps, game.id, expected, game);
     const version = reserveReleaseVersion(deps, input.gameId, saves !== null && saves > 0 ? 'major' : 'patch');
@@ -530,7 +528,7 @@ export async function rollback(
       sha: restored.sha,
       semver: version,
       changelog: changelog.summary,
-      ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}),
+      ...releaseGateFlags(deps, game, build),
     });
     if (!result.ok) throw new ReleaseError('gate_refused', 403, { verdict: result.verdict });
     const row = appendRelease(deps, runtime, {

@@ -1,6 +1,7 @@
 import type { AssetsLock, BoundaryVerdict } from '@ogm/contracts';
 import type { DerivativeSource } from '@ogm/game-repo-template';
 import type { LibraryVerification, PinnedSource, ProvenanceGrant } from '@ogm/asset-cards';
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 
 export type BoundaryReason = BoundaryVerdict['reasons'][number];
 export type BoundaryMode = 'diff' | 'tree';
@@ -65,6 +66,10 @@ export type BoundaryInput = {
     sources: ReadonlyMap<string, PinnedSource>;
     grants: readonly ProvenanceGrant[] | undefined;
   };
+  /** Exact files the host lets this private game ship; undefined when the game cannot have grants (#3660). */
+  fileGrants?: HostFileGrant[] | undefined;
+  /** The granted library copies that the host library's own cards offer for free redistribution. */
+  freeLibraryCopies?: ReadonlySet<string>;
   /** Publish checks return every finding so one run can diagnose the whole game. */
   reportAllFindings?: boolean;
 };

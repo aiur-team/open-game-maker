@@ -26,7 +26,7 @@ type Made = Awaited<ReturnType<typeof standalone>>;
 async function standalone() {
   const home = testTempDir('ogm-api-grants-');
   vi.stubEnv('HOME', home);
-  const { deps, source } = setup();
+  const { deps, source, operations } = setup();
   deps.config.instanceAudience = 'private';
   deps.db.update(schema.games).set({ githubOwner: 'Example', githubRepo: 'Castle', githubPath: '' }).run();
   insertBuild(deps, source);
@@ -36,11 +36,12 @@ async function standalone() {
   return {
     deps,
     app,
+    operations,
     get,
     grant: (files = [file]) =>
       writeHostGrants(home, { gameId: ids.game, slug: 'castle-game', repo: 'example/castle' }, files),
     // The commit service asks for this list before it checks any pull request.
-    poll: () => get('active-repos'),
+    poll: async () => ((await get('active-repos')) as { repositories: { hostFileGrants?: true }[] }).repositories,
   };
 }
 
@@ -130,9 +131,10 @@ describe('a private game with host file grants', () => {
         .where(eq(schema.appMeta.key, `host-file-grants:${ids.game}`))
         .all();
     const ordinary = await game.poll();
+    expect(ordinary).toEqual([expect.not.objectContaining({ hostFileGrants: true })]);
     expect(remembered()).toEqual([]);
     const path = game.grant();
-    expect(await game.poll()).toEqual(ordinary);
+    expect(await game.poll()).toEqual([{ ...ordinary[0], hostFileGrants: true }]);
     expect(remembered()).toHaveLength(1);
     expect(await game.get(`${ids.game}/repo`)).toMatchObject({ gameId: ids.game, hadFileGrants: true });
     rmSync(path);
@@ -193,5 +195,58 @@ describe('a listed game that had host file grants', () => {
     expect(reachable()).toEqual([false, false]);
     record(game, ids.build, false);
     expect(reachable()).toEqual([true, true]);
+  });
+});
+
+describe('the leave to use host file grants', () => {
+  it('is given to the pull request check only while the game, its repository and the instance are private', async () => {
+    const game = await standalone();
+    const given = async () => (await game.poll())[0]!.hostFileGrants;
+    const set = (change: Partial<typeof schema.games.$inferInsert>) =>
+      game.deps.db.update(schema.games).set(change).run();
+    game.grant();
+    for (const [change, restored] of [
+      [{ visibility: 'listed' }, { visibility: 'private' }],
+      [{ repoVisibility: 'public' }, { repoVisibility: 'private' }],
+      [{ githubPath: 'games/castle-game' }, { githubPath: '' }],
+    ] as const) {
+      expect(await given()).toBe(true);
+      set(change);
+      expect(await given(), JSON.stringify(change)).toBeUndefined();
+      set(restored);
+    }
+    expect(await given()).toBe(true);
+    game.deps.config.instanceAudience = 'public';
+    expect(await given()).toBeUndefined();
+  });
+
+  it('is given to a release or a restore, except of a build that was recorded without grants', async () => {
+    const game = await standalone();
+    const given = () =>
+      game.operations
+        .splice(0)
+        .filter(({ kind }) => kind === 'release' || kind === 'restore_game')
+        .map((op) => [op.kind, 'hostFileGrants' in op]);
+    record(game, ids.build, true);
+    const path = game.grant();
+    const { id } = (await (await publish(game.app)).json()) as { id: string };
+    expect(given()).toEqual([['release', true]]);
+    expect(await game.get(`${ids.game}/repo`)).toMatchObject({ hadFileGrants: true });
+
+    record(game, ids.build2, false);
+    expect((await publish(game.app, ids.build2)).ok).toBe(true);
+    expect(given()).toEqual([['release', false]]);
+
+    expect((await rollback(game, id)).ok).toBe(true);
+    const restored = [
+      ['restore_game', true],
+      ['release', true],
+    ];
+    expect(given()).toEqual(restored);
+
+    rmSync(path);
+    expect((await publish(game.app, ids.build2)).ok).toBe(true);
+    expect((await rollback(game, id)).ok).toBe(true);
+    expect(given()).toEqual([['release', false], ...restored.map(([kind]) => [kind, false])]);
   });
 });

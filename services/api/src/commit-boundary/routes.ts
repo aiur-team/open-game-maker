@@ -1,14 +1,14 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 
-import { boundaryProfileTerms, gameFolder, ROOT_GAME_PATH } from '@ogm/contracts';
+import { boundaryProfileTerms, gameFolder } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { asc, eq, isNotNull, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
-import { hadFileGrants, noteFileGrants } from '../games/file-grants.js';
+import { fileGrantFlag, hadFileGrants } from '../games/file-grants.js';
 
 export const prefix = '/internal';
 
@@ -65,8 +65,8 @@ function registeredRepository(
 const routes = new Hono<ApiBindings>()
   .get('/games/active-repos', (c) => {
     requireCommitService(c);
-    const { db } = c.get('deps');
-    const repositories = db
+    const deps = c.get('deps');
+    const repositories = deps.db
       .select(repositoryColumns)
       .from(schema.games)
       .where(isNotNull(schema.games.githubOwner))
@@ -75,8 +75,8 @@ const routes = new Hono<ApiBindings>()
       .filter(
         (repo): repo is RepositoryRow & { owner: string; name: string; path: string; slug: string } =>
           repo.owner !== null && repo.name !== null && repo.path !== null && repo.slug !== null,
-      );
-    for (const repo of repositories) if (repo.path === ROOT_GAME_PATH) noteFileGrants(db, repo);
+      )
+      .map((repo) => ({ ...repo, ...fileGrantFlag(deps, repo.gameId) }));
     return c.json({ repositories });
   })
   .get('/games/:id/repo', (c) => {

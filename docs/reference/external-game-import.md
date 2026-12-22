@@ -111,6 +111,8 @@ the registration and commit boundary still cover the entire repository. Verify p
 using the standalone exact-commit proof in [#2698](https://github.com/its-everdred/open-game-maker/issues/2698).
 Pin a commit that is on core main: the host must [record its own build of that core](../ops/external-game-release-proof.md#vendored-core-packages)
 before the release gate accepts the rendered archives. Leave `vendor/core.json` and `vendor/core/` exactly as rendered.
+If the publish checks refuse files that a private game's original project ships, its host can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
 
 ## Recipe-based fork workflow
 

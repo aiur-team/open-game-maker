@@ -153,6 +153,9 @@ publishing. Findings, including legacy asset-rights findings, fail the check; un
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
+private.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed

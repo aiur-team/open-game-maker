@@ -9,8 +9,11 @@ import {
   type GrantedGame,
   type RegisteredGame,
 } from '@ogm/asset-cards/host-grants';
+import { ROOT_GAME_PATH } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { eq, sql } from 'drizzle-orm';
+
+import type { AppDeps } from '../app/types.js';
 
 /*
  * The host can let named files of one private game past the publish checks (#3660). Those files must stay private, so
@@ -30,6 +33,27 @@ export function noteFileGrants(db: Db, game: RegisteredGame): boolean {
   if (!hasFileGrants(homedir(), game)) return false;
   recordFileGrants(db, game.gameId);
   return true;
+}
+
+/**
+ * Lets the commit service read the host's file grants for this game now: it must be unlisted, on a private instance, and
+ * alone in a private repository. The record comes first, so nothing ever passes on a grant the API could forget.
+ */
+export function fileGrantFlag({ db, config }: AppDeps, gameId: string): { hostFileGrants?: true } {
+  const game = db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (!game || game.githubPath !== ROOT_GAME_PATH) return {};
+  if (!noteFileGrants(db, { gameId, slug: game.slug, owner: game.githubOwner, name: game.githubRepo })) return {};
+  return config.instanceAudience === 'private' && game.visibility === 'private' && game.repoVisibility === 'private'
+    ? { hostFileGrants: true }
+    : {};
+}
+
+/** The same for one build. A build recorded without grants never passes because of one: its record would then lie. */
+export function buildGrantFlag(
+  deps: AppDeps,
+  build: Pick<typeof schema.builds.$inferSelect, 'gameId' | 'releaseNotesJson'>,
+): { hostFileGrants?: true } {
+  return mayUseFileGrants(build.releaseNotesJson) ? fileGrantFlag(deps, build.gameId) : {};
 }
 
 export function hadFileGrants(db: Db, gameId: string): boolean {

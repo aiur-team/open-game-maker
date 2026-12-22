@@ -129,6 +129,19 @@ export function hostFileGrants(home: string, game: StandaloneGame & GameAudience
   return gameDocument(home, game)?.files;
 }
 
+/** Whether the host lets a game ship exactly these bytes at exactly this path. */
+export function grantsFile(
+  grants: readonly HostFileGrant[] | undefined,
+  allow: HostFileGrant['allow'],
+  { path, sha256 }: { path: string; sha256?: string | undefined },
+): boolean {
+  return !!grants?.some((grant) => grant.allow === allow && grant.path === path && grant.sha256 === sha256);
+}
+
+/** Ends a refusal that a file grant could lift. It names the kind of grant, never what the file holds. */
+export const noFileGrant = (allow: HostFileGrant['allow']): string =>
+  `; no ${allow} host grant${allow === 'library-copy' ? ' for a file the library offers for free' : ''}`;
+
 /** Granted inputs may be staged only from the registered checkout, with the host registry isolated. */
 export async function standalonePublishGrants(
   home: string,

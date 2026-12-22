@@ -2,6 +2,7 @@ import { isAtlasSpriteId, isLibraryVendor } from '@ogm/asset-cards/lookup';
 import { libraryHashStatus } from '@ogm/asset-cards';
 import type { LockEntry } from '@ogm/contracts';
 
+import { fileGranted, missingGrant } from '../file-grants.js';
 import { gameRelative } from '../game-relative.js';
 import { libraryCandidates } from '../library-candidates.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
@@ -43,8 +44,8 @@ function checkedByRights(
   return relative === path && relative.startsWith('assets/') && rightsPaths.has(relative);
 }
 
-function refusal(file: BoundaryFile, entries: LockEntry[]): BoundaryReason {
-  const reason = (detail: string): BoundaryReason => ({ code: 'rights', path: file.path, detail });
+function refusal(file: BoundaryFile, entries: LockEntry[], missing = ''): BoundaryReason {
+  const reason = (detail: string): BoundaryReason => ({ code: 'rights', path: file.path, detail: detail + missing });
   const free = entries.find(vendorable);
   if (free !== undefined) {
     return reason(
@@ -99,8 +100,9 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
   for (const file of input.requireLibraryVerification ? libraryCandidates(input) : []) {
     const status = libraryHashStatus(input.libraryVerification, file.sha256, file.id, file.bytes);
-    if (status === 'library') {
-      reasons.push({ code: 'rights', path: file.path, detail: 'library asset bytes must be referenced' });
+    if (status === 'library' && !fileGranted(input, 'library-copy', file)) {
+      const missing = missingGrant(input, 'library-copy');
+      reasons.push({ code: 'rights', path: file.path, detail: `library asset bytes must be referenced${missing}` });
     } else if (status === 'unverified') {
       reasons.push({ code: 'rights', path: file.path, detail: 'asset library verification is unavailable' });
     }
@@ -123,8 +125,8 @@ export const vendoredRule: BoundaryRule = (input) => {
     }
     const entries = bySha.get(file.sha256) ?? [];
     const library = entries.find((entry) => entry.source === 'library');
-    if (library) {
-      reasons.push(refusal(file, [library]));
+    if (library && !fileGranted(input, 'library-copy', file)) {
+      reasons.push(refusal(file, [library], missingGrant(input, 'library-copy')));
       continue;
     }
     const restrictedBlob = entries.find((entry) => entry.source === 'blob' && !vendorable(entry));
@@ -140,8 +142,9 @@ export const vendoredRule: BoundaryRule = (input) => {
         ),
     );
     const restricted = matching.find((entry) => !vendorable(entry));
-    if (restricted) reasons.push(refusal(file, [restricted]));
-    else if (matching.some((entry) => isLibraryVendor(entry.id))) {
+    if (restricted && !fileGranted(input, 'private-rights', file)) {
+      reasons.push(refusal(file, [restricted], missingGrant(input, 'private-rights')));
+    } else if (matching.some((entry) => isLibraryVendor(entry.id))) {
       reasons.push({ code: 'rights', path: file.path, detail: 'library assets must be referenced, not vendored' });
     } else if (matching.length > 0) continue;
     else if (entries.length > 0 || !checkedByRights(file, input.gamePath, path, rightsPaths)) {

@@ -2,7 +2,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
-import { closedByFileGrants } from '../games/file-grants.js';
+import { buildGrantFlag, closedByFileGrants } from '../games/file-grants.js';
 import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
@@ -18,6 +18,15 @@ export const releasePolicyFields = {
 
 export function privateInstanceDelivery(deps: AppDeps, game: ReleasePolicy): boolean {
   return game.visibility === 'listed' && catalogueAssetAccess(deps.config.instanceAudience) === 'signed-in';
+}
+
+/** What the commit service's release gate may take into account for this build. */
+export function releaseGateFlags(
+  deps: AppDeps,
+  game: ReleasePolicy,
+  build: Parameters<typeof buildGrantFlag>[1],
+): { privateInstance?: true; hostFileGrants?: true } {
+  return { ...(privateInstanceDelivery(deps, game) ? { privateInstance: true } : {}), ...buildGrantFlag(deps, build) };
 }
 
 export async function requireReleasePolicy(

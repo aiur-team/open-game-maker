@@ -39,7 +39,9 @@ not itself polled for an `ogm/boundary` check, so the operator's ruleset should 
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
 blocklist rules in `src/boundary/`), and the same checks gate any change to public visibility
-(`src/publish-gate/gate.ts`).
+(`src/publish-gate/gate.ts`). The host's
+[file grants](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private) can let exact files of one
+private standalone game past the rights and street-address rules (`src/boundary/file-grants.ts`).
 
 It runs as `ogm-commit.service`, installed by `ops/bin/ogm-host-setup.sh` and started through `ops/bin/ogm-run commit`.
 Build it with `pnpm build`; until `services/commit/dist/index.js` exists the unit logs `PLACEHOLDER commit`.

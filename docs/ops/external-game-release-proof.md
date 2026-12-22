@@ -74,9 +74,43 @@ Standalone preview and daemon hook builds still reject shared blobs without thei
 
 ### Files that keep a game private
 
-The same grant file can name single `files` that only a private standalone game may carry, each with its `path`,
-`sha256` and what the host allows (`allow`: `private-rights`, `street-address` or `library-copy`). No check accepts a
-file because of such a grant yet. Granted files must not leave the game, so the host already refuses to:
+An imported game can ship art without a stated licence, map data with street addresses, or a copy of a free library file.
+The publish checks refuse all three. The host can let exact files of one private standalone game past one of these
+refusals each. Add them as `files` to the same grant file; its `blobs` can be empty:
+
+```json
+"files": [
+  {
+    "path": "game/data/example-places.lua",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "allow": "street-address"
+  }
+]
+```
+
+| `allow` | What it lifts for that file |
+| --- | --- |
+| `private-rights` | The refusal of files whose lock entry forbids redistribution |
+| `street-address` | Street addresses only. Emails, phone numbers and profile names in the file are still refused |
+| `library-copy` | The refusal of library bytes, if every library card that names them offers them for free redistribution |
+
+`path` starts at the repository root, and `sha256` is the hash of the file's bytes. A changed or moved file needs a new
+entry, and a file that needs two kinds needs two entries. Library ids, blocked hashes, wrong hashes and widened rights
+stay refused with any grant.
+
+A grant counts only while the instance's `OGM_INSTANCE_AUDIENCE` is `private`, the game is unlisted and alone in a private
+repository, and the game's asset lock says `"audience": "private"`. Otherwise the checks answer as they do without one.
+Nothing in the game's repository can grant anything.
+
+The pull request check, `gm publish --check`, `gm publish` and the release gate read the grant file and the file's bytes
+again each time, so a revoked grant counts at once. A refusal names the file and the missing kind of grant. A grant that
+changes while `gm publish` builds stops the publish. `gm build assets` inside the publish sandbox runs the game's own
+pinned version, which refuses granted files if it is older than this feature. Preview and job builds of the game read no
+grants: they still refuse a library copy, and `gm build assets` in them refuses files that forbid redistribution.
+
+Add the grants before the pull request opens: a posted check, passed or refused, is final for that head.
+
+Granted files must not leave the game, so the host refuses to:
 
 - list the game, or publish, restore or serve a build that may hold granted files while it is listed;
 - export it with `gm export`, `gm export html` or `gm check assets --export`, or add a Mini export in `gm publish`;

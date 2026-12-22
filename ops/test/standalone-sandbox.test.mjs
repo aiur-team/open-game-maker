@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { prepareSandbox } from '../executor/standalone-sandbox.mjs';
-import { blobBytes, blobHash, writeBlobFixture } from './standalone-input-fixture.mjs';
+import { blobBytes, blobHash, fileGrants, writeBlobFixture } from './standalone-input-fixture.mjs';
 
 async function assertSocketHidden(run, runtime) {
   const socket = join(runtime, 'fixture.sock');
@@ -59,6 +59,7 @@ function assertStagedBlob(sandbox, blobs) {
   assert.equal(GM_ASSET_CACHE_DIR, join(sandbox.scratch, 'asset-cache'));
   assert.notEqual(OGM_BLOB_ROOT, blobs);
   assert.equal(readFileSync(join(OGM_BLOB_ROOT, 'blobs/sha256', blobHash), 'utf8'), blobBytes);
+  assert.deepEqual(JSON.parse(readFileSync(join(OGM_ASSETS_ROOT, '.ogm-file-grants.json'), 'utf8')), fileGrants);
 }
 
 function otherScratch(state, home) {
@@ -115,7 +116,7 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
   writeFileSync(join(checkout, 'private'), 'unverified checkout content');
   writeFileSync(join(outside, 'private'), 'another game');
   writeFileSync(join(core, 'private'), 'core checkout');
-  writeBlobFixture(tree, blobs, home, true);
+  writeBlobFixture(tree, blobs, home, true, fileGrants);
   const otherRoots = otherScratch(state, home);
   const envDir = join(home, '.config/ogm/env');
   const repoHash = createHash('sha256').update('example/lantern').digest('hex');
@@ -138,6 +139,8 @@ test('real CI profiles hide host inputs and isolate the dependency store', { tim
         slug: 'lantern',
         repo: { owner: 'example', name: 'lantern' },
         repoVisibility: 'private',
+        listed: false,
+        instanceAudience: 'private',
       };
       sandbox = await prepareSandbox(tree, state, { checkout, repo: 'example/lantern', slug: 'lantern' }, registration);
     } catch (error) {

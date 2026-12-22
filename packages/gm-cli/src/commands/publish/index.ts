@@ -19,7 +19,6 @@ import { availableParallelism, homedir, loadavg } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { standalonePublishGrants } from '@ogm/asset-cards/host-grants';
 import { ConfigError, loadEnv } from '@ogm/config';
 import { ROOT_GAME_PATH, type ReviewSubmission } from '@ogm/contracts';
 
@@ -45,6 +44,7 @@ import {
 import { publishBuildHash } from '../../publish-build-hash.js';
 import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { publishGrants } from '../../file-grants.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
 import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
@@ -498,20 +498,20 @@ export const command: GmCommand = {
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
-      let hostFileGrants = false;
+      let grants: Awaited<ReturnType<typeof publishGrants>>;
       try {
         rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
-        const grants = standalone && (await standalonePublishGrants(home, facts, env, checkout, origin));
-        hostFileGrants = !!(grants && grants.files?.length);
+        grants = await publishGrants(standalone, home, facts, env, checkout, origin);
         await stagePublishAssets(
           sourceDirectory,
           stagedAssets,
           assetsRoot ?? null,
           blobRoot ?? null,
           privateDelivery ? 'private' : facts.repoVisibility,
-          grants ? grants.blobs : await legacyBlobGrants(rightsSnapshot),
+          grants.blobs ?? (await legacyBlobGrants(rightsSnapshot)),
           publishIndexCache,
           rightsSnapshot,
+          grants.files,
         );
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
@@ -737,7 +737,7 @@ export const command: GmCommand = {
         failCheck,
         warn: ctx.err,
         exportBundle: (out) => {
-          if (hostFileGrants) throw new CommandError('a game with host file grants cannot include a Mini export');
+          if (grants.files?.length) throw new CommandError('a game with host file grants cannot include a Mini export');
           const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
             existsSync,
           );
@@ -766,7 +766,7 @@ export const command: GmCommand = {
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
-        ...(standalone ? { hostFileGrants } : {}),
+        ...grants.record(),
       });
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);

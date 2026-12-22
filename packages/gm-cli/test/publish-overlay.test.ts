@@ -380,6 +380,11 @@ it.each([
     'printf \'{"id":"blobs","sdk":"1.0.0","portable":{"targets":["mini"]}}\' > dist/manifest.json',
     'cannot include a Mini export',
   ],
+  [
+    'the host takes a grant back during the build',
+    'mv "$HOME/.config/ogm/blob-grants" "$HOME/taken-back"',
+    'host file grants changed while the game was building',
+  ],
 ])(
   'does not upload a game with host file grants when %s',
   async (_name, line, message) => {

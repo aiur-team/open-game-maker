@@ -3,6 +3,7 @@ import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
 import { withCoreEvidence, type CoreEvidence } from '../boundary/core-pin.js';
+import { readFileGrants } from '../boundary/file-grants.js';
 import { withVerifiedSources } from '../boundary/verified-sources.js';
 import type { BlocklistLoader } from '../boundary/blocklist.js';
 import { evaluateBoundary } from '../boundary/evaluate.js';
@@ -54,15 +55,23 @@ export class RealBoundaryGate implements BoundaryGate {
   readonly #blocklist: BlocklistLoader;
   readonly #assetsRoot: string | undefined;
   readonly #core: CoreEvidence;
+  readonly #grantsHome: string | undefined;
 
   constructor(
-    options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader; assetsRoot?: string } & CoreEvidence,
+    options: {
+      app: GitHubApp;
+      api: BoundaryApi;
+      blocklist: BlocklistLoader;
+      assetsRoot?: string;
+      grantsHome?: string;
+    } & CoreEvidence,
   ) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#assetsRoot = options.assetsRoot;
     this.#core = options;
+    this.#grantsHome = options.grantsHome;
   }
 
   async #evaluate(input: BoundaryInput, requireHost = false): Promise<BoundaryVerdict> {
@@ -145,6 +154,14 @@ export class RealBoundaryGate implements BoundaryGate {
       return await this.#evaluate(
         {
           ...tree,
+          ...(input.kind === 'release' || input.kind === 'restore_game'
+            ? {
+                fileGrants: readFileGrants(this.#grantsHome, input.repository, {
+                  ...input,
+                  slug: input.repository.slug,
+                }),
+              }
+            : {}),
           ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),
           ...(input.kind === 'release' ? { reportAllFindings: true } : {}),
         },
