@@ -161,12 +161,12 @@ describe('editor API classifications', () => {
     });
   });
 
-  it('suggests another asset when the selected asset cannot be shipped', async () => {
+  it('says that no picked asset was saved when one cannot be shipped', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(422, { error: 'slot_asset_refused' })));
     await expect(postTransaction(gameId, 'main', body())).resolves.toEqual({
       ok: false,
       kind: 'asset-unavailable',
-      message: 'This asset could not be added. Choose another or report it, then retry your changes.',
+      message: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
     });
   });
 

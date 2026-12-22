@@ -130,7 +130,7 @@ import { selectStartupSave, type StartupSaveOptions } from './startup-save';
 import { captureSnapshot, failSnapshotOpen, markSnapshotOpen } from './play-snapshot';
 import { useSnapshotShareAction } from './use-snapshot-share-action';
 import { usePlayTelemetry } from './play-telemetry';
-import { useStableLaunchSnapshot } from './launch-snapshot';
+import { restartSnapshot, useStableLaunchSnapshot } from './launch-snapshot';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
 import { UpdateIndicator } from './UpdateIndicator';
@@ -1148,7 +1148,7 @@ export function GameScreen({
       return;
     }
     if (otherBuild && linkedSnapshot === undefined) return;
-    const snapshot = linkedSnapshot ?? frameSnapshot;
+    const snapshot = linkedSnapshot ?? restartSnapshot(frameSnapshot, editorShell && sessionStore?.getState());
     if (snapshot === undefined) return;
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
@@ -2120,8 +2120,8 @@ export function GameScreen({
   const hasDesign = !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const panelEditor = !!frameState.manifest?.editorPanels?.length && hasDesign;
   const editorShell = mode === 'edit' && usesShell;
-  const inShell = editorShell && sessionView !== undefined;
-  const mapPanel = !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
+  const sceneStrip = mode === 'edit' && !(editorShell && sessionView);
+  const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
       editJobRequest({ gameId, branchId: jobBranch }, instruction, 'now', `edit:${crypto.randomUUID()}`),
@@ -2167,7 +2167,7 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !inShell && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
+      {sceneStrip && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
           dimension={frameState.manifest?.dimension}
@@ -2183,7 +2183,7 @@ export function GameScreen({
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={mapPanel && hasDesign}
+          hideToggle={!editorShell && mapPanel && hasDesign}
         />
       )}
       {mode === 'edit' && !editorShell && !mapOpen && (
@@ -2400,10 +2400,10 @@ export function GameScreen({
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
     onPlay: playFromEditor,
     playing: previewPlaying,
-    onEdit: () => [editorShell && arena.playing ? arena.reset() : arena.close(), setEditorPlaying(false)],
+    onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
-    onBack: (editorShell ? inShell : panelEditor) ? () => void navigate('/all') : undefined,
+    onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
   };
   const editorChrome =

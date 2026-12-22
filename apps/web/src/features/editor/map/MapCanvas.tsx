@@ -437,7 +437,8 @@ export function MapCanvas({
           if (gesture.current?.kind === 'drag') onCancel();
           gesture.current = undefined;
         }}
-        onPointerLeave={() => onHover(undefined)}
+        /* A lifted finger leaves too, and what its tap showed stays. */
+        onPointerLeave={(event) => event.pointerType === 'mouse' && onHover(undefined)}
         onWheel={(event) => zoomAt(local(event), Math.exp(-event.deltaY / 400))}
         onContextMenu={(event) => event.preventDefault()}
       />

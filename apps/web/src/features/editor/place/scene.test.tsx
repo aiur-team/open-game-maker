@@ -98,6 +98,19 @@ describe('a card on an open scene', () => {
     expect(button(name)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('shows that a tap was refused, also once the finger has left', async () => {
+    await openScene();
+    fireEvent.click(button('Rug'));
+    const finger = pointer(canvas());
+    finger.down(...middle(2, 2));
+    finger.up(...middle(2, 2));
+    await wait(50);
+    fireEvent.pointerLeave(canvas(), { pointerType: 'touch' });
+    expect(ghost()).toHaveAttribute('data-refused');
+    fireEvent.pointerLeave(canvas(), { pointerType: 'mouse' });
+    expect(ghost()).toBeNull();
+  });
+
   it('is refused where there is one already, and lands where there is another', async () => {
     await openScene();
     for (const cell of [2, 2, 3]) {

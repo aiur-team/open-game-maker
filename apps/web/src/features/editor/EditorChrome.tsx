@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom';
 import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
 import { GlassButton, type AssetBrowserItem } from '../../components/glass';
-import { AssetPicksSheet } from './AssetPicksSheet';
 import type { EditorSessionState } from './session';
 import { DevPanelHost } from './DevPanelHost';
 import { manifestControls } from './manifest-controls';
@@ -13,6 +12,7 @@ import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
 import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
+import { EditorAssetBrowser } from './EditorAssetBrowser';
 import { EditorAssetPicker } from './EditorAssetPicker';
 import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from './EditorAssetPickerOverlay';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
@@ -258,10 +258,11 @@ export function EditorChrome({
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
         addingAssets ? (
-          <AssetPicksSheet
+          <EditorAssetBrowser
+            label="Add assets"
             gameId={gameId}
             game={game}
-            host={assetOverlayHost ?? document.body}
+            host={assetOverlayHost ?? undefined}
             onClose={() => setAddingAssets(false)}
             onAttach={
               onAttachAssets && !agentEditDisabledReason

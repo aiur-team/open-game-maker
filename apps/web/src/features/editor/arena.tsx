@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/contracts/browser';
 import { FocusZone, useFocusable } from '../../lib/input';
-import { onFrame, setPlayMode } from '../../lib/input/gamepad';
+import { setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
+import { usePadReset } from './arena-pad-reset';
 import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
@@ -14,6 +15,7 @@ const RESET_TIMED_OUT = 'Arena reset timed out. Select Reset to try again.';
 const UPDATE_FAILED = 'Could not update the arena. Try again.';
 const ARENA_ACK_TIMEOUT_MS = 5_000;
 
+/** A reset or close the game has not answered yet. */
 type PendingOperation = {
   phase: 'reset' | 'close';
   session: number;
@@ -45,41 +47,25 @@ export type ArenaControls = {
   edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
   watch(listener: ArenaListener): () => void;
   remove(id: string): void;
+  /** Move a placed thing or replace its data. The game takes the changed layout at once. */
+  update(id: string, change: Partial<Pick<ArenaPlacement, 'position' | 'data'>>): void;
   /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
   play(orRun?: boolean): void;
+  /** Play this layout instead of the placed one, which is kept. Play repeats it until the placed one changes. */
+  test(layout: ArenaPlacement[]): void;
   reset(): void;
+  /** Go back to editing. With `stay`, the placed things stand where they did; a tested card leaves the arena. */
+  stop(stay?: boolean): void;
   close(cancelPending?: boolean): void;
   /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
   place(point: { x: number; y: number }): Promise<string | undefined>;
 };
 
-/** Holding the controller's two menu buttons for a second resets the playtest. */
-function useHoldToReset(playing: boolean, menuOpen: boolean, reset: RefObject<() => void>) {
-  useEffect(() => {
-    if (!playing || menuOpen) return;
-    const armed = new Set<number>();
-    const heldSince = new Map<number, number>();
-    return onFrame(({ index, buttons, t, captured }) => {
-      if (captured) {
-        armed.delete(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!buttons[8]?.pressed || !buttons[9]?.pressed) {
-        armed.add(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!armed.has(index)) return;
-      const start = heldSince.get(index);
-      if (start === undefined) heldSince.set(index, t);
-      else if (t - start >= 1_000) {
-        armed.delete(index);
-        heldSince.delete(index);
-        reset.current();
-      }
-    });
-  }, [playing, menuOpen, reset]);
+/** The bridge serializes the whole envelope; reserve both maximum identifier lengths. */
+function tooLongForBridge(layout: ArenaPlacement[]) {
+  const id = 'x'.repeat(64);
+  const payload = { phase: 'reset', layout, operationId: id };
+  return JSON.stringify({ v: 1, id, t: 'editor.arena', payload }).length > BRIDGE_MAX_BYTES;
 }
 
 const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
@@ -118,6 +104,7 @@ export function useArena(
   const current = useRef({
     active,
     layout,
+    tested: undefined as ArenaPlacement[] | undefined,
     selected,
     playing,
     frame,
@@ -346,10 +333,12 @@ export function useArena(
       }),
     [frame, setPlaying],
   );
+  const played = () => current.current.tested ?? current.current.layout;
   const send = (phase: 'edit' | 'play' | 'reset' | 'close', next: ArenaPlacement[]) => {
     const previous = operation.current;
+    if (phase === 'edit') current.current.tested = undefined;
     const id = current.current.frame?.editorArena?.({ phase, layout: structuredClone(next) });
-    if (id && next !== current.current.layout) {
+    if (id && phase === 'edit' && next !== current.current.layout) {
       replaced.current.set(id, current.current.layout);
       if (replaced.current.size > 64) replaced.current.delete(replaced.current.keys().next().value!);
     }
@@ -408,14 +397,7 @@ export function useArena(
     if (current.current.closing) pushToast(message);
   };
   const commit = (next: ArenaPlacement[]) => {
-    // The bridge serializes the whole envelope; reserve both maximum identifier lengths.
-    const envelope = {
-      v: 1,
-      id: 'x'.repeat(64),
-      t: 'editor.arena',
-      payload: { phase: 'reset', layout: next, operationId: 'x'.repeat(64) },
-    };
-    if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) {
+    if (tooLongForBridge(next)) {
       reportPlacementError('The arena is full. Remove an enemy before placing another.');
       return false;
     }
@@ -457,13 +439,13 @@ export function useArena(
     current.current.generation += 1;
     if (!current.current.recoveryRequired) setError(undefined);
     current.current.frame.setMode('edit');
-    send('reset', current.current.layout);
+    send('reset', played());
     current.current.playing = false;
     setArenaPlaying(false);
     setPlaying(false);
   };
   resetRef.current = resetArena;
-  useHoldToReset(playing, menuOpen, resetRef);
+  usePadReset(playing && !menuOpen, resetRef);
   const controls: ArenaControls = {
     active,
     selected: selected?.id,
@@ -494,24 +476,32 @@ export function useArena(
     edit,
     watch,
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
+    update: (id, change) =>
+      void edit((layout) => layout.map((entry) => (entry.id === id ? { ...entry, ...change } : entry))),
     play(orRun) {
       const state = current.current;
       if (!available || !state.frame || state.playing || state.pending || state.closePending || state.recoveryRequired)
         return;
-      if (orRun && !state.layout.length) {
+      if (orRun && !played().length) {
         controls.close();
         return setPlaying(true);
       }
       state.generation += 1;
       setError(undefined);
-      send('play', state.layout);
+      send('play', played());
       state.playing = true;
       setArenaPlaying(true);
       setPlaying(true);
       state.frame.setMode('play');
       state.frame.focusGame?.();
     },
+    test(layout) {
+      if (current.current.pending || !enter()) return;
+      current.current.tested = layout;
+      controls.play();
+    },
     reset: resetArena,
+    stop: (stay) => (stay && playing && !current.current.tested ? resetArena() : controls.close()),
     close(cancelPending = false) {
       if (!current.current.active && !current.current.closing) return;
       if (current.current.pending > 0 && !cancelPending) {
@@ -526,7 +516,7 @@ export function useArena(
       setPending(0);
       if (current.current.playing) {
         current.current.frame?.setMode('edit');
-        send('reset', current.current.layout);
+        send('reset', played());
         setPlaying(false);
       }
       send('close', current.current.layout);

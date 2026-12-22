@@ -158,7 +158,7 @@ export async function updateBuild(
   return buildResponse({ ...existing, status });
 }
 
-async function releaseWorkingSet(deps: AppDeps, runtime: ReleaseRuntime, build: BuildRow) {
+export async function releaseWorkingSet(deps: AppDeps, runtime: ReleaseRuntime, build: BuildRow) {
   const baseDoc = await runtime.source.load(build.gameId, build.id);
   const chain = readChain(deps.sqlite, build.branchId);
   const transactions = chain.flatMap(({ txs }) => txs).filter((tx) => tx.branchId === build.branchId);

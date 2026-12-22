@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { commandReached, NOTE, PICK_NOTE, reached, reviewE2e, type Report } from '../src/qa-review-e2e.js';
 import { reviewOptionImageReady, reviewRoundMediaReady } from '../src/qa-review-media.js';
-import { gm, tempDir } from './helpers.js';
+import { gm, quietContext, tempDir } from './helpers.js';
 
 const openDeck = vi.hoisted(() => vi.fn(async () => {}));
 const screenshotTimeouts = vi.hoisted(() => vi.fn());
@@ -48,7 +48,7 @@ it('captures the shared ticket step failure and its URL at each size', async () 
       writeFileSync(path, 'still');
     },
   };
-  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {} };
+  const context = { ...quietContext, newPage: async () => page, close: async () => {} };
   const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
   try {
     const results = await reviewE2e(browser, {
@@ -82,7 +82,7 @@ it('requires daemon fixtures for a daemon run and sends its lease only to review
   });
   vi.stubGlobal('fetch', fetch);
   const page = { url: () => 'https://app.example.test/all', close: async () => {}, screenshot: async () => {} };
-  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {} };
+  const context = { ...quietContext, newPage: async () => page, close: async () => {} };
   const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
   const results = await reviewE2e(browser, {
     origin: 'https://app.example.test',
@@ -131,7 +131,7 @@ it('captures the review page and named wait when opening the deck fails', async 
     },
     getByRole: () => ({}),
   };
-  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {} };
+  const context = { ...quietContext, newPage: async () => page, close: async () => {} };
   const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
   const results = await reviewE2e(browser, {
     origin: 'https://app.example.test',
@@ -204,7 +204,7 @@ it('checks creator ticket and review reads while leaving owner verdicts unchecke
     url: () => 'https://app.example.test/all',
     screenshot: async () => {},
   };
-  const context = { addCookies: async () => {}, newPage: async () => page, close: async () => {}, request: { get } };
+  const context = { ...quietContext, newPage: async () => page, close: async () => {}, request: { get } };
   const browser = { newContext: async () => context } as unknown as Parameters<typeof reviewE2e>[0];
   const config = {
     origin: 'https://app.example.test',
@@ -305,7 +305,7 @@ it.each(['image', 'video', 'audio', 'option'] as const)(
       },
     };
     const context = {
-      addCookies: async () => {},
+      ...quietContext,
       close: async () => {},
       newCDPSession: async () => ({ send: async () => {}, detach: async () => {} }),
       newPage: async () => ({
@@ -491,7 +491,7 @@ async function runAnswerReceiptCase(
     },
   };
   const context = {
-    addCookies: async () => {},
+    ...quietContext,
     close: async () => {},
     newPage: async () => page,
   };
