@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { json } from './support/build-chat-fixtures';
 import { openShell } from './support/editor-shell';
@@ -14,6 +14,70 @@ const rounds = [
 
 test.use({ serviceWorkers: 'block' });
 
+/** Three open requests; the server refuses the first answer it gets. An answered request is no longer listed. */
+async function installRequests(page: Page) {
+  const answered = new Set<string>();
+  let failures = 1;
+  await page.route('**/qa-media/door.svg', (route) => route.fulfill({ body: picture, contentType: 'image/svg+xml' }));
+  const game = {
+    id: gameId,
+    ownerId: 'u1',
+    title: 'Goblin Cellar',
+    repo: null,
+    canEdit: true,
+    createdAt: '2026-11-03',
+  };
+  await page.route(/\/api\/v1\/games(\?.*)?$/, (route) => json(route, { games: [game] }));
+  await page.route(/\/api\/v1\/me\/commands(\?.*)?$/, (route) => json(route, { commands: [], sessions: [] }));
+  await page.route(/\/api\/v1\/me\/tasks$/, (route) => {
+    const { origin } = new URL(route.request().url());
+    const media = { url: `${origin}/qa-media/door.svg`, kind: 'image' as const, width: 320, height: 180 };
+    const tasks = [
+      ...rounds.map((round, index) =>
+        linkedRoundTask({ gameId, title: 'Goblin Cellar', round, origin, commandNumber: 201 + index }),
+      ),
+      taskItem({
+        game_id: gameId,
+        game_title: 'Goblin Cellar',
+        job_id: null,
+        ticket: '43',
+        title: 'Torch style',
+        command_id: taskCommandId(203),
+        decision_id: taskCommandId(203),
+        version: 1,
+        question: 'Which torch fits the cellar?',
+        phase: 'mock',
+        blocking: false,
+        options: [
+          { id: 'iron', label: 'Iron', media },
+          { id: 'brass', label: 'Brass', media },
+        ],
+        opened_at: '2026-12-22T07:00:00.000Z',
+      }),
+    ];
+    return json(route, {
+      tasks: tasks.filter(({ command }) => !answered.has(command.decision_id)),
+      incomplete: false,
+    });
+  });
+  await page.route(/\/games\/[^/]+\/review-rounds(\?.*)?$/, (route) =>
+    json(route, {
+      rounds: rounds.map((round) => ({
+        ...round,
+        round: 1,
+        media: [{ kind: 'still', url: '/qa-media/door.svg' }],
+      })),
+    }),
+  );
+  await page.route(/\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
+  await page.route(/\/commands\/dec_[0-9a-f]+\/answer$/, (route) => {
+    if (failures-- > 0) return json(route, { error: 'internal' }, 500);
+    answered.add(/(dec_[0-9a-f]+)\/answer/.exec(route.request().url())![1]!);
+    /* The app takes an answer only from the account it was sent as. */
+    return route.fulfill({ headers: { 'x-ogm-user-id': 'u1' }, json: { status: 'answered', advanced: true } });
+  });
+}
+
 /* #3892: what a creator meets while answering one review after the other. */
 for (const size of [
   { width: 390, height: 844 },
@@ -22,71 +86,8 @@ for (const size of [
   test(`answers reviews one after the other at ${size.width}x${size.height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize(size);
-    const answered = new Set<string>();
-    let failures = 1;
     await openShell(page, 'Goblin Cellar', {
-      routes: async () => {
-        await page.route('**/qa-media/door.svg', (route) =>
-          route.fulfill({ body: picture, contentType: 'image/svg+xml' }),
-        );
-        const game = {
-          id: gameId,
-          ownerId: 'u1',
-          title: 'Goblin Cellar',
-          repo: null,
-          canEdit: true,
-          createdAt: '2026-11-03',
-        };
-        await page.route(/\/api\/v1\/games(\?.*)?$/, (route) => json(route, { games: [game] }));
-        await page.route(/\/api\/v1\/me\/commands(\?.*)?$/, (route) => json(route, { commands: [], sessions: [] }));
-        await page.route(/\/api\/v1\/me\/tasks$/, (route) => {
-          const { origin } = new URL(route.request().url());
-          const media = { url: `${origin}/qa-media/door.svg`, kind: 'image' as const, width: 320, height: 180 };
-          const tasks = [
-            ...rounds.map((round, index) =>
-              linkedRoundTask({ gameId, title: 'Goblin Cellar', round, origin, commandNumber: 201 + index }),
-            ),
-            taskItem({
-              game_id: gameId,
-              game_title: 'Goblin Cellar',
-              job_id: null,
-              ticket: '43',
-              title: 'Torch style',
-              command_id: taskCommandId(203),
-              decision_id: taskCommandId(203),
-              version: 1,
-              question: 'Which torch fits the cellar?',
-              phase: 'mock',
-              blocking: false,
-              options: [
-                { id: 'iron', label: 'Iron', media },
-                { id: 'brass', label: 'Brass', media },
-              ],
-              opened_at: '2026-12-22T07:00:00.000Z',
-            }),
-          ];
-          return json(route, {
-            tasks: tasks.filter(({ command }) => !answered.has(command.decision_id)),
-            incomplete: false,
-          });
-        });
-        await page.route(/\/games\/[^/]+\/review-rounds(\?.*)?$/, (route) =>
-          json(route, {
-            rounds: rounds.map((round) => ({
-              ...round,
-              round: 1,
-              media: [{ kind: 'still', url: '/qa-media/door.svg' }],
-            })),
-          }),
-        );
-        await page.route(/\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-        await page.route(/\/commands\/dec_[0-9a-f]+\/answer$/, (route) => {
-          if (failures-- > 0) return json(route, { error: 'internal' }, 500);
-          answered.add(/(dec_[0-9a-f]+)\/answer/.exec(route.request().url())![1]!);
-          /* The app takes an answer only from the account it was sent as. */
-          return route.fulfill({ headers: { 'x-ogm-user-id': 'u1' }, json: { status: 'answered', advanced: true } });
-        });
-      },
+      routes: () => installRequests(page),
     });
     await page.getByRole('button', { name: 'Menu', exact: true }).first().click();
     await page.getByRole('button', { name: /^Tasks, .* open$/ }).click();
