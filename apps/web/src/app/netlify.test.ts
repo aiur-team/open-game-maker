@@ -25,6 +25,17 @@ describe('Netlify static configuration', () => {
     expect(deploy).toContain('>"$DEPLOY_DIR/_redirects"');
   });
 
+  // #3644: the Worker proxies by itself, so its build carries page rules, never Netlify's proxy rules.
+  it('stages the Cloudflare build with the public asset origin and the page rules of its Worker', () => {
+    const deploy = readFileSync(resolve(process.cwd(), 'tools/deploy.sh'), 'utf8');
+
+    expect(deploy).toContain(
+      'if [[ -z "$STAGE_DIR" || "$WORKER" == true ]]; then\n  ASSET_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --asset-origin)"\nfi',
+    );
+    expect(deploy).toContain('if [[ -z "$STAGE_DIR" ]]; then\n  REDIRECTS=');
+    expect(deploy).toContain('cp "$ROOT/services/app-worker/_redirects" "$DEPLOY_DIR/_redirects"');
+  });
+
   it('pins cache policy for the worker, town, and built assets', () => {
     const headers = publicFile('_headers');
 

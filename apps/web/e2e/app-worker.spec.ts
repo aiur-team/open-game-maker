@@ -4,13 +4,22 @@ import { connect } from 'node:net';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { chromium, expect as baseExpect, test, webkit, type BrowserType, type Page } from '@playwright/test';
+import {
+  chromium,
+  expect as baseExpect,
+  test,
+  webkit,
+  type BrowserContext,
+  type BrowserType,
+  type Page,
+} from '@playwright/test';
 
 import { startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
-// #3305: Netlify carries only the app shell plus a same-site /api and /auth proxy, never asset bytes. Every game byte,
-// media file and blob must come from the asset origin, in Safari's engine too, and sign-in must survive a reload.
+// #3644: the app's Cloudflare Worker, run by the local Workers runtime in front of the real API. It carries the app shell
+// plus a same-site /api and /auth proxy, never asset bytes (#3305): every game byte, media file and blob must come from
+// the asset origin, in Safari's engine too. Every way to sign in must work on the app's own host and survive a reload.
 const expect = baseExpect.configure({ timeout: 20_000 });
 const byteRoute = /^\/(?:blobs\/|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob)\/)/u;
 type Stack = Awaited<ReturnType<typeof startDirectOriginSystem>>;
@@ -33,8 +42,13 @@ async function edgeProxy(edgePort: number): Promise<Server> {
   return server;
 }
 
+/** With Google on, only an invitation shows the email form. Tell the page that Google is off to get it. */
+const showEmailForm = (page: Page) =>
+  page.route('**/auth/providers', (route) => route.fulfill({ json: { providers: ['magic-link', 'passkey'] } }));
+
 async function signIn(page: Page, stack: Stack) {
   const sent = stack.system.outbox().length;
+  await showEmailForm(page);
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill('player@example.test');
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
@@ -55,12 +69,114 @@ async function signIn(page: Page, stack: Stack) {
   }
 }
 
+const sessionCookies = async (context: BrowserContext, stack: Stack) =>
+  (await context.cookies(stack.appOrigin)).filter(({ name }) => name.endsWith('session_token'));
+
+async function signOut(page: Page, context: BrowserContext, stack: Stack) {
+  const status = await page.evaluate(async () => {
+    const init = { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' };
+    return (await fetch('/auth/sign-out', init)).status;
+  });
+  expect(status).toBe(200);
+  expect(await sessionCookies(context, stack)).toEqual([]);
+}
+
 test.skip(({ isMobile }) => isMobile, 'The spec launches Chromium and WebKit itself');
+// One worker for the whole file, so the two tests share one build and one stack.
+test.describe.configure({ mode: 'default' });
+let stack: Stack;
+let proxy: Server;
+const viaEdge = () => ({ server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` });
+test.beforeAll(async () => {
+  test.setTimeout(300_000);
+  stack = await startDirectOriginSystem(false, true);
+  proxy = await edgeProxy(stack.edgePort);
+});
+test.afterAll(async () => {
+  proxy?.closeAllConnections();
+  proxy?.close();
+  await stack?.close();
+});
+
+test('an emailed code, a passkey and Google each sign in on the app host', async () => {
+  test.setTimeout(30_000);
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    context.setDefaultTimeout(20_000);
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    const options = {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+    } as const;
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { ...options, isUserVerified: true, automaticPresenceSimulation: true },
+    });
+    // Keep to the explicit button: the virtual authenticator can complete autofill first.
+    await page.addInitScript(() => {
+      PublicKeyCredential.isConditionalMediationAvailable = async () => false;
+    });
+    const signedIn = async () => {
+      await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+      await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
+      // Host-only (no leading dot): the app's host owns the session, so Safari keeps it.
+      const cookies = await sessionCookies(context, stack);
+      expect(cookies).toMatchObject([{ domain: new URL(stack.appOrigin).hostname, secure: true, httpOnly: true }]);
+    };
+
+    await test.step('emailed code', async () => {
+      const sent = stack.system.outbox().length;
+      await showEmailForm(page);
+      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+      await page.getByLabel('Email').fill('player@example.test');
+      await page.getByRole('button', { name: 'Send sign-in link' }).click();
+      await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+      const mail = stack.system.outbox()[sent]?.text ?? '';
+      const code = mail.match(/enter this code on the sign-in screen: (\S+)/u)?.[1];
+      if (!code) throw new Error('No sign-in code in the test outbox');
+      await page.getByLabel('Enter code').fill(code);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.getByLabel('Name', { exact: true }).fill('Test player');
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await signedIn();
+      await page.unroute('**/auth/providers');
+    });
+    await test.step('passkey', async () => {
+      await page.goto(`${stack.appOrigin}/settings/account`, { waitUntil: 'domcontentloaded' });
+      const methods = page.getByRole('region', { name: 'Sign-in' });
+      await methods.getByRole('button', { name: 'Add a passkey' }).click();
+      await expect(methods.getByText('Passkey', { exact: true })).toHaveCount(1);
+      await signOut(page, context, stack);
+      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Use a passkey' }).click();
+      await signedIn();
+      await signOut(page, context, stack);
+    });
+    await test.step('Google', async () => {
+      // Google's page sends the browser back to the app's /auth/callback/google with a code.
+      await context.route('https://accounts.google.com/**', (route) => {
+        const asked = new URL(route.request().url()).searchParams;
+        const back = new URL(asked.get('redirect_uri')!);
+        expect(back.href).toBe(`${stack.appOrigin}/auth/callback/google`);
+        back.search = new URLSearchParams({ code: 'google-code', state: asked.get('state')! }).toString();
+        return route.fulfill({ status: 302, headers: { location: back.href } });
+      });
+      await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('button', { name: 'Continue with Google' }).click();
+      await signedIn();
+    });
+  } finally {
+    await browser.close();
+  }
+});
+
 // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
-test('the proxied public app reads /api and /auth on its origin and every asset byte from the asset origin', async ({}, testInfo) => {
+test('the public app reads /api and /auth on its origin and every asset byte from the asset origin', async ({}, testInfo) => {
   test.setTimeout(600_000);
-  const stack = await startDirectOriginSystem(false, true);
-  const proxy = await edgeProxy(stack.edgePort);
   const log: string[] = [];
   try {
     let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
@@ -69,16 +185,14 @@ test('the proxied public app reads /api and /auth on its origin and every asset 
     if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
     else testInfo.annotations.push({ type: 'skipped-engine', description: 'webkit is not installed' });
     for (const [engine, args] of engines) {
-      const browser = await engine.launch({
-        args,
-        proxy: { server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` },
-      });
+      const browser = await engine.launch({ args, proxy: viaEdge() });
       try {
         const context = await browser.newContext({
           ignoreHTTPSErrors: true,
           serviceWorkers: 'block',
           reducedMotion: 'reduce',
         });
+        context.setDefaultTimeout(20_000);
         const page = await context.newPage();
         const requests: Logged[] = [];
         log.push(`# ${engine.name()}`);
@@ -137,9 +251,5 @@ test('the proxied public app reads /api and /auth on its origin and every asset 
   } finally {
     await testInfo.attach('request log', { body: log.join('\n'), contentType: 'text/plain' });
     await writeFile(testInfo.outputPath('request-log.txt'), log.join('\n'));
-    const closed = new Promise<void>((resolve) => proxy.close(() => resolve()));
-    proxy.closeAllConnections();
-    await closed;
-    await stack.close();
   }
 });

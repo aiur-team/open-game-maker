@@ -13,12 +13,16 @@ WEB_PREVIOUS_SHA=''
 # --stage <dir>: build with the same-origin API and copy the payload to <dir> for the internal preview (#1660,
 # ops/bin/ogm-web-preview), and stop: no load check, no upload, no publish record, no Netlify credit.
 STAGE_DIR=''
+# --worker <dir>: the public build for the Cloudflare Worker (#3644, ops/bin/ogm-app-deploy), staged the same way. It
+# reads asset bytes from the public asset origin and carries the Worker's page rules in place of Netlify's.
+WORKER=false
 case "${1:-}" in
   '') ;;
   --dry-run) DRY_RUN=true ;;
   --stage) STAGE_DIR="${2:?usage: $0 --stage <dir>}" ;;
+  --worker) STAGE_DIR="${2:?usage: $0 --worker <dir>}"; WORKER=true ;;
   --nightly) NIGHTLY_SHA="${2:?usage: $0 --nightly <core main SHA>}" ;;
-  *) printf 'usage: %s [--dry-run | --stage <dir>]\n' "$0" >&2; exit 2 ;;
+  *) printf 'usage: %s [--dry-run | --stage <dir> | --worker <dir>]\n' "$0" >&2; exit 2 ;;
 esac
 
 # shellcheck source=deploy-lib.sh
@@ -120,12 +124,14 @@ else
 fi
 INSTANCE_LOGO_URL="$(node "$ROOT/apps/web/tools/instance-branding.mjs")"
 
-# The public app reaches /api and /auth through Netlify's same-site proxy and reads asset bytes from the asset origin,
-# never through Netlify (#3305). Preview stages serve everything from the loopback same-origin proxy.
+# The public app reaches /api and /auth through its host's same-site proxy and reads asset bytes from the asset origin,
+# never through that host (#3305). Preview stages serve everything from the loopback same-origin proxy.
 ASSET_ORIGIN=''
 REDIRECTS=''
-if [[ -z "$STAGE_DIR" ]]; then
+if [[ -z "$STAGE_DIR" || "$WORKER" == true ]]; then
   ASSET_ORIGIN="$(node "$ROOT/apps/web/tools/games-origin.mjs" --asset-origin)"
+fi
+if [[ -z "$STAGE_DIR" ]]; then
   REDIRECTS="$(node "$ROOT/apps/web/tools/redirects.mjs")"
 fi
 if [[ "$DRY_RUN" == true ]]; then
@@ -239,6 +245,7 @@ node "$ROOT/apps/web/tools/stage-prototype.mjs" \
 # its separately captured Goblin Cellar stills.
 cp -R "$ROOT/apps/web/public/proto/art/." "$DEPLOY_DIR/proto/art/"
 if [[ -n "$REDIRECTS" ]]; then printf '%s\n' "$REDIRECTS" >"$DEPLOY_DIR/_redirects"; fi
+if [[ "$WORKER" == true ]]; then cp "$ROOT/services/app-worker/_redirects" "$DEPLOY_DIR/_redirects"; fi
 node "$ROOT/apps/web/tools/webauthn-origins.mjs" "$DEPLOY_DIR"
 if [[ "$INSTANCE_ALL_ASSETS" == 0 && -d "$DEPLOY_DIR/art/packs" ]]; then
   find "$DEPLOY_DIR/art/packs" -maxdepth 1 -type f -name 'synty-*' -delete

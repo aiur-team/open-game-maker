@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# The public app on Cloudflare Workers (#3644): ships one main SHA that passed staging as the Worker ogm-app.
+#
+# usage: ogm-app-deploy <sha> [--dry-run]
+#        ogm-app-deploy rollback
+#
+#   1. refuse unless <sha> is on origin/main, the preview's MVP check passed for it, and Railway's API contains it;
+#   2. build it in a checkout of its own ($state/checkout) with this host's inputs (apps/web/tools/deploy.sh --worker);
+#   3. upload it as a new version, which no player can reach yet;
+#   4. check that version on its own address: the commit, the sign-in page and the games list (check-app.mjs);
+#   5. send every player to it. When the app's public address is on the Worker, check that it shows the new build.
+# A red check in step 4 changes nothing for players; in step 5 it goes back to the version before. `rollback` goes back
+# to that version too, and a second `rollback` stays there. What is live is always read from Cloudflare, so a run can be
+# repeated after it stopped anywhere. --dry-run needs no account: it runs steps 1, 2 and 4 against the local Workers
+# runtime. No command here touches the domain (docs/ops/web-deploy.md).
+#
+# Config, never printed: $OGM_ENV_DIR/web.env holds OGM_CLOUDFLARE_ACCOUNT_ID beside the names deploy.sh reads
+# (OGM_PUBLIC_APP_ORIGIN, OGM_API_PROXY_ORIGIN, VITE_ASSET_ORIGIN); railway-qa.env holds the QA account's session on that
+# API, OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE. The token is ~/.config/ogm/cloudflare/workers.token (0600).
+# exit 0 live, already live, rolled back or dry run; 1 failed, and players still have the version before; 2 failed, look
+# at Cloudflare; 3 refused; 64 bad usage; 65 missing config or token. The last line is always `exit=<n> app-deploy`.
+
+set -uo pipefail
+
+bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=${OGM_REPO:-$(cd -- "$bin_dir/../.." && pwd)}
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+state=${OGM_APP_DEPLOY_STATE:-$HOME/.local/state/ogm/app-deploy}
+railway_state=${OGM_RAILWAY_STATE:-$HOME/.local/state/ogm/railway}
+token_file=${OGM_WORKERS_TOKEN_FILE:-$HOME/.config/ogm/cloudflare/workers.token}
+public_wait=${OGM_APP_PUBLIC_WAIT_SEC:-120}
+
+finish() {
+  printf 'exit=%s app-deploy\n' "$1"
+  exit "$1"
+}
+say() { printf 'app-deploy: %s\n' "$*"; }
+usage() {
+  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  finish 64
+}
+# shellcheck source=deploy-checks.sh
+source "$bin_dir/deploy-checks.sh"
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
+mode=deploy
+case "$1 ${2:-}" in
+  'rollback ') mode=rollback ;;
+  *' --dry-run') mode=dry-run ;;
+  *' ') ;;
+  *) usage ;;
+esac
+sha=$1
+[[ $mode == rollback || $sha =~ ^[0-9a-f]{40}$ ]] || usage
+short=${sha:0:12}
+
+mkdir -p "$state" || finish 65
+exec 9> "$state/.lock"
+flock -n 9 || { say 'another app deploy is running'; finish 3; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-app-deploy.XXXXXX") || finish 1
+dev_pid=
+cleanup() {
+  [[ -z $dev_pid ]] || kill -- "-$dev_pid" 2> /dev/null
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+checkout=$state/checkout
+worker=$checkout/services/app-worker
+token=
+account=$(value "$env_dir/web.env" OGM_CLOUDFLARE_ACCOUNT_ID)
+if [[ $mode != dry-run ]]; then
+  [[ -r $token_file ]] && token=$(tr -d '[:space:]' < "$token_file")
+  [[ -n $token ]] || { say "no Cloudflare token in $token_file"; finish 65; }
+  [[ $account =~ ^[0-9a-f]{32}$ ]] || { say "set OGM_CLOUDFLARE_ACCOUNT_ID in $env_dir/web.env"; finish 65; }
+fi
+
+# wr <command...>: wrangler for this Worker, without prompts or usage reports. It writes scratch files beside its config,
+# and a checkout with new files does not build again, so it gets a copy.
+wr() {
+  [[ -e $work/wrangler.toml ]] || sed "s#^main = \"#&$worker/#" "$worker/wrangler.toml" > "$work/wrangler.toml"
+  CLOUDFLARE_API_TOKEN=$token CLOUDFLARE_ACCOUNT_ID=$account CI=1 FORCE_COLOR=0 \
+    WRANGLER_SEND_METRICS=false WRANGLER_SEND_ERROR_REPORTS=false CLOUDFLARE_CF_FETCH_ENABLED=false \
+    WRANGLER_OUTPUT_FILE_PATH=$work/wrangler.ndjson \
+    "$worker/node_modules/.bin/wrangler" "$@" --config "$work/wrangler.toml" < /dev/null 9>&-
+}
+
+# Read what Cloudflare serves now into live_id and live_sha (the version's tag). Status 1: this Worker does not exist yet.
+live_id= live_sha=
+read_live() {
+  live_id= live_sha=
+  if ! wr deployments status --json > "$work/status.json" 2> "$work/status.err"; then
+    grep -q 'code: 10007' "$work/status.err" && return 1
+    grep -v '^[[:space:]]*$' "$work/status.err" | head -n 4
+    say 'Cloudflare did not say what is live; nothing changed'
+    return 2
+  fi
+  live_id=$(jq -r '.versions | if length == 1 then .[0].version_id else empty end' "$work/status.json" 2> /dev/null)
+  [[ -n $live_id ]] || { say 'players are split between two versions; finish that in the Cloudflare dashboard first'; return 2; }
+  wr versions view "$live_id" --json > "$work/live.json" 2> /dev/null || { say "could not read version $live_id"; return 2; }
+  live_sha=$(jq -r '.annotations["workers/tag"] // empty' "$work/live.json" 2> /dev/null)
+}
+
+# switch_to <version id> <message>: send every player to a version, and confirm it with Cloudflare.
+switch_to() {
+  wr versions deploy "$1@100%" --message "$2" -y > "$work/switch.log" 2>&1 || tail -n 5 "$work/switch.log"
+  read_live && [[ $live_id == "$1" ]]
+}
+
+# note <live|back> <new id> <new sha>: one line per switch, written before it, so that a run that stops half way can
+# still be undone: `<kind> <old id> <old sha> <new id> <new sha> <time>`.
+note() { printf '%s %s %s %s %s %s\n' "$1" "${live_id:--}" "${live_sha:--}" "$2" "$3" "$(date -u +%FT%TZ)" >> "$state/switches"; }
+
+# go_back: to the version that the live one replaced. After going back once it stays there.
+go_back() {
+  local kind to to_sha id='' sha=''
+  read -r kind _ _ to to_sha _ < <(tail -n 1 "$state/switches" 2> /dev/null)
+  if [[ $kind == back && $to == "$live_id" ]]; then
+    say "already back on $to_sha (version $to)"
+    return 0
+  fi
+  read -r id sha < <(awk -v live="$live_id" '$1 == "live" && $4 == live { print $2, $3 }' "$state/switches" 2> /dev/null | tail -n 1)
+  [[ -n $id && $id != - ]] || { say 'no version before this one is noted here; choose one in the dashboard'; return 1; }
+  note back "$id" "$sha"
+  if switch_to "$id" "back to $sha"; then
+    say "players are back on $sha (version $id)"
+    return 0
+  fi
+  say "FAILED to go back to version $id; choose it in the dashboard: Workers & Pages > ogm-app > Deployments"
+  return 1
+}
+
+if [[ $mode == rollback ]]; then
+  # The live checkout's wrangler: a stopped build can leave the other one half installed.
+  worker=$repo/services/app-worker
+  read_live || finish 2
+  go_back && finish 0
+  finish 2
+fi
+
+app_origin=$(value "$env_dir/web.env" OGM_PUBLIC_APP_ORIGIN)
+api_origin=$(value "$env_dir/web.env" OGM_API_PROXY_ORIGIN)
+[[ $app_origin == https://* && $api_origin == https://* ]] ||
+  { say "set OGM_PUBLIC_APP_ORIGIN and OGM_API_PROXY_ORIGIN in $env_dir/web.env"; finish 65; }
+qa_name=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE_NAME)
+qa_cookie=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE)
+[[ -n $qa_name && -n $qa_cookie ]] || { say "set the QA session in $env_dir/railway-qa.env"; finish 65; }
+
+git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
+git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "$short is not on origin/main"; finish 3; }
+staged "$sha" || finish 3
+# The API goes first: an app must not ask for something its API does not have yet.
+api_sha=$(cat "$railway_state/deployed" 2> /dev/null)
+if [[ -n $api_sha ]] && ! git -C "$repo" merge-base --is-ancestor "$sha" "$api_sha" 2> /dev/null; then
+  say "Railway runs ${api_sha:0:12}, which does not contain $short; run ogm-railway-deploy first"
+  finish 3
+fi
+
+"$bin_dir/ogm-web-preview" checkout "$repo" "$checkout" "$sha" > "$work/checkout.log" 2>&1 ||
+  { tail -n 20 "$work/checkout.log"; say 'could not prepare the build checkout'; finish 1; }
+
+first=0
+if [[ $mode == deploy ]]; then
+  read_live
+  case $? in
+    1) first=1 ;;
+    2) finish 2 ;;
+  esac
+  if [[ $live_sha == "$short" ]]; then
+    say "$short is already live (version $live_id)"
+    finish 0
+  fi
+fi
+
+"$checkout/apps/web/tools/deploy.sh" --worker "$work/site" || { say 'the build failed'; finish 1; }
+grep -Fq -- "\"$sha\"" "$work/site/ogm-build.json" || { say 'the build is not the requested commit'; finish 1; }
+bundle=(--assets "$work/site" --var "API_ORIGIN:${api_origin%/}")
+
+# check <origin>: the QA session goes through the environment, never argv.
+check() {
+  OGM_QA_SESSION_COOKIE_NAME=$qa_name OGM_QA_SESSION_COOKIE=$qa_cookie \
+    node "$checkout/apps/web/tools/check-app.mjs" "$1" "$sha"
+}
+
+if [[ $mode == dry-run ]]; then
+  wr versions upload "${bundle[@]}" --dry-run --outdir "$work/bundle" > "$work/upload.log" 2>&1 ||
+    { tail -n 20 "$work/upload.log"; say 'wrangler refused the Worker'; finish 1; }
+  set -m
+  wr dev "${bundle[@]}" --ip 127.0.0.1 --port 0 --inspector-port 0 --local-protocol https --upstream-protocol https \
+    --persist-to "$work/runtime" --show-interactive-dev-session=false > "$work/dev.log" 2>&1 &
+  dev_pid=$!
+  set +m
+  local_origin=
+  for _ in {1..120}; do
+    local_origin=$(sed -n 's#.*Ready on \(https://127\.0\.0\.1:[0-9]*\).*#\1#p' "$work/dev.log" | head -n 1)
+    [[ -z $local_origin ]] || break
+    sleep 0.5
+  done
+  [[ -n $local_origin ]] || { tail -n 20 "$work/dev.log"; say 'the local Workers runtime did not start'; finish 1; }
+  check "$local_origin" || { say "[dry-run] $short is not ready"; finish 1; }
+  say "[dry-run] $short works in the local Workers runtime; a real run uploads it, checks it again and switches to it"
+  finish 0
+fi
+
+if ((first)); then
+  # Cloudflare takes a new version only for a Worker that exists. No domain points at it yet, and it has no tag, so an
+  # interrupted first run never counts as deployed.
+  wr deploy "${bundle[@]}" --message "create, from $sha" > "$work/create.log" 2>&1 ||
+    { tail -n 20 "$work/create.log"; say 'could not create the Worker'; finish 1; }
+  say 'created the Worker ogm-app'
+fi
+
+: > "$work/wrangler.ndjson"
+wr versions upload "${bundle[@]}" --tag "$short" --message "main $sha" > "$work/upload.log" 2>&1 ||
+  { tail -n 20 "$work/upload.log"; say 'the upload failed; players still have the version before'; finish 1; }
+grep '"type":"version-upload"' "$work/wrangler.ndjson" | tail -n 1 > "$work/upload.json"
+new_id=$(jq -r '.version_id // empty' "$work/upload.json" 2> /dev/null)
+url=$(jq -r '.preview_url // empty' "$work/upload.json" 2> /dev/null)
+[[ -n $new_id && $url == https://* ]] || {
+  say 'the new version has no address of its own to check; open Workers & Pages in the dashboard once, so that the'
+  say 'account gets a workers.dev name. Players still have the version before'
+  finish 1
+}
+say "uploaded $short as version $new_id"
+check "$url" || { say "$short is not ready; players still have the version before"; finish 1; }
+
+# Read it again: the build took minutes. The version that only created the Worker is nothing to go back to.
+read_live || finish 2
+[[ -n $live_sha ]] || live_id=
+note live "$new_id" "$short"
+if ! switch_to "$new_id" "main $sha"; then
+  say "Cloudflare did not confirm the switch; it reports version ${live_id:-unknown} (${live_sha:-no tag}) as live"
+  finish 2
+fi
+say "players now get $short"
+
+# Before the domain switch the public address is still Netlify's, and there is nothing to check there.
+marker() { curl --silent --max-time 10 --dump-header "$work/marker.head" -H 'Cache-Control: no-cache' "${app_origin%/}/ogm-build.json"; }
+marker > "$work/marker.json"
+if ! grep -qi '^server: cloudflare' "$work/marker.head" 2> /dev/null; then
+  say "${app_origin#https://} is not on Cloudflare yet; nothing changed for players"
+  finish 0
+fi
+start=$SECONDS
+until [[ $(jq -r '.sha // empty' "$work/marker.json" 2> /dev/null) == "$sha" ]]; do
+  if ((SECONDS - start >= public_wait)); then
+    say "${app_origin#https://} does not show $short after ${public_wait} s"
+    go_back && finish 1
+    finish 2
+  fi
+  sleep "${OGM_APP_PUBLIC_POLL_SEC:-3}"
+  marker > "$work/marker.json"
+done
+say "${app_origin#https://} shows $short"
+finish 0

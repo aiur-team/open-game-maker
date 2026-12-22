@@ -160,6 +160,8 @@ function createAuthInstance(
     advanced: {
       ...(publicApi && { useSecureCookies: true, crossSubDomainCookies: { enabled: true, domain: publicApi.domain } }),
       database: { generateId: ({ model }) => (model === 'user' ? `u_${randomUUID()}` : randomUUID()) },
+      // Its own sign-in limit counts by the address clientIp() reads, not by a proxy's.
+      ipAddress: { ipAddressHeaders: ['x-nf-client-connection-ip', 'x-forwarded-for'] },
     },
     telemetry: { enabled: false },
     // Better Auth interpolates request values into messages, so only retain the stable severity.
