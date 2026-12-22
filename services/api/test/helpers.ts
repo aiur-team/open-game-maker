@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import { FsBlobStore } from '@ogm/blob-store';
 import type { Principal } from '@ogm/contracts';
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import { createApp } from '../src/app/app.js';
@@ -10,6 +10,7 @@ import { createAppEvents } from '../src/app/events.js';
 import { createRegistry } from '../src/app/registry.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import type { AppDeps, LogLine } from '../src/app/types.js';
+import { migratedDb } from './migrated-db.js';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 
 export const INTERNAL_TOKEN = 'internal-token-for-tests-0123456789';
@@ -49,8 +50,7 @@ export function installUsers(deps: AppDeps, users: readonly TestUser[]): void {
 export const asUser = (userId: string): Record<string, string> => ({ 'x-test-user': userId });
 
 export function makeDeps(): AppDeps & { lines: LogLine[] } {
-  const { sqlite, db } = openDb(':memory:');
-  migrate({ sqlite });
+  const { sqlite, db } = migratedDb();
   const lines: LogLine[] = [];
   const privateDirectory = testTempDir('ogm-api-private-');
   const log = (line: LogLine) => {

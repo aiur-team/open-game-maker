@@ -2,6 +2,8 @@ import { cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import sharp from 'sharp';
+
 import { run, type RunOptions } from '../src/cli.js';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 
@@ -11,6 +13,13 @@ const FIXTURE = fileURLToPath(new URL('../../asset-cards/test/fixtures/library',
 
 export function tempDir(prefix = 'gm-cli-'): string {
   return testTempDir(prefix);
+}
+
+/** A 32x32 PNG of one colour. */
+export function flat(color: string): Promise<Buffer> {
+  return sharp({ create: { width: 32, height: 32, channels: 3, background: color } })
+    .png()
+    .toBuffer();
 }
 
 /** A writable copy of the asset-cards fixture library. */
