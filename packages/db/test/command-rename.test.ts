@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { expectedMigrations } from './migration-fixtures.js';
+import { migrationsFrom } from './migration-fixtures.js';
 
 const RENAME = '20261109125710_command_rename.sql';
 const dirs: string[] = [];
@@ -43,7 +43,7 @@ describe('command rename migration', () => {
       VALUES ('m_2', 'j_1', '2026-11-08T10:01:00.000Z', 'agent', 'text', 'hello');
     `);
 
-    expect(migrate({ sqlite }).applied).toEqual(expectedMigrations.slice(expectedMigrations.indexOf(RENAME)));
+    expect(migrate({ sqlite }).applied).toEqual(migrationsFrom(RENAME));
 
     expect(sqlite.prepare('SELECT decision_id, version, status FROM commands').all()).toEqual([
       { decision_id: 'd_1', version: 2, status: 'open' },

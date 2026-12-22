@@ -141,4 +141,12 @@ describe('games CDN Worker (#3324)', () => {
     expect((await get('/g/g_private/b1/../secret', valid())).status).toBe(404);
     expect((await get('/g/g_private/b1/index.html', valid(), 'POST')).status).toBe(405);
   });
+
+  // The bare domain is the marketing site: with it here, browsers refuse every game inside the app (#3644).
+  it("lets the app's own address frame a game by default", async () => {
+    const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
+    const canonical = /<link rel="canonical" href="([^"]+)\/"/u.exec(await read('../../../apps/web/index.html'))?.[1];
+    expect(canonical).toMatch(/^https:/u);
+    expect(await read('../wrangler.toml')).toContain(`APP_ORIGINS = "${canonical}"`);
+  });
 });
