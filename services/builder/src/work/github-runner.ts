@@ -28,6 +28,8 @@ export type GitHubWorkRunnerDeps = {
   events?: WorkEventLog;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
+  /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
+  stopWorker?: (ref: WorkRef) => Promise<void>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -185,6 +187,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
             state: 'closed',
             state_reason: 'not_planned',
           });
+          // After the close, so the launcher cannot start the ticket again.
+          await deps.stopWorker?.(ref);
           return true;
         },
         { reason },
