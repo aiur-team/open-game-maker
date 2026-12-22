@@ -36,6 +36,8 @@ export function categoryItem(
     image: categoryPath.length > 1 ? sample?.image : undefined,
     imageMode: sample?.imageMode,
     kind: icons[categoryPath.at(-1)!] ?? sample?.kind,
+    // An album is a pack, and its generated art follows the pack.
+    packId: categoryPath[0] === 'audio' ? categoryPath[3] : undefined,
   };
 }
 

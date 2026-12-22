@@ -1,7 +1,7 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { openStep, packAssets, stubCatalogue } from './new-game-browser.testing';
+import { openStep, packAssets, press, stubCatalogue } from './new-game-browser.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 afterEach(() => {
@@ -24,6 +24,18 @@ it('gives an album, its tracks and its row in the filter the same picture', { ti
   expect(pictures).toHaveLength(5);
   expect(new Set(pictures).size).toBe(1);
   expect(art(screen.getByRole('group', { name: 'Beats' }))[0]).not.toBe(pictures[0]);
+});
+
+it('keeps the picture of an album that is rated as one thing', { timeout: 30_000 }, async () => {
+  stubCatalogue(packAssets('Beats', 'music', 501));
+  openStep('audio', 'music', 'chiptune');
+  await press('Rate all of Beats');
+  const review = within(screen.getByRole('dialog', { name: 'Beats' }));
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs up' }));
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  await press(/^Edit ratings/);
+  const [album] = art(screen.getByRole('group', { name: 'Beats', hidden: true }));
+  expect(art(screen.getByRole('dialog', { name: 'Ratings' }))).toEqual([album]);
 });
 
 it('shows a real cover wherever there is one', { timeout: 30_000 }, async () => {
