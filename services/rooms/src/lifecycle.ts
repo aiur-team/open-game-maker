@@ -5,7 +5,7 @@ export type EndReason = 'host-left' | 'owner-closed' | 'idle' | 'revoked' | 'aba
 export type RoomTimings = {
   ownerReconnectSec: number;
   playerReconnectSec: number;
-  /** A v2 seat's rejoin window, for every seat including the creator's (#497 §3.6). */
+  /** A v2 seat's rejoin window in a running match, for every seat including the creator's (#497 §3.6). */
   seatReconnectSec: number;
   /** How long a connected seat of a running per-seat match may send nothing before it is treated as gone (#3379). */
   seatSilentSec: number;
@@ -34,6 +34,15 @@ export function roomTimings(overrides?: Partial<RoomTimings>): RoomTimings {
     callbackRetryMs: overrides?.callbackRetryMs ?? DEFAULT_ROOM_TIMINGS.callbackRetryMs,
   };
 }
+
+/**
+ * Only a running match waits its full window for a missing player. In a lobby the others want to press Start, and a page
+ * that is connected answers within this time or not at all.
+ */
+export const shortWaitMs = ({ seatReconnectSec }: RoomTimings): number => Math.min(seatReconnectSec, 30) * 1_000;
+
+export const rejoinWaitMs = (timings: RoomTimings, match: { epoch: string; startAt: number }): number =>
+  match.epoch !== '' && Date.now() >= match.startAt ? timings.seatReconnectSec * 1_000 : shortWaitMs(timings);
 
 export async function postEnded(input: {
   apiInternalUrl: string;

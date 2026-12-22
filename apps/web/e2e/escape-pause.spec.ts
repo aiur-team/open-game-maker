@@ -48,15 +48,17 @@ for (const capability of ['creator', 'player'] as const)
     const frame = await openGame(page, capability);
     await frame.getByRole('button', { name: 'Play' }).click();
     await frame.locator('canvas').click();
-    for (const count of [1, 2]) {
+    for (let round = 0; round < 2; round++) {
       await page.keyboard.press('Escape');
       await expect(paused(page)).toBeVisible();
       await expect.poll(() => gameState(frame)).toMatchObject({ paused: true });
       await page.keyboard.press('Escape');
       await expect(paused(page)).toBeHidden();
       await expect.poll(() => gameState(frame)).toMatchObject({ paused: false });
+      /* The game counts on every step while Enter is down, so one press on a slow machine counts more than once. */
+      const before = (await gameState(frame))!.count;
       await page.keyboard.press('Enter');
-      await expect.poll(() => gameState(frame)).toMatchObject({ count });
+      await expect.poll(async () => (await gameState(frame))!.count).toBeGreaterThan(before);
     }
   });
 

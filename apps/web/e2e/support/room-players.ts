@@ -52,9 +52,18 @@ export async function startMatch(room: Room, pages: readonly Page[]): Promise<vo
   for (const page of pages) await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
 }
 
-export async function withRoom(run: (room: Room, harness: Harness) => Promise<void>, maxPlayers = 2): Promise<void> {
-  // One second stands for the thirty that a seat waits. The pages' own clocks jump over the two minutes.
-  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec: 1 } });
+/** The match goes on in this page. */
+export async function playsOn(page: Page, ticks = 30): Promise<void> {
+  const tick = (await inGame(page, ({ clock }) => clock.tick))!;
+  await expect.poll(() => inGame(page, ({ clock }) => clock.tick)).toBeGreaterThan(tick + ticks);
+}
+
+/** One second stands for the time that a seat waits. The pages' own clocks jump over the two minutes. */
+export async function withRoom(
+  run: (room: Room, harness: Harness) => Promise<void>,
+  { maxPlayers = 2, seatReconnectSec = 1 }: { maxPlayers?: number; seatReconnectSec?: number } = {},
+): Promise<void> {
+  const harness = await startHarness({ timings: { ...defaultTimings, seatReconnectSec } });
   try {
     const room = await newRoom(harness.testServer, {
       ...pin,
@@ -136,6 +145,18 @@ export async function lookAway({ page, line, userId }: Player, room: Room): Prom
   line.cut();
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
+}
+
+/** A few seconds in another app, on a phone: its page draws no frame and runs no timer, and loses its connection. */
+export async function sleep({ page, line }: Player, room: Room): Promise<void> {
+  const since = Date.now();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+  await setHidden(page, true);
+  await expect.poll(() => room.state.pausedAt).not.toBe(0);
+  line.cut();
+  await expect.poll(() => [...room.state.seats].every(({ connected }) => connected)).toBe(false);
+  await page.clock.fastForward(Date.now() - since);
+  await page.clock.resume();
 }
 
 export async function comeBack({ page, line }: Player, room: Room): Promise<void> {

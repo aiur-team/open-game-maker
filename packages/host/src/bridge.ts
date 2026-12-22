@@ -17,11 +17,14 @@ import {
 } from '@ogm/iframe-bridge';
 
 import {
+  blocksPrivateGameMessage,
   blocksPrivateHostMessage,
   canApply,
   editorMessages,
   ignoredStartBindings,
+  neededMessages,
   parseInbound,
+  survivedAsFault,
   type InboundEnvelope,
 } from './bridge-inbound.js';
 import { createLiveEditBridge } from './live-edit.js';
@@ -68,6 +71,7 @@ export class HostBridge {
   private readonly handlers = new Map<string, Set<(payload: unknown, replyTo?: string) => void>>();
   private readonly errors = new Set<(failure: HostFailure) => void>();
   private readonly queued: HostToGame[] = [];
+  private readonly needed = new Set<string>();
   private readonly recentDrops: number[] = [];
   private readonly now: () => number;
   private resolveReady!: (payload: ReadyPayload) => void;
@@ -154,6 +158,7 @@ export class HostBridge {
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
     if (this.options.ownedData && blocksPrivateHostMessage(type, parsed.data)) return undefined;
+    if (neededMessages.has(type)) this.needed.add(parsed.data.id);
     if (!this.readyPayload && parsed.data.t !== 'scenes.result') {
       this.queued.push(parsed.data);
       return parsed.data.id;
@@ -365,18 +370,9 @@ export class HostBridge {
     if (this.closed || message.t === 'hello') return;
     const parsed = gameToHostSchema.safeParse(message);
     if (!parsed.success) return;
+    parsed.data = survivedAsFault(parsed.data, this.needed);
     const { t: type } = parsed.data;
-    if (
-      this.options.ownedData &&
-      (type === 'event' ||
-        type === 'fault' ||
-        type === 'audio.relay' ||
-        type === 'report.captured' ||
-        type === 'capture.frame' ||
-        type === 'test.result' ||
-        /^(?:net\.|host\.external\.)/u.test(type))
-    )
-      return;
+    if (this.options.ownedData && blocksPrivateGameMessage(type)) return;
     if (parsed.data.t === 'ready') {
       if (parsed.data.payload.protocol !== SDK_PROTOCOL) {
         return this.fatal('protocol-mismatch', `expected protocol ${SDK_PROTOCOL}`);

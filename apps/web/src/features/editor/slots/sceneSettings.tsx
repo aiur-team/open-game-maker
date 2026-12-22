@@ -8,7 +8,7 @@ import { pushToast } from '../../../lib/notify/slice';
 import { EditorFields } from '../fields/EditorFields';
 import { scenesChip, shownFields } from '../scenes/open-in-game';
 import { decideScene, keepListed, sceneList, sceneName, type ListedScene } from '../scenes/scene-api';
-import { draftNote } from '../scenes/scene-note';
+import { draftNote, refusedNow } from '../scenes/scene-note';
 import {
   isDrawingSaved,
   reopenScene,
@@ -38,6 +38,7 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
   const chip = scenesChip([category]);
   const name = work.settings?.name ?? scene.name ?? sceneName(scene);
   const title = sceneName(scene);
+  const refused = refusedNow(work.refused, scene, work);
   usePanelTrail(
     useMemo(
       () => [{ label: title, open: () => openSettings(undefined) }, { label: 'Settings' }],
@@ -89,7 +90,7 @@ function Settings({ category, scene }: { category: EditorCategory; scene: Listed
               onCheckedChange={(inPool) => edit({ inPool })}
             />
           </GlassDevControl>
-          <output className="scene-refused">{work.refused === undefined ? null : draftNote(work.refused)}</output>
+          <output className="scene-refused">{refused === undefined ? null : draftNote(refused)}</output>
         </>
       ) : null}
       <div className="two">
