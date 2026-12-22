@@ -33,8 +33,9 @@ import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } fro
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
 import { FrameDesigns, type DesignRefused } from './frame-designs';
+import { frameCapabilities } from './frame-capabilities';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
-import { FrameSceneWork, SCENE_CAPABILITIES, type FrameScenes } from './frame-scenes';
+import { FrameSceneWork, type FrameScenes } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
 import { declaredPanelState } from './panel-reports';
 import { ownPauseKeys } from './pause-keys';
@@ -205,6 +206,8 @@ export type MountGameFrameOptions = {
   params?: Readonly<Record<string, string>>;
   /** Load an initial save while a compatible SDK holds simulation. */
   startupRestore?(manifest: GameManifest): Promise<SaveData<unknown> | undefined>;
+  /** The player pressed Restart (see `frameCapabilities`). */
+  restart?: boolean;
   /** A failed continuation must not resume play from a different state. */
   failStartupOnRestoreError?: boolean;
   onStartupRestored?(): void;
@@ -455,14 +458,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       gateEntryAudio: options.gateEntryAudio,
       ...(options.startupRestore ? { startupHold: true } : {}),
       playerIndex: 0,
-      capabilities: [
-        ...SCENE_CAPABILITIES,
-        'events.achievement',
-        ...(options.roomRequests && options.onRoomMessage ? ['multiplayer'] : []),
-        ...(options.hostBack ? ['host.back'] : []),
-        ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
-        ...(options.runOptions ? ['host.runOptions'] : []),
-      ],
+      capabilities: frameCapabilities(options),
       ...(hostAudio
         ? {
             audioOutput: {

@@ -139,3 +139,18 @@ export function requirePrincipal<K extends Exclude<Principal['kind'], 'anonymous
   if (!(kinds as readonly string[]).includes(principal.kind)) throw new HttpError(403, 'forbidden');
   return principal as Extract<Principal, { kind: K }>;
 }
+
+/**
+ * Routes for people who make games: makers, maintainers and admins. An invited editor is a maker, because an account that
+ * becomes a player loses its edit access (auth/allow-list.ts).
+ */
+export function makersOnly(): MiddlewareHandler<ApiBindings> {
+  return async (c, next) => {
+    if (c.req.method !== 'OPTIONS') {
+      const { capability, platformRole } = requirePrincipal(c, ['user']);
+      if (capability !== 'creator' && platformRole !== 'admin' && platformRole !== 'maintainer')
+        throw new HttpError(403, 'forbidden');
+    }
+    await next();
+  };
+}
