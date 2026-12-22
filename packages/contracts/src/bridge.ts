@@ -17,7 +17,7 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
-import { SceneHeadSchema, SceneRefSchema } from './scene.js';
+import { SceneEntrySchema, SceneHeadSchema, SceneOpeningSchema, SceneRefSchema } from './scene.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
@@ -41,6 +41,8 @@ export const SDK_PROTOCOL = 1;
 /** Host-side caps the OGM-021 bridge enforces; saves are routed separately. */
 export const BRIDGE_MAX_BYTES = 262_144;
 export const BRIDGE_MAX_MSGS_PER_S = 120;
+/** The SDK's own answer to `editor.scene.load` when no hook ran. Every other reason is the game's. */
+export const SCENE_LOADING_UNAVAILABLE = 'Scene loading is unavailable';
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
 
@@ -72,10 +74,8 @@ const testRestore = z.looseObject({ save, tick: z.number().int().nonnegative().o
 const playMode = z.enum(['play', 'edit']);
 const testMs = z.looseObject({ ms: z.number().min(0) });
 const cameraCommand = z.looseObject({ mode: z.enum(['follow', 'free']), target: z.string().min(1).optional() });
-const editorOperationResult = z.discriminatedUnion('ok', [
-  z.looseObject({ ok: z.literal(true) }),
-  z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
-]);
+const failedOperation = z.looseObject({ ok: z.literal(false), reason: z.string().max(200) });
+const editorOperationResult = z.discriminatedUnion('ok', [z.looseObject({ ok: z.literal(true) }), failedOperation]);
 
 /** What the seats of a match send each other: the game sends and receives the same messages. */
 const seatMessages = [
@@ -142,7 +142,7 @@ export const hostToGameSchema = z
           requestId: messageId,
           ok: z.literal(true),
           kind: z.literal('list'),
-          scenes: z.array(SceneRefSchema),
+          scenes: z.array(SceneEntrySchema),
         }),
         z.strictObject({ requestId: messageId, ok: z.literal(true), kind: z.literal('read'), head: SceneHeadSchema }),
         z.strictObject({ requestId: messageId, ok: z.literal(false) }),
@@ -155,7 +155,7 @@ export const hostToGameSchema = z
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
     /** Open the selected revision in an editing session. The game owns how it renders the document. */
-    envelope('editor.scene.load', SceneHeadSchema),
+    envelope('editor.scene.load', SceneOpeningSchema),
     envelope(
       'editor.arena',
       z.looseObject({
@@ -343,7 +343,8 @@ export const gameToHostSchema = z
     envelope(
       'scenes.request',
       z.union([
-        z.strictObject({ requestId: messageId, kind: z.literal('list') }),
+        /** `fields` asks for each scene's values too. Only a host with the `scenes.fields` capability knows it. */
+        z.strictObject({ requestId: messageId, kind: z.literal('list'), fields: z.literal(true).optional() }),
         z.strictObject({ requestId: messageId, kind: z.literal('read'), ref: SceneRefSchema }),
       ]),
     ),
@@ -367,6 +368,10 @@ export const gameToHostSchema = z
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
+        /** `editor.scene.load` may carry a scene's `fields`. */
+        sceneFields: z.boolean().optional(),
+        /** `editor.scene.load` may ask for a run that holds the scene (`try`). */
+        sceneTry: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -403,7 +408,14 @@ export const gameToHostSchema = z
     envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
     envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
-    envelope('editor.scene.loaded', editorOperationResult),
+    /** With `ok`, `refused` says why the scene on screen may not go into the game's pool. */
+    envelope(
+      'editor.scene.loaded',
+      z.discriminatedUnion('ok', [
+        z.looseObject({ ok: z.literal(true), refused: z.string().min(1).max(200).optional() }),
+        failedOperation,
+      ]),
+    ),
     envelope(
       'editor.panels.set',
       z.looseObject({
