@@ -270,9 +270,7 @@ const routes = new Hono<ApiBindings>()
           reportId: report.id,
           signature: sig.signature,
           route: report.route,
-          ...(report.capturesJson && captures && report.capturesJson === JSON.stringify(captures)
-            ? { capturesStored: captures.length }
-            : {}),
+          ...(captures && report.capturesJson === JSON.stringify(captures) ? { capturesStored: captures.length } : {}),
         };
         if (intake.duplicate) {
           if (report.jobId) response.jobId = report.jobId;
