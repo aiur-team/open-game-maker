@@ -5,6 +5,7 @@ import {
   failedReleaseSnapshotPrefix,
   releaseCheck,
   releaseCheckPrefix,
+  releaseFailed,
 } from '../releases/release-check-store.js';
 
 export type PublishedBuild = { game_id: string; build_id: string; visibility: string };
@@ -25,25 +26,25 @@ export function publishedBuilds(deps: AppDeps): PublishedBuild[] {
     .all(releaseCheckPrefix);
 }
 
-export function currentPublishedBuild(deps: AppDeps, gameId: string): string | undefined {
-  if (!deps.config.artifactReleaseGate) {
-    // Before #1473 a game's playable build was its main branch's tested build; no game has a release yet (#1505).
-    return deps.sqlite
-      .prepare<[string, string], { build_id: string }>(
-        `
+function mainBuild(deps: AppDeps, gameId: string) {
+  return deps.sqlite
+    .prepare<[string, string], { build_id: string }>(
+      `
     SELECT b.id AS build_id FROM games g
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.id = br.latest_build_id AND b.game_id = g.id
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
   `,
-      )
-      .get(gameId, releaseCheckPrefix)?.build_id;
-  }
+    )
+    .get(gameId, releaseCheckPrefix);
+}
+
+function releasedBuild(deps: AppDeps, gameId: string) {
   return deps.sqlite
-    .prepare<[string, string], { build_id: string }>(
+    .prepare<[string, string], { build_id: string; release_id: string; visibility: string }>(
       `
-    SELECT b.id AS build_id FROM games g
+    SELECT b.id AS build_id, r.id AS release_id, g.visibility FROM games g
     JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
     JOIN builds b ON b.id = r.build_id AND b.game_id = g.id
     JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = b.id
@@ -51,11 +52,33 @@ export function currentPublishedBuild(deps: AppDeps, gameId: string): string | u
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
   `,
     )
-    .get(gameId, releaseCheckPrefix)?.build_id;
+    .get(gameId, releaseCheckPrefix);
 }
 
-/* A player may hold either the current published build or the released one: with the release gate off they differ
- * when a publish failed after its build step, and the play shell frames the release (#3422). */
+/* The version players get. `released` says that its release decides the design as well, not the head of main.
+ * With the release gate off, a listed game plays its live release: every publish moves main first, so main can hold a
+ * build whose release was refused (#3731). Any other game plays main's tested build: a private game's newest builds
+ * reach its family without a release, and before #1473 no game had one (#1505). */
+export function playerBuild(deps: AppDeps, gameId: string): { buildId: string; released: boolean } | undefined {
+  const release = releasedBuild(deps, gameId);
+  if (deps.config.artifactReleaseGate) return release && { buildId: release.build_id, released: true };
+  if (release?.visibility === 'listed' && !releaseFailed(deps, release.release_id))
+    return { buildId: release.build_id, released: true };
+  const main = mainBuild(deps, gameId);
+  return main && { buildId: main.build_id, released: false };
+}
+
+export function currentPublishedBuild(deps: AppDeps, gameId: string): string | undefined {
+  return playerBuild(deps, gameId)?.buildId;
+}
+
+/** The version the people who make a game work on. With the release gate off that is main's, refused release or not. */
+export function newestBuild(deps: AppDeps, gameId: string): string | undefined {
+  return deps.config.artifactReleaseGate ? currentPublishedBuild(deps, gameId) : mainBuild(deps, gameId)?.build_id;
+}
+
+/* A player may hold either the current published build or the released one: with the release gate off a private game
+ * plays main while the play shell can still frame its release (#3422). */
 export function servesBuild(deps: AppDeps, gameId: string, buildId: string): boolean {
   return (
     currentPublishedBuild(deps, gameId) === buildId ||
@@ -70,13 +93,14 @@ export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
  * logged ~70 `not_allowed` denials on 2026-12-05, each seconds after a newer build (#2090). A build a player already
  * holds a grant for stays playable for a while after its latest release is replaced by a new publish; a delist, an
  * unpublish or a rollback away from it still revokes it at once, and no new grant is issued for a replaced build.
- * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. */
+ * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. With the
+ * release gate off, main's next build replaces every build of a game that plays main, and one that was never released. */
 export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: string, now = Date.now()): boolean {
   if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return false;
-  const row = deps.config.artifactReleaseGate
-    ? deps.sqlite
-        .prepare<[string, string, string, string], { superseded_at: string | null }>(
-          `
+  const gateOff = !deps.config.artifactReleaseGate;
+  const release = deps.sqlite
+    .prepare<[string, string, number, string, string], { superseded_at: string | null }>(
+      `
     WITH RECURSIVE target AS (
       SELECT game_id, build_id, MIN(seq) AS first_seq FROM releases
       WHERE game_id = ? AND build_id = ? GROUP BY game_id, build_id
@@ -84,7 +108,8 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
       SELECT r.id, r.build_id, r.seq, r.predecessor_release_id, r.kind, r.published_at, NULL
       FROM target t JOIN games g ON g.id = t.game_id
       JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
-      WHERE g.delisted_at IS NULL AND g.release_state = 'released' AND r.seq > t.first_seq AND r.build_id <> t.build_id
+      WHERE g.delisted_at IS NULL AND (g.release_state = 'released' OR ?) AND r.seq > t.first_seq
+        AND r.build_id <> t.build_id
       UNION ALL
       SELECT r.id, r.build_id, r.seq, r.predecessor_release_id, r.kind, r.published_at, serving.published_at
       FROM serving JOIN releases r ON r.id = serving.predecessor_id
@@ -100,20 +125,25 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || r.id)
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id || ':' || s.sha256)
   `,
-        )
-        .get(gameId, buildId, failedReleasePrefix, failedReleaseSnapshotPrefix)
-    : deps.sqlite
-        .prepare<[string, string], { superseded_at: string | null }>(
-          `
+    )
+    .get(gameId, buildId, gateOff ? 1 : 0, failedReleasePrefix, failedReleaseSnapshotPrefix);
+  const row =
+    release ??
+    (gateOff
+      ? deps.sqlite
+          .prepare<[string, string, number], { superseded_at: string | null }>(
+            `
     SELECT MIN(n.created_at) AS superseded_at FROM games g
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.id = ? AND b.game_id = g.id AND b.branch_id = br.id
     JOIN builds n ON n.game_id = g.id AND n.branch_id = br.id AND n.created_at > b.created_at
     WHERE g.id = ? AND g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
       AND n.status = 'tested' AND n.artifact = 'present'
+      AND NOT (? AND EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
   `,
-        )
-        .get(buildId, gameId);
+          )
+          .get(buildId, gameId, playerBuild(deps, gameId)?.released ? 1 : 0)
+      : undefined);
   const supersededAt = row?.superseded_at ? Date.parse(row.superseded_at) : NaN;
   return Number.isFinite(supersededAt) && now - supersededAt < SUPERSEDED_BUILD_GRACE_MS;
 }
