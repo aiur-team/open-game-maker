@@ -8,7 +8,7 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
-import { lockEntrySchema } from './assets.js';
+import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
@@ -96,7 +96,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('lock_slot_assets'),
       gameId: Identifier,
-      entries: z.array(lockEntrySchema).min(1).max(20),
+      entries: z.array(lockEntrySchema).min(1).max(SLOT_ASSET_LIMIT),
     })
     .strict(),
   z

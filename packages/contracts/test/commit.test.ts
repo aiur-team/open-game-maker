@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { SLOT_ASSET_LIMIT } from '../src/assets.js';
 import { BoundaryVerdict, CommitOp, CommitResult, GAMES_ROOT, gameFolder } from '../src/commit.js';
 
 const operations = [
@@ -67,6 +68,28 @@ describe('CommitOp', () => {
     { kind: 'set_visibility', gameId: 'game-1', visibility: 'internal' },
   ])('refuses an invalid operation %#', (operation) => {
     expect(CommitOp.safeParse(operation).success).toBe(false);
+  });
+});
+
+describe('lock_slot_assets', () => {
+  const lock = (count: number) => ({
+    kind: 'lock_slot_assets',
+    gameId: 'game-1',
+    entries: Array.from({ length: count }, (_, index) => ({
+      id: `t1:music/track-${index}@1`,
+      path: `track-${index}.ogg`,
+      sha256: 'a'.repeat(64),
+      source: 'library',
+      license: 'CC0-1.0',
+      rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+      added: '2026-12-22',
+    })),
+  });
+
+  it('takes a whole album in one commit, up to the limit one editor change has', () => {
+    expect(CommitOp.safeParse(lock(40)).success).toBe(true);
+    expect(CommitOp.safeParse(lock(SLOT_ASSET_LIMIT)).success).toBe(true);
+    expect(CommitOp.safeParse(lock(SLOT_ASSET_LIMIT + 1)).success).toBe(false);
   });
 });
 

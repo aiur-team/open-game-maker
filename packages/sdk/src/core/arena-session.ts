@@ -2,7 +2,7 @@ import type { HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest, SaveData } from '@ogm/contracts/game';
 
 import { STEP_MS } from './clock.js';
-import { declaredArenaIds } from './editor-declarations.js';
+import { arenaDeclares } from './editor-declarations.js';
 import type { SendEnvelope } from './host-api.js';
 import type { RngState } from './rng.js';
 import type { RuntimeImpl } from './runtime.js';
@@ -65,7 +65,7 @@ export function createArenaSession<D, S>(options: {
       const manifest = options.getManifest();
       // The host's optimistic layout can include a placement the game rejected.
       const layout = phase === 'close' ? lastAppliedLayout : envelope.payload.layout;
-      const declared = declaredArenaIds(manifest);
+      const declares = arenaDeclares(manifest);
       const acknowledge = () => {
         if ((phase === 'reset' || phase === 'close') && operationId)
           options.send('editor.arenaApplied', { phase, operationId }, envelope.id);
@@ -114,9 +114,9 @@ export function createArenaSession<D, S>(options: {
           return;
         }
         if (
-          !declared ||
+          !declares ||
           !active.instance.editorArena ||
-          layout.some((item) => !declared.has(item.enemy)) ||
+          !layout.every(declares) ||
           (phase !== 'reset' && phase !== 'close' && active.mode !== 'edit')
         ) {
           reportArenaFailure('arena is unavailable');

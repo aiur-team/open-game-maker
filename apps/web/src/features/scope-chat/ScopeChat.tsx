@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
@@ -10,6 +10,7 @@ import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
 import { Conversation } from '../build-chat/Conversation';
 import { newGameAssetDraftKey } from '../build-chat/asset-draft';
+import { useChatConfirmation } from '../build-chat/useChatConfirmation';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit';
@@ -101,6 +102,19 @@ function ScopeChatView({
     if (scopeSession.sessionId) onSession?.(scopeSession.sessionId);
   }, [onSession, scopeSession.sessionId]);
 
+  const confirmation = useChatConfirmation(session?.user?.id, scopeSession.jobId ?? gameId);
+  const finishSignIn = (confirmed: boolean) => {
+    confirmation.finish(confirmed);
+    if (confirmed) void (scopeSession.jobId ? scopeSession.refresh() : scopeSession.tryAgain());
+  };
+  // Without a draft nothing works until the sign-in, so the step opens at once, and again when a message joins the
+  // queue. An open draft waits for a send, so a poll never interrupts typing.
+  const cannotOpen = scopeSession.status === 'reauthenticate' && !scopeSession.jobId;
+  const askToSignIn = useEffectEvent(() => void confirmation.ask());
+  useEffect(() => {
+    if (cannotOpen) askToSignIn();
+  }, [cannotOpen, scopeSession.turns.length]);
+
   const admit = async (start: 'now' | 'at_reset') => {
     if (
       submittingRef.current ||
@@ -165,7 +179,7 @@ function ScopeChatView({
       return;
     scopeSession.setSending('suggestion', true);
     try {
-      await scopeSession.send(text);
+      await confirmation.withConfirmation(() => scopeSession.send(text));
     } finally {
       scopeSession.setSending('suggestion', false);
     }
@@ -175,6 +189,7 @@ function ScopeChatView({
   const conversation = (
     <Conversation
       logClassName="talk-log thread"
+      confirmation={{ ...confirmation, finish: finishSignIn }}
       composer={{
         jobId: scopeSession.jobId ?? 'draft:pending',
         voiceTarget: scopeSession.jobId && !scopeSession.frozen ? voiceTarget : undefined,
@@ -206,6 +221,8 @@ function ScopeChatView({
         suggestionBusy={pendingSend}
         suggestionsDisabled={submitting || Boolean(refusal) || waitingForAdmin}
         onSuggestion={chooseSuggestion}
+        confirming={confirmation.confirming}
+        onSignIn={() => void confirmation.ask()}
       />
     </Conversation>
   );

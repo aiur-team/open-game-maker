@@ -23,7 +23,7 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
-  SceneHead,
+  SceneOpening,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
@@ -110,8 +110,8 @@ export type GameFrameController = FrameControls & {
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
-  /** Loads a saved scene in a game that implements the scene-loading hook. */
-  loadScene?(head: SceneHead): Promise<void>;
+  /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
+  loadScene?(opening: SceneOpening): Promise<string | undefined>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -127,7 +127,8 @@ export type GameFrameController = FrameControls & {
   applyHd2d?(doc: unknown, weather?: string): void;
   validatePlacement(prefab: string, pose: Pose, timeoutMs?: number): Promise<PlacementResult>;
   onPicked(callback: (targets: TargetRef[]) => void): () => void;
-  onScreen(
+  /** Only the still previews report this, in pixels. A running game answers `editor.track`, for several things. */
+  onScreen?(
     callback: (position: { id: string; x: number; y: number } | { id: string; offscreen: true }) => void,
   ): () => void;
   /** Send Back to a running game; static editor previews do not implement it. */
@@ -914,7 +915,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.send('run.options.closed', { play });
     },
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
-    onScreen: (callback) => frame.on('editor.screen', callback),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});

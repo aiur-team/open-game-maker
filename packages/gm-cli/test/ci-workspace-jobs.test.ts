@@ -11,13 +11,13 @@ const root = fileURLToPath(new URL('../../../', import.meta.url));
 const { jobs } = parse(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8'));
 type Step = { run?: string };
 
-it('typechecks every package and runs each package test script in exactly one workspace job', () => {
+it('typechecks every package once and runs each package test script in exactly one job', () => {
   const packages = [...workspacePackages(root)].map(([name, { manifest }]) => ({ name, scripts: manifest.scripts }));
   // The voice host has its own job.
   const all = (script: string) =>
     packages.filter(({ name, scripts }) => name !== '@ogm/voice-host' && scripts?.[script]).map(({ name }) => name);
   const selected = (script: string) =>
-    ['workspace', 'workspace_apps'].flatMap((job) =>
+    ['workspace', 'workspace_apps', 'ops'].flatMap((job) =>
       (jobs[job].steps as Step[])
         .filter((step) => step.run?.endsWith(` run ${script}`))
         .flatMap((step) => {

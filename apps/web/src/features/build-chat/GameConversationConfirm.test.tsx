@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { GameConversation } from './GameConversation';
+import { stubMicrophone, tapMicrophone } from './chat-confirmation.testing';
 import { composerControls, enterComposerText } from './composer.testing';
 import type { GameConversationTurn } from './useGameConversation';
 
@@ -177,3 +178,31 @@ it.each([false, true])(
     }
   },
 );
+
+it('asks for a refused microphone in the game chat and sends nothing', async () => {
+  const dispatch = vi.spyOn(window, 'dispatchEvent');
+  const requests: string[] = [];
+  stubMicrophone();
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const { pathname } = new URL(String(input), location.origin);
+    requests.push(pathname);
+    return pathname === '/api/v1/voice/dictation-token'
+      ? response({ error: 'fresh_sign_in_required' }, 401)
+      : response({ messages: [], nextAfter: 0 });
+  });
+  const target = { kind: 'edit', game_id: 'g_1', creator_id: owner.id, session_id: 'voice-session' } as const;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <GameConversation gameId="g_1" branchId="main" viewerId={owner.id} title="Forest" dictationTarget={target} />
+    </QueryClientProvider>,
+  );
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  enterComposerText(draft);
+  tapMicrophone();
+  expect(await screen.findByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
+  expect(draftInput()).toHaveValue(draft);
+  expect(screen.queryByText(/Voice unavailable/u)).toBeNull();
+  expect(requests.filter((path) => path === '/api/v1/voice/dictation-token')).toHaveLength(1);
+  expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
+});
