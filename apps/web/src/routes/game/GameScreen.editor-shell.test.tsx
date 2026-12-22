@@ -55,6 +55,17 @@ it('opens the shell for the same game once every place has its module', async ()
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
 });
 
+it('shows the build’s pictures on the tiles of a game that has no cards of its own', async () => {
+  const FirstCard = () => <p>{useEditorShell().editor.manifest?.palette.items[0]?.label}</p>;
+  fill({ ...every, properties: Module, settings: Module, assets: FirstCard });
+  const container = await openEditor(
+    testCategories.map((category) => ({ ...category, screenshot: 'editor/tile.png' })),
+  );
+  expect(await screen.findByText('Grass')).toBeVisible(); /* one of the app's cards */
+  const picture = container.querySelector('.ctile img');
+  expect(picture).toHaveAttribute('src', '/api/v1/artifacts/media/d/game/build/editor/tile.png');
+});
+
 it.each([
   ['a game', []],
   ['an external game', ['external-game', 'no-snapshot']],
@@ -65,17 +76,6 @@ it.each([
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
   expect(container.querySelector('#edit-chat')).toHaveClass('library-composer');
-});
-
-it('shows the build’s pictures on the tiles of a game that has no cards of its own', async () => {
-  const FirstCard = () => <p>{useEditorShell().editor.manifest?.palette.items[0]?.label}</p>;
-  fill({ ...every, properties: Module, settings: Module, assets: FirstCard });
-  const container = await openEditor(
-    testCategories.map((category) => ({ ...category, screenshot: 'editor/tile.png' })),
-  );
-  expect(await screen.findByText('Grass')).toBeVisible(); /* one of the app's cards */
-  const picture = container.querySelector('.ctile img');
-  expect(picture).toHaveAttribute('src', '/api/v1/artifacts/media/d/game/build/editor/tile.png');
 });
 
 it('says so when the build’s shipped design does not load, since nothing can be compared with it', async () => {
