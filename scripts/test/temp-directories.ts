@@ -1,20 +1,25 @@
-import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const testDirs = new Set<string>();
 const suiteDirs = new Set<string>();
 let inTest = false;
 let testRoot: string | undefined;
+let testFile = 'unknown';
+/** Lists the test file that made each directory, for the leak check that runs after every worker has ended. */
+export const TEMP_OWNERS = 'owners.txt';
 
-export function setTestTempRoot(root: string): void {
+export function setTestTempRoot(root: string, file = 'unknown'): void {
   testRoot = root;
+  testFile = file;
 }
 
 /** Allocate a temporary directory owned by the current test or suite. */
 export function testTempDir(prefix: string): string {
   const dir = mkdtempSync(join(testRoot ?? tmpdir(), prefix));
   (inTest ? testDirs : suiteDirs).add(dir);
+  if (testRoot) appendFileSync(join(testRoot, TEMP_OWNERS), `${basename(dir)} ${testFile}\n`);
   return dir;
 }
 

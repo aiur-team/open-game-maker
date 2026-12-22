@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ControlDecl } from '@ogm/contracts/game';
+
 import { c02Controls } from '../../src/checks/c02-controls.js';
 import { fakeContext } from '../fake-session.js';
+
+const slot = (id: string, widget: { assetKind: 'animation' | 'music' | 'sfx'; list?: true }): ControlDecl => ({
+  id,
+  label: id,
+  scope: 'global',
+  path: `/globals/${id}`,
+  widget: { kind: 'asset', ...widget },
+  default: widget.list ? [{ id: 't3:game/track' }] : { id: 't3:game/track' },
+});
 
 describe('C2 controls-round-trip', () => {
   it('passes when min, max and default all revert byte-equal', async () => {
@@ -16,6 +27,27 @@ describe('C2 controls-round-trip', () => {
     expect(result).toMatchObject({
       status: 'fail',
       detail: expect.stringMatching(/player\.speed = 1 left \/state\/score/),
+    });
+  });
+
+  it('empties a sound slot and a sound pool, but not an animation slot', async () => {
+    const controls = [
+      slot('scene.music', { assetKind: 'music' }),
+      slot('floor.music', { assetKind: 'music', list: true }),
+      slot('hero.attack', { assetKind: 'animation' }),
+    ];
+    const result = await c02Controls.run(fakeContext({ controls }));
+    expect(result).toMatchObject({ status: 'pass', detail: '5 control values applied and reverted byte-equal' });
+  });
+
+  it.each([
+    [{ assetKind: 'music' }, 'null'],
+    [{ assetKind: 'sfx', list: true }, '[]'],
+  ] as const)('fails a game that needs a pick in %o, naming the value', async (widget, value) => {
+    const context = fakeContext({ controls: [slot('scene.sound', widget)], refusesEmptySlot: true });
+    expect(await c02Controls.run(context)).toMatchObject({
+      status: 'fail',
+      detail: `control scene.sound = ${value}: design refused`,
     });
   });
 

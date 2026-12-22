@@ -1,0 +1,17 @@
+/* What a sound slot adds to the editor's album card (ticket 3018). The waveform is docs/design/ux-canvas/project/
+   asset-browser.css 30-31 (.ab-wv) in the row's own line; the shared one lies over a catalogue tile. */
+.ev .ab-track .ab-twave {
+  position: static;
+  stroke: var(--acc);
+}
+/* Revert and Save as default keep the space between two cards. */
+.ev .ab-albums ~ .ogm-dev-panel-actions {
+  margin-top: 12px;
+}
+/* A button that can't change the game now keeps the focus, so it is not `disabled`. */
+.ev .ab-album .gb[aria-disabled='true'] {
+  opacity: var(--ogm-component-disabled-opacity);
+}
+.ev .ab-albums > [role='alert'] {
+  margin: 0;
+}

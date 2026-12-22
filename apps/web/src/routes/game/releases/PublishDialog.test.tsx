@@ -49,6 +49,26 @@ describe('PublishDialog', () => {
     );
   }, 15_000);
 
+  it('says how much music the release adds, before it is published', async () => {
+    const MB = 1024 * 1024;
+    const music = { added: 84 * MB, total: 84 * MB, limit: 256 * MB, estimated: true };
+    const preview = { version: '3.0.0', changelog: { summary: 'Updates', items: [] } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(json({ ...preview, music }))),
+    );
+    renderDialog({ publicRepo: false });
+    expect(await screen.findByText('Music added: about 84 MB')).toBeVisible();
+    cleanup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(json(preview))),
+    );
+    renderDialog({ publicRepo: false });
+    await screen.findByRole('button', { name: 'Publish 3.0.0' });
+    expect(screen.queryByText(/Music added/u)).toBeNull();
+  });
+
   it('keeps a gate refusal and the dialog visible verbatim', async () => {
     vi.stubGlobal(
       'fetch',
