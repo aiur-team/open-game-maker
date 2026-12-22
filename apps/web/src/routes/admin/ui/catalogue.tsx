@@ -4,7 +4,6 @@ import { EDITOR_COLLECTION, NEW_GAME_COLLECTION } from './canvas-catalogue';
 import { ASSETS_COLLECTION } from './collections/assets';
 import { CARDS_COLLECTION } from './collections/cards';
 import { CHAT_COLLECTION } from './collections/chat';
-import { EDITOR_ALBUM_ENTRY } from './editor-album-entry';
 import { FONTS_BOARD_ENTRY } from './fonts-board-demo';
 import { FORMS_COLLECTION } from './collections/forms';
 import { MODALS_COLLECTION } from './collections/modals';
@@ -43,5 +42,5 @@ export const COLLECTIONS: Collection[] = [
   CHAT_COLLECTION,
   ASSETS_COLLECTION,
   { ...NEW_GAME_COLLECTION, entries: [...NEW_GAME_COLLECTION.entries, FONTS_BOARD_ENTRY] },
-  { ...EDITOR_COLLECTION, entries: [...EDITOR_COLLECTION.entries, EDITOR_ALBUM_ENTRY] },
+  EDITOR_COLLECTION,
 ];
