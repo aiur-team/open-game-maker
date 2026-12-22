@@ -152,3 +152,18 @@ export function backScreens(manifest: {
   for (const screen of manifest.screens ?? []) if (screen.root) screens.delete(steps(screen.tap).join('>'));
   return [...screens.values()];
 }
+
+export const assetBudgetsSchema = z.looseObject({
+  /** Per-group download budgets in bytes, as read by the asset builder. */
+  lazy: z
+    .record(
+      z.string(),
+      z
+        .looseObject({
+          mobile: z.number().nonnegative().nullish(),
+          desktop: z.number().nonnegative().nullish(),
+        })
+        .nullable(),
+    )
+    .nullish(),
+});

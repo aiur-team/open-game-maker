@@ -1,0 +1,191 @@
+import { z } from 'zod';
+
+import { lockAssetIdSchema } from './assets.js';
+import {
+  assetWidgetSchema,
+  choiceWidgetSchema,
+  CONTROL_ID_PATTERN,
+  editorActionSchema,
+  sliderWidgetSchema,
+  toggleWidgetSchema,
+} from './game-editor.js';
+import { manifestLabelSchema as label } from './game-manifest-fields.js';
+
+/*
+ * The editor a game asks for (#3012). The game declares it and the host draws it; no game draws editor chrome.
+ *
+ * A category is a tile, its subcategories are the chips under it and its settings are the gear, always the last chip.
+ * A value the design document saves is a declared `control`, named here by id, so its label, range, default and path
+ * exist once. Sound slots are controls too: an `asset` control for music or sfx, whose `group` or label says where it
+ * plays and whose `list` makes it a pool. A `field` is a value the design document does not hold: it travels with a
+ * placed thing, a map scene or an enemy under test.
+ */
+
+/** The line art of the approved Editor v2 boards. A new name needs an approved drawing. */
+export const EDITOR_ICONS = [
+  'swords-crossed',
+  'map-folded',
+  'music-note',
+  'sun',
+  'route',
+  'dice',
+  'sliders',
+  'monster',
+  'flask',
+  'bricks',
+  'spikes',
+] as const;
+export type EditorIcon = (typeof EDITOR_ICONS)[number];
+const icon = z.enum(EDITOR_ICONS);
+
+const id = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/);
+const isUnique = (ids: readonly string[]) => new Set(ids).size === ids.length;
+
+function listOf<T extends z.ZodType<{ id: string }>>(entry: T, max: number) {
+  return z
+    .array(entry)
+    .min(1)
+    .max(max)
+    .refine((entries) => isUnique(entries.map((candidate) => candidate.id)), 'IDs must be unique');
+}
+
+const field = { id, label };
+/** The kind fixes the value: toggle a boolean, choice one option, tags any options, slider a number, range two ends. */
+export const editorFieldSchema = z.discriminatedUnion('kind', [
+  toggleWidgetSchema.extend({ ...field, default: z.boolean() }),
+  choiceWidgetSchema.extend({ ...field, default: z.string() }),
+  choiceWidgetSchema.extend({ ...field, kind: z.literal('tags'), default: z.array(z.string()) }),
+  sliderWidgetSchema.extend({ ...field, default: z.number() }),
+  sliderWidgetSchema.extend({ ...field, kind: z.literal('range'), default: z.tuple([z.number(), z.number()]) }),
+  /** A catalogue pick, such as a monster's attack animation. Until the creator picks one the game plays its own. */
+  assetWidgetSchema.extend(field),
+]);
+export type EditorField = z.infer<typeof editorFieldSchema>;
+const fields = listOf(editorFieldSchema, 20).optional();
+
+/** A card the game declares because it is the game's own thing to spawn, paint or test. */
+export const editorItemSchema = z.looseObject({
+  id,
+  label,
+  /** The catalogue card that pictures it and lends its idle clip. Without one the card shows the subcategory's icon. */
+  asset: lockAssetIdSchema.optional(),
+  /** The game's own values, handed back unread. A field with the same id starts from the value here. */
+  data: z.record(z.string(), z.unknown()).optional(),
+});
+export type EditorItem = z.infer<typeof editorItemSchema>;
+
+const controlSet = {
+  /** Ids of the game's declared `controls`, in the order they are drawn. */
+  controls: z.array(z.string().max(64).regex(CONTROL_ID_PATTERN)).max(100).refine(isUnique, 'IDs must be unique'),
+  /** Buttons the game runs, such as "New run". */
+  actions: listOf(editorActionSchema, 100).optional(),
+};
+
+/** `icon` is for the collapsed panel's strip and for cards without a picture; without one the category's is used. */
+const chip = { id, label, icon: icon.optional() };
+
+/** Cards to put on the category's canvas: the game's own items, then the approved assets the catalogue query finds. */
+const assetsSchema = z
+  .looseObject({
+    ...chip,
+    kind: z.literal('assets'),
+    items: listOf(editorItemSchema, 100).optional(),
+    /** Scopes the asset browser within the game's approved assets. Only with it is there "More from the catalogue". */
+    catalogue: z
+      .looseObject({
+        path: z
+          .array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,99}$/))
+          .max(4)
+          .optional(),
+        packs: z.array(z.string().min(1).max(500)).max(50).optional(),
+      })
+      .optional(),
+    /** Adds the brush, which paints the picked card. */
+    brush: z.boolean().optional(),
+    /** The properties of a thing placed from here. The host adds its position. */
+    fields,
+  })
+  .refine((entry) => entry.items || entry.catalogue, 'Assets need items or a catalogue query');
+
+const groupSchema = z.looseObject({ ...chip, kind: z.literal('group'), subcategories: listOf(assetsSchema, 12) });
+
+/** The creator's map scenes. Their names, drafts, history and Try it are the host's. */
+const scenesSchema = z.looseObject({
+  ...chip,
+  kind: z.literal('scenes'),
+  /** What the game calls its random pool, such as "Dungeon pool", and where the pool plays, such as "Floors 1–9". */
+  pool: z.looseObject({ label, note: label.optional() }),
+  /** The settings of the open scene. The host adds its name and whether it is in the pool. */
+  fields,
+});
+
+/** One card is picked, not placed. Test sends it to the running game with its field values; Reset restores them. */
+const testSchema = z.looseObject({
+  ...chip,
+  kind: z.literal('test'),
+  items: listOf(editorItemSchema, 100),
+  fields,
+});
+
+const controlsSchema = z.looseObject({ ...chip, kind: z.literal('controls'), ...controlSet });
+
+export const editorSubcategorySchema = z.discriminatedUnion('kind', [
+  assetsSchema,
+  groupSchema,
+  scenesSchema,
+  testSchema,
+  controlsSchema,
+]);
+export type EditorSubcategory = z.infer<typeof editorSubcategorySchema>;
+
+export const editorCategorySchema = z
+  .looseObject({
+    id,
+    label,
+    /** Drawn on the tile until the game has a screenshot. */
+    icon,
+    /** Build-relative in-game picture for the tile. */
+    screenshot: z
+      .string()
+      .regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/)
+      .optional(),
+    /** Where its cards go: the arena's test layout, or the open map scene. Without one it places nothing. */
+    canvas: z.enum(['arena', 'scene']).optional(),
+    subcategories: listOf(editorSubcategorySchema, 12),
+    settings: z.looseObject(controlSet).optional(),
+  })
+  .refine(
+    (category) => category.canvas || editorSubcategories(category).every((entry) => entry.kind !== 'assets'),
+    'Assets need a canvas',
+  )
+  .refine(
+    (category) => isUnique(editorItems(category).map((item) => item.id)),
+    'Item IDs must be unique in a category',
+  );
+export type EditorCategory = z.infer<typeof editorCategorySchema>;
+
+/** One category needs no category nav; none leaves play and chat. */
+export const editorCategoriesSchema = z
+  .array(editorCategorySchema)
+  .max(6)
+  .refine((categories) => isUnique(categories.map((category) => category.id)), 'IDs must be unique');
+
+type Subcategories = { subcategories: readonly EditorSubcategory[] };
+
+/** A category's subcategories with the grouped ones opened out. */
+export function editorSubcategories(category: Subcategories): Exclude<EditorSubcategory, { kind: 'group' }>[] {
+  return category.subcategories.flatMap((entry) => (entry.kind === 'group' ? entry.subcategories : [entry]));
+}
+
+/** Every item a category declares. A placed or tested item is named by its id. */
+export function editorItems(category: Subcategories): EditorItem[] {
+  return editorSubcategories(category).flatMap((entry) =>
+    entry.kind === 'assets' || entry.kind === 'test' ? (entry.items ?? []) : [],
+  );
+}
+
+/** Every list of controls and actions in a category, its settings last. */
+export function editorControlSets(category: EditorCategory) {
+  const sets = editorSubcategories(category).filter((entry) => entry.kind === 'controls');
+  return category.settings ? [...sets, category.settings] : sets;
+}
