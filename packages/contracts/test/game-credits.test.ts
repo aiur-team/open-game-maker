@@ -41,6 +41,8 @@ describe('credit rows', () => {
     ['Zlib', 'zlib License'],
     ['Public Domain', 'Public Domain'],
     ['LicenseRef-made-by-agent', undefined],
+    ['LicenseRef-shop AND CC-BY-4.0', 'CC BY 4.0'],
+    ['(MIT OR LicenseRef-shop) AND OFL-1.1', 'MIT, SIL Open Font License'],
   ])('names the licence %s as %s and keeps the pack, its maker and its link', (license, name) => {
     expect(creditRows([pack('tiles', license)])).toEqual([
       {
@@ -55,10 +57,15 @@ describe('credit rows', () => {
   });
 
   it('lists a changed pack once, with everything it gave the game', () => {
-    const changed = { title: 'Derived for this game', source: { label: 'tiles' }, contributes: ['sprites'] };
+    const changed = (id: string, role: string) =>
+      pack(id, 'LicenseRef-shop', { source: { label: 'tiles' }, contributes: [role] });
     expect(
-      creditRows([pack('tiles', 'LicenseRef-shop'), pack('cellar:derived:tiles', 'LicenseRef-shop', changed)]),
-    ).toMatchObject([{ title: 'tiles', role: 'art · sprites', maker: 'Example Artist' }]);
+      creditRows([
+        pack('tiles', 'LicenseRef-shop'),
+        changed('cellar:derived:tiles', 'sprites'),
+        changed('cellar:derived:cellar:derived:tiles', 'font'),
+      ]),
+    ).toMatchObject([{ title: 'tiles', role: 'art · font · sprites', maker: 'Example Artist' }]);
   });
 
   // Dropping one of these would lose the only mention of a maker or of a licence that has to be named.

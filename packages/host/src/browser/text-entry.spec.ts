@@ -136,7 +136,8 @@ for (const engine of [chromium, webkit]) {
       process.env.CI,
     );
     test.skip(engine === webkit && !ci && !existsSync(webkit.executablePath()), 'WebKit is not installed');
-    const browser = await engine.launch();
+    // The config's launch arguments are Chromium's, and WebKit does not start with them.
+    const browser = await engine.launch(engine === webkit ? { args: [] } : {});
     try {
       const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
       await injectPad(page);

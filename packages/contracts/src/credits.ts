@@ -147,14 +147,22 @@ const LICENSE_NAMES: Record<string, string> = {
   Zlib: 'zlib License',
 };
 
-/** A public licence in words. Our own `LicenseRef-` ids tell a player nothing, so they have no name. */
-function licenseName(id: string): string | undefined {
-  if (id.startsWith('LicenseRef-')) return undefined;
-  return LICENSE_NAMES[id] ?? id.replace(/^CC-([A-Z-]+)-([\d.]+)$/, 'CC $1 $2');
+/** The public licences of an SPDX expression in words. Our own `LicenseRef-` ids tell a player nothing: no name. */
+function licenseName(expression: string): string | undefined {
+  const names = expression
+    .replace(/[()]/g, '')
+    .split(/ (?:AND|OR) /)
+    .filter((id) => !id.startsWith('LicenseRef-'))
+    .map((id) => LICENSE_NAMES[id] ?? id.replace(/^CC-([A-Z-]+)-([\d.]+)$/, 'CC $1 $2'));
+  return names.join(', ') || undefined;
 }
 
-/** `gm assets variant` credits a derivative as `<game>:derived:<pack>+<pack>`: the packs it came from. */
-const derivedFrom = (pack: CreditPack) => /^[^:]+:derived:(.+)$/.exec(pack.pack)?.[1]?.split('+') ?? [];
+/**
+ * `gm assets variant` credits a derivative as `<game>:derived:<pack>+<pack>`, and one made from a derivative repeats the
+ * prefix. These are the packs it all came from.
+ */
+const derivedFrom = ({ pack }: CreditPack) =>
+  pack.includes(':derived:') ? pack.split('+').map((id) => id.replace(/^.*:derived:/, '')) : [];
 
 const packName = (id: string) =>
   id

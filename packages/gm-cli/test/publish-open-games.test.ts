@@ -252,10 +252,11 @@ it.skipIf(!gameCheckout)(
 function creditFaults(packs: readonly CreditPack[]) {
   const rows = creditRows(packs);
   const owed = (pack: CreditPack) => `${pack.license}\n${pack.attribution}`;
+  const isPublic = (license: string) => license.split(/ (?:AND|OR) /).some((id) => !/^\(*LicenseRef-/.test(id));
   const licensed = new Set(rows.filter(({ license }) => license).map(({ pack }) => pack));
   const shown = new Set(packs.filter(({ pack }) => licensed.has(pack)).map(owed));
   return {
-    lost: packs.filter((pack) => !pack.license.startsWith('LicenseRef-') && !shown.has(owed(pack))).length,
+    lost: packs.filter((pack) => isPublic(pack.license) && !shown.has(owed(pack))).length,
     codes: rows.filter((row) => JSON.stringify(row).includes('LicenseRef-')).length,
   };
 }
