@@ -296,9 +296,22 @@
   padding: 0 12px;
   border: 0;
 }
+.ev .set .ogm-dev-control:not([data-changed='true']) {
+  background: var(--card-fill-hi);
+}
+/* A choice keeps its words whole: the label gives up all its spare room first, then the options take a second line. */
 .ev .set .ogm-dev-control-label {
-  flex-basis: 104px;
+  flex: 0 9999 104px;
   max-width: none;
+  overflow-wrap: break-word;
+}
+.ev .set .ogm-glass-segmented {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  border-radius: 22px;
+}
+.ev .set .ogm-glass-segmented > button {
+  overflow-wrap: normal;
 }
 .ev .set .ogm-slider-field {
   gap: 10px;
@@ -332,8 +345,9 @@
   background: var(--card-fill-hi);
   font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
 }
-/* The boards draw only the tags that are on. */
+/* The boards draw only the tags that are on. One that is off has no pill, like an option that is not picked. */
 .ev .tag[aria-pressed='false'] {
+  border-color: transparent;
   color: var(--muted);
   background: transparent;
 }
