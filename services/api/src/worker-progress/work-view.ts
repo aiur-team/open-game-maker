@@ -4,6 +4,7 @@ import { aiurOff } from '../app/aiur-switch.js';
 import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
 import type { ticketScope } from './scope.js';
+import { taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
 
 type Repository = { owner: string; name: string };
@@ -70,7 +71,7 @@ export function withTimeout<R>(read: Promise<R>): Promise<R> {
 }
 
 // Runs `read` over items at most READ_CONCURRENCY at a time, keeping each result or failure in place.
-async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+export async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
   const results: PromiseSettledResult<R>[] = new Array(items.length);
   let next = 0;
   const lane = async () => {
@@ -163,7 +164,7 @@ const DETAIL_STATUS: Record<string, string> = {
 };
 
 /** Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup. */
-async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
+export async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
   for (const state of ['open', 'closed'] as const) {
     const snapshot = await deps.registry.trackerTickets!(repo, state).catch(() => null);
     const found = snapshot?.tickets.find((item) => item.ticket === ticket);
@@ -173,9 +174,10 @@ async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Prom
 }
 
 /**
- * The detail panel for a ticket the work runner serves: where it stands and its PR. Media, phase and the worker's
- * timeline are aiur's; with aiur off the panel shows none rather than failing. The worker's stills have their own read
- * (`ticket-workflow/stills.ts`), so a slow copy never holds this one. The caller has checked ownership.
+ * The detail panel for a ticket the work runner serves: what its plan asks for, where it stands and its PR. Media,
+ * phase and the worker's timeline are aiur's; with aiur off the panel shows none rather than failing. The worker's
+ * stills have their own read (`ticket-workflow/stills.ts`), so a slow copy never holds this one. The caller has checked
+ * ownership.
  */
 export async function workDetail(
   deps: AppDeps,
@@ -186,8 +188,9 @@ export async function workDetail(
 ): Promise<TicketDetailView> {
   const [facts, row] = await Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]);
   const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? 'queued';
-  const status =
-    facts.state !== 'closed' && facts.blocked ? 'blocked' : facts.state !== 'closed' && facts.held ? 'held' : board;
+  // Parked outranks both flags, as in the Activity list: a parked first step is also blocked by its request's issue.
+  const flagged = facts.state !== 'closed' && board !== 'parked';
+  const status = flagged && facts.blocked ? 'blocked' : flagged && facts.held ? 'held' : board;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
@@ -209,5 +212,6 @@ export async function workDetail(
     media: [],
     mediaPending: 0,
     timeline: [],
+    plan: taskPlan(deps.db, scope.owned.get(ticket), Number(ticket)),
   };
 }

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { WorkRef } from '@ogm/contracts';
 
-import { aiurOff } from '../app/aiur-switch.js';
+import { AIUR_OFF, aiurOff } from '../app/aiur-switch.js';
 import type { ApiBindings } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { withTimeout, workReader } from '../worker-progress/work-view.js';
@@ -35,7 +35,8 @@ export default new Hono<ApiBindings>()
     if (aiurOff(deps)) {
       const ref = scopedRef(project, ticket);
       const runner = workReader(deps);
-      if (!runner?.workflow) return c.json({ workflow: null });
+      // Told why there is no workflow, the tab shows the ticket's own detail in its place (#3661).
+      if (!runner?.workflow) return c.json({ workflow: null, ...AIUR_OFF });
       const read = await runnerRead(() => runner.workflow!(ref), 'workflow_unavailable');
       if (
         read &&
@@ -48,6 +49,7 @@ export default new Hono<ApiBindings>()
         workflow: read
           ? { ...projectRunnerWorkflow(read), request: originalRequest(deps.db, game.id, project, ticket) }
           : null,
+        ...(!read && AIUR_OFF),
       });
     }
     const read = await deps
