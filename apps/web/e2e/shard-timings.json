@@ -33,6 +33,7 @@
   "e2e/forks-tree.spec.ts": 33,
   "e2e/game-detail-controls.spec.ts": 24,
   "e2e/game-detail-tags.spec.ts": 11,
+  "e2e/game-downloads.spec.ts": 32,
   "e2e/game-editor.spec.ts": 31,
   "e2e/game-menu.spec.ts": 28,
   "e2e/game-trailer.spec.ts": 3,
