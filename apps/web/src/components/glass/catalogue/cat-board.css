@@ -4,7 +4,9 @@
    132-140 (.top fade), 90 (.cnt, accent-coloured in CatAnimCompare); catalogue.css 4 (.cat tokens), 5-8 (.gb), 12-17
    (.gf .fb), 32-33 (.lic), 40-51 (.stage .clip .rng .t-num), 118-123 (rim); CatMap.dc.html 14 (.top[data-over]).
    Colours are app tokens or the board group's catalogue-art tokens (glass-board-tokens.css). `.phone` (the 390x844
-   artboard frame) is not copied: the app fills the device. */
+   artboard frame) is not copied: the app fills the device.
+   The .gf and .lic rules use :where(.cat) so a screen's own placement (`.cat .ogm-map-controls { position: absolute }`)
+   wins in any order the bundler loads the files; at equal weight this file loaded last and broke the map page. */
 .ogm-board.cat {
   --acc: var(--blue);
   --acc-ink: var(--catalogue-on-blue);
@@ -53,7 +55,7 @@
   width: 44px;
   padding: 0;
 }
-.cat .gf {
+:where(.cat) .gf {
   position: relative;
   border-radius: 24px;
   border: 1px solid;
@@ -92,7 +94,7 @@
   background: var(--acc);
   color: var(--acc-ink);
 }
-.cat .lic {
+:where(.cat) .lic {
   position: absolute;
   left: 6px;
   top: 6px;
@@ -192,7 +194,7 @@
 }
 /* Raised-glass rim (catalogue.css lines 118-123). */
 .cat .gb,
-.cat .gf {
+:where(.cat) .gf {
   border-color: transparent;
 }
 .cat .gb::before,
