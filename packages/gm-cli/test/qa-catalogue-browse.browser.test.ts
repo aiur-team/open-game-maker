@@ -1,6 +1,7 @@
 import { launch, VIEWPORTS } from '@ogm/gm-verify';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { checkCatalogueBrowse } from '../src/qa-catalogue-browse.js';
+import { cardMedia } from './qa-catalogue-card.js';
 
 const app = 'https://app.example.test';
 const packId = 'synty-sidekick-goblin-fighters';
@@ -111,15 +112,7 @@ async function run(
               card.className = 'asset-browser-category';
               card.setAttribute('aria-label', (id === 'lowpoly' ? 'Low Poly' : label) + ', ' + count + ' assets');
               card.innerHTML = '<span class="asset-browser-child-count">' + count + '</span>';
-              if (id === 'visual' && '${variation}' !== 'root-picture') {
-                if ('${variation}' !== 'no-icon') card.innerHTML += '<svg width="30" height="30"><path d="M4 4h16v16z"/></svg>';
-              } else if ('${variation}' !== 'no-image' || id !== 'lowpoly') {
-                if (id === 'visual') card.innerHTML += '<svg width="30" height="30"><path d="M4 4h16v16z"/></svg>';
-                card.innerHTML += '<img src="${cover}" srcset="${cover} 1x, ${cover2x} 2x" alt="">';
-                if ('${variation}' === 'fallback-cover' && id === 'lowpoly') {
-                  card.lastElementChild.srcset = '${cover} 1x, ${fallback} 2x';
-                }
-              }
+              card.innerHTML += (${cardMedia})(id, '${variation}', '${cover}', '${cover2x}', '${fallback}');
               card.onclick = () => render([...path, id]);
               return card;
             }), ...assets.map(({title, previews}) => {

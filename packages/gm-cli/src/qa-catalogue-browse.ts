@@ -1,6 +1,9 @@
+import { CatalogueBrowseHttpError, requireCategoryIcon, requireImages } from './qa-catalogue-images.js';
+
+export { CatalogueBrowseHttpError };
+
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launchWebkit']>>;
 type Page = Awaited<ReturnType<Browser['newPage']>>;
-type Locator = ReturnType<Page['locator']>;
 
 type BrowseAsset = {
   title: string;
@@ -19,15 +22,6 @@ const goblin = /SIDEKICK\s*(?:[-–—:]\s*)?Goblin Fighters/i;
 const categoryCards = '.asset-browser-body .asset-browser-category';
 const modelPageLimit = 3;
 
-export class CatalogueBrowseHttpError extends Error {
-  constructor(
-    label: string,
-    readonly status: number,
-  ) {
-    super(`${label} returned HTTP ${status}`);
-  }
-}
-
 function assetPreview({ previews }: BrowseAsset): string | undefined {
   return previews.thumb ?? previews.specimen ?? previews.diorama ?? previews.sheet;
 }
@@ -39,49 +33,6 @@ function isRenderedGoblin(asset: BrowseAsset): boolean {
 /** Read the listing's result counts. Clearing the grid while a filter loads must not pass. */
 function visibleAssetCount(cards: Element[]): number {
   return cards.reduce((sum, card) => sum + Number(card.querySelector('.asset-browser-child-count')?.textContent), 0);
-}
-
-async function requireImages(
-  page: Page,
-  card: Locator,
-  images: Locator,
-  statuses: Map<string, number>,
-  label: string,
-  timeout: number,
-): Promise<string[]> {
-  await card.scrollIntoViewIfNeeded({ timeout });
-  try {
-    await images.first().waitFor({ state: 'attached', timeout });
-  } catch (error) {
-    throw new Error(`${label}: no thumbnail image`, { cause: error });
-  }
-  const sources: string[] = [];
-  for (const image of await images.all()) {
-    const handle = await image.elementHandle({ timeout });
-    try {
-      await page.waitForFunction((img) => img instanceof HTMLImageElement && img.src && img.complete, handle, {
-        timeout,
-      });
-      const { width, src } = await handle.evaluate((element) =>
-        element instanceof HTMLImageElement
-          ? { width: element.naturalWidth, src: element.currentSrc || element.src }
-          : { width: 0, src: '' },
-      );
-      if (width > 0 && (await image.isVisible())) {
-        sources.push(src);
-        continue;
-      }
-      const status = statuses.get(src);
-      if (status !== undefined && status >= 400) throw new CatalogueBrowseHttpError(label, status);
-      throw new Error(`${label}: thumbnail did not load visibly`);
-    } catch (error) {
-      if (error instanceof CatalogueBrowseHttpError) throw error;
-      throw new Error(`${label}: thumbnail did not load`, { cause: error });
-    } finally {
-      await handle.dispose();
-    }
-  }
-  return sources;
 }
 
 /** Use the approved, style-first path and a real filter tap in the signed-in phone browser. */
@@ -147,24 +98,14 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
     if (!opened.ok()) throw new CatalogueBrowseHttpError('catalogue page', opened.status());
   });
   await crumbs.getByRole('button', { name: 'Assets', exact: true }).waitFor({ timeout });
-  // The first page shows line icons, not pictures (Kevin, #2538). Every page below it shows pictures.
-  const first = card('Visual');
-  await first
-    .locator('svg')
-    .first()
-    .waitFor({ timeout })
-    .catch((error: unknown) => {
-      throw new Error('Visual: no category icon', { cause: error });
-    });
-  if (await first.locator('img').count()) throw new Error('Visual: a picture instead of the category icon');
+  await requireCategoryIcon(card('Visual'), 'Visual', timeout);
   await open('Visual', ['visual']);
   const lowPolyPath = ['visual', 'lowpoly'];
   await open('Low Poly', lowPolyPath, 'Low Poly');
   await crumbs.getByRole('button', { name: 'Low Poly', exact: true }).waitFor({ timeout });
   await card(goblin).waitFor({ timeout });
   const before = await cards.evaluateAll(visibleAssetCount);
-  const filter = page.getByRole('button', { name: /^Filter/ });
-  await filter.tap({ timeout });
+  await page.getByRole('button', { name: /^Filter/ }).tap({ timeout });
   const sheet = page.getByRole('dialog', { name: 'Filter' });
   await sheet.getByRole('checkbox', { name: goblin }).check({ timeout });
   const apply = sheet.getByRole('button', { name: 'Apply filters' });
