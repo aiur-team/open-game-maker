@@ -4,8 +4,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     // Outside media URLs in Command fixtures never reach the network.
-    globalSetup: ['../../scripts/test/temp-session.ts'],
-    setupFiles: ['../../scripts/test/temp-hooks.ts', 'test/setup-external-media.ts'],
+    globalSetup: ['../../scripts/test/temp-session.ts', 'test/migrated-db-global.ts'],
+    setupFiles: ['../../scripts/test/temp-hooks.ts', 'test/setup-migrated-db.ts', 'test/setup-external-media.ts'],
     // Every `makeApp()` scans the auth context, whose setup reads these names; values are test-only.
     env: {
       OGM_APP_ORIGIN: 'https://makeopen.games',
