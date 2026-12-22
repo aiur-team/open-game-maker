@@ -10,7 +10,7 @@ export type PlannedTask = {
   open?(): void;
 };
 
-/** What a game without a published build order shows in its place: the tasks still to come, in the order given. */
+/** What a game without a build order shows in its place: the tasks still to come, in the order given. */
 export function PlannedTasks({
   tasks,
   onOpen,
@@ -20,9 +20,9 @@ export function PlannedTasks({
 }) {
   if (tasks.length === 0) return <p>Nothing scheduled.</p>;
   return (
-    <section className="activity-build-wave" aria-label="Planned, in build order">
+    <section className="activity-build-wave" aria-label="Planned">
       <h3 className="activity-caption">
-        Planned, in build order <GlassTag size="sm">{tasks.length}</GlassTag>
+        Planned <GlassTag size="sm">{tasks.length}</GlassTag>
       </h3>
       <div className="activity-build-cards">
         {tasks.map(({ key, ticket, title, status, image, open }) => (
@@ -32,7 +32,7 @@ export function PlannedTasks({
             title={title}
             image={image}
             fallbackKey={ticket ?? key}
-            status={<GlassStatus tone="wait">{status}</GlassStatus>}
+            status={<GlassStatus tone={status === 'Stopped' ? 'fail' : 'wait'}>{status}</GlassStatus>}
             onSelect={open ?? (ticket ? () => onOpen(ticket, title) : undefined)}
           />
         ))}

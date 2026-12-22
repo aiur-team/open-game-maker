@@ -22,7 +22,7 @@ export function BuildOrder({
   creatorId?: string;
   onBack?: () => void;
   onClose?: () => void;
-  /** The tasks that are waiting, shown while the game has no published build order. */
+  /** The tasks that are waiting, shown while the game has no build order. */
   planned?: readonly PlannedTask[];
   /** Given on the Activity page, which has its own look. */
   activity?: { media?: ActivityBuildMedia; desktop: boolean };

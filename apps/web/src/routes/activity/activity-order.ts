@@ -108,7 +108,7 @@ export function activityWithPlan(
 
 const LAST = Number.MAX_SAFE_INTEGER;
 
-/** The tasks still to come, in build order: a plan's own queue first, then each game's tasks as they were filed. */
+/** The tasks still to come: those with a place in a queue first, then each game's others as they were filed. */
 export function plannedEntries(entries: readonly ActivityEntry[]) {
   const games = entries.map(({ gameId }) => gameId);
   return entries

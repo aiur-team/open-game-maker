@@ -76,7 +76,9 @@ test('keeps both Activity board columns in view and pages through the other pair
   await expect(columns).toHaveCount(5);
 });
 
-test('the build order of a game without a published plan shows its waiting tasks', async ({ page }, testInfo) => {
+test('a game without a build order shows its waiting tasks, and none of them as working', async ({
+  page,
+}, testInfo) => {
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   const game = '**/api/v1/games/firefly-night';
@@ -88,24 +90,33 @@ test('the build order of a game without a published plan shows its waiting tasks
     route.fulfill({ json: { games: [{ id: 'firefly-night', title: 'Firefly Night', ownerId: 'u1' }] } }),
   );
   await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
-  await page.route(`${game}/workers?activity=1`, (route) => route.fulfill({ json: { workers } }));
+  // While aiur is off (OGM_AIUR_ENABLED), a waiting task is `queued` and every build order is empty.
+  await page.route(`${game}/workers?activity=1`, (route) => route.fulfill({ json: { workers, aiur: 'off' } }));
+  await page.route(`${game}/build-order`, (route) => route.fulfill({ json: { features: [], source: 'off' } }));
   await page.route(`${game}/tickets/completed`, (route) => route.fulfill({ json: { tickets: [] } }));
   await page.route(`${game}/tickets/*/detail?activity=1`, (route) => route.fulfill({ json: { media: [] } }));
   await page.route(`${game}/review-rounds?*`, (route) => route.fulfill({ json: { rounds: [] } }));
-  // What the API answers for every game while aiur is off (OGM_AIUR_ENABLED).
-  await page.route(`${game}/build-order`, (route) => route.fulfill({ json: { features: [], source: 'off' } }));
+  const open = (view: string) => page.goto(`/all/activity?game=firefly-night&view=${view}`);
 
-  await page.goto('/all/activity?game=firefly-night&view=build');
-  const planned = page.getByRole('region', { name: 'Planned, in build order' });
-  await expect(planned.getByRole('button')).toHaveText([
-    /Build the forest clearing.*Parked/u,
-    /Light the lanterns.*Queued/u,
-  ]);
+  await open('build');
+  const planned = page.getByRole('region', { name: 'Planned', exact: true }).getByRole('button');
+  await expect(planned).toHaveText([/Build the forest clearing.*Parked/u, /Light the lanterns.*Queued/u]);
   await expect(page.getByText(/unavailable/u)).toHaveCount(0);
-  await expect(page.getByText('Loading activity…')).toHaveCount(0);
+
+  await open('list');
+  await expect(page.getByText('Queued', { exact: true })).toBeVisible();
+  await expect(page.getByText('Working', { exact: true })).toHaveCount(0);
+
+  await open('kanban');
+  if (testInfo.project.name === 'phone') await page.getByRole('button', { name: 'Backlog and Todo' }).click();
+  const todo = page.getByRole('region', { name: 'Todo', exact: true });
+  await expect(todo.getByRole('button', { name: 'Light the lanterns, Queued' })).toBeVisible();
+
+  await open('gantt');
+  await expect(page.getByRole('button', { name: 'Light the lanterns, Queued' })).toBeVisible();
 
   workers = [];
-  await page.reload();
+  await open('build');
   await expect(page.getByText('Nothing scheduled.')).toBeVisible();
   await expect(page.getByText(/unavailable/u)).toHaveCount(0);
 });

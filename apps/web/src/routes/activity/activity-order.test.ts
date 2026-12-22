@@ -77,7 +77,7 @@ it('uses one row per numbered ticket and keeps the live status and action over a
   expect(openTicket).toHaveBeenCalledWith('game', '42', 'Scheduled ticket');
 });
 
-it('puts planned tasks in build order: the queue first, then each game’s tasks as they were filed', () => {
+it('puts planned tasks with a place in the queue first, then each game’s others as they were filed', () => {
   const task = (key: string, rest: Partial<ActivityEntry> = {}): ActivityEntry => ({
     ...{ key, gameId: 'a', title: key, bucket: 'next', status: 'Queued', open() {} },
     ...rest,

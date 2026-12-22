@@ -193,7 +193,7 @@ export function ActivityWorkViews({
     );
   }
 
-  if (desktop) return <ActivityDesktopList entries={entries} title={title} />;
+  if (desktop) return <ActivityDesktopList entries={entries} title={title} ordered={Boolean(order)} />;
 
   const progress = order?.progress.status === 'known' ? order.progress : undefined;
   const working = activityWorkingCount(progress) ?? entries.filter((entry) => entry.bucket === 'work').length;
@@ -215,7 +215,7 @@ export function ActivityWorkViews({
         </span>
       </GlassPane>
       {groups.map(([bucket, label]) => {
-        const rows = entries.filter((entry) => entry.bucket === bucket);
+        const rows = bucket === 'next' ? plannedEntries(entries) : entries.filter((entry) => entry.bucket === bucket);
         if (rows.length === 0) return null;
         const heading =
           bucket === 'closed' &&
@@ -280,13 +280,18 @@ function ActivityTableProgress({ entry }: { entry: ActivityEntry }) {
   );
 }
 
-function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; title: string }) {
+function ActivityDesktopList({
+  entries,
+  title,
+  ordered,
+}: {
+  entries: ActivityEntry[];
+  title: string;
+  ordered: boolean;
+}) {
   const sections = [
     { label: 'Live', rows: entries.filter(({ bucket }) => bucket === 'you' || bucket === 'work') },
-    {
-      label: 'Planned, in build order',
-      rows: plannedEntries(entries),
-    },
+    { label: ordered ? 'Planned, in build order' : 'Planned', rows: plannedEntries(entries) },
     { label: 'Done', rows: entries.filter(({ bucket }) => bucket === 'closed') },
   ];
   return (
