@@ -15,7 +15,7 @@ import {
 } from '@playwright/test';
 
 import { checkApp } from '../tools/check-app.mjs';
-import { BUILD_SHA, startDirectOriginSystem } from './support/direct-origin-system';
+import { BUILD_SHA, REAL_GAME, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
 // #3644: the app's Cloudflare Worker, run by the local Workers runtime in front of the real API. It carries the app shell
@@ -192,7 +192,103 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   }
 });
 
-// Runs second: the app offers a passkey only while the account has none.
+// #3324: with the build on Cloudflare, the games host and the API serve none of its bytes, and the device keeps them.
+// OGM_GAMES_WORKER_BUILD=<a game's dist> runs the same check on a real game (docs/ops/asset-cdn.md).
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test('a published game comes from the games Worker alone, and a second visit downloads none of it again', async ({}, testInfo) => {
+  test.setTimeout(240_000);
+  let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
+  const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
+  if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
+  for (const [engine, args] of engines) {
+    // On disk: Playwright's WebKit forgets Cache Storage at every reload of a context that lives in memory only.
+    const context = await engine.launchPersistentContext(testInfo.outputPath(engine.name()), {
+      args,
+      proxy: viaEdge(),
+      ignoreHTTPSErrors: true,
+      serviceWorkers: 'block',
+    });
+    try {
+      context.setDefaultTimeout(20_000);
+      await signInWithLink(await context.newPage(), stack);
+      if (!game) {
+        game = await stack.publishGame();
+        await stack.uploadGame();
+        // Whoever may edit the game gets a second frame as soon as the app knows its release. A player gets one.
+        stack.system.setAccountRole('player@example.test', 'player');
+      }
+      const page = await context.newPage();
+      const frame = page.frameLocator('.game-frame iframe');
+      const open = async () => {
+        stack.served.length = 0;
+        await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
+        if (REAL_GAME) await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
+        else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // The page is there before the game runs. The app takes its loading picture away once the game has started.
+        await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
+      };
+      let visits = 0;
+      const visit = async () => {
+        await open();
+        // The game's own code must not find the player's token in its address.
+        expect(await frame.locator('body').evaluate(() => new URLSearchParams(location.search).has('t'))).toBe(false);
+        // Until no file has arrived for a second.
+        for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
+          before = stack.served.length;
+        const lines = stack.served.map(({ host, method, path, status, bytes, encoding = '-' }) =>
+          [status, bytes, encoding, method, host, path].join(' '),
+        );
+        await testInfo.attach(`${engine.name()} served`, { body: lines.join('\n'), contentType: 'text/plain' });
+        await writeFile(testInfo.outputPath(`${engine.name()}-${++visits}.txt`), lines.join('\n'));
+        const old = /^\/(?:frame-bootstrap|frame-runtime|h)\/|^\/api\/v1\/artifacts\/(?:bytes|frame-bindings)/u;
+        expect(stack.served.filter(({ host, path }) => host !== 'games.ogm.test' && old.test(path))).toEqual([]);
+        return stack.served
+          .filter(({ host }) => host === 'games.ogm.test')
+          .map(({ path, status }) => `${status} ${path.replace(`/g/${game!.gameId}/${game!.buildId}/`, '')}`);
+      };
+      const first = await visit();
+      expect(first).toEqual(expect.arrayContaining(['200 files.json', '200 index.html']));
+      expect(first.filter((line) => /^200 [0-9a-f]{64}\./u.test(line)).length).toBeGreaterThan(4);
+      expect(new Set(first).size).toBe(first.length);
+      // The app checks each file's hash, so a compressed one arrived whole.
+      const scripts = stack.served.filter(({ host, path }) => host === 'games.ogm.test' && path.endsWith('.js'));
+      expect([...new Set(scripts.map(({ encoding }) => encoding))]).toEqual([expect.stringMatching(/^(?:br|gzip)$/u)]);
+      const second = await visit();
+      expect(second).toEqual(expect.arrayContaining(['200 index.html', '204 files.json']));
+      // A real game may play another song this time, but what the device already has never comes again.
+      expect(second.filter((line) => line !== '200 index.html' && first.includes(line))).toEqual([]);
+
+      // The Worker stops answering while the game runs: what it asks for now comes from the games host.
+      stack.setGamesWorker(false);
+      const read = () => frame.locator('body').evaluate(async () => (await fetch('./design/design.json')).status);
+      expect(await read()).toBe(200);
+      const bytes = `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/design/design.json`;
+      expect(stack.served.filter(({ path, status }) => path === bytes && status === 200)).toHaveLength(1);
+
+      // The connection is gone for a few seconds, as on the way from Wi-Fi to mobile data. A game gets files again
+      // afterwards, whether it started from the Worker or from the games host. The games host comes last: a game from
+      // there keeps the file on the device, and then nobody needs a connection for it.
+      for (const fromWorker of [true, false]) {
+        stack.setGamesWorker(fromWorker);
+        await open();
+        const entry = `200 games.ogm.test /g/${game.gameId}/${game.buildId}/index.html`;
+        expect(stack.served.map(({ status, host, path }) => `${status} ${host} ${path}`).includes(entry)).toBe(
+          fromWorker,
+        );
+        await context.setOffline(true);
+        expect(await read()).toBe(503);
+        await page.waitForTimeout(3_000);
+        await context.setOffline(false);
+        expect(await read()).toBe(200);
+      }
+      stack.setGamesWorker(true);
+    } finally {
+      await context.close();
+    }
+  }
+});
+
+// Runs last: the app offers a passkey only while the account has none.
 test('an emailed code, a passkey and Google each sign in on the app host', async () => {
   test.setTimeout(120_000);
   const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });

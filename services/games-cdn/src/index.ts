@@ -13,23 +13,17 @@ export type Bucket = { get(key: string): Promise<BucketObject | null> };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
 
 /** Written by the publish step (packages/asset-cdn/src/frame.ts). */
-type BuildRef = {
-  gameId: string;
-  buildId: string;
-  manifest: string;
-  entry?: string;
-  runtime?: string;
-  public: boolean;
-};
+type BuildRef = { gameId: string; buildId: string; files: string; entry: string };
 
-const PATH = /^\/g\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\/(index\.html|[0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
+const BUILD_PATH =
+  /^\/g\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\/(index\.html|files\.json|[0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
 const CACHE_LIMIT = 512;
+// A build uploaded again, with a newer runtime for example, gets a new ref.
+const REF_SECONDS = 60;
 
-// Per isolate. Refs and manifests are immutable per build, so a hit never goes stale.
-// ponytail: a game made private after publish keeps its old `public` ref until it publishes again; upgrade by having
-// the API rewrite the ref on a visibility change.
-const refs = new Map<string, BuildRef>();
-const manifests = new Map<string, ReadonlySet<string>>();
+// Per isolate. A file list is named by its hash, so it never goes stale.
+const refs = new Map<string, { ref: BuildRef; until: number }>();
+const lists = new Map<string, ReadonlySet<string>>();
 
 function remember<V>(cache: Map<string, V>, key: string, value: V): V {
   if (cache.size >= CACHE_LIMIT) cache.clear();
@@ -45,10 +39,10 @@ async function refKey(gameId: string, buildId: string): Promise<string> {
   return `${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}.ref`;
 }
 
-async function loadRef(bucket: Bucket, gameId: string, buildId: string): Promise<BuildRef | null> {
+async function loadRef(bucket: Bucket, gameId: string, buildId: string, now: number): Promise<BuildRef | null> {
   const key = await refKey(gameId, buildId);
   const cached = refs.get(key);
-  if (cached) return cached;
+  if (cached && cached.until > now) return cached.ref;
   const object = await bucket.get(key);
   if (!object) return null;
   let ref: BuildRef;
@@ -57,22 +51,19 @@ async function loadRef(bucket: Bucket, gameId: string, buildId: string): Promise
   } catch {
     return null;
   }
-  // A ref is only trusted for the build it names.
-  if (ref.gameId !== gameId || ref.buildId !== buildId || typeof ref.manifest !== 'string') return null;
-  return remember(refs, key, ref);
+  // A ref is only trusted for the build it names. One written before #3324 was finished names no file list.
+  if (ref.gameId !== gameId || ref.buildId !== buildId || !ref.files || !ref.entry) return null;
+  return remember(refs, key, { ref, until: now + REF_SECONDS }).ref;
 }
 
-async function loadManifest(bucket: Bucket, key: string): Promise<ReadonlySet<string>> {
-  const cached = manifests.get(key);
+/** The objects a build's file list names: the only ones its token opens. */
+async function loadKeys(bucket: Bucket, key: string): Promise<ReadonlySet<string>> {
+  const cached = lists.get(key);
   if (cached) return cached;
   const object = await bucket.get(key);
   if (!object) return new Set();
-  try {
-    const { entries } = JSON.parse(await object.text()) as { entries: { key: string }[] };
-    return remember(manifests, key, new Set(entries.map((entry) => entry.key)));
-  } catch {
-    return new Set();
-  }
+  const { files } = JSON.parse(await object.text()) as { files: Record<string, { key: string }> };
+  return remember(lists, key, new Set(Object.values(files).map((file) => file.key)));
 }
 
 const refusal = (status: 403 | 404 | 405) =>
@@ -85,13 +76,13 @@ const refusal = (status: 403 | 404 | 405) =>
     },
   });
 
-/** The entry gets the games host's bootstrap policy (frame-bootstrap.ts), with the runtime named by its full URL. */
-function entryHeaders(runtimeUrl: string, appOrigins: string): HeadersInit {
+/** The entry gets the games host's bootstrap policy (frame-bootstrap.ts). */
+function entryHeaders(appOrigins: string): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'Content-Security-Policy': [
       "default-src 'none'",
-      `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' ${runtimeUrl}`,
+      "script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'",
       "style-src blob: 'unsafe-inline'",
       'img-src blob: data:',
       'media-src blob:',
@@ -113,20 +104,38 @@ function entryHeaders(runtimeUrl: string, appOrigins: string): HeadersInit {
   };
 }
 
-async function serve(bucket: Bucket, key: string, head: boolean, headers: HeadersInit): Promise<Response> {
+/**
+ * For files that only scripts read. This Worker shares the app's site, so a game's own page opened here by itself must
+ * stay a download without an origin: as a document it could set the app's cookies or send requests with them.
+ */
+const fileHeaders = (cacheControl: string): Record<string, string> => ({
+  'Access-Control-Allow-Origin': '*',
+  'Cache-Control': cacheControl,
+  'Content-Disposition': 'attachment',
+  'Content-Security-Policy': "default-src 'none'; sandbox",
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+});
+
+async function serve(bucket: Bucket, key: string, head: boolean, headers: Record<string, string>): Promise<Response> {
   const object = await bucket.get(key);
   if (!object) return refusal(404);
   const response = new Headers(headers);
   if (!response.has('Content-Type'))
     response.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
+  // By default Cloudflare puts scripts of its own into pages, and one changed byte fails the app's hash check.
+  if (response.get('Content-Type')!.startsWith('text/html'))
+    response.set('Cache-Control', `${headers['Cache-Control']}, no-transform`);
   response.set('Content-Length', String(object.size));
   if (head) await object.body.cancel();
   return new Response(head ? null : object.body, { status: 200, headers: response });
 }
 
 /**
- * `/g/<game>/<build>/index.html` is the build's entry; `/g/<game>/<build>/<sha256>.<ext>` is its runtime or one of its
- * manifest's objects. A private build needs `?t=<play token>` for that game and build; a public one needs none.
+ * Below `/g/<game>/<build>/`, `index.html` is the frame's entry, `files.json` says which object answers which path of
+ * the build, and `<sha256>.<ext>` is one of those objects. All of it needs `?t=<play token>` for that game and build,
+ * a listed game's too: its files hold paid packs, and the games host gives them to nobody without access either.
  */
 export async function handle(
   request: Request,
@@ -136,33 +145,23 @@ export async function handle(
   if (request.method !== 'GET' && request.method !== 'HEAD') return refusal(405);
   const head = request.method === 'HEAD';
   const url = new URL(request.url);
-  const match = PATH.exec(url.pathname);
+  const match = BUILD_PATH.exec(url.pathname);
   if (!match) return refusal(404);
   const [, gameId, buildId, name] = match as unknown as [string, string, string, string];
-  const ref = await loadRef(env.BUCKET, gameId, buildId);
+  // Before anything is read, so that a refusal never tells whether the game, the build or the file exists.
+  const claims = await verifyPlayToken(url.searchParams.get('t') ?? '', env.PLAY_TOKEN_SECRET, nowSeconds);
+  if (!claims || claims.g !== gameId || claims.v !== buildId) return refusal(403);
+  const ref = await loadRef(env.BUCKET, gameId, buildId, nowSeconds);
   if (!ref) return refusal(404);
-  const token = url.searchParams.get('t');
-  const claims = token ? await verifyPlayToken(token, env.PLAY_TOKEN_SECRET, nowSeconds) : null;
-  if (token && (!claims || claims.g !== gameId || claims.v !== buildId)) return refusal(403);
-  const allowed = claims !== null || ref.public === true;
-  const immutable = {
-    'Access-Control-Allow-Origin': '*',
-    'Cache-Control': `${ref.public ? 'public' : 'private'}, max-age=31536000, immutable`,
-    'Cross-Origin-Resource-Policy': 'cross-origin',
-    'X-Content-Type-Options': 'nosniff',
-  };
-  if (name === 'index.html') {
-    if (!allowed) return refusal(403);
-    if (!ref.entry || !ref.runtime) return refusal(404);
-    const runtimeUrl = `${url.origin}/g/${gameId}/${buildId}/${ref.runtime}`;
-    return serve(env.BUCKET, ref.entry, head, entryHeaders(runtimeUrl, env.APP_ORIGINS));
+  if (name === 'index.html') return serve(env.BUCKET, ref.entry, head, entryHeaders(env.APP_ORIGINS));
+  if (name === 'files.json') {
+    // The app keeps the list it read last, and asks each time whether it is still the one.
+    if (`${url.searchParams.get('have')}.json` === ref.files)
+      return new Response(null, { status: 204, headers: fileHeaders('no-store') });
+    return serve(env.BUCKET, ref.files, head, fileHeaders('no-store'));
   }
-  // The runtime is shared platform code, loaded by the entry's script tag, which cannot carry the token.
-  if (name === ref.runtime)
-    return serve(env.BUCKET, name, head, { ...immutable, 'Cache-Control': 'public, max-age=31536000, immutable' });
-  if (!allowed) return refusal(403);
-  if (!(await loadManifest(env.BUCKET, ref.manifest)).has(name)) return refusal(404);
-  return serve(env.BUCKET, name, head, immutable);
+  if (!(await loadKeys(env.BUCKET, ref.files)).has(name)) return refusal(404);
+  return serve(env.BUCKET, name, head, fileHeaders('private, max-age=31536000, immutable'));
 }
 
 export default { fetch: (request: Request, env: Env) => handle(request, env) };

@@ -1,25 +1,33 @@
 import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join, posix } from 'node:path';
 
-import { CdnPublishError } from './publish.js';
+import { CdnPublishError, entryKey, firstReadable, referencedObjects, type PlanEntry } from './publish.js';
 import type { CdnTarget } from './target.js';
 
 /**
  * The prod game frame from the CDN (#3324). The runtime and the entry document are content-addressed objects; a small
- * per-build ref tells the games Worker which manifest, entry and runtime a build uses and whether anyone may play it.
+ * per-build ref tells the games Worker which file list and entry a build uses.
  */
 export type BuildRef = {
   version: 1;
   gameId: string;
   buildId: string;
   manifest: string;
-  entry?: string;
-  runtime?: string;
-  public: boolean;
+  files: string;
+  entry: string;
 };
 
-/** Where a build records the frame keys it uses, one per line; GC keeps them while the build is kept. */
+/** What the store holds for each path a frame may ask for. `integrity` ties a rewritten file to the build's own bytes. */
+export type FrameList = { version: 1; files: Record<string, { key: string; bytes: number; integrity?: string }> };
+
+/** A file a frame gets that is not the build's own (services/games-host/src/frame-files.ts). */
+export type FrameFile = { path: string; bytes: Buffer; integrity?: string };
+
+/**
+ * Where a build records the frame keys it uses, one per line; GC keeps them while the build is kept. A second upload
+ * adds to them: a device keeps a build's file list for a year.
+ */
 export const FRAME_FILE = '.ogm-cdn-frame';
 
 const sha256 = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).digest();
@@ -29,29 +37,27 @@ export function buildRefKey(gameId: string, buildId: string): string {
   return `${sha256(`ogm-build-ref\n${gameId}\n${buildId}`).toString('hex')}.ref`;
 }
 
+/** The path a frame's entry asks for the runtime by. */
+const RUNTIME = '__ogm_frame_runtime.js';
+
 /**
  * The static entry document. The URL path names the build (`/g/<game>/<build>/index.html`); the fragment carries the
- * parent's proof and origin, so neither reaches a server or a log. The Worker adds the CSP and frame-ancestors.
+ * parent's proof and origin, so neither reaches a server or a log. The Worker adds the CSP and frame-ancestors. The
+ * runtime comes through the app, which keeps it on the device: Chromium keeps no script that a frame without an origin
+ * loads by itself. The entry runs it only when it is the one with the pinned hash.
  */
-export function frameEntryHtml(runtimeKey: string, integrity: string): string {
+export function frameEntryHtml(runtimeSha256: string): string {
   const script = `(() => {
   document.currentScript.remove();
-  document.getElementById('ogm-frame-runtime').remove();
-  const runtime = globalThis.OGMFrameRuntime;
-  globalThis.OGMFrameRuntime = undefined;
-  if (globalThis.OGMFrameRuntime !== undefined) return;
-  Reflect.deleteProperty(globalThis, 'OGMFrameRuntime');
-  if (!runtime || typeof runtime.startFrameRuntime !== 'function') return;
-  const start = runtime.startFrameRuntime;
   const fragment = new URLSearchParams(location.hash.slice(1));
   const proof = fragment.get('proof');
   const origin = fragment.get('origin');
-  const parts = location.pathname.split('/');
-  const gameId = parts[2];
-  const buildId = parts[3];
+  const [, , gameId, buildId] = location.pathname.split('/');
   if (!/^[0-9a-f]{32}$/.test(proof ?? '') || !origin || !/^[A-Za-z0-9_-]+$/.test(gameId ?? '') ||
       !/^[A-Za-z0-9_-]+$/.test(buildId ?? '')) return;
-  try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+  const query = new URLSearchParams(location.search);
+  query.delete('t');
+  try { history.replaceState(null, '', location.pathname + '?' + query); } catch {}
   let initialized = false;
   function initialize(event) {
     if (initialized || !event.isTrusted || event.source !== window.parent || event.origin !== origin ||
@@ -59,36 +65,48 @@ export function frameEntryHtml(runtimeKey: string, integrity: string): string {
     initialized = true;
     window.removeEventListener('message', initialize);
     const port = event.ports[0];
-    const closePort = port.close.bind(port);
-    const postMessage = port.postMessage.bind(port);
     let live = true;
-    const close = () => { live = false; closePort(); };
-    try {
-      window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
-      postMessage({ type: 'ogm.asset.ready', proof });
-      queueMicrotask(() => {
-        if (!live) return;
-        try {
-          Promise.resolve(start({ port, gameId, buildId, rootUrl: new URL('.', location.href).href, nonce: 'unused',
-            appOrigin: origin })).catch(close);
-        } catch { close(); }
-      });
-    } catch { close(); }
+    const close = () => { live = false; port.close(); };
+    window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
+    port.onmessage = async ({ data }) => {
+      if (data?.type === 'closed') return close();
+      if (data?.id !== 'runtime' || data.type) return;
+      try {
+        if (data.status !== 200) return close();
+        port.postMessage({ ack: 'runtime', nonce: data.nonce });
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.body));
+        if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== '${runtimeSha256}') return close();
+        const script = document.createElement('script');
+        script.textContent = new TextDecoder('utf-8', { fatal: true }).decode(data.body);
+        document.head.append(script);
+        script.remove();
+        const runtime = globalThis.OGMFrameRuntime;
+        globalThis.OGMFrameRuntime = undefined;
+        if (globalThis.OGMFrameRuntime !== undefined) return close();
+        Reflect.deleteProperty(globalThis, 'OGMFrameRuntime');
+        if (live) await runtime.startFrameRuntime({ port, gameId, buildId, rootUrl: new URL('.', location.href).href,
+          nonce: 'unused', appOrigin: origin });
+      } catch { close(); }
+    };
+    port.postMessage({ type: 'ogm.asset.ready', proof });
+    port.postMessage({ id: 'runtime', path: '${RUNTIME}', limit: 8 * 1024 * 1024, method: 'GET' });
   }
   window.addEventListener('message', initialize);
 })();`;
-  return `<!doctype html><meta charset="utf-8"><script id="ogm-frame-runtime" src="${runtimeKey}" integrity="${integrity}" crossorigin="anonymous"></script><script>${script}</script>`;
+  return `<!doctype html><meta charset="utf-8"><script>${script}</script>`;
 }
 
 type FrameObject = { key: string; bytes: Buffer };
 
-/** The runtime `<sha256>.js` and the entry `<sha256>.html` that pins it by hash. */
+/** The runtime `<sha256>.js`, one file for every game, and the entry `<sha256>.html` that pins it by hash. */
 export function frameObjects(runtimeSource: string): { runtime: FrameObject; entry: FrameObject } {
-  const runtimeBytes = Buffer.from(runtimeSource, 'utf8');
-  const digest = sha256(runtimeBytes);
-  const runtime = { key: `${digest.toString('hex')}.js`, bytes: runtimeBytes };
-  const entryBytes = Buffer.from(frameEntryHtml(runtime.key, `sha256-${digest.toString('base64')}`), 'utf8');
-  return { runtime, entry: { key: `${sha256(entryBytes).toString('hex')}.html`, bytes: entryBytes } };
+  const runtime = Buffer.from(runtimeSource, 'utf8');
+  const hash = sha256(runtime).toString('hex');
+  const entry = Buffer.from(frameEntryHtml(hash), 'utf8');
+  return {
+    runtime: { key: `${hash}.js`, bytes: runtime },
+    entry: { key: `${sha256(entry).toString('hex')}.html`, bytes: entry },
+  };
 }
 
 async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Promise<void> {
@@ -108,31 +126,78 @@ async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Prom
   if (!(await present())) throw new CdnPublishError('head_mismatch', key);
 }
 
+/** The paths a frame asks for a plan entry by: its file in the build, its `a/<sha256>.<ext>` address, or both. */
+function framePaths(entry: PlanEntry): string[] {
+  const { named, path } = entryKey(entry);
+  const file =
+    entry.sourcePath || !named ? posix.normalize(path).split('/').map(encodeURIComponent).join('/') : undefined;
+  return [...(file ? [file] : []), ...(named ? [`a/${named[0]}`] : [])];
+}
+
+const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
+const PLAN = 'assets/cache-plan.json';
+
 /**
- * Uploads the frame runtime and entry (when the runtime is known) and the build's ref, after its manifest. Without a
- * runtime the ref still names the manifest, and the Worker refuses the entry until a later publish adds one.
+ * Uploads everything a frame needs besides the build's own objects: the runtime, the entry, the cache plan, the files
+ * `frameFiles` rewrites or adds, the list that says which object answers which path, and last the build's ref.
  */
 export async function publishFrameObjects(
   target: CdnTarget,
   buildRoot: string,
-  build: { gameId: string; buildId: string; manifest: string; public: boolean; runtimeSource?: string },
+  build: {
+    gameId: string;
+    buildId: string;
+    manifest: string;
+    runtimeSource: string;
+    sharedRoot?: string;
+    frameFiles: (gameId: string, buildId: string, texts: ReadonlyMap<string, Buffer>) => FrameFile[];
+  },
 ): Promise<BuildRef & { key: string }> {
-  const frame = build.runtimeSource ? frameObjects(build.runtimeSource) : undefined;
-  if (frame) {
-    await putVerified(target, frame.runtime);
-    await putVerified(target, frame.entry);
+  const plan = await readFile(join(buildRoot, PLAN));
+  const { entries } = JSON.parse(plan.toString('utf8')) as { entries: PlanEntry[] };
+  const stored = new Map(referencedObjects(entries, buildRoot, build.sharedRoot).map((object) => [object.key, object]));
+  const files: FrameList['files'] = {};
+  const texts = new Map<string, Buffer>();
+  for (const entry of entries) {
+    const { key } = entryKey(entry);
+    for (const path of framePaths(entry)) {
+      files[path] = { key, bytes: entry.bytes };
+      if (!REWRITABLE.test(path)) continue;
+      const bytes = await firstReadable(stored.get(key)!.files);
+      if (!bytes) throw new CdnPublishError('object_file_missing', key);
+      texts.set(path, bytes);
+    }
   }
+  const { runtime, entry } = frameObjects(build.runtimeSource);
+  const objects = [entry];
+  for (const { path, bytes, integrity } of [
+    { path: PLAN, bytes: plan },
+    { path: RUNTIME, bytes: runtime.bytes },
+    ...build.frameFiles(build.gameId, build.buildId, texts),
+  ] as FrameFile[]) {
+    const key = `${sha256(bytes).toString('hex')}${posix.extname(path.split('?')[0]!)}`;
+    files[path] = { key, bytes: bytes.length, ...(integrity ? { integrity } : {}) };
+    objects.push({ key, bytes });
+  }
+  const listBytes = Buffer.from(`${JSON.stringify({ version: 1, files } satisfies FrameList)}\n`);
+  const list = { key: `${sha256(listBytes).toString('hex')}.json`, bytes: listBytes };
+  objects.push(list);
+  await Promise.all(objects.map((object) => putVerified(target, object)));
   const ref: BuildRef = {
     version: 1,
     gameId: build.gameId,
     buildId: build.buildId,
     manifest: build.manifest,
-    ...(frame ? { entry: frame.entry.key, runtime: frame.runtime.key } : {}),
-    public: build.public,
+    files: list.key,
+    entry: entry.key,
   };
   const key = buildRefKey(build.gameId, build.buildId);
   await putVerified(target, { key, bytes: Buffer.from(`${JSON.stringify(ref)}\n`) });
-  const keys = [key, ...(frame ? [frame.entry.key, frame.runtime.key] : [])];
-  await writeFile(join(buildRoot, FRAME_FILE), `${keys.join('\n')}\n`);
+  const before = await readFile(join(buildRoot, FRAME_FILE), 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  });
+  const keys = new Set([key, ...objects.map((object) => object.key), ...before.split('\n').filter(Boolean)]);
+  await writeFile(join(buildRoot, FRAME_FILE), `${[...keys].join('\n')}\n`);
   return { ...ref, key };
 }

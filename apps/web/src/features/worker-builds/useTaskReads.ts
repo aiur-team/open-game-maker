@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { saysNow, useLastAnswer } from '../../routes/admin/last-answer';
 import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 import type { TicketDetailView } from './TicketDetail';
 import type { WorkflowView } from './WorkflowProgress';
@@ -51,23 +52,19 @@ export const threadUnavailable = (error: Error | null) =>
   (error.body as { error?: unknown } | null)?.error === 'ticket_conversation_unavailable';
 
 /**
- * An answer that takes back what was read. A server that is away says nothing about it, so a restart keeps the chat and
- * its call (#3825), and the chat asks the same person to confirm a missing sign-in.
+ * What this visit's read last said. A lost connection or server keeps the data it already has (#3825), and so does a
+ * missing sign-in, which the chat asks the same person to confirm; an answer that refuses the read does not. The query
+ * itself drops its error while it tries again, so that is remembered here until the read succeeds.
  */
-const refuses = (error: Error) => error instanceof ApiError && error.status < 500 && !needsChatConfirmation(error);
-
-/**
- * What this visit's read last said. A lost connection or server keeps the data it already has; an answer that refuses
- * the read does not. The query itself drops its error while it tries again, and a refusal once the connection is lost
- * after it, so both are remembered here until the read succeeds.
- */
-export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { key }: TaskRead) {
+export function useAnswer<T>(read: UseQueryResult<T>, { key }: TaskRead) {
+  const { data, error, isSuccess } = read;
   const visit = JSON.stringify(key);
-  const last = useRef<{ visit: string; error: Error | null; refused: boolean }>({ visit, error: null, refused: false });
-  if (last.current.visit !== visit || isSuccess) last.current = { visit, error: null, refused: false };
+  const stands = useLastAnswer(visit, needsChatConfirmation(error) ? 'nothing' : saysNow(read, isSuccess));
+  const last = useRef<{ visit: string; error: Error | null }>({ visit, error: null });
+  if (last.current.visit !== visit || isSuccess) last.current = { visit, error: null };
   if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
-    last.current = { visit, error, refused: last.current.refused || refuses(error) };
-  return { data: last.current.refused ? undefined : data, error: last.current.error };
+    last.current = { visit, error };
+  return { data: stands ? data : undefined, error: last.current.error };
 }
 
 export function useTaskDetail(read: TaskRead) {

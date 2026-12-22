@@ -15,7 +15,7 @@ const commit = (title: string, body = '') => {
   run('add', '.');
   run('commit', '-qm', title, '-m', body);
 };
-const collect = (options: { requireClassified?: boolean; ticket?: string } = {}) =>
+const collect = (options: Partial<Parameters<typeof collectReleaseNotes>[0]> = {}) =>
   collectReleaseNotes({
     git: (args) => {
       const result = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
@@ -105,3 +105,35 @@ it('omits automated core bumps with the generated file set and still classifies 
   commit('Merge pull request #1919 from example/executor/core-bump', 'Bump Game Maker core');
   expect(collect({ requireClassified: true })).toMatchObject([{ source: 'pr:1919' }]);
 });
+
+it('leaves out what the app commits to main for itself, but not the PRs it merges', () => {
+  /** A direct commit has the app as its committer; GitHub commits a merged PR, also one the app wrote. */
+  const byApp = (file: string, title: string, committer = 'ogm-app[bot]') => {
+    write(file);
+    writeFileSync(join(dir, repoPath, file), title);
+    run('add', '.');
+    run('-c', `user.name=${committer}`, 'commit', '-qm', title, '--author', 'ogm-app[bot] <app@example.invalid>');
+  };
+  byApp('assets.lock.json', 'assets: lock t1:pack/song@v1 for blobs');
+  byApp('assets.lock.json', 'assets: update blobs');
+  byApp('design.json', 'A commit the app may start to make later');
+  byApp('game.txt', 'Add a forest (#12)', 'GitHub');
+  write('rules.txt');
+  commit('Fix the gate');
+  const texts = ['Add a forest', 'Fix the gate'];
+  expect(collect().map(({ text }) => text)).toEqual(texts);
+  expect(collect({ requireClassified: true }).map(({ text }) => text)).toEqual(texts);
+});
+
+it.each(['Add game lantern (#13)', 'Fork g_01ARZ3NDEKTSV4RRFFQ69G5FAV into lantern (#13)'])(
+  'starts the first notes of a new game after the app’s own "%s"',
+  (title) => {
+    const game = join(dir, 'games/lantern');
+    mkdirSync(game);
+    writeFileSync(join(game, 'game.txt'), 'start');
+    commit(title);
+    writeFileSync(join(game, 'game.txt'), 'forest');
+    commit('Add game modes (#14)');
+    expect(collect({ base: null, repoPath: 'games/lantern' })).toMatchObject([{ source: 'pr:14' }]);
+  },
+);

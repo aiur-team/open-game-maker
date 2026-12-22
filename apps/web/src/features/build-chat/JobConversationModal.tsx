@@ -4,6 +4,7 @@ import type { MemberJob } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
+import { saysNow, untilAnswered, useLastAnswer } from '../../routes/admin/last-answer';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
 import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { conversationKey } from '../worker-builds/review-conversation-target';
@@ -31,19 +32,20 @@ export function JobConversationModal() {
   const reviewGames = useAdminReviewGames(session?.user?.id, Boolean(adminRole));
   const mayReadOther = Boolean(adminRole && reviewGames.data);
   const own = jobId === undefined ? undefined : jobs.find(({ id }) => id === jobId);
+  const queryKey = [...conversationJobQueryKey(jobId ?? ''), session?.user?.id, session?.session?.id];
   const other = useQuery({
-    queryKey: [...conversationJobQueryKey(jobId ?? ''), session?.user?.id, session?.session?.id],
+    queryKey,
     enabled: Boolean(session?.user?.id && jobId && !own && mayReadOther),
     queryFn: () => api<MemberJob>(`/jobs/${encodeURIComponent(jobId!)}`),
+    refetchInterval: untilAnswered,
     retry: false,
   });
+  // A read that only asks to confirm the sign-in keeps the window too.
+  const kept = other.isFetchedAfterMount && (other.isSuccess || needsChatConfirmation(other.error));
+  const stands = useLastAnswer(JSON.stringify(queryKey), kept ? 'yes' : saysNow(other, false));
   const job =
     own ??
-    (mayReadOther &&
-    other.isFetchedAfterMount &&
-    (!other.isError || needsChatConfirmation(other.error)) &&
-    other.data &&
-    reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
+    (mayReadOther && stands && other.data && reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
       ? other.data
       : undefined);
   const creatorId = session?.user?.id;

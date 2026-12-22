@@ -75,6 +75,7 @@ function renderAt(entry: string) {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 afterEach(() => {
@@ -141,6 +142,25 @@ it.each([
   await act(() => vi.advanceTimersByTimeAsync(30_000));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   expect(screen.getByText('No reviews right now.')).toBeVisible();
+});
+
+// The browser asks for the link again when somebody comes back to the tab, often before the connection is back (#3825).
+it('keeps an open review while its link gets no answer, until the link is refused', async () => {
+  serve([report]);
+  const client = renderAt('/blobs/review/1');
+  const review = await screen.findByText(/The door is stuck/);
+  const askAgain = async (error: Error) => {
+    mockedApi.mockRejectedValue(error);
+    await act(() => client.refetchQueries({ queryKey: ['play-link'] }));
+    // The screen hears of the answer a moment after the request ends.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+  await askAgain(new TypeError('Failed to fetch'));
+  expect(review).toBeVisible();
+  await askAgain(new ApiError(404, null));
+  expect(review).not.toBeInTheDocument();
+  await askAgain(new TypeError('Failed to fetch'));
+  expect(screen.queryByText(/The door is stuck/)).not.toBeInTheDocument();
 });
 
 // The list follows the same rule: a list this account may not see is not a load failure to retry.
