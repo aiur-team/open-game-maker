@@ -2,9 +2,14 @@ import { useRef, useState } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import { api } from '../../lib/api/client';
 import { inlineTextAttachment } from '../build-chat/attachments';
+import type { ChatConfirmation } from '../build-chat/useChatConfirmation';
 
 /** Sends the creator's ticket messages to `path`. `begin` pauses the thread's reads and returns how to refresh it. */
-export function useTicketSend(path: string, begin: () => Promise<() => Promise<unknown>>) {
+export function useTicketSend(
+  path: string,
+  confirmation: ChatConfirmation,
+  begin: () => Promise<() => Promise<unknown>>,
+) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
   // Pasted text never uploads; the composer hands back its id and the words go into the message.
@@ -13,7 +18,7 @@ export function useTicketSend(path: string, begin: () => Promise<() => Promise<u
   async function deliver(message: { text: string; id: string; attachments?: string[] }) {
     const refresh = await begin();
     try {
-      await api(path, { method: 'POST', reauthenticate: true, json: message });
+      await api(path, { method: 'POST', json: message });
     } finally {
       await refresh();
     }
@@ -23,7 +28,7 @@ export function useTicketSend(path: string, begin: () => Promise<() => Promise<u
     setSending(true);
     setSendError(false);
     try {
-      await deliver(message);
+      await confirmation.withConfirmation(() => deliver(message));
     } catch {
       setSendError(true);
     } finally {
@@ -34,7 +39,6 @@ export function useTicketSend(path: string, begin: () => Promise<() => Promise<u
     if (type.startsWith('image/'))
       return api<ChatAttachment>(`${path}/uploads`, {
         method: 'POST',
-        reauthenticate: true,
         headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
         body: file,
       });

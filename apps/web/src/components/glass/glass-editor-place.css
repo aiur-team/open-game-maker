@@ -1,0 +1,126 @@
+/* Editor v2's cards in hand (ticket 3016), from docs/design/ux-canvas/project/: editor-v2.css 42 (.tile.lift) and 62-66
+   (.gst .held) and 73 (.hdl.msg), and catalogue.css 18-20 (.search) and 28 (img.px). glass-editor-panel.css has the cards at rest. */
+
+/* The cards. A finger resting on one lifts it, so the browser's own long press stays out of the way. */
+.ev .tiles .ab-asset {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.ev .tiles .ab-asset > * {
+  pointer-events: none;
+}
+.ev .tile .im img.px {
+  image-rendering: pixelated;
+  object-fit: contain;
+  padding: 12%;
+}
+.ev .tile.lift .im {
+  box-shadow:
+    0 0 0 3px var(--acc),
+    var(--editor-art-5);
+  opacity: 0.45;
+}
+.ev .ab-tools .gb.msg {
+  color: var(--blue);
+}
+.ev .find {
+  padding: 0 12px 10px;
+}
+.ev .search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 52px;
+  padding: 0 6px 0 14px;
+  border-radius: 26px;
+}
+.ev .search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--body);
+}
+.ev .search input::placeholder {
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+/* ABEditorPicks has nothing but the game behind the catalogue's sheet. */
+body:has(> [data-editor-asset-overlay]) .ev {
+  visibility: hidden;
+}
+
+/* What is in hand, over everything, with nothing behind it but its shadow. */
+.ev .held {
+  position: absolute;
+  width: 78px;
+  height: 78px;
+  translate: -50% -50%;
+  display: grid;
+  grid: 100% / 100%;
+  place-items: center;
+  color: var(--acc);
+  filter: drop-shadow(var(--place-art-1));
+}
+.ev .held :is(img, canvas) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Over the game, under the root of glass-editor-canvas.css: the mark on the spot, and the message button of a placed
+   thing. Models are drawn on .studio and copied from there: nobody sees it, and it is larger than they are shown. */
+.ev-canvas .studio {
+  position: absolute;
+  width: 156px;
+  height: 156px;
+  visibility: hidden;
+}
+.ev-canvas .gst {
+  position: absolute;
+  z-index: 3;
+  width: 100px;
+  height: 100px;
+  translate: -50% -75%;
+  color: var(--acc);
+  pointer-events: none;
+}
+.ev-canvas .gst[data-refused] {
+  --acc: var(--red);
+}
+.ev-canvas .gst > svg:first-child {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+}
+.ev-canvas .gst > :not(:first-child) {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  translate: -50% 0;
+  opacity: 0.5;
+}
+.ev-canvas .gst :is(img, canvas) {
+  width: 70%;
+  height: 88%;
+  object-fit: contain;
+  object-position: bottom;
+}
+:is(.ev .held, .ev-canvas .gst) .px {
+  image-rendering: pixelated;
+}
+.ev-canvas .hdl.msg {
+  right: -30px;
+  top: -6px;
+  background: var(--place-art-2);
+  color: var(--acc);
+  box-shadow:
+    inset 0 0 0 2px var(--acc),
+    var(--canvas-art-1);
+}

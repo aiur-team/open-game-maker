@@ -10,6 +10,7 @@ export type TaskFacts = {
   worker?: Pick<WorkerBuild, 'percent' | 'startedAt' | 'elapsedSeconds'>;
   item?: Pick<BuildOrderTicket, 'wave' | 'estimate_hours' | 'progress_percent'>;
   stages?: readonly WorkflowStage[];
+  etaSeconds?: number | null;
 };
 
 const STATUS: Record<string, { tone: GlassTicketTone; label: string }> = {
@@ -35,15 +36,28 @@ export function duration(seconds: number) {
   return hours % 24 ? `${Math.floor(hours / 24)} d ${hours % 24} h` : `${hours / 24} d`;
 }
 
-/** The short facts beside a task's state. A workflow draws its own stages, so its phase is not repeated here. */
-export function taskFacts({ detail, worker, item, stages }: TaskFacts, now = Date.now()) {
+/** The runner's remaining time (#2954) while the work itself goes on: not in a review, nor once every stage is done. */
+function timeLeft({ detail, stages = [], etaSeconds }: TaskFacts) {
+  if (detail?.status === 'done' || etaSeconds == null || !Number.isFinite(etaSeconds) || etaSeconds < 0)
+    return undefined;
+  const counted = stages.filter(({ status }) => status !== 'skipped');
+  const waiting = counted.some(({ kind, status }) => kind === 'gate' && status === 'waiting');
+  if (waiting || counted.every(({ status }) => status === 'completed')) return undefined;
+  return `About ${duration(Math.ceil(etaSeconds / 60) * 60)} left`;
+}
+
+/**
+ * The short facts beside a task's state. A workflow draws its own stages, so its phase is not repeated here, and the
+ * plan's estimate gives way to the time the runner says is left.
+ */
+export function taskFacts({ detail, worker, item, stages, etaSeconds }: TaskFacts, now = Date.now()) {
   const started = Date.parse(worker?.startedAt ?? '');
   const elapsed = worker?.elapsedSeconds ?? (Number.isFinite(started) ? (now - started) / 1000 : undefined);
   return [
     !hasWorkflow(stages) && detail?.phase ? words(detail.phase) : '',
     detail?.running && elapsed !== undefined && elapsed >= 0 ? `Running ${duration(elapsed)}` : '',
     item?.wave == null ? '' : `Wave ${item.wave}`,
-    item?.estimate_hours == null ? '' : `~${item.estimate_hours} h`,
+    timeLeft({ detail, stages, etaSeconds }) ?? (item?.estimate_hours == null ? '' : `~${item.estimate_hours} h`),
   ].filter(Boolean);
 }
 

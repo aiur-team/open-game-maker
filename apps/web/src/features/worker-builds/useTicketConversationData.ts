@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../../lib/api/client';
+import { api } from '../../lib/api/client';
 import type { ConversationTarget } from './review-conversation-target';
-import { useAnswer, useTaskRead } from './useTaskReads';
+import { threadUnavailable, useAnswer, useTaskRead } from './useTaskReads';
 import { useTicketDictationTarget } from './useTicketDictationTarget';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketSend } from './useTicketSend';
+import { useTicketSignIn } from './useTicketSignIn';
 
 const conversationPath = (target: ConversationTarget | undefined) =>
   !target
@@ -14,7 +15,12 @@ const conversationPath = (target: ConversationTarget | undefined) =>
       : `/games/${encodeURIComponent(target.gameId)}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
 
 /** A task's own thread and the message bar that writes to it. Without a target nothing is read. */
-export function useTicketConversationData(target: ConversationTarget | undefined, creatorId: string | undefined) {
+export function useTicketConversationData(
+  target: ConversationTarget | undefined,
+  creatorId: string | undefined,
+  /** The chat is on screen, so it can ask for a sign-in it needs to open. */
+  visible = true,
+) {
   const queryClient = useQueryClient();
   const core = target && 'source' in target;
   const gameId = target && ('source' in target ? `core:${target.daemon ?? 'core'}` : target.gameId);
@@ -30,25 +36,16 @@ export function useTicketConversationData(target: ConversationTarget | undefined
     retry: false,
     refetchInterval: 15_000,
   });
-  const { error } = useAnswer(conversation, read);
-  const refusal = error instanceof ApiError ? error : undefined;
-  const body = refusal?.body;
-  // The work service is away, so the thread cannot be read, but the task's requests still can.
-  const unavailable =
-    refusal?.status === 503 &&
-    body !== null &&
-    typeof body === 'object' &&
-    'error' in body &&
-    body.error === 'ticket_conversation_unavailable';
-  // A lost connection keeps what this visit already read, with any half-written note; a refusal does not.
-  const chat = refusal && !unavailable ? undefined : conversation.data;
+  const { data: chat, error } = useAnswer(conversation, read);
   const history = useTicketHistory(path, chat);
-  const { sending, sendError, resend, upload, post } = useTicketSend(path, async () => {
+  const { confirmation, missing } = useTicketSignIn(creatorId, path, { read: chat !== undefined, error }, visible);
+  const messages = chat ? history.messages : [];
+  const { sending, sendError, resend, upload, post } = useTicketSend(path, confirmation, async () => {
     await queryClient.cancelQueries({ queryKey });
     return () => conversation.refetch();
   });
   const composer =
-    !target || (error && !chat)
+    !target || (error && !chat && !missing)
       ? undefined
       : {
           dictationTarget,
@@ -64,11 +61,13 @@ export function useTicketConversationData(target: ConversationTarget | undefined
         };
   return {
     loading: conversation.isPending && !error,
-    failed: error !== null,
+    // The sign-in step says what a refused read needs, and what was read stays.
+    failed: error !== null && !(missing && (confirmation.confirming || messages.length > 0)),
     chat,
     history,
-    messages: chat ? history.messages : [],
-    canReadReviews: Boolean(target && !core && creatorId && (chat || unavailable)),
+    messages,
+    canReadReviews: Boolean(target && !core && creatorId && (chat || threadUnavailable(error))),
+    confirmation,
     composer,
     refetch: () => void conversation.refetch(),
     sending,

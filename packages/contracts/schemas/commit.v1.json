@@ -328,7 +328,7 @@
         },
         "entries": {
           "minItems": 1,
-          "maxItems": 20,
+          "maxItems": 100,
           "type": "array",
           "items": {
             "type": "object",
@@ -2307,6 +2307,10 @@
         "privateInstance": {
           "type": "boolean",
           "const": true
+        },
+        "hostFileGrants": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [
@@ -2332,6 +2336,10 @@
         "sha": {
           "type": "string",
           "minLength": 1
+        },
+        "hostFileGrants": {
+          "type": "boolean",
+          "const": true
         }
       },
       "required": [

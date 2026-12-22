@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import { AssetsLockSchema, PRIVATE_CATALOGUE_TILE_MARKER, gameSourcePrefix, type AssetsLock } from '@ogm/contracts';
 
 import { mapConcurrent } from '../concurrency.js';
@@ -8,6 +9,7 @@ import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository, Visibility } from '../types.js';
 import { baseInput, fileStatus } from './base-input.js';
 import { binaryFile, type BlobFactCache, decodeBase64, fetchBlob } from './blob-input.js';
+import { changedCoreFiles } from './core-pin.js';
 import { BoundaryInputError } from './input-error.js';
 import { gameRelative } from './game-relative.js';
 import { inventoryPath, selectedInventory } from './inventory-input.js';
@@ -146,6 +148,7 @@ export async function buildDiffInput(options: {
   gamePath?: string;
   promotion?: boolean;
   changed?: PullFile[];
+  fileGrants?: HostFileGrant[] | undefined;
 }): Promise<{ headSha: string; input: BoundaryInput }> {
   let pull = options.pull;
   let baseSha: string | undefined;
@@ -202,10 +205,8 @@ export async function buildDiffInput(options: {
     baseLockfile = await readLockfile(options.request, options.repository, fork, options.gamePath, baseTree);
   }
   const pinnedSnapshot = await inspectPinnedFiles({
-    request: options.request,
-    repository: options.repository,
+    ...options,
     ref: pull.headSha,
-    gamePath: options.gamePath,
     files,
     baseLockfile,
     lockfile,
@@ -223,9 +224,11 @@ export async function buildDiffInput(options: {
       ...(inventoryText === undefined ? {} : { inventoryText }),
       ...(baseLockfile === undefined ? {} : { baseLockfile }),
       ...pinnedSnapshot,
+      ...(await changedCoreFiles({ ...options, ogmDir, tree, changed })),
       profileNames: options.profileNames,
       visibility: options.repository.visibility,
       mode: 'diff',
+      fileGrants: options.fileGrants,
       ...(ogmDir === undefined ? {} : { ogmDir }),
       ...(options.gamePath === undefined ? {} : { gamePath: options.gamePath }),
       ...(options.promotion === true ? { promotion: true } : {}),

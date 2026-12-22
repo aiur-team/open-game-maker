@@ -1,0 +1,161 @@
+import type { ReactNode } from 'react';
+
+import type { EditorIcon as EditorIconName } from '@ogm/contracts/browser';
+
+/* Line art copied from the approved Editor v2 boards (docs/design/ux-canvas/project/V2*.dc.html). */
+const art = {
+  'swords-crossed': (
+    <path d="M4 4l11 11M4 4h4M4 4v4M20 4 9 15M20 4h-4M20 4v4M6 18l-2 2M18 18l2 2M7 13l4 4M17 13l-4 4" />
+  ),
+  'map-folded': (
+    <>
+      <path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" />
+      <path d="M9 4v14M15 6v14" />
+    </>
+  ),
+  'music-note': (
+    <>
+      <path d="M9 18V5l11-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="17" cy="16" r="3" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </>
+  ),
+  route: (
+    <>
+      <circle cx="6" cy="18" r="2" />
+      <circle cx="18" cy="6" r="2" />
+      <path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7" />
+    </>
+  ),
+  dice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <circle cx="9" cy="9" r="1.2" />
+      <circle cx="15" cy="15" r="1.2" />
+      <circle cx="15" cy="9" r="1.2" />
+      <circle cx="9" cy="15" r="1.2" />
+    </>
+  ),
+  sliders: <path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10M9 4v4m8 2v4m-7 2v4" />,
+  monster: (
+    <>
+      <path d="M12 3a7 7 0 0 0-7 7c0 2.4 1.2 4.2 3 5.3V19h8v-3.7c1.8-1.1 3-2.9 3-5.3a7 7 0 0 0-7-7z" />
+      <circle cx="9.5" cy="11" r="1.4" />
+      <circle cx="14.5" cy="11" r="1.4" />
+      <path d="M10 19v2M14 19v2" />
+    </>
+  ),
+  flask: (
+    <>
+      <path d="M10 3h4M10 3v5L5.5 17a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L14 8V3" />
+      <path d="M8 14h8" />
+    </>
+  ),
+  bricks: (
+    <>
+      <path d="M3 5h18v14H3z" />
+      <path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4" />
+    </>
+  ),
+  spikes: (
+    <>
+      <path d="M3 19h18" />
+      <path d="M5 19l2-7 2 7M10 19l2-9 2 9M15 19l2-7 2 7" />
+    </>
+  ),
+  games: <path d="M15 5l-7 7 7 7" />,
+  play: <path d="M8 5.5v13l11-6.5z" />,
+  'edit-mode': <path d="M4 20h4L19 9l-4-4L4 16z" />,
+  undo: (
+    <>
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+    </>
+  ),
+  redo: (
+    <>
+      <path d="M15 14l5-5-5-5" />
+      <path d="M20 9H9a5 5 0 0 0 0 10h3" />
+    </>
+  ),
+  select: <path d="M5 3l14 8-6 2-2 6z" />,
+  hand: (
+    <>
+      <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12" />
+      <path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v8" />
+      <path d="M14 11.5V5.5a1.5 1.5 0 0 1 3 0V13" />
+      <path d="M17 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.3 14.4a1.5 1.5 0 0 1 2.4-1.8L8 14" />
+    </>
+  ),
+  trash: <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
+  edit: (
+    <>
+      <path d="M11 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-6" />
+      <path d="M18 3l3 3-9 9H9v-3z" />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
+  brush: <path d="M18 3l3 3-9 9-3-3zM9 12l-4 1-2 8 8-2 1-4" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  more: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <path d="M16.5 13.5v6M13.5 16.5h6" />
+    </>
+  ),
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  left: <path d="M15 18l-6-6 6-6" />,
+  right: <path d="M9 18l6-6-6-6" />,
+  crumb: <path d="M9 5l7 7-7 7" />,
+} satisfies Record<EditorIconName, ReactNode> & Record<string, ReactNode>;
+
+/** The boards' line art: every icon a game may declare (`EDITOR_ICONS`) and the editor's own. */
+export function EditorIcon({
+  name,
+  size = 22,
+  stroke = 2,
+  className,
+}: {
+  name: keyof typeof art;
+  size?: number;
+  stroke?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={stroke}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {art[name]}
+    </svg>
+  );
+}

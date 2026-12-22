@@ -145,3 +145,19 @@ it('rejects dot traversal, encoded separators, nulls and invalid path encoding b
     Array(6).fill(undefined),
   );
 });
+
+it('maps the editor category pictures the same way, and leaves a category its icon without one', () => {
+  const input = {
+    ...manifest([]),
+    editorCategories: ['media/editor/arena.jpg', 'https://elsewhere.example/map.jpg', undefined].map((screenshot) => ({
+      ...{ id: 'arena', label: 'Arena', icon: 'swords-crossed', subcategories: [] },
+      ...(screenshot && { screenshot }),
+    })),
+  } as unknown as GameManifest;
+  const output = resolvePaletteThumbnails(input, 'https://games.example.test', 'game', 'build', false);
+  expect(output.editorCategories!.map(({ screenshot }) => screenshot)).toEqual([
+    '/api/v1/artifacts/media/d/game/build/media/editor/arena.jpg',
+    undefined,
+    undefined,
+  ]);
+});

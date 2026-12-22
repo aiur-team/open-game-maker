@@ -188,7 +188,7 @@ export async function answerCommand(
       );
       if (response && typeof response === 'object') onResponse?.(response);
     } else {
-      await answerJobCommand(command.job_id, command.command_id, optionId, review, undefined, expectedUserId);
+      await answerJobCommand(command.job_id, command.command_id, optionId, review, undefined, { expectedUserId });
     }
   } catch (error) {
     if (!(

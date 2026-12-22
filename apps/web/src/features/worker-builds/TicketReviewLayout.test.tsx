@@ -19,7 +19,7 @@ function renderDock(composer: ComponentProps<typeof AiurComposer>) {
     const layout = useTicketReviewLayout('chat', () => {}, undefined, quote);
     return (
       <ReviewLayoutContext.Provider value={layout}>
-        <TicketComposerDock composer={composer} />
+        <TicketComposerDock composer={composer} asking={false} />
       </ReviewLayoutContext.Provider>
     );
   }
@@ -91,9 +91,9 @@ it('quotes the message once in the build a reply starts', async () => {
 });
 
 describe('a request that arrives', () => {
-  type Bar = { value?: string; attachments?: object[]; recording?: true; liveCall?: true };
+  type Bar = { value?: string; attachments?: object[]; recording?: true; liveCall?: true; asking?: boolean };
   /** The dock over a message bar in the given state. */
-  function openDock({ value = '', attachments = [], recording, liveCall }: Bar) {
+  function openDock({ value = '', attachments = [], recording, liveCall, asking = false }: Bar) {
     const bar = Object.assign(document.createElement('div'), { value, attachments });
     bar.toggleAttribute('data-recording', Boolean(recording));
     bar.toggleAttribute('data-live-call', Boolean(liveCall));
@@ -103,7 +103,7 @@ describe('a request that arrives', () => {
       layout = useTicketReviewLayout('chat', () => {});
       return (
         <ReviewLayoutContext.Provider value={layout}>
-          <TicketComposerDock composer={{ jobId: 'ticket', postText: vi.fn(), draftRef }} />
+          <TicketComposerDock composer={{ jobId: 'ticket', postText: vi.fn(), draftRef }} asking={asking} />
         </ReviewLayoutContext.Provider>
       );
     }
@@ -117,6 +117,7 @@ describe('a request that arrives', () => {
     ['files waiting to be sent', { attachments: [{ name: 'door.png' }] }],
     ['dictation', { recording: true }],
     ['a call', { liveCall: true }],
+    ['a sign-in to confirm', { asking: true }],
   ])('stays folded over %s', (_name, bar) => {
     const dock = openDock(bar);
     dock.arrive(1);

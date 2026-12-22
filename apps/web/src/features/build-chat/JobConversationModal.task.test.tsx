@@ -32,7 +32,7 @@ it('keeps finished history accessible with sending disabled when there is no tas
   useConversation.getState().open('j_1');
   renderModal();
 
-  const title = 'Main version · Moon gate';
+  const title = 'Moon gate · Main version';
   const dialog = screen.getByRole('dialog', { name: title });
   expect(screen.getByRole('heading', { name: title })).toBeVisible();
   expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();

@@ -1,4 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { GlassReplyDraft, GlassReviewDock, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { AiurComposer } from '../build-chat/AiurComposer';
@@ -48,7 +59,7 @@ export function useTicketReviewLayout(
   const { draftProps, sendingProps } = useReviewDraftStore();
   const [requestCount, setCount] = useState(0);
   const [collapsed, setCollapsed] = useState(Boolean(initialReply));
-  /** Set by the message bar: whether it holds a call, dictation or a message that is not sent. */
+  /** Set by the message bar: whether it holds a call, dictation, a message that is not sent or a sign-in to confirm. */
   const barBusy = useRef<() => boolean>(undefined);
   // An open request folds over the message bar and ends its call, so one that arrives while the bar is in use waits.
   const setRequestCount = useCallback((count: number) => {
@@ -171,28 +182,37 @@ function replyComposer(
 /** The task's fixed bar: the open request, or the message bar it folds over. */
 export function TicketComposerDock({
   composer,
-  visible = true,
-  locked,
+  asking,
 }: {
   composer?: ComponentProps<typeof AiurComposer>;
-  visible?: boolean;
-  locked?: boolean;
+  /** The chat's sign-in step is open above the bar, which waits for it. */
+  asking: boolean;
 }) {
   const layout = useReviewLayout()!;
   const { barBusy, reply } = layout;
   const open = layout.requestCount > 0 && !layout.collapsed;
+  // What the step sends or repeats is in the message bar or the thread, so an open request folds out of its way.
+  const makeWay = useEffectEvent(() => {
+    if (open) layout.setCollapsed(true);
+  });
+  useLayoutEffect(() => {
+    if (asking) makeWay();
+  }, [asking]);
   const ownRef = useRef<ComposerElement>(null);
   const bar = composer?.draftRef ?? ownRef;
   useEffect(() => {
     barBusy.current = () => {
       const element = bar.current;
       return Boolean(
-        !open &&
-        element &&
-        (element.value.trim() || element.attachments.length || element.matches('[data-recording], [data-live-call]')),
+        asking ||
+        (!open &&
+          element &&
+          (element.value.trim() ||
+            element.attachments.length ||
+            element.matches('[data-recording], [data-live-call]'))),
       );
     };
-  }, [bar, barBusy, open]);
+  }, [asking, bar, barBusy, open]);
   return (
     <GlassReviewDock
       active={layout.requestCount > 0}
@@ -202,7 +222,7 @@ export function TicketComposerDock({
     >
       {layout.reply && <GlassReplyDraft quote={layout.reply} onCancel={() => layout.setReply(undefined)} />}
       {composer && (
-        <div style={{ display: 'contents' }} inert={locked}>
+        <div style={{ display: 'contents' }} inert={asking}>
           <AiurComposer
             {...replyComposer(composer, reply, () => {
               layout.setReply((current) => (current === reply ? undefined : current));
@@ -210,7 +230,7 @@ export function TicketComposerDock({
               layout.followLatest();
             })}
             draftRef={bar}
-            isVisible={visible && layout.tab === 'chat' && !open}
+            isVisible={composer.isVisible && layout.tab === 'chat' && !open}
             autoFocus={Boolean(layout.reply)}
           />
         </div>

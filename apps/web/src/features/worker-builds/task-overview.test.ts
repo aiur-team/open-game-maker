@@ -42,6 +42,27 @@ describe('task facts', () => {
     expect(taskFacts({ detail, stages: [stage('mock', 'completed'), stage('implementation', 'running')] })).toEqual([]);
   });
 
+  // #2954: the runner's own remaining time. It replaces the plan's guess, and goes when the runner no longer gives one.
+  it('says how long is left while the runner reports it and the work goes on', () => {
+    const building = [stage('implementation', 'running')];
+    const facts = (etaSeconds?: number | null, stages: WorkflowStage[] = building, status = 'working') =>
+      taskFacts({
+        detail: { status, phase: null, running: false },
+        item: { ...plan, estimate_hours: 4 },
+        stages,
+        etaSeconds,
+      });
+    expect(facts(7_200)).toEqual(['About 2 h left']);
+    expect(facts(185)).toEqual(['About 4 min left']);
+    for (const missing of [undefined, null, -1, Number.NaN]) expect(facts(missing)).toEqual(['~4 h']);
+    // A review waits on the creator, not on the clock, and finished work has nothing left.
+    expect(facts(7_200, [...building, { ...stage('implementation_review', 'waiting'), kind: 'gate' }])).toEqual([
+      '~4 h',
+    ]);
+    expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['~4 h']);
+    expect(facts(7_200, building, 'done')).toEqual(['~4 h']);
+  });
+
   it.each([
     [20, '1 min'],
     [3_600, '1 h'],

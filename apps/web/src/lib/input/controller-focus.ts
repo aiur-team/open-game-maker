@@ -1,4 +1,4 @@
-import { composedClosest, composedContains, queryControls } from './focus-dom';
+import { composedClosest, composedContains, openModals, queryControls } from './focus-dom';
 
 const controls = 'a[href], button, input:not([type="hidden"]), select, textarea, [tabindex]';
 const directions = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -63,10 +63,7 @@ export function installControllerFocus(): () => void {
     if (target.matches('[role="combobox"], [role="listbox"]') || (sideways && target.matches('[role="slider"]')))
       return;
 
-    const openModals = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"], dialog[open]')].filter(
-      (element) => !element.closest('[hidden], [inert], [aria-hidden="true"]') && element.getClientRects().length > 0,
-    );
-    const modal = openModals.at(-1) ?? target.closest<HTMLElement>('[aria-modal="true"], dialog[open]');
+    const modal = openModals().at(-1) ?? target.closest<HTMLElement>('[aria-modal="true"], dialog[open]');
     if (target instanceof HTMLIFrameElement && !modal) {
       event.stopPropagation();
       return;

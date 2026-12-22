@@ -54,7 +54,7 @@ export function TaskDetails({
   const worker = activity.find((entry) => entry.worker.ticket === ticket)?.worker;
   const { data, failed } = detail;
   const { waitsOn, unblocks } = taskNeighbours(order, item, data && data.status === 'done');
-  const facts = { detail: data, worker, item, stages: workflow.stages };
+  const facts = { detail: data, worker, item, stages: workflow.stages, etaSeconds: workflow.etaSeconds };
   const related = { gameId, creatorId, onOpen };
   return (
     <div className="task-details task-screen">

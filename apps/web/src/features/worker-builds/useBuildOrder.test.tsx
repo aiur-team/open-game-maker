@@ -52,7 +52,7 @@ it('takes the work over the umbrella that shares its number', async () => {
 it('finds a task in the game’s second build order when the first cannot be read', async () => {
   const result = open({ caves: undefined, roads: order('roads', [planned('road', 41, 'ticket')]) });
   await waitFor(() => expect(result.current.item?.id).toBe('road'));
-  expect(result.current.order?.id ?? result.current.order?.build_order_id).toBe('roads');
+  expect(result.current.order?.build_order_id).toBe('roads');
 });
 
 it('has no plan for a task that no build order names', async () => {

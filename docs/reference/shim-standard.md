@@ -35,7 +35,9 @@ after player remapping.
 for the injected factory, or `register(context)` after a wrapped game constructor creates a context. Route the game's
 connections to `destination(context)` so volume and mute apply; forward host settings and pause, and dispose the
 controller with the frame. Registered contexts route `resume()` through the controller until disposal. Resume remains
-gated by activation or the host's audio mirror and cannot resume the context while the host is paused.
+gated by activation or the host's audio mirror and cannot resume the context while the host is paused. Call
+`hostPress()` when the host passes on a press, so that sound also starts for a player who only uses the host's buttons
+or a controller; the browser still decides.
 
 ## Node staging
 

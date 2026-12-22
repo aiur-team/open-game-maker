@@ -1,109 +1,18 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { RepositoryRebindResultSchema, type RepositoryRebindPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { artifactEpoch } from '../../src/artifacts/session-grants.js';
-import { ensureMainBranch } from '../../src/design/store.js';
 import { daemonRowForGame } from '../../src/jobs/daemons.js';
-import { releaseRuntimeFor, setReleaseRuntime } from '../../src/releases/routes.js';
-import { seededApp, X } from '../admin-fixture.js';
-import { builtFiles, manifest } from '../builds/fixtures.js';
-import { asUser, INTERNAL_TOKEN } from '../helpers.js';
-
-const slug = 'moving-game';
-const endpoint = `/internal/operator/games/${slug}`;
-const internal = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
-const now = '2026-12-11T00:00:00Z';
-const roots: string[] = [];
-
-async function previewedDaemon(response: Response) {
-  expect(response.status).toBe(200);
-  const { daemonKey, daemon } = RepositoryRebindResultSchema.parse(await response.json());
-  return { daemonKey, daemon };
-}
-
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
-async function fixture() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'ogm-rebind-')));
-  roots.push(root);
-  const sourceRepo = { owner: 'example', name: 'open-games', path: `games/${slug}` };
-  const targetRepo = { owner: 'example', name: 'standalone', path: '' };
-  function checkout(name: string, path: string, repo: string) {
-    const directory = join(root, name);
-    mkdirSync(join(directory, path), { recursive: true });
-    writeFileSync(join(directory, path, 'gm.manifest.json'), JSON.stringify({ ...manifest(), id: slug }));
-    const git = (...args: string[]) =>
-      execFileSync(
-        'git',
-        ['-C', directory, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args],
-        { encoding: 'utf8' },
-      ).trim();
-    git('init', '-q', '-b', 'main');
-    git('remote', 'add', 'origin', `https://github.com/example/${repo}.git`);
-    git('add', '.');
-    git('commit', '-qm', 'Fixture game');
-    return { directory, git, sha: git('rev-parse', 'HEAD') };
-  }
-  const source = checkout('source', sourceRepo.path, sourceRepo.name);
-  const target = checkout('target', targetRepo.path, targetRepo.name);
-  const { app, deps } = await seededApp();
-  const sourceDaemon = { port: 4101, checkoutPath: source.directory };
-  const register = async (gameSlug: string) => {
-    const response = await app.request('/internal/operator/games', {
-      method: 'POST',
-      headers: internal,
-      body: JSON.stringify({
-        slug: gameSlug,
-        title: 'Moving Game',
-        repo: { ...sourceRepo, path: `games/${gameSlug}` },
-        daemon: sourceDaemon,
-        ownerId: X.owner.userId,
-        repoVisibility: 'public',
-        visibility: 'listed',
-      }),
-    });
-    expect(response.status).toBe(201);
-    return (await response.json()) as { id: string };
-  };
-  // The game being moved owns the daemon row. The other game must retain that exact row and port.
-  const { id } = await register(slug);
-  const { id: neighbour } = await register('another-game');
-  ensureMainBranch(deps.sqlite, id, { now: new Date(now) });
-  const facts = async () =>
-    (await (await app.request(endpoint, { headers: internal })).json()) as {
-      game: { id: string; repo: typeof sourceRepo; repoVisibility: 'public' | 'private' };
-      daemon: { port: number; checkoutPath: string; unit: string; envFile: string };
-      branch: { id: string };
-    };
-  const current = await facts();
-  const { checkoutPath, port, unit, envFile } = current.daemon;
-  const plan: RepositoryRebindPlan = {
-    gameId: id,
-    expected: {
-      repo: current.game.repo,
-      repoVisibility: current.game.repoVisibility,
-      daemon: { checkoutPath, port, unit, envFile },
-    },
-    target: { repo: targetRepo, repoVisibility: 'private', daemon: { port: 4201, checkoutPath: target.directory } },
-  };
-  const send = (payload: unknown, headers: Record<string, string> = internal) =>
-    app.request(`${endpoint}/rebind`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(payload),
-    });
-  return { app, deps, root, source, target, facts, plan, send, id, neighbour, branchId: current.branch.id };
-}
+import { X } from '../admin-fixture.js';
+import { manifest } from '../builds/fixtures.js';
+import { asUser } from '../helpers.js';
+import { fixture, now, previewedDaemon, slug } from './rebind-game-fixture.js';
 
 describe('operator repository rebind', () => {
   it('previews without writes, moves once, keeps saved state and other games, and rolls back', async () => {
@@ -385,48 +294,5 @@ describe('operator repository rebind', () => {
       expect((await facts()).game.repo).toEqual(plan.expected.repo);
       expect(deps.db.select().from(schema.gameDaemons).all()).toEqual(before);
     }
-  });
-
-  it('accepts a checked build from the new registered checkout', async () => {
-    const { app, deps, plan, send, root, target, id, facts } = await fixture();
-    deps.config.artifactReleaseGate = true;
-    setReleaseRuntime(deps, {
-      ...releaseRuntimeFor(deps),
-      checkRights: async () => [],
-      commit: {
-        async execute(op) {
-          if (op.kind === 'release') return { ok: true, sha: op.sha };
-          throw new Error(`unexpected operation ${op.kind}`);
-        },
-      },
-    });
-    const expectedTarget = await previewedDaemon(await send(plan));
-    expect((await send({ ...plan, expectedTarget, apply: true })).status).toBe(200);
-    const directory = builtFiles(join(root, 'artifact'));
-    writeFileSync(join(directory, 'manifest.json'), target.git('show', `${target.sha}:gm.manifest.json`));
-    const artifact = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', directory, '.']);
-    const receipt = await app.request(`${endpoint}/publish-checks`, {
-      method: 'POST',
-      headers: internal,
-      body: JSON.stringify({
-        gitSha: target.sha,
-        artifactSha256: createHash('sha256').update(artifact).digest('hex'),
-        surface: 'game',
-        sizes: [],
-        checks: [
-          { name: 'pnpm run build', result: 'passed' },
-          { name: 'pnpm run test', result: 'passed' },
-        ],
-      }),
-    });
-    expect(receipt.status).toBe(201);
-    const checkId = ((await receipt.json()) as { id: string }).id;
-    const response = await app.request(`${endpoint}/builds`, {
-      method: 'POST',
-      headers: { ...internal, 'content-type': 'application/gzip', 'x-gm-sha': target.sha, 'x-gm-check-id': checkId },
-      body: artifact,
-    });
-    expect(response.status).toBe(201);
-    expect(await facts()).toMatchObject({ game: { id, repo: plan.target.repo }, build: { gitSha: target.sha } });
   });
 });

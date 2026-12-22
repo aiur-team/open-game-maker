@@ -1,3 +1,4 @@
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import type { AssetsLock } from '@ogm/contracts';
 
 import type { Visibility } from '../types.js';
@@ -22,12 +23,14 @@ export function baseInput(input: {
   unchangedPinnedFiles?: PinnedFile[];
   vendoredTotalBytes?: number;
   invalidPinnedPaths?: string[];
+  coreFiles?: BoundaryFile[];
   profileNames: string[];
   visibility: Visibility;
   mode: 'diff' | 'tree';
   gamePath?: string;
   ogmDir?: 'ogm' | undefined;
   promotion?: boolean;
+  fileGrants?: HostFileGrant[] | undefined;
 }): BoundaryInput {
   return {
     actor: input.actor ?? 'agent',

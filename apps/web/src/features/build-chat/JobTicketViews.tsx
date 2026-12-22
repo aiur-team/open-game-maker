@@ -40,7 +40,7 @@ export function useJobTicketViews(
       : { gameId: job.gameId, ticket: String(job.aiurIssueNumber), title: job.plan.title };
   const [tab, setTab] = useState<TaskTab>('chat');
   const layout = useTicketReviewLayout(task ? tab : 'chat', setTab);
-  const data = useTicketConversationData(task, creatorId);
+  const data = useTicketConversationData(task, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId);
   const detail = useTaskDetail(read);
   const picture = useTaskPicture(task, creatorId, {

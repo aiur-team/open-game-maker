@@ -5,6 +5,8 @@ import { Icon } from '../../components/Icon';
 import { TaskCovered, useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
 import { TicketComposerDock, useReviewLayout } from '../worker-builds/TicketReviewLayout';
 import { AiurComposer } from './AiurComposer';
+import { ChatSignIn } from './ChatSignIn';
+import { ChatConfirmationContext, type ChatConfirmation } from './useChatConfirmation';
 import './chat.css';
 
 type LogProps = {
@@ -24,24 +26,31 @@ type LogProps = {
 export function Conversation({
   children,
   composer: given,
+  confirmation: own,
   beforeComposer,
-  composerVisible: shown,
-  composerLocked,
+  composerVisible: shown = true,
   ...logProps
 }: LogProps & {
   children: ReactNode;
   composer?: ComponentProps<typeof AiurComposer>;
+  /** The chat's sign-in step: it sits above the composer, which keeps its draft and waits for it. */
+  confirmation?: ChatConfirmation;
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
-  composerLocked?: boolean;
 }) {
   const layout = useReviewLayout();
+  const thread = useTaskThread();
   const composerVisible = useContext(TaskCovered) ? false : shown;
-  const inCall = useTaskThread()?.inCall;
-  const composer =
-    given && inCall
-      ? { ...given, voiceTarget: undefined, dictationTarget: given.dictationTarget ?? given.voiceTarget }
-      : given;
+  const confirmation = own ?? thread?.data.confirmation;
+  // A build's chat on a task reads two conversations. One step confirms the sign-in for both.
+  const asking = [own, thread?.data.confirmation].flatMap((step) => (step?.confirming ? [step] : []));
+  const composer = given && {
+    ...given,
+    ...(thread?.inCall && { voiceTarget: undefined, dictationTarget: given.dictationTarget ?? given.voiceTarget }),
+    confirmation,
+    sendDisabled: given.sendDisabled || asking.length > 0,
+    isVisible: composerVisible,
+  };
   const {
     logClassName = 'build-chat-messages',
     firstKey,
@@ -139,7 +148,7 @@ export function Conversation({
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}
       >
-        {children}
+        <ChatConfirmationContext value={confirmation}>{children}</ChatConfirmationContext>
         {/* Kevin (#2954 r3): scrolled above the latest message, a centred down arrow returns to it. */}
         {away && (
           <GlassOrb
@@ -157,18 +166,21 @@ export function Conversation({
         )}
       </div>
       {beforeComposer}
-      {layout ? (
-        <TicketComposerDock composer={composer} visible={composerVisible} locked={composerLocked} />
-      ) : (
-        composer &&
-        (composerVisible === undefined && composerLocked === undefined ? (
-          <AiurComposer {...composer} />
-        ) : (
-          <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
-            <AiurComposer {...composer} isVisible={composerVisible} />
+      <div style={{ display: composerVisible ? 'contents' : 'none' }}>
+        {asking[0] && (
+          <ChatSignIn
+            viewerId={asking[0].viewerId!}
+            sends={asking.some((step) => step.sends)}
+            onFinish={(confirmed) => asking.forEach((step) => step.finish(confirmed))}
+          />
+        )}
+        {composer && !layout && (
+          <div style={{ display: 'contents' }} inert={asking.length > 0}>
+            <AiurComposer {...composer} />
           </div>
-        ))
-      )}
+        )}
+      </div>
+      {layout && <TicketComposerDock composer={composer} asking={asking.length > 0} />}
     </>
   );
 }

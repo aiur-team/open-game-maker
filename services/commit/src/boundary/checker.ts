@@ -5,22 +5,27 @@ import { GitHubRequestError } from '../github-request.js';
 import type { BoundaryApi } from './api-client.js';
 import type { BlocklistLoader } from './blocklist.js';
 import { BoundaryCheckPoster } from './check-run.js';
+import {
+  provenCoreArchive,
+  RegistryUnavailableError,
+  withVerifiedCore,
+  withVerifiedLockfile,
+  type CoreEvidence,
+} from './core-pin.js';
 import { evaluateDiff } from './evaluate.js';
+import { readFileGrants } from './file-grants.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
 import { dependencyLockPath, ogmMetadataPath } from './overlay.js';
 import { scopedLockfile } from './lockfile-scope.js';
 import { verifiedLockfileMetadata } from './lockfile-metadata.js';
 import { withVerifiedSources } from './verified-sources.js';
-import type { BoundaryCheckRequest } from './poller.js';
+import type { BoundaryCheckRequest, BoundaryGame } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
 
 // The one game whose folder every changed file sits in. A pull request that spans folders belongs to no game.
-export function gameForChangedFiles(
-  changed: { filename: string }[],
-  games: { gameId: string; path: string }[],
-): { gameId: string; path: string } | null {
+export function gameForChangedFiles(changed: { filename: string }[], games: BoundaryGame[]): BoundaryGame | null {
   // A standalone game owns its whole repository, its root lockfile included; registration keeps it alone there.
   if (games.length === 1 && games[0]!.path === ROOT_GAME_PATH) return changed.length > 0 ? games[0]! : null;
   const gameFiles = changed.filter((file) => file.filename !== 'pnpm-lock.yaml');
@@ -42,23 +47,27 @@ export class BoundaryChecker {
   readonly #api: BoundaryApi;
   readonly #blocklist: BlocklistLoader;
   readonly #poster: BoundaryCheckPoster;
-  readonly #registryFetch: typeof fetch;
+  readonly #core: CoreEvidence;
   readonly #assetsRoot: string | undefined;
+  readonly #grantsHome: string | undefined;
 
-  constructor(options: {
-    app: GitHubApp;
-    api: BoundaryApi;
-    blocklist: BlocklistLoader;
-    poster?: BoundaryCheckPoster;
-    registryFetch?: typeof fetch;
-    assetsRoot?: string;
-  }) {
+  constructor(
+    options: {
+      app: GitHubApp;
+      api: BoundaryApi;
+      blocklist: BlocklistLoader;
+      poster?: BoundaryCheckPoster;
+      assetsRoot?: string;
+      grantsHome?: string;
+    } & CoreEvidence,
+  ) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#poster = options.poster ?? new BoundaryCheckPoster();
-    this.#registryFetch = options.registryFetch ?? fetch;
+    this.#core = options;
     this.#assetsRoot = options.assetsRoot;
+    this.#grantsHome = options.grantsHome;
   }
 
   async check(request: BoundaryCheckRequest): Promise<void> {
@@ -89,6 +98,7 @@ export class BoundaryChecker {
       blocklist,
       profileNames,
       gamePath: game.path,
+      fileGrants: readFileGrants(this.#grantsHome, request.repository, game),
     }).catch(async (error: unknown) => {
       if (!(error instanceof BoundaryInputError)) throw error;
       await this.#poster.post(github.request, request.repository, request.pull.headSha, {
@@ -98,10 +108,13 @@ export class BoundaryChecker {
       return null;
     });
     if (!built) return;
+    built.input = withVerifiedCore(built.input, this.#core.corePins);
     const lockPath = dependencyLockPath(built.input);
     const packagePath = ogmMetadataPath(built.input, 'package.json');
     const lock = changed.find((file) => file.filename === lockPath);
-    if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
+    if (lock?.status === 'added') {
+      built.input = await withVerifiedLockfile(built.input, this.#core.registryFetch);
+    } else if (lock && lock.status === 'modified' && changed.some((file) => file.filename === packagePath)) {
       const pull = await github.request<{ base: { sha: string }; head: { sha: string } }>(
         'GET /repos/{owner}/{repo}/pulls/{pull_number}',
         { ...request.repository, repo: request.repository.name, pull_number: request.pull.number },
@@ -127,10 +140,12 @@ export class BoundaryChecker {
             head,
             game.path === ROOT_GAME_PATH ? '.' : game.path,
             manifest,
+            built.input.coreArchives,
           );
           if (built.input.scopedRootLockfile) {
-            const metadata = await verifiedLockfileMetadata(base, head, this.#registryFetch);
-            if (metadata.unavailable) throw new Error('npm registry unavailable for lockfile verification');
+            const proven = provenCoreArchive(built.input);
+            const metadata = await verifiedLockfileMetadata(base, head, this.#core.registryFetch, proven);
+            if (metadata.unavailable) throw new RegistryUnavailableError();
             built.input.scopedRootLockfile = metadata.complete;
             built.input.verifiedLockfileIntegrities = metadata.integrities;
             built.input.publicLockfileEmailMatches = metadata.emailMatches;

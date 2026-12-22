@@ -1,5 +1,7 @@
 import type { CreateJobRequest, VoiceTarget } from '@ogm/contracts';
 
+import { api } from '../../lib/api/client';
+import { admitJob, type AdmissionResult } from '../scope-chat/admit';
 import { decodeReply } from '../worker-builds/ticket-reply';
 import type { EditDraft } from './dock';
 
@@ -14,8 +16,9 @@ export function editAdmissionKey(draft?: EditDraft, target?: VoiceTarget): strin
   );
 }
 
+/** The task's own name comes first, so a header cut short on a phone still says which chat this is (#3662). */
 export function buildChatTitle(branchId: string, title: string): string {
-  return branchId === 'main' ? ['Main version', title].filter(Boolean).join(' · ') : title;
+  return branchId === 'main' ? [title, 'Main version'].filter(Boolean).join(' · ') : title;
 }
 
 /** What the creator wrote, without the message a reply quotes. It names the build and is offered again later. */
@@ -43,6 +46,17 @@ export function editJobRequest(
     start,
     idempotencyKey,
   };
+}
+
+/** The chat's own step confirms a missing sign-in, so starting its job never opens the sign-in page. */
+export function admitFromChat(request: CreateJobRequest, expectedUserId?: string): Promise<AdmissionResult> {
+  return admitJob(request, (path, init) =>
+    api(path, {
+      ...init,
+      reauthenticate: false,
+      ...(expectedUserId && { expectedUserId, signal: AbortSignal.timeout(30_000) }),
+    }),
+  );
 }
 
 /**

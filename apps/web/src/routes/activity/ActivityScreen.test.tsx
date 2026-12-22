@@ -99,12 +99,7 @@ vi.mock('../../features/worker-builds/TicketConversation', () => ({
     jobs?: { id: string }[];
     onClose(): void;
   }) => (
-    <div
-      role="dialog"
-      aria-label={ticket.title}
-      data-activity={showArtifacts}
-      data-jobs={jobs?.map(({ id }) => id).join()}
-    >
+    <div role="dialog" aria-label={ticket.title} data-activity={showArtifacts} data-job={jobs?.[0]?.id}>
       {ticket.gameId ?? `${ticket.source}${ticket.daemon ? `:${ticket.daemon}` : ''}`}:{ticket.ticket}
       <button type="button" onClick={onClose}>
         Close
@@ -611,8 +606,7 @@ describe('Activity', () => {
     expect(openConversation).toHaveBeenCalledWith('other-job');
     state.adminJobs = false;
   });
-  // A maintainer keeps the live build chat of a task that is not theirs, inside the same window. The window takes the
-  // whole list, so a task it leads to finds its build there too.
+  // The window gets the builds Activity knows, so a maintainer keeps the live chat of a task that is not theirs.
   it('opens the filed job’s task window from the deduplicated work card', () => {
     state.capability = 'creator';
     state.admin = true;
@@ -627,7 +621,7 @@ describe('Activity', () => {
       );
       expect(screen.queryByRole('button', { name: /other conversation/i })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /other ticket/i }));
-      expect(screen.getByRole('dialog', { name: 'other ticket' })).toHaveAttribute('data-jobs', 'other-job');
+      expect(screen.getByRole('dialog', { name: 'other ticket' })).toHaveAttribute('data-job', 'other-job');
       expect(openConversation).not.toHaveBeenCalled();
     } finally {
       state.adminJobs = false;

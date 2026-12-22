@@ -4,6 +4,7 @@ import { useId, useRef } from 'react';
 
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 import type { TicketDetailView } from './TicketDetail';
 import type { WorkflowView } from './WorkflowProgress';
 
@@ -43,6 +44,16 @@ const readOptions = <T>(read: TaskRead, name: string) => ({
   retry: false as const,
 });
 
+/** The work service is away, so a task's thread cannot be read. Its requests still can. */
+export const threadUnavailable = (error: Error | null) =>
+  error instanceof ApiError &&
+  error.status === 503 &&
+  (error.body as { error?: unknown } | null)?.error === 'ticket_conversation_unavailable';
+
+/** An answer that takes back what was read. A missing sign-in does not: the chat asks the same person to confirm it. */
+const refuses = (error: Error) =>
+  error instanceof ApiError && !needsChatConfirmation(error) && !threadUnavailable(error);
+
 /**
  * What this visit's read last said. A lost connection keeps the data it already has; an answer that refuses the read
  * does not. The query itself drops its error while it tries again, and a refusal once the connection is lost after it,
@@ -50,13 +61,11 @@ const readOptions = <T>(read: TaskRead, name: string) => ({
  */
 export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { key }: TaskRead) {
   const visit = JSON.stringify(key);
-  const last = useRef<{ visit: string; error: Error | null }>({ visit, error: null });
-  if (last.current.visit !== visit) last.current = { visit, error: null };
-  if (isSuccess) last.current.error = null;
-  else if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
-    last.current.error = error;
-  const problem = last.current.error;
-  return { data: problem instanceof ApiError ? undefined : data, error: problem };
+  const last = useRef<{ visit: string; error: Error | null; refused: boolean }>({ visit, error: null, refused: false });
+  if (last.current.visit !== visit || isSuccess) last.current = { visit, error: null, refused: false };
+  if (error && (error instanceof ApiError || !(last.current.error instanceof ApiError)))
+    last.current = { visit, error, refused: last.current.refused || refuses(error) };
+  return { data: last.current.refused ? undefined : data, error: last.current.error };
 }
 
 export function useTaskDetail(read: TaskRead) {
@@ -88,6 +97,7 @@ export function useTaskWorkflow(read: TaskRead) {
   const events = useAnswer(timeline, read);
   return {
     stages: stages.data?.workflow?.stages,
+    etaSeconds: stages.data?.workflow?.etaSeconds,
     timeline: events.data?.timeline,
     failed: { workflow: stages.error !== null, timeline: events.error !== null },
     retry: { workflow: () => void workflow.refetch(), timeline: () => void timeline.refetch() },

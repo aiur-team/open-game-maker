@@ -87,27 +87,42 @@ export function TaskRow({ task }: { task: ResourceTask }) {
   );
 }
 
-/** Working now, then the Previous work accordion (closed until opened). */
+/** One game's tasks in one column: Working now, then Previous work. */
 export function TaskSections({ active, previous }: { active: ResourceTask[]; previous: ResourceTask[] }) {
+  return (
+    <>
+      <WorkingNow tasks={active} />
+      <PreviousWork tasks={previous} />
+    </>
+  );
+}
+
+export function WorkingNow({ tasks }: { tasks: ResourceTask[] }) {
+  return (
+    <section className="sec" aria-label="Working now">
+      <div className="cap">
+        Working now <span className="cnt">{tasks.length}</span>
+      </div>
+      {tasks.length === 0 && (
+        <div className="sub" style={{ padding: '2px 6px' }}>
+          No agents working
+        </div>
+      )}
+      {tasks.map((task) => (
+        <TaskRow key={task.id} task={task} />
+      ))}
+    </section>
+  );
+}
+
+/** The Previous work accordion, closed until opened. */
+export function PreviousWork({ tasks }: { tasks: ResourceTask[] }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <section className="sec" aria-label="Working now">
-        <div className="cap">
-          Working now <span className="cnt">{active.length}</span>
-        </div>
-        {active.length === 0 && (
-          <div className="sub" style={{ padding: '2px 6px' }}>
-            No agents working
-          </div>
-        )}
-        {active.map((task) => (
-          <TaskRow key={task.id} task={task} />
-        ))}
-      </section>
       <GlassBoardButton className="rs-more" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="grow">Previous work</span>
-        <span className="cnt">{previous.length}</span>
+        <span className="cnt">{tasks.length}</span>
         <svg
           viewBox="0 0 24 24"
           width="20"
@@ -123,7 +138,7 @@ export function TaskSections({ active, previous }: { active: ResourceTask[]; pre
         </svg>
       </GlassBoardButton>
       {/* The board puts these rows straight in the column, so they join like any other list. */}
-      {open && previous.map((task) => <TaskRow key={task.id} task={task} />)}
+      {open && tasks.map((task) => <TaskRow key={task.id} task={task} />)}
     </>
   );
 }

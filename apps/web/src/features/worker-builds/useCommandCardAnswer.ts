@@ -154,7 +154,9 @@ async function deliverCommandAnswer(
   advance?: CommandAdvance,
 ): Promise<{ advanced?: boolean } | undefined> {
   if (useJobEndpoint && !('source' in command) && command.job_id && !advance) {
-    await answerJobCommand(command.job_id, command.command_id, optionId, review, command.version, creatorId);
+    await answerJobCommand(command.job_id, command.command_id, optionId, review, command.version, {
+      expectedUserId: creatorId,
+    });
     return undefined;
   }
   return api<{ advanced?: boolean }>(commandPath(command, `/${encodeURIComponent(command.decision_id)}/answer`), {

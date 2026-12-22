@@ -13,6 +13,7 @@ import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
 import { JobChat } from './JobChat';
 import { useMyJobs } from './jobs';
+import { needsChatConfirmation } from './useChatConfirmation';
 import './conversation-modal.css';
 import { Icon } from '../../components/Icon';
 
@@ -40,7 +41,7 @@ export function JobConversationModal() {
     own ??
     (mayReadOther &&
     other.isFetchedAfterMount &&
-    !other.isError &&
+    (!other.isError || needsChatConfirmation(other.error)) &&
     other.data &&
     reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
       ? other.data

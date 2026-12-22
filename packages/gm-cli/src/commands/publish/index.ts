@@ -6,7 +6,6 @@ import {
   cpSync,
   existsSync,
   fstatSync,
-  lstatSync,
   mkdirSync,
   mkdtempSync,
   openSync,
@@ -35,6 +34,7 @@ import { postPrototypeReview } from '../../prototype-review-posts.js';
 import { isTestPath } from '../../pr-review-check.js';
 import {
   publishChildEnv,
+  publishProtectedRoots,
   publishSandboxEnv,
   sandboxExecutable,
   sandboxPath,
@@ -42,9 +42,18 @@ import {
   writePublishSandbox,
 } from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
+import { publishBuildArgs } from '../../publish-build-args.js';
 import { stageReleaseArtifact } from '../../publish-note-stage.js';
+import { publishGrants } from '../../file-grants.js';
 import { readFacts } from '../../publish-facts.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from '../../publish-assets.js';
+import { assertForwardStandalonePublish, checkPublishBinding } from '../../publish-binding.js';
+import {
+  copyPublishNpmCache,
+  copyRegularTree,
+  copyStandaloneDependencySeed,
+  resolvePublishPnpmStore,
+} from '../../publish-cache.js';
 import { publishAssetManifests } from '../../publish-inventory.js';
 import { checkPublishScripts, checkPublishSource, checkPublishTestConfiguration } from '../../publish-source-check.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
@@ -79,6 +88,7 @@ const ENV = {
   OGM_GAMES_ORIGIN: { kind: 'url', required: false },
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
   OGM_BLOB_ROOT: { kind: 'path', required: false },
+  OGM_DATA_DIR: { kind: 'path', required: false },
   OGM_PUBLISH_BUILD_TIMEOUT_MS: { kind: 'int', default: '1800000' },
   // 1-minute load, as % of the cores, at which a test timeout counts as the host's, not the game's (og#1641).
   OGM_PUBLISH_SATURATED_LOAD_PCT: { kind: 'int', default: '200' },
@@ -140,25 +150,6 @@ function tail(text: string, lines = 20): string {
   return text.trimEnd().split('\n').slice(-lines).join('\n');
 }
 
-/** Copy directories and regular files only: symlinks, FIFOs and devices a build left behind are skipped. */
-function copyRegularTree(from: string, to: string): void {
-  let info;
-  try {
-    info = lstatSync(from);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
-  }
-  if (info.isSymbolicLink()) return;
-  if (info.isDirectory()) {
-    mkdirSync(to, { recursive: true });
-    for (const name of readdirSync(from)) copyRegularTree(join(from, name), join(to, name));
-  } else if (info.isFile()) {
-    mkdirSync(dirname(to), { recursive: true });
-    cpSync(from, to);
-  }
-}
-
 /** Reuse generated asset work from the registered checkout; cache entries remain content-addressed and validated. */
 export function seedAssetCache(sourceGame: string, targetGame: string): void {
   const source = join(sourceGame, '.gm', 'cache', 'assets');
@@ -171,19 +162,23 @@ export { request };
 export const command: GmCommand = {
   name: 'publish',
   summary: "build a registered game at its repository's main (or a commit) and publish it",
-  usage: '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check]',
+  usage:
+    '[<slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--check] [--expected-binding <receipt>]',
   example: 'publish blobs --sha 4a3e51ee',
   flags: {
     sha: { type: 'string', help: 'commit or ref (default remote main, or HEAD with --check)' },
     checkout: { type: 'string', help: "checkout path (default the daemon's, or cwd's repository with --check)" },
+    'expected-binding': { type: 'string', help: 'require the verified standalone registration through upload' },
     api: { type: 'string', help: 'API base URL (default http://127.0.0.1:$OGM_API_PORT from api.env)' },
     keep: { type: 'boolean', default: false, help: 'keep the scratch worktree and the archive' },
     'dry-run': { type: 'boolean', default: false, help: 'show registered game facts without building or publishing' },
-    check: { type: 'boolean', default: false, help: 'check the committed game tree offline without publishing' },
+    check: { type: 'boolean', default: false, help: 'check the committed game tree without publishing' },
     'repo-visibility': { type: 'string', help: 'verified GitHub repository visibility for --check' },
   },
   async run(ctx, args, flags) {
     if (args.length > 1) throw new UsageError('gm publish takes at most one game slug', 'gm help publish');
+    if (typeof flags['expected-binding'] === 'string' && (flags.check || flags['dry-run']))
+      throw new UsageError('--expected-binding requires a publish', 'gm help publish');
     const slug = args[0] ?? slugFromCwd(ctx.cwd);
     if (flags.check) return (await import('../../publish-check.js')).checkPublish(ctx, slug, flags);
     if (flags['repo-visibility']) throw new UsageError('use --repo-visibility with --check', 'gm help publish');
@@ -323,6 +318,9 @@ export const command: GmCommand = {
     };
     const git = (gitArgs: string[]) => exec('git', ['-C', checkout, ...gitArgs], checkout);
     if (!git(['rev-parse', '--git-dir']).ok) throw new UsageError(`not a git checkout: ${checkout}`, 'pass --checkout');
+    const origin = () => git(['remote', 'get-url', 'origin']).out.trim();
+    const binding = typeof flags['expected-binding'] === 'string' ? flags['expected-binding'] : undefined;
+    if (binding !== undefined) checkPublishBinding(binding, facts, checkout, origin());
     const revParse = (ref: string) => {
       const result = git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
       const commit = result.out.trim();
@@ -344,8 +342,11 @@ export const command: GmCommand = {
       commit = revParse('refs/remotes/origin/main');
       if (!commit) throw new CommandError(`origin/main does not name a commit in ${checkout}`);
     }
+    if (binding) assertForwardStandalonePublish(commit, facts, git);
     say(`building ${facts.repoPath || '.'} at ${commit}`);
-
+    const assetsRoot = ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (env.OGM_ASSETS_ROOT ?? ctx.assetsRoot);
+    const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
+    const protectedRoots = publishProtectedRoots([assetsRoot, blobRoot], standalone && checkout, env, !!binding);
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
@@ -353,11 +354,6 @@ export const command: GmCommand = {
     const work = join(scratch, facts.slug);
     sandbox.profile = join(scratch, 'sandbox-profile');
     mkdirSync(sandbox.profile, { mode: 0o700 });
-    const assetsRoot = ctx.env?.OGM_ASSETS_ROOT ? ctx.assetsRoot : (env.OGM_ASSETS_ROOT ?? ctx.assetsRoot);
-    const blobRoot = ctx.env?.OGM_BLOB_ROOT ? ctx.blobRoot : (env.OGM_BLOB_ROOT ?? ctx.blobRoot);
-    const protectedRoots = [assetsRoot, blobRoot]
-      .filter((root): root is string => !!root)
-      .flatMap((root) => (existsSync(root) ? [root, realpathSync(root)] : [root]));
     const stagedAssets = join(scratch, 'assets');
     const npmCache = join(scratch, 'npm-cache');
     mkdirSync(npmCache, { recursive: true });
@@ -407,22 +403,11 @@ export const command: GmCommand = {
       const manager = recipe?.packageManager ?? 'pnpm';
       let storePath: string | undefined;
       if (manager === 'pnpm') {
-        // pnpm installs need its store; builds and tests need only its project registry.
-        // Resolve the host store outside the worktree so the game's .npmrc cannot choose a writable path.
-        const storeCommand = hostCommand('pnpm', { HOME: home });
-        const store = spawnSync(storeCommand.executable, ['store', 'path'], {
-          cwd: workRoot,
-          env: storeCommand.env,
-          encoding: 'utf8',
-          timeout: 60_000,
-        });
-        storePath = store.status === 0 ? store.stdout.trim() : '';
-        if (!isAbsolute(storePath)) {
-          throw new CommandError(
-            `cannot find the pnpm store: ${tail(`${store.stdout ?? ''}\n${store.stderr ?? ''}${store.error?.message ?? ''}`, 3) || '(no output)'}\nexit status ${store.status ?? 'none'}, signal ${store.signal ?? 'none'}`,
-          );
-        }
-        mkdirSync(join(storePath, 'projects'), { recursive: true });
+        const seed = binding ? join(scratch, 'pnpm-store') : undefined;
+        if (seed)
+          copyStandaloneDependencySeed(home, manager, `${facts.repo.owner}/${facts.repo.name}`, facts.slug, seed);
+        const storeCommand = hostCommand('pnpm', { HOME: home, ...(seed ? { npm_config_store_dir: seed } : {}) });
+        storePath = resolvePublishPnpmStore(storeCommand, workRoot, seed);
         childEnv.npm_config_store_dir = storePath;
       } else {
         delete childEnv.npm_config_store_dir;
@@ -440,10 +425,7 @@ export const command: GmCommand = {
       );
       // Main's games, scanned before the build runs their code; saved as the catalogue's used-in index once built.
       // The repository names the games' source in the index; credentials in its URL never do.
-      const repoSource =
-        git(['remote', 'get-url', 'origin'])
-          .out.trim()
-          .replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
+      const repoSource = origin().replace(/\/\/[^/@]*@/, '//') || realpathSync(checkout);
       const usedIn =
         assetsRoot && typeof flags.sha !== 'string'
           ? await scanMain(overlay ? game : work, commit, repoSource, ctx.err, overlay ? facts.slug : undefined)
@@ -457,7 +439,6 @@ export const command: GmCommand = {
       if (!inventoryPaths.length)
         say(`review gate: no decision inventory for ${facts.slug}; prototype review is not configured`);
       // The game's own build script is its production build; a script that already names a base or a mode keeps it.
-      // The base stays relative because the games host serves every build under /g/<gameId>/<buildId>/.
       // The asset list is what ships: refuse before building when the code names an asset the list lacks.
       const record = async (checks: { name: string; result: 'passed' | 'failed' }[], artifactSha256?: string) => {
         const response = await request(
@@ -501,24 +482,9 @@ export const command: GmCommand = {
         throw new CommandError(sourceRefusal.detail);
       }
       checks.push({ name: 'asset references', result: 'passed' });
-
       const pkg = readGamePackage(game, standalone);
       if (recipe) {
-        const { owner, name } = facts.repo;
-        if (
-          typeof owner !== 'string' ||
-          !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/u.test(owner) ||
-          typeof name !== 'string' ||
-          !/^[A-Za-z0-9._-]+$/u.test(name) ||
-          name === '.' ||
-          name === '..'
-        )
-          throw new CommandError('npm build recipe needs a registered repository owner and name');
-        const repoHash = createHash('sha256').update(`${owner}/${name}`.toLowerCase()).digest('hex');
-        const source = join(home, '.config', 'ogm', 'npm-cache', repoHash, facts.slug);
-        if (existsSync(source) && (realpathSync(source) !== source || !lstatSync(source).isDirectory()))
-          throw new CommandError('unsafe npm cache source');
-        copyRegularTree(source, npmCache);
+        copyPublishNpmCache(home, facts.repo, facts.slug, npmCache, !!binding);
         childEnv.npm_config_cache = npmCache;
         childEnv.npm_config_logs_max = '0';
       }
@@ -529,24 +495,23 @@ export const command: GmCommand = {
       }
       const script = pkg.scripts?.build ?? '';
       const testScript = pkg.scripts?.test ?? '';
-      const extra = [
-        ...(script.includes('--base') ? [] : ['--base=./']),
-        ...(script.includes('--mode') ? [] : ['--mode=published']),
-      ];
       const buildEnv: Record<string, string> = { NODE_ENV: 'production' };
       if (recipe) buildEnv.OGM_BUILD_OUTPUT_DIR = join(game, 'dist');
       let rightsSnapshot: string;
+      let grants: Awaited<ReturnType<typeof publishGrants>>;
       try {
         rightsSnapshot = createPublishMetadataSnapshot(game, scratch, standalone);
+        grants = await publishGrants(standalone, home, facts, env, checkout, origin);
         await stagePublishAssets(
           sourceDirectory,
           stagedAssets,
           assetsRoot ?? null,
-          standalone ? null : (blobRoot ?? null),
+          blobRoot ?? null,
           privateDelivery ? 'private' : facts.repoVisibility,
-          standalone ? undefined : await legacyBlobGrants(rightsSnapshot),
+          grants.blobs ?? (await legacyBlobGrants(rightsSnapshot)),
           publishIndexCache,
           rightsSnapshot,
+          grants.files,
         );
         checks.push({ name: 'asset rights and files', result: 'passed' });
       } catch (error) {
@@ -568,7 +533,6 @@ export const command: GmCommand = {
       } catch (error) {
         ctx.err(`asset cache not reused: ${error instanceof Error ? error.message : String(error)}`);
       }
-
       /* At host load 70-100 the offline install outran a fixed 300 s (og#1641, 04:22Z): it gets the build's budget. */
       const buildTimeout = env.OGM_PUBLISH_BUILD_TIMEOUT_MS;
       const install = exec(
@@ -588,9 +552,7 @@ export const command: GmCommand = {
       checks.push({ name: 'dependency install', result: 'passed' });
       if (overlay) assertForkBuildOutput(sourceDirectory, game);
       if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
-      const buildArgs = ['run', 'build'];
-      if (!recipe && extra.length) buildArgs.push(...(standalone ? extra : ['--', ...extra]));
-      const build = exec(manager, buildArgs, game, buildEnv, buildTimeout);
+      const build = exec(manager, publishBuildArgs(script, standalone, !!recipe), game, buildEnv, buildTimeout);
       if (!build.ok) await failCheck(`${manager} run build`);
       if (build.timedOut)
         throw new CommandError(
@@ -628,7 +590,6 @@ export const command: GmCommand = {
           `cannot snapshot the production build: ${error instanceof Error ? error.message : String(error)}`,
         );
       }
-
       checks.push({ name: 'production snapshot', result: 'passed' });
       /* The SDK plugin records the core release the build used (0.0.0-core.<sha12>) as the manifest's sdk. */
       const coreSha = coreOf(join(productionSnapshot, 'manifest.json'));
@@ -776,6 +737,7 @@ export const command: GmCommand = {
         failCheck,
         warn: ctx.err,
         exportBundle: (out) => {
+          if (grants.files?.length) throw new CommandError('a game with host file grants cannot include a Mini export');
           const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
             existsSync,
           );
@@ -804,12 +766,13 @@ export const command: GmCommand = {
       stageReleaseArtifact(git, stage, productionSnapshot, commit, {
         ...facts,
         ...(overlay ? { metadataPath: overlay } : {}),
+        ...grants.record(),
       });
       // The API's unpacker reads ustar only.
       const tar = exec('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], workRoot);
       if (!tar.ok) throw new CommandError(`cannot archive the build: ${tail(tar.err, 3)}`);
-      const checkId = await record(checks, createHash('sha256').update(readFileSync(archive)).digest('hex'));
-
+      const artifactSha256 = createHash('sha256').update(readFileSync(archive)).digest('hex');
+      const checkId = await record(checks, artifactSha256);
       const requestId = `j_${randomUUID()}`;
       const uploadUrl = `${api}/internal/operator/games/${encodeURIComponent(facts.slug)}/builds`;
       const recover = async () => {
@@ -868,6 +831,7 @@ export const command: GmCommand = {
             'x-ogm-internal': token,
             'x-gm-sha': commit,
             'x-gm-check-id': checkId,
+            ...(binding ? { 'x-gm-expected-binding': binding } : {}),
             'x-gm-request-id': requestId,
             'content-type': 'application/gzip',
           },
@@ -1276,6 +1240,7 @@ export const command: GmCommand = {
               slug: facts.slug,
               gameId: facts.gameId,
               sha: commit,
+              ...(binding ? { artifactSha256 } : {}),
               buildId,
               jobId: answer.jobId,
               publishResult: 'pending',
@@ -1308,6 +1273,7 @@ export const command: GmCommand = {
             slug: facts.slug,
             gameId: facts.gameId,
             sha: commit,
+            ...(binding ? { artifactSha256 } : {}),
             buildId,
             jobId: answer.jobId,
             ...(answer.publishResult === 'skipped' ? { publishResult: 'skipped' } : {}),

@@ -8,6 +8,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 
 const loaded = () => Response.json({ title: 'Fix door angles', status: 'working', media: [], timeline: [] });
 const refused = () => Response.json({ error: 'forbidden' }, { status: 403 });
+const signInMissing = () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 });
 const dropped = () => {
   throw new TypeError('Failed to fetch');
 };
@@ -35,7 +36,11 @@ function open() {
     openTask: (ticket: string) => view.rerender({ ticket }),
     async poll(next: typeof answer) {
       answer = next;
-      await act(() => client.refetchQueries({ queryKey: ['task-detail'] }));
+      await act(async () => {
+        await client.refetchQueries({ queryKey: ['task-detail'] });
+        // The hook hears about the answer a timer later.
+        await new Promise((resolve) => setTimeout(resolve));
+      });
     },
   };
 }
@@ -61,6 +66,18 @@ it('keeps a refused task hidden when the connection drops after it, until a read
   expect(task.shown()).toEqual({ title: undefined, failed: true });
   await task.poll(loaded);
   expect(task.shown()).toEqual({ title: 'Fix door angles', failed: false });
+});
+
+// The same person confirms a missing sign-in in the chat, so their task stays. It is no way back to a refused one.
+it('keeps what it read while a sign-in is missing, unless the read was refused before', async () => {
+  answer = loaded;
+  const task = open();
+  await waitFor(() => expect(task.shown().title).toBe('Fix door angles'));
+  await task.poll(signInMissing);
+  expect(task.shown()).toEqual({ title: 'Fix door angles', failed: true });
+  await task.poll(refused);
+  await task.poll(signInMissing);
+  expect(task.shown()).toEqual({ title: undefined, failed: true });
 });
 
 it('does not carry one task’s refusal to the next', async () => {

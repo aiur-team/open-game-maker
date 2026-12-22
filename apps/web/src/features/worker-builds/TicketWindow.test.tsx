@@ -236,7 +236,9 @@ it('goes back to a task that is already open, with its half-written message', as
 // A hidden message bar hangs up, so only the window on top can hold a call.
 it('hides the message bar of the task underneath until it is on top again', async () => {
   show(true);
-  const { bar, openStall } = await openRelated();
+  const { road, bar, openStall } = await openRelated();
+  // The task's open request stands over the bar until it is folded.
+  fireEvent.click(await within(road).findByRole('button', { name: 'Collapse review' }));
   expect(bar).toHaveAttribute('data-visible', 'true');
   const stall = await openStall();
   expect(await within(stall).findByLabelText('Message')).toHaveAttribute('data-visible', 'true');

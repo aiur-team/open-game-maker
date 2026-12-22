@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { WorkWorkflow, WorkWorkflowStage, WorkStageStatus } from '@ogm/contracts';
 
 import { GlassTaskSection } from '../../components/glass';
 import './workflow-progress.css';
@@ -30,24 +31,11 @@ const EYE = svg(
   </>,
 );
 
-type StageStatus = 'pending' | 'ready' | 'running' | 'waiting' | 'completed' | 'returned' | 'superseded' | 'skipped';
-export type WorkflowStage = {
-  id: string;
-  lane: string;
-  needs: string[];
-  kind: 'work' | 'gate';
-  status: StageStatus;
-  round: number | null;
-};
-export type WorkflowView = {
-  title: string;
-  interpretation: string | null;
-  request?: string | null;
-  stages: WorkflowStage[];
-};
+export type WorkflowStage = WorkWorkflowStage;
+export type WorkflowView = Omit<WorkWorkflow, 'ref'> & { request?: string | null };
 
 const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check', ci: 'CI' };
-const STATUS: Record<StageStatus, string> = {
+const STATUS: Record<WorkStageStatus, string> = {
   pending: 'waiting to start',
   ready: 'ready to start',
   running: 'in progress',
@@ -57,7 +45,7 @@ const STATUS: Record<StageStatus, string> = {
   superseded: 'superseded',
   skipped: 'skipped',
 };
-const NODE: Record<StageStatus, 'done' | 'current' | 'future'> = {
+const NODE: Record<WorkStageStatus, 'done' | 'current' | 'future'> = {
   completed: 'done',
   running: 'current',
   ready: 'current',

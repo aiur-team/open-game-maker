@@ -51,7 +51,7 @@ export function TicketConversationBody({
   const [openTab, setTab] = useState<TaskTab>(ticket.reviewKey || ticket.replyTo ? 'chat' : initialTab);
   const tab = desktop || !task ? 'chat' : openTab;
   const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
-  const data = useTicketConversationData(ticket, creatorId);
+  const data = useTicketConversationData(ticket, creatorId, tab === 'chat');
   const read = useTaskRead(task, creatorId, showArtifacts);
   const detail = useTaskDetail(read);
   const [rows, setRows] = useState<StreamedChatMessage[]>([]);

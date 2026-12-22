@@ -1,5 +1,5 @@
 import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
-import type { SceneHead } from '@ogm/contracts/browser';
+import type { SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { ReadyPayload, Role } from './bridge.js';
 import { canApply } from './bridge-inbound.js';
@@ -10,7 +10,7 @@ export type LiveEditBridgeOptions = {
   ownedData?: boolean;
   nextId: () => string;
   request: (message: HostToGame) => Promise<Envelope<string, unknown>>;
-  loadScene: (head: SceneHead) => Promise<void>;
+  loadScene: (opening: SceneOpening) => Promise<string | undefined>;
   fatal: (code: string, message: string) => void;
 };
 
