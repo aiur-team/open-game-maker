@@ -66,6 +66,8 @@ function slowFrame(files: Record<string, { bytes: number; headers?: Record<strin
   cleanup.push(installAssetXhr(root, assetFetch, {}, progress).dispose, () => client.close());
   return {
     openings,
+    /** The runtime asks for the game's page itself, before there is a game. */
+    open: (page: string) => void client.request(page),
     get(path: string) {
       const events: [loaded: number, total: number][] = [];
       const xhr = new XMLHttpRequest();
@@ -123,7 +125,7 @@ it('counts the page and code of a game for the app, and only shows signs of life
     'music.ogg': { bytes: 9_000 },
   });
   const page = 'index.html?frameObserver=2';
-  frame.get(page);
+  frame.open(page);
   await frame.arrive(page, 100);
   frame.finish(page);
   const code = frame.get('assets/game.js');
