@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
-import { checkAppRoute, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
+import { checkAppRoute, previewCards, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
 import { qaBrowserCache, withBrowser } from '../../qa.js';
 import { transferLine, watchTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
@@ -63,11 +63,7 @@ export const command: GmCommand = {
             try {
               const screenFailures = await checkAppRoute(page, origin.origin, qa.OGM_QA_GAME_ID!, screen);
               failures.push(...screenFailures);
-              if (
-                screen === 'review' &&
-                !screenFailures.length &&
-                !(await page.locator('section[aria-label^="Preview for ticket "]').count())
-              )
+              if (screen === 'review' && !screenFailures.length && !(await page.locator(previewCards).count()))
                 ctx.out('qa app-routes: no preview cards available; playable preview not exercised');
             } finally {
               await page.close();
