@@ -241,13 +241,15 @@ it('leaves a message from anyone but the owner to the worker', async () => {
   expect(answer).not.toHaveBeenCalled();
 });
 
-it('refuses a message sent from a game’s own page, where playing never spends model time', async () => {
+// Playing never spends model time. Refusing the message would also close New Game's chat where one origin serves the app
+// and its games.
+it('leaves a message sent from a game’s own page to the worker', async () => {
   const answer = vi.fn();
   const { deps, post, chat } = await setup(answer);
   const response = await post({ text: question }, { ...asUser(ids.creator), origin: deps.config.gamesOrigin });
-  expect(response.status).toBe(403);
-  expect(await response.json()).toMatchObject({ error: 'paid_apis_off_during_gameplay' });
-  expect(chat()).toEqual([]);
+  expect(response.status).toBe(201);
+  expect(await response.json()).not.toHaveProperty('answering');
+  expect(chat()).toEqual([['creator', question]]);
   expect(answer).not.toHaveBeenCalled();
 });
 

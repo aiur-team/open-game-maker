@@ -99,7 +99,8 @@ With `OGM_GAME_CONVERSATION=on`, the API itself also answers the game owner's me
 facts, whether or not a worker has started. `POST /api/v1/jobs/:jobId/chat` then returns the reply's message id as
 `answering`, and the reply arrives on the chat stream, in the order the messages were sent. The message still goes to the
 worker. Asking to stop the job stops it, or drops it if it is not filed yet. A message that arrives as the job ends is
-answered too, but never starts new work.
+answered too, but never starts new work. A message from the games origin is delivered but not answered, unless paid APIs
+are on during gameplay.
 
 ## Chat attachments
 
