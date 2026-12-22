@@ -373,7 +373,7 @@ export function styleFamilyCache(assetsRoot: string | undefined, blobStore: Blob
   );
 }
 
-/** `GET /style-families`: cached public metadata with stable thumbnail IDs and an ETag. */
+/** The app lets only makers reach these routes (app/app.ts). `GET /style-families` is cached, with an ETag. */
 export function catalogRoutes(opts: {
   assetsRoot?: string;
   supportsPrivateTiles?: () => Promise<boolean>;
@@ -408,7 +408,7 @@ export function catalogRoutes(opts: {
         styleCache ??= opts.styleCache?.() ?? styleFamilyCache(opts.assetsRoot, c.get('deps').blobStore);
         const { value: entry, stale } = await styleCache.get();
         c.header('ETag', entry.etag);
-        c.header('Cache-Control', stale ? 'public, max-age=0' : 'public, max-age=300');
+        c.header('Cache-Control', stale ? 'private, max-age=0' : 'private, max-age=300');
         if (c.req.header('if-none-match') === entry.etag) return c.body(null, 304);
         c.header('Content-Type', 'application/json');
         return c.body(entry.body);
