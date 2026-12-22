@@ -4,10 +4,6 @@ export type AdjustInventoryAsset = {
   id: string;
   packId: string;
   setIds: readonly string[];
-  kind?: string | null;
-  title?: string;
-  thumbnail?: string;
-  usedInCount?: number;
 };
 
 /** More specific choices override their parent; conflicting set choices exclude an asset. */

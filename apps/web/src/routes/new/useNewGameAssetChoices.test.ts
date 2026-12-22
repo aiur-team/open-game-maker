@@ -3,7 +3,6 @@ import { expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
-import { newGameAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoices';
 
 it('includes visual and sound choices, category reviews and note-only preferences in the planning brief', () => {
@@ -40,7 +39,7 @@ it('includes visual and sound choices, category reviews and note-only preference
   expect(ScopeChoices.shape.assetPreferences.parse(preferences)).toEqual(preferences);
 });
 
-it('clears previous visual choices and staged attachments when the look changes', () => {
+it('clears previous visual choices when the look changes', () => {
   const { result } = renderHook(() => useNewGameAssetChoices());
   const hero = { id: 'hero', name: 'Hero' };
   const music = { id: 'music', name: 'Music' };
@@ -48,11 +47,7 @@ it('clears previous visual choices and staged attachments when the look changes'
     result.current.setAssetPicks([hero]);
     result.current.setSoundPicks([music]);
     result.current.rate(false, [hero], 'want');
-    result.current.attach(false, [hero]);
-    result.current.attach(true, [music]);
   });
   act(() => result.current.clearVisual());
   expect(result.current.preferences).toEqual([{ id: 'music', name: 'Music', review: 'want' }]);
-  expect(readChatAssets(newGameAssetDraftKey).map(({ id }) => id)).toEqual(['music']);
-  resetChatAssetDrafts();
 });

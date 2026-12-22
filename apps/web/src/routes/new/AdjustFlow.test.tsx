@@ -5,10 +5,8 @@ import { expect, it, vi } from 'vitest';
 import { NewGameScreen } from './NewGameScreen';
 
 const calls = vi.hoisted(() => ({
-  inventory: vi.fn().mockResolvedValue([]),
   save: vi.fn().mockResolvedValue(undefined),
   admit: vi.fn().mockResolvedValue({ kind: 'accepted' }),
-  stage: vi.fn(),
   dislikes: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('./sound-review', async (importOriginal) => ({
@@ -18,7 +16,6 @@ vi.mock('./sound-review', async (importOriginal) => ({
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({}), ApiError: class extends Error {} }));
 vi.mock('./useCreateGame', () => ({ useCreateGame: () => async () => 'game' }));
-vi.mock('./adjust-inventory', () => ({ loadAdjustInventory: calls.inventory }));
 vi.mock('./adjust-save', () => ({
   saveAdjustSelection: calls.save,
   emptyAdjustSaveState: () => ({ added: new Set(), removed: new Set() }),
@@ -46,14 +43,12 @@ vi.mock('./StyleStep', () => ({
 vi.mock('../../components/asset-browser/AssetBrowser', () => ({
   AssetBrowser: ({
     initialPath,
-    onAttach,
     onOpenAsset,
     onSelectionChange,
     onSoundRate,
     soundReviewsLocked,
   }: {
     initialPath: string[];
-    onAttach(items: { id: string; name: string }[]): void;
     onOpenAsset(asset: { id: string }): void;
     onSelectionChange(items: { id: string; name: string }[]): void;
     onSoundRate?(
@@ -80,15 +75,9 @@ vi.mock('../../components/asset-browser/AssetBrowser', () => ({
         </>
       )}
       <button onClick={() => onSelectionChange([{ id: 'hero', name: 'Hero' }])}>Select hero</button>
-      <button onClick={() => onAttach([{ id: 'hero', name: 'Hero' }])}>Attach hero</button>
       <button onClick={() => onOpenAsset({ id: 'hero' })}>Preview hero</button>
     </>
   ),
-}));
-vi.mock('../../features/build-chat/asset-draft', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../features/build-chat/asset-draft')>()),
-  newGameAssetDraftKey: 'new',
-  stageChatAssets: calls.stage,
 }));
 vi.mock('../catalogue/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../catalogue/api')>()),
@@ -178,17 +167,16 @@ it('carries checked browser assets to the allowlist before admitting the game', 
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.save).toHaveBeenCalled());
-  expect(calls.inventory.mock.calls[0]?.[0].asset).toEqual({ hero: 'want' });
   expect(calls.save.mock.calls[0]?.slice(0, 3)).toEqual([
     'game',
     expect.objectContaining({ asset: { hero: 'want' } }),
-    [],
+    [{ id: 'hero', packId: '', setIds: [] }],
   ]);
   await waitFor(() => expect(calls.admit).toHaveBeenCalled());
   expect(calls.save.mock.invocationCallOrder[0]).toBeLessThan(calls.admit.mock.invocationCallOrder[0]!);
 });
 
-it('returns from a preview and stages selected IDs for scope chat', async () => {
+it('returns from a preview to the assets', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/new?step=adjust']}>
@@ -201,8 +189,6 @@ it('returns from a preview and stages selected IDs for scope chat', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Preview hero' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
   expect(screen.getByRole('button', { name: 'Preview hero' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Attach hero' }));
-  expect(calls.stage).toHaveBeenCalledWith('new', [{ id: 'hero', name: 'Hero' }]);
 });
 
 it('blocks navigation and duplicate finishes until the save is complete', async () => {

@@ -1,24 +1,20 @@
 import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
 import { api, ApiError } from '../../lib/api/client';
+import { sendKnownAssets } from './adjust-save';
 
 async function saveDislikeBatch(path: string, ids: string[], note: string, settled: Set<string>): Promise<void> {
   try {
-    await api(path, { method: 'POST', json: { ids, source: 'New Game', ...(note ? { note } : {}) } });
+    await sendKnownAssets(ids, settled, async (known) => {
+      await api(path, { method: 'POST', json: { ids: known, source: 'New Game', ...(note ? { note } : {}) } });
+      for (const id of known) settled.add(id);
+    });
   } catch (error) {
-    if (!(error instanceof ApiError) || !error.body || typeof error.body !== 'object') throw error;
     // The repository refuses a note that reads like personal details. The planner still gets it from the draft.
-    if (note && error.status === 403 && 'ok' in error.body && error.body.ok === false)
-      return saveDislikeBatch(path, ids, '', settled);
-    if (error.status !== 400 || !('error' in error.body) || error.body.error !== 'unknown_asset') throw error;
-    // The API rejects the whole batch before writing. A removed catalogue entry cannot receive a dislike.
-    if (ids.length > 1) {
-      const middle = Math.floor(ids.length / 2);
-      await saveDislikeBatch(path, ids.slice(0, middle), note, settled);
-      await saveDislikeBatch(path, ids.slice(middle), note, settled);
-      return;
-    }
+    const refused =
+      note && error instanceof ApiError && error.status === 403 && (error.body as { ok?: unknown } | null);
+    if (!refused || refused.ok !== false) throw error;
+    await saveDislikeBatch(path, ids, '', settled);
   }
-  for (const id of ids) settled.add(id);
 }
 
 /** Save explicit negative reviews without rewriting decisions already confirmed on a previous attempt. */

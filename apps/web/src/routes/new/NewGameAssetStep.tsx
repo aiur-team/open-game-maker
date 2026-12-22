@@ -61,7 +61,6 @@ export function NewGameAssetStep({
               preview.pause();
             onPreview(asset.id);
           }}
-          onAttach={(items) => assets.attach(sound, items)}
         />
       </div>
       {previewId && (
