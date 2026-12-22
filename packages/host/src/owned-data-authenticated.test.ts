@@ -59,7 +59,7 @@ it('allows the authenticated bootstrap to finish within the host startup deadlin
   const { challenge } = JSON.parse(match![1]!) as { challenge: string };
   for (let elapsed = 0; elapsed < 140_000; elapsed += 20_000) {
     vi.advanceTimersByTime(20_000);
-    progress?.({ runtime: true, loaded: 0, total: 0 });
+    progress?.({ runtime: 1, code: 0 });
   }
   vi.advanceTimersByTime(11_000);
   expect(onFatal).not.toHaveBeenCalled();

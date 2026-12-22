@@ -5,6 +5,7 @@ import { createAssetClient } from './asset-client.js';
 import { createAssetFetch } from './asset-fetch.js';
 import type { Opening, ReportBytes } from './asset-opening.js';
 import { installAssetXhr } from './asset-xhr.js';
+import { serveFrameRuntime } from './frame-runtime-store.js';
 
 const root = 'https://games.example.test/frame-bootstrap/game/build/';
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -130,7 +131,7 @@ it('counts the page and code of a game for the app, and only shows signs of life
   frame.finish(page);
   const code = frame.get('assets/game.js');
   await frame.arrive('assets/game.js', 400);
-  expect(frame.openings.at(-1)).toEqual({ runtime: true, loaded: 500, total: 1_000 });
+  expect(frame.openings.at(-1)).toEqual({ runtime: 1, code: 0.5 });
   await frame.arrive('assets/game.js', 400);
   frame.finish('assets/game.js');
   await vi.waitFor(() => expect(code.xhr.readyState).toBe(4));
@@ -138,5 +139,27 @@ it('counts the page and code of a game for the app, and only shows signs of life
   frame.get('music.ogg');
   await frame.arrive('music.ogg', 5_000);
   expect(frame.openings.length).toBeGreaterThan(reports);
-  expect(frame.openings.at(-1)).toEqual({ runtime: true, loaded: 900, total: 1_000 });
+  expect(frame.openings.at(-1)).toEqual({ runtime: 1, code: 0.9 });
+});
+
+it('counts the runtime against the size its page names, also when the answer is compressed', async () => {
+  let source!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (controller) => void (source = controller) });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(body, { headers: { 'content-encoding': 'br', 'content-length': '200' } })),
+  );
+  const openings: Opening[] = [];
+  const contentWindow = { postMessage: vi.fn() } as unknown as Window;
+  const proof = 'c'.repeat(32);
+  cleanup.push(
+    serveFrameRuntime({ contentWindow } as HTMLIFrameElement, 'https://games.example.test', proof, (opening) =>
+      openings.push(opening),
+    ),
+  );
+  const data = { type: 'ogm.frame.runtime', path: `/frame-runtime/${hash('runtime')}.js`, proof, bytes: 1_000 };
+  window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: contentWindow }));
+  for (const bytes of [250, 500, 250]) source.enqueue(new Uint8Array(bytes));
+  await vi.waitFor(() => expect(openings.map(({ runtime }) => runtime)).toEqual([0.25, 0.75, 1]));
+  expect(openings.every(({ code }) => code === 0)).toBe(true);
 });

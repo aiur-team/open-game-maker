@@ -12,17 +12,17 @@ it('fills the bar with what the app receives first, then with what the game repo
     view.rerender(<LoadingLayer game={{ title: 'Goblin Cellar' }} opening={opening} load={load} />);
     return Number(screen.getByRole('progressbar').getAttribute('aria-valuenow'));
   };
-  const code = { runtime: true, loaded: 1_000, total: 1_000 };
+  const all = { runtime: 1, code: 1 };
   expect([
     show(undefined),
-    show({ runtime: false, loaded: 0, total: 0 }),
-    show({ runtime: true, loaded: 0, total: 0 }),
-    show({ runtime: true, loaded: 500, total: 1_000 }),
-    show(code),
-    show(code, 0),
-    show(code, 50),
-    show(code, 100),
-  ]).toEqual([0, 2, 5, 15, 25, 25, 63, 100]);
+    show({ runtime: 0.5, code: 0 }),
+    show({ runtime: 1, code: 0 }),
+    show({ runtime: 1, code: 0.6 }),
+    show(all),
+    show(all, 0),
+    show(all, 50),
+    show(all, 100),
+  ]).toEqual([0, 5, 10, 19, 25, 25, 63, 100]);
 });
 
 it('still shows the progress of a game alone when nothing else is known', () => {

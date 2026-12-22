@@ -12,7 +12,7 @@ const gaveUp = expect.objectContaining({ code: 'ready-timeout' });
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(assetNavigate, 'navigateAssetFrame').mockImplementation((_frame, { onProgress }) => {
-    bytesArrive = () => onProgress?.({ runtime: true, loaded: 1, total: 2 });
+    bytesArrive = () => onProgress?.({ runtime: 1, code: 0.5 });
     return { connected: new Promise(() => undefined), dispose: vi.fn() };
   });
   const container = document.createElement('div');
@@ -70,7 +70,7 @@ it('tells the app about every sign of life and gives up thirty seconds after the
     await vi.advanceTimersByTimeAsync(20_000);
     bytesArrive();
   }
-  expect(onAssetProgress).toHaveBeenCalledTimes(5);
+  expect(onAssetProgress.mock.calls).toEqual(Array(5).fill([{ runtime: 1, code: 0.5 }]));
   await vi.advanceTimersByTimeAsync(29_999);
   expect(onError).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);

@@ -1,5 +1,6 @@
 import { bindAssetFrame } from './asset-frame.js';
 import type { Opening } from './asset-opening.js';
+import { serveFrameRuntime } from './frame-runtime-store.js';
 
 /** Navigate one fresh opaque iframe to the unprivileged games-host bootstrap. */
 export function navigateAssetFrame(
@@ -32,6 +33,8 @@ export function navigateAssetFrame(
     origin,
   );
   destination.search = options.params?.toString() ?? '';
+  // The app hands the frame its kept runtime. A games host that predates this ignores the flag.
+  destination.searchParams.set('appRuntime', '1');
   const binding = bindAssetFrame(frame, options.gameId, options.buildId, {
     frameBinding: true,
     ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
@@ -45,6 +48,8 @@ export function navigateAssetFrame(
     byte.toString(16).padStart(2, '0'),
   ).join('');
   frame.name = `ogm_${name}`;
+  const stopRuntime = serveFrameRuntime(frame, origin.origin, binding.proof, options.onProgress);
+  void binding.connected.then((connected) => connected || stopRuntime());
   let disposed = false;
   void binding.ready.then((ready) => {
     if (!ready || disposed) return;
@@ -72,6 +77,7 @@ export function navigateAssetFrame(
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopRuntime();
       binding.dispose();
     },
   };

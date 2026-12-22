@@ -27,10 +27,7 @@ import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaun
 import { navigateFrameAssets, type FrameCdnOptions } from './owned-data-authenticated.js';
 import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
-/**
- * The browser downloads the frame's runtime by itself, so nobody sees whether its bytes still arrive. Its 902 KB take
- * 36 s at 200 kbit/s, and 72 s while the loading music shares the connection.
- */
+/** For a runtime that the browser loads unseen: its 902 KB take 36 s at 200 kbit/s, and 72 s beside loading music. */
 const RUNTIME_TIMEOUT_MS = 90_000;
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;

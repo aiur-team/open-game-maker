@@ -81,7 +81,7 @@ export type GameFrameState = FrameScenes & {
   /** Older builds cannot confirm a manual restore, so recovery requires a rebuilt game. */
   startupRecoveryUnavailable?: boolean;
   firstFrame?: boolean;
-  /** What has arrived of the frame and of the game's page and code, until the game reports its own load. */
+  /** How much of the runtime and of the game's code has arrived, until the game reports its own load. */
   opening?: Opening;
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */

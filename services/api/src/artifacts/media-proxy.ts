@@ -43,7 +43,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const { file, extension } = media;
   const loadingPreview = c.req.query('loadingPreview') === '1';
   if (loadingPreview && extension !== 'png') return c.notFound();
-  let tag = preview || loadingPreview ? null : mediaTag(buildId, file);
+  let tag = preview ? null : mediaTag(buildId, loadingPreview ? `${file}?loadingPreview` : file);
   const authorize = async () => {
     if (preview) return authorizedPreview(deps, principal, gameId, ticket, buildId);
     if (await authorizedGrant(deps, principal, gameId, buildId, sessionHeaders(c))) return true;

@@ -36,11 +36,11 @@ function mount() {
 
 it('shows what the app has received until the game reports its own load', () => {
   const { controller, options } = mount();
-  options.onAssetProgress?.({ runtime: false, loaded: 0, total: 0 });
-  expect(controller.state().opening).toEqual({ runtime: false, loaded: 0, total: 0 });
-  options.onAssetProgress?.({ runtime: true, loaded: 400, total: 1_000 });
+  options.onAssetProgress?.({ runtime: 0.5, code: 0 });
+  expect(controller.state().opening).toEqual({ runtime: 0.5, code: 0 });
+  options.onAssetProgress?.({ runtime: 1, code: 0.4 });
   options.onLoad?.(progress(1));
-  options.onAssetProgress?.({ runtime: true, loaded: 1_000, total: 1_000 });
-  expect(controller.state().opening).toEqual({ runtime: true, loaded: 400, total: 1_000 });
+  options.onAssetProgress?.({ runtime: 1, code: 1 });
+  expect(controller.state().opening).toEqual({ runtime: 1, code: 0.4 });
   controller.dispose();
 });
