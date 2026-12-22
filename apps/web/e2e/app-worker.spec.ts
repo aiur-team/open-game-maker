@@ -191,7 +191,8 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
 
 // #3324: with the build on Cloudflare, the games host and the API serve none of its bytes, and the device keeps them.
 // OGM_GAMES_WORKER_BUILD=<a game's dist> runs the same check on a real game (docs/ops/asset-cdn.md).
-test('a published game comes from the games Worker alone, and a second visit downloads none of it again', async () => {
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test('a published game comes from the games Worker alone, and a second visit downloads none of it again', async ({}, testInfo) => {
   test.setTimeout(240_000);
   let game: Awaited<ReturnType<Stack['publishGame']>> | undefined;
   const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
@@ -204,10 +205,11 @@ test('a published game comes from the games Worker alone, and a second visit dow
       await signInWithLink(await context.newPage(), stack);
       if (!game) {
         game = await stack.publishGame();
-        await stack.uploadGame(game);
+        await stack.uploadGame();
       }
       // A page without a route: Playwright turns the HTTP cache off for a page that has one.
       const page = await context.newPage();
+      let visits = 0;
       const visit = async () => {
         stack.served.length = 0;
         await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
@@ -219,6 +221,11 @@ test('a published game comes from the games Worker alone, and a second visit dow
         // Until no file has arrived for a second.
         for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
           before = stack.served.length;
+        const lines = stack.served.map(({ host, method, path, status, bytes }) =>
+          [status, bytes, method, host, path].join(' '),
+        );
+        await testInfo.attach(`${engine.name()} served`, { body: lines.join('\n'), contentType: 'text/plain' });
+        await writeFile(testInfo.outputPath(`${engine.name()}-${++visits}.txt`), lines.join('\n'));
         const old = /^\/(?:frame-bootstrap|frame-runtime|h)\/|^\/api\/v1\/artifacts\/(?:bytes|frame-bindings)/u;
         expect(stack.served.filter(({ host, path }) => host !== 'games.ogm.test' && old.test(path))).toEqual([]);
         return stack.served

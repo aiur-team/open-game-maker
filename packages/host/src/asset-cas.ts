@@ -26,8 +26,16 @@ export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(
 /** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
 const inflight = new Map<string, Promise<void>>();
 
+/** Answers a frame's requests, or leaves one to the caller with a claim to store its bytes. */
+export type FrameStore = (
+  request: { path: string; range?: string; limit: number },
+  headers: Headers,
+  signal: AbortSignal,
+  progress?: (receivedBytes?: boolean) => void,
+) => Promise<{ response?: Response; claim?: StoreClaim }>;
+
 type LoadedPlan = { index: PlanIndex | null; body: ArrayBuffer; headers: Headers };
-type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
+export type FetchFile = (path: string, headers: Headers, signal?: AbortSignal) => Promise<Response>;
 
 /** An immutable build's plan never changes: one download per build per device, not one per frame (#3356). */
 async function loadPlan(
@@ -109,19 +117,14 @@ export function frameHashStore(
     cdnRoot?: string;
   },
   fetchFile: FetchFile,
-) {
+): FrameStore | undefined {
   if (scope.cdnRoot !== undefined && !validCdnRoot(scope.cdnRoot)) throw new TypeError('invalid asset CDN root');
   // Review previews and live builds change in place; only immutable builds use the hash store.
   if (typeof caches === 'undefined' || scope.previewTicket || scope.liveTicket) return undefined;
   let plan: Promise<LoadedPlan | null> | undefined;
   // One CDN failure sends the rest of this frame to the NUC: a stalled CDN must not cost 8 s per file.
   let cdnFailed = false;
-  return async (
-    { path, range, limit }: { path: string; range?: string; limit: number },
-    headers: Headers,
-    signal: AbortSignal,
-    progress: (receivedBytes?: boolean) => void = () => undefined,
-  ): Promise<{ response?: Response; claim?: StoreClaim }> => {
+  return async ({ path, range, limit }, headers, signal, progress = () => undefined) => {
     const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };

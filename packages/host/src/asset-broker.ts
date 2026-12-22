@@ -1,7 +1,6 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
-import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
-import type { FrameFiles } from './asset-cdn-files.js';
+import { frameHashStore, PLAN_PATH, type FetchFile, type FrameStore, type StoreClaim } from './asset-cas.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
@@ -88,7 +87,7 @@ async function boundedBody(
   return output.buffer;
 }
 
-/** A port belongs to one frame and can fetch only the selected build. */
+/** A port belongs to one frame and can fetch only the selected build. With `files`, the API is asked for nothing. */
 export function serveAssetPort(
   port: MessagePort,
   gameId: string,
@@ -103,10 +102,7 @@ export function serveAssetPort(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-    cdnRoot?: string;
-    /** Answers every request instead of the API: a published game's files from the games Worker (#3324). */
-    files?: FrameFiles;
-  } = {},
+  } & { cdnRoot?: string; files?: FrameStore } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -257,11 +253,9 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const hashStore = limits.files
-    ? undefined
-    : frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
-        fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
-      );
+  const fetchFile: FetchFile = (path, headers, signal = controller.signal) =>
+    fetchAsset(path, 'GET', headers, signal, path !== PLAN_PATH);
+  const hashStore = limits.files ?? frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, fetchFile);
   let active = 0;
   let admitted = 0;
   let buffered = 0;
@@ -326,9 +320,8 @@ export function serveAssetPort(
             if (!current) throw new Error('frame binding unavailable');
             headers.set('x-ogm-frame-binding', current.token);
           }
-          const found: { response?: Response; claim?: StoreClaim } = limits.files
-            ? { response: await Promise.race([limits.files(request, requestController.signal, progress), aborted]) }
-            : hashStore && request.method === 'GET'
+          const found =
+            hashStore && (request.method === 'GET' || limits.files)
               ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
               : {};
           claim = found.claim;

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { argv } from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -37,12 +38,16 @@ export async function uploadLive(
   print: (line: string) => void,
 ): Promise<{ uploaded: number; failed: number }> {
   const total = { uploaded: 0, failed: 0 };
+  const held = new Map<string, number>();
   for (const row of db.prepare(PLAYABLE).all(releaseCheckPrefix) as Row[]) {
     if (options.liveOnly && !row.live) continue;
     const name = `${row.live ? 'live' : 'earlier'} ${row.slug} ${row.gameId}/${row.buildId}`;
     const directory = buildDir(deps.config.gamesRoot, row.gameId, row.buildId);
-    // A new fork has no files of its own yet; it plays from the games host until its first build.
+    const plan = await readFile(join(directory, 'assets', 'cache-plan.json'), 'utf8').catch(() => undefined);
+    for (const { sha256, bytes } of (plan ? JSON.parse(plan) : { entries: [] }).entries) held.set(sha256, bytes);
+    // Both play from the games host: a new fork until its first build, and a build from before cache plans.
     if (resolve(row.artifactPath) !== resolve(directory)) print(`skipped ${name}: a fork of another build`);
+    else if (!plan) print(`skipped ${name}: it has no cache plan`);
     else if (options.dryRun) print(`would upload ${name}`);
     else {
       try {
@@ -57,7 +62,10 @@ export async function uploadLive(
       }
     }
   }
-  print(`${total.uploaded} versions uploaded, ${total.failed} failed`);
+  const gigabytes = [...held.values()].reduce((sum, bytes) => sum + bytes, 0) / 1e9;
+  print(
+    `${total.uploaded} versions uploaded, ${total.failed} failed; ${held.size} files, ${gigabytes.toFixed(2)} GB in all`,
+  );
   return total;
 }
 

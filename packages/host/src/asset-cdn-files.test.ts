@@ -42,8 +42,15 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
 }
 
 const token = () => Promise.resolve('token-1');
-const ask = (path: string, range?: string, limit = 1000) => ({ path, limit, ...(range ? { range } : {}) });
-const signal = new AbortController().signal;
+/** The files of build b1, asked for the way the broker does; null when the Worker does not hold the build. */
+async function open(play: (renew: boolean) => Promise<string | undefined> = token, progress = vi.fn()) {
+  const files = await cdnFrameFiles(ROOT, 'files/game/b1', play);
+  const signal = new AbortController().signal;
+  return async (path: string, range?: string) => {
+    const request = { path, limit: 1000, ...(range ? { range } : {}) };
+    return (await files!(request, new Headers(), signal, progress)).response!;
+  };
+}
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
@@ -65,13 +72,13 @@ it('downloads each file of a build once, and nothing at all when the same build 
     { 'index.html': 'page', 'a/hero.png': 'hero', 'copy.png': 'hero' },
     { 'index.html': 'proof' },
   );
-  const files = (await cdnFrameFiles(ROOT, 'files/game/b1', token))!;
   const progress = vi.fn();
+  const files = await open(token, progress);
   const [page, ...heroes] = await Promise.all([
-    files(ask('index.html'), signal, progress),
+    files('index.html'),
     // One hash under two paths, asked for at once.
-    files(ask('a/hero.png'), signal, progress),
-    files(ask('copy.png'), signal, progress),
+    files('a/hero.png'),
+    files('copy.png'),
   ]);
   expect([page!.status, await page!.text(), page!.headers.get('x-ogm-transformed-integrity')]).toEqual([
     200,
@@ -89,30 +96,29 @@ it('downloads each file of a build once, and nothing at all when the same build 
   await settle();
 
   asked.length = 0;
-  const again = (await cdnFrameFiles(ROOT, 'files/game/b1', token))!;
-  expect(await (await again(ask('index.html'), signal, progress)).text()).toBe('page');
-  const part = await again(ask('a/hero.png', 'bytes=1-2'), signal, progress);
+  const again = await open();
+  expect(await (await again('index.html')).text()).toBe('page');
+  const part = await again('a/hero.png', 'bytes=1-2');
   expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 1-2/4', 'er']);
   expect(asked).toEqual(['files.json']);
 });
 
 it('takes a new list as soon as the build was uploaded again', async () => {
   const { state } = worker({ 'audio.js': 'old' });
-  await cdnFrameFiles(ROOT, 'files/game/b1', token);
+  await open();
   await settle();
   const next = JSON.parse(state.list) as { files: Record<string, { bytes: number }> };
   next.files['audio.js']!.bytes = 5000;
   state.list = JSON.stringify(next);
-  const files = (await cdnFrameFiles(ROOT, 'files/game/b1', token))!;
+  const files = await open();
   // The new size is over the limit: the frame asks again with a higher one.
-  expect((await files(ask('audio.js'), signal, vi.fn())).status).toBe(413);
+  expect((await files('audio.js')).status).toBe(413);
 });
 
 it('answers only what the list names', async () => {
   const { asked } = worker({ 'index.html': 'page' });
-  const files = (await cdnFrameFiles(ROOT, 'files/game/b1', token))!;
-  for (const path of ['other.js', 'constructor', `a/${sha('page')}.bin`])
-    expect((await files(ask(path), signal, vi.fn())).status).toBe(404);
+  const files = await open();
+  for (const path of ['other.js', 'constructor', `a/${sha('page')}.bin`]) expect((await files(path)).status).toBe(404);
   expect(asked).toEqual(['files.json']);
 });
 
@@ -120,28 +126,28 @@ it('asks for a new play token after a refused read, and reports a file it cannot
   const { asked, state } = worker({ 'index.html': 'page', 'gone.png': 'gone' });
   const renewals: boolean[] = [];
   let current = 'token-1';
-  const files = (await cdnFrameFiles(ROOT, 'files/game/b1', async (renew) => {
+  const files = await open(async (renew) => {
     renewals.push(renew);
     if (renew) current = state.token;
     return current;
-  }))!;
+  });
   state.token = 'token-2';
-  expect(await (await files(ask('index.html'), signal, vi.fn())).text()).toBe('page');
+  expect(await (await files('index.html')).text()).toBe('page');
   expect(renewals).toEqual([false, false, true]);
 
   state.refuse = 2;
   asked.length = 0;
-  expect((await files(ask('gone.png'), signal, vi.fn())).status).toBe(503);
+  expect((await files('gone.png')).status).toBe(503);
   expect(asked).toHaveLength(2);
   // The next request for it is not stuck behind the failed one.
-  expect(await (await files(ask('gone.png'), signal, vi.fn())).text()).toBe('gone');
+  expect(await (await files('gone.png')).text()).toBe('gone');
 });
 
 it('refuses bytes that are not the listed hash', async () => {
   const { state } = worker({ 'index.html': 'page' });
   state.list = state.list.replace(sha('page'), sha('other'));
-  const files = (await cdnFrameFiles(ROOT, 'files/game/b1', token))!;
-  expect((await files(ask('index.html'), signal, vi.fn())).status).toBe(503);
+  const files = await open();
+  expect((await files('index.html')).status).toBe(503);
 });
 
 it('says so when the Worker does not hold the build, or there is no token for it', async () => {

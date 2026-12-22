@@ -1,7 +1,8 @@
 import { serveAssetPort } from './asset-broker.js';
-import { cdnFrameFiles, type FrameFiles } from './asset-cdn-files.js';
+import type { FrameStore } from './asset-cas.js';
+import { cdnFrameFiles } from './asset-cdn-files.js';
 import { bindAssetFrame } from './asset-frame.js';
-import { bootstrapUrl, openBootstrap } from './asset-navigate.js';
+import { bootstrapUrl, nameFrame, openBootstrap } from './asset-navigate.js';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$/u;
 // Under the frame binding's 10 s handshake timer, which runs until arm().
@@ -56,7 +57,7 @@ export function bindPublishedFrame(
   if (origin.protocol !== 'https:' || origin.href !== `${origin.origin}/`)
     throw new TypeError('invalid games CDN origin');
   const root = `${origin.origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  let files: FrameFiles | null = null;
+  let files: FrameStore | null = null;
   const binding = bindAssetFrame(frame, gameId, buildId, {
     startBroker: (port, game, build) =>
       serveAssetPort(port, game, build, {
@@ -97,6 +98,7 @@ export function navigateCdnFrame(
 ): { connected: Promise<boolean>; dispose(): void } {
   const page = bootstrapUrl(options);
   const { binding, entry } = bindPublishedFrame(frame, options);
+  nameFrame(frame);
   let disposed = false;
   void Promise.all([binding.ready, entry])
     .then(([ready, address]) => {

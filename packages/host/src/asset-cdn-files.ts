@@ -1,15 +1,17 @@
-import { blobResponse, readBlob, readNamed, sha256Hex, storeBlob, storeNamed, type CachedBlob } from './asset-cas.js';
+import {
+  blobResponse,
+  readBlob,
+  readNamed,
+  sha256Hex,
+  storeBlob,
+  storeNamed,
+  type CachedBlob,
+  type FrameStore,
+} from './asset-cas.js';
 import { readCdnBlob } from './asset-cdn-read.js';
 
 /** The list publish writes for a build (packages/asset-cdn/src/frame.ts): which stored object answers which path. */
 type FileList = Record<string, { key: string; bytes: number; integrity?: string }>;
-
-/** Answers any request of one frame. */
-export type FrameFiles = (
-  request: { path: string; range?: string; limit: number },
-  signal: AbortSignal,
-  progress: (receivedBytes?: boolean) => void,
-) => Promise<Response>;
 
 const LIST_TIMEOUT_MS = 8_000;
 
@@ -26,7 +28,7 @@ export async function cdnFrameFiles(
   root: string,
   name: string,
   token: (renew: boolean) => Promise<string | undefined>,
-): Promise<FrameFiles | null> {
+): Promise<FrameStore | null> {
   const read = async <T>(file: string, load: (url: string) => Promise<T | null>): Promise<T | null> => {
     for (const renew of [false, true]) {
       const issued = await token(renew);
@@ -55,11 +57,12 @@ export async function cdnFrameFiles(
     }
   });
   if (!list) return null;
-  return async ({ path, range, limit }, signal, progress) => {
+  const refuse = (status: number) => ({ response: new Response(null, { status }) });
+  return async ({ path, range, limit }, _headers, signal, progress = () => undefined) => {
     const file = Object.hasOwn(list, path) ? list[path]! : undefined;
-    if (!file) return new Response(null, { status: 404 });
+    if (!file) return refuse(404);
     // The frame asks again with a higher limit.
-    if (file.bytes > limit) return new Response(null, { status: 413 });
+    if (file.bytes > limit) return refuse(413);
     const hash = file.key.slice(0, 64);
     let blob = (await inflight.get(hash)) ?? (await readBlob(hash));
     // The other request may stop before its file is complete; then this one asks for itself.
@@ -77,9 +80,9 @@ export async function cdnFrameFiles(
       if (blob) void storeBlob(hash, blob.body, blob.type).finally(done);
       else done();
     }
-    if (!blob) return new Response(null, { status: 503 });
+    if (!blob) return refuse(503);
     const response = blobResponse(blob, range);
     if (file.integrity) response.headers.set('x-ogm-transformed-integrity', file.integrity);
-    return response;
+    return { response };
   };
 }

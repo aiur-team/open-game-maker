@@ -75,6 +75,8 @@ it.each([
   });
   const frame = opaqueFrame();
   const navigation = navigateCdnFrame(frame, { ...options, params: new URLSearchParams({ seed: '7' }) });
+  // jsdom takes a name at any time, Chromium only before the frame is in the page.
+  expect(frame.name).toMatch(/^ogm_/u);
   document.body.append(frame);
   await vi.waitFor(() => expect(posted).toHaveLength(1));
   expect(posted).toEqual(['post https://games.example.test/frame-bootstrap/game/build/index.html?seed=7 true']);

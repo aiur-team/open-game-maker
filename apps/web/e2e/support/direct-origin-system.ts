@@ -11,7 +11,6 @@ import { promisify } from 'node:util';
 import { build, preview } from 'vite';
 
 import { GOOGLE_CLIENT_ID } from '../../../../services/api/test/browser-system-env';
-import { FsCdnTarget } from '../../../../packages/asset-cdn/src/target';
 import { startBrowserSystem } from '../../../../services/api/test/browser-system-harness';
 import { startLocalWorker } from '../../../../services/app-worker/test/local-worker';
 import { startLocalGamesWorker } from '../../../../services/games-cdn/test/local-worker';
@@ -273,10 +272,10 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       },
       served,
       /** Upload the game as publish does, and start the games Worker over it. Until then its address answers 404. */
-      async uploadGame(game: { gameId: string; buildId: string }) {
+      async uploadGame() {
         const secret = 'local-test-play-token-secret-0123456789';
         const stored = join(directory, 'asset-cdn');
-        await system!.uploadBuild(new FsCdnTarget(stored), secret, game.gameId, game.buildId);
+        await system!.uploadBuild(stored, secret);
         const objects = await Promise.all(
           (await readdir(stored)).map(async (key) => [key, await readFile(join(stored, key))] as const),
         );

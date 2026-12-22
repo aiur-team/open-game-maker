@@ -25,11 +25,14 @@ export function bootstrapUrl(options: {
   return destination;
 }
 
-/** Send a bound frame whose blank page has loaded to the bootstrap, with its proof in a POST body. */
+/** Name a frame that is not in the page yet: a form reaches it by name, and Chromium ignores a name set later. */
+export function nameFrame(frame: HTMLIFrameElement): void {
+  const name = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0'));
+  frame.name = `ogm_${name.join('')}`;
+}
+
+/** Send a bound, named frame whose blank page has loaded to the bootstrap, with its proof in a POST body. */
 export function openBootstrap(frame: HTMLIFrameElement, binding: { proof: string; arm(): void }, page: URL): void {
-  frame.name = `ogm_${Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-    byte.toString(16).padStart(2, '0'),
-  ).join('')}`;
   binding.arm();
   const form = frame.ownerDocument.createElement('form');
   form.hidden = true;
@@ -72,6 +75,7 @@ export function navigateAssetFrame(
     ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
     ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
   });
+  nameFrame(frame);
   let disposed = false;
   void binding.ready.then((ready) => {
     if (!ready || disposed) return;

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -50,7 +50,7 @@ it('uploads the live version first, then what its maker can go back to, and only
   expect(lines).toEqual([
     `would upload live castle-game ${ids.game}/${ids.build2}`,
     `would upload earlier castle-game ${ids.game}/${ids.build}`,
-    '0 versions uploaded, 0 failed',
+    '0 versions uploaded, 0 failed; 2 files, 0.00 GB in all',
   ]);
   expect(await store.head(buildRefKey(ids.game, ids.build2))).toBeNull();
 
@@ -62,7 +62,7 @@ it('uploads the live version first, then what its maker can go back to, and only
   expect(lines).toEqual([
     `ok live castle-game ${ids.game}/${ids.build2}: 0 files sent, 1 already there`,
     `ok earlier castle-game ${ids.game}/${ids.build}: 1 files sent, 0 already there`,
-    '2 versions uploaded, 0 failed',
+    '2 versions uploaded, 0 failed; 2 files, 0.00 GB in all',
   ]);
   expect(await store.head(buildRefKey(ids.game, never))).toBeNull();
   // The games root is the only true copy: nothing in it is gone or changed.
@@ -88,8 +88,16 @@ it('leaves out delisted games, test games and versions that failed their check',
     .values({ key: `game-release-check:${ids.build}`, value: 'failed' })
     .run();
   await upload({ dryRun: true });
-  expect(lines).toEqual([`would upload live castle-game ${ids.game}/${ids.build2}`, '0 versions uploaded, 0 failed']);
+  expect(lines[0]).toBe(`would upload live castle-game ${ids.game}/${ids.build2}`);
+  expect(lines).toHaveLength(2);
   deps.sqlite.prepare('UPDATE games SET delisted_at = ?').run('2026-11-05');
   await upload({ dryRun: true });
-  expect(lines).toEqual(['0 versions uploaded, 0 failed']);
+  expect(lines).toHaveLength(1);
+});
+
+it('passes over a build from before cache plans, which plays from the games host', async () => {
+  const { deps, lines, upload } = await world();
+  rmSync(join(deps.config.gamesRoot, ids.game, ids.build, 'assets', 'cache-plan.json'));
+  expect(await upload()).toEqual({ uploaded: 1, failed: 0 });
+  expect(lines[1]).toBe(`skipped earlier castle-game ${ids.game}/${ids.build}: it has no cache plan`);
 });
