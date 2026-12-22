@@ -43,6 +43,19 @@ function story(): Line[] {
   return lines;
 }
 
+/** An open task shows only its own message box, and nothing lies over it. */
+async function ownMessageBox(page: Page) {
+  const composer = page.getByRole('dialog').first().locator('aiur-composer');
+  await expect(composer).toBeVisible();
+  await expect(page.locator('.executor-chat-bar')).toBeHidden();
+  const uncovered = () =>
+    composer.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+    });
+  await expect.poll(uncovered).toBe(true);
+}
+
 async function checkHistory(page: Page, info: TestInfo) {
   info.setTimeout(300_000);
   const lines = story();
@@ -84,9 +97,11 @@ async function checkHistory(page: Page, info: TestInfo) {
     route.fulfill({ json: { stills: [], pending: 0 } }),
   );
   await page.goto('/all/activity?game=g_1');
+  await expect(page.locator('.executor-chat-bar')).toBeVisible();
   await page.getByText('Jump task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
   const log = dialog.getByRole('log');
+  await ownMessageBox(page);
   await expect(dialog.getByText(lines.at(-2)!.text, { exact: true })).toBeInViewport();
   // A short mock never exercised the full-page jumps seen in production.
   expect(await log.evaluate((element) => element.scrollHeight)).toBeGreaterThan(2000);
