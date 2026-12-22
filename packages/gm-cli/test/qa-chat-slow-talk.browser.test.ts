@@ -111,6 +111,8 @@ async function readJson(request: IncomingMessage) {
   return JSON.parse(body) as Record<string, string>;
 }
 const answer = (prompt: string) => `Yes. ${prompt.match(/QA-[a-f0-9-]+/u)![0]}`;
+/** Like the real New Game designer: it turns back to the game when asked for a code, but knows what the game is called. */
+const design = (said: string) => `What will ${/calling this game (QA-[a-f0-9-]+)/u.exec(said)?.[1] ?? 'it'} play like?`;
 
 /** Answers `answerMs` after the question arrives, whether or not the caller is still connected. */
 function editorApi(page: string, answerMs: number) {
@@ -144,11 +146,13 @@ function talkApi(page: string) {
       drafts.set(`draft:${draftId}`, [{ actor: 'agent', text: 'What shall we make?' }]);
       return void response.writeHead(201, { 'content-type': 'application/json' }).end(JSON.stringify({ draftId }));
     }
-    const messages = drafts.get(/^\/api\/v1\/jobs\/([^/]+)\/chat$/u.exec(decodeURIComponent(url.pathname))?.[1] ?? '');
+    const job = /^\/api\/v1\/jobs\/([^/]+)\/chat$/u.exec(decodeURIComponent(url.pathname))?.[1] ?? '';
+    const messages = drafts.get(job);
     if (!messages) return void response.writeHead(404).end();
     if (request.method === 'POST') {
-      const { text } = await readJson(request);
-      messages.push({ actor: 'creator', text: text! }, { actor: 'agent', text: answer(text!) });
+      const text = (await readJson(request)).text!;
+      const reply = job.startsWith('draft:') ? design(text) : answer(text);
+      messages.push({ actor: 'creator', text }, { actor: 'agent', text: reply });
       for (const push of streams) push();
       return void response.writeHead(202, { 'content-type': 'application/json' }).end('{}');
     }

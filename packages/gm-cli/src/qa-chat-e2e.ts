@@ -346,6 +346,17 @@ function failureMessage(error: unknown, cookie: string) {
   return message.replaceAll(cookie, '<redacted>');
 }
 
+/** A question whose answer has the marker in it. */
+function questionFor(target: ChatTarget, marker: string) {
+  if ('terminalJob' in target)
+    return `Just a question, please don't retry or change anything. Can you explain how this task ended? Include ${marker} in your reply.`;
+  if ('openJob' in target)
+    return `Just a question, please don't change anything. Has this task started yet? Include ${marker} in your reply.`;
+  // New Game's designer often declines to repeat a code, but it always knows what its game is called (#3257).
+  if (target.surface === 'new-game') return `I'm calling this game ${marker}. What did I name it?`;
+  return `Can you read this message? Please reply with just ${marker}.`;
+}
+
 export async function chatE2e(browser: Browser, config: Config) {
   const videoDir = join(config.out, '.recording');
   await mkdir(videoDir, { recursive: true, mode: 0o700 });
@@ -362,12 +373,7 @@ export async function chatE2e(browser: Browser, config: Config) {
   const stills: string[] = [];
   const fail = (error: unknown) => failures.push(failureMessage(error, config.cookie.value));
   const marker = `QA-${randomUUID()}`;
-  const prompt =
-    'terminalJob' in config.target
-      ? `Just a question, please don't retry or change anything. Can you explain how this task ended? Include ${marker} in your reply.`
-      : 'openJob' in config.target
-        ? `Just a question, please don't change anything. Has this task started yet? Include ${marker} in your reply.`
-        : `Can you read this message? Please reply with just ${marker}.`;
+  const prompt = questionFor(config.target, marker);
   const guard = chatWriteGuard(config.origin, config.target, prompt, config.sha, config.voice);
   let before: ChatWork | undefined;
   let work: ReturnType<typeof newChatWork> | undefined;
