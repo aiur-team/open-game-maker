@@ -1,8 +1,8 @@
 # What ogm-railway-deploy and ogm-app-deploy share: reading one value from an env file, and the staging gate.
 # Sourced, never run; the caller sets say() and $qa_root.
 
-# MVP items that have no automated check yet (ogm-qa-mvp `unchecked`); any other unchecked item blocks the deploy.
-manual_items=' create-edit-play chat-delayed-reply blobs-online first-playable '
+# MVP items that no deploy checks by itself (ogm-qa-mvp `unchecked`); any other unchecked item blocks the deploy.
+manual_items=' create-edit-play chat-open-task blobs-online first-playable '
 
 # value <file> <name>: one value from a KEY=VALUE file, without sourcing it.
 value() {
