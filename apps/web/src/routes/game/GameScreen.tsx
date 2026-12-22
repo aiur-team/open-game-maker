@@ -1610,15 +1610,10 @@ export function GameScreen({
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
-    // Editor v2 opens the arena by itself, so while nothing is placed in it Play goes on with the creator's own run.
-    const empty = currentArena.layout.length === 0 && usesEditorShell(frameState.manifest);
-    if (currentArena.active && !currentArena.playing && !empty) currentArena.play();
+    if (currentArena.active && !currentArena.playing) currentArena.play(usesEditorShell(frameState.manifest));
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
       void requestMode('play');
-    else {
-      currentArena.close();
-      setEditorPlaying(true);
-    }
+    else setEditorPlaying(true);
   }, [editorPlaying, frameState.manifest, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
@@ -1866,7 +1861,7 @@ export function GameScreen({
   const preferenceAction = useGamePreferenceActions({ gameId, game: game.data, mode, canEdit, queryClient });
   const snapshotAction = useSnapshotShareAction({
     available: signedIn && roomId === undefined && canCaptureSnapshot,
-    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
+    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive || arena.active,
     title: game.data?.title,
     keepMoment,
   });

@@ -45,7 +45,8 @@ export type ArenaControls = {
   edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
   watch(listener: ArenaListener): () => void;
   remove(id: string): void;
-  play(): void;
+  /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
+  play(orRun?: boolean): void;
   reset(): void;
   close(cancelPending?: boolean): void;
   /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
@@ -463,7 +464,7 @@ export function useArena(
   };
   resetRef.current = resetArena;
   useHoldToReset(playing, menuOpen, resetRef);
-  return {
+  const controls: ArenaControls = {
     active,
     selected: selected?.id,
     layout,
@@ -493,24 +494,22 @@ export function useArena(
     edit,
     watch,
     remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
-    play() {
-      if (
-        !current.current.frame ||
-        !available ||
-        current.current.playing ||
-        current.current.pending > 0 ||
-        current.current.closePending ||
-        current.current.recoveryRequired
-      )
+    play(orRun) {
+      const state = current.current;
+      if (!available || !state.frame || state.playing || state.pending || state.closePending || state.recoveryRequired)
         return;
-      current.current.generation += 1;
+      if (orRun && !state.layout.length) {
+        controls.close();
+        return setPlaying(true);
+      }
+      state.generation += 1;
       setError(undefined);
-      send('play', current.current.layout);
-      current.current.playing = true;
+      send('play', state.layout);
+      state.playing = true;
       setArenaPlaying(true);
       setPlaying(true);
-      current.current.frame.setMode('play');
-      current.current.frame.focusGame?.();
+      state.frame.setMode('play');
+      state.frame.focusGame?.();
     },
     reset: resetArena,
     close(cancelPending = false) {
@@ -598,6 +597,7 @@ export function useArena(
         });
     },
   };
+  return controls;
 }
 
 export function ArenaSurface({ arena }: { arena: ArenaControls }) {

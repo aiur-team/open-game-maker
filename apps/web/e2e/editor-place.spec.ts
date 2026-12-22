@@ -87,6 +87,8 @@ test('a refused spot places nothing', async ({ page }, { project }) => {
   await click(floor);
   await expect.poll(layout).toEqual([[3, 0, 4]]);
 
+  /* On desktop the placed thing's settings open under the cards and cover them. */
+  if (project.name !== 'phone') await page.getByRole('button', { name: 'Close properties' }).click();
   /* That cell is taken now, and a card let go over a refused spot is not in hand any more. */
   const from = await middle(card(page, 'Goblin Scout'));
   if (project.name === 'phone') {
@@ -123,6 +125,33 @@ test('an asset outside the game’s scope never has a card, and one the build la
   await page.keyboard.type('dragon');
   await expect(page.getByText('No assets found.')).toBeVisible();
   await expect(card(page, 'Dragon')).toHaveCount(0);
+});
+
+test('the button beside a placed thing takes it to the chat', async ({ page }) => {
+  await openArena(page);
+  await card(page, 'Goblin Brute').click();
+  const spot = await cell(page, 3, 4);
+  await page.mouse.click(spot.x, spot.y);
+  const attach = page.locator('.ev-canvas .ent').getByRole('button', { name: 'Attach to the chat' });
+  await expect(attach).toBeVisible();
+  const at = await middle(attach);
+  for (const beside of [at.x - spot.x, spot.y - at.y]) {
+    expect(beside).toBeGreaterThan(40);
+    expect(beside).toBeLessThan(130);
+  }
+  await attach.click();
+  await expect(page.locator('#edit-chat').getByRole('button', { name: 'Remove Goblin Brute' })).toBeVisible();
+});
+
+test('the rest of the catalogue opens over nothing but the game, and gives the editor back', async ({ page }) => {
+  await openArena(page);
+  await card(page, 'More from the catalogue').click();
+  await expect(page.getByRole('region', { name: 'Add assets' })).toBeVisible();
+  await expect(mode(page, 'Play')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Hand', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Back to the editor' }).click();
+  await expect(card(page, 'More from the catalogue')).toBeFocused();
+  await expect(mode(page, 'Play')).toBeVisible();
 });
 
 test('Play goes on with the creator’s own run when nothing is in the arena', async ({ page }) => {

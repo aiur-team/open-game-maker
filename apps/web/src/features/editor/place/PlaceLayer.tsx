@@ -31,6 +31,7 @@ export function PlaceLayer() {
   useOpenArena();
   useSpot(target, card, aim);
   usePutDownKey(target, card !== undefined && !dragging);
+  usePutDownWithCards(target);
   useSelectionInLayout();
   const focusable = !editor.arena?.focusSuspended;
   return (
@@ -191,11 +192,16 @@ function useOpenArena() {
   }, [free, missing]);
 }
 
-/** Asks the game about the point under the card: one question at a time, always about the newest. */
+/**
+ * Asks the game about the point under the card: one question at a time, always about the newest, and again once
+ * something was placed or taken away.
+ */
 function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, aim: PagePoint | undefined) {
+  const layout = useEditorShell().editor.arena?.layout;
   const latest = useRef(target);
   latest.current = target;
   const asking = useRef(false);
+  useEffect(() => usePlacing.setState({ spot: undefined }), [layout]);
   useEffect(() => {
     if (!card || !aim || asking.current) return;
     asking.current = true;
@@ -211,7 +217,7 @@ function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, a
     void ask().finally(() => {
       asking.current = false;
     });
-  }, [card, aim]);
+  }, [card, aim, layout]);
 }
 
 /** Escape puts the card down, unless something nearer took the key. */
@@ -228,6 +234,17 @@ function usePutDownKey(target: PlaceTarget | undefined, active: boolean) {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [active]);
+}
+
+/** A card is in hand while the panel is at its cards, folded or not. A tap must not place what has gone out of sight. */
+function usePutDownWithCards(target: PlaceTarget | undefined) {
+  const { subcategory, settings } = useEditorShell();
+  const latest = useRef(target);
+  latest.current = target;
+  const gone = target?.card !== undefined && (target.card.chip !== subcategory || settings !== undefined);
+  useEffect(() => {
+    if (gone) latest.current?.putDown();
+  }, [gone]);
 }
 
 /** The game can refuse a thing after it was placed. What has left the layout is not selected any more. */

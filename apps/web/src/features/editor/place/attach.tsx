@@ -22,7 +22,7 @@ export function useAttach() {
   };
 }
 
-/** The game's own thing with this id, and where it is declared. */
+/** The game's own thing with this id, and where it is declared first. An id is only unique within its category. */
 function declaredItem(categories: readonly EditorCategory[], id: string | undefined) {
   for (const category of id === undefined ? [] : categories)
     for (const chip of editorSubcategories(category)) {
@@ -34,7 +34,7 @@ function declaredItem(categories: readonly EditorCategory[], id: string | undefi
 
 /** What a thing in the arena is in the chat: its approved asset, or the game's own item. */
 function useThing(id: string | undefined): AssetBrowserItem | undefined {
-  const { categories, editor } = useEditorShell();
+  const { categories, category, editor } = useEditorShell();
   const thing = editor.arena?.layout.find((placed) => placed.id === id);
   const asset = useQuery({
     queryKey: ['catalogue-asset', thing?.asset],
@@ -43,7 +43,10 @@ function useThing(id: string | undefined): AssetBrowserItem | undefined {
     staleTime: 300_000,
     retry: false,
   }).data;
-  const own = declaredItem(categories, thing?.asset === undefined ? thing?.enemy : undefined);
+  const own = declaredItem(
+    category ? [category, ...categories] : categories,
+    thing?.asset === undefined ? thing?.enemy : undefined,
+  );
   const pictures = useItemPictures(own ? [own.item] : undefined);
   if (own) return itemAttachment(own.category, own.chip, own.item, pictures);
   return asset && asBrowserItem(asset);

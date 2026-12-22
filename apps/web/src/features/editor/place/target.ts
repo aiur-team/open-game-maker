@@ -49,8 +49,9 @@ export function usePlaceTarget(): PlaceTarget | undefined {
       if (!card || landing) return false;
       usePlacing.setState({ landing: true });
       const inHand = () => usePlacing.getState().card === card;
-      const known = spot?.x === point.x && spot.y === point.y;
-      const refused = known ? spot.refused : !(await takes(card, point));
+      // A refusal can be out of date by now, or the game was too slow to answer.
+      const free = spot?.x === point.x && spot.y === point.y && !spot.refused;
+      const refused = !free && !(await takes(card, point));
       if (!inHand()) return false;
       const at = refused ? undefined : framePoint(compareRoot, point);
       const id = at && (await arena.place(at));

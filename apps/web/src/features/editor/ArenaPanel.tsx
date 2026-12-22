@@ -79,7 +79,7 @@ export function ArenaPanel({
             arena.pending > 0 ||
             arena.recoveryRequired
           }
-          onClick={arena.play}
+          onClick={() => arena.play()}
         >
           Play
         </ArenaButton>

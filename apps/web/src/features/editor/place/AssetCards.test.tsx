@@ -132,6 +132,36 @@ describe('finding a card', () => {
     await waitFor(() => expect(names()).toEqual(['Scout', 'Chief', 'Orc', 'More from the catalogue']));
   });
 
+  it('finds the game’s own thing by what the catalogue knows of its picture', async () => {
+    const scout = asset('t1:dungeon/scout@1', 'Goblin');
+    const requests = stubAssets({ assets: [scout], approved: [scout.id] });
+    openEditor();
+    fireEvent.click(card('Search assets'));
+    type('goblin');
+    await waitFor(() => expect(requests.at(-1)).toMatchObject({ q: 'goblin' }));
+    await waitFor(() => expect(names()).toEqual(['Scout', 'More from the catalogue']));
+  });
+
+  it('asks in parts when more packs are approved than one request takes', async () => {
+    const packs = Array.from({ length: 101 }, (_, index) => `pack-${100 + index}`);
+    const rat = asset('t1:pack-200/rat@1', 'Rat');
+    type Allowed = { ids: string[]; packs: string[] };
+    const requests = stubAssets({
+      assets: ({ allowed }) => ((allowed as Allowed).packs.includes('pack-200') ? [rat] : [orc]),
+      approved: [orc.id],
+      approvedPacks: packs,
+      scope: ['dungeon', ...packs],
+    });
+    openEditor();
+    expect(await screen.findByRole('button', { name: 'Rat' })).toBeVisible();
+    expect(names()).toEqual(['Scout', 'Chief', 'Orc', 'Rat', 'More from the catalogue']);
+    const allowed = requests.flatMap(({ use, allowed }) => (use === 'in-game' ? [allowed as Allowed] : []));
+    expect(allowed.map(({ ids, packs }) => [ids.length, packs.length])).toEqual([
+      [1, 100],
+      [0, 1],
+    ]);
+  });
+
   it('loads the next page when the end of the cards comes into sight', async () => {
     let seen: (entries: { isIntersecting: boolean }[]) => void = () => {};
     vi.stubGlobal(
@@ -171,13 +201,29 @@ describe('a pressed card', () => {
     expect(arena()).toMatchObject({ active: true, selected: undefined });
   });
 
-  it('is put down when another chip opens', async () => {
+  it.each([
+    ['another chip', 'Props'],
+    ['a chip without cards', 'Rules'],
+    ['the settings', 'Settings'],
+  ])('is put down when the panel goes to %s', (_place, name) => {
     stubAssets();
-    const { arena } = openEditor();
+    const rules = { id: 'rules', label: 'Rules', kind: 'controls' as const, controls: [] };
+    const [category] = arenaCategories;
+    const subcategories = [...category!.subcategories, rules];
+    const { arena } = openEditor({ categories: [{ ...category!, subcategories }] });
     fireEvent.click(card('Scout'));
-    fireEvent.click(card('Props'));
-    expect(screen.getByRole('button', { name: 'Crate' })).toHaveAttribute('aria-pressed', 'false');
-    expect(arena().selected).toBeUndefined();
+    expect(arena().selected).toBe('scout');
+    fireEvent.click(card(name));
+    expect(arena()).toMatchObject({ active: true, selected: undefined });
+  });
+
+  it('stays in hand while the drawer is folded', () => {
+    stubAssets();
+    const { arena } = openEditor({ size: 'portrait' });
+    fireEvent.click(card('Scout'));
+    fireEvent.click(card('Collapse the panel'));
+    expect(screen.queryByRole('button', { name: 'Scout' })).toBeNull();
+    expect(arena().selected).toBe('scout');
   });
 
   it('cannot be picked where nothing can be placed', () => {
@@ -187,7 +233,7 @@ describe('a pressed card', () => {
     expect(card('More from the catalogue')).toBeEnabled();
   });
 
-  it('offers to go to the chat, by its catalogue id or by what the game calls it', async () => {
+  it('offers to go to the chat, by its catalogue id or by where the game declares it', async () => {
     stubAssets({ assets: [orc], approved: [orc.id] });
     const onAttachAssets = vi.fn();
     openEditor({ onAttachAssets });
@@ -195,6 +241,10 @@ describe('a pressed card', () => {
     fireEvent.click(card('Chief'));
     fireEvent.click(card('Attach to the chat'));
     expect(onAttachAssets).toHaveBeenLastCalledWith([{ id: 'arena/monsters/chief', name: 'Chief' }]);
+    // Its picture does not say which thing is meant, because several can have the same one.
+    fireEvent.click(card('Scout'));
+    fireEvent.click(card('Attach to the chat'));
+    expect(onAttachAssets).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'arena/monsters/scout' })]);
     fireEvent.click(await screen.findByRole('button', { name: 'Orc' }));
     fireEvent.click(card('Attach to the chat'));
     expect(onAttachAssets).toHaveBeenLastCalledWith([expect.objectContaining({ id: orc.id, name: 'Orc' })]);
@@ -221,6 +271,16 @@ describe('More from the catalogue', () => {
     fireEvent.click(card('Back to the editor'));
     expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
     expect(card('More from the catalogue')).toHaveFocus();
+  });
+
+  it('stays open whatever is dragged in it, although the drawer around its card folds with a swipe', () => {
+    stubAssets();
+    openEditor({ size: 'portrait' });
+    fireEvent.click(card('More from the catalogue'));
+    const sheet = screen.getByRole('region', { name: 'Add assets' });
+    fireEvent.pointerDown(sheet, { clientX: 100, clientY: 300 });
+    fireEvent.pointerUp(sheet, { clientX: 100, clientY: 400 });
+    expect(sheet).toBeVisible();
   });
 
   it('attaches what is chosen there and closes', async () => {

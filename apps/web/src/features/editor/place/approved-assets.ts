@@ -18,8 +18,9 @@ import type { EditorPanelProps } from '../shell';
 export type AssetsChip = EditorPanelProps<'assets'>['subcategory'];
 
 const fresh = { staleTime: 30_000, retry: false } as const;
-/** One request filters by this many packs at most. */
+/** One request filters by this many packs at most, and allows this many whole ones. */
 const MAX_PACKS = 50;
+const MAX_ALLOWED_PACKS = 100;
 const none = {};
 
 /** What a game may place from the catalogue: the assets it approved, and of those only what its asset scope admits. */
@@ -60,38 +61,47 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
     () => (catalogue?.packs?.length ? catalogue.packs.filter((id) => approval?.packs.has(id)) : undefined),
     [catalogue, approval],
   );
-  const input = useMemo((): BrowseParams | undefined => {
-    if (!catalogue || !approval || packs?.length === 0) return undefined;
-    if (approval.allowed.ids.length + approval.allowed.packs.length === 0) return undefined;
-    return {
+  /** One request, or where the game approved more packs than one can name, several to ask one after the other. */
+  const requests = useMemo((): BrowseParams[] => {
+    if (!catalogue || !approval || packs?.length === 0) return [];
+    const { ids, packs: whole, excluded } = approval.allowed;
+    if (ids.length + whole.length === 0) return [];
+    return Array.from({ length: Math.max(1, Math.ceil(whole.length / MAX_ALLOWED_PACKS)) }, (_, part) => ({
       // Sounds, clips and tools have no place on a canvas.
       path: catalogue.path ?? ['visual'],
       q: words || undefined,
       packs,
       use: 'in-game',
-      allowed: approval.allowed,
+      allowed: {
+        ids: part === 0 ? ids : [],
+        packs: whole.slice(part * MAX_ALLOWED_PACKS, (part + 1) * MAX_ALLOWED_PACKS),
+        excluded,
+      },
       results: true,
       includeWaveforms: false,
-    };
+    }));
   }, [catalogue, approval, packs, words]);
   const pages = useInfiniteQuery({
-    queryKey: ['editor-approved-assets', user, gameId, input],
-    queryFn: ({ pageParam, signal }) => browserPage(input!, pageParam, signal),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: input !== undefined,
+    queryKey: ['editor-approved-assets', user, gameId, requests],
+    queryFn: ({ pageParam: { part, cursor }, signal }) => browserPage(requests[part]!, cursor, signal),
+    initialPageParam: { part: 0 } as { part: number; cursor?: string },
+    getNextPageParam: ({ nextCursor }, _pages, { part }) => {
+      if (nextCursor) return { part, cursor: nextCursor };
+      return part + 1 < requests.length ? { part: part + 1 } : undefined;
+    },
+    enabled: requests.length > 0,
     placeholderData: keepPreviousData,
     ...fresh,
   });
   const assets = useMemo(() => {
-    if (!input || !approval) return [];
+    if (!requests.length || !approval) return [];
     const found = new Map<string, AssetBrowserItem>();
     for (const asset of pages.data?.pages.flatMap((page) => page.assets) ?? []) {
       const item = asBrowserItem(asset, approval.allowed);
       if (item.state === 'allowed' && approval.inScope(item.id)) found.set(item.id, item);
     }
     return [...found.values()];
-  }, [input, approval, pages.data]);
+  }, [requests, approval, pages.data]);
   const failed = queries.filter(({ isError }) => isError);
   return {
     assets,
@@ -100,7 +110,9 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
     /** Pages load again from the first one: the catalogue may have changed since. */
     retry: () => (failed.length ? failed : [pages]).forEach((query) => void query.refetch()),
     more:
-      input && pages.hasNextPage && !pages.isFetching && !pages.isError ? () => void pages.fetchNextPage() : undefined,
+      requests.length && pages.hasNextPage && !pages.isFetching && !pages.isError
+        ? () => void pages.fetchNextPage()
+        : undefined,
     /** The packs whose assets can show here once they are approved, when a request can name them all. */
     packs: packs ?? (approval && approval.packs.size <= MAX_PACKS ? [...approval.packs] : undefined),
   };

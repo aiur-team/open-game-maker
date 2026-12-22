@@ -23,15 +23,19 @@ const HELD_HALF = 39;
 /** Follows one pointer over the whole page, until it lets go or something takes it away. Returns how to stop. */
 function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PagePoint): void; cancel(): void }) {
   const events = new AbortController();
-  const listen = <K extends keyof WindowEventMap>(type: K, handle: (event: WindowEventMap[K]) => void) =>
-    window.addEventListener(type, handle, { signal: events.signal, capture: true });
+  const listen = <K extends keyof WindowEventMap>(
+    type: K,
+    handle: (event: WindowEventMap[K]) => void,
+    capture = true,
+  ) => window.addEventListener(type, handle, { signal: events.signal, capture });
   const mine = (use: (at: PagePoint) => void) => (event: PointerEvent) => {
     if (event.pointerId === pointerId) use({ x: event.clientX, y: event.clientY });
   };
   listen('pointermove', mine(on.move));
   listen('pointerup', mine(on.up));
   listen('pointercancel', mine(on.cancel));
-  listen('blur', on.cancel);
+  // Captured, any element's blur would count, and a press takes the focus from another one.
+  listen('blur', on.cancel, false);
   listen('keydown', (event) => {
     if (event.key !== 'Escape') return;
     event.preventDefault();

@@ -13,12 +13,15 @@ export function AssetPicksSheet({
   gameId,
   game,
   host = document.body,
+  grab = false,
   onClose,
   ...browser
 }: {
   gameId: string;
   game?: EditorGame;
   host?: HTMLElement;
+  /** The board's handle, for Editor v2. */
+  grab?: boolean;
   onClose(): void;
 } & Pick<Browser, 'initialPath' | 'initialPacks' | 'initialScope' | 'onAttach' | 'readOnly'>) {
   return createPortal(
@@ -35,7 +38,7 @@ export function AssetPicksSheet({
         <CatalogueIcon name="back" size={18} />
       </GlassOrb>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
-        <div className="editor-asset-browser-grab" aria-hidden="true" />
+        {grab ? <div className="editor-asset-browser-grab" aria-hidden="true" /> : null}
         <AssetBrowser
           surface="picks"
           game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}

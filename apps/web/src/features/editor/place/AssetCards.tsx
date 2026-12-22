@@ -27,14 +27,6 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
   const cards = usePlaceCards(category, subcategory, pictures, approved.assets, words);
   const picked = target?.card;
 
-  // A card picked under another chip is out of sight now, so a tap on the canvas must not place it.
-  const latest = useRef(target);
-  latest.current = target;
-  useEffect(() => {
-    const { card, putDown } = latest.current ?? {};
-    if (card && card.chip !== subcategory.id) putDown?.();
-  }, [subcategory.id]);
-
   return (
     <>
       <PanelTools>

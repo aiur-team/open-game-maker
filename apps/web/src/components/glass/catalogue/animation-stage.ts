@@ -262,6 +262,11 @@ export class AnimationStage {
     this.side = new THREE.Vector3(x, y, z).normalize();
   }
 
+  /** The seconds its clip takes; none without one. */
+  get duration(): number {
+    return this.action?.getClip().duration ?? 0;
+  }
+
   private frameCamera(): void {
     const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
     if (this.side) {

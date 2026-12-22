@@ -29,8 +29,8 @@ export function useFigure(
   card: PlaceCard | undefined,
   studio: RefObject<HTMLCanvasElement | null>,
 ): Figure | undefined {
-  // Only a thing with a picture is in the catalogue.
-  const id = card?.attachment.image ? card.attachment.id : undefined;
+  // Without a picture there is nothing of it in the catalogue.
+  const id = card?.attachment.image ? card.art : undefined;
   const { data: asset } = useQuery({
     queryKey: ['catalogue-asset', id],
     queryFn: ({ signal }) => catalogueAsset(id!, signal),
@@ -66,7 +66,7 @@ export function useFigure(
       const idle = rigged ? idleClip(asset.rigId, animations) : undefined;
       const still = async () => (live ? view.load(source, undefined, undefined, resources(asset)) : undefined);
       await (idle ? view.load(idle.source, idle.name, source).catch(still) : still());
-      const area = live ? extent(canvas, (seconds) => view.render(seconds, true)) : undefined;
+      const area = live ? extent(canvas, view) : undefined;
       return (
         area && {
           width: area.width,
@@ -94,13 +94,13 @@ export function useFigure(
 }
 
 /** What a model fills of the canvas while it idles, with its air. Nothing when there is nothing to see. */
-function extent(canvas: HTMLCanvasElement, render: (seconds: number) => void) {
+function extent(canvas: HTMLCanvasElement, view: AnimationStage) {
   // The canvas has its size from the first render on.
-  render(0);
+  view.render(0, true);
   const { width, height } = canvas;
   const seen = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
-  for (let seconds = 0; seconds < 2; seconds += 0.25) {
-    render(seconds);
+  for (let seconds = 0; seconds <= view.duration; seconds += Math.max(view.duration / 16, 0.1)) {
+    view.render(seconds, true);
     seen.drawImage(canvas, 0, 0);
   }
   const { data } = seen.getImageData(0, 0, width, height);

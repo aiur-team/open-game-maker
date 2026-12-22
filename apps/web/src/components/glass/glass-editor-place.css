@@ -49,6 +49,11 @@
   color: color-mix(in srgb, var(--ink) 50%, transparent);
 }
 
+/* ABEditorPicks has nothing but the game behind the catalogue's sheet. */
+body:has(> [data-editor-asset-overlay]) .ev {
+  visibility: hidden;
+}
+
 /* What is in hand, over everything, with nothing behind it but its shadow. */
 .ev .held {
   position: absolute;

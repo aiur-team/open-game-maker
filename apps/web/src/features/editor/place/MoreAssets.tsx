@@ -1,4 +1,5 @@
 import { useRef, useState, type ComponentProps } from 'react';
+import { flushSync } from 'react-dom';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { AssetPicksSheet } from '../AssetPicksSheet';
@@ -21,7 +22,8 @@ export function MoreAssets({
   const card = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   return (
-    <div className="ab-cell" ref={card}>
+    // React hands the sheet's events to the drawer around its card, which folds with a swipe.
+    <div className="ab-cell" ref={card} onPointerDown={(event) => event.stopPropagation()}>
       <GlassBoardButton className="tile ab-asset" aria-label="More from the catalogue" onClick={() => setOpen(true)}>
         <span className="im">
           <span className="more">
@@ -36,6 +38,7 @@ export function MoreAssets({
           initialPath={path}
           initialPacks={packs}
           initialScope="all"
+          grab
           readOnly={editor.session.readOnly}
           onAttach={
             onAttach &&
@@ -45,7 +48,8 @@ export function MoreAssets({
             })
           }
           onClose={() => {
-            setOpen(false);
+            // The card cannot take the focus while the sheet hides the editor.
+            flushSync(() => setOpen(false));
             card.current?.querySelector('button')?.focus();
           }}
         />
