@@ -51,6 +51,7 @@ for (const editor of ['today’s', 'the new'])
     await expect(words).toHaveText('Not saved yet');
     for (const [width, height] of [
       [320, 568],
+      [360, 640],
       [390, 844],
       [844, 390],
       [1440, 900],

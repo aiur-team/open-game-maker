@@ -38,6 +38,13 @@
   }
 }
 
+/* There Undo and Redo stand under the bar, with Replay beside them. */
+@media (max-width: 374px) {
+  .notify-stack:has(.notify-stays) {
+    top: calc(var(--safe-t) + 151px);
+  }
+}
+
 .app-chrome:has(.ogm-board.ev) > .notify-stack:has(.notify-stays) {
   top: calc(var(--safe-t) + 76px);
 }
