@@ -298,7 +298,6 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (document.querySelector('[data-studio-menu-boundary="editor-asset-picker"]')) return;
       event.preventDefault();
       setOpen(false);
     };

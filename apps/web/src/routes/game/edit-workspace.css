@@ -172,6 +172,34 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   height: 24px;
 }
 
+/* Undo and Redo: beside the pencil, or beside Menu in the panel editor. */
+.editor-history {
+  --beside: calc(var(--edit-fixed-controls, 182px) + 48px);
+  position: fixed;
+  top: calc(var(--safe-t) + 17px);
+  right: var(--beside);
+  display: flex;
+  gap: 6px;
+}
+.editor-top > .editor-history {
+  --beside: calc(max(10px, var(--safe-r)) + 56px);
+  top: calc(var(--safe-t) + 14px);
+}
+/* The narrowest phones have no room left in the row, so there they stand under it. */
+@media (max-width: 374px) {
+  .editor-play-zone:not(.editor-top) > .editor-history {
+    top: calc(var(--safe-t) + 70px);
+    right: auto;
+    left: calc(max(10px, var(--safe-l)) + 62px);
+  }
+}
+/* On a phone the open asset picker puts its Back here, and it has an Undo of its own. */
+@media (max-width: 600px) {
+  body:has(.editor-asset-picker-overlay) .editor-play-zone:not(.editor-top) > .editor-history {
+    visibility: hidden;
+  }
+}
+
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
   grid-area: game;
@@ -266,6 +294,33 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   max-width: 100%;
   max-height: 35vh;
   overflow: auto;
+}
+
+/* The game's settings: dark glass like the app's own panels; the edit page's light theme remaps --ink. */
+.edit-workspace-editor .editor-inspector-stack {
+  --ink: var(--ogm-ink-ink);
+  --muted: var(--ogm-ink-muted);
+  width: 320px;
+  border-radius: 20px;
+  color: var(--ink);
+}
+
+/* A phone on its side has the width for them beside the pieces, not the height above. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .edit-workspace-editor .editor-chrome {
+    flex-wrap: nowrap;
+    align-items: end;
+    max-width: min(75vw, 620px);
+  }
+  .edit-workspace-editor .editor-palette {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .edit-workspace-editor .editor-inspector-stack {
+    flex: none;
+    width: 280px;
+    max-height: calc(100dvh - 136px);
+  }
 }
 
 /* The editor's chat controls stay above its scrolling message list. */

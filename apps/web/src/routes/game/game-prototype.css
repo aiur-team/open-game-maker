@@ -36,15 +36,6 @@
     'tray tray tray';
 }
 
-.game-screen.is-editing .editor-inspector-stack {
-  z-index: 8;
-  grid-area: stage;
-  align-self: end;
-  justify-self: start;
-  max-width: min(320px, 45%);
-  max-height: 45%;
-}
-
 .game-screen.is-playing {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -151,8 +142,7 @@
 .game-screen .play-bar,
 .game-stage,
 .editor-rail,
-.editor-palette,
-.editor-inspector-stack {
+.editor-palette {
   border: 3px solid var(--ink);
   border-radius: 20px;
   background: var(--editor-card);
@@ -258,7 +248,6 @@
 .editor-rail,
 .editor-palette,
 .editor-inspector,
-.editor-tools,
 .editor-hint {
   position: static;
   inset: auto;
@@ -395,16 +384,6 @@
   overflow: auto;
 }
 
-.editor-tools {
-  display: flex;
-  min-height: 0;
-  padding: 0 0 10px;
-  flex-wrap: wrap;
-  overflow: visible;
-  border-bottom: 2px solid var(--rule);
-}
-
-.editor-tools button,
 .entity-actions button,
 .choice-segment button,
 .count-control button {
@@ -415,7 +394,6 @@
   box-shadow: var(--pop-sm);
 }
 
-.editor-tools button[aria-pressed='true'],
 .choice-segment button[aria-pressed='true'] {
   background: var(--aqua-b);
   color: var(--surface-deep);
@@ -511,11 +489,6 @@
     grid-template-areas: 'stage' 'rail' 'tray';
   }
 
-  .game-screen.is-editing.is-scenery .editor-tools {
-    align-self: end;
-    margin: 0 0 8px;
-  }
-
   .game-screen.is-editing.is-scenery .editor-rail button {
     height: auto;
     flex: 1;
@@ -587,47 +560,6 @@
     width: 100px;
     min-width: 100px;
     font-size: calc(14px * var(--ogm-text-scale, 1));
-  }
-
-  .editor-inspector-stack {
-    display: contents;
-  }
-
-  .editor-tools {
-    z-index: 8;
-    grid-area: stage;
-    align-self: start;
-    justify-self: center;
-    width: min(92%, 520px);
-    max-height: 104px;
-    padding: 6px;
-    margin-top: 8px;
-    overflow: auto;
-    border: 2px solid var(--ink);
-    border-radius: 14px;
-    background: var(--surface-card);
-    box-shadow: var(--pop-sm);
-  }
-
-  .editor-inspector {
-    position: fixed;
-    z-index: 20;
-    right: 14px;
-    bottom: 200px;
-    left: 14px;
-    display: none;
-    width: auto;
-    max-height: 44vh;
-    padding: 10px;
-    overflow: auto;
-    border: 3px solid var(--ink);
-    border-radius: 20px;
-    background: var(--editor-card);
-    box-shadow: var(--editor-shadow);
-  }
-
-  .editor-inspector.has-content {
-    display: block;
   }
 
   .editor-hint {
@@ -740,10 +672,6 @@
     font-size: calc(18px * var(--ogm-text-scale, 1));
   }
 }
-.game-screen.is-editing .editor-inspector-stack:has(.editor-inspector:not(.has-content)) {
-  display: none;
-}
-
 /* The game gets its own viewport, so its media queries respond to the chosen shape. */
 .game-stage-area {
   grid-area: stage;

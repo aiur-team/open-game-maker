@@ -363,6 +363,8 @@ export function EditPlayBar({ disabled, playing, onPlay, onEdit, onRetryArenaClo
           />
         )}
         {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
+        {/* The v1 editor's Undo and Redo render here (EditorChrome looks the slot up when it mounts). */}
+        <span id="studio-editor-history" className="editor-history" />
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}

@@ -35,11 +35,60 @@
 .dev-panel-host .ogm-glass-pane::before {
   background: var(--access-pane-edge);
 }
-.dev-panel-host .dev-panel-picks {
+/* The panels' picks, and the tools beside them. Without panels only the tools. */
+.dev-panel-nav {
   position: absolute;
   top: calc(var(--safe-t) + 66px);
   left: max(10px, var(--safe-l));
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.dev-panel-nav > .ogm-editor-picks {
   pointer-events: auto;
+}
+/* The open scenes and the map's own buttons stand clear of them. */
+body:has(.dev-panel-nav > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
+  --from: calc(max(10px, var(--safe-l)) + 124px);
+  left: var(--from);
+  max-width: calc(100% - var(--from) - 12px);
+}
+body:has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
+  --from: calc(max(10px, var(--safe-l)) + 62px);
+}
+@media (max-width: 600px) {
+  body:has(.dev-panel-nav:not(.is-tools)) .map-topbar {
+    left: calc(50% + 34px);
+  }
+}
+/* Beside the lighting button, and in a row where its panel, or a chat on a phone's side, leaves no height. */
+body:has(.hd2d-toggle) .dev-panel-nav.is-tools {
+  left: calc(max(10px, var(--safe-l)) + 56px);
+}
+body:has(.hd2d-toggle) .dev-panel-nav.is-tools > .ogm-editor-picks {
+  flex-direction: row;
+}
+@media (max-height: 540px) {
+  .dev-panel-nav > .editor-tool-bar {
+    flex-direction: row;
+  }
+  body:has(.dev-panel-nav > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
+    --from: calc(max(10px, var(--safe-l)) + 216px);
+  }
+  body:has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
+    --from: 12px;
+    top: calc(var(--safe-t) + 126px);
+  }
+}
+body:has(.hd2d-toggle):has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
+  --from: 12px;
+  top: calc(var(--safe-t) + 126px);
+}
+.dev-panel-host .grid-settings,
+.editor-inspector-stack > .grid-settings {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
 }
 .dev-panel-action-row {
   display: flex;
