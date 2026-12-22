@@ -67,6 +67,8 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto(origin, { waitUntil: 'load' });
     await expect(page.locator('#splash')).toHaveCSS('min-height', `${height}px`);
+    const pageHeight = () => page.evaluate(() => document.documentElement.scrollHeight);
+    const before = await pageHeight();
     for (const picture of await page.locator('.hv-shot img, .hv-options img').all()) {
       await picture.scrollIntoViewIfNeeded();
       await expect.poll(() => picture.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
@@ -79,6 +81,8 @@ for (const [width, height] of [
       );
       expect(Math.abs(box.width / box.height / natural - 1)).toBeLessThan(0.02);
     }
+    // Lazy pictures keep their place: the page never jumps as they load.
+    expect(await pageHeight()).toBe(before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(failures).toEqual([]);
   });
