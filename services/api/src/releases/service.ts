@@ -30,7 +30,7 @@ import {
   requireReleaseCheck,
   skipSupersededCandidates,
 } from './release-check-store.js';
-import { requireReleaseArtifact } from './artifact.js';
+import { requireReleaseArtifact, uploadReleaseArtifact } from './artifact.js';
 import {
   releaseGateFlags,
   releasePolicyFields,
@@ -453,6 +453,7 @@ export async function publish(
     }
     throw error;
   }
+  await uploadReleaseArtifact(deps, build);
   return withPublishLock(deps, input.gameId, async () => {
     requireCurrentReleasePolicy(deps, game.id, expected, game, input.requireListed);
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
@@ -508,6 +509,7 @@ export async function rollback(
   if (build.status !== 'tested') throw new ReleaseError('not_tested', 409);
   /* Paid APIs may have been turned off, and the repo may have gone public, since the restored release was checked. */
   await requireReleasePolicy(deps, runtime, build, game);
+  await uploadReleaseArtifact(deps, build);
   const foldSha = snapshot.foldSha;
   const expected = game.publishedReleaseId;
   return withPublishLock(deps, input.gameId, async () => {

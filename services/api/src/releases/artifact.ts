@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { BadId, buildDir, lookupBuildFile } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
+import { PublishFailure, uploadBuildObjects } from '../builds/publish-failure.js';
 import { ReleaseError } from './errors.js';
 
 export async function requireReleaseArtifact(
@@ -28,5 +30,22 @@ export async function requireReleaseArtifact(
     if (error instanceof BadId || code === 'ENOENT' || code === 'ENOTDIR' || code === 'ERR_INVALID_ARG_VALUE')
       throw new ReleaseError('artifact_missing', 409);
     throw new ReleaseError('artifact_unavailable', 502);
+  }
+}
+
+/**
+ * Put a version's files on the CDN before it becomes the live one (#3324). A new build is uploaded when it is made; an
+ * older one that a maker, or a failed check, goes back to may never have been. The bytes come from this host, their
+ * only true copy, and a failed upload refuses the change.
+ */
+export async function uploadReleaseArtifact(deps: AppDeps, build: { gameId: string; id: string }): Promise<void> {
+  const directory = buildDir(deps.config.gamesRoot, build.gameId, build.id);
+  // A build from before cache plans has no list of its files to upload; frames get it from the games host.
+  if (!existsSync(join(directory, 'assets', 'cache-plan.json'))) return;
+  try {
+    await uploadBuildObjects(deps, directory, build.gameId, build.id);
+  } catch (error) {
+    if (error instanceof PublishFailure) throw new ReleaseError(error.message, 502);
+    throw error;
   }
 }
