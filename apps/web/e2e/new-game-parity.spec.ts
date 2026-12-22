@@ -110,12 +110,13 @@ test('assets that scroll under the selection bar never take its taps', async ({ 
     const { left, right, top, height } = bar.getBoundingClientRect();
     for (let scrollTop = 0; scrollTop < 240; scrollTop += 8) {
       list.scrollTop = scrollTop;
+      if (Math.abs(list.scrollTop - scrollTop) > 1) return 'the list did not scroll';
       for (let x = left + 20; x < right - 20; x += 8)
-        if (!bar.contains(document.elementFromPoint(x, top + height / 2))) return true;
+        if (!bar.contains(document.elementFromPoint(x, top + height / 2))) return 'an asset is on top';
     }
-    return false;
+    return undefined;
   });
-  expect(taken).toBe(false);
+  expect(taken).toBeUndefined();
 });
 
 test('short albums leave no hole beside long ones, and the last pack clears the totals', async ({ page }, testInfo) => {

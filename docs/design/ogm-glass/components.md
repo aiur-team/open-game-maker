@@ -94,7 +94,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Asset count | `GlassAssetCount` | Summary tile pairing a type icon with the count of wanted assets. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |
 | Step dots | `GlassStepDots` | Current, complete and upcoming steps with a single accessible progress label. |
-| Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. Consecutive choices can form a dark, divided list with a visible keyboard focus ring. |
+| Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. |
 | New Game font picker | `FontsBoardScreen`, `FontsBoardPreview`, `FontsBoardSection`, `FontsBoardList`, `FontsBoardRow` | Single game text font with a 16 CSS px in-game sample over cover art, a searchable list, and Skip. The fonts are connected rows like the music list, in as many columns as fit (Kevin, 12-21). In horizontal layouts the preview occupies one upper corner beside search and filters, leaving the full width below for the list. |
 | Font preview card | `GlassFontPreview` | The title and game text over cover art, using the selected faces. |
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |
