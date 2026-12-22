@@ -16,8 +16,9 @@ export function missedEnd(tellGame: (t: string, payload: unknown) => void) {
       if (message.t === 'net.start') epoch = message.epoch;
       if (message.t === 'net.epoch.end' || message.t === 'net.start.cancel') epoch = undefined;
     },
-    entered(next: RoomStore, previous?: RoomStore): void {
-      if (next.you === previous?.you || epoch === undefined || epoch === next.epochAtWelcome) return;
+    entered({ you, epochAtWelcome }: RoomStore, previous?: RoomStore): void {
+      if (you === previous?.you || epochAtWelcome === undefined) return;
+      if (epoch === undefined || epoch === epochAtWelcome) return;
       tellGame('net.resume', { epoch });
       tellGame('net.epoch.end', { epoch, tick: 0 });
       epoch = undefined;

@@ -42,7 +42,7 @@ export type RoomStore = {
   matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
   serverOffsetMs?: number;
-  /** The match that ran in the room when this page last came in. */
+  /** The match that ran in the room when this page last came in, '' for none. */
   epochAtWelcome?: string;
   bind(controller: RoomController): void;
   connection(status: RoomStatus): void;
