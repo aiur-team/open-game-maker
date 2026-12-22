@@ -40,6 +40,7 @@ const runtime = await boot(
     ...module,
     manifest: {
       ...module.manifest,
+      capabilities: ['live-edit'],
       dimension: declared.dimension,
       presentation: declared.presentation,
       palette: declared.palette,
@@ -56,6 +57,8 @@ const runtime = await boot(
       };
       game.room = game.pool.filter(here).at(-1)?.scene;
       return Object.assign(instance, {
+        /* Like a real game it needs a moment for each change. */
+        liveEdit: { setMode: () => new Promise<void>((done) => setTimeout(done, 300)), applyScene() {} },
         loadScene(head: SceneHead, fields: SceneFields) {
           game.shown = head.doc.scene;
           return check(head, fields);
