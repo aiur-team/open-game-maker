@@ -22,6 +22,9 @@ type PendingOperation = {
   timedOut?: boolean;
 };
 
+/** Told of the layout after each change to it, with the one before; without one where the layout went back by itself. */
+type ArenaListener = (layout: ArenaPlacement[], before?: ArenaPlacement[]) => void;
+
 export type ArenaControls = {
   active: boolean;
   selected?: string;
@@ -38,6 +41,9 @@ export type ArenaControls = {
   select(enemy: Enemy, asset?: string): void;
   /** Put the picked card down; the arena stays open. */
   disarm(): void;
+  /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
+  edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
+  watch(listener: ArenaListener): () => void;
   remove(id: string): void;
   play(): void;
   reset(): void;
@@ -75,6 +81,23 @@ function useHoldToReset(playing: boolean, menuOpen: boolean, reset: RefObject<()
   }, [playing, menuOpen, reset]);
 }
 
+const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
+  one.length === other.length && one.every((entry, index) => entry === other[index]);
+
+/** Tells its listeners at once, not on the next render, so that they hear every change in order. */
+function useLayoutNews() {
+  const [news] = useState(() => {
+    const listeners = new Set<ArenaListener>();
+    const tell: ArenaListener = (layout, before) => listeners.forEach((listener) => listener(layout, before));
+    const watch: ArenaControls['watch'] = (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    return { tell, watch };
+  });
+  return news;
+}
+
 /** Arena layouts live for the editor session; game data is copied, never interpreted by the host. */
 export function useArena(
   frame: GameFrameController | undefined,
@@ -108,6 +131,7 @@ export function useArena(
   const pendingOperations = useRef(new Map<string, PendingOperation>());
   /** The layout each sent change replaced, while the game can still refuse that change. */
   const replaced = useRef(new Map<string, ArenaPlacement[]>());
+  const { tell, watch } = useLayoutNews();
   const operationSequence = useRef(0);
   const recoverySequence = useRef(0);
   const operation = useRef<
@@ -163,6 +187,7 @@ export function useArena(
     setActive(false);
     setError(undefined);
     setLayout([]);
+    tell([]);
     setSelected(undefined);
     setArenaPlaying(false);
     setRecoveryRequired(false);
@@ -372,6 +397,7 @@ export function useArena(
     replaced.current.clear();
     state.layout = before;
     setLayout(before);
+    tell(before);
     // An error a game throws arrives with its class in front of the words.
     pushToast(reason.replace(/^\w*Error: /u, '') || UPDATE_FAILED);
     if (state.active && !state.playing && !state.recoveryRequired) send('edit', before);
@@ -394,8 +420,10 @@ export function useArena(
     }
     try {
       send('edit', next);
+      const before = current.current.layout;
       current.current.layout = next;
       setLayout(next);
+      if (!sameThings(next, before)) tell(next, before);
       if (!current.current.recoveryRequired) setError(undefined);
       return true;
     } catch {
@@ -403,6 +431,20 @@ export function useArena(
       return false;
     }
   };
+  /** Gets the arena on screen for editing; the change to its layout is the caller's to send. */
+  const enter = () => {
+    const state = current.current;
+    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
+    state.closing = false;
+    if (state.active) return true;
+    state.arenaSession += 1;
+    state.frame.setMode('edit');
+    setPlaying(false);
+    state.active = true;
+    setActive(true);
+    return true;
+  };
+  const edit: ArenaControls['edit'] = (change) => enter() && commit(change(current.current.layout));
   const resetArena = () => {
     if (
       !current.current.frame ||
@@ -420,19 +462,6 @@ export function useArena(
     setPlaying(false);
   };
   resetRef.current = resetArena;
-  /** Gets the arena on screen for editing; the change to its layout is the caller's to send. */
-  const enter = () => {
-    const state = current.current;
-    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
-    state.closing = false;
-    if (state.active) return true;
-    state.arenaSession += 1;
-    state.frame.setMode('edit');
-    setPlaying(false);
-    state.active = true;
-    setActive(true);
-    return true;
-  };
   useHoldToReset(playing, menuOpen, resetRef);
   return {
     active,
@@ -461,9 +490,9 @@ export function useArena(
       current.current.selected = undefined;
       setSelected(undefined);
     },
-    remove(id) {
-      if (enter()) commit(current.current.layout.filter((entry) => entry.id !== id));
-    },
+    edit,
+    watch,
+    remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
     play() {
       if (
         !current.current.frame ||

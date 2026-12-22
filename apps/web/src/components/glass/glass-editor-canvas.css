@@ -80,3 +80,17 @@
   border: 3px solid var(--acc);
   border-radius: 50%;
 }
+.ev-canvas .hdl.move,
+.ev-canvas .hdl.turn {
+  top: calc(50% - 10px);
+}
+.ev-canvas .hdl.move {
+  left: -30px;
+}
+.ev-canvas .hdl.turn {
+  right: -30px;
+}
+.ev-canvas .orbit {
+  position: absolute;
+  inset: 0;
+}

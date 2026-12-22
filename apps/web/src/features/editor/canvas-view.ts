@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { create } from 'zustand';
 
 import { normalizeFramePoint, type NormalizedPoint } from './canvas';
+import type { GameFrameController } from './frame';
 import { useEditorShell, type EditorSize } from './shell';
 
 /** In page pixels, as pointer events give it. */
@@ -16,6 +17,8 @@ type CanvasView = {
   places: ReadonlyMap<string, NormalizedPoint>;
   /** Things in the creator's hand, this many pixels from their places. */
   held?: { ids: readonly string[]; x: number; y: number };
+  /** What is in hand would be deleted here. */
+  overTrash?: boolean;
 };
 
 /** What is on the canvas now. The panel, the tool nav and the canvas are separate places of the one open editor. */
@@ -25,11 +28,46 @@ export const useCanvasView = create<CanvasView>()(() => ({ x: 0, y: 0, zoom: 1, 
 const BOX_PX: Record<EditorSize, number> = { portrait: 90, landscape: 90, desktop: 150 };
 const RING = 0.83;
 
+const pictureOf = (stage: HTMLElement | null | undefined) =>
+  stage && (stage.querySelector('.game-frame') ?? stage).getBoundingClientRect();
+
 /** A page point as 0..1 of the game's picture, wherever Hand has moved it. Nothing beside the picture. */
 export function framePoint(stage: HTMLElement | null | undefined, { x, y }: PagePoint): NormalizedPoint | undefined {
-  const picture = stage && (stage.querySelector('.game-frame') ?? stage).getBoundingClientRect();
+  const picture = pictureOf(stage);
   if (!picture || x < picture.left || x > picture.right || y < picture.top || y > picture.bottom) return undefined;
   return normalizeFramePoint(x, y, picture);
+}
+
+/** A place in the picture moved by this many page pixels. */
+export function movedPlace(stage: HTMLElement | null | undefined, place: NormalizedPoint, by: PagePoint) {
+  const { width = 0, height = 0 } = pictureOf(stage) ?? {};
+  return width && height ? { x: place.x + by.x / width, y: place.y + by.y / height } : place;
+}
+
+/** Keeps the places of these things as the game reports them. */
+export function useFollowed(frame: GameFrameController | undefined, ids: readonly string[]): void {
+  useEffect(() => {
+    const stop = frame?.onThings?.((things) => {
+      const places = new Map(useCanvasView.getState().places);
+      for (const { id, x, y } of things) {
+        if (typeof x === 'number' && typeof y === 'number') places.set(id, { x, y });
+        else places.delete(id);
+      }
+      useCanvasView.setState({ places });
+    });
+    return () => {
+      stop?.();
+      frame?.trackThings?.([]);
+      useCanvasView.setState({ places: new Map() });
+    };
+  }, [frame]);
+  const list = JSON.stringify(ids);
+  useEffect(() => {
+    const followed = JSON.parse(list) as string[];
+    frame?.trackThings?.(followed);
+    const { places } = useCanvasView.getState();
+    useCanvasView.setState({ places: new Map([...places].filter(([id]) => followed.includes(id))) });
+  }, [frame, list]);
 }
 
 /** The style of the boards' `.ent` around a thing, inside a layer that fills the stage. Nothing while it is out of view. */

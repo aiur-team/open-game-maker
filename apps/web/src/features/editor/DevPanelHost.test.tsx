@@ -584,7 +584,8 @@ describe('before/after split', () => {
 it('closes the active arena when collapsed, hidden by the game, or made read-only', () => {
   const close = vi.fn();
   const call = vi.fn();
-  const calls = { open: call, select: call, disarm: call, remove: call, play: call, reset: call, place: call };
+  const names = ['open', 'select', 'disarm', 'edit', 'watch', 'remove', 'play', 'reset', 'place'] as const;
+  const calls = Object.fromEntries(names.map((name) => [name, call])) as Record<(typeof names)[number], typeof call>;
   const arena = {
     selected: 'slime',
     layout: [],

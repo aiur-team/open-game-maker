@@ -1,8 +1,9 @@
-import { act, cleanup } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import type { CSSProperties } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { framePoint, thingAt, thingsBetween, useCanvasView, useThingBox } from './canvas-view';
+import { framePoint, movedPlace, thingAt, thingsBetween, useCanvasView, useFollowed, useThingBox } from './canvas-view';
+import type { GameFrameController } from './frame';
 import { renderEditor } from './shell/shell.testing';
 
 vi.mock('../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
@@ -40,6 +41,44 @@ describe('a point on the page', () => {
     expect(framePoint(stage, { x: 299, y: 400 })).toBeUndefined();
     expect(framePoint(stage, { x: 300, y: 400 })).toEqual({ x: 0, y: 0.5 });
     expect(framePoint(undefined, { x: 1, y: 1 })).toBeUndefined();
+  });
+});
+
+it('is moved by pixels of the page, whatever Hand has made of the picture', () => {
+  expect(movedPlace(stageWith(rect(-100, 100, 800, 1600)), { x: 0.5, y: 0.5 }, { x: 80, y: -160 })).toEqual({
+    x: 0.6,
+    y: 0.4,
+  });
+});
+
+describe('the places of the things that are followed', () => {
+  it('are the game’s last word on each, until it is asked about others', () => {
+    let say: (things: object[]) => void = () => {};
+    const frame = {
+      trackThings: vi.fn(() => true),
+      onThings: (listen: typeof say) => ((say = listen), () => (say = () => {})),
+    } as unknown as GameFrameController;
+    const places = () => Object.fromEntries(useCanvasView.getState().places);
+    const { rerender, unmount } = renderHook(({ ids }) => useFollowed(frame, ids), {
+      initialProps: { ids: ['one', 'two'] },
+    });
+    expect(frame.trackThings).toHaveBeenLastCalledWith(['one', 'two']);
+    say([
+      { id: 'one', x: 0.1, y: 0.2 },
+      { id: 'two', offscreen: true },
+    ]);
+    expect(places()).toEqual({ one: { x: 0.1, y: 0.2 } });
+    say([{ id: 'two', x: 0.3, y: 0.4 }]);
+    expect(places()).toEqual({ one: { x: 0.1, y: 0.2 }, two: { x: 0.3, y: 0.4 } });
+    rerender({ ids: ['one', 'two'] });
+    expect(frame.trackThings).toHaveBeenCalledOnce();
+    rerender({ ids: ['two', 'three'] });
+    expect(frame.trackThings).toHaveBeenLastCalledWith(['two', 'three']);
+    expect(places()).toEqual({ two: { x: 0.3, y: 0.4 } });
+    say([{ id: 'two', offscreen: true }]);
+    expect(places()).toEqual({});
+    unmount();
+    expect(frame.trackThings).toHaveBeenLastCalledWith([]);
   });
 });
 

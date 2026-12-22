@@ -172,10 +172,10 @@ export function openEditor({
 }
 
 /** One finger or the mouse, by the page point it is at. */
-export function pointer(element: Element, pointerType: 'touch' | 'mouse' = 'touch') {
+export function pointer(element: Element, pointerType: 'touch' | 'mouse' = 'touch', pointerId = 1) {
   const at = (x: number, y: number) => ({
-    pointerId: 1,
-    isPrimary: true,
+    pointerId,
+    isPrimary: pointerId === 1,
     button: 0,
     pointerType,
     clientX: x,
