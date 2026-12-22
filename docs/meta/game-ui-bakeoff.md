@@ -1,7 +1,7 @@
 # Bake-off: game UI from a code design source (#2061)
 
 Which worker and skill set copies a game UI design best. The six arms were filed after the build-verification
-prerequisite passed. As of 2026-12-11, the two Claude arms have reported scores and the four Codex arms have no reported
+prerequisite passed. As of 2026-12-14, the two Claude arms have reported scores and the four Codex arms have no reported
 runs; there is no winner until the complete evidence is comparable.
 
 ## Fixed inputs
@@ -38,6 +38,15 @@ in the open-games `.aiur/config`.
 The reported Claude scores precede later merges into those arm branches. Their reports also note a blocked design font
 and live-frame/backdrop capture differences. Preserve the original artifacts and verify the scorer conditions and
 complete run costs before comparing them with the remaining arms.
+
+Claude arm costs, from the first response to the scored commit, subagents included, summed from the NUC session
+records (one count per message id). Both used `claude-opus-5-5` and `claude-sonnet-5-5`; elapsed time includes idle
+time between turns.
+
+| Arm | Scored commit | Elapsed | Input | Output | Cache read | Cache write |
+|---|---|---:|---:|---:|---:|---:|
+| 3a | `804d747d` | 3h27m | 668 | 152,565 | 29,112,072 | 707,532 |
+| 3b | `03428e24` | 3h32m | 776 | 161,903 | 33,457,394 | 981,678 |
 
 Current `gm design parity` rejects `pause` as a game target because the host owns that screen. On the NUC, identify and
 pin an isolated scorer that accepts the historical target; verify its conditions against the existing Claude reports,
