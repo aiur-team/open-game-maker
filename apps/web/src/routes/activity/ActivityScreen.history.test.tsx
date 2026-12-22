@@ -55,6 +55,14 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
 });
 
+// The work runner calls a task that waits `queued`, aiur calls it `todo` (#3759).
+it.each(['queued', 'todo'])('lists a task that is %s as waiting, not as working', async (state) => {
+  await open([{ ...running, state }], async () => ({ tickets: [] }));
+  expect(screen.getByRole('heading', { name: /^Next/u })).toBeVisible();
+  expect(screen.getByText('Queued')).toBeVisible();
+  expect(screen.queryByText('Working')).toBeNull();
+});
+
 describe('Activity while finished tasks are missing', () => {
   it.each([
     ['late', never],
