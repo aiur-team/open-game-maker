@@ -530,8 +530,7 @@ describe('room lifecycle service', () => {
         })),
       )
       .run();
-    const existing = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
-    for (let room = 2; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
+    for (let room = 1; room <= 100; room += 1) await createRoomInvitation(deps, owner, `room-${room}`, {}, nowMs);
     for (let invite = 0; invite < 10; invite += 1) {
       await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
     }
@@ -539,10 +538,51 @@ describe('room lifecycle service', () => {
       status: 429,
       code: 'invite_rate_limited',
     });
-    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toMatchObject({
-      code: expect.stringMatching(/^\d{4}$/),
+    const last = await createRoomInvitation(deps, owner, 'room-101', {}, nowMs);
+    expect(last.code).toMatch(/^\d{4}$/);
+    await expect(createRoomInvitation(deps, owner, 'room-101', {}, nowMs)).resolves.toEqual(last);
+  });
+
+  it('keeps the codes of a host’s 20 newest rooms, a room with a guest longest, and every link working', async () => {
+    const deps = setup();
+    const room = (index: number, ownerId = owner.userId) => ({
+      id: `${ownerId}-${index}`,
+      gameId: 'g-1',
+      branchId: 'branch-1',
+      buildId: 'build-1',
+      ownerId,
+      createdAt: now,
     });
-    await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toEqual(existing);
+    deps.db
+      .insert(schema.rooms)
+      .values([...Array.from({ length: 42 }, (_, index) => room(index + 1)), room(1, member.userId)])
+      .run();
+    const share = (index: number, host = owner) =>
+      createRoomInvitation(deps, host, `${host.userId}-${index}`, {}, nowMs);
+    const codes = () =>
+      deps.db
+        .select({ roomId: schema.invitations.roomId, code: schema.invitations.roomCode })
+        .from(schema.invitations)
+        .all()
+        .flatMap(({ roomId, code }) => (code ? [roomId] : []));
+    const other = await share(1, member);
+    const first = await share(1);
+    const second = await share(2);
+    // Every share has the same time here. Somebody joins the first room.
+    await joinRoom(deps, member, first.code!, nowMs);
+    for (let index = 3; index <= 21; index += 1) await share(index);
+    expect(codes()).toHaveLength(21);
+    expect(codes()).not.toContain(`${owner.userId}-2`);
+    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-3`, `${member.userId}-1`]));
+    // The digits of the second room are free again, and its link still opens it.
+    await expect(joinRoom(deps, member, second.url.split('/').at(-1)!, nowMs)).resolves.toMatchObject({
+      roomId: `${owner.userId}-2`,
+    });
+    for (let index = 22; index <= 42; index += 1) await share(index);
+    expect(codes()).toHaveLength(21);
+    expect(codes()).toEqual(expect.arrayContaining([`${owner.userId}-1`, `${owner.userId}-42`]));
+    await expect(share(1)).resolves.toEqual(first);
+    await expect(share(1, member)).resolves.toEqual(other);
   });
 
   it('refreshes grants, revokes access downstream-first, and records room end callbacks idempotently', async () => {
