@@ -15,10 +15,6 @@ import { git } from './publish-game-fixture.js';
 
 const CORE = join(import.meta.dirname, '../../..');
 const TEMPLATE = join(CORE, 'packages/game-repo-template/templates/standalone/package.json');
-// The pin refuses local changes. CI always runs this; locally, commit `packages/` first.
-const uncommitted =
-  !process.env.CI &&
-  execFileSync('git', ['status', '--porcelain', '--', 'packages', 'third_party'], { cwd: CORE }).length > 0;
 
 type Layout = 'root' | 'overlay';
 let pin: CorePinBundle;
@@ -135,9 +131,17 @@ const attacks: [string, (game: ReturnType<typeof renderedGame>) => void, RegExp]
   ],
 ];
 
-describe.skipIf(uncommitted)('a genuinely rendered standalone game (needs a committed tree)', () => {
+describe('a genuinely rendered standalone game', () => {
   beforeAll(async () => {
-    pin = await assembleCorePin({ coreRoot: CORE, manifest: JSON.parse(readFileSync(TEMPLATE, 'utf8')) });
+    // Packing rebuilds core, so it gets its own checkout of this commit. Other tests are running from this one.
+    const coreRoot = join(tempDir('rendered-core-'), 'core');
+    mkdirSync(coreRoot);
+    git(coreRoot, 'init', '-q');
+    git(coreRoot, 'fetch', '-q', '--depth=1', `file://${CORE}`, 'HEAD');
+    git(coreRoot, 'checkout', '-q', '--detach', 'FETCH_HEAD');
+    const env = { ...process.env, CI: 'true' };
+    execFileSync('pnpm', ['install', '--frozen-lockfile', '--prefer-offline'], { cwd: coreRoot, env, stdio: 'pipe' });
+    pin = await assembleCorePin({ coreRoot, manifest: JSON.parse(readFileSync(TEMPLATE, 'utf8')) });
   }, 900_000);
   afterAll(() => vi.unstubAllGlobals());
 

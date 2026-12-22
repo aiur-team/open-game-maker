@@ -25,6 +25,7 @@ test('checks the root candidate and publishes the actual verified merge with mat
   assert.equal(f.git(f.checkout, 'for-each-ref', '--format=%(refname)', 'refs/ogm-standalone/'), '');
   assert.equal(qa.qa.verdict, 'pass');
   assert.equal(qa.qa.health, 'pass');
+  assert.equal(JSON.parse(f.invoke('qa', args)).buildId, 'build_1');
   const calls = f.callsRead();
   assert.deepEqual(
     calls.filter((c) => c.step).map((c) => c.step[1] ?? c.step[0]),

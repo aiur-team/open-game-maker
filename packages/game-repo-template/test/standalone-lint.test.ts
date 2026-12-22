@@ -16,6 +16,8 @@ it('ships the root lint gate in both the template and its required workflow', ()
   expect(manifest.scripts.lint).toBe('eslint .');
   expect(manifest.devDependencies.eslint).toBe('10.14.0');
   expect(text('eslint.config.mjs')).toContain('typescript-eslint');
+  // An imported game's own source is pinned there, so nobody can fix a finding in it.
+  expect(text('eslint.config.mjs')).toContain("'upstream/**'");
   expect(text('.github/workflows/ci.yml')).toContain('pnpm run lint');
   expect(JSON.parse(text('package.json')!).scripts.lint).toBe('eslint .');
 });

@@ -1,7 +1,7 @@
 import tseslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['node_modules/**', 'dist/**', 'vendor/**', 'generated/**', '.gm/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'vendor/**', 'upstream/**', 'generated/**', '.gm/**'] },
   {
     files: ['**/*.{js,mjs,ts}'],
     languageOptions: { parser: tseslint.parser },

@@ -37,3 +37,23 @@ test('a terminated worker releases its lock for the next worker', { timeout: 60_
     holder.kill('SIGKILL');
   }
 });
+
+test('a worker can wait for a busy lock', { timeout: 60_000 }, async () => {
+  const lock = join(mkdtempSync(join(tmpdir(), 'standalone-lock-')), 'ci.lock');
+  const module = new URL('../executor/standalone-receipts.mjs', import.meta.url).href;
+  const { configureHostTools, locked } = await import(module);
+  configureHostTools(mkdtempSync(join(tmpdir(), 'standalone-game-')));
+  const order = [];
+  let waiting;
+  await locked(lock, async () => {
+    await assert.rejects(
+      locked(lock, async () => {}),
+      /is locked/u,
+    );
+    waiting = locked(lock, async () => order.push('second'), { wait: true });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    order.push('first');
+  });
+  await waiting;
+  assert.deepEqual(order, ['first', 'second']);
+});

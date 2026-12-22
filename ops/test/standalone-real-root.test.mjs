@@ -54,7 +54,7 @@ test(
 
 test('the real local publish policy refuses an unsafe candidate', { timeout: 120_000 }, () => {
   const f = fixture({ realGates: true, unsafe: true });
-  assert.throws(() => f.invoke('check'));
+  assert.throws(() => f.invoke('check'), /unsafe\.txt: token-like string at line 1/u);
   assert.equal(f.callsRead().filter((call) => call.candidateGate).length, 1);
   const verdict = JSON.parse(f.callsRead().find((call) => call.policyOutput).policyOutput);
   assert.equal(verdict.allowed, false);

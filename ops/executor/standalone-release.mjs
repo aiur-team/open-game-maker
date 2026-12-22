@@ -7,6 +7,7 @@ import { checkMerged, isSha } from './standalone-evidence.mjs';
 import {
   currentFacts,
   git,
+  invalidate,
   locked,
   paths,
   prInfo,
@@ -234,6 +235,7 @@ export async function verifyQa({ target, head, base, gm, health, gameHealth, roo
       ...release,
       qa: { verdict: report.verdict, observedAt: new Date().toISOString(), health: 'pass', report: out },
     };
+    invalidate(join(state.dir, 'qa.json'));
     save(join(state.dir, 'qa.json'), result);
     return result;
   });

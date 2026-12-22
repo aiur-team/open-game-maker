@@ -95,8 +95,9 @@ export async function withRefs(checkout, refs, action) {
     }
   }
 }
-export async function locked(path, action) {
-  const [executable, args] = forkLockCommand(path, [hostCheckout], safePath);
+export async function locked(path, action, { wait = false } = {}) {
+  const [executable, command] = forkLockCommand(path, [hostCheckout], safePath);
+  const args = wait ? command.filter((arg) => arg !== '-n') : command;
   const child = spawn(executable, args, { detached: true, env: { PATH: safePath }, stdio: ['pipe', 'pipe', 'pipe'] });
   const done = new Promise((resolve) => {
     child.once('close', resolve);

@@ -78,6 +78,10 @@ async function checkOverlay(pin: CorePinBundle) {
 it.skipIf(uncommitted)(
   'fresh root and overlay games install, pass conformance and root bumps (needs a committed tree)',
   async () => {
+    // What an earlier core commit leaves in a reused checkout: a hashed chunk that no build writes any more.
+    const stray = join(WORKSPACE_ROOT, 'packages/sdk/dist/chunks/stray-core-pin-test.js');
+    mkdirSync(dirname(stray), { recursive: true });
+    writeFileSync(stray, 'export {};\n');
     const pin = await assembleCorePin({
       coreRoot: WORKSPACE_ROOT,
       manifest: JSON.parse(readTemplate('standalone/package.json')),
@@ -90,7 +94,9 @@ it.skipIf(uncommitted)(
       pin,
     });
     // The tarballs are committed to the game repository, so no byte of them may name the builder's checkout.
+    expect(existsSync(stray)).toBe(false);
     for (const file of pin.files.filter((entry) => entry.path.endsWith('.tgz'))) {
+      expect(gunzipSync(file.content).includes('stray-core-pin-test'), file.path).toBe(false);
       expect(gunzipSync(file.content).includes(WORKSPACE_ROOT), file.path).toBe(false);
     }
     const game = join(work, 'lantern');

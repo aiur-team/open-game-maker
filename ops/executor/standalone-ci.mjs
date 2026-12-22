@@ -113,23 +113,32 @@ async function checkCandidate(tree, state, before, registration, head, base) {
   process.stderr.write(`Checking ${target.repo}#${target.pr} head ${head} against main base ${base}\n`);
   const visibility = repositoryVisibility(target);
   if (visibility !== registration.repoVisibility) throw new Error('repository visibility changed');
-  const boundary = JSON.parse(
-    run(publisher, [
-      target.slug,
-      '--check',
-      '--checkout',
-      target.checkout,
-      '--sha',
-      candidate,
-      '--repo-visibility',
-      visibility,
-      '--json',
-    ]),
-  );
-  if (boundary.allowed !== true || !Array.isArray(boundary.reasons) || boundary.reasons.length)
-    throw new Error('candidate failed the publish policy gate');
-  const steps = await locked(join(state.root, 'ci.lock'), () =>
-    rootGates(tree, state, target, registration, verify, join(state.root, 'ci-worker.lock'), overlay),
+  const policy = [
+    '--check',
+    '--checkout',
+    target.checkout,
+    '--sha',
+    candidate,
+    '--repo-visibility',
+    visibility,
+    '--json',
+  ];
+  let boundary;
+  try {
+    boundary = JSON.parse(run(publisher, [target.slug, ...policy]));
+  } catch (error) {
+    // A refusal exits 1 with its reasons on stdout. Any other failure is the host's.
+    if (error.status !== 1 || !error.stdout) throw error;
+    boundary = JSON.parse(error.stdout);
+  }
+  if (boundary.allowed !== true || !Array.isArray(boundary.reasons) || boundary.reasons.length) {
+    const reasons = (boundary.reasons ?? []).map(({ path, detail }) => `\n${path ? `${path}: ` : ''}${detail}`);
+    throw new Error(`candidate failed the publish policy gate${reasons.join('')}`);
+  }
+  const steps = await locked(
+    join(state.root, 'ci.lock'),
+    () => rootGates(tree, state, target, registration, verify, join(state.root, 'ci-worker.lock'), overlay),
+    { wait: true },
   );
   steps.unshift('release');
   checkReady(target, before, prInfo(target));
