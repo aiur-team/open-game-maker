@@ -1,6 +1,7 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
 import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
+import type { FrameFiles } from './asset-cdn-files.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
@@ -102,7 +103,10 @@ export function serveAssetPort(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
+    cdnRoot?: string;
+    /** Answers every request instead of the API: a published game's files from the games Worker (#3324). */
+    files?: FrameFiles;
+  } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -253,9 +257,11 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
-    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
-  );
+  const hashStore = limits.files
+    ? undefined
+    : frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
+        fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
+      );
   let active = 0;
   let admitted = 0;
   let buffered = 0;
@@ -320,8 +326,9 @@ export function serveAssetPort(
             if (!current) throw new Error('frame binding unavailable');
             headers.set('x-ogm-frame-binding', current.token);
           }
-          const found =
-            hashStore && request.method === 'GET'
+          const found: { response?: Response; claim?: StoreClaim } = limits.files
+            ? { response: await Promise.race([limits.files(request, requestController.signal, progress), aborted]) }
+            : hashStore && request.method === 'GET'
               ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
               : {};
           claim = found.claim;

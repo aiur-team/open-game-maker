@@ -9,7 +9,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { canAccessDraft } from '../artifacts/grants.js';
-import { servesBuild } from '../artifacts/published.js';
+import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { authorizedGame } from '../games/authorize.js';
 import { signPlayToken } from './token.js';
 
@@ -18,8 +18,8 @@ const bodySchema = z.object({ buildId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/
 
 /**
  * A short-lived token that lets the games Worker serve one build of one game from the CDN (#3324). Issued only to a
- * user the game-access rules let play the game, for a build they may play: its served release, or any tested build
- * of a game they may edit.
+ * user the game-access rules let play the game, for a build they may play: its served release, one a newer release has
+ * just replaced (a running game renews its token), or any tested build of a game they may edit.
  */
 const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => {
   const principal = requirePrincipal(c, ['user']);
@@ -36,8 +36,11 @@ const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => 
     .from(schema.builds)
     .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, game.id), eq(schema.builds.status, 'tested')))
     .get();
-  if (!build || !(canAccessDraft(deps, game, principal) || servesBuild(deps, game.id, buildId)))
-    throw new HttpError(404, 'build_not_found');
+  const playable = () =>
+    canAccessDraft(deps, game, principal) ||
+    servesBuild(deps, game.id, buildId) ||
+    recentlySupersededBuild(deps, game.id, buildId);
+  if (!build || !playable()) throw new HttpError(404, 'build_not_found');
   const { token, exp } = signPlayToken(
     secret,
     { gameId: game.id, buildId, userId: principal.userId },

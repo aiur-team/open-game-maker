@@ -1,4 +1,7 @@
+import { serveAssetPort } from './asset-broker.js';
+import { cdnFrameFiles, type FrameFiles } from './asset-cdn-files.js';
 import { bindAssetFrame } from './asset-frame.js';
+import { bootstrapUrl, openBootstrap } from './asset-navigate.js';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$/u;
 // Under the frame binding's 10 s handshake timer, which runs until arm().
@@ -27,47 +30,82 @@ export async function fetchPlayToken(
   }
 }
 
+const RENEW_AFTER_MS = 60_000;
+// Before the frame binding's own 10 s end, so that the games host still gets its turn.
+const CDN_WAIT_MS = 9_000;
+
+type PublishedBuild = {
+  gamesCdnOrigin: string;
+  gameId: string;
+  buildId: string;
+  onProgress?: () => void;
+  assetApiUrl?: (path: string) => string;
+};
+
 /**
- * Navigate one fresh opaque iframe to a published build's entry on the CDN games origin (#3324), the prod path that
- * needs no NUC games host. The play token goes in the query for the Worker; the proof and app origin go in the
- * fragment, which no server sees. The build's hashed blobs are read from the same build path with the token.
+ * Bind a frame to a published build on the CDN games origin (#3324). `entry` resolves to the build's entry there, or to
+ * undefined when the Worker cannot serve this build: a fork, a version nobody uploaded, an outage. Cloudflare holds a
+ * copy only, so such a frame gets its files from the games host through the API, like a draft.
  */
-export function navigateCdnFrame(
+export function bindPublishedFrame(
   frame: HTMLIFrameElement,
-  options: {
-    gamesCdnOrigin: string;
-    appOrigin: string;
-    gameId: string;
-    buildId: string;
-    params?: URLSearchParams;
-    onProgress?: () => void;
-    assetApiUrl?: (path: string) => string;
-  },
-): { connected: Promise<boolean>; dispose(): void } {
+  options: PublishedBuild,
+): { binding: ReturnType<typeof bindAssetFrame>; entry: Promise<URL | undefined> } {
+  const { gameId, buildId, assetApiUrl, onProgress } = options;
   const origin = new URL(options.gamesCdnOrigin);
   if (origin.protocol !== 'https:' || origin.href !== `${origin.origin}/`)
     throw new TypeError('invalid games CDN origin');
-  const root = `${origin.origin}/g/${encodeURIComponent(options.gameId)}/${encodeURIComponent(options.buildId)}/`;
-  let token: string | undefined;
-  const binding = bindAssetFrame(frame, options.gameId, options.buildId, {
-    frameBinding: true,
-    cdnRoot: root,
-    cdnToken: () => token,
-    ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
-    ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+  const root = `${origin.origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+  let files: FrameFiles | null = null;
+  const binding = bindAssetFrame(frame, gameId, buildId, {
+    startBroker: (port, game, build) =>
+      serveAssetPort(port, game, build, {
+        ...(files ? { files } : { frameBinding: true, ...(assetApiUrl ? { assetApiUrl } : {}) }),
+        ...(onProgress ? { onProgress } : {}),
+      }),
   });
+  const first = fetchPlayToken(gameId, buildId, assetApiUrl);
+  let current = first;
+  let issuedAt = Date.now();
+  const loading = cdnFrameFiles(root, `files/${gameId}/${buildId}`, (renew) => {
+    // A failed read is more often the network than the token, so a new one is asked for at most once a minute.
+    if (renew && Date.now() - issuedAt > RENEW_AFTER_MS) {
+      const last = current;
+      issuedAt = Date.now();
+      current = fetchPlayToken(gameId, buildId, assetApiUrl).then((next) => next ?? last);
+    }
+    return current;
+  });
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), CDN_WAIT_MS));
+  const entry = Promise.race([loading, late]).then(async (loaded) => {
+    files = loaded;
+    if (!loaded) return undefined;
+    const address = new URL(`${root}index.html`);
+    address.searchParams.set('t', (await first)!);
+    return address;
+  });
+  return { binding, entry };
+}
+
+/**
+ * Navigate one fresh opaque iframe to a published build's entry on the CDN games origin. The play token goes in the
+ * query for the Worker; the proof and app origin go in the fragment, which no server sees.
+ */
+export function navigateCdnFrame(
+  frame: HTMLIFrameElement,
+  options: PublishedBuild & { gamesOrigin: string; appOrigin: string; params?: URLSearchParams },
+): { connected: Promise<boolean>; dispose(): void } {
+  const page = bootstrapUrl(options);
+  const { binding, entry } = bindPublishedFrame(frame, options);
   let disposed = false;
-  void Promise.all([binding.ready, fetchPlayToken(options.gameId, options.buildId, options.assetApiUrl)])
-    .then(([ready, issued]) => {
-      if (disposed) return;
-      if (!ready || !issued) return binding.dispose();
-      token = issued;
+  void Promise.all([binding.ready, entry])
+    .then(([ready, address]) => {
+      if (!ready || disposed) return;
+      if (!address) return openBootstrap(frame, binding, page);
+      for (const [name, value] of options.params ?? []) if (name !== 't') address.searchParams.append(name, value);
+      address.hash = new URLSearchParams({ proof: binding.proof, origin: options.appOrigin }).toString();
       binding.arm();
-      const destination = new URL(`${root}index.html`);
-      destination.search = options.params?.toString() ?? '';
-      destination.searchParams.set('t', issued);
-      destination.hash = new URLSearchParams({ proof: binding.proof, origin: options.appOrigin }).toString();
-      frame.src = destination.href;
+      frame.src = address.href;
     })
     .catch(() => binding.dispose());
   return {

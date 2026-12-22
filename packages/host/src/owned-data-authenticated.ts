@@ -1,6 +1,6 @@
 import { bindAssetFrame } from './asset-frame.js';
 import { navigateAssetFrame } from './asset-navigate.js';
-import { navigateCdnFrame } from './asset-navigate-cdn.js';
+import { bindPublishedFrame, navigateCdnFrame } from './asset-navigate-cdn.js';
 import type { GameFrameOptions } from './frame.js';
 import { listenForOwnedData, type OwnedDataFrameLaunch } from './owned-data.js';
 
@@ -102,20 +102,25 @@ export function navigateAuthenticatedOwnedData(
     assetBase: string;
     assetApiUrl?: (path: string) => string;
     assetCdnRoot?: string;
+    gamesCdnOrigin?: string;
     onProgress(): void;
     onFailure(): void;
   },
   launch: OwnedDataFrameLaunch,
 ): { connected: Promise<boolean>; dispose(): void } {
-  const binding = bindAssetFrame(iframe, options.gameId, options.buildId, {
-    frameBinding: true,
-    onProgress: options.onProgress,
-    ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
-    ...(options.assetCdnRoot ? { cdnRoot: options.assetCdnRoot } : {}),
-  });
+  const { gamesCdnOrigin } = options;
+  const published = gamesCdnOrigin ? bindPublishedFrame(iframe, { ...options, gamesCdnOrigin }) : undefined;
+  const binding =
+    published?.binding ??
+    bindAssetFrame(iframe, options.gameId, options.buildId, {
+      frameBinding: true,
+      onProgress: options.onProgress,
+      ...(options.assetApiUrl ? { assetApiUrl: options.assetApiUrl } : {}),
+      ...(options.assetCdnRoot ? { cdnRoot: options.assetCdnRoot } : {}),
+    });
   const access = listenForOwnedData(iframe, launch, AUTHENTICATED_TIMEOUT_MS, options.onFailure);
   let disposed = false;
-  void binding.ready.then((ready) => {
+  void Promise.all([binding.ready, published?.entry]).then(([ready]) => {
     if (!ready || disposed) return;
     try {
       binding.arm();
@@ -150,6 +155,10 @@ export function navigateFrameAssets(
   onProgress: () => void,
   onFailure: () => void,
 ): ReturnType<typeof navigateAssetFrame> {
+  // Prod plays a published build from the CDN games origin; previews, live builds and snapshots stay on the NUC.
+  const plain =
+    options.previewTicket === undefined && options.liveTicket === undefined && options.snapshotId === undefined;
+  const gamesCdnOrigin = options.build === 'published' && plain ? options.gamesCdnOrigin : undefined;
   if (ownedData) {
     return navigateAuthenticatedOwnedData(
       iframe,
@@ -160,18 +169,17 @@ export function navigateFrameAssets(
         assetBase: new URL('.', source).href,
         assetApiUrl: options.assetApiUrl,
         ...(options.assetCdnRoot ? { assetCdnRoot: options.assetCdnRoot } : {}),
+        ...(gamesCdnOrigin ? { gamesCdnOrigin } : {}),
         onProgress,
         onFailure,
       },
       ownedData,
     );
   }
-  // Prod plays a published build from the CDN games origin; previews, live builds and snapshots stay on the NUC.
-  const plain =
-    options.previewTicket === undefined && options.liveTicket === undefined && options.snapshotId === undefined;
-  if (options.gamesCdnOrigin && options.build === 'published' && plain) {
+  if (gamesCdnOrigin) {
     return navigateCdnFrame(iframe, {
-      gamesCdnOrigin: options.gamesCdnOrigin,
+      gamesCdnOrigin,
+      gamesOrigin: source.origin,
       appOrigin,
       gameId: options.gameId,
       buildId: options.buildId,

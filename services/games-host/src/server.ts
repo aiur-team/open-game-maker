@@ -1,6 +1,6 @@
 import { createReadStream, type Stats } from 'node:fs';
 import { lstat, readFile, readdir, stat } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
@@ -20,7 +20,7 @@ import type { AuthorizationRequest, AuthorizationResult } from './authorization-
 import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
-import { rewriteRootReferences } from './root-references.js';
+import { rewriteRootReferences, scopeLegacyAssets } from './root-references.js';
 import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
@@ -560,36 +560,6 @@ function serveTransformed(context: Context, text: string, contentType: string, i
   if (encoding === 'br') body = body.pipe(createBrotliCompress({ params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } }));
   else if (encoding === 'gzip') body = body.pipe(createGzip());
   return new Response(Readable.toWeb(body) as unknown as BodyInit, { headers });
-}
-
-function scopeLegacyAssets(
-  text: string,
-  gameId: string,
-  buildId: string,
-  file: string,
-  source?: { gameId: string; buildId: string },
-  css = false,
-): string {
-  const old = `/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  const sourcePath = source ? `/g/${encodeURIComponent(source.gameId)}/${encodeURIComponent(source.buildId)}/` : old;
-  const relativeFile = (target: string) => {
-    const path = posix.relative(posix.dirname(file), target);
-    return path.startsWith('.') ? path : `./${path}`;
-  };
-  return rewriteRootReferences(
-    text,
-    (value, moduleRelative) => {
-      if (value.startsWith(old) || value.startsWith(sourcePath)) {
-        const target = value.slice(value.startsWith(old) ? old.length : sourcePath.length);
-        return css || moduleRelative ? relativeFile(target) : `./${target}`;
-      }
-      return value.replace(/^\/a\/([0-9a-f]{64}\.[a-z0-9]{1,12})(?=$|[?#])/u, (_match, name: string) =>
-        css || moduleRelative ? relativeFile(`a/${name}`) : `./a/${name}`,
-      );
-    },
-    css,
-    /\.(?:html|svg)$/u.test(file),
-  );
 }
 
 function scopeForkAssets(

@@ -48,21 +48,25 @@ export function referencedObjects(entries: readonly PlanEntry[], buildRoot: stri
   return [...objects.values()].sort((left, right) => left.key.localeCompare(right.key));
 }
 
-/** The store key of a plan entry: the extension of its `/a/<sha256>.<ext>` name, else of its path, else `bin`. */
-function entryKey(entry: PlanEntry) {
+/**
+ * The store key of a plan entry: the extension of its `/a/<sha256>.<ext>` name, else of its path, else `bin`. `ref` and
+ * `runtime` belong to the platform (frame.ts): a ref's name is a hash too, so a game's own `.ref` file could take the
+ * place of another build's ref.
+ */
+export function entryKey(entry: PlanEntry) {
   if (!/^[0-9a-f]{64}$/u.test(entry.sha256)) throw new CdnPublishError('plan_hash_invalid');
   const named = OBJECT_KEY.exec(basename(entry.url.split(/[?#]/u)[0]!));
   const path = entry.sourcePath ?? entry.url.split(/[?#]/u)[0]!;
   const extension = named ? named[2]! : extname(path).slice(1).toLowerCase() || 'bin';
-  const key = `${entry.sha256}.${extension}`;
+  const key = `${entry.sha256}.${/^(?:ref|runtime)$/u.test(extension) ? 'bin' : extension}`;
   if (!OBJECT_KEY.test(key)) throw new CdnPublishError('plan_extension_invalid', key);
   return { key, named, path };
 }
 
 /**
- * Uploads every referenced object the store lacks, then HEADs every referenced object and checks its size and
- * SHA-256. Throws before returning if any object is missing or wrong, so the caller flips the live pointer only after
- * this resolves.
+ * HEADs every referenced object, checks its size and SHA-256, uploads those that are missing or wrong, and checks these
+ * again. Throws before returning if any object is still missing or wrong, so the caller flips the live pointer only
+ * after this resolves.
  */
 export async function uploadAndVerify(
   target: CdnTarget,
@@ -91,11 +95,15 @@ export async function uploadAndVerify(
     }
     uploaded.push(object.key);
   });
-  await eachLimited(objects, async (object) => {
-    const head = await headOf(target, object.key);
-    if (!head) throw new CdnPublishError('head_missing', object.key);
-    if (!matches(head, object)) throw new CdnPublishError('head_mismatch', object.key);
-  });
+  const fresh = new Set(uploaded);
+  await eachLimited(
+    objects.filter(({ key }) => fresh.has(key)),
+    async (object) => {
+      const head = await headOf(target, object.key);
+      if (!head) throw new CdnPublishError('head_missing', object.key);
+      if (!matches(head, object)) throw new CdnPublishError('head_mismatch', object.key);
+    },
+  );
   return { uploaded: uploaded.sort(), present: present.sort() };
 }
 
@@ -134,7 +142,7 @@ function matches(head: ObjectHead | null, object: CdnObject): boolean {
   return head !== null && head.bytes === object.bytes && head.sha256.toLowerCase() === object.sha256;
 }
 
-async function firstReadable(files: readonly string[]): Promise<Buffer | null> {
+export async function firstReadable(files: readonly string[]): Promise<Buffer | null> {
   for (const file of files) {
     try {
       return await readFile(file);

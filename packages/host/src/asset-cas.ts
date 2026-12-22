@@ -107,8 +107,6 @@ export function frameHashStore(
     liveTicket?: string;
     /** The asset CDN root (`https://…/`): a planned shared blob is read there first, then from the NUC (#3307). */
     cdnRoot?: string;
-    /** The play token the games Worker asks for on a private build (#3324). */
-    cdnToken?: () => string | undefined;
   },
   fetchFile: FetchFile,
 ) {
@@ -159,9 +157,7 @@ export function frameHashStore(
     };
     const key = scope.cdnRoot && !cdnFailed ? cdnKey(path) : undefined;
     if (key) {
-      const token = scope.cdnToken?.();
-      const url = `${scope.cdnRoot}${key}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
-      const blob = await readCdnBlob(url, { hash, maxBytes: limit, size }, signal, progress);
+      const blob = await readCdnBlob(`${scope.cdnRoot}${key}`, { hash, maxBytes: limit, size }, signal, progress);
       if (blob) {
         claim.save(blob.body, blob.type);
         return { response: blobResponse(blob, range) };
@@ -278,6 +274,23 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
     return true;
   } catch {
     return false;
+  }
+}
+
+/** A file kept by a name instead of its hash, for a caller that checks it itself. */
+export async function readNamed(name: string): Promise<ArrayBuffer | null> {
+  try {
+    return (await (await (await open())?.match(KEY_ROOT + name))?.arrayBuffer()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function storeNamed(name: string, body: ArrayBuffer): Promise<void> {
+  try {
+    await (await open())?.put(KEY_ROOT + name, new Response(body));
+  } catch {
+    // The next frame downloads it again.
   }
 }
 
