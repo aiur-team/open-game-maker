@@ -10,6 +10,18 @@ export const MID_STICK_CLEARANCE = STICK_TRAVEL + STICK_NUB_SIZE / 2 + 12;
 /* The shell puts its 50px Back and Menu orbs 12px below the safe top. Keep a 12px gap below those. */
 const MID_TOP_CLEARANCE = 74;
 
+/**
+ * Lays the controls over the whole frame. A shell with a bar over the frame's bottom sets `--ogm-controls-bottom` to the
+ * bar's reach above the safe area, and every control ends above the bar.
+ */
+export function placeLayer(layer: HTMLElement): void {
+  Object.assign(layer.style, {
+    position: 'absolute',
+    inset: '0 0 var(--ogm-controls-bottom, 0px)',
+    pointerEvents: 'none',
+  });
+}
+
 export function observeClusterClear(
   primary: HTMLElement,
   mid: HTMLElement,
