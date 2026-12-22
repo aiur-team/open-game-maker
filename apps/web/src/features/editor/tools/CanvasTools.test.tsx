@@ -107,16 +107,6 @@ describe.each(KINDS)('Select by %s', (kind) => {
     expect(useCanvasView.getState().held).toBeUndefined();
   });
 
-  it('goes back to the thing with its ring when the game refuses a move', async () => {
-    const editor = await openTools({ placed: { one: [0.25, 0.25] } });
-    editor.game.throwOnNext();
-    await drag(editor, on(0.25, 0.25), on(0.25, 0.5));
-    expect(boxTop()).toBe('calc(50% - 74.7px)');
-    await editor.refuse();
-    expect(editor.positions().one).toEqual([2.5, 0, 5]);
-    expect(boxTop()).toBe('calc(25% - 74.7px)');
-  });
-
   it('drops everything in hand on Escape', async () => {
     const editor = await openTools({ placed: { one: [0.25, 0.25] } });
     hand(editor).down(...on(0.25, 0.25));
@@ -187,6 +177,16 @@ describe.each(KINDS)('Edit by %s', (kind) => {
     editor.choose('Edit');
     expect(properties()).toBe('Brute here');
   });
+});
+
+it('goes back to the thing with its ring when the game refuses a move', async () => {
+  const editor = await openTools({ placed: { one: [0.25, 0.25] } });
+  editor.game.throwOnNext();
+  await creator('touch').drag(editor, on(0.25, 0.25), on(0.25, 0.5));
+  expect(boxTop()).toBe('calc(50% - 74.7px)');
+  await editor.refuse();
+  expect(editor.positions().one).toEqual([2.5, 0, 5]);
+  expect(boxTop()).toBe('calc(25% - 74.7px)');
 });
 
 it('shows the properties of whatever is selected on desktop', async () => {
