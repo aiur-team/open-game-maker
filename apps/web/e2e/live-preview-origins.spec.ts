@@ -78,6 +78,7 @@ async function seedWorld(stack: Stack, browser: Browser): Promise<Omit<World, 'c
   }
   stack.system.setAccountRole('peer@example.test', 'player');
   const game = await stack.publishGame();
+  await stack.uploadGame();
   stack.system.setInstanceOwner();
   /* The iPhone check has its own tests. Here every card may play. */
   stack.system.setPlayCheck('pass');
@@ -122,13 +123,17 @@ const test = base.extend<{ device: (who?: Who) => Promise<Page> }, { world: Worl
   },
 });
 
-/** The game in `place` runs, in a frame on the games' own site. */
-async function expectGame(page: Page, place: Page | Locator | FrameLocator, stack: Stack) {
+/** Cloudflare's copy of the published build (#3324). */
+const CLOUDFLARE = 'games.ogm.test';
+const cloudflare = (stack: Stack) => `https://${CLOUDFLARE}:${stack.edgePort}`;
+
+/** The game in `place` runs, in a frame on the games' own site or on `origin`. */
+async function expectGame(page: Page, place: Page | Locator | FrameLocator, stack: Stack, origin = stack.gamesOrigin) {
   const frame = place.locator('.review-deck-playable-frame iframe, .game-frame iframe');
   const game = frame.contentFrame().locator('#canvas');
   /* If the answer for a list gets lost, the page asks again after 50 seconds. */
   await expect(game).toHaveText('Bridge fixture', { timeout: 90_000 });
-  expect(await game.evaluate(() => [window.location.origin, self.origin])).toEqual([stack.gamesOrigin, 'null']);
+  expect(await game.evaluate(() => [window.location.origin, self.origin])).toEqual([origin, 'null']);
   /* Safari keeps no cookie for a site inside another one, so a preview that needs one works only in Chromium. */
   const app = new URL(stack.appOrigin).hostname;
   expect((await page.context().cookies()).filter((cookie) => cookie.domain !== app)).toEqual([]);
@@ -136,7 +141,14 @@ async function expectGame(page: Page, place: Page | Locator | FrameLocator, stac
 
 const UNREACHABLE = 'This only works on the private preview.';
 const previewCard = (page: Page) => page.getByRole('region', { name: 'Preview for ticket 77' });
+const publishedCard = (page: Page) => page.getByRole('region', { name: 'Review for ticket publish' });
 const play = (place: Page | FrameLocator) => place.getByRole('button', { name: 'Play', exact: true }).click();
+async function playPublished(page: Page) {
+  const slice = publishedCard(page).locator('iframe.review-slice');
+  await slice.scrollIntoViewIfNeeded();
+  await play(slice.contentFrame());
+  return slice.contentFrame();
+}
 const naturalWidth = (image: Element) => (image as HTMLImageElement).naturalWidth;
 /** Seconds of a clip that were really played. In WebKit on Linux, `currentTime` can stay 0 once a short clip starts over. */
 const played = (clip: Element) => {
@@ -257,20 +269,17 @@ test('a playable option plays in its review card', async ({ world: { stack }, de
     { id: 'fast', label: 'Fast', playable: { scenario: 'speed=fast', seconds: 30 } },
   ]);
   await page.goto(`${stack.appOrigin}/test-game/review/1`);
-  await expectGame(page, page, stack);
+  await expectGame(page, page, stack, cloudflare(stack));
 });
 
 test('a published build plays on its page and inside its review card', async ({ world: { stack, game }, device }) => {
   const page = await device();
   await page.goto(`${stack.appOrigin}/g/${game.gameId}/play?build=${game.buildId}`);
   await play(page);
-  await expectGame(page, page, stack);
+  await expectGame(page, page, stack, cloudflare(stack));
 
   await page.goto(`${stack.appOrigin}/test-game/review`);
-  const slice = page.getByRole('region', { name: 'Review for ticket publish' }).locator('iframe.review-slice');
-  await slice.scrollIntoViewIfNeeded();
-  await play(slice.contentFrame());
-  await expectGame(page, slice.contentFrame(), stack);
+  await expectGame(page, await playPublished(page), stack, cloudflare(stack));
 });
 
 test('a link to one preview and a live build play on their pages', async ({ world, device }) => {
@@ -352,11 +361,27 @@ for (const [server, how, name] of [
       const cover = previewCard(page).locator('.frame-cover');
       /* The frame itself gives up only after 10 to 35 seconds. */
       await expect(cover).toHaveText(UNREACHABLE, { timeout: 20_000 });
-      await expect(
-        page.getByRole('region', { name: 'Review for ticket publish' }).getByText(UNREACHABLE),
-      ).toBeVisible();
       /* Each of the two servers has the still, so losing one leaves it in place. */
       await expect.poll(() => cover.locator('img').evaluate(naturalWidth)).toBeGreaterThan(0);
+      /* A published build comes from Cloudflare (#3324). It needs neither of the two, so its card gives no such reason. */
+      await expectGame(page, await playPublished(page), stack, cloudflare(stack));
+      await expect(publishedCard(page).getByText(UNREACHABLE)).toHaveCount(0);
+    } finally {
+      cutOff.clear();
+    }
+  });
+
+for (const [how, name] of [
+  ['refused', 'refuses to answer'],
+  ['silent', 'never answers'],
+] as const)
+  test(`a published build comes from the games' own server when Cloudflare ${name}`, async ({ world, device }) => {
+    const { stack, cutOff } = world;
+    cutOff.set(CLOUDFLARE, how);
+    try {
+      const page = await device();
+      await page.goto(`${stack.appOrigin}/test-game/review`);
+      await expectGame(page, await playPublished(page), stack);
     } finally {
       cutOff.clear();
     }
