@@ -157,7 +157,7 @@ for (const state of [
   { name: '100%', title: 'Forest path', statuses: ['completed', 'completed'], percent: '100' },
   {
     name: 'long title',
-    title: 'Widen the forest road near the camp and add trees along the entire winding path',
+    title: 'Widen the forest road near the camp and add trees along the entire winding path to the old bridge',
     statuses: ['completed', 'completed'],
     percent: '100',
   },

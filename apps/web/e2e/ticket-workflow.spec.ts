@@ -24,8 +24,8 @@ async function routeStills(page: Page) {
   );
 }
 
-async function expectStills(ticket: Locator) {
-  const stills = ticket.getByRole('region', { name: 'Visual updates' });
+async function expectStills(details: Locator) {
+  const stills = details.getByRole('region', { name: 'Visual updates' });
   await stills.scrollIntoViewIfNeeded();
   await expect(stills.getByRole('figure')).toHaveCount(3);
   await expect(stills.getByRole('figure').first()).toContainText('min agoTree clusters');
@@ -119,8 +119,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     const details = dialog.locator('.task-details');
     expect(await details.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
-    await expectStills(ticket);
-    await ticket.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    await expectStills(details);
     await page.screenshot({ path: info.outputPath(`stills-${size.width}x${size.height}.png`) });
     if (size.width === 390) await pickTicketModel(dialog, picked);
     await dialog.getByRole('button', { name: 'Messages' }).click();

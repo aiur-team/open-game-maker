@@ -184,6 +184,8 @@ async function installLocalRoutes(page: Page) {
         mediaPending: 0,
         timeline: [],
       });
+    if (url.pathname.endsWith('/tickets/41/conversation')) return json(route, { messages: [] });
+    if (url.pathname.endsWith('/tickets/41/stills')) return json(route, { stills: [], pending: 0 });
     if (url.pathname.endsWith('/previews')) return json(route, { previews: [] });
     if (url.pathname.endsWith('/workers')) return json(route, { workers: [] });
     if (url.pathname === '/api/v1/me/commands') return json(route, { commands: [], question_sessions: [] });

@@ -85,9 +85,11 @@ beforeEach(() => {
           ? { messages: [], workerUnavailable: false }
           : url.endsWith('/detail')
             ? { title: 'Moon gate', status: 'working', media: [], timeline: [] }
-            : url.endsWith('/model-settings')
-              ? state.modelSettings
-              : { status: 'answered' };
+            : url.endsWith('/stills')
+              ? { stills: [], pending: 0 }
+              : url.endsWith('/model-settings')
+                ? state.modelSettings
+                : { status: 'answered' };
       return new Response(JSON.stringify(body), {
         status: 200,
         headers: { 'content-type': 'application/json' },
