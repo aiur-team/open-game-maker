@@ -154,6 +154,7 @@ async function exerciseRoom(keepInviteDialog: boolean) {
     const run = qaMultiplayer([browser, browser], {
       origin: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
       slug: 'blobs',
+      roles: ['maker', 'player'],
       states: [storage(dir, 'maker'), storage(dir, 'player')],
       out: dir,
       journey,

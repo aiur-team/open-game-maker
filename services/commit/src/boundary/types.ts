@@ -26,6 +26,8 @@ export type BoundaryInput = {
   privateInstance?: true;
   draft: boolean;
   files: BoundaryFile[];
+  /** Set when the commit service itself writes `files` and nothing else. A pull request's list can be incomplete. */
+  exactFiles?: true;
   lockfile: AssetsLock | null;
   blocklist: ReadonlySet<string> | null;
   profileNames: string[];

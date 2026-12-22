@@ -13,9 +13,9 @@ describe('Chromium renderer flags', () => {
     expect(launchArgs()).toEqual(['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist']);
   });
 
-  it('uses SwiftShader for the CI fallback', () => {
+  it('uses SwiftShader for WebGL only on CI', () => {
     vi.stubEnv('GM_VERIFY_SOFTWARE_GL', '1');
 
-    expect(launchArgs()).toEqual(['--use-angle=swiftshader']);
+    expect(launchArgs()).toEqual(['--enable-unsafe-swiftshader']);
   });
 });
