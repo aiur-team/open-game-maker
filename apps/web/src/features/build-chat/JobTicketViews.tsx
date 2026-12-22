@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { MemberJob } from '@ogm/contracts';
 
-import { GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { GlassPinnedNav } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
@@ -17,12 +17,11 @@ import { workflowPercent, type WorkflowView } from '../worker-builds/WorkflowPro
 export function useJobTicketViews(
   job: MemberJob | undefined,
   heading: boolean,
-  headerActions: ReactNode,
   visible?: boolean,
   messages: readonly StreamedChatMessage[] = [],
 ) {
   const viewId = useId();
-  const { closeChat } = usePanelNavigation();
+  const { closeChat, windowTitleId } = usePanelNavigation();
   const [tab, setTab] = useState<'chat' | 'ticket'>('chat');
   const { data: session } = useSession();
   const ticket = job?.aiurIssueNumber == null ? undefined : String(job.aiurIssueNumber);
@@ -59,37 +58,28 @@ export function useJobTicketViews(
   useEffect(() => setTab('chat'), [scopeKey]);
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
-  // The Edit pane is the #3149 ticket chat: the board's header, then full-width Messages/Ticket tabs.
+  // The Edit pane and a task's own window are the #3149 ticket chat: the board's header, then full-width tabs.
   const navigation = closed ? undefined : editorHeader && ticket && job ? (
     <>
       <TicketChatHeader
         title={job.plan.title}
+        titleId={windowTitleId}
         percent={headerPercent}
         image={blobUrl(
           /* The board's header shows the request's latest still behind the title. */
           [...messages].reverse().find((message) => message.kind === 'image' && message.media)?.media?.id,
         )}
-        conversationSlot
+        conversationSlot={!windowTitleId}
+        conversationUrl={windowTitleId && `/g/${encodeURIComponent(job.gameId)}?mode=edit`}
         issueUrl={issueUrl}
         onBack={closeChat}
       />
       <TicketChatTabs tab={tab} onTab={setTab} />
     </>
   ) : (
-    (ticket || (!heading && headerActions)) && (
+    ticket && (
       <GlassPinnedNav className="build-chat-tabs">
-        {ticket && (
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={[
-              { value: 'chat', label: 'Messages' },
-              { value: 'ticket', label: 'Ticket' },
-            ]}
-            onValueChange={(value) => setTab(value === 'ticket' ? 'ticket' : 'chat')}
-          />
-        )}
-        {!heading && headerActions}
+        <TicketChatTabs tab={tab} onTab={setTab} />
       </GlassPinnedNav>
     )
   );
