@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { extname } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 import { loadEnv } from '@ogm/config';
 
@@ -14,9 +15,13 @@ export type R2Config = {
   /** Defaults to `https://<accountId>.r2.cloudflarestorage.com`. */
   endpoint?: string;
   timeoutMs?: number;
+  /** The pause before each repeat of a HEAD or PUT the store did not answer properly. */
+  retryDelaysMs?: readonly number[];
   fetch?: typeof fetch;
 };
 
+/** A publish asks the store about a thousand files, so one lost request must not cost it. */
+const RETRY_DELAYS_MS = [500, 2_000, 8_000];
 const EMPTY_SHA256 = createHash('sha256').digest('hex');
 // Objects are immutable by hash, so the edge and browsers may keep them forever.
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -65,6 +70,23 @@ export function signV4(input: {
   return `AWS4-HMAC-SHA256 Credential=${input.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`;
 }
 
+/** Repeats on a network error, 429 or 5xx: both HEAD and a PUT by hash give the same result however often they run. */
+async function withRetries(
+  delays: readonly number[] = RETRY_DELAYS_MS,
+  request: () => Promise<Response>,
+): Promise<Response> {
+  for (const delay of delays) {
+    try {
+      const response = await request();
+      if (response.status !== 429 && response.status < 500) return response;
+    } catch {
+      // The last try below reports it.
+    }
+    await sleep(delay);
+  }
+  return request();
+}
+
 /**
  * Cloudflare R2 over its S3 API. A put sends the body's SHA-256 both as the signed payload hash and as
  * `x-amz-checksum-sha256`, so R2 refuses bytes that do not match; head reads that checksum back (or the
@@ -81,7 +103,9 @@ export class R2CdnTarget implements CdnTarget {
 
   async head(key: string): Promise<ObjectHead | null> {
     assertObjectKey(key);
-    const response = await this.request('HEAD', key, {}, { 'x-amz-checksum-mode': 'ENABLED' });
+    const response = await withRetries(this.config.retryDelaysMs, () =>
+      this.request('HEAD', key, {}, { 'x-amz-checksum-mode': 'ENABLED' }),
+    );
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`R2 HEAD ${key} failed with ${response.status}`);
     const checksum = response.headers.get('x-amz-checksum-sha256');
@@ -94,17 +118,19 @@ export class R2CdnTarget implements CdnTarget {
   async put(key: string, bytes: Uint8Array): Promise<void> {
     assertObjectKey(key);
     const digest = createHash('sha256').update(bytes).digest();
-    const response = await this.request(
-      'PUT',
-      key,
-      {},
-      {
-        'cache-control': CACHE_CONTROL,
-        'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
-        'x-amz-checksum-sha256': digest.toString('base64'),
-        'x-amz-meta-sha256': digest.toString('hex'),
-      },
-      bytes,
+    const response = await withRetries(this.config.retryDelaysMs, () =>
+      this.request(
+        'PUT',
+        key,
+        {},
+        {
+          'cache-control': CACHE_CONTROL,
+          'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
+          'x-amz-checksum-sha256': digest.toString('base64'),
+          'x-amz-meta-sha256': digest.toString('hex'),
+        },
+        bytes,
+      ),
     );
     if (!response.ok) throw new Error(`R2 PUT ${key} failed with ${response.status}`);
   }

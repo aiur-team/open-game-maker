@@ -1,7 +1,7 @@
 /* The panel sits in the menu sheet, which scrolls; a scrolling panel of its own would shrink in a short landscape sheet
    and let the build list after it cover its rows. */
 .worker-tracker-panel {
-  width: min(380px, calc(100vw - 32px));
+  width: min(380px, 100%);
   padding: 12px;
 }
 .worker-tracker-heading {

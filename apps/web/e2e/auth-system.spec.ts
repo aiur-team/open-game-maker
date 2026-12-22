@@ -141,11 +141,11 @@ for (const viewport of [
               automaticPresenceSimulation: true,
             },
           });
+          // Over a real connection, as a friend gets it. Chromium counts a page without one as public, and does not let
+          // it ask a local port who is signed in.
           await peer.route(
             (url) => url.pathname === invite.pathname,
-            async (route) => {
-              await route.fulfill({ response: await route.fetch({ url: shellUrl.href }) });
-            },
+            (route) => route.continue({ url: shellUrl.href }),
             { times: 1 },
           );
           try {
