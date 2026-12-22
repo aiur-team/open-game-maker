@@ -93,11 +93,8 @@ export async function installEditVoiceFixture(page: Page, beforeNavigate?: (page
     async start() {
       const nextStart = starts.length + 1;
       await expect.poll(() => tokens.length).toBeGreaterThan(0);
-      const dictate = composer.getByRole('button', { name: 'Dictate' });
-      const switchToVoice = composer.getByRole('button', { name: 'Switch to voice conversation' });
-      await expect(switchToVoice.or(dictate).first()).toBeVisible();
-      if (!(await switchToVoice.isVisible())) await dictate.click();
-      await switchToVoice.click();
+      await composer.getByRole('button', { name: 'Voice', exact: true }).click();
+      await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
       await expect(voice).toBeVisible();
       await expect.poll(() => starts.length).toBe(nextStart);
     },

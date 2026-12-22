@@ -10,7 +10,7 @@ import { expect, it, onTestFinished } from 'vitest';
 import { removeTestTempDir } from '../../../scripts/test/temp-directories.js';
 
 const tool = fileURLToPath(new URL('../../../scripts/source-size.mjs', import.meta.url));
-const baselinePath = 'scripts/source-size-baseline.json';
+const baselinePath = 'scripts/source-size-allowances.json';
 const sourcePath = 'apps/web/src/example.ts';
 const componentPath = 'apps/web/src/Screen.tsx';
 

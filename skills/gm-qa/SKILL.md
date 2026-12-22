@@ -40,31 +40,36 @@ The Executor runs all four against a game's newest build with
 ## Every mode: `gm qa playtest`
 
 `gm qa playtest <game dir> --all-modes --seed 1` plays each mode in `gm.manifest.json` `modes[]` (its `tap` path from
-the title) in the app shell at the four review sizes, with a seeded bot pressing the keys in `controlBindings` (or
-tapping the board when there are none) for `--seconds` (15) per mode and size; `--url <build>` plays a hosted build
-instead of `dist`. It fails a run on a load stall, a tap path it cannot follow, a console error, no board or more
-than one (`[data-gm-play-area]`, unless `playArea: false`), text a long press selects, no
-`-webkit-touch-callout: none`, a missing clip, and any `ok: false` from the game's `qa.invariants()`. A game with no
-`modes` or no invariants reports `unchecked`, not pass: list its modes and return state rules from `qa.invariants()`
-(one board, pieces inside it, no negative currency, a draft hand of distinct options; progression rules:
-`gm-progression`). Read `playtest.json` and each mode's stills; replay a failure with the same `--seed` after the fix.
-When to run it in a round: `gm-playtest`.
+the title) in the app shell at the four review sizes, with a seeded bot pressing the keys in `controlBindings`; with
+none, it touches the on-screen controls of `inputs.controls` (`gameplay` set: stick pushes, a tap on the second stick
+for `secondStickTap`, the buttons), and taps the board only when neither is declared. It plays `--seconds` (15) per
+mode and size; `--url <build>` plays a hosted build instead of `dist`. It fails a run on a load stall, a tap path it
+cannot follow, a console error, a movement stick or every action control it never found on screen (each run lists what
+it `played`), no board or more than one (`[data-gm-play-area]`, unless `playArea: false`; a game played through its
+controls is checked only when it marks one), text a long press selects, no `-webkit-touch-callout: none`, a missing
+clip, and any `ok: false` from the game's `qa.invariants()`. A game with no `modes` or no invariants reports
+`unchecked`, not pass: list its modes and return state rules from `qa.invariants()` (one board, pieces inside it, no
+negative currency, a draft hand of distinct options; progression rules: `gm-progression`). Read `playtest.json` and
+each mode's stills; replay a failure with the same `--seed` after the fix. When to run it in a round: `gm-playtest`.
 
 ## The real path
 
-"Working" means it boots on iPhone Safari (WebKit) through the signed-in prod app, as the owner and as a player
-(Kevin, 2026-11-29); Chromium QA alone never counts. After a publish, on the host:
+"Working" means it boots on iPhone Safari (WebKit) through the signed-in app, as the owner and as a player
+(Kevin, 2026-11-29); Chromium QA alone never counts. Automated checks open the tailnet preview (pre-prod staging,
+same API and games host as prod), never the public Netlify app (Kevin 2026-12-14, #2999). After a publish, on the host:
 
 - `gm qa health-check <game id> <build id> --role owner --device iphone --expect-build --out <dir>` opens the game
   from its real signed-in tile in iPhone WebKit with the owner's provisioned session
   (`~/.config/ogm/env/qa-health-owner.env`) and fails on HTTP errors, console errors or no ready frame. A failure
   across an API restart is `inconclusive-host` (exit 75), never a game failure: check again a minute later. Run
-  `--role player` or `family` too for a game they can open. A private game needs its play invite first.
+  `--role player` too for a game they can open. A private game needs Play access first.
 - `gm qa play-check <game id> <build id> --out <dir>` plays the published build in the production app shell at phone
   portrait and landscape. Exit 75 is a host problem (the internal API stayed down through 2 s, 5 s and 15 s retries),
   never a game failure: play it again later.
+- `gm qa load-bar --game <slug> --role <role> --out <dir>` opens the game in the signed-in app in phone-size WebKit,
+  records every loading-bar value and a clip, and fails when a load over 2 s shows nothing between 0 and 100 %.
 
-Both are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
+All three are WebKit or Chromium on the host, not a physical phone: report iPhone Safari on a real device, and sound, as
 unchecked until the creator or a device run confirms them.
 
 To play a local `dist` in the real signed-in app shell, run from the game directory:
@@ -75,7 +80,7 @@ stills and clip as above. Text and selector steps target the game frame; coordin
 viewport, while pixel expectation regions are fractions of the game frame.
 Use `--viewport phone-landscape` for landscape, or `tablet` and `tablet-landscape` for tablet sizes.
 Review `journey-result.json` and the stills. An absent or expired session is a failure: on the host,
-refresh it through the normal magic-link flow with `ops/bin/ogm-qa-signin`. The session file is a credential; keep it
+refresh it on the host with `ops/bin/ogm-qa-signin` (QA accounts have no other sign-in). The session file is a credential; keep it
 private and outside the repository. This run does not test the deployed build or a physical phone.
 
 A milestone gate (`qa/gate`) fails without a `gm look sheet` per approved screen for the build under test; capture
@@ -124,11 +129,12 @@ A local scenario in WebKit: `gm perf --frames --scenario <name> --browser webkit
 
 - Name the worst visible defect first, from the stills and the clip, not from the step list. Use gm-playtest's
   playtest-notes block, so hosted QA and the local playtest share one report format.
-- A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
+- For a full two-account match with crossed-state evidence and a side-by-side clip, use `gm-qa-multiplayer`. A room run proves rooms between browsers on one host. List WAN latency and a real phone as unchecked.
 - `unchecked` in the report (no ffmpeg, an unanswered look) is not green: say what was not checked.
 - After a publish that changes what the creator can do or see, the build's prototype review must be raised with
   this hosted build's play link and the run's clip, and its works and limitation lines must hold on the hosted
   build (`../gm-core/references/decision-inventory.md`). None raised is a fail line: raise it, or tell the Executor.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm build assets`, `gm look sheet`, `gm qa drive`, `gm qa health-check`, `gm qa look`, `gm qa open`, `gm qa play-check`, `gm qa playtest`, `gm qa room`, `gm run`.

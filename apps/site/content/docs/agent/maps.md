@@ -11,7 +11,7 @@ Map-source choice belongs to the agent. Never ask the creator to choose a map so
 
 1. Search every inspiration collection with `gm maps search --maps`, narrowing by biome, feature, scale, grid, room count, loops, secrets and flow. Never filter inspiration by the game's style.
 2. Compare the layout facts with the game's play needs and pick the source yourself.
-3. Fetch the validated graph with `gm maps info <map-id> --json`. Vision-only results may have no graph.
+3. Fetch the validated graph with `gm maps info <map-id> --json`. The command refuses a vision-only result with no validated graph; choose another result.
 4. Derive a layout the game owns: resize, mirror, reorder, combine or drop rooms and routes. Inspiration gives topology, never content or art.
 
 ## Render with the game's style

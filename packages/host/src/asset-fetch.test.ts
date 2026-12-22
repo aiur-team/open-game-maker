@@ -2,6 +2,7 @@
 import { expect, it, vi } from 'vitest';
 import { createHash, webcrypto } from 'node:crypto';
 import { MessageChannel } from 'node:worker_threads';
+import { cachePlanSchema, type CachePlan } from '@ogm/contracts/assets';
 import { createAssetFetch } from './asset-fetch.js';
 import { createAssetClient, type AssetRequestOptions, type AssetResult } from './asset-client.js';
 import { serveAssetPort } from './asset-broker.js';
@@ -12,6 +13,101 @@ const result = (body: string, headers: Record<string, string> = {}): AssetResult
   status: 200,
   headers,
   body: bytes(body),
+});
+
+const planPath = 'assets/cache-plan.json';
+const planTotals = { boot: { bytes: 4, files: 1 }, ready: { bytes: 2, files: 1 }, stream: { bytes: 3, files: 1 } };
+const cachePlan = {
+  version: 1,
+  gameId: 'game',
+  buildId: 'build',
+  built: '2026-12-14T00:00:00.000Z',
+  sdkVersion: '0.0.0-core.482c34d902a8',
+  tiers: ['desktop', 'mobile', 'low', 'mini'],
+  entries: [
+    { sha256: 'a'.repeat(64), url: 'boot.js', bytes: 4, kind: 'code', phase: 'boot', tiers: ['*'] },
+    {
+      sha256: 'b'.repeat(64),
+      url: 'ready.bin',
+      bytes: 2,
+      kind: 'data',
+      phase: 'ready',
+      tiers: ['*'],
+      ids: ['asset:ready'],
+      assetPhasesByTier: { mobile: ['boot', 'lazy:title'] },
+      extraEntryData: { keep: true },
+    },
+    { sha256: 'c'.repeat(64), url: 'stream.bin', bytes: 3, kind: 'data', phase: 'stream', tiers: ['*'] },
+  ],
+  totals: { desktop: planTotals, mobile: planTotals, low: planTotals, mini: planTotals },
+  extraPlanData: { keep: true },
+} satisfies CachePlan;
+const planBody = JSON.stringify(cachePlan);
+const planHeaders = { 'x-ogm-asset-content-type': 'application/json; charset=utf-8' };
+
+it('skips old SDK warm-up reads and keeps cache plan lazy-group data usable', async () => {
+  const request = vi.fn(async (path: string) => {
+    if (path === planPath)
+      return result(planBody, { ...planHeaders, 'content-length': String(bytes(planBody).byteLength) });
+    if (path === 'assets/ready.bin') return result('go');
+    if (path === 'assets/stream.bin') return result('end');
+    throw new Error(`Unexpected read: ${path}`);
+  });
+  const fetch = createAssetFetch(root, 'game', 'build', { request });
+  const response = await fetch(planPath);
+  const raw = await response.clone().text();
+  const plan = cachePlanSchema.parse(JSON.parse(raw));
+  expect(response.url).toBe(`${root}${planPath}`);
+  expect(response.clone().url).toBe(response.url);
+  expect(response.headers.get('content-type')).toBe(planHeaders['x-ogm-asset-content-type']);
+  const declaredLength = response.headers.get('content-length');
+  if (declaredLength !== null) expect(Number(declaredLength)).toBe(bytes(raw).byteLength);
+
+  // Old prepare() warms ready and stream entries. Boot entries remain available to loadGroup().
+  const warmup = plan.entries.filter(({ phase }) => phase === 'ready' || phase === 'stream');
+  await Promise.all(warmup.map(({ url }) => fetch(new URL(url, response.url))));
+  expect(request).toHaveBeenCalledTimes(1);
+  const totals = { boot: { bytes: 9, files: 3 }, ready: { bytes: 0, files: 0 }, stream: { bytes: 0, files: 0 } };
+  expect(plan).toEqual({
+    ...cachePlan,
+    entries: cachePlan.entries.map((entry) => ({ ...entry, phase: 'boot' })),
+    totals: { desktop: totals, mobile: totals, low: totals, mini: totals },
+  });
+
+  const group = plan.entries.filter((entry) => entry.assetPhasesByTier?.mobile?.includes('lazy:title'));
+  expect(group.map((entry) => entry.ids)).toEqual([['asset:ready']]);
+  const onDemand = await fetch(new URL(group[0]!.url, response.url));
+  expect(await onDemand.text()).toBe('go');
+  expect(request.mock.calls.map(([path]) => path)).toEqual([planPath, 'assets/ready.bin']);
+});
+
+it('projects only full eligible cache plan reads', async () => {
+  const unsupportedPlan = JSON.stringify({ ...cachePlan, version: 2 });
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(result(planBody, planHeaders))
+    .mockResolvedValueOnce(result(planBody, planHeaders))
+    .mockResolvedValueOnce(result('', { ...planHeaders, 'content-length': String(bytes(planBody).byteLength) }))
+    .mockResolvedValueOnce(result(planBody, planHeaders))
+    .mockResolvedValueOnce(result(planBody, planHeaders))
+    .mockResolvedValueOnce(result(unsupportedPlan, planHeaders))
+    .mockResolvedValueOnce({ ...result(planBody, planHeaders), status: 503 });
+  const fetch = createAssetFetch(root, 'game', 'build', { request });
+  vi.stubGlobal('crypto', webcrypto);
+  try {
+    expect(await (await fetch(planPath)).text()).not.toBe(planBody);
+    expect(await (await fetch(planPath, { headers: { range: 'bytes=0-' } })).text()).toBe(planBody);
+    const head = await fetch(planPath, { method: 'HEAD' });
+    expect(head.headers.get('content-length')).toBe(String(bytes(planBody).byteLength));
+    expect(await head.text()).toBe('');
+    const integrity = `sha256-${createHash('sha256').update(planBody).digest('base64')}`;
+    expect(await (await fetch(planPath, { integrity })).text()).toBe(planBody);
+    expect(await (await fetch(`custom/${planPath}`)).text()).toBe(planBody);
+    expect(await (await fetch(planPath)).text()).toBe(unsupportedPlan);
+    expect((await fetch(planPath)).status).toBe(503);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('reads build and shared assets through the selected game channel', async () => {

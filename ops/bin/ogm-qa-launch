@@ -23,6 +23,9 @@
 
 set -uo pipefail
 
+# The checks keep each QA account's HTTP cache between runs (#3033); 0 turns it off.
+export OGM_QA_BROWSER_CACHE=${OGM_QA_BROWSER_CACHE:-1}
+
 usage() {
   printf 'usage: ogm-qa-launch [--repo <checkout>] [--out <dir>] [--blobs-dist <dir>] [--attention <file>] [--post <issue>]\n' >&2
   exit 64
@@ -207,12 +210,13 @@ playwright menus menu_rows e2e/game-menu.spec.ts e2e/studio-menu.spec.ts
 prod() {
   local name=$1 table=$2 scope=$3 surface=$4 check=$5 writes=$6
   shift 6
-  local log=$logs/$name.log result=fail detail rc
+  local log=$logs/$name.log result=fail detail rc where=prod
   local check_limit=$limit
+  [[ $name != voice ]] || where='tailnet preview'
   [[ $name != game-health ]] || check_limit=0
   [[ $name != catalogue ]] || check_limit=${OGM_QA_CATALOGUE_TIMEOUT_SEC:-0}
   if [[ $name != session && $session_rc != 0 ]]; then
-    record "$table" "$scope" "$surface" "$check" prod fail "no QA session (see logs/session.log)" "$writes"
+    record "$table" "$scope" "$surface" "$check" "$where" fail "no QA session (see logs/session.log)" "$writes"
     return
   fi
   (cd "$repo" && timeout --kill-after=30 "$check_limit" "$@") > "$log" 2>&1
@@ -220,21 +224,21 @@ prod() {
   ((rc == 0)) && result=pass
   [[ $name != game-health || ( $rc != 3 && $rc != 75 ) ]] || result=skip
   detail=$(summary "$log")
-  record "$table" "$scope" "$surface" "$check" prod "$result" "${detail:-exit $rc}" "$writes"
+  record "$table" "$scope" "$surface" "$check" "$where" "$result" "${detail:-exit $rc}" "$writes"
 }
 
 session_rc=0
 prod session app - "QA account" "QA session" \
-  "signs the dedicated QA creator in through a magic link (on a new host, first creates its account and private game)" \
+  "signs the dedicated QA creator in (on a new host, first creates its account and private game)" \
   ${OGM_QA_SESSION_CMD:-$bin/ogm-qa-session}
 [[ $(tail -n 1 "$rows" | cut -f6) == pass ]] || session_rc=1
 
-prod signin app S9 sign-in "magic-link sign-in" \
-  "sends a magic link to the QA address and mints its browser sign-in" \
+prod signin app S9 sign-in "QA browser sign-in" \
+  "mints the QA maker browser sign-in" \
   "$bin/ogm-qa-signin"
 prod voice app S2 "New Game, edit chat" "dictation and two-way voice" \
   "seeds and then removes a QA-only New Game draft; stores the QA account's voice turns in its own game" \
-  $gm qa voice-e2e --sha "$short" --out "$repo/assets-local/review/app/voice-e2e/$short"
+  $gm qa voice-e2e --out "$out/voice-e2e"
 prod review app S3 review "review round end to end" \
   "answers a review round on the QA account's own game" \
   $gm qa review-e2e --sha "$short" --out "$repo/assets-local/review/app/qa-e2e/$short"
@@ -245,6 +249,7 @@ prod energy app S6 Minerals/Gas "consuming job refused at the limit" \
   "sets a weekly limit on the fenced QA account and restores it at the end" \
   "$bin/qa-energy-budget"
 prod paid-apis app S9 "games API" "paid APIs refused to games" "" "$bin/ogm-qa-paid-apis"
+prod test-games app S9 "games list" "no test game in an admin's lists" "" "$bin/ogm-qa-test-games"
 prod game-boot game S7 "every published game" "entry files served" "" "$bin/ogm-qa-game-boot"
 prod game-play game S7 "every published game" "plays in the prod shell (Blobs Endless and CPU journeys)" \
   "opens each published game as the QA account, which records its play sessions" \

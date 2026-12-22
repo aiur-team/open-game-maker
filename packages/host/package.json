@@ -19,6 +19,10 @@
       "default": "./dist/sw/register.js"
     },
     "./frame-runtime-bundle": "./dist/frame-runtime.bundle.js",
+    "./owned-data-assets": {
+      "types": "./dist/owned-data-assets.d.ts",
+      "default": "./dist/owned-data-assets.js"
+    },
     "./offline-export": {
       "types": "./dist/offline-export.d.ts",
       "default": "./dist/offline-export.js"
@@ -32,11 +36,12 @@
     "build": "tsc -b && pnpm run build:sw && pnpm run build:frame",
     "build:sw": "esbuild src/sw/game-cache.ts --bundle --format=iife --platform=browser --outfile=dist/game-cache.js",
     "build:frame": "esbuild src/frame-runtime.ts --bundle --format=iife --platform=browser --global-name=OGMFrameRuntime --outfile=dist/frame-runtime.bundle.js",
-    "build:fixtures": "esbuild test/app/main.ts test/stub-game/main.ts test/menu-game/main.ts --bundle --format=esm --platform=browser --outdir=dist/test --outbase=test --entry-names=[dir]/[name]",
+    "build:fixtures": "esbuild test/app/main.ts test/stub-game/main.ts test/menu-game/main.ts test/pointer-game/main.ts test/live-edit-game/main.ts --bundle --format=esm --platform=browser --outdir=dist/test --outbase=test --entry-names=[dir]/[name]",
     "pretypecheck": "pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build",
     "test": "vitest run",
+    "pretest:browser": "if [ -n \"$CI\" ]; then playwright install --with-deps webkit; fi",
     "test:browser": "pnpm run build && pnpm run build:fixtures && playwright test && pnpm run test:offline-export",
     "test:offline-export": "pnpm --filter @ogm/gm-cli build && playwright test --config playwright.offline-export.config.ts",
     "lint": "eslint src test"

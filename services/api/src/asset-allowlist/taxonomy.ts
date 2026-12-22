@@ -12,7 +12,7 @@ import { supportsPrivateTiles } from '../catalog/private-tile-capability.js';
 import { authorizedGame } from '../games/authorize.js';
 import { cachedTaxonomyTree } from './taxonomy-cache.js';
 import { taxonomyOptions, type TaxonomyCommitFor } from './taxonomy-options.js';
-import { taxonomyThumbnailBytes, taxonomyThumbnailNodes } from './taxonomy-thumbnails.js';
+import { taxonomyThumbnailBytes, taxonomyThumbnailNodes, taxonomyThumbnailResponse } from './taxonomy-thumbnails.js';
 
 export type TaxonomyThumbnailConfig = { root: string; supportsPrivateTiles?: () => Promise<boolean> };
 
@@ -58,16 +58,7 @@ export function taxonomyRoutes(
       const bytes = await taxonomyThumbnailBytes(thumbnails.root, catalog, digest).catch(() => undefined);
       if (!bytes) return c.json({ error: 'not_found' }, 404);
       if (!(await thumbnailServingAvailable(thumbnails, c.get('deps')))) return c.json({ error: 'not_found' }, 404);
-      const etag = `"${digest}"`;
-      const headers = {
-        'Cache-Control': 'private, max-age=0, must-revalidate, immutable',
-        ETag: etag,
-        Vary: 'Cookie, Authorization',
-      };
-      if (c.req.header('if-none-match') === etag) return new Response(null, { status: 304, headers });
-      return new Response(new Uint8Array(bytes), {
-        headers: { ...headers, 'Content-Type': 'image/webp', 'Content-Length': String(bytes.length) },
-      });
+      return taxonomyThumbnailResponse(bytes, digest, c.req.header('if-none-match'));
     })
     .get('/games/:gameId/assets/taxonomy/assets', async (c) => {
       const request = await taxonomyOptions(c, commitFor);

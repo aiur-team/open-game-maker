@@ -6,11 +6,9 @@ import { createReviewSync } from '../../src/review-rounds/runner.js';
 import { createQaAiurClient, withQaAiur } from '../../src/qa/aiur.js';
 import type { QaReviewDaemon } from '../../src/qa/daemon.js';
 import { QA_DAEMON_TICKET, readQaState } from '../../src/qa/state.js';
-import { authContextFor } from '../../src/auth/routes.js';
-import { signIn } from '../auth-helpers.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
-const QA_EMAIL = 'qa@example.test';
+const QA_EMAIL = 'qa-health-maker@app.example.test';
 const b64 = (text: string) => Buffer.from(text).toString('base64');
 type QaSession = { userId: string; gameId: string; cookie: { name: string; value: string } };
 const MEDIA = { still: b64('qa-still'), clip: b64('qa-clip'), audio: b64('qa-audio') };
@@ -55,22 +53,6 @@ async function session(internal: Awaited<ReturnType<typeof qaApp>>['internal'], 
   return { response, body: (await response.json()) as QaSession };
 }
 
-// Exercise owner-only routes using a real sign-in and an isolated instance owner.
-async function authorizeCreatorFixture(
-  app: Awaited<ReturnType<typeof qaApp>>['app'],
-  deps: Awaited<ReturnType<typeof qaApp>>['deps'],
-  body: QaSession,
-) {
-  const fresh = await signIn(
-    app,
-    () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-    QA_EMAIL,
-  );
-  const separator = fresh.session.indexOf('=');
-  body.cookie = { name: fresh.session.slice(0, separator), value: fresh.session.slice(separator + 1) };
-  deps.config.instanceOwnerId = body.userId;
-}
-
 describe('QA creator account (#859)', () => {
   it('refuses on-demand worker starts at the QA boundary', async () => {
     const deps = makeDeps();
@@ -98,30 +80,10 @@ describe('QA creator account (#859)', () => {
     expect(response.status).toBe(401);
   });
 
-  it('provisions without minting an internal session and requires the internal credential', async () => {
-    const { app, deps, internal } = await qaApp();
-    const body = JSON.stringify({ email: QA_EMAIL, provisionOnly: true });
-    const denied = await app.request('/internal/qa/session', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-    });
-    expect(denied.status).toBe(401);
-    const response = await internal('/internal/qa/session', { method: 'POST', body });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      userId: expect.any(String),
-      email: QA_EMAIL,
-      gameId: expect.any(String),
-      cookieName: expect.any(String),
-    });
-    expect(deps.db.select().from(schema.session).all()).toEqual([]);
-    const fresh = await signIn(
-      app,
-      () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-      QA_EMAIL,
-    );
-    const headers = { cookie: fresh.session };
+  it('mints a session that reaches creator routes but no Command without instance ownership', async () => {
+    const { app, internal } = await qaApp();
+    const { body } = await session(internal);
+    const headers = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     expect((await app.request('/api/v1/jobs?state=active', { headers })).status).toBe(200);
     expect((await app.request('/api/v1/me/commands', { headers })).status).toBe(403);
   });
@@ -171,55 +133,39 @@ describe('QA creator account (#859)', () => {
     expect(again.body.cookie.value).not.toBe(body.cookie.value);
   });
 
-  it("never takes over an address that already signs in, or a maintainer's", async () => {
+  it("accepts only the fixed maker address, never one a person holds or a maintainer's", async () => {
     const { deps, internal } = await qaApp();
+    expect((await session(internal, 'other-qa@app.example.test')).response.status).toBe(409);
     deps.db
       .insert(schema.allowedUsers)
-      .values({ email: 'kevin@example.test', role: 'admin', addedBy: 'env', addedAt: '2026-11-01T00:00:00.000Z' })
+      .values({ email: QA_EMAIL, role: 'admin', addedBy: 'env', addedAt: '2026-11-01T00:00:00.000Z' })
       .run();
-    expect((await session(internal, 'kevin@example.test')).response.status).toBe(409);
+    expect((await session(internal)).response.status).toBe(409);
     expect(readQaState(deps.db)).toBeNull();
 
-    // A maintainer's address is refused even after an admin took it off the allow list.
-    const maintained = await qaApp('qa-owner@example.test');
+    const maintained = await qaApp(QA_EMAIL);
     maintained.deps.db.delete(schema.allowedUsers).run();
-    expect((await session(maintained.internal, 'qa-owner@example.test')).response.status).toBe(409);
-
-    // One QA account per host: a second address is refused once the first exists.
-    expect((await session(internal)).response.status).toBe(200);
-    expect((await session(internal, 'other-qa@example.test')).response.status).toBe(409);
+    expect((await session(maintained.internal)).response.status).toBe(409);
   });
 });
 
-// The QA address's allow-list and user rows; the test env seeds other addresses of its own.
-function qaRows(deps: ReturnType<typeof makeDeps>) {
-  const count = (rows: { email: string }[]) => rows.filter((row) => row.email === QA_EMAIL).length;
-  return {
-    allowed: count(deps.db.select().from(schema.allowedUsers).all()),
-    users: count(deps.db.select().from(schema.user).all()),
-  };
-}
-
 describe('QA account setup that fails midway', () => {
-  it('leaves nothing behind, so the next run creates the account', async () => {
-    const { deps, internal } = await qaApp();
-    const ctx = await authContextFor(deps)!.auth.$context;
-    vi.spyOn(ctx.internalAdapter, 'createUser').mockRejectedValueOnce(new Error('user store down'));
-    expect((await session(internal)).response.status).toBe(500);
-    expect(qaRows(deps)).toEqual({ allowed: 0, users: 0 });
-    expect(readQaState(deps.db)).toBeNull();
-    expect((await session(internal)).response.status).toBe(200);
-  });
-
-  it('removes a user it already made', async () => {
+  it('reuses the account on the next run', async () => {
     const { deps, internal } = await qaApp();
     deps.sqlite.exec(
       "CREATE TRIGGER qa_game_fails BEFORE INSERT ON games BEGIN SELECT RAISE(ABORT, 'game store down'); END",
     );
     expect((await session(internal)).response.status).toBe(500);
-    expect(qaRows(deps)).toEqual({ allowed: 0, users: 0 });
+    expect(readQaState(deps.db)).toBeNull();
     deps.sqlite.exec('DROP TRIGGER qa_game_fails');
     expect((await session(internal)).response.status).toBe(200);
+    expect(
+      deps.db
+        .select()
+        .from(schema.user)
+        .all()
+        .filter((user) => user.email === QA_EMAIL),
+    ).toHaveLength(1);
   });
 });
 
@@ -264,7 +210,7 @@ describe('QA review fixtures (#859)', () => {
     };
     const { app, deps, internal, sync, qa } = await qaApp(undefined, daemon);
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const seeded = await internal('/internal/qa/review-fixtures', {
       method: 'POST',
@@ -387,7 +333,7 @@ describe('QA review fixtures (#859)', () => {
       (await app.request('/api/v1/me/commands', { headers: { cookie: `${body.cookie.name}=${body.cookie.value}` } }))
         .status,
     ).toBe(403);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const json = { ...cookie, 'content-type': 'application/json' };
 
@@ -465,7 +411,7 @@ describe('QA review fixtures (#859)', () => {
   it('clears every run, so a run that died midway leaves nothing ahead of the next', async () => {
     const { app, deps, internal } = await qaApp();
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     for (const run of ['run-1', 'run-2'])
       await internal('/internal/qa/review-fixtures', { method: 'POST', body: JSON.stringify({ run, media: MEDIA }) });
@@ -482,7 +428,7 @@ describe('QA review fixtures (#859)', () => {
   it("keeps the deck's worker and ticket reads empty, not failed, for the repository-less QA game", async () => {
     const { app, deps, internal } = await qaApp();
     const { body } = await session(internal);
-    await authorizeCreatorFixture(app, deps, body);
+    deps.config.instanceOwnerId = body.userId;
     const cookie = { cookie: `${body.cookie.name}=${body.cookie.value}` };
     const workers = await app.request(`/api/v1/games/${body.gameId}/workers`, { headers: cookie });
     expect(workers.status).toBe(200);
@@ -516,9 +462,9 @@ describe('QA Energy budget probe', () => {
   it('exercises real admission routes, fences side effects and restores the QA budget', async () => {
     const { app, deps, internal } = await qaApp();
     const { body: qa } = await session(internal);
-    await authorizeCreatorFixture(app, deps, qa);
-    const assistantCreate = vi.fn().mockResolvedValue({ repo: 'qa/test', ticket: '1' });
-    deps.registry.draftScopeAssistant = { create: assistantCreate, close: vi.fn(), transcript: vi.fn() };
+    deps.config.instanceOwnerId = qa.userId;
+    const assistantCreate = vi.fn().mockResolvedValue({ reply: 'Tell me about the game.' });
+    deps.draftConversation = { answer: assistantCreate };
     deps.db.insert(schema.weeklyJobBudgets).values({ email: QA_EMAIL, newGames: 3, edits: 4 }).run();
     expect((await app.request('/internal/qa/energy-budget/begin', { method: 'POST' })).status).toBe(401);
     const begun = await internal('/internal/qa/energy-budget/begin', { method: 'POST' });

@@ -46,7 +46,7 @@ require('node:fs').writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.s
 NODE
 PNPM
 mkdir -p "$scratch/bin"
-for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
+for check in ogm-qa-session ogm-qa-signin qa-energy-budget ogm-qa-paid-apis ogm-qa-test-games ogm-qa-game-boot ogm-qa-game-play ogm-qa-game-health ogm-qa-coming-soon; do
   cat > "$scratch/bin/$check" << CHECK
 #!/usr/bin/env bash
 echo "$check \$*" >> "\$OGM_TEST_CALLS"
@@ -58,7 +58,7 @@ echo "exit=\$rc $check"
 exit \$rc
 CHECK
 done
-printf '#!/usr/bin/env bash\necho "gm $*" >> "$OGM_TEST_CALLS"\n' > "$scratch/gm"
+printf '#!/usr/bin/env bash\necho "gm $*" >> "$OGM_TEST_CALLS"\n[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]]\n' > "$scratch/gm"
 printf '#!/usr/bin/env bash\necho "gh $*" >> "$OGM_TEST_CALLS"\ncp "$5" "$OGM_TEST_POSTED"\n' > "$scratch/gh"
 chmod +x "$scratch/pnpm" "$scratch/gm" "$scratch/gh" "$scratch/bin/"*
 export OGM_QA_PNPM=$scratch/pnpm OGM_QA_GM=$scratch/gm OGM_QA_GH=$scratch/gh OGM_QA_LAUNCH_BIN=$scratch/bin
@@ -82,6 +82,7 @@ grep -Fq '| S9 | sign-in | email sign-in and permissions | local (temp) | pass |
 grep -Fq '| S5 | play and edit menus | menu specs (fixtures), desktop and phone | local (temp) | pass | 1 passed' <<< "$app" ||
   fail "a test that skips itself in one project and passes in another must pass"
 grep -Fq '| S1 | New Game | New Game admission, both sizes | local (temp) | pass | 2 passed' <<< "$app" || fail "New Game row"
+grep -Fq '| S2 | New Game, edit chat | dictation and two-way voice | tailnet preview | pass |' <<< "$app" || fail "the voice QA row must name the preview"
 grep -Fq '| S4 | ticket chat |' <<< "$app" || fail "the ticket chat prod row is missing"
 grep -Fq 'blobs' <<< "$app" && fail "a Blobs row leaked into the app table"
 grep -Fq '| S7 | blobs | hosted CPU match | local (temp) | pass | 2 passed' <<< "$game" || fail "Blobs CPU row"
@@ -89,7 +90,7 @@ grep -Fq 'blobs build_7: ok' <<< "$game" || fail "the game-play row must record 
 grep -Fq 'real mobile role matrix through pause' <<< "$game" || fail "the real game-health matrix row is missing"
 grep -Fq '| S8 | dusk-helm |' <<< "$game" || fail "Coming Soon row"
 # Every prod check that writes names its write; read-only ones are not listed.
-assert_grep '- QA session: signs the dedicated QA creator in through a magic link (on a new host' "$report"
+assert_grep '- QA session: signs the dedicated QA creator in (on a new host' "$report"
 assert_grep '- consuming job refused at the limit: sets a weekly limit on the fenced QA account' "$report"
 assert_grep '- text, image and verdict to a running ticket: sends one text' "$report"
 assert_grep '- plays in the prod shell (Blobs Endless and CPU journeys): opens each published game as the QA account' "$report"
@@ -99,7 +100,8 @@ tmp=$(grep -o 'tmp=[^ ]*' "$OGM_TEST_CALLS" | head -n 1 | cut -d= -f2)
 [[ $tmp == "$TMPDIR"/ogm-qa-launch.* ]] || fail "the system suite must run in its own temp folder, got $tmp"
 [[ ! -e $tmp ]] || fail "the system temp folder must be removed"
 assert_grep 'pnpm exec playwright test e2e/auth-system.spec.ts --project=desktop --reporter=json' "$OGM_TEST_CALLS"
-assert_grep 'gm qa voice-e2e --sha' "$OGM_TEST_CALLS"
+assert_grep "gm qa voice-e2e --out $scratch/go/voice-e2e" "$OGM_TEST_CALLS"
+assert_not_grep 'gm qa voice-e2e --sha' "$OGM_TEST_CALLS"
 assert_grep 'gm qa catalogue-check' "$OGM_TEST_CALLS"
 assert_grep 'pnpm --filter @ogm/gm-cli build' "$OGM_TEST_CALLS"
 assert_grep 'gh issue comment 1423 --body-file' "$OGM_TEST_CALLS"

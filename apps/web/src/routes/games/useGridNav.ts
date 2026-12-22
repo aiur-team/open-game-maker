@@ -32,9 +32,15 @@ export function useGridNav(options: GridNavOptions) {
     const tile = cell?.querySelector<HTMLButtonElement>('.game-tile');
     // already focused: StrictMode's second effect run must not spend the arrival
     if (!tile || tile === document.activeElement) return;
+    if (
+      !arrived.current &&
+      document.activeElement !== document.body &&
+      !options.containerRef?.current?.contains(document.activeElement)
+    )
+      return;
     tile.focus({ preventScroll: !arrived.current });
     arrived.current = true;
-  }, [focused, options.containerRef, options.selectedIndex]);
+  }, [focused, options.containerRef, options.selectedIndex, options.count]);
 
   const focusAt = useCallback(
     (index: number) => setFocused(Math.max(0, Math.min(index, Math.max(0, options.count - 1)))),
@@ -85,6 +91,7 @@ export function useGridNav(options: GridNavOptions) {
         const candidate = next + (next > focused ? 1 : -1);
         next = candidate >= 0 && candidate < options.count ? candidate : focused;
       }
+      if (next === focused && event.key.startsWith('Arrow')) return;
       event.preventDefault();
       setFocused(next);
     },

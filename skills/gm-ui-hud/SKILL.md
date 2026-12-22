@@ -69,7 +69,7 @@ The numeric floors (text, targets, contrast, captions, flashing, colour) are in 
 - Keep strong contrast against moving backgrounds: a solid or blurred plate behind text, not a thin outline alone.
 - If the game draws its own button, primary targets are at least 64 px and secondary targets at least 44 px.
 - Honour `reduceMotion`: no shaking, flashing, or sliding HUD; change values in place.
-- Forward settings to `audio.applySettings` and apply `gameOptions`; see the SDK README for shared keyboard controls.
+- Forward settings to `audio.applySettings`, apply `gameOptions` (SDK README: keyboard); `PlayerSettings.controllerLayout` is host-only.
 - Pair numbers with an icon or word, never colour alone, and keep a message on screen long enough to read aloud.
 - One accent colour per UI context; show state by shape, icon or opacity (preference `context-accent-colour`).
 - No taglines, captions or helper sentences the creator did not ask for; icon buttons keep their words in `aria-label`.
@@ -84,7 +84,7 @@ frozen game; the others are the game's, and each needs a clear way forward (star
 
 ## Verify
 
-- For a screen with an approved design source, mark its artboard elements with unique `data-part` names. Register `reportParts` from `@gm/sdk` while the screen is mounted; return each matching part's current `{x, y, w, h}` in game-frame CSS pixels, projecting Three.js objects into that frame. Dispose the registration on unmount. Never list a host-owned screen (pause, settings, save, bug report, leave) in `review/decisions.json`: the look commands refuse it. The artboard must mark its copy of the host layer (menu button, back button, touch pads) with `data-host`, on each element or a wrapper, and name its fixed width in its viewport meta (`width=390`) so other sizes report as not-designed; record `settleMs` on a screen designed after a countdown or deal. Run `gm design parity` for the screen and fix every failing part and image score before review.
+- A screen with a board is ported by copying its code and passes `gm design compare` ([design-port.md](../gm-core/references/design-port.md)). For a screen with an approved design source, mark its artboard elements with unique `data-part` names. Register `reportParts` from `@gm/sdk` while the screen is mounted; return each matching part's current `{x, y, w, h}` in game-frame CSS pixels, projecting Three.js objects into that frame. Dispose the registration on unmount. Never list a host-owned screen (pause, settings, save, bug report, leave) in `review/decisions.json`: the look commands refuse it. The artboard must mark its copy of the host layer (menu button, back button, touch pads) with `data-host`, on each element or a wrapper, and name its fixed width in its viewport meta (`width=390`) so other sizes report as not-designed; record `settleMs` on a screen designed after a countdown or deal. Run `gm design parity` for the screen and fix every failing part and image score before review.
 - Title: `gm run --viewport both --frames 0,2,5`. Its stills come from a fresh run; inputs do not reach them.
 - Play, won, and lost: write one input script that reaches each, then `gm test --inputs won.json --ticks 900`
   replays it and saves `hud.png` on the phone viewport at that tick. Choose ticks past the script's last step.
@@ -111,10 +111,10 @@ Open `.claude/skills/vendor/gamedev/game-ui-ux/SKILL.md` for anchors, focus orde
 `.claude/skills/vendor/phaser/text-and-bitmaptext/SKILL.md` only for engine details. The host contract wins when a
 vendor reference suggests owning pause, settings, or device safe areas; the HUD model wins over its event-driven HUD.
 
-For the layout and type of menus, HUD and the title, won and lost screens, open
-`.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`, and for a DOM HUD or menu critique, impeccable's
-`critique` or `audit` (gm-core sets it up). Both defer: the game's approved targets (the picked mock, approved renders),
-the one-accent rule and the app's prototype palette tokens win over their suggestions, and neither touches the host's HUD.
+For layouts and typography, open `.claude/skills/vendor/frontend-design/frontend-design/SKILL.md`.
+For a DOM HUD or menu critique, use impeccable's `critique` or `audit` (gm-core sets it up).
+For both tools, the game's approved targets, the one-accent rule and the app's prototype palette tokens win over their suggestions. Leave the host's HUD alone.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check`, `gm check controls`, `gm check images`, `gm context`, `gm look shell`, `gm qa play-check`, `gm run`, `gm test`.

@@ -7,6 +7,7 @@ import { and, eq, gte } from 'drizzle-orm';
 import { requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { refuseQaActor } from '../auth/qa-accounts.js';
 import { getGameAccess } from '../games/games.js';
 import { hashOf, mint } from './tokens.js';
 
@@ -44,13 +45,14 @@ export async function createInvitation(
 ): Promise<{ id: string; expiresAt: string; token: string }> {
   const { nowMs = Date.now(), ttlMs = INVITE_TTL_MS, delivery = 'email' } = options;
   requireAuthorization(authorize(actor, 'member.invite', { inviteKind: input.kind }));
+  refuseQaActor(deps.db, actor.userId);
 
   const game = deps.db
-    .select({ id: schema.games.id, ownerId: schema.games.ownerId })
+    .select({ id: schema.games.id, ownerId: schema.games.ownerId, test: schema.games.test })
     .from(schema.games)
     .where(eq(schema.games.id, input.gameId))
     .get();
-  if (!game) throw new HttpError(404, 'game_not_found');
+  if (!game || game.test) throw new HttpError(404, 'game_not_found');
   // Play access is the game's to give: its owner, an account with Edit access to it, or an admin. Room invitations
   // come only from createRoomInvitation, which checks the room's host.
   if (
@@ -120,7 +122,7 @@ export async function acceptInvitation(
     .from(schema.invitations)
     .where(eq(schema.invitations.tokenHash, hashOf(token)))
     .get();
-  if (!invitation) throw new HttpError(404, 'invite_not_found');
+  if (!invitation || isTestInvitation(deps.db, invitation.gameId)) throw new HttpError(404, 'invite_not_found');
   if (invitation.revokedAt || (!invitation.acceptedAt && Date.parse(invitation.expiresAt) <= nowMs)) {
     throw new HttpError(410, 'invite_gone');
   }
@@ -135,6 +137,7 @@ export async function acceptInvitation(
   return deps.db.transaction((tx) => {
     const fresh = tx.select().from(schema.invitations).where(eq(schema.invitations.id, invitation.id)).get();
     if (!fresh || fresh.revokedAt) throw new HttpError(410, 'invite_gone');
+    if (isTestInvitation(tx, fresh.gameId)) throw new HttpError(404, 'invite_not_found');
     // The invitee reopening their accepted play link goes back to the game; anyone else finds it gone.
     if (fresh.acceptedAt) {
       if (fresh.kind === 'play' && fresh.acceptedBy === userId) return { kind: 'play', gameId: fresh.gameId };
@@ -169,6 +172,12 @@ export async function acceptInvitation(
     if (!fresh.roomId) throw new HttpError(410, 'invite_gone');
     return { kind: 'room', gameId: fresh.gameId, roomId: fresh.roomId };
   });
+}
+
+function isTestInvitation(db: AppDeps['db'], gameId: string): boolean {
+  return Boolean(
+    db.select({ test: schema.games.test }).from(schema.games).where(eq(schema.games.id, gameId)).get()?.test,
+  );
 }
 
 export function invitationResponse(invitation: typeof schema.invitations.$inferSelect) {

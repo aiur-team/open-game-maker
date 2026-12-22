@@ -48,11 +48,9 @@ vi.mock('../features/bug-report', () => ({
   useBugDraft: () => ({}),
   captureError,
 }));
-
 vi.mock('../features/build-chat/BuildChatDock', () => ({
   BuildChatDock: () => <button type="button">Build chat</button>,
 }));
-
 vi.mock('../features/build-chat/jobs', () => ({
   isTerminal: (value: string) => ['done', 'failed', 'cancelled'].includes(value),
   useMyJobs: () => ({ jobs: [], active: [], games: [] }),
@@ -68,7 +66,9 @@ vi.mock('../features/worker-builds/useWorkerReviews', () => ({
 vi.mock('../features/worker-builds/usePastTickets', () => ({
   usePastTickets: () => ({ tickets: [], error: false, loading: false }),
 }));
-
+vi.mock('../features/game-menu/useTasks', () => ({
+  useTasks: () => ({ tasks: [], error: false, loading: false, denied: false }),
+}));
 vi.mock('../features/commands-inbox/commands', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../features/commands-inbox/commands')>()),
   useCreatorCommands: () => ({ commands: [], sessions: [] }),
@@ -76,14 +76,14 @@ vi.mock('../features/commands-inbox/commands', async (importOriginal) => ({
   useCoreReviewCommands: () => ({ commands: [], targets: [], error: false, loading: false }),
 }));
 
-vi.mock('../routes/admin/api', () => ({
-  useAdminMe: () => ({ data: undefined }),
+vi.mock('../features/executor-thread/thread', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/executor-thread/thread')>()),
+  useThreadAccess: () => false,
 }));
 
-vi.mock('../lib/notify', () => ({
-  Toasts: renderToasts,
-  useNotificationFeed: () => undefined,
-}));
+vi.mock('../routes/admin/api', () => ({ useAdminMe: () => ({ data: undefined }) }));
+
+vi.mock('../lib/notify', () => ({ Toasts: renderToasts, useNotificationFeed: () => undefined }));
 
 vi.mock('../lib/sound', () => soundApi);
 

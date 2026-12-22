@@ -65,3 +65,29 @@ describe('scoped build order', () => {
     ).rejects.toThrow('aiur_build_order_invalid');
   });
 });
+
+describe('build activity', () => {
+  it('grants only the named members and reads with the grant, in that repository', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(response({ token: 'grant' }))
+      .mockResolvedValueOnce(response({ rows: [] }));
+    await createAiurClient(daemon, fetchImpl).buildActivity(
+      'creator-1',
+      { repository: 'owner/repo', members: ['10'] },
+      { resource: 'history', cursor: 'next' },
+    );
+    const [mintUrl, mint] = fetchImpl.mock.calls[0]!;
+    expect(mintUrl).toBe('http://127.0.0.1:4000/api/v1/build-activity/grants?project=owner%2Frepo');
+    expect(new Headers(mint?.headers).get('authorization')).toBe('Bearer supervisor');
+    expect(JSON.parse(String(mint?.body))).toEqual({
+      principal: 'creator-1',
+      repository: 'owner/repo',
+      members: ['10'],
+      expires_in: 60,
+    });
+    const [readUrl, read] = fetchImpl.mock.calls[1]!;
+    expect(readUrl).toBe('http://127.0.0.1:4000/api/v1/build-activity/history?cursor=next&project=owner%2Frepo');
+    expect(new Headers(read?.headers).get('authorization')).toBe('Bearer grant');
+  });
+});

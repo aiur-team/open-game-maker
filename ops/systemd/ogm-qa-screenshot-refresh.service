@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh private QA captures for current game releases
+After=network-online.target ogm-api.service ogm-games.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+ExecStart=@REPO@/ops/bin/ogm-qa-screenshot-refresh --repo @REPO@
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=infinity

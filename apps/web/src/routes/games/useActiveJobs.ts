@@ -31,7 +31,7 @@ export function useActiveJobs() {
 }
 
 export function nextActiveJobsPoll(jobs: JobView[] | undefined): number | false {
-  return jobs?.some((job) => !TERMINAL_JOB_STATES.has(job.state)) ? 10_000 : false;
+  return jobs?.some((job) => !TERMINAL_JOB_STATES.has(job.state)) ? 30_000 : false;
 }
 
 export function indexActiveJobs(jobs: JobView[]): Map<string, JobView> {

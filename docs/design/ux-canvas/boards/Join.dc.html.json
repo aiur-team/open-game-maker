@@ -1,0 +1,14 @@
+{
+  "id": "Join.dc.html",
+  "order": 3072,
+  "board": {
+    "x": 1410,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Invite / join",
+    "page": "start",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

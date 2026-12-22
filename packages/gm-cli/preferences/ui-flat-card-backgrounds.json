@@ -1,0 +1,16 @@
+{
+  "id": "ui-flat-card-backgrounds",
+  "date": "2026-12-18",
+  "quote": "remove all grey background gradients from all cards across the app. devices card has the correct style",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3385",
+  "scope": "role:ui",
+  "topic": "ui-card-background-gradient",
+  "value": "flat-no-gloss",
+  "owner_ticket": 3385,
+  "compatible_with": ["ui-dark-card-fills"],
+  "check": {
+    "kind": "review-only",
+    "reason": "apps/web/src/components/glass/flat-cards.test.ts fails a gloss layer on the shared card, row, list, album and chat-bubble selectors; a reviewer checks screen-level card styles outside that list."
+  },
+  "status": "active"
+}

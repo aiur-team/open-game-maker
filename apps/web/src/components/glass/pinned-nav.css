@@ -1,0 +1,34 @@
+.ogm-pinned-nav {
+  isolation: isolate;
+  background: transparent;
+  pointer-events: none;
+}
+
+.ogm-pinned-nav::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
+  content: '';
+  pointer-events: none;
+}
+
+.ogm-pinned-nav :is(h1, h2, h3) {
+  text-shadow:
+    0 1px 3px var(--ogm-ground-night),
+    0 0 12px var(--ogm-ground-night);
+}
+
+.ogm-pinned-nav :is(a, button, input, select, textarea, [role='button']) {
+  pointer-events: auto;
+}
+
+/* A header held to a centred column (Tasks on desktop) still fades the whole top edge (Kevin, 2026-12-20): the
+   band bleeds from the column to both window edges, so it has no hard sides while the controls stay in the column. */
+.ogm-pinned-nav.ogm-pinned-nav-column::before {
+  inset-inline: calc(50% - 50vw);
+}

@@ -5,7 +5,9 @@ import { Hono } from 'hono';
 
 import { serveAuthorizedBlob, type BlobHash } from '@ogm/blob-store';
 
+import { isPublicApiRequest } from '../app/browser-origins.js';
 import type { ApiBindings } from '../app/types.js';
+import { allowedPassiveMedia } from '../artifacts/app-origin.js';
 import { requireBlobSession } from './session.js';
 import { hookSecretFiles } from '../internal/bundle.js';
 import { daemonBlobRoutes } from './daemon.js';
@@ -20,6 +22,13 @@ export function blobRoutes(catalog: typeof isPublicCatalogThumbnail = isPublicCa
     .use('/sha256/*', async (c, next) => {
       await next();
       c.header('Cache-Control', c.res.status === 200 ? 'private, max-age=31536000, immutable' : 'private, no-store');
+      const asset = c.get('assetAuthenticated') === true;
+      if (c.res.status !== 200 || (!asset && !isPublicApiRequest(c.get('deps').config, c.req.url))) return;
+      const type = c.res.headers.get('Content-Type')?.split('/', 1)[0];
+      const embed = (type === 'image' || type === 'audio' || type === 'video') && allowedPassiveMedia(c, type);
+      c.header('Vary', 'Referer, Sec-Fetch-Site, Sec-Fetch-Mode, Sec-Fetch-Dest', { append: true });
+      // The cross-site asset origin's URL carries its pass, so the app (another site) may embed it.
+      c.header('Cross-Origin-Resource-Policy', embed ? (asset ? 'cross-origin' : 'same-site') : 'same-origin');
     })
     .get('/sha256/:hex', async (c) => {
       requireBlobSession(c);

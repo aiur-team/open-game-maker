@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   BLANK_STDDEV,
@@ -23,7 +23,9 @@ import {
   dragHealthStick,
   expectedHealthHttpError,
   healthCaptureFrame,
+  healthChromiumArgs,
   healthFrameReady,
+  healthFreshSignInPath,
   healthMenuError,
   healthAssetFailure,
   healthResource,
@@ -33,6 +35,7 @@ import {
   recordCaptureInterval,
   capturesStarved,
   redactHealthText,
+  USER_AGENTS,
   type CaptureInterval,
 } from '../../qa-health-check.js';
 import { readEnvFile } from '../publish/index.js';
@@ -46,15 +49,10 @@ import {
 import { tapGameStep } from '../../qa-tap-path.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
+import { healthContext } from '../../qa-phone-context.js';
+import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { samplePlayFrames } from '../../qa-play-frame-rate.js';
 import { measureScopedConcurrentFrames, sampleCanvasFrames } from '../../qa-concurrent-frame-control.js';
-
-const USER_AGENTS = {
-  iphone:
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
-  android:
-    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-} as const;
 
 type Device = keyof typeof USER_AGENTS;
 
@@ -82,7 +80,7 @@ export const command: GmCommand = {
     device: { type: 'string', help: 'iphone WebKit or android Chromium' },
     out: { type: 'string', help: 'failure still and diagnostic report directory' },
     'expect-build': { type: 'boolean', help: 'require the selected build to match the supplied build id' },
-    app: { type: 'string', help: 'app origin to open instead of OGM_APP_ORIGIN, such as the internal preview' },
+    app: { type: 'string', help: 'app origin to open instead of the QA origin (the tailnet preview)' },
   },
   async run(ctx, args, flags) {
     const [gameId, buildId] = args;
@@ -98,7 +96,6 @@ export const command: GmCommand = {
       typeof flags.out !== 'string'
     )
       throw new UsageError('game, build, role, device and output are required', 'gm help qa health-check');
-
     const out = resolve(ctx.cwd, flags.out);
     mkdirSync(out, { recursive: true });
     const failures: string[] = [];
@@ -159,7 +156,7 @@ export const command: GmCommand = {
     const shared = join(envDir, `qa-health-${role}.env`);
     const sessionFile = role === 'owner' && existsSync(shared) ? shared : existsSync(perGame) ? perGame : shared;
     const session = readEnvFile(sessionFile);
-    const app = (typeof flags.app === 'string' ? flags.app : api.OGM_APP_ORIGIN)?.replace(/\/$/u, '');
+    const app = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, typeof flags.app === 'string' ? flags.app : undefined);
     const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
     const safeText = (value: string) => {
       const withoutSession = session.OGM_QA_SESSION_COOKIE
@@ -197,6 +194,7 @@ export const command: GmCommand = {
       }
     };
     let apiRestartedAtMs: number | undefined;
+    let transfer: QaTransfer | undefined;
     const finish = () => {
       recordHttpFailures();
       const safeFailures = failures.map(safeText);
@@ -214,7 +212,7 @@ export const command: GmCommand = {
       const safeTrace = trace.map((entry) => ({ ...entry, t: safeText(entry.t) }));
       writeFileSync(
         join(out, 'health-check.json'),
-        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, observedReleaseIds: [...observedReleaseIds], missingBuildFiles: [...missingBuildFiles], gameFrameFaults: [...gameFrameFaults], buildDocumentLoaded, releaseTransportFailed, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
+        `${JSON.stringify({ gameId, buildId, observedBuild, observedBuildMatches, observedReleaseIds: [...observedReleaseIds], missingBuildFiles: [...missingBuildFiles], gameFrameFaults: [...gameFrameFaults], buildDocumentLoaded, releaseTransportFailed, role, actualRole, sessionUserHash, missingQaInvite, device, emulatedDeviceScaleFactor, gamesHostMapping, frameControl, gameFrames, gameFrameSample, frameReadiness, concurrentFrames, captureIntervals, transfer, failures: safeFailures, console: safeConsole, network: safeNetwork, httpErrors: safeHttpErrors, trace: safeTrace }, null, 2)}\n`,
       );
       if (ctx.json)
         printJson(ctx, {
@@ -229,6 +227,7 @@ export const command: GmCommand = {
           missingQaInvite,
           device,
           emulatedDeviceScaleFactor,
+          transfer,
           failures: safeFailures,
         });
       else {
@@ -242,10 +241,7 @@ export const command: GmCommand = {
     if (
       !app ||
       !games ||
-      !URL.canParse(app) ||
-      !URL.canParse(games) ||
-      !['http:', 'https:'].includes(new URL(app).protocol) ||
-      !['http:', 'https:'].includes(new URL(games).protocol)
+      ![app, games].every((origin) => URL.canParse(origin) && /^https?:$/u.test(new URL(origin).protocol))
     ) {
       failures.push('app or games origin is missing');
       return finish();
@@ -274,18 +270,17 @@ export const command: GmCommand = {
       let browser: Awaited<ReturnType<typeof verify.launch>> | undefined;
       try {
         let dns: Awaited<ReturnType<typeof healthChromiumDns>> | undefined;
-        if (device === 'android') {
-          try {
-            dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS');
-          } catch {
+        if (device === 'android' && new URL(app).hostname !== new URL(games).hostname) {
+          dns = await bounded(healthChromiumDns(games), 15_000, 'public DNS').catch(() => {
             throw new Error('public games host DNS unavailable');
-          }
+          });
         }
         gamesHostMapping = dns?.mapping;
+        const browserArgs = healthChromiumArgs(ctx.config.verifySoftwareGl, dns?.args);
         const launch =
           device === 'iphone'
             ? verify.launchWebkit()
-            : verify.launch(ctx.config.verifySoftwareGl, false, true, dns?.args);
+            : verify.launch(ctx.config.verifySoftwareGl, false, true, browserArgs);
         try {
           browser = await bounded(launch, 30_000, 'browser launch');
         } catch (error) {
@@ -302,19 +297,13 @@ export const command: GmCommand = {
           hostInconclusive = true;
           throw new Error('inconclusive: host frame control failed or fell below 20 fps');
         }
-        const context = await bounded(
-          browser.newContext({
-            viewport: { width: 390, height: 844 },
-            // Keep the CSS viewport while avoiding software WebKit's DPR 3 compositing starvation.
-            deviceScaleFactor: emulatedDeviceScaleFactor,
-            isMobile: true,
-            hasTouch: true,
-            userAgent: USER_AGENTS[device],
-            serviceWorkers: 'block',
-          }),
-          30_000,
+        const opened = await bounded(
+          healthContext(verify, browser, ctx, { device, deviceScaleFactor: emulatedDeviceScaleFactor, sessionFile }),
+          60_000,
           'browser context',
         );
+        const { context } = opened;
+        const readTransfer = watchTransfer(context, opened.cache);
         await bounded(
           context.addCookies([
             { name: session.OGM_QA_SESSION_COOKIE_NAME, value: session.OGM_QA_SESSION_COOKIE, url: app },
@@ -355,11 +344,7 @@ export const command: GmCommand = {
             (prefix) => url.pathname === prefix || url.pathname.startsWith(`${prefix}/`),
           );
         };
-        await context.route(isSaveUrl, async (route) => {
-          const method = route.request().method();
-          if (method === 'GET' || method === 'HEAD') return route.fallback();
-          return route.abort('blockedbyclient');
-        });
+        await opened.blockWrites(isSaveUrl);
         const page = await bounded(context.newPage(), 30_000, 'browser page');
         const deadline = setTimeout(
           () => {
@@ -485,13 +470,7 @@ export const command: GmCommand = {
               recorded.method === 'GET' &&
               status === 401 &&
               deniedUrl.origin === app &&
-              [
-                '/api/v1/me/core-commands',
-                '/api/v1/me/executor/thread',
-                '/api/v1/jobs',
-                '/api/v1/energy',
-                `/api/v1/games/${gameId}/commands`,
-              ].includes(deniedUrl.pathname)
+              healthFreshSignInPath(deniedUrl.pathname, gameId)
             ) {
               responseReadings.push(
                 bounded(response.json(), 2_000, 'denial body')
@@ -605,7 +584,8 @@ export const command: GmCommand = {
                         runtimeDir: ctx.config.runtimeDir,
                         device,
                         software: ctx.config.verifySoftwareGl,
-                        dnsArgs: dns?.args,
+                        dnsArgs: browserArgs,
+                        singleBrowser: ctx.env?.OGM_QA_SINGLE_BROWSER === '1',
                       },
                       () => canvas.evaluate(sampleCanvasFrames),
                     );
@@ -777,6 +757,7 @@ export const command: GmCommand = {
           }
           await page.screenshot({ path: join(out, 'end.png'), scale: 'css', timeout: 5_000 }).catch(() => undefined);
           await drainResponses();
+          transfer = await readTransfer();
           await bounded(context.close(), 5_000, 'browser context close').catch(() => {
             failures.push('browser context did not close');
           });

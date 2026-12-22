@@ -73,6 +73,53 @@ it('shows watcher state with a branch-id fallback and follows room phases', asyn
   expect(screen.queryByLabelText('Room status')).not.toBeInTheDocument();
 });
 
+/* open-games #1528: a guest who connected before the creator left a ready room that nobody could start. */
+it('gives Start to the first live seat, which is the only one the room takes it from, creator or not', () => {
+  const seat = (index: number, userId: string, connected = true) => ({
+    seat: index,
+    userId,
+    name: userId,
+    team: 0,
+    connected,
+    ready: true,
+    forfeited: false,
+    spectator: false,
+  });
+  const startFor = (userId: string, role: 'host' | 'peer', seats: ReturnType<typeof seat>[]) => {
+    const session = fakeSession();
+    const you = {
+      userId,
+      playerIndex: seats.findIndex((row) => row.userId === userId),
+      sessionId: `${userId}-session`,
+    };
+    const { unmount } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RoomLayer
+          camera="follow"
+          directEntry
+          gameTitle="Goblin Cellar"
+          onCamera={vi.fn()}
+          onLeave={vi.fn()}
+          onMode={vi.fn()}
+          onSelection={vi.fn()}
+          session={session}
+          snapshot={{ ...watcher, phase: 'playing', role, you, matchLobby: { seats, hasStarted: false } }}
+        />
+      </QueryClientProvider>,
+    );
+    const start = screen.queryByRole('button', { name: 'Start' });
+    if (start) fireEvent.click(start);
+    unmount();
+    return session.sent();
+  };
+  const guestFirst = [seat(0, 'watcher'), seat(1, 'owner')];
+  expect(startFor('watcher', 'peer', guestFirst)).toEqual([{ t: 'net.start.request' }]);
+  expect(startFor('owner', 'host', guestFirst)).toEqual([]);
+  expect(startFor('owner', 'host', [seat(0, 'watcher', false), seat(1, 'owner')])).toEqual([
+    { t: 'net.start.request' },
+  ]);
+});
+
 it('lets an invitee ready up in the room until the scheduled match takes over', () => {
   const client = new QueryClient();
   const session = fakeSession();
@@ -136,7 +183,7 @@ it('lets an invitee ready up in the room until the scheduled match takes over', 
   expect(ready).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(ready);
   expect(session.sent().at(-1)).toEqual({ t: 'net.ready', ready: false });
-  fireEvent.click(room.getByRole('button', { name: 'Leave room' }));
+  fireEvent.click(room.getByRole('button', { name: 'Exit' }));
   expect(leave).toHaveBeenCalledOnce();
 
   rerender(show(true, true));

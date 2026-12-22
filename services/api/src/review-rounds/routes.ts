@@ -1,3 +1,4 @@
+import { resourceOrigin } from '../app/browser-origins.js';
 import { dismissalDeadline } from './dismissal-deadline.js';
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -9,7 +10,6 @@ import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import { authorizedActivityGame, authorizedCreatorReviewGame, authorizedReviewGame } from '../games/authorize.js';
 import { editorBuildUrl, sliceUrl } from '../games/editor-url.js';
-import { currentPreview, listPreviews } from '../previews/store.js';
 import { answerRound, getRound, latestPublishedPrototypeRound, latestRoundForTicket } from './store.js';
 import { bindReviewEpisode, markReviewAnswered, readReviewEpisode } from './answer-guard.js';
 import { captureRoundTrack } from './capture-track.js';
@@ -17,7 +17,7 @@ import { logReviewFeedRefresh } from './feed-log.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
-
+import missingMediaRoutes from './missing-media.js';
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -29,6 +29,7 @@ const Answer = z
 
 type Media = { kind: string; ref: string; role?: 'target'; meta?: unknown; scenario?: string };
 export default new Hono<ApiBindings>()
+  .route('/', missingMediaRoutes)
   .get('/games/:gameId/review-play-check', async (c) => {
     const game = authorizedReviewGame(c);
     const deps = c.get('deps');
@@ -63,7 +64,7 @@ export default new Hono<ApiBindings>()
       if (!version || (target.searchParams.has('generation') && target.searchParams.get('generation') !== version))
         return c.json({ state: 'unchecked' });
       target.searchParams.set('generation', version);
-      const result = deps.reviewPlayGate?.(target.href, c.req.header('cookie'), requirePrincipal(c, ['user']).userId);
+      const result = deps.reviewPlayGate?.(target.href, requirePrincipal(c, ['user']).userId);
       return c.json(
         result?.state === 'pass' && result.generation !== version
           ? { state: 'unchecked' }
@@ -78,7 +79,7 @@ export default new Hono<ApiBindings>()
       if (!build) return c.json({ state: 'unchecked' });
       target.searchParams.set('build', build);
     }
-    const result = deps.reviewPlayGate?.(target.href, c.req.header('cookie'), requirePrincipal(c, ['user']).userId) ?? {
+    const result = deps.reviewPlayGate?.(target.href, requirePrincipal(c, ['user']).userId) ?? {
       state: 'unchecked' as const,
     };
     return c.json(result.state === 'pass' ? { ...result, url: target.href } : result);
@@ -109,7 +110,7 @@ export default new Hono<ApiBindings>()
             : sql`NOT EXISTS (SELECT 1 FROM review_dismissals WHERE round_id = ${schema.reviewRounds.id})`,
           historyTicket || activity
             ? undefined
-            : sql`NOT EXISTS (SELECT 1 FROM older_review_feedback WHERE round_id = ${schema.reviewRounds.id})`,
+            : sql`NOT EXISTS (SELECT 1 FROM older_review_feedback WHERE round_id = ${schema.reviewRounds.id}) AND NOT EXISTS (SELECT 1 FROM review_task_retirements WHERE kind = 'round' AND game_id = ${schema.reviewRounds.gameId} AND item_id = ${schema.reviewRounds.id} AND restored_at IS NULL)`,
           or(
             ne(schema.reviewRounds.category, 'gameplay'),
             sql`EXISTS (SELECT 1 FROM json_each(${schema.reviewRounds.media}) WHERE json_extract(value, '$.kind') = 'build')`,
@@ -164,7 +165,7 @@ export default new Hono<ApiBindings>()
               ...(item.role === 'target' ? { role: item.role } : {}),
               ...(item.meta === undefined ? {} : { meta: item.meta }),
               id: item.ref,
-              url: new URL(`/blobs/sha256/${item.ref.slice(7)}`, deps.config.appOrigin).href,
+              url: `${resourceOrigin(deps.config, c.req.raw).replace(/\/$/u, '')}/blobs/sha256/${item.ref.slice(7)}`,
             })),
         );
         const build = media.find((item) => item.kind === 'build');
@@ -190,10 +191,10 @@ export default new Hono<ApiBindings>()
           : null;
         const checkPlay =
           candidatePlay && (!liveUrl || liveVersion)
-            ? deps.reviewPlayGate?.(candidatePlay, c.req.header('cookie'), requirePrincipal(c, ['user']).userId)
+            ? deps.reviewPlayGate?.(candidatePlay, requirePrincipal(c, ['user']).userId)
             : undefined;
         const checkSlice = candidateSlice
-          ? deps.reviewPlayGate?.(candidateSlice, c.req.header('cookie'), requirePrincipal(c, ['user']).userId)
+          ? deps.reviewPlayGate?.(candidateSlice, requirePrincipal(c, ['user']).userId)
           : undefined;
         let checkedPlay = checkPlay?.state === 'pass' ? candidatePlay : null;
         if (checkedPlay && liveUrl) {
@@ -318,66 +319,6 @@ export default new Hono<ApiBindings>()
       ...(nextPhase ? { nextPhase: { phase: nextPhase.phase, ticket: nextPhase.ticket } } : {}),
       ...(latest && latest.id !== round.id && latest.verdict === null ? { newRound: true } : {}),
     });
-  })
-  .post('/games/:gameId/review-rounds/:id/missing-media', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
-    const deps = c.get('deps');
-    const round = getRound(deps.db, game.id, c.req.param('id'));
-    if (
-      !round ||
-      round.verdict !== null ||
-      deps.db.select().from(schema.reviewDismissals).where(eq(schema.reviewDismissals.roundId, round.id)).get()
-    )
-      throw new HttpError(404, 'review_round_not_found');
-    if (
-      (round.track === 'prototype-publish'
-        ? latestPublishedPrototypeRound(deps.db, game.id)
-        : latestRoundForTicket(deps.db, game.id, round.ticket)
-      )?.id !== round.id
-    )
-      throw new HttpError(409, 'review_round_superseded');
-    const media = JSON.parse(round.media) as Media[];
-    if (c.req.query('kind') === 'build' && round.track !== 'prototype-publish') {
-      const build = media.find((item) => item.kind === 'build' && item.ref !== '');
-      if (!build) throw new HttpError(409, 'review_changed');
-      if (build.ref === `live-${round.id}`) throw new HttpError(409, 'media_present');
-      const previews = await listPreviews(deps, game.id);
-      if (
-        previews.some(
-          (preview) =>
-            preview.ticket === round.ticket && preview.buildId === build.ref && currentPreview(deps, preview),
-        )
-      )
-        throw new HttpError(409, 'media_present');
-    } else if (
-      media.some(
-        (item) =>
-          (((['still', 'clip'].includes(item.kind) && item.role !== 'target') ||
-            (item.kind === 'audio' && round.audioVerified)) &&
-            /^sha256:[0-9a-f]{64}$/u.test(item.ref)) ||
-          (item.kind === 'build' && item.ref !== ''),
-      )
-    )
-      throw new HttpError(409, 'media_present');
-    const client = await deps.aiurClientForGame(game.id);
-    const currentRound = getRound(deps.db, game.id, round.id);
-    if (!currentRound || currentRound.verdict !== null) throw new HttpError(404, 'review_round_not_found');
-    if (
-      (round.track === 'prototype-publish'
-        ? latestPublishedPrototypeRound(deps.db, game.id)
-        : latestRoundForTicket(deps.db, game.id, round.ticket)
-      )?.id !== round.id
-    )
-      throw new HttpError(409, 'review_round_superseded');
-    const receipt = await client.message(
-      round.ticket,
-      'This creator review is missing media. Please add the media and resend it.',
-      `review-media:${round.id}`,
-      AbortSignal.timeout(15000),
-    );
-    if (receipt.warning) throw new HttpError(502, 'message_unconfirmed');
-    return c.json({ status: 'asked' });
   })
   .post('/games/:gameId/review-rounds/:id/answer', async (c) => {
     requireCommandOwner(c);

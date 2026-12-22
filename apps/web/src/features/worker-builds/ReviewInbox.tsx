@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import {
-  commandPath,
-  commandSource,
-  targetPath,
-  targetSource,
-  type ReviewCommand,
-  type ReviewTarget,
-} from './review-command';
+import { commandSource, targetPath, targetSource, type ReviewCommand, type ReviewTarget } from './review-command';
 import { GlassButton, GlassDialog, GlassOrb } from '../../components/glass';
 import { CommandReviewCard } from './CommandReviewCard';
+import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
-import { AnsweredReviewCard } from './AnsweredReviewCard';
+import { commandConversation } from './review-conversation-target';
+import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
+import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import { RoundCard } from '../../routes/review/RoundReviews';
-import type { WorkerReview } from './useWorkerReviews';
+import { linkedReviewProps, type WorkerReview } from './useWorkerReviews';
 import {
   useAnsweredReviews,
+  type AnsweredScope,
   type AnsweredCommand,
-  type SentReview,
   type SessionAnsweredCommand,
 } from './useAnsweredReviews';
 import type { WorkerBuild } from './BuildTracker';
@@ -44,7 +40,9 @@ export function ReviewInbox({
   initialTarget,
   embedded = false,
   onBusyChange,
+  onCurrentChange,
   creatorId,
+  answerScope,
 }: {
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
@@ -59,7 +57,9 @@ export function ReviewInbox({
   initialTarget?: ReviewTarget;
   embedded?: boolean;
   onBusyChange?(busy: boolean): void;
+  onCurrentChange?(review?: WorkerReview, command?: ReviewCommand, target?: ReviewTarget): void;
   creatorId?: string;
+  answerScope?: AnsweredScope;
 }) {
   const [conversation, setConversation] = useState<ConversationTarget>();
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set());
@@ -80,7 +80,7 @@ export function ReviewInbox({
   );
   const busy = sending;
   const [target, setTarget] = useState<ReviewTarget | undefined>(initialTarget);
-  const answeredReviewData = useAnsweredReviews(reviews, commands);
+  const answeredReviewData = useAnsweredReviews(reviews, commands, answerScope);
   const { savedCommands, sessionAnsweredCommands, rememberCommand } = answeredReviewData;
   const answeredReviews = reviews.filter((review) => answered.has(keyOf(review)));
   const answeredCommands = commands.filter((item) => answered.has(commandKey(item)));
@@ -89,46 +89,14 @@ export function ReviewInbox({
   const pendingTargets = targets.filter((item) => !answeredTickets.has(`${targetSource(item)}:${item.ticket}`));
   const queue = [
     ...pendingReviews.map((item) => ({ kind: 'review' as const, item, key: keyOf(item) })),
-    ...pendingCommands.map((item) => ({
-      kind: 'command' as const,
-      item,
-      key: commandKey(item),
-    })),
+    ...pendingCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
     ...pendingTargets.map((item) => ({
       kind: 'target' as const,
       item,
       key: `target:${targetSource(item)}:${item.ticket}`,
     })),
   ];
-  const answerRows = [
-    ...answeredReviews.map((item) => ({ kind: 'review' as const, item, key: `answered-review:${keyOf(item)}` })),
-    ...answeredCommands.map((item) => ({ kind: 'command' as const, item, key: commandKey(item) })),
-    ...savedCommands
-      .filter(
-        (item) =>
-          !answeredCommands.some(
-            (command) => commandSource(command) === item.gameId && command.decision_id === item.review.decision_id,
-          ),
-      )
-      .map((item) => ({ kind: 'saved-command' as const, item, key: `saved-command:${item.review.id}` })),
-    ...sessionAnsweredCommands
-      .filter(
-        ({ command: item }) =>
-          !answeredCommands.some(
-            (answeredCommand) =>
-              commandSource(answeredCommand) === commandSource(item) &&
-              answeredCommand.decision_id === item.decision_id,
-          ) &&
-          !savedCommands.some(
-            (saved) => saved.gameId === commandSource(item) && saved.review.decision_id === item.decision_id,
-          ),
-      )
-      .map((item) => ({
-        kind: 'session-command' as const,
-        item,
-        key: `session-command:${commandSource(item.command)}:${item.command.decision_id}`,
-      })),
-  ];
+  const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
   const missingPaths = [
     ...pendingReviews.flatMap((review) =>
       !readOnlyReviewGames.includes(review.gameId) &&
@@ -137,9 +105,7 @@ export function ReviewInbox({
       review.round.buildId !== `live-${review.round.id}` &&
       ((!review.round.media.some((item) => item.role !== 'target') && !review.round.buildId) ||
         Boolean(review.round.buildId))
-        ? [
-            `/games/${encodeURIComponent(review.gameId)}/review-rounds/${encodeURIComponent(review.round.id)}/missing-media${review.round.buildId ? '?kind=build' : ''}`,
-          ]
+        ? [roundMediaPath(review, Boolean(review.round.buildId))]
         : [],
     ),
     ...pendingCommands.flatMap((item) =>
@@ -147,7 +113,7 @@ export function ReviewInbox({
       item.text_only ||
       item.options.every(({ media, audio, audioClips, playable }) => media || audio || audioClips?.length || playable)
         ? []
-        : [commandPath(item, `/${encodeURIComponent(item.decision_id)}/missing-media`)],
+        : [commandMediaPath(item)],
     ),
     ...pendingTargets.map(targetPath),
   ];
@@ -163,6 +129,11 @@ export function ReviewInbox({
         ? `target:${targetSource(target)}:${target.ticket}`
         : undefined;
   const show = (entry: (typeof queue)[number] | (typeof answerRows)[number] | undefined) => {
+    onCurrentChange?.(
+      entry?.kind === 'review' ? entry.item : undefined,
+      entry?.kind === 'command' ? entry.item : undefined,
+      entry?.kind === 'target' ? entry.item : undefined,
+    );
     setCurrent(entry?.kind === 'review' ? entry.item : undefined);
     setCommand(
       entry?.kind === 'command'
@@ -200,38 +171,9 @@ export function ReviewInbox({
       )}
     </div>
   );
-  const collapsedAnswers = answerRows.length ? (
-    <section className="worker-review-answers" aria-label="Answered reviews">
-      {answerRows.map((entry) => {
-        const title =
-          entry.kind === 'saved-command'
-            ? entry.item.review.title
-            : entry.kind === 'session-command'
-              ? entry.item.command.title
-              : entry.kind === 'command'
-                ? entry.item.title
-                : entry.item.kind === 'standalone-preview'
-                  ? (entry.item.preview.title ?? `Ticket ${entry.item.preview.ticket}`)
-                  : (entry.item.round.question ?? `Ticket ${entry.item.round.ticket}`);
-        const answer =
-          entry.kind === 'saved-command'
-            ? `${entry.item.review.likes.map(({ label }) => `Liked ${label}`).join(', ')}${entry.item.review.dislikes.length ? ` · disliked ${entry.item.review.dislikes.map(({ label, reason }) => `${label}${reason ? `: ${reason}` : ''}`).join(', ')}` : ''}${entry.item.review.notes ? ` · ${entry.item.review.notes}` : ''}`
-            : entry.kind === 'review'
-              ? 'Answered in this session'
-              : entry.kind === 'session-command'
-                ? sentSummary(entry.item.command, entry.item.review)
-                : sentSummary(
-                    entry.item,
-                    sessionAnsweredCommands.find(
-                      ({ command: sent }) =>
-                        commandSource(sent) === commandSource(entry.item) &&
-                        sent.decision_id === entry.item.decision_id,
-                    )?.review,
-                  );
-        return <AnsweredReviewCard key={entry.key} title={title} summary={answer} onClick={() => show(entry)} />;
-      })}
-    </section>
-  ) : null;
+  const collapsedAnswers = (
+    <ReviewInboxAnswers answerRows={answerRows} sessionAnsweredCommands={sessionAnsweredCommands} onShow={show} />
+  );
   useEffect(() => {
     if (sending) return;
     if (current && !answered.has(keyOf(current))) {
@@ -247,6 +189,10 @@ export function ReviewInbox({
         if (!incomplete && !error) show(queue[0]);
       } else if (
         replacement.kind !== current.kind ||
+        replacement.taskCommand?.decision_id !== current.taskCommand?.decision_id ||
+        replacement.taskCommand?.version !== current.taskCommand?.version ||
+        replacement.taskCommand?.command_id !== current.taskCommand?.command_id ||
+        replacement.taskCommand?.job_id !== current.taskCommand?.job_id ||
         (replacement.kind !== 'standalone-preview' &&
           current.kind !== 'standalone-preview' &&
           replacement.round !== current.round) ||
@@ -313,6 +259,36 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
+  if (command && !('source' in command) && command.report && !readOnlyReviewGames.includes(command.game_id)) {
+    const unavailable = error && !commands.some((item) => commandKey(item) === commandKey(command));
+    const closeWhenIdle = () => {
+      if (!busy) onClose();
+    };
+    return (
+      <ReviewDialog
+        embedded={embedded}
+        title="Bug report"
+        className="build-review-dialog report-review-dialog"
+        onClose={closeWhenIdle}
+        renderHeading={hiddenReportHeading}
+      >
+        {unavailable ? (
+          <ReportUnavailable onClose={onClose} />
+        ) : (
+          <ReportReview
+            creatorId={creatorId}
+            key={commandKey(command)}
+            gameId={command.game_id}
+            command={command}
+            onClose={closeWhenIdle}
+            onSending={setSending}
+            onAnswered={() => setAnswered((seen) => new Set(seen).add(commandKey(command)))}
+            onNext={queue.some((entry) => entry.key !== activeKey) ? next : undefined}
+          />
+        )}
+      </ReviewDialog>
+    );
+  }
   if (command && 'source' in command && command.options.some((option) => option.playable)) {
     return (
       <ReviewDialog
@@ -365,6 +341,7 @@ export function ReviewInbox({
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
           <CommandReviewCard
+            onLedgerPending={(review) => rememberCommand(command, review, true)}
             key={`${commandSource(command)}:${command.decision_id}`}
             command={command}
             creatorId={creatorId}
@@ -376,15 +353,8 @@ export function ReviewInbox({
             onAnswered={(review) => {
               setAnswered((seen) => new Set(seen).add(commandKey(command)));
               rememberCommand(command, review);
-              if (!('source' in command) && command.ticket)
-                setConversation({ gameId: command.game_id, ticket: command.ticket, title: command.title });
-              else if ('source' in command && command.ticket)
-                setConversation({
-                  source: 'core',
-                  daemon: command.daemon,
-                  ticket: command.ticket,
-                  title: command.title,
-                });
+              const target = commandConversation(command, review.choice);
+              if (target) setConversation(target);
             }}
           />
         </div>
@@ -410,7 +380,7 @@ export function ReviewInbox({
             New round
           </p>
         ) : null}
-        {missingStatus(commandPath(command, `/${encodeURIComponent(command.decision_id)}/missing-media`))}
+        {missingStatus(commandMediaPath(command))}
       </ReviewDialog>
     );
   }
@@ -453,7 +423,7 @@ export function ReviewInbox({
       </ReviewDialog>
     );
   }
-  const done = () => {
+  const done = (decisionChoice?: string) => {
     const seen = new Set(answered).add(keyOf(current));
     setAnswered(seen);
     const ticket = current.kind === 'standalone-preview' ? current.preview.ticket : current.round.ticket;
@@ -462,6 +432,7 @@ export function ReviewInbox({
       gameId: current.gameId,
       ticket,
       title: current.kind === 'standalone-preview' ? (current.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+      decisionChoice,
     });
   };
   return (
@@ -489,13 +460,12 @@ export function ReviewInbox({
         !readOnlyReviewGames.includes(current.gameId) &&
         !current.round.media.some((item) => item.role !== 'target') &&
         !current.round.buildId ? (
-          missingStatus(
-            `/games/${encodeURIComponent(current.gameId)}/review-rounds/${encodeURIComponent(current.round.id)}/missing-media`,
-          )
+          missingStatus(roundMediaPath(current))
         ) : current.kind === 'round' ? (
           <div key={keyOf(current)}>
             <RoundCard
               gameId={current.gameId}
+              {...linkedReviewProps(current, creatorId)}
               round={current.round}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
@@ -507,14 +477,13 @@ export function ReviewInbox({
               current.round.buildId &&
               current.round.track !== 'prototype-publish' &&
               current.round.buildId !== `live-${current.round.id}` &&
-              missingStatus(
-                `/games/${encodeURIComponent(current.gameId)}/review-rounds/${encodeURIComponent(current.round.id)}/missing-media?kind=build`,
-              )}
+              missingStatus(roundMediaPath(current, true))}
           </div>
         ) : (
           <div key={keyOf(current)}>
             <PreviewCard
               gameId={current.gameId}
+              {...linkedReviewProps(current, creatorId)}
               preview={current.preview}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
@@ -530,32 +499,25 @@ export function ReviewInbox({
   );
 }
 
-function keyOf(review: WorkerReview): string {
-  return `${review.gameId}:${review.kind}:${review.kind === 'round' ? review.round.id : review.preview.buildId}`;
-}
-
 function revisionKeyOf(review: WorkerReview): string {
   return review.kind === 'preview' ? `${keyOf(review)}:${review.round.id}` : keyOf(review);
 }
 
-function commandKey(command: ReviewCommand): string {
-  return `command:${commandSource(command)}:${command.decision_id}:${command.version}`;
-}
+const hiddenReportHeading: NonNullable<ComponentProps<typeof GlassDialog>['renderHeading']> = (title, id) => (
+  <span id={id} hidden>
+    {title}
+  </span>
+);
 
-// The answer the deck just sent, in the ledger's words: what a core Command keeps, since only games have a ledger.
-function sentSummary(command: ReviewCommand, review: SentReview | undefined): string {
-  if (!review) return 'Answer saved in this session';
-  const label = (id: string) => command.options.find((option) => option.id === id)?.label ?? id;
-  return [
-    review.likes.map((id) => `Liked ${label(id)}`).join(', '),
-    review.dislikes.length
-      ? `disliked ${review.dislikes.map(({ option_id: id, reason }) => `${label(id)}${reason ? `: ${reason}` : ''}`).join(', ')}`
-      : '',
-    review.notes ?? '',
-    review.advance ? `Approved → ${review.advance[0]!.toUpperCase()}${review.advance.slice(1)}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+function ReportUnavailable({ onClose }: { onClose(): void }) {
+  return (
+    <>
+      <GlassOrb size="sm" className="worker-dialog-close" aria-label="Close" onClick={onClose}>
+        <Icon name="close" />
+      </GlassOrb>
+      <p role="alert">This report could not be loaded.</p>
+    </>
+  );
 }
 
 function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog> & { embedded: boolean }) {
@@ -612,7 +574,7 @@ function ReviewDialog({ embedded, ...props }: ComponentProps<typeof GlassDialog>
         }
       }}
     >
-      <h2>{props.title}</h2>
+      {props.renderHeading ? null : <h2>{props.title}</h2>}
       {props.children}
     </section>
   );

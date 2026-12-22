@@ -1,5 +1,5 @@
 import { checkedPlay, type PlayGateConfig } from './play-gate.ts';
-import { publishedPlayLink } from './published-play-link.ts';
+import { resolvePlay } from './resolve-play.ts';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
@@ -19,12 +19,15 @@ import { addAppPreview } from './app-preview.ts';
 import { isReviewable, selectCards, renderPage } from './build.ts';
 import { filesDelta } from './bundle.ts';
 import type { Card } from './cards.ts';
-import { commandMedia, encodeMedia, hashFile, MediaStager, stageTextPaths } from './media.ts';
+import { feedCards, type FeedCard } from './feeds.ts';
+import { commandMedia, encodeMedia, hashFile, MediaStager } from './media.ts';
 import { gateParityRounds } from './parity-round.ts';
 import { phaseFor, updatePhase } from './phase.ts';
 import { duplicateRounds, oneCardPerRound } from './rounds.ts';
-import { isComplete, readPicks, relayPicks, validatePick, type Pick } from './relay.ts';
-import { collectCommands, collectReviewTickets, feedCards, type Source } from './sources.ts';
+import { isComplete, readPicks, relayNote, relayPicks, validatePick, type Pick } from './relay.ts';
+import { collectCommands, collectReviewTickets, type Source } from './sources.ts';
+import { textMedia as makeTextMedia } from './text-media.ts';
+import { reviewFingerprint, updateUncarded } from './uncarded-audit.ts';
 
 interface Config {
   sources: Source[];
@@ -104,31 +107,7 @@ function build(config: Config): void {
   const paths = pathsFromLogs(config.decisionsLogs ?? []);
   const media = (items: unknown[]) => commandMedia(items, paths, stager);
   const invalidTextAudio: string[] = [];
-  const textMedia = (text: string) => {
-    const local = stageTextPaths(
-      text,
-      (path) => stager.stage(path),
-      (path) => {
-        invalidTextAudio.push(path);
-        console.error(`Quarantined invalid audio evidence: ${path}`);
-      },
-    );
-    const remote = [
-      ...text.matchAll(/https:\/\/[^\s)<>]+\.(png|jpe?g|webp|gif|mp4|webm|mp3|wav|ogg|m4a)(?:\?[^\s)<>]*)?/gi),
-    ].map((match) => ({
-      src: match[0],
-      kind: /^(mp4|webm)$/i.test(match[1]!)
-        ? ('video' as const)
-        : /^(mp3|wav|ogg|m4a)$/i.test(match[1]!)
-          ? ('audio' as const)
-          : ('img' as const),
-    }));
-    const markdownImages = [...text.matchAll(/!\[[^\]]*\]\((https:\/\/[^\s)]+)(?:\s+"[^"]*")?\)/g)].map((match) => ({
-      kind: 'img' as const,
-      src: match[1]!,
-    }));
-    return [...local, ...remote, ...markdownImages];
-  };
+  const textMedia = makeTextMedia(stager, invalidTextAudio);
   const quarantined: {
     repo: string;
     source?: string;
@@ -137,6 +116,7 @@ function build(config: Config): void {
     version?: number;
     reason: string;
   }[] = [];
+  const reviewTickets: Card[] = [];
   const open = sources.flatMap((source) => {
     const commands = collectCommands(source, run, media, (entry) => {
       quarantined.push(entry);
@@ -160,7 +140,9 @@ function build(config: Config): void {
         throw new Error(`Repair for Command ${entry.decision} was not confirmed`);
       throw new Error(`Repair for Command ${entry.decision} is pending; previous page remains available`);
     });
-    return [...commands, ...collectReviewTickets(source, run, textMedia)];
+    const tickets = collectReviewTickets(source, run, textMedia);
+    reviewTickets.push(...tickets);
+    return [...commands, ...tickets];
   });
   for (const [name, path] of Object.entries(config.feeds ?? {})) {
     if (!existsSync(path)) throw new Error(`Missing feed: ${path}`);
@@ -168,14 +150,10 @@ function build(config: Config): void {
   }
   if (config.playLinks && !existsSync(config.playLinks)) throw new Error('Missing play-links file');
   const playLinks = config.playLinks ? readJson<Record<string, string>>(config.playLinks, {}) : {};
-  for (const card of open) {
-    const explicitPlay = card.playSource === 'preview' || card.playSource === 'command';
-    delete card.playSource;
-    if (explicitPlay || !playLinks[card.key]) continue;
-    const url = new URL(playLinks[card.key]!);
-    if (url.protocol !== 'https:') throw new Error(`Invalid play link for ${card.key}`);
-    card.play = card.requiresPlay ? publishedPlayLink(url.href) : url.href;
-  }
+  resolvePlay(open, playLinks, sources, run);
+  const reviewSnapshot = reviewTickets.map((ticket) => structuredClone(ticket));
+  for (const ticket of reviewTickets) ticket.reviewAudit = reviewFingerprint(ticket);
+  updateUncarded(config.state, config.attention, reviewSnapshot, previousCards(config));
   const blockedKeys = new Set<string>();
   for (let i = open.length - 1; i >= 0; i--) {
     const card = open[i]!;
@@ -230,9 +208,15 @@ function build(config: Config): void {
     if (phase) card.phase = phase;
   }
   const picks = readJson<Record<string, number>>(join(config.state, 'picks-at.json'), {});
-  const previous = previousCards(config);
   const baselines = readJson<Record<string, { at: number; card: Card }>>(join(config.state, 'baselines.json'), {});
-  const selected = selectCards(open, previous, picks, Date.now(), baselines, blockedKeys);
+  const selected: FeedCard[] = selectCards(open, previousCards(config), picks, Date.now(), baselines, blockedKeys);
+  const openKeys = new Set(open.map((card) => card.key));
+  resolvePlay(
+    selected.filter((card) => card.prNumber && !openKeys.has(card.key)),
+    playLinks,
+    sources,
+    run,
+  );
   writeFileSync(join(config.state, 'quarantined-commands.json'), JSON.stringify(quarantined, null, 2) + '\n', {
     mode: 0o600,
   });
@@ -290,7 +274,14 @@ function build(config: Config): void {
   const bundle = { url: config.artifactUrl, file_path: page, root: config.output, files };
   writeFileSync(join(config.output, 'bundle.json'), JSON.stringify(bundle, null, 2));
   const pageHash = createHash('sha256').update(readFileSync(page)).digest('hex');
-  writeState(join(config.state, 'pending.json'), { current, files, cards, pageHash, published });
+  writeState(join(config.state, 'pending.json'), {
+    current,
+    files,
+    cards,
+    pageHash,
+    published,
+    reviewTickets: reviewSnapshot,
+  });
   console.log(`Built ${cards.length} cards; ${Object.keys(files).length} file changes`);
 }
 
@@ -381,7 +372,6 @@ async function relay(config: Config, path: string): Promise<void> {
     Object.values(pending).map((entry) => entry.pick),
     delivered,
     async (pick) => {
-      const words = [pick.label, pick.note].filter(Boolean).join('. ');
       if (pick.ticket === 0) run(config.message, [JSON.stringify(pick)], process.cwd());
       else {
         const published = pending[`${pick.key}@${pick.at}`]!.card;
@@ -392,10 +382,8 @@ async function relay(config: Config, path: string): Promise<void> {
         const marker = `${pick.key}@${pick.at}`;
         if (!decided.has(marker)) {
           updatePhase(pick, source, run);
-          run(
-            config.decide,
-            [source.decideRepo, String(pick.ticket), `Review-page pick, ${pick.key}: ${words}`],
-            source.checkout,
+          relayNote(config.state, pick, (text) =>
+            run(config.decide, [source.decideRepo, String(pick.ticket), text], source.checkout),
           );
           appendFileSync(decisionLedger, `${marker}\n`, { mode: 0o600 });
           decided.add(marker);
@@ -464,6 +452,7 @@ function record(config: Config, version: string): void {
     current: Record<string, string>;
     files: Record<string, string | null>;
     cards: Card[];
+    reviewTickets?: Card[];
     pageHash: string;
     published: Record<string, string>;
   } | null>(join(config.state, 'pending.json'), null);
@@ -480,6 +469,7 @@ function record(config: Config, version: string): void {
   }
   writeState(join(config.state, 'published.json'), published);
   writeState(join(config.state, 'cards.json'), pending.cards);
+  if (pending.reviewTickets) updateUncarded(config.state, config.attention, pending.reviewTickets, pending.cards, true);
   writeFileSync(join(config.state, 'version.txt'), `${version}\n`);
   unlinkSync(join(config.state, 'pending.json'));
 }

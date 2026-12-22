@@ -55,8 +55,33 @@ On a `lane:creative phase:mock` PR, every changed PNG/JPEG/WebP needs a changed 
 wrote; do not hand-write one. Composites you make from broker images (an aspect-set crop, a contact sheet) need their
 own record: copy the source image's record, set `file` to the composite and add `derived_from` and the tool you used.
 
+## Provenance receipts (adopting a mock into a game)
+
+The broker's reply carries an `ogm.asset-provenance/1` receipt for every image it wrote, under `receipts[<file>]`, and
+the script saves the primary's as `<out>/<id>.receipt.json`. It records the actual tool and model, `ai_generated: true`,
+an opaque `mock-report:<id>` prompt reference (never the prompt text), each pack reference as its collection card,
+member file and pin, and the output's SHA-256 as a blob identity (never a path). A set render, review file, workspace
+file or creator upload has no card, so its receipt says `lineage: unresolved`: the image can be drafted with, never
+cleared, until that evidence is added. A `processing: local-only` pack is a reference only on the broker's own Codex
+route (the scoped broker-mock exception); the paid comparison skips it.
+
+Unselected images stay in the review path. To put the selected one in a game:
+
+- **Unchanged copy:** `gm assets register <path> --receipt <out>/<id>.receipt.json`; the SHA must still match.
+- **Re-encoded, cropped or resized:** the bytes have a new SHA, so write a `kind: "derivative"` receipt for the new file
+  with the same `inputs`, `model`, `prompt` and `ai_generated`, `lineage` no better than the original's, and register
+  that. Keep the original receipt beside it: its `output.sha256` is the candidate the new file was made from.
+- A New Game logo or background is re-encoded by the API, which already does this: the private New Game context's
+  `logo.provenance.receipt` names the adopted bytes and `logo.provenance.candidate` is the broker's receipt.
+
 ## Limits and failures
 
+- The Executor broker supports the paid Nano Banana 3 comparison for image mocks. `--bakeoff auto` (default) skips
+  request IDs or output paths naming a sheet, frame, variant, strip, animation, walk or cycle. Use `--bakeoff off`
+  to skip the comparison or `--bakeoff on` to request it for a derivative. Both `auto` and `on` respect the fleet
+  and per-ticket caps. The per-ticket default is four comparisons per UTC day. The receipt's `bakeoff.file` names
+  a successful comparison and `bakeoff.skipped` gives the reason for a cap or request-based skip. The separate
+  repository `ogm-mock-broker` user unit has its own bake-off policy and ignores this flag.
 - Daily cap: 400 images across the fleet. A cap refusal is a blocker for the Executor, not a reason to switch tools.
 - `no answer from the mock broker` means the broker is down: write `Executor: mock broker not answering` in the workpad
   and continue independent work.

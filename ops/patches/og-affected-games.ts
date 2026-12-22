@@ -9,12 +9,14 @@ const [repo, base, head] = process.argv.slice(2);
 if (!repo || !base || !head) throw new Error('usage: og-affected-games.ts REPO BASE HEAD');
 const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
 const load = (rev: string, path: string) => yaml.parse(git('show', `${rev}:${path}`)) || {};
-const paths = git('diff', '--no-renames', '--name-only', base, head).trim().split('\n');
+const paths = git('diff', '--no-renames', '--name-only', '-z', base, head).split('\0').filter(Boolean);
 const games = new Set<string>();
 let shared = paths.some((p) => p === 'tsconfig.base.json' || p.startsWith('packages/'));
 for (const p of paths) {
   const match = /^games\/([^/]+)\//.exec(p);
   if (match) games.add(match[1]);
+  const inventory = /^docs\/([a-z0-9][a-z0-9-]*)\/decisions\.json$/.exec(p);
+  if (inventory) games.add(inventory[1]);
 }
 const changedOld = (old: Record<string, unknown>, next: Record<string, unknown>) =>
   Object.keys(old).some((k) => !(k in next) || JSON.stringify(old[k]) !== JSON.stringify(next[k]));
@@ -78,7 +80,7 @@ if (paths.some((p) => p.startsWith('vendor/core/'))) {
     shared = true;
 }
 if (shared) {
-  for (const path of git('ls-tree', '-r', '--name-only', head, '--', 'games/').split('\n')) {
+  for (const path of git('ls-tree', '-r', '--name-only', '-z', head, '--', 'games/').split('\0')) {
     const match = /^games\/([^/]+)\/package\.json$/.exec(path);
     if (match) games.add(match[1]);
   }

@@ -1,6 +1,7 @@
 import { expect, test, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { artifactShot } from './support/artifact-shot';
 
 // #1524: from an asset's detail, "Useful for a game" opens the CatFlag sheet (prototypes/ogm-glass/CatFlag.html):
 // pick one of the creator's games, write a note, send. The note must reach that game's agent through its ticket
@@ -92,7 +93,7 @@ test('flagging an asset sends the note, asset id and preview link to the chosen 
   ] as const) {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: testInfo.outputPath(`catalogue-flag-${width}x${height}.png`) });
+    await artifactShot(page, { path: testInfo.outputPath(`catalogue-flag-${width}x${height}.png`) });
   }
   await sheet.getByRole('button', { name: "Send to Blobs VS Blocks's agent" }).click();
 

@@ -63,10 +63,29 @@ export function readGames(userId: string | undefined): GameSummary[] | undefined
 export function saveGames(userId: string | undefined, games: GameSummary[]): void {
   if (!userId) return;
   try {
-    localStorage.setItem(prefix + userId, JSON.stringify(games));
+    localStorage.setItem(prefix + userId, JSON.stringify(games.map(withoutMediaGrants)));
   } catch {
     // Storage can be disabled or full; the live query still works.
   }
+}
+
+const isMediaGrant = (url: string | null | undefined) =>
+  /^https?:\/\/[^/]+\/m\/[\w-]+\/[\w-]+\/[\w-]+\//u.test(url ?? '');
+
+function withoutMediaGrants(game: GameSummary): GameSummary {
+  const hasGrant = (image: GameSummary['coverImage']) =>
+    !!image && Object.values(image.sources).some((entries) => entries.some((entry) => isMediaGrant(entry.path)));
+  const { tile, ...otherSlots } = game.slotImages ?? {};
+  const slotImages = tile && Object.values(tile).some(hasGrant) ? otherSlots : game.slotImages;
+  return {
+    ...game,
+    ...(isMediaGrant(game.coverUrl) ? { coverUrl: null } : {}),
+    ...(isMediaGrant(game.logoUrl) ? { logoUrl: null } : {}),
+    ...(isMediaGrant(game.trailerUrl) ? { trailerUrl: null } : {}),
+    ...(hasGrant(game.coverImage) ? { coverImage: null } : {}),
+    ...(hasGrant(game.logoImage) ? { logoImage: null } : {}),
+    ...(slotImages ? { slotImages } : {}),
+  };
 }
 
 export function preloadGames(userId: string | undefined): void {

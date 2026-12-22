@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Netlify bandwidth and QA automation hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+FixedRandomDelay=true
+AccuracySec=1us
+
+[Install]
+WantedBy=timers.target

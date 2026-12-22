@@ -1,141 +1,37 @@
 import { createHash } from 'node:crypto';
-import { posix } from 'node:path';
 
-import {
-  AssetsLockSchema,
-  PRIVATE_CATALOGUE_TILE_MARKER,
-  gameSourcePath,
-  gameSourcePrefix,
-  type AssetsLock,
-} from '@ogm/contracts';
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
+import { AssetsLockSchema, PRIVATE_CATALOGUE_TILE_MARKER, gameSourcePrefix, type AssetsLock } from '@ogm/contracts';
 
 import { mapConcurrent } from '../concurrency.js';
 import { GitHubRequestError } from '../github-request.js';
 import { normalizeGamePath } from '../paths.js';
 import type { GitHubRequest, Repository, Visibility } from '../types.js';
-import type { BoundaryActor, BoundaryFile, BoundaryFileStatus, BoundaryInput } from './types.js';
+import { baseInput, fileStatus } from './base-input.js';
+import { binaryFile, type BlobFactCache, decodeBase64, fetchBlob } from './blob-input.js';
+import { changedCoreFiles } from './core-pin.js';
+import { BoundaryInputError } from './input-error.js';
+import { gameRelative } from './game-relative.js';
+import { inventoryPath, selectedInventory } from './inventory-input.js';
+import { inspectPinnedFiles } from './pinned-files.js';
+import {
+  detectOverlay,
+  inlineTreeEntries,
+  layoutChanged,
+  ogmMetadataPath,
+  readCommitTree,
+  type TreeEntry,
+} from './overlay.js';
+import type { BoundaryActor, BoundaryFile, BoundaryInput } from './types.js';
 
-const MAX_TEXT_BYTES = 2 * 1024 * 1024;
-const BINARY_EXTENSIONS = new Set(['glb', 'bin', 'png', 'webp', 'ktx2', 'mp3', 'ogg', 'wav', 'ico', 'woff2']);
+export { BlobFactCache } from './blob-input.js';
+export { BoundaryInputError } from './input-error.js';
 
-type PullFile = { filename: string; status: string; sha: string };
-type Pull = { head: { sha: string }; draft: boolean };
-type Blob = { content: string; encoding: string; size: number };
+type PullFile = { filename: string; status: string; sha: string; previous_filename?: string };
+type Pull = { head: { sha: string }; base?: { sha: string }; draft: boolean };
 type Content = { content: string; encoding: string };
-type GitCommit = { tree: { sha: string } };
-type TreeEntry = { path?: string; mode?: string; type?: string; sha?: string; size?: number };
-type Tree = { truncated: boolean; tree: TreeEntry[] };
 
 export type PullSnapshot = { number: number; headSha: string; draft: boolean };
-
-export class BoundaryInputError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'BoundaryInputError';
-  }
-}
-
-function decodeBase64(content: string, encoding: string): Buffer {
-  if (encoding !== 'base64') throw new BoundaryInputError('github blob encoding is not base64');
-  return Buffer.from(content.replaceAll('\n', ''), 'base64');
-}
-
-function fileStatus(status: string): BoundaryFileStatus {
-  if (status === 'added' || status === 'removed' || status === 'renamed') return status;
-  if (status === 'copied') return 'added';
-  return 'modified';
-}
-
-function binaryExtension(path: string): boolean {
-  return BINARY_EXTENSIONS.has(posix.extname(path).slice(1).toLocaleLowerCase());
-}
-
-function binaryFile(path: string, content: Buffer): boolean {
-  return binaryExtension(path) || content.includes(0);
-}
-
-type BlobFacts = { bytes: number; sha256: string; nul: boolean; privateCatalogueTile?: boolean; text?: string };
-
-// A git blob sha names its bytes, so the facts read from one never change. Release checks of a mostly unchanged game
-// tree reuse them instead of refetching every blob and spending the App's hourly GitHub budget (#2360).
-export class BlobFactCache {
-  readonly #entries = new Map<string, BlobFacts>();
-  readonly #maxBytes: number;
-  #bytes = 0;
-
-  constructor(maxBytes = 64 * 1024 * 1024) {
-    this.#maxBytes = maxBytes;
-  }
-
-  static #cost(facts: BlobFacts): number {
-    return 256 + (facts.text?.length ?? 0) * 2;
-  }
-
-  get(key: string): BlobFacts | undefined {
-    const facts = this.#entries.get(key);
-    if (facts === undefined) return undefined;
-    this.#entries.delete(key);
-    this.#entries.set(key, facts);
-    return facts;
-  }
-
-  set(key: string, facts: BlobFacts): void {
-    const cost = BlobFactCache.#cost(facts);
-    if (cost > this.#maxBytes) return;
-    const previous = this.#entries.get(key);
-    if (previous !== undefined) {
-      this.#bytes -= BlobFactCache.#cost(previous);
-      this.#entries.delete(key);
-    }
-    this.#entries.set(key, facts);
-    this.#bytes += cost;
-    for (const [oldest, value] of this.#entries) {
-      if (this.#bytes <= this.#maxBytes) break;
-      this.#entries.delete(oldest);
-      this.#bytes -= BlobFactCache.#cost(value);
-    }
-  }
-}
-
-const sharedBlobFacts = new BlobFactCache();
-
-async function fetchBlob(
-  request: GitHubRequest,
-  repository: Repository,
-  sha: string,
-  path: string,
-  cache: BlobFactCache = sharedBlobFacts,
-): Promise<BoundaryFile> {
-  const key = `${repository.owner}/${repository.name}@${sha}`.toLocaleLowerCase();
-  let facts = cache.get(key);
-  if (facts === undefined) {
-    const response = await request<Blob>('GET /repos/{owner}/{repo}/git/blobs/{file_sha}', {
-      ...repository,
-      repo: repository.name,
-      file_sha: sha,
-    });
-    const raw = decodeBase64(response.data.content, response.data.encoding);
-    const nul = raw.includes(0);
-    facts = {
-      bytes: response.data.size,
-      sha256: createHash('sha256').update(raw).digest('hex'),
-      nul,
-      ...(raw.includes(PRIVATE_CATALOGUE_TILE_MARKER) ? { privateCatalogueTile: true } : {}),
-      ...(raw.byteLength <= MAX_TEXT_BYTES && !nul ? { text: raw.toString('utf8') } : {}),
-    };
-    cache.set(key, facts);
-  }
-  const binary = binaryExtension(path) || facts.nul;
-  return {
-    path,
-    status: 'modified',
-    bytes: facts.bytes,
-    sha256: facts.sha256,
-    binary,
-    ...(facts.privateCatalogueTile ? { privateCatalogueTile: true } : {}),
-    ...(facts.text !== undefined && !binary ? { content: facts.text } : {}),
-  };
-}
 
 export async function pullChangedFiles(
   request: GitHubRequest,
@@ -156,43 +52,89 @@ export async function pullChangedFiles(
   }
 }
 
-async function readLockfile(request: GitHubRequest, repository: Repository, ref: string): Promise<AssetsLock | null> {
+function parseLockfile(raw: string): AssetsLock {
+  const parsed = AssetsLockSchema.safeParse(JSON.parse(raw));
+  if (!parsed.success) throw new BoundaryInputError('assets.lock.json is invalid');
+  for (const entry of parsed.data.assets) {
+    entry.path = gameRelative(entry.path, undefined);
+    for (const file of entry.files ?? []) file.path = gameRelative(file.path, undefined);
+  }
+  return parsed.data;
+}
+
+async function readLockfile(
+  request: GitHubRequest,
+  repository: Repository,
+  ref: string,
+  gamePath?: string,
+  tree?: TreeEntry[],
+): Promise<AssetsLock | null> {
+  const ogmDir = tree && detectOverlay(tree, gamePath);
+  const lockPath = ogmMetadataPath({ gamePath, ogmDir }, 'assets.lock.json');
+  if (ogmDir) {
+    const entry = tree!.find(({ path }) => path === lockPath);
+    if (!entry?.sha) throw new BoundaryInputError('overlay lock is missing');
+    const lock = await fetchBlob(request, repository, entry.sha, lockPath);
+    if (lock.content === undefined) throw new BoundaryInputError('overlay lock is invalid');
+    return parseLockfile(lock.content);
+  }
   let response;
   try {
     response = await request<Content>('GET /repos/{owner}/{repo}/contents/{path}', {
       ...repository,
       repo: repository.name,
-      path: 'assets.lock.json',
+      path: lockPath,
       ref,
     });
   } catch (error) {
     if (error instanceof GitHubRequestError && error.status === 404) return null;
     throw error;
   }
-  const raw = decodeBase64(response.data.content, response.data.encoding).toString('utf8');
-  const parsed = AssetsLockSchema.safeParse(JSON.parse(raw));
-  if (!parsed.success) throw new BoundaryInputError('assets.lock.json is invalid');
-  return parsed.data;
+  return parseLockfile(decodeBase64(response.data.content, response.data.encoding).toString('utf8'));
 }
 
-function baseInput(input: {
-  actor?: BoundaryActor;
-  blocklist: ReadonlySet<string> | null;
-  draft: boolean;
-  files: BoundaryFile[];
-  lockfile: AssetsLock | null;
-  profileNames: string[];
-  visibility: Visibility;
-  mode: 'diff' | 'tree';
-  gamePath?: string;
-  promotion?: boolean;
-}): BoundaryInput {
-  return {
-    actor: input.actor ?? 'agent',
-    ...input,
-    ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
-    ...(input.promotion === true ? { promotion: true } : {}),
-  };
+async function mergeBase(request: GitHubRequest, repository: Repository, base: string, head: string): Promise<string> {
+  const result = await request<{ merge_base_commit?: { sha?: string } }>(
+    'GET /repos/{owner}/{repo}/compare/{basehead}',
+    { ...repository, repo: repository.name, basehead: `${base}...${head}` },
+  );
+  if (!result.data.merge_base_commit?.sha) throw new BoundaryInputError('pull request merge base is missing');
+  return result.data.merge_base_commit.sha;
+}
+
+async function diffFiles(
+  request: GitHubRequest,
+  repository: Repository,
+  changed: PullFile[],
+  tree?: TreeEntry[],
+): Promise<BoundaryFile[]> {
+  const headEntries = tree && new Map(tree.map((entry) => [entry.path, entry]));
+  return (
+    await mapConcurrent(changed, 8, async (changedFile): Promise<BoundaryFile[]> => {
+      const status = fileStatus(changedFile.status);
+      const removed = (path: string): BoundaryFile => {
+        const entry = headEntries?.get(path);
+        if (entry && entry.type !== 'tree')
+          throw new BoundaryInputError('removed file is still present in the pull request head tree');
+        return { path, status: 'removed', bytes: 0, sha256: '', binary: false };
+      };
+      if (status === 'removed') {
+        return [removed(changedFile.filename)];
+      }
+      const entry = headEntries?.get(changedFile.filename);
+      if (headEntries && (!entry || entry.sha !== changedFile.sha || entry.type !== 'blob')) {
+        throw new BoundaryInputError('changed file does not match the pull request head tree');
+      }
+      const file: BoundaryFile = {
+        ...(await fetchBlob(request, repository, changedFile.sha, changedFile.filename)),
+        status,
+        ...(entry?.mode === undefined ? {} : { mode: entry.mode }),
+      };
+      if (status !== 'renamed') return [file];
+      if (!changedFile.previous_filename) throw new BoundaryInputError('renamed file has no previous path');
+      return [removed(changedFile.previous_filename), file];
+    })
+  ).flat();
 }
 
 export async function buildDiffInput(options: {
@@ -206,8 +148,10 @@ export async function buildDiffInput(options: {
   gamePath?: string;
   promotion?: boolean;
   changed?: PullFile[];
+  fileGrants?: HostFileGrant[] | undefined;
 }): Promise<{ headSha: string; input: BoundaryInput }> {
   let pull = options.pull;
+  let baseSha: string | undefined;
   if (pull === undefined) {
     const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
       ...options.repository,
@@ -219,25 +163,56 @@ export async function buildDiffInput(options: {
       headSha: response.data.head.sha,
       draft: response.data.draft,
     };
+    baseSha = response.data.base?.sha;
   }
   const changed = options.changed ?? (await pullChangedFiles(options.request, options.repository, options.prNumber));
-  const files = await mapConcurrent(changed, 8, async (changedFile): Promise<BoundaryFile> => {
-    const status = fileStatus(changedFile.status);
-    if (status === 'removed') {
-      return {
-        path: changedFile.filename,
-        status,
-        bytes: 0,
-        sha256: '',
-        binary: false,
-      };
+  const tree =
+    options.gamePath === '' ? await readCommitTree(options.request, options.repository, pull.headSha) : undefined;
+  const ogmDir = tree && detectOverlay(tree, options.gamePath);
+  if (tree) {
+    const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+      ...options.repository,
+      repo: options.repository.name,
+      pull_number: options.prNumber,
+    });
+    if (response.data.head.sha !== pull.headSha) throw new BoundaryInputError('pull request head changed');
+    baseSha = response.data.base?.sha;
+  }
+  const files = await diffFiles(options.request, options.repository, changed, tree);
+  const lockfile = await readLockfile(options.request, options.repository, pull.headSha, options.gamePath, tree);
+  const inventoryText = await selectedInventory({ ...options, files, ref: pull.headSha, ogmDir, tree });
+  const selectedLockPath = ogmMetadataPath({ gamePath: options.gamePath, ogmDir }, 'assets.lock.json');
+  const lockChanged = changed.some(
+    (file) =>
+      file.filename === selectedLockPath ||
+      file.previous_filename === selectedLockPath ||
+      (tree && (layoutChanged(file.filename) || layoutChanged(file.previous_filename))),
+  );
+  let baseLockfile: AssetsLock | null | undefined;
+  if (lockChanged) {
+    if (baseSha === undefined) {
+      const response = await options.request<Pull>('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+        ...options.repository,
+        repo: options.repository.name,
+        pull_number: options.prNumber,
+      });
+      if (response.data.head.sha !== pull.headSha) throw new BoundaryInputError('pull request head changed');
+      baseSha = response.data.base?.sha;
     }
-    return {
-      ...(await fetchBlob(options.request, options.repository, changedFile.sha, changedFile.filename)),
-      status,
-    };
+    if (baseSha === undefined) throw new BoundaryInputError('pull request base is missing');
+    const fork = await mergeBase(options.request, options.repository, baseSha, pull.headSha);
+    const baseTree = tree && (await readCommitTree(options.request, options.repository, fork));
+    baseLockfile = await readLockfile(options.request, options.repository, fork, options.gamePath, baseTree);
+  }
+  const pinnedSnapshot = await inspectPinnedFiles({
+    ...options,
+    ref: pull.headSha,
+    files,
+    baseLockfile,
+    lockfile,
+    verifyChangedModes: true,
+    tree,
   });
-  const lockfile = await readLockfile(options.request, options.repository, pull.headSha);
   return {
     headSha: pull.headSha,
     input: baseInput({
@@ -246,9 +221,15 @@ export async function buildDiffInput(options: {
       draft: pull.draft,
       files,
       lockfile,
+      ...(inventoryText === undefined ? {} : { inventoryText }),
+      ...(baseLockfile === undefined ? {} : { baseLockfile }),
+      ...pinnedSnapshot,
+      ...(await changedCoreFiles({ ...options, ogmDir, tree, changed })),
       profileNames: options.profileNames,
       visibility: options.repository.visibility,
       mode: 'diff',
+      fileGrants: options.fileGrants,
+      ...(ogmDir === undefined ? {} : { ogmDir }),
       ...(options.gamePath === undefined ? {} : { gamePath: options.gamePath }),
       ...(options.promotion === true ? { promotion: true } : {}),
     }),
@@ -266,20 +247,10 @@ export async function buildTreeInput(options: {
   gamePath?: string;
   blobCache?: BlobFactCache;
 }): Promise<BoundaryInput> {
-  const commit = await options.request<GitCommit>('GET /repos/{owner}/{repo}/git/commits/{commit_sha}', {
-    ...options.repository,
-    repo: options.repository.name,
-    commit_sha: options.sha,
-  });
-  const response = await options.request<Tree>('GET /repos/{owner}/{repo}/git/trees/{tree_sha}', {
-    ...options.repository,
-    repo: options.repository.name,
-    tree_sha: commit.data.tree.sha,
-    recursive: '1',
-  });
-  if (response.data.truncated) throw new BoundaryInputError('github tree response is truncated');
+  const tree = await readCommitTree(options.request, options.repository, options.sha);
+  const ogmDir = detectOverlay(tree, options.gamePath);
 
-  const blobs = response.data.tree.filter(
+  const blobs = tree.filter(
     (entry): entry is TreeEntry & Required<Pick<TreeEntry, 'path' | 'sha'>> =>
       entry.type === 'blob' &&
       entry.path !== undefined &&
@@ -291,16 +262,13 @@ export async function buildTreeInput(options: {
     status: 'added',
     mode: entry.mode,
   }));
-  const lockfilePath =
-    options.gamePath === undefined
-      ? 'assets.lock.json'
-      : gameSourcePath(normalizeGamePath(options.gamePath), 'assets.lock.json');
-  const lockFile = files.find(({ path }) => path === lockfilePath);
+  const lockFile = files.find(
+    ({ path }) => path === ogmMetadataPath({ gamePath: options.gamePath, ogmDir }, 'assets.lock.json'),
+  );
+  const inventoryFile = files.find(({ path }) => path === inventoryPath(options.gamePath, ogmDir));
   let lockfile: AssetsLock | null = null;
   if (lockFile?.content !== undefined) {
-    const parsed = AssetsLockSchema.safeParse(JSON.parse(lockFile.content));
-    if (!parsed.success) throw new BoundaryInputError('assets.lock.json is invalid');
-    lockfile = parsed.data;
+    lockfile = parseLockfile(lockFile.content);
   }
   return baseInput({
     actor: options.actor,
@@ -308,9 +276,13 @@ export async function buildTreeInput(options: {
     draft: false,
     files,
     lockfile,
+    ...(inventoryFile
+      ? { inventoryText: inventoryFile.mode === '120000' ? null : (inventoryFile.content ?? null) }
+      : {}),
     profileNames: options.profileNames,
     visibility: options.visibility ?? options.repository.visibility,
     mode: 'tree',
+    ...(ogmDir === undefined ? {} : { ogmDir }),
     ...(options.gamePath === undefined ? {} : { gamePath: options.gamePath }),
   });
 }
@@ -327,15 +299,46 @@ export async function buildInlineDiffInput(options: {
   promotion?: boolean;
 }): Promise<BoundaryInput> {
   const files = inlineFiles(options.files);
+  const tree =
+    options.gamePath === '' ? await readCommitTree(options.request, options.repository, options.baseSha) : undefined;
+  const ogmDir = tree && detectOverlay(inlineTreeEntries(files, tree), options.gamePath);
+  const selectedLockPath = ogmMetadataPath({ gamePath: options.gamePath, ogmDir }, 'assets.lock.json');
+  const changedLocks = options.files.filter(({ path }) => gameRelative(path, undefined) === selectedLockPath);
+  if (changedLocks.length > 1) throw new BoundaryInputError('duplicate assets.lock.json changes');
+  const changedLock = changedLocks[0];
+  const baseLockfile = await readLockfile(options.request, options.repository, options.baseSha, options.gamePath, tree);
+  const lockfile = changedLock ? parseLockfile(changedLock.content) : baseLockfile;
+  const changedInventories = files.filter(
+    ({ path }) => gameRelative(path, undefined) === inventoryPath(options.gamePath, ogmDir),
+  );
+  if (changedInventories.length > 1) throw new BoundaryInputError('duplicate asset inventory changes');
+  const inventoryText = await selectedInventory({ ...options, files, ref: options.baseSha, ogmDir, tree });
+  const pinnedSnapshot = changedLock
+    ? await inspectPinnedFiles({
+        request: options.request,
+        repository: options.repository,
+        ref: options.baseSha,
+        gamePath: options.gamePath,
+        files,
+        baseLockfile,
+        lockfile,
+        tree,
+      })
+    : undefined;
   return baseInput({
     actor: options.actor,
     blocklist: options.blocklist,
     draft: false,
     files,
-    lockfile: await readLockfile(options.request, options.repository, options.baseSha),
+    exactFiles: true,
+    lockfile,
+    ...(inventoryText === undefined ? {} : { inventoryText }),
+    ...(changedLock ? { baseLockfile } : {}),
+    ...pinnedSnapshot,
     profileNames: options.profileNames,
     visibility: options.repository.visibility,
     mode: 'diff',
+    ...(ogmDir === undefined ? {} : { ogmDir }),
     ...(options.gamePath === undefined ? {} : { gamePath: options.gamePath }),
     ...(options.promotion === true ? { promotion: true } : {}),
   });
@@ -366,12 +369,14 @@ export function buildInlineTreeInput(options: {
   visibility: Visibility;
 }): BoundaryInput {
   const files = inlineFiles(options.files).map((file) => ({ ...file, status: 'added' as const }));
-  const lockFile = files.find(({ path }) => path === 'assets.lock.json');
+  const ogmDir = detectOverlay(inlineTreeEntries(files));
+  const lockFile = files.find(({ path }) => path === ogmMetadataPath({ ogmDir }, 'assets.lock.json'));
+  const inventories = files.filter(({ path }) => gameRelative(path, undefined) === inventoryPath(undefined, ogmDir));
+  if (inventories.length > 1) throw new BoundaryInputError('duplicate asset inventory files');
+  const inventoryFile = inventories[0];
   let lockfile: AssetsLock | null = null;
   if (lockFile?.content !== undefined) {
-    const parsed = AssetsLockSchema.safeParse(JSON.parse(lockFile.content));
-    if (!parsed.success) throw new BoundaryInputError('assets.lock.json is invalid');
-    lockfile = parsed.data;
+    lockfile = parseLockfile(lockFile.content);
   }
   return baseInput({
     actor: options.actor,
@@ -379,9 +384,13 @@ export function buildInlineTreeInput(options: {
     draft: false,
     files,
     lockfile,
+    ...(inventoryFile
+      ? { inventoryText: inventoryFile.mode === '120000' ? null : (inventoryFile.content ?? null) }
+      : {}),
     profileNames: options.profileNames,
     visibility: options.visibility,
     mode: 'tree',
+    ...(ogmDir === undefined ? {} : { ogmDir }),
   });
 }
 

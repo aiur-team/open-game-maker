@@ -23,6 +23,8 @@ export async function release(op: ExtractCommitOp<'release'>, context: Operation
     repository,
     sha: op.sha,
     gamePath: folder,
+    ...(op.privateInstance === true ? { privateInstance: true } : {}),
+    hostFileGrants: op.hostFileGrants,
   });
   if (!verdict.allowed) return { ok: false, verdict };
 

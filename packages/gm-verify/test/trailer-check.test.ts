@@ -5,7 +5,8 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { checkTrailer, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from '../src/trailer-check.js';
+import { arcFailures, checkTrailer, TRAILER_FILE, TRAILER_RECORD, trailerRecord } from '../src/trailer-check.js';
+import { writeTrailerMusic } from '../src/trailer-music.js';
 
 const ffmpegAvailable = ['ffmpeg', 'ffprobe'].every(
   (binary) => spawnSync(binary, ['-version'], { stdio: 'ignore' }).status === 0,
@@ -30,10 +31,16 @@ function trailer(
     level?: string;
     pixFmt?: string;
     faststart?: boolean;
+    musicRestartAt?: number;
   } = {},
 ) {
   const seconds = options.seconds ?? 15;
   const file = join(dir, options.file ?? TRAILER_FILE);
+  const restartAt = options.musicRestartAt;
+  // A rising tone makes a source reset at the cut audible, even with no silence between clips.
+  const audio = restartAt
+    ? `aevalsrc=0.2*sin(2*PI*(220*t+8*mod(t\\,${restartAt})^2)):d=${seconds}`
+    : `sine=duration=${seconds}`;
   execFileSync('ffmpeg', [
     '-loglevel',
     'error',
@@ -42,7 +49,7 @@ function trailer(
     'lavfi',
     '-i',
     `color=green:size=${size}:duration=${seconds}:rate=2`,
-    ...(options.audio === false ? [] : ['-f', 'lavfi', '-i', `sine=duration=${seconds}`, '-c:a', 'aac']),
+    ...(options.audio === false ? [] : ['-f', 'lavfi', '-i', audio, '-c:a', 'aac']),
     '-c:v',
     options.codec ?? 'libx264',
     '-preset',
@@ -54,11 +61,29 @@ function trailer(
     '-shortest',
     file,
   ]);
-  if (options.record !== false)
+  const record = trailerRecord(
+    readFileSync(file),
+    2,
+    none,
+    restartAt ? [{ seconds: restartAt }, { seconds: seconds - restartAt }] : [{ scenario: 'combo', seconds }],
+  );
+  if (options.record !== false) writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify(record));
+  const source = 'fixture-tone';
+  if (restartAt) {
     writeFileSync(
-      join(dir, TRAILER_RECORD),
-      JSON.stringify(trailerRecord(readFileSync(file), 2, none, [{ scenario: 'combo', seconds }])),
+      join(dir, 'trailer-landscape.music.json'),
+      JSON.stringify({
+        version: 1,
+        sha256: record.sha256,
+        segments: [
+          { source, start: 0, end: restartAt, sourceStart: 0 },
+          { source, start: restartAt, end: seconds, sourceStart: 0 },
+        ],
+      }),
     );
+  } else {
+    writeTrailerMusic(file, seconds, [{ source, start: 0, end: seconds, sourceStart: 0 }]);
+  }
 }
 
 it('fails when the trailer is missing, before needing ffprobe', () => {
@@ -73,6 +98,55 @@ it.skipIf(!ffmpegAvailable)(
   },
   60_000,
 );
+
+it.skipIf(!ffmpegAvailable)(
+  'rejects an AAC soundtrack that restarts at a scene cut (requires ffmpeg)',
+  () => {
+    trailer('1280x720', { musicRestartAt: 8 });
+    expect(checkTrailer(dir, none)).toEqual([
+      'music discontinuity at 8s: a track change or restart needs a crossfade of at least one beat',
+    ]);
+  },
+  60_000,
+);
+
+it.skipIf(!ffmpegAvailable)(
+  'fails without a music record for the delivered MP4 (requires ffmpeg)',
+  () => {
+    trailer('1280x720');
+    const proof = join(dir, 'trailer-landscape.music.json');
+    const record = JSON.parse(readFileSync(proof, 'utf8')) as { sha256: string };
+    writeFileSync(proof, JSON.stringify({ ...record, sha256: '0'.repeat(64) }));
+    expect(checkTrailer(dir, none)).toEqual([
+      'trailer-landscape.music.json records a different video; capture or assemble the trailer again',
+    ]);
+    rmSync(proof);
+    expect(checkTrailer(dir, none)).toEqual([
+      'trailer-landscape.music.json is missing; capture or assemble the trailer again',
+    ]);
+  },
+  60_000,
+);
+
+it('allows a planned crossfade only on the outgoing phrase boundary and for at least one beat', () => {
+  const file = join(dir, TRAILER_FILE);
+  writeFileSync(file, 'fixture');
+  const outro = { source: 'world', start: 0, end: 8.5, bpm: 120, sourceStart: 0 };
+  const intro = { source: 'battle', start: 8, end: 15, bpm: 120, sourceStart: 4, crossfade: 0.5 };
+  expect(writeTrailerMusic(file, 15, [outro, intro])).toBe(join(dir, 'trailer-landscape.music.json'));
+  expect(() =>
+    writeTrailerMusic(file, 15, [
+      { ...outro, end: 8.25 },
+      { ...intro, crossfade: 0.25 },
+    ]),
+  ).toThrow('crossfade of at least one beat');
+  expect(() =>
+    writeTrailerMusic(file, 15, [
+      { ...outro, end: 7.5 },
+      { ...intro, start: 7 },
+    ]),
+  ).toThrow('crossfade must start on a phrase boundary');
+});
 
 it.skipIf(!ffmpegAvailable)(
   'rejects incompatible H.264 profile, level, pixel format and MP4 layout (requires ffmpeg)',
@@ -178,6 +252,78 @@ it.skipIf(!ffmpegAvailable)(
     expect(checkTrailer(dir, none)).toEqual([
       `${TRAILER_RECORD} is unreadable; capture the trailer again with gm trailer`,
     ]);
+  },
+  60_000,
+);
+
+// Kevin 2026-12-17 (preference trailer-arc): the premise is short lines over the game's intro scenes, features get
+// 1–2 word overlays, and the cut ends on a closing line. Only the opening premise may leave play.
+const scene = (frames: number, extra: Partial<ReturnType<typeof trailerRecord>['scenes'][number]> = {}) => ({
+  scenario: null,
+  seconds: frames / 30,
+  frames,
+  inPlay: frames,
+  ...extra,
+});
+
+it('accepts intro story scenes with premise lines, feature overlays and a closing line', () => {
+  expect(
+    arcFailures([
+      scene(60, { kind: 'story', inPlay: 0, overlay: 'Loki took the house' }),
+      scene(60, { kind: 'story', inPlay: 10, overlay: 'Roll to escape' }),
+      scene(90, { overlay: 'Power ups' }),
+      scene(90, { overlay: 'How long will you survive?' }),
+    ]),
+  ).toEqual([]);
+});
+
+it('keeps every frame after the premise in play', () => {
+  expect(arcFailures([scene(60, { kind: 'story', overlay: 'Once upon' }), scene(90, { inPlay: 80 })])).toEqual([
+    'scene 2 shows a menu in 10 of 90 frames; trailers are gameplay only',
+  ]);
+});
+
+it('refuses story scenes after gameplay, without a line, or filling the trailer', () => {
+  expect(
+    arcFailures([
+      scene(30, { kind: 'story', inPlay: 0 }),
+      scene(30),
+      scene(30, { kind: 'story', inPlay: 0, overlay: 'Later' }),
+    ]),
+  ).toEqual([
+    'story scenes fill more than half the trailer; trailers are mostly gameplay',
+    'scene 1 is story without its premise line',
+    'scene 3 is story after gameplay; story scenes open the trailer with the premise',
+  ]);
+  expect(arcFailures([scene(30, { kind: 'story', overlay: 'Only a story' })])).toEqual([
+    'every scene is story; the premise opens a gameplay trailer',
+  ]);
+});
+
+it('caps feature overlays at two words and lines at six', () => {
+  expect(
+    arcFailures([
+      scene(30, { kind: 'story', overlay: 'one two three four five six seven' }),
+      scene(90, { overlay: 'Lots of power ups' }),
+      scene(90, { overlay: 'How long will you survive?' }),
+    ]),
+  ).toEqual([
+    'scene 1 overlay "one two three four five six seven" runs over 6 words',
+    'scene 2 overlay "Lots of power ups" runs over 2 words',
+  ]);
+});
+
+it.skipIf(!ffmpegAvailable)(
+  'passes an assembled trailer whose record opens on a story scene outside play (requires ffmpeg)',
+  () => {
+    trailer('1280x720');
+    const record = JSON.parse(readFileSync(join(dir, TRAILER_RECORD), 'utf8')) as ReturnType<typeof trailerRecord>;
+    record.scenes = [
+      scene(6, { kind: 'story', inPlay: 0, overlay: 'The house awaits' }),
+      scene(24, { overlay: 'How long will you survive?' }),
+    ];
+    writeFileSync(join(dir, TRAILER_RECORD), JSON.stringify(record));
+    expect(checkTrailer(dir, none)).toEqual([]);
   },
   60_000,
 );

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 
 import { api, ApiError } from '../../lib/api/client';
+import { awakeTimeout } from '../../lib/awake';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { codedError } from '../build-chat/composer-errors';
+import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -35,8 +38,9 @@ export type ThreadAttachment = {
 };
 
 const PAGE_LIMIT = 100;
-export const OPEN_POLL_MS = 3_000;
-export const CLOSED_POLL_MS = 30_000;
+export const POLL_MS = 30_000;
+/* A live voice call speaks each reply, so it cannot wait that long. */
+export const VOICE_POLL_MS = 3_000;
 const SEEN_KEY = 'ogm:executor-thread:seen';
 
 type ThreadStore = {
@@ -48,6 +52,7 @@ type ThreadStore = {
   loaded: boolean;
   open: boolean;
   pointed: Pointed | undefined;
+  voice: boolean;
   setOpen(open: boolean): void;
 };
 
@@ -60,6 +65,7 @@ export const useThreadStore = create<ThreadStore>()((set) => ({
   loaded: false,
   open: false,
   pointed: undefined,
+  voice: false,
   setOpen: (open) => set({ open }),
 }));
 
@@ -80,33 +86,27 @@ export function clearPointed(): void {
   useThreadStore.setState({ pointed: undefined });
 }
 
-// Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, and 503 when
-// the instance has no core daemon. A 502 is the owner with the daemon briefly unreachable, so the thread stays offered.
-// Asked once per creator per page load.
-const access = new Map<string, Promise<boolean>>();
-
+// Whether this creator may use the thread at all: the API answers 403 for anyone but the instance owner, 503 when
+// the instance has no core daemon, and `source: "off"` while aiur is switched off. A 502 is the owner with the daemon
+// briefly unreachable, so the thread stays offered.
+// Asked once per creator per page load, and again once a missing sign-in is confirmed.
 export function useThreadAccess(creatorId: string | undefined, sessionId?: string): boolean {
-  const [allowed, setAllowed] = useState<{ key: string; ok: boolean }>();
-  useEffect(() => {
-    if (!creatorId) return;
-    let current = true;
-    const key = JSON.stringify([creatorId, sessionId]);
-    let check = access.get(key);
-    if (!check) {
-      check = pollWithAccess(sessionId, '/me/executor/thread', () => api('/me/executor/thread')).then(
-        () => true,
-        (error: unknown) => error instanceof ApiError && error.status === 502,
-      );
-      access.set(key, check);
-    }
-    void check.then((ok) => {
-      if (current) setAllowed({ key, ok });
-    });
-    return () => {
-      current = false;
-    };
-  }, [creatorId, sessionId]);
-  return creatorId !== undefined && allowed?.key === JSON.stringify([creatorId, sessionId]) && allowed.ok;
+  const { data } = useQuery({
+    queryKey: ['executor-access', creatorId, sessionId],
+    enabled: Boolean(creatorId),
+    queryFn: () =>
+      pollWithAccess(sessionId, '/me/executor/thread', () => api<{ source?: 'off' }>('/me/executor/thread')).then(
+        (thread) => thread?.source !== 'off',
+        (error: unknown) => {
+          if (needsChatConfirmation(error)) throw error;
+          return error instanceof ApiError && error.status === 502;
+        },
+      ),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
+  return data === true;
 }
 
 // The store holds one creator's thread; another account signed in on this device starts empty.
@@ -176,28 +176,31 @@ function matchesSend(message: ThreadMessage, item: ThreadMessage): boolean {
   );
 }
 
-// Polls the thread for the signed-in owner: often while it is open, rarely otherwise (enough for the badge).
+// Polls the thread for the signed-in owner while the tab is awake, and at once when it is opened.
 export function useThreadPolling(creatorId: string | undefined, enabled: boolean, sessionId?: string): void {
   const open = useThreadStore((state) => state.open);
+  const voice = useThreadStore((state) => state.voice);
   useEffect(() => {
     if (!creatorId || !enabled) return;
     let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     const tick = async () => {
       try {
         await pull(creatorId, sessionId);
       } catch (error) {
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
+        const refused = error instanceof ApiError && (error.status === 401 || error.status === 403);
+        // The thread can read again once a missing sign-in is confirmed.
+        if (refused && !needsChatConfirmation(error)) return;
         // The next tick tries again; the thread keeps what it has.
       }
-      if (!stopped) timer = setTimeout(() => void tick(), open ? OPEN_POLL_MS : CLOSED_POLL_MS);
+      if (!stopped) cancel = awakeTimeout(() => void tick(), voice ? VOICE_POLL_MS : POLL_MS);
     };
     void tick();
     return () => {
       stopped = true;
-      clearTimeout(timer);
+      cancel?.();
     };
-  }, [creatorId, enabled, open, sessionId]);
+  }, [creatorId, enabled, open, sessionId, voice]);
 }
 
 // What the thread shows: aiur's journal in order, then operator messages still queued for a session, then this
@@ -274,7 +277,6 @@ export function useUnreadReplies(creatorId: string | undefined): number {
 export async function uploadThreadFile(file: File, type: string): Promise<{ upload_id: string }> {
   return api<{ upload_id: string }>('/me/executor/thread/uploads', {
     method: 'POST',
-    reauthenticate: true,
     headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
     body: file,
   });
@@ -301,7 +303,6 @@ export async function sendThreadMessage(
   try {
     const { message } = await api<{ message: ThreadMessage }>('/me/executor/thread/messages', {
       method: 'POST',
-      reauthenticate: true,
       json: {
         text,
         client_request_id: clientRequestId,

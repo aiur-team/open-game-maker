@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { GlassButton, GlassInput, GlassOrb, GlassProgress, GlassStatus, GlassSwitch } from './Glass';
+import { GlassButton, GlassInput, GlassOrb, GlassPlayButton, GlassProgress, GlassStatus, GlassSwitch } from './Glass';
 import {
   GlassActivityBanner,
   GlassActivityRow,
@@ -23,6 +23,18 @@ describe('glass controls', () => {
     expect(screen.getByRole('button', { name: 'Art' })).toHaveClass('ogm-glass-button', 'ogm-shape-card');
     expect(screen.getByRole('button', { name: 'Pill' })).not.toHaveClass('ogm-shape-card');
     expect(screen.getByRole('button', { name: 'Filters' })).toHaveClass('ogm-glass-orb', 'ogm-tone-info');
+  });
+  it('offers catalogue material without forwarding it to the native button', () => {
+    render(<GlassButton material="catalogue">Skip</GlassButton>);
+    const button = screen.getByRole('button', { name: 'Skip' });
+    expect(button).toHaveClass('ogm-button-catalogue');
+    expect(button).not.toHaveAttribute('material');
+  });
+  it('offers a solid orb for controls over scrolling content', () => {
+    render(<GlassOrb aria-label="Scroll to latest message" material="solid" />);
+    const button = screen.getByRole('button', { name: 'Scroll to latest message' });
+    expect(button).toHaveClass('ogm-glass-orb', 'ogm-orb-solid');
+    expect(button).not.toHaveAttribute('material');
   });
   it('keeps embedded buttons native and marks their material variant', () => {
     render(<GlassButton embedded>Attach</GlassButton>);
@@ -165,4 +177,13 @@ it('shows an unknown resource reading as a dash, never as zero', () => {
   const chip = screen.getByRole('button', { name: 'Minerals unknown, Gas 40%' });
   expect(chip).toHaveTextContent('–40');
   expect(chip).not.toHaveClass('ogm-out');
+});
+
+// Kevin 12-18: a play button with room is a filled-triangle + "Play" pill; the CSS drops the word when it cannot fit.
+it('marks a filling Play pill and keeps its word apart from the triangle so the word alone can drop', () => {
+  render(<GlassPlayButton fill label="Play" />);
+  const play = screen.getByRole('button', { name: 'Play' });
+  expect(play).toHaveClass('ogm-glass-play', 'ogm-play-fill', 'ogm-tone-go');
+  expect(play.querySelector('svg path')).toHaveAttribute('fill', 'currentColor');
+  expect(play.querySelector('.ogm-play-label')).toHaveTextContent(/^Play$/);
 });

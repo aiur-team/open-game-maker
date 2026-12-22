@@ -10,6 +10,7 @@ Env (through `@ogm/config`): `OGM_API_PORT`, `OGM_PUBLIC_API_PORT`, `OGM_ANALYTI
 context adds `OGM_APP_ORIGIN`, `OGM_SESSION_SECRET`, `OGM_WS_TOKEN_SECRET` and the optional
 `OGM_ALLOWED_EMAILS`, `OGM_MAINTAINER_EMAILS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SMTP_URL`, `SMTP_FROM`, `OGM_QA_EMAILS`, `OGM_PREVIEW_ORIGINS` (see
 `docs/ops/netlify-proxy.md`). Room lifecycle calls add `OGM_ROOMS_INTERNAL_URL` and `OGM_ROOMS_INTERNAL_SECRET`.
+Startup requires `OGM_ARTIFACT_PROOF_SECRET` in `api.env`. Use the same key in `games.env` for authenticated asset requests.
 The sign-in allow list lives in the `allowed_users` table (lowercase email, `player` / `maker` / `admin` role,
 who added it, when) and admins manage it at `/admin/users`. `OGM_ALLOWED_EMAILS` and `OGM_MAINTAINER_EMAILS` are
 read once, on the first start after this table exists: the allowed addresses become `maker` rows and the
@@ -21,6 +22,18 @@ never as hidden buttons.
 Agent-facing routes require a creator session authenticated by passkey or magic link within the past 24 hours.
 Commands and the Executor thread also require the configured instance owner. Players can still play and submit reports.
 The public listener rejects internal paths; only the private listener serves them. See `docs/ops/ingress.md` for rollout order.
+Both listeners bind `127.0.0.1` unless `OGM_LISTEN_HOST` is set; a `PORT` value replaces `OGM_PUBLIC_API_PORT`.
+On Railway (#3320) the prod role runs from `services/api/Dockerfile` with `services/api/railway.json` (set the service's
+config file path to it). The image sets `OGM_API_ROLE=prod`, listens on `::`, serves the public listener on `PORT`
+(8080) and keeps `OGM_API_PORT` private, reached by rooms at `http://api.railway.internal:<OGM_API_PORT>`. Mount a volume
+at `/data` (`OGM_DATA_DIR`; the blob root and VAPID key live there too) and set `OGM_ROOMS_INTERNAL_URL` to
+`http://rooms.railway.internal:8080`, and `OGM_ROOMS_PUBLIC_URL` to the rooms service's public `wss://` domain. The image starts as root only to hand the `/data` mount to `node`, then runs the
+API as `node`. The public listener 404s every `/internal/*` path, so the studio's calls to prod (`/internal/promotions`,
+`/internal/sync/identities`, #3321/#3322) go to the private listener: give the API service a second Railway domain
+whose target port is `OGM_API_PORT`, and keep it secret-gated (`/internal/*` checks `x-ogm-internal` against
+`OGM_INTERNAL_TOKEN`). That domain is internet-reachable, unlike the loopback listener on the NUC, so the token is the
+only gate. Set `OGM_ASSET_CDN_ROOT` (#3584) in the prod service env once that change lands.
+`ops/railway/compose-test.sh` is the local two-container check.
 Temporary game-scope tickets reserve their full hard cap against the creator and the platform cap before dispatch. The reservation
 stays charged for each day the worker may run, including its confirmed stop day; cleanup retains it if cancellation
 cannot be confirmed. This is conservative when exact draft usage is unavailable.
@@ -31,6 +44,9 @@ The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_G
 `game-2d@1`), `OGM_INSTANCE_REPO` (`owner/repository` of the one repository every game's folder lives in),
 `OGM_VAPID_KEY_FILE`, `OGM_VAPID_SUBJECT`, `OGM_BUILDER_WORKSPACES_ROOT` (optional), and
 `OGM_CHAT_POLL_MS` (default `10000`), and `OGM_COMMAND_POLL_MS` (default `5000`).
+`OGM_AIUR_ENABLED` (default `false` until aiur V1) switches aiur off: the API builds no aiur client and starts no aiur
+poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default) answer 200 with `source: "off"`,
+a game's workers list keeps its tracker half with `aiur: "off"`, and aiur-only writes answer 409 `aiur_off`.
 Game creation installs the configured template's prebuilt draft before it returns. The API's `build` script builds
 those starters; a missing or invalid starter is logged and the game waits for its first agent build.
 Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog/style-families` its pack titles and
@@ -59,8 +75,9 @@ or its cache could not be persisted; fix the cause and rerun it.
 Push requests use a 10-second socket timeout. Expired subscriptions are removed immediately; other failures are
 removed after five consecutive attempts without failing the notification emitter.
 
-Build publishing (`src/builds`): a game repo's `before_remove` hook resolves its game path and repository visibility from
-`GET /internal/jobs/by-ticket/:id/publish-context`, stages lock-listed assets, runs the game's `pnpm run build` and
+Build publishing (`src/builds`): a game repo's `before_remove` hook resolves its game path, repository visibility and
+asset staging audience from `GET /internal/jobs/by-ticket/:id/publish-context`. It stages lock-listed assets under
+the returned `assetVisibility`, runs the game's `pnpm run build` and
 `pnpm run test` in a network-off sandbox, records their results, and posts the fresh `dist/` (plus `manifest.json`,
 `design/design.json`, `achievements.json`) as a gzipped ustar archive to `POST /internal/jobs/by-ticket/:id/build` with
 its daemon hook secret and `x-gm-sha`. Once Aiur reports the run completed, the API registers the build, moves it to
@@ -112,6 +129,12 @@ curl -s http://127.0.0.1:$OGM_API_PORT/healthz
 After the draft-budget migration, agent routes return `503 legacy_draft_cleanup_pending` while the API stops
 ticket-backed drafts created before reservations existed. Cleanup retries until cancellation is confirmed; ordinary
 play remains available. Check `draft-scope-cleanup-failed` logs and restore access to the affected daemon if it persists.
+
+## Game ticket detail
+
+`GET /api/v1/games/:gameId/tickets/:ticket/detail` checks ticket membership before returning the ticket summary,
+dated timeline events and signed OGM media. It includes the Aiur snapshot's `version` when the daemon supplies one. The same
+version may have more media on a later read as OGM finishes copying the files. Aiur timeline cursors remain server-side.
 
 ## Adding a context
 

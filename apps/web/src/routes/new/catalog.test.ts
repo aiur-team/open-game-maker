@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   adjustStyleChoices,
+  initialVisualPath,
+  pickedLook,
   pickerFamilies,
   setsForFamily,
   styleChoices,
@@ -66,6 +68,35 @@ describe('styleChoices', () => {
     ]);
   });
 
+  it('keeps the saved whole-family Look choice when the family gains its first set', () => {
+    const set = { ...family.sets[0]!, creationChoice: false };
+    const loose = { id: 'loose', name: 'Loose pack', thumbnailUrl: null, aiGenerated: false };
+    const flat: CatalogFamily = {
+      ...family,
+      id: 'flat-cartoon',
+      label: 'Flat cartoon',
+      packs: [...set.packs, loose],
+      sets: [set],
+    };
+
+    expect(styleChoices([flat])).toEqual([expect.objectContaining({ id: flat.id, packs: flat.packs })]);
+    expect(setsForFamily([flat], flat.id)).toEqual(styleChoices([flat]));
+    expect(adjustStyleChoices([flat])).toEqual([
+      expect.objectContaining({ id: set.id, packs: set.packs }),
+      expect.objectContaining({ id: `family:${flat.id}`, packs: [loose] }),
+    ]);
+  });
+
+  it('leaves accessory sets in Adjust when another set is offered in Look', () => {
+    const [accessories, world] = family.sets;
+    const mixed = { ...family, sets: [{ ...accessories!, creationChoice: false }, world!] };
+    const pixel = { ...family, id: 'pixel-art', sets: [] };
+
+    expect(styleChoices([mixed]).map(({ id }) => id)).toEqual([world!.id]);
+    expect(setsForFamily([mixed, pixel], pixel.id).map(({ id }) => id)).toEqual([pixel.id]);
+    expect(adjustStyleChoices([mixed]).map(({ id }) => id)).toEqual([accessories!.id, world!.id]);
+  });
+
   it('keeps canonical choices unique while exposing picker-family aliases', () => {
     const pixel: CatalogFamily = {
       ...family,
@@ -76,6 +107,20 @@ describe('styleChoices', () => {
 
     expect(styleChoices([pixel, family]).map(({ id }) => id)).toEqual(['pixel-art', 'public-set', 'licensed-set']);
     expect(setsForFamily([pixel, family], 'pixel-art').map(({ id }) => id)).toEqual(['pixel-art', 'public-set']);
+  });
+
+  it('resolves a saved set to its current family when an old picker alias has been retired', () => {
+    const pixel: CatalogFamily = { ...family, id: 'pixel-art', label: 'Pixel art', sets: [] };
+    const oldLook = [family, pixel];
+    expect(pickedLook(oldLook, 'public-set', 'pixel-art')).toEqual({ id: 'pixel-art', label: 'Pixel art' });
+    const newLook = [{ ...family, sets: family.sets.map((set) => ({ ...set, pickerFamilies: [] })) }, pixel];
+    expect(pickedLook(newLook, 'public-set', 'pixel-art')).toEqual({ id: 'isometric-2d', label: 'Isometric' });
+    const detailed: CatalogFamily = { ...family, id: 'detailed-low-poly', label: 'Detailed low poly' };
+    expect(pickedLook([detailed], 'public-set', 'simple-low-poly')).toEqual({
+      id: 'detailed-low-poly',
+      label: 'Detailed low poly',
+    });
+    expect(pickedLook([detailed], 'simple-low-poly')).toEqual({ id: 'detailed-low-poly', label: 'Detailed low poly' });
   });
 
   it('returns only creation families and uses the picker label for Isometric', () => {
@@ -122,13 +167,13 @@ describe('genre suggestions (#1540)', () => {
   };
   const all = [pixel, lowPoly, flat];
 
-  it('leads with every style that holds tabletop packs, whatever its look', () => {
+  it('marks suggested styles in their curated order', () => {
     expect(pickerFamilies(all, ['use:tabletop']).map(({ id }) => id)).toEqual([
+      'pixel-art',
       'chunky-low-poly',
       'flat-cartoon',
-      'pixel-art',
     ]);
-    expect(pickerFamilies(all, ['use:tabletop']).map(({ suggested }) => suggested)).toEqual([true, true, false]);
+    expect(pickerFamilies(all, ['use:tabletop']).map(({ suggested }) => suggested)).toEqual([false, true, true]);
   });
 
   it('puts tabletop sets and their tabletop packs first, so the preview shows them', () => {
@@ -143,4 +188,8 @@ describe('genre suggestions (#1540)', () => {
     expect(pickerFamilies(all).some(({ suggested }) => suggested)).toBe(false);
     expect(setsForFamily(all, 'chunky-low-poly').map(({ id }) => id)).toEqual(['forest', 'tabletop']);
   });
+});
+
+it('opens the visual browser above both Stylized 3D buckets', () => {
+  expect(initialVisualPath('stylized-3d')).toEqual(['visual']);
 });

@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { GlassButton } from '../Glass';
+import { GlassBoardButton } from '../GlassBoard';
+import './cat-board.css';
 import './catalogue-detail.css';
 
-/** The approved catalogue detail frame; the caller supplies navigation and the selected player. */
+/** The catalogue detail frame ported from the CatMap and CatAnim boards (lines 17-18); the caller supplies
+ * navigation and the selected player. */
 export function CatalogueDetail({
   title,
   subtitle,
@@ -19,9 +21,15 @@ export function CatalogueDetail({
   children: ReactNode;
 }) {
   return (
-    <div className={`ogm-catalogue-detail${overlay ? ' ogm-catalogue-detail-overlay' : ''}`}>
-      <header className="ogm-catalogue-detail-header">
-        <GlassButton aria-label="Back" onClick={onBack}>
+    <div className={`ogm-catalogue-detail ogm-board cat${overlay ? ' ogm-catalogue-detail-overlay' : ''}`}>
+      <div className="glows" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
+      <header className="top ogm-catalogue-detail-header" data-over={overlay ? 'map' : undefined}>
+        <GlassBoardButton className="gb round" aria-label="Back" onClick={onBack}>
           <svg
             viewBox="0 0 24 24"
             width="20"
@@ -35,12 +43,12 @@ export function CatalogueDetail({
           >
             <path d="M15 5l-7 7 7 7" />
           </svg>
-        </GlassButton>
+        </GlassBoardButton>
         <div>
-          <h1>{title}</h1>
-          {subtitle && <p>{subtitle}</p>}
+          <h1 className="h1">{title}</h1>
+          {subtitle && <div className="sub">{subtitle}</div>}
         </div>
-        <GlassButton aria-label="Useful for a game" onClick={onFlag} disabled={!onFlag}>
+        <GlassBoardButton className="gb round" aria-label="Useful for a game" onClick={onFlag} disabled={!onFlag}>
           <svg
             viewBox="0 0 24 24"
             width="20"
@@ -54,7 +62,7 @@ export function CatalogueDetail({
           >
             <path d="M5 21V4M5 4h11l-2 4 2 4H5" />
           </svg>
-        </GlassButton>
+        </GlassBoardButton>
       </header>
       <div className="ogm-catalogue-detail-content">{children}</div>
     </div>

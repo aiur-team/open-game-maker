@@ -24,7 +24,9 @@ export function sessionResolver(
   maintainers: ReadonlySet<string> = new Set(),
 ): Resolver {
   return async (c) => {
-    const session = await auth.api.getSession({ headers: c.req.raw.headers });
+    // A media URL's check must not slide the session's expiry: its holder is not the person using the app.
+    const query = { disableRefresh: c.get('keepSessionExpiry') === true };
+    const session = await auth.api.getSession({ headers: c.req.raw.headers, query });
     if (!session) return null;
     const email = session.user.email.trim().toLowerCase();
     const role = roleFor(email);
@@ -32,7 +34,7 @@ export function sessionResolver(
     c.set('sessionId', session.session.id);
     c.set('agentAuthenticated', hasAgentProof(c.get('deps').db, session.session.id, session.user.id));
 
-    // Listed games are every account's (core#2270), so generated hide defaults from the family era go at sign-in
+    // Listed games are every account's (core#2270), so generated hide defaults from before per-game access go at sign-in
     // for every role. Generated defaults have no audit record; preserve deliberate access changes.
     const generated = `email = ? AND access = 'hide' AND NOT EXISTS
       (SELECT 1 FROM game_access_audit a WHERE a.game_id = game_access.game_id AND a.email = game_access.email)`;
@@ -46,7 +48,7 @@ export function sessionResolver(
       userId: session.user.id,
       displayName: sessionDisplayName(session.user.name, session.user.email),
       platformRole,
-      // The allow list alone sets the account type (Kevin 2026-12-09: player, maker, admin; no families).
+      // The allow list alone sets the account type (Kevin 2026-12-09: player, maker, admin).
       capability: role === 'player' ? 'player' : 'creator',
     };
   };

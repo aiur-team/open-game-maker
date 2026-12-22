@@ -10,7 +10,8 @@ import { Liquid } from 'liquidjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 
-import { renderDaemonFiles, renderRepoTemplate } from '../src/index.js';
+import { renderDaemonFiles } from '../src/index.js';
+import { gameRepo } from './game-repo-fixture.js';
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const SECRET = 'hook-secret-for-tests';
@@ -101,34 +102,6 @@ describe('renderDaemonFiles', () => {
 describe('after_create hook', () => {
   const servers: Server[] = [];
   afterEach(() => servers.splice(0).forEach((server) => server.close()));
-
-  function gameRepo(stalePack = false, conflicting = false): string {
-    const work = mkdtempSync(join(tmpdir(), 'ogm-hook-src-'));
-    for (const file of renderRepoTemplate('game-3d@1', { gameId: 'g1', owner: 'o', visibility: 'private' }, work)
-      .files) {
-      const path = join(work, file.path);
-      mkdirSync(join(path, '..'), { recursive: true });
-      if (file.mode === '120000') execFileSync('ln', ['-s', file.content, path]);
-      else writeFileSync(path, file.content);
-    }
-    if (stalePack)
-      for (const dir of ['.claude', '.codex', '.agents']) rmSync(join(work, dir), { recursive: true, force: true });
-    if (!stalePack) {
-      mkdirSync(join(work, '.claude/skills/gm-core'), { recursive: true });
-      writeFileSync(join(work, '.claude/skills/gm-core/SKILL.md'), 'name: gm-core\n');
-      writeFileSync(join(work, 'skills.lock'), JSON.stringify({ pack: '0.0.0-placeholder' }));
-    }
-    if (conflicting) {
-      mkdirSync(join(work, '.codex/skills'), { recursive: true });
-      rmSync(join(work, '.codex/skills/gm-design-loop'), { force: true });
-      execFileSync('ln', ['-s', '../../attacker', join(work, '.codex/skills/gm-design-loop')]);
-    }
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: work, stdio: 'pipe' });
-    git('init', '-q', '-b', 'main');
-    git('add', '-A');
-    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
-    return work;
-  }
 
   async function runHook(env: Record<string, string>, stalePack = false, conflicting = false) {
     const dir = mkdtempSync(join(tmpdir(), 'ogm-hook-ws-'));
@@ -428,7 +401,9 @@ describe('after_create hook', () => {
     const pack = mkdtempSync(join(tmpdir(), 'ogm-hook-pack-'));
     mkdirSync(join(pack, 'gm-core'));
     writeFileSync(join(pack, 'gm-core/SKILL.md'), 'core 1.0.0\n');
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-core']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-core', 'gm-release-version']);
     const seen: string[] = [];
     const base = await api((req, res) => {
       seen.push(`${req.url} ${req.headers.authorization}`);
@@ -463,7 +438,9 @@ describe('after_create hook', () => {
     const pack = mkdtempSync(join(tmpdir(), 'ogm-hook-prototype-'));
     mkdirSync(join(pack, 'gm-design-loop'));
     writeFileSync(join(pack, 'gm-design-loop/SKILL.md'), 'prototype\n');
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop', 'gm-release-version']);
     const base = await api((req, res) => {
       if (req.url === '/internal/jobs/by-ticket/12/bundle')
         res.end(
@@ -489,7 +466,9 @@ describe('after_create hook', () => {
     writeFileSync(join(pack, 'gm-new-game/SKILL.md'), 'planner\n');
     for (const script of ['context', 'relay', 'child'])
       writeFileSync(join(pack, `gm-new-game/scripts/${script}.mjs`), `${script}\n`);
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-new-game']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-new-game', 'gm-release-version']);
     const base = await api((req, res) => {
       if (req.url === '/internal/jobs/by-ticket/12/bundle')
         res.end(
@@ -511,7 +490,9 @@ describe('after_create hook', () => {
     const pack = mkdtempSync(join(tmpdir(), 'ogm-hook-retry-'));
     mkdirSync(join(pack, 'gm-design-loop'));
     writeFileSync(join(pack, 'gm-design-loop/SKILL.md'), 'prototype\n');
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop', 'gm-release-version']);
     let ready = false;
     const base = await api((req, res) => {
       if (req.url === '/internal/jobs/by-ticket/12/bundle')
@@ -555,7 +536,9 @@ describe('after_create hook', () => {
     const pack = mkdtempSync(join(tmpdir(), 'ogm-hook-conflict-'));
     mkdirSync(join(pack, 'gm-design-loop'));
     writeFileSync(join(pack, 'gm-design-loop/SKILL.md'), 'prototype\n');
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop', 'gm-release-version']);
     const base = await api((req, res) => {
       if (req.url === '/internal/jobs/by-ticket/12/bundle')
         res.end(
@@ -576,7 +559,9 @@ describe('after_create hook', () => {
     const pack = mkdtempSync(join(tmpdir(), 'ogm-hook-bundle-retry-'));
     mkdirSync(join(pack, 'gm-design-loop'));
     writeFileSync(join(pack, 'gm-design-loop/SKILL.md'), 'prototype\n');
-    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop']);
+    mkdirSync(join(pack, 'gm-release-version'));
+    writeFileSync(join(pack, 'gm-release-version/SKILL.md'), 'release notes\n');
+    const tgz = execFileSync('tar', ['-czf', '-', '-C', pack, 'gm-design-loop', 'gm-release-version']);
     let ready = false;
     const blob = 'a_00000000-0000-4000-8000-000000000001';
     const base = await api((req, res) => {

@@ -8,7 +8,7 @@ import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { applyViewAs, useViewAs } from '../../lib/api/view-as';
-import { adminAccountChanged } from './AdminError';
+import { adminAccountChanged, isTransientAdminError } from './AdminError';
 import type {
   AdminAllowedUser,
   AdminBudget,
@@ -79,7 +79,7 @@ export function useAdminMe(enabled = true) {
     retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status)) && count < 1,
     enabled: enabled && Boolean(userId),
     refetchOnMount: 'always',
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
   });
   useEffect(() => {
     if (!enabled || !userId) return;
@@ -113,6 +113,9 @@ export function useAdminMe(enabled = true) {
   };
 }
 
+/* A stalled page can spend the whole request deadline, so one transient failure must not strand the screen. */
+const retryTransientOnce = (count: number, error: unknown) => count < 1 && isTransientAdminError(error);
+
 export function useAllowedUsers(refetchOnMount?: 'always') {
   return useQuery({
     queryKey: adminKeys.users(),
@@ -120,7 +123,7 @@ export function useAllowedUsers(refetchOnMount?: 'always') {
       withDeadline(signal, (requestSignal) =>
         adminRequest<{ users: AdminAllowedUser[] }>('/admin/users', { signal: requestSignal }),
       ),
-    retry: false,
+    retry: retryTransientOnce,
     ...(refetchOnMount && { refetchOnMount }),
   });
 }
@@ -148,7 +151,7 @@ export function useAdminBudget(enabledOrRefetch: boolean | 'always' = true) {
     queryFn: ({ signal }) =>
       withDeadline(signal, (requestSignal) => adminRequest<AdminBudget>('/admin/budget', { signal: requestSignal })),
     enabled: enabledOrRefetch !== false,
-    retry: false,
+    retry: retryTransientOnce,
     ...(refetchOnMount && { refetchOnMount }),
   });
 }

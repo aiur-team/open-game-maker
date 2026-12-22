@@ -20,6 +20,8 @@ export type GameSummary = {
   title: string;
   creatorName?: string;
   demo?: boolean;
+  /** Brought in from an external repository; the library card shows an Imported tag. */
+  imported?: boolean;
   /** The shareable `/play/<slug>` segment; null only for a game written before slugs existed. */
   slug?: string | null;
   visibility?: 'listed' | 'private';
@@ -91,6 +93,7 @@ const TAG_ICONS: Record<string, string> = {
   'single player': 'solo',
   singleplayer: 'solo',
   multiplayer: 'party',
+  'toy 3d': 'toy3d',
 };
 
 const PENCIL_TAGS = new Set(['pencil', 'sketch']);

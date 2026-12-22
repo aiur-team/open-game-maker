@@ -11,13 +11,15 @@ import { launchArgs } from './support/gpu';
 const TOLERANCE_PX = 1;
 
 /* Strips each button to its drawing, in black on white, without moving anything. */
+/* The body overflows the 840 px viewport sideways: Chromium leaves a full-page shot blank past 8192 device px. */
 const PLAIN = `
-body { margin: 0; background: #fff !important; width: 840px; display: flex; flex-wrap: wrap; }
+body { margin: 0; background: #fff !important; width: 1680px; display: flex; flex-wrap: wrap; }
 #root { display: contents; }
 .cell { position: relative !important; inset: auto !important; display: block !important; width: 84px !important;
   height: 84px !important; min-height: 0 !important; padding: 0 !important; margin: 0 !important; transform: translate(0);
   background: none !important; animation: none !important; translate: none !important; overflow: hidden; }
 .cell.host { height: 180px !important; width: 180px !important; }
+.cell.tall { height: 180px !important; }
 [data-probe] { background: #fff !important; color: #000 !important; border-color: transparent !important;
   box-shadow: none !important; text-shadow: none !important; filter: none !important; backdrop-filter: none !important;
   opacity: 1 !important; animation: none !important; transition: none !important; outline: 0 !important; }
@@ -39,7 +41,7 @@ beforeAll(async () => {
     jsx: 'automatic',
     loader: { '.woff2': 'empty', '.png': 'empty', '.webp': 'empty' },
     define: { 'process.env.NODE_ENV': '"production"' },
-    external: ['/proto/*', '/fonts/*', '/assets/*'],
+    external: ['/proto/*', '/fonts/*', '/assets/*', '/ui/*'],
     logLevel: 'silent',
   });
   script = bundle.outputFiles.find((file) => file.path.endsWith('.js'))!.text;
@@ -68,6 +70,7 @@ it.each([1, 2])(
         }),
       );
     });
+    expect((await page.evaluate(() => document.documentElement.scrollHeight)) * scale).toBeLessThanOrEqual(8192);
     const shot = await page.screenshot({ fullPage: true });
     await page.close();
     const { data, info } = await sharp(shot).greyscale().raw().toBuffer({ resolveWithObject: true });

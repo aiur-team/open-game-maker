@@ -1,17 +1,17 @@
+import { apiResourceUrl } from '../../lib/api/origin';
 import { type EnergyView, type MemberJob } from '@ogm/contracts/browser';
 
 import { isTerminal } from '../build-chat/jobs';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
-import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import { reviewTaskSuffix, type WorkerReview } from '../worker-builds/useWorkerReviews';
 import { blobUrl } from '../../lib/blob-url';
 
 // What the edit menu lists (#1326): ready reviews first, then the game's work with its progress, then Energy.
 
-export type ReviewCard =
-  | { key: string; title: string; sub: string; image?: string; review: WorkerReview }
-  | { key: string; title: string; sub: string; image?: string; command: ReviewCommand }
-  | { key: string; title: string; sub: string; image?: string; target: ReviewTarget };
+type ReviewCardBase = { key: string; title: string; sub: string; image?: string; imageKind?: 'clip'; imageAt?: string };
+export type ReviewCard = ReviewCardBase &
+  ({ review: WorkerReview } | { command: ReviewCommand } | { target: ReviewTarget });
 
 export type WorkState = 'wait' | 'work' | 'done';
 
@@ -32,22 +32,39 @@ const RANK: Record<WorkState, number> = { wait: 0, work: 1, done: 2 };
 /** A finished job stays in the list this long, so the creator sees it land. */
 export const DONE_VISIBLE_MS = 5 * 60 * 1000;
 
-function reviewMedia(review: WorkerReview): string | undefined {
-  if (review.kind === 'standalone-preview') return undefined;
-  const media = review.round.media.find(
-    (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip'),
+function reviewMedia(review: WorkerReview): { image?: string; imageKind?: 'clip'; imageAt?: string } {
+  if (review.kind === 'standalone-preview') return {};
+  const candidates = review.round.media.filter(
+    (item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip') && (item.id || item.url),
   );
-  return media?.id ? blobUrl(media.id) : media?.url;
+  const dated = candidates.filter((item) => item.meta?.created_at);
+  const media = dated.length
+    ? dated.reduce((latest, item) => (item.meta!.created_at! >= latest.meta!.created_at! ? item : latest))
+    : candidates[0];
+  const image = media?.id ? blobUrl(media.id) : apiResourceUrl(media?.url);
+  const at = media?.meta?.created_at ?? review.round.postedAt;
+  return {
+    image,
+    ...(image && media?.kind === 'clip' ? { imageKind: 'clip' as const } : {}),
+    ...(image && at ? { imageAt: at } : {}),
+  };
 }
 
-function commandImage(command: ReviewCommand): string | undefined {
-  for (const option of command.options) {
-    const media = option.media;
-    if (!media) continue;
-    if (media.poster) return media.poster;
-    if (media.kind === undefined || media.kind === 'image') return media.url;
-  }
-  return undefined;
+function commandImage(command: ReviewCommand): { image?: string; imageKind?: 'clip'; imageAt?: string } {
+  const options = command.options.filter((option) => option.media && option.media.kind !== 'audio');
+  const dated = options.filter((option) => option.meta?.created_at);
+  const option = dated.length
+    ? dated.reduce((latest, item) => (item.meta!.created_at! >= latest.meta!.created_at! ? item : latest))
+    : options[0];
+  const media = option?.media;
+  if (!media) return {};
+  const at = option?.meta?.created_at ?? command.opened_at;
+  if (media.poster) return { image: media.poster, ...(at ? { imageAt: at } : {}) };
+  return {
+    image: media.url,
+    ...(media.kind === 'video' ? { imageKind: 'clip' as const } : {}),
+    ...(at ? { imageAt: at } : {}),
+  };
 }
 
 /** Option count under a decision's title. */
@@ -80,7 +97,13 @@ export function reviewCards(
             ? 'Play'
             : 'Review';
       const id = review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id;
-      return { key: `${review.gameId}:${review.kind}:${id}`, title, sub, image: reviewMedia(review), review };
+      return {
+        key: `${review.gameId}:${review.kind}:${id}${reviewTaskSuffix(review)}`,
+        title,
+        sub,
+        ...reviewMedia(review),
+        review,
+      };
     }),
     ...commands
       .filter(
@@ -90,14 +113,15 @@ export function reviewCards(
               review.kind !== 'standalone-preview' &&
               review.gameId === commandSource(command) &&
               review.round.ticket === command.ticket &&
-              command.review_round_id === review.round.id,
+              command.review_round_id === review.round.id &&
+              (!review.taskCommand || review.taskCommand.decision_id === command.decision_id),
           ),
       )
       .map((command): ReviewCard => ({
         key: `${commandSource(command)}:${command.decision_id}`,
         title: firstQuestion(command.question, 'Review this question'),
         sub: decisionSub(command),
-        image: commandImage(command),
+        ...commandImage(command),
         command,
       })),
     ...targets.map((target): ReviewCard => ({
@@ -132,14 +156,13 @@ export function workRows(
     const ticket = worker.ticket.slice(separator + 1);
     const job = jobFor(ticket);
     if (job) shown.add(job.id);
-    // A ticket waiting for review is a Review card; its job must not come back as a row below either.
-    if (worker.state === 'human-review') continue;
     rows.push({
       key: worker.ticket,
       ticket,
       title: worker.title,
       percent: worker.percent,
-      state: waiting.has(ticket) || (job?.openRequestCount ?? 0) > 0 ? 'wait' : 'work',
+      state:
+        worker.state === 'human-review' || waiting.has(ticket) || (job?.openRequestCount ?? 0) > 0 ? 'wait' : 'work',
       jobId: job?.id,
       gameId,
     });

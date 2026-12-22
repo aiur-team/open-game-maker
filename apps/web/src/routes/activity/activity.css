@@ -8,37 +8,56 @@
   display: none;
 }
 .activity-screen {
+  --activity-gutter-start: max(14px, var(--safe-l, 0px));
+  --activity-gutter-end: max(14px, var(--safe-r, 0px));
   position: relative;
   isolation: isolate;
   min-height: 100svh;
-  padding: calc(var(--safe-t, 0px) + 14px) max(14px, var(--safe-r, 0px)) max(14px, var(--safe-b, 0px))
-    max(14px, var(--safe-l, 0px));
+  padding: 0 var(--activity-gutter-end) max(14px, var(--safe-b, 0px)) var(--activity-gutter-start);
   color: var(--ogm-ink-ink);
   background: var(--ogm-ground-night);
-  font: 600 15px / 1.35 var(--ogm-font-body);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 .activity-header,
 .activity-content {
   position: relative;
   min-width: 0;
 }
+/* The bar is two rows tall here, so the shared fade starts lower and rows scrolling under the scope row stay blurred. */
+@media (max-width: 999px) {
+  .activity-header.ogm-pinned-nav {
+    --ogm-pinned-nav-fade: var(--ogm-component-two-row-nav-fade);
+  }
+}
+/* Activity.dc.html `.top` (glass.css line 132) over `.ac-scope` (line 28): the bar spans the screen's full width. */
 .activity-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
   row-gap: 7px;
-  margin-bottom: 12px;
-  padding-block-start: 7px;
+  margin-inline: calc(-1 * var(--activity-gutter-start)) calc(-1 * var(--activity-gutter-end));
+  padding: calc(var(--safe-t, 0px) + 21px) var(--activity-gutter-end) 12px var(--activity-gutter-start);
 }
 .activity-header > .ogm-glass-orb {
   margin-inline-start: 2px;
+}
+.activity-header > .ogm-glass-orb .icon {
+  width: 20px;
+  height: 20px;
 }
 .activity-header h1 {
   margin: 0;
   font: 700 calc(26px * var(--ogm-text-scale, 1)) / 48px var(--ogm-font-display);
   letter-spacing: 0.005em;
+  text-shadow: none;
   padding-inline-end: var(--ogm-orb-md);
+}
+/* The shell's menu orb takes the board's place in the bar (line 191): 48px, 14px in, level with Back. */
+.app-chrome:has(.activity-screen) > .studio-menu-control {
+  --studio-orb-size: var(--ogm-orb-md);
+  top: calc(var(--safe-t, 0px) + 21px);
+  right: max(14px, var(--safe-r, 0px));
 }
 .activity-toolbar {
   display: flex;
@@ -50,7 +69,6 @@
 }
 .activity-toolbar .ogm-glass-select {
   min-width: 0;
-  flex: 1;
 }
 .activity-content,
 .activity-list,
@@ -58,8 +76,7 @@
 .activity-board-column,
 .activity-summary,
 .activity-timeline,
-.activity-timeline-phase,
-.activity-detail {
+.activity-timeline-phase {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -77,8 +94,6 @@
   padding: 14px 16px;
 }
 .activity-summary-heading,
-.activity-detail-actions,
-.activity-detail-status,
 .activity-work-item {
   display: flex;
   align-items: baseline;
@@ -92,6 +107,27 @@
 }
 .activity-work-item {
   align-items: stretch;
+}
+/* Rows that follow each other are one card with divided rows (glass.css lines 104-112, Kevin 2026-12-12). */
+.activity-work-item + .activity-work-item {
+  margin-block-start: -8px;
+}
+.activity-work-item:has(+ .activity-work-item) > .ogm-work-card {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.activity-work-item + .activity-work-item > .ogm-work-card {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+.activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
+  clip-path: inset(0 0 1px);
+}
+.activity-work-item + .activity-work-item > .ogm-work-card::after {
+  clip-path: inset(1px 0 0);
+}
+.activity-work-item + .activity-work-item:has(+ .activity-work-item) > .ogm-work-card::after {
+  clip-path: inset(1px 0);
 }
 .activity-work-item > .ogm-glass-menu-item {
   flex: 1;
@@ -113,13 +149,16 @@
 .activity-number[data-tone='done'] {
   color: var(--ogm-role-go);
 }
+.activity-number[data-tone='wait'] {
+  color: var(--ogm-ink-muted);
+}
 .activity-number[data-tone='fail'] {
   color: var(--ogm-role-danger-ink);
 }
 .activity-caption {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   color: var(--ogm-ink-muted);
   font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
@@ -130,6 +169,7 @@
   padding-inline-start: 6px;
 }
 .activity-caption > .ogm-glass-tag {
+  background: var(--ogm-component-count-fill);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
@@ -148,9 +188,13 @@
 }
 .activity-board-column {
   padding: 8px;
+  box-shadow: none;
+}
+/* `.kcol` is a bare fill: only its cards carry the glass rim (line 49). */
+.activity-board-column::before {
+  display: none;
 }
 .activity-board-column > .activity-caption {
-  gap: 8px;
   padding: 4px 4px 2px;
 }
 .activity-board-cards,
@@ -164,10 +208,14 @@
 }
 .activity-board > .ogm-glass-segmented {
   grid-column: 1 / -1;
+  margin-block-start: 6px;
 }
 .activity-table-scroll {
   overflow-x: auto;
 }
+/* Desktop list (lines 107-119): the board's columns, with the progress bar also taking the width of "Waits on", which
+   Kevin removed (2026-12-12, issue 2584: "remove “Waits on” column and ship it", "let progress bar take up a bit more space").
+   Each cell carries half of the board's 16px column gap on either side. */
 .activity-table {
   width: 100%;
   min-width: 800px;
@@ -175,43 +223,62 @@
   border-spacing: 0;
 }
 .activity-table :is(th, td) {
-  padding: 7px 8px;
+  padding: 0 8px;
   text-align: start;
 }
+.activity-table :is(th, td):first-child {
+  padding-inline-start: 8px;
+}
 .activity-table :is(th, td):last-child {
+  padding-inline-end: 17px;
   text-align: end;
 }
-.activity-table :is(tbody, thead) th {
+.activity-table thead th {
+  height: 23px;
   color: var(--ogm-ink-muted);
-  font: var(--ogm-component-label-font);
-  letter-spacing: var(--ogm-component-label-tracking);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 .activity-table thead th:nth-child(1) {
   width: 112px;
 }
 .activity-table thead th:nth-child(2) {
-  width: 56px;
+  width: 52px;
 }
 .activity-table thead th:nth-child(4) {
-  width: clamp(124px, 10vw, 152px);
+  width: 166px;
 }
 .activity-table thead th:nth-child(5) {
-  width: clamp(78px, 8vw, 124px);
+  width: clamp(72px, 9.5vw, 136px);
 }
 .activity-table thead th:nth-child(6) {
-  width: clamp(166px, 22vw, 316px);
+  width: clamp(196px, 33vw, 472px);
 }
 .activity-table thead th:nth-child(7) {
-  width: 66px;
+  width: 89px;
+}
+/* A small laptop keeps the room for the ticket's name. */
+@media (max-width: 1199px) {
+  .activity-table thead th:nth-child(4) {
+    width: 140px;
+  }
+  .activity-table thead th:nth-child(6) {
+    width: clamp(196px, 22vw, 264px);
+  }
 }
 .activity-table th.activity-table-section {
-  padding-block: 14px 6px;
+  height: 48px;
+  padding: 14px 16px 6px;
+  text-align: start;
 }
-.activity-table-section > .activity-caption {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.activity-table td:nth-child(2) {
+  color: var(--ogm-ink-ink-2);
+  font: 800 calc(13px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+.activity-table td:last-child {
+  color: var(--ogm-ink-muted);
+  font: 700 calc(13px * var(--ogm-text-scale, 1)) / normal var(--ogm-font-body);
 }
 .activity-table-ticket,
 .activity-table-progress {
@@ -220,137 +287,20 @@
   align-items: center;
   gap: 8px;
 }
+.activity-table-progress {
+  gap: 10px;
+}
 .activity-table-ticket > :first-child,
 .activity-table-progress > .ogm-glass-progress {
   flex: 1;
+}
+.activity-table-progress > .ogm-glass-progress {
+  border-radius: 5px;
 }
 .activity-table-progress > .activity-number {
   min-width: 42px;
   font-size: calc(15px * var(--ogm-text-scale, 1));
   text-align: end;
-}
-.activity-build-order,
-.activity-build-wave,
-.activity-build-path {
-  display: grid;
-  min-width: 0;
-  gap: 12px;
-}
-.activity-build-metrics,
-.activity-build-path {
-  padding: 12px;
-}
-.activity-build-metrics dl {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  text-align: center;
-}
-.activity-build-metrics dl > div {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 5px;
-}
-.activity-build-metrics .activity-caption {
-  display: block;
-  margin: 0;
-}
-.activity-build-metrics dd {
-  margin: 0;
-}
-.activity-build-graph {
-  position: relative;
-  display: grid;
-  gap: 38px;
-}
-.activity-build-wave > h3 {
-  gap: 8px;
-  margin: 0;
-}
-.activity-build-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.activity-build-chain,
-.activity-build-legend {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.activity-build-cards .ogm-work-card {
-  width: 100%;
-  height: 100%;
-}
-.activity-build-chain {
-  align-items: center;
-}
-.activity-build-chain > .ogm-work-card {
-  flex: 0 1 216px;
-  min-width: 0;
-}
-.activity-build-chain > .icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--ogm-role-needs-you);
-}
-.activity-build-legend {
-  align-items: center;
-  gap: 12px;
-  color: var(--ogm-ink-muted);
-}
-.activity-build-legend > span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.activity-build-legend > span::before {
-  width: 16px;
-  border-block-start: 2px solid var(--ogm-role-go);
-  content: '';
-}
-.activity-build-legend > [data-state='blocking']::before {
-  border-color: var(--ogm-role-danger);
-}
-.activity-build-path-phone {
-  display: none;
-}
-.activity-build-path > h3 {
-  margin: 0;
-  color: var(--ogm-role-needs-you);
-}
-@media (max-width: 999px) {
-  .activity-build-metrics [data-desktop],
-  .activity-build-path-desktop,
-  .activity-build-legend {
-    display: none;
-  }
-  .activity-build-metrics dd {
-    font-size: calc(20px * var(--ogm-text-scale, 1));
-  }
-  .activity-build-path {
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-  .activity-build-path-phone {
-    display: inline;
-  }
-  .activity-build-chain {
-    gap: 5px;
-  }
-  .activity-build-chain > .ogm-work-card {
-    flex: 0 1 auto;
-  }
-  .activity-build-wave > h3 {
-    margin-inline-start: 18%;
-  }
-  .activity-build-wave > h3 small {
-    display: none;
-  }
 }
 .activity-error {
   display: flex;
@@ -366,116 +316,55 @@
   width: 22px;
   height: 22px;
 }
-.activity-timeline {
-  --activity-name-width: 118px;
-  --activity-name-gap: 10px;
-  --activity-track-inset: calc(var(--activity-name-width) + var(--activity-name-gap));
-  --activity-chart-pad: 12px;
-  gap: 12px;
-}
-.activity-timeline-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.activity-timeline-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 12px 16px;
-  text-align: center;
-}
-.activity-timeline-summary > div {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-}
-.activity-timeline-chart {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px var(--activity-chart-pad) 12px;
-}
-.activity-timeline-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-inline-start: var(--activity-track-inset);
-  padding: 2px 0 6px;
-  color: var(--ogm-ink-muted);
-  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
-}
-.activity-timeline-phase {
-  gap: 4px;
-}
-.activity-timeline-phase-heading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 2px 2px;
-}
-.activity-timeline-phase-heading > .ogm-glass-progress {
-  flex: 1;
-}
-.activity-timeline-phase-heading > .activity-detail-text {
-  min-width: 34px;
-  text-align: end;
-}
-.activity-timeline-row,
-.activity-timeline-row.ogm-glass-button {
-  display: grid;
-  grid-template-columns: var(--activity-name-width) minmax(0, 1fr);
-  width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  column-gap: var(--activity-name-gap);
-  align-items: center;
-  padding: 0;
-  text-align: start;
-}
-.activity-timeline-playable {
-  display: grid;
-  gap: 4px;
-}
-.activity-timeline-now {
-  position: absolute;
-  inset: 28px var(--activity-chart-pad) 10px calc(var(--activity-chart-pad) + var(--activity-track-inset));
-  pointer-events: none;
-}
-.activity-timeline-now > i {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: var(--activity-now);
-  width: 2px;
-  background: var(--ogm-role-needs-you);
-}
-.activity-sidebar {
-  display: none;
+@media (min-width: 700px) and (max-width: 999px) and (max-height: 540px) {
+  /* Phone landscape: the bar and the scope row share one line, clear of the menu orb. */
+  .activity-header {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    padding-block-start: calc(var(--safe-t, 0px) + 14px);
+    padding-inline-end: calc(var(--activity-gutter-end) + var(--ogm-orb-md) + 10px);
+  }
+  .activity-header h1 {
+    padding-inline-end: 0;
+  }
+  .activity-toolbar {
+    grid-column: auto;
+  }
+  .activity-board .ogm-work-card.ogm-work-card-board {
+    aspect-ratio: 16 / 9;
+  }
+  .app-chrome:has(.activity-screen) > .studio-menu-control {
+    top: calc(var(--safe-t, 0px) + 14px);
+  }
 }
 @media (min-width: 1000px) {
   .app-chrome:has(.activity-screen) > .studio-menu-control {
     display: none;
   }
   .activity-screen {
-    padding: calc(var(--safe-t, 0px) + 28px) max(20px, var(--safe-r, 0px)) max(20px, var(--safe-b, 0px))
-      max(28px, var(--safe-l, 0px));
+    --activity-gutter-start: max(28px, var(--safe-l, 0px));
+    --activity-gutter-end: max(28px, var(--safe-r, 0px));
+    padding-block-end: max(24px, var(--safe-b, 0px));
   }
-  .activity-screen:has(.activity-sidebar) {
-    padding-inline-end: max(460px, calc(var(--safe-r, 0px) + 460px));
-  }
+  /* `.wide .top` is 96px tall and `.wide .ac-body` starts at 104px (lines 105-106). */
   .activity-header {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
+    grid-template-columns: auto auto minmax(0, 1fr);
     column-gap: 14px;
-    margin-bottom: 20px;
-    padding-block-start: 6px;
+    height: calc(var(--safe-t, 0px) + 96px);
+    margin-bottom: 8px;
+    padding-block: var(--safe-t, 0px) 0;
   }
   .activity-header > .ogm-glass-orb {
     margin-inline-start: 0;
   }
+  .activity-header h1 {
+    margin-inline-end: 6px;
+    padding-inline-end: 0;
+  }
   .activity-toolbar {
     grid-column: auto;
-    width: min(444px, 44vw);
+  }
+  .activity-toolbar .ogm-glass-segmented {
+    margin-inline-start: auto;
   }
   .activity-list {
     gap: 18px;
@@ -489,96 +378,5 @@
   }
   .activity-board-cards {
     gap: 10px;
-  }
-  .activity-build-metrics dl {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .activity-build-graph {
-    gap: 92px;
-  }
-  .activity-build-cards {
-    column-gap: clamp(16px, 7vw, 120px);
-  }
-  .activity-build-path {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    margin-top: 48px;
-  }
-  .activity-timeline {
-    --activity-name-width: 220px;
-    --activity-chart-pad: 18px;
-  }
-  .activity-timeline-chart {
-    padding-block: 14px 16px;
-  }
-  .activity-sidebar {
-    position: fixed;
-    inset: max(20px, var(--safe-t, 0px)) max(20px, var(--safe-r, 0px)) max(20px, var(--safe-b, 0px)) auto;
-    display: block;
-    width: 420px;
-  }
-  .activity-detail {
-    gap: 14px;
-    height: 100%;
-    overflow-y: auto;
-    padding: 18px;
-  }
-  .activity-detail > * {
-    flex-shrink: 0;
-  }
-  .activity-detail .activity-summary-heading h2 {
-    font: 600 calc(24px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
-  }
-  .activity-detail-image {
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    border-radius: var(--ogm-radius-md);
-    object-fit: cover;
-  }
-  .activity-detail-status,
-  .activity-detail-actions {
-    align-items: center;
-  }
-  .activity-detail-actions {
-    margin-top: auto;
-  }
-  .activity-detail-actions > button {
-    flex: 2;
-  }
-  .activity-detail-actions > a {
-    flex: 1;
-  }
-  .activity-detail-actions .icon {
-    width: 20px;
-    height: 20px;
-  }
-}
-
-@media (min-width: 1000px) and (max-width: 1199px) {
-  .activity-header {
-    grid-template-columns: auto minmax(0, 1fr);
-    row-gap: 16px;
-  }
-  .activity-toolbar {
-    grid-column: 1 / -1;
-    width: min(444px, 100%);
-  }
-}
-
-@media (min-width: 1200px) {
-  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-header {
-    grid-template-columns: auto auto minmax(0, 228px) minmax(0, 1fr);
-  }
-  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-header h1 {
-    padding-inline-end: 0;
-  }
-  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-toolbar {
-    display: contents;
-  }
-  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build'])
-    .activity-toolbar
-    > .ogm-glass-segmented {
-    grid-column: 4;
-    justify-self: end;
   }
 }

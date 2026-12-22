@@ -1,0 +1,16 @@
+{
+  "id": "new-game-background-vertical-variant",
+  "date": "2026-12-20",
+  "quote": "I just realized thumbnail backgrounds need both horizontal and vertical variants, so have the agent generate both at the same time, or rather to make sure that they are in line with style once a horizontal image is generated let's just create a background job to generate the vertical variant. so the user doesn't have to approve both",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3049",
+  "scope": "role:ui",
+  "topic": "new-game-background-orientations",
+  "value": "The creator approves only the horizontal background; a background job then makes its vertical variant from it in the same style with no second approval, and both become the loading art",
+  "owner_ticket": 3049,
+  "compatible_with": ["new-game-thumbnail-background"],
+  "check": {
+    "kind": "review-only",
+    "reason": "The backgrounds API test checks that the chosen background queues one portrait edit of it with no approval and that both URLs become the loading art; whether the vertical version matches the style needs a creator look."
+  },
+  "status": "active"
+}

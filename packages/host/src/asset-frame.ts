@@ -18,7 +18,12 @@ export function bindAssetFrame(
   frame: HTMLIFrameElement,
   gameId: string,
   buildId: string,
-  options: {
+  {
+    createChannel = () => new MessageChannel(),
+    startBroker = serveAssetPort,
+    timeoutMs,
+    ...limits
+  }: {
     createChannel?: () => MessageChannel;
     startBroker?: typeof serveAssetPort;
     timeoutMs?: number;
@@ -27,7 +32,8 @@ export function bindAssetFrame(
     liveTicket?: string;
     snapshotId?: string;
     frameBinding?: boolean;
-  } = {},
+    assetApiUrl?: (path: string) => string;
+  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
 ): { proof: string; ready: Promise<boolean>; connected: Promise<boolean>; arm(): void; dispose(): void } {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   const sandboxed = () => frame.sandbox.contains('allow-scripts') && !frame.sandbox.contains('allow-same-origin');
@@ -68,7 +74,7 @@ export function bindAssetFrame(
     if (loaded || !sandboxed() || !frame.contentWindow) return dispose();
     loaded = true;
     try {
-      channel = (options.createChannel ?? (() => new MessageChannel()))();
+      channel = createChannel();
       const current = channel;
       current.port1.onmessage = (event: MessageEvent) => {
         if (disposed) return;
@@ -76,16 +82,9 @@ export function bindAssetFrame(
         current.port1.onmessage = null;
         if (timer !== undefined) clearTimeout(timer);
         try {
-          const limits = {
-            ...(options.onProgress ? { onProgress: options.onProgress } : {}),
-            ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
-            ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
-            ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
-            ...(options.frameBinding ? { frameBinding: true } : {}),
-          };
           stopBroker = Object.keys(limits).length
-            ? (options.startBroker ?? serveAssetPort)(current.port1, gameId, buildId, limits)
-            : (options.startBroker ?? serveAssetPort)(current.port1, gameId, buildId);
+            ? startBroker(current.port1, gameId, buildId, limits)
+            : startBroker(current.port1, gameId, buildId);
           resolveConnected(true);
         } catch {
           dispose();
@@ -94,14 +93,14 @@ export function bindAssetFrame(
       current.port1.onmessageerror = dispose;
       current.port1.start();
       if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(dispose, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+      timer = setTimeout(dispose, timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
       frame.contentWindow.postMessage({ type: INIT }, '*', [current.port2]);
     } catch {
       dispose();
     }
   };
   frame.addEventListener('load', onLoad);
-  timer = setTimeout(dispose, options.timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
+  timer = setTimeout(dispose, timeoutMs ?? HANDSHAKE_TIMEOUT_MS);
   return {
     proof,
     ready,
@@ -110,7 +109,7 @@ export function bindAssetFrame(
       if (disposed || !initialLoaded || armed) throw new Error('frame is not ready to navigate');
       armed = true;
       if (timer !== undefined) clearTimeout(timer);
-      timer = setTimeout(dispose, options.timeoutMs ?? NAVIGATION_TIMEOUT_MS);
+      timer = setTimeout(dispose, timeoutMs ?? NAVIGATION_TIMEOUT_MS);
     },
     dispose,
   };

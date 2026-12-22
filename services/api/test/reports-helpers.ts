@@ -1,4 +1,6 @@
 import { schema } from '@ogm/db';
+import sharp from 'sharp';
+import { onTestFinished, vi } from 'vitest';
 
 import { asUser, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
 
@@ -89,7 +91,7 @@ export async function reportsApp(input: { ownerDaily?: number } = {}) {
     },
   ];
   installUsers(deps, users);
-  // The repair owner and the reporters are signed-up accounts on the allow list (core#2272: no family rows).
+  // The repair owner and the reporters are signed-up accounts on the allow list (core#2272).
   seedAccounts(deps, users);
   const { app } = await makeApp(deps);
   const post = (body: unknown, user: string = ids.player) =>
@@ -99,4 +101,28 @@ export async function reportsApp(input: { ownerDaily?: number } = {}) {
       body: JSON.stringify(body),
     });
   return { app, deps, post };
+}
+
+/** A 16x16 WebP picture. */
+export function flatWebp(): Promise<Buffer> {
+  return sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
+    .webp()
+    .toBuffer();
+}
+
+/** Until the test ends, collect timers of at least `minMs` for the test to run itself instead of waiting for them. */
+export function holdTimers(minMs: number): { run: () => void; delay: number }[] {
+  const start = globalThis.setTimeout;
+  const held: { run: () => void; delay: number }[] = [];
+  const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+    run: () => void,
+    delay = 0,
+    ...args: unknown[]
+  ) => {
+    if (delay < minMs) return start(run, delay, ...args);
+    held.push({ run, delay });
+    return start(() => {}, 0);
+  }) as typeof setTimeout);
+  onTestFinished(() => spy.mockRestore());
+  return held;
 }

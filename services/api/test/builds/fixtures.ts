@@ -52,6 +52,10 @@ export function builtFiles(
 ) {
   mkdirSync(join(dir, 'assets'), { recursive: true });
   writeFileSync(
+    join(dir, '.ogm-release-notes.json'),
+    JSON.stringify({ baseReleaseId: null, baseSha: null, entries: [] }),
+  );
+  writeFileSync(
     join(dir, 'index.html'),
     '<!doctype html><script src="./assets/main.js"></script><title>Fixture</title>\n',
   );
@@ -165,6 +169,7 @@ export async function gamesHost(root: string, apiOrigin = 'http://127.0.0.1:8787
     OGM_GAMES_ROOT: root,
     OGM_API_INTERNAL_URL: apiOrigin,
     OGM_APP_ORIGIN: 'https://app.example.test',
+    OGM_ARTIFACT_PROOF_SECRET: 'test-artifact-proof-secret',
     // These tests check #1473's privacy, which holds only with the release gate on (#1505).
     OGM_ARTIFACT_RELEASE_GATE: '1',
   });

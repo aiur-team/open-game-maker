@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { extname, join, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import sharp from 'sharp';
+import { blobType, designPath, ignoredDesignResponse } from './parity-design-blobs.js';
+export { designPath };
 import type { Rect } from './score.js';
 
 const types: Record<string, string> = {
@@ -25,7 +27,7 @@ const types: Record<string, string> = {
 /** Resolve the same restricted workspace and asset paths used by the design server. */
 export function designFile(root: string, urlPath: string): string {
   const workspace = realpathSync(root);
-  const path = decodeURIComponent(urlPath);
+  const path = designPath(decodeURIComponent(urlPath));
   if (path.split('/').some((segment) => segment.startsWith('.'))) throw new Error('hidden path');
   const isAsset = path === '/assets-local' || path.startsWith('/assets-local/');
   const base = isAsset ? realpathSync(join(workspace, 'assets-local')) : workspace;
@@ -48,7 +50,7 @@ export async function serveDesign(root: string): Promise<{ url: string; close():
   const server = createServer((request, response) => {
     try {
       const file = designFile(root, new URL(request.url ?? '/', 'http://127.0.0.1').pathname);
-      response.writeHead(200, { 'content-type': types[extname(file).toLowerCase()] ?? 'application/octet-stream' });
+      response.writeHead(200, { 'content-type': types[extname(file).toLowerCase()] ?? blobType(file) });
       pipeline(createReadStream(file), response, () => {});
     } catch {
       response.writeHead(404).end();
@@ -292,13 +294,7 @@ export async function captureDesign(
     let assetsVerified = true;
     page.on('response', (response) => {
       const resource = new URL(response.url());
-      if (
-        options.fontStylesheet &&
-        resource.origin === 'https://fonts.googleapis.com' &&
-        resource.pathname === '/css2' &&
-        response.status() === 302
-      )
-        return;
+      if (ignoredDesignResponse(resource, response.status(), url, options.fontStylesheet)) return;
       if (resource.origin !== new URL(url).origin || !response.ok()) {
         assetsVerified = false;
         errors.add(`design resource returned HTTP ${response.status()}: ${resource.pathname.slice(0, 160)}`);

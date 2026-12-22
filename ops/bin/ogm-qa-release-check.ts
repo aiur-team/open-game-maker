@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { readApiEnv, ReleaseCheckHost, releaseChecksEnabled, validId } from './release-check-host.ts';
+import { rehearse } from './release-check-rehearse.ts';
 
 async function main(): Promise<number> {
   const { values: args } = parseArgs({
@@ -13,6 +14,7 @@ async function main(): Promise<number> {
       game: { type: 'string' },
       build: { type: 'string' },
       sweep: { type: 'boolean' },
+      'review-sweep': { type: 'boolean' },
       inventory: { type: 'boolean' },
       backfill: { type: 'boolean' },
       apply: { type: 'boolean' },
@@ -21,7 +23,14 @@ async function main(): Promise<number> {
     },
   });
   if (!args.repo || (args.apply && !args.backfill)) throw new Error('usage: --repo <checkout>');
-  const modes = [args.sweep, args.inventory, args.backfill, args.rehearse, Boolean(args.build)].filter(Boolean);
+  const modes = [
+    args.sweep,
+    args['review-sweep'],
+    args.inventory,
+    args.backfill,
+    args.rehearse,
+    Boolean(args.build),
+  ].filter(Boolean);
   if (modes.length !== 1 || (args.game && !args.build && !args.rehearse))
     throw new Error('choose one release check mode');
   const api = readApiEnv();
@@ -36,25 +45,15 @@ async function main(): Promise<number> {
     output(result);
     return result.ready ? 0 : 1;
   }
-  if (args.rehearse) {
-    const result = await host.backfill(false);
-    output(result);
-    if (!result.ready) return 1;
-    const selected = result.games.filter(
-      (game) =>
-        game.buildId && game.designRev !== null && (!args.game || game.gameId === args.game || game.slug === args.game),
-    );
-    if (!selected.length) throw new Error('no playable releases selected for rehearsal');
-    let verdict = 0;
-    for (const game of selected) {
-      const status = host.play({ ...game, buildId: game.buildId!, designRev: game.designRev! });
-      if (status !== 0) verdict = status === 1 || verdict === 1 ? 1 : 75;
-    }
-    return verdict;
-  }
+  if (args.rehearse) return rehearse(host, args.game);
+  if (args['review-sweep'] && !args.locked) return host.runReviewSweep(import.meta.filename);
   const inventory = await host.inventory(args.build);
   if (args.inventory) {
     output(inventory);
+    return 0;
+  }
+  if (args['review-sweep']) {
+    await host.retryHeldReview([...inventory.live, ...(inventory.skipped ?? [])]);
     return 0;
   }
   if (!inventory.enabled || !inventory.artifactReleaseGate)
@@ -85,9 +84,8 @@ async function main(): Promise<number> {
       }
     }
     // Reviews can stay held after the release check or an inconclusive play. Recheck settled builds each sweep.
-    const { live, skipped } = inventory.candidates.length ? await host.inventory() : inventory;
-    await host.retryHeldReview([...live, ...(skipped ?? [])]);
-    return pending ? 75 : 0;
+    const review = host.runReviewSweep(import.meta.filename);
+    return pending || review !== 0 ? 75 : 0;
   }
 
   if (!args.game || !args.build || !validId(args.game) || !validId(args.build))

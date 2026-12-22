@@ -14,7 +14,8 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
     queryFn: () =>
       api<Status>(`/games/${encodeURIComponent(gameId)}/review-play-check?url=${encodeURIComponent(url!)}`),
     enabled: Boolean(gameId && url && sessionId),
-    refetchInterval: 5000,
+    /* Fast only while a check is running; a verdict changes rarely. */
+    refetchInterval: ({ state }) => (state.data?.state === 'checking' ? 5000 : 30_000),
     retry: false,
   });
   const pending =

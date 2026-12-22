@@ -25,6 +25,84 @@ function recorder() {
   return { backend, drawn };
 }
 
+describe('live particle controls', () => {
+  it('accepts a valid large preset seed when changing an existing effect', () => {
+    const { backend } = recorder();
+    const particles = createParticleDriver(backend);
+    const handle = particles.emit('forest-leaves', { at: [0, 0, 0] });
+    expect(() =>
+      handle.setEffect({ ...PARTICLE_PRESETS['forest-leaves']!, seed: Number.MAX_SAFE_INTEGER }),
+    ).not.toThrow();
+  });
+
+  it('preserves the existing cloud when its emitter moves or changes effect', () => {
+    const { backend, drawn } = recorder();
+    const particles = createParticleDriver(backend);
+    const handle = particles.emit('forest-leaves', { at: [0, 0, 0] });
+    particles.update(0);
+    const before = drawn.length;
+    expect(before).toBeGreaterThan(0);
+
+    handle.setPosition([100, 0, 0]);
+    handle.setEffect(PARTICLE_PRESETS['campfire-embers']!);
+    for (let ms = 1000 / 60; ms <= 500; ms += 1000 / 60) particles.update(ms);
+    expect(drawn.some((p) => p.family === 0 && p.x < 20)).toBe(true);
+    expect(drawn.some((p) => p.family === 1 && p.x > 90)).toBe(true);
+
+    particles.setQuality('low');
+    particles.update(520);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.every((p) => p.x > 90)).toBe(true);
+  });
+
+  it('keeps particles visible at the reduced minimal tier', () => {
+    const { backend } = recorder();
+    const particles = createParticleDriver(backend, { quality: 'minimal' });
+    particles.emit('forest-leaves', { at: [0, 0, 0] });
+    particles.update(0);
+    expect(particles.drawn).toBeGreaterThan(0);
+    const high = createParticleDriver(recorder().backend, { quality: 'high' });
+    high.emit('forest-leaves', { at: [0, 0, 0] });
+    high.update(0);
+    expect(particles.drawn).toBeLessThan(high.drawn);
+  });
+
+  it('colors a replacement particle from its new preset even at the same position', () => {
+    const { backend, drawn } = recorder();
+    const effect = {
+      ...PARTICLE_PRESETS['forest-leaves']!,
+      emitter: { shape: 'point' as const },
+      palette: ['#ff0000'],
+      rate: 60,
+      lifetime: [1 / 60, 1 / 60] as [number, number],
+      velocity: { x: [0, 0] as [number, number], y: [0, 0] as [number, number], z: [0, 0] as [number, number] },
+      gravity: [0, 0, 0] as [number, number, number],
+      windResponse: 0,
+    };
+    const particles = createParticleDriver(backend, { effects: { point: effect } });
+    const handle = particles.emit('point', { at: [0, 0, 0] });
+    particles.update(0);
+    expect(drawn[0]!.color).toBe(0xff0000);
+    handle.setEffect({ ...effect, palette: ['#0000ff'] });
+    particles.update(1000 / 60);
+    expect(drawn[0]!.color).toBe(0x0000ff);
+  });
+
+  it('keeps a second soft emitter visible while the first emitter area is repeatedly edited', () => {
+    const { backend, drawn } = recorder();
+    const particles = createParticleDriver(backend);
+    const first = particles.emit('forest-leaves', { at: [0, 0, 0], intensity: 4 });
+    particles.emit('forest-motes', { at: [100, 0, 0] });
+    particles.update(0);
+    const embers = PARTICLE_PRESETS['campfire-embers']!;
+    for (let frame = 1; frame <= 300; frame += 1) {
+      first.setEffect({ ...embers, emitter: { shape: 'box', size: [frame % 2 ? 0.1 : 0.2, 0, 0] } });
+      particles.update((frame * 1000) / 60);
+    }
+    expect(drawn.filter((particle) => particle.family === 1 && particle.x > 90).length).toBeGreaterThan(10);
+  });
+});
+
 describe('moteLook', () => {
   it("follows the lighting core's shaft intensity: dim outside shafts, full inside", () => {
     const options = { lighting: FIXTURE_WASH };

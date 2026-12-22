@@ -22,16 +22,27 @@ if ((${#requests[@]})); then
     fi
   fi
 fi
-while ((${#requests[@]})); do
-  mapfile -t request < "${requests[0]}"
+drain_rc=0
+declare -A attempted=()
+for request_path in "${requests[@]}"; do
+  mapfile -t request < "$request_path"
   args=(--repo "$repo")
   if [[ -n ${request[0]:-} || -n ${request[1]:-} ]]; then
     [[ ${request[0]:-} =~ ^[A-Za-z0-9_-]+$ && ${request[1]:-} =~ ^[A-Za-z0-9_-]+$ ]] || exit 64
     args+=(--game "${request[0]}" --build "${request[1]}")
   fi
+  scope=${request[0]:-}:${request[1]:-}
+  if [[ -n ${attempted[$scope]+set} ]]; then
+    rm -- "$request_path" || exit 1
+    continue
+  fi
+  attempted[$scope]=1
   "${OGM_QA_GAME_HEALTH:-$repo/ops/bin/ogm-qa-game-health}" "${args[@]}"
   rc=$?
-  ((rc <= 1 || rc == 3)) || exit "$rc"
-  rm -- "${requests[0]}" || exit 1
-  requests=("$queue"/tick.*)
+  if ((rc <= 1 || rc == 3)); then
+    rm -- "$request_path" || exit 1
+  elif ((drain_rc == 0 || rc != 75)); then
+    drain_rc=$rc
+  fi
 done
+exit "$drain_rc"

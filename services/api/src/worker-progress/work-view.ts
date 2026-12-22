@@ -1,0 +1,212 @@
+import type { WorkFacts, WorkRef, WorkRunner } from '@ogm/contracts';
+
+import { aiurOff } from '../app/aiur-switch.js';
+import type { AppDeps } from '../app/types.js';
+import type { TicketDetailView } from './detail.js';
+import type { ticketScope } from './scope.js';
+import type { TrackerTicket } from './tracker.js';
+
+type Repository = { owner: string; name: string };
+type Scope = ReturnType<typeof ticketScope>;
+
+// Lane states the fleet writes on a started ticket, most specific first; the board shows them as Building's sub-text.
+const LIVE = ['human-review', 'ci-wait', 'merging', 'rework', 'in-progress'] as const;
+// Board states the game menu lists; the activity page also lists a stopped or parked open ticket.
+const MENU = new Set(['queued', ...LIVE]);
+const ACTIVITY = new Set([...MENU, 'error', 'parked']);
+// Closed tickets read through the runner per completed-list request; older ones keep the tracker's close reason.
+const COMPLETED_READS = 50;
+// A runner read that has not answered by then counts as failed, so a hung GitHub call never holds a menu poll.
+const READ_TIMEOUT_MS = 10_000;
+const READ_CONCURRENCY = 8;
+
+/** The work runner, which serves a game's tickets while aiur is off (#3434); null while aiur still serves them. */
+export function workReader(deps: AppDeps): WorkRunner | null {
+  return aiurOff(deps) ? deps.registry.workRunner : null;
+}
+
+export const workRef = (repo: Repository, ticket: string): WorkRef => ({
+  repo: `${repo.owner}/${repo.name}`,
+  issue: Number(ticket),
+});
+
+// The lane labels a ticket carries: `agent:<state>`, or `<slug>:<state>` for one of this game's slugs.
+function lanes(labels: string[], slugs: ReadonlySet<string>): string[] {
+  return labels
+    .map((label) => label.trim().toLowerCase())
+    .filter((label) => label.startsWith('agent:') || [...slugs].some((slug) => label.startsWith(`${slug}:`)))
+    .map((label) => label.replace(/^[^:]+:/u, ''));
+}
+
+/** The tickets waiting on a creator review, whose review answers stay retained while they wait. */
+export function reviewTickets(tickets: TrackerTicket[], slugs: ReadonlySet<string>): string[] {
+  return tickets
+    .filter((ticket) => lanes(ticket.labels, slugs).includes('human-review'))
+    .map((ticket) => ticket.ticket);
+}
+
+/**
+ * The board state for one ticket from the runner's V1 wire state: Open is `queued` (Queued), Active is `in-progress`
+ * or the lane sub-state behind Building (review, checks, merging, rework), Closed is `done` only when delivered, else
+ * `stopped`. Blocked and held stay flags on the row. An open ticket with no queue label is backlog, not queued: null.
+ */
+export function boardState(facts: WorkFacts, labels: string[], slugs: ReadonlySet<string>): string | null {
+  if (facts.state === 'closed') return facts.outcome === 'delivered' ? 'done' : 'stopped';
+  const states = lanes(labels, slugs);
+  const live = LIVE.find((state) => states.includes(state));
+  if (live) return live;
+  if (facts.state === 'in_progress') return 'in-progress';
+  if (states.includes('error')) return 'error';
+  if (states.includes('todo') || states.includes('queued')) return 'queued';
+  return states.includes('parked') ? 'parked' : null;
+}
+
+export function withTimeout<R>(read: Promise<R>): Promise<R> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('work read timed out')), READ_TIMEOUT_MS);
+  });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+// Runs `read` over items at most READ_CONCURRENCY at a time, keeping each result or failure in place.
+async function settled<T, R>(items: T[], read: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const lane = async () => {
+    for (let index = next++; index < items.length; index = next++)
+      results[index] = await withTimeout(read(items[index]!)).then(
+        (value) => ({ status: 'fulfilled' as const, value }),
+        (reason: unknown) => ({ status: 'rejected' as const, reason }),
+      );
+  };
+  await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, items.length) }, lane));
+  return results;
+}
+
+export type WorkRow = {
+  ticket: string;
+  title: string;
+  state: string;
+  percent: null;
+  etaSeconds: null;
+  source: 'unknown';
+  held: boolean;
+  blocked: boolean;
+};
+
+/**
+ * A game's open tickets as menu rows, each read through the work runner. `tickets` are already scoped to the game;
+ * only those carrying a lane label are read, so backlog costs no request. `failed` counts reads that did not answer.
+ */
+export async function workRows(
+  runner: Pick<WorkRunner, 'read'>,
+  repo: Repository,
+  tickets: TrackerTicket[],
+  scope: Scope,
+  { activity, stale }: { activity: boolean; stale: boolean },
+): Promise<{ workers: WorkRow[]; failed: number }> {
+  const listed = activity ? ACTIVITY : MENU;
+  // A stale snapshot's labels may name another game by now: only this game's own job tickets are vouched for.
+  const candidates = tickets.filter(
+    (ticket) => (!stale || scope.owned.has(ticket.ticket)) && lanes(ticket.labels, scope.slugs).length > 0,
+  );
+  const results = await settled(candidates, (ticket) => runner.read(workRef(repo, ticket.ticket)));
+  const workers = candidates.flatMap((ticket, index) => {
+    const result = results[index]!;
+    if (result.status === 'rejected') return [];
+    const state = boardState(result.value, ticket.labels, scope.slugs);
+    if (state === null || !listed.has(state)) return [];
+    const { held, blocked } = result.value;
+    const row: WorkRow = {
+      ticket: ticket.ticket,
+      title: ticket.title,
+      state,
+      percent: null,
+      etaSeconds: null,
+      source: 'unknown',
+      held,
+      blocked,
+    };
+    return [row];
+  });
+  return { workers, failed: results.filter((result) => result.status === 'rejected').length };
+}
+
+/**
+ * The outcome for each of a game's closed tickets, in the tracker's wire words the web keys on (`Completed` is Done,
+ * anything else Stopped): `Completed` only when the runner reads the work delivered (its PR merged, or closed as
+ * completed), else `Cancelled`. Completed says the change merged, never that a build is playable: that needs the
+ * served-build proof (#3432). Past the newest COMPLETED_READS, or when a read fails, the tracker's own outcome stays.
+ */
+export async function completedOutcomes(
+  runner: Pick<WorkRunner, 'read'>,
+  repo: Repository,
+  closed: TrackerTicket[],
+): Promise<Map<string, string>> {
+  const read = [...closed].sort((a, b) => (b.closedAt ?? '').localeCompare(a.closedAt ?? '')).slice(0, COMPLETED_READS);
+  const results = await settled(read, (ticket) => runner.read(workRef(repo, ticket.ticket)));
+  const outcomes = new Map<string, string>();
+  read.forEach((ticket, index) => {
+    const result = results[index]!;
+    if (result.status === 'fulfilled')
+      outcomes.set(ticket.ticket, result.value.outcome === 'delivered' ? 'Completed' : 'Cancelled');
+  });
+  return outcomes;
+}
+
+// The detail panel's status keys (TicketDetail STATUS) for each board state.
+const DETAIL_STATUS: Record<string, string> = {
+  'in-progress': 'working',
+  'ci-wait': 'ci_wait',
+  'human-review': 'waiting_on_creator',
+};
+
+/** Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup. */
+async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
+  for (const state of ['open', 'closed'] as const) {
+    const snapshot = await deps.registry.trackerTickets!(repo, state).catch(() => null);
+    const found = snapshot?.tickets.find((item) => item.ticket === ticket);
+    if (found) return found;
+  }
+  return deps.registry.trackerTicket ? deps.registry.trackerTicket(repo, ticket).catch(() => null) : null;
+}
+
+/**
+ * The detail panel for a ticket the work runner serves: where it stands and its PR. Media, phase and the worker's
+ * timeline are aiur's; with aiur off the panel shows none rather than failing. The caller has checked ownership.
+ */
+export async function workDetail(
+  deps: AppDeps,
+  runner: Pick<WorkRunner, 'read'>,
+  repo: Repository,
+  scope: Scope,
+  ticket: string,
+): Promise<TicketDetailView> {
+  const [facts, row] = await Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]);
+  const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? 'queued';
+  const status =
+    facts.state !== 'closed' && facts.blocked ? 'blocked' : facts.state !== 'closed' && facts.held ? 'held' : board;
+  const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
+  return {
+    ticket,
+    title: row?.title ?? `Ticket #${ticket}`,
+    status: DETAIL_STATUS[status] ?? status,
+    phase: null,
+    running: facts.state === 'in_progress',
+    activity: null,
+    summary: null,
+    issueUrl: `${home}/issues/${ticket}`,
+    pr: facts.pr
+      ? {
+          number: facts.pr.number,
+          url: `${home}/pull/${facts.pr.number}`,
+          state: facts.pr.merged ? 'merged' : 'not_merged',
+          ci: null,
+        }
+      : null,
+    media: [],
+    mediaPending: 0,
+    timeline: [],
+  };
+}

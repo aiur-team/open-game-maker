@@ -8,14 +8,18 @@ import { GameEditWorkspace } from './EditWorkspace';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({ configuredRoutes: null }) }));
+const chatProps = vi.hoisted(() => vi.fn());
 vi.mock('../../features/build-chat/Chat', () => ({
-  Chat: ({ dictationTarget, headerActions }: { dictationTarget?: object; headerActions?: ReactNode }) => (
-    <>
-      <output>{JSON.stringify(dictationTarget)}</output>
-      <textarea aria-label="Draft" />
-      {headerActions}
-    </>
-  ),
+  Chat: (props: { dictationTarget?: object; headerActions?: ReactNode }) => {
+    chatProps(props);
+    return (
+      <>
+        <output>{JSON.stringify(props.dictationTarget)}</output>
+        <textarea aria-label="Draft" />
+        {props.headerActions}
+      </>
+    );
+  },
 }));
 
 it('authorizes transcription against the game before a build job exists', () => {
@@ -28,38 +32,76 @@ it('authorizes transcription against the game before a build job exists', () => 
   });
 });
 
-it('dismisses the portaled settings sheet when the editor becomes a hidden underlay', () => {
+it('keeps a finished ticket separate from a new message and voice target', () => {
+  chatProps.mockClear();
+  const ticketJob = buildChatJob({ state: 'done' });
+  render(
+    <EditConversation
+      gameId="game"
+      branchId="main"
+      title="Game"
+      ticketJob={ticketJob}
+      completedJobId={ticketJob.id}
+      onAdmitted={() => {}}
+      reading="inline"
+    />,
+  );
+  const props = chatProps.mock.lastCall![0];
+  expect(props.ticketJob).toBe(ticketJob);
+  expect(props.job).toBeUndefined();
+  expect(props.dictationTarget).not.toHaveProperty('job_id');
+});
+
+it('keeps the composer waiting while the current job list is unchecked', () => {
+  chatProps.mockClear();
+  render(
+    <EditConversation gameId="game" branchId="main" title="Game" checkingJobs onAdmitted={() => {}} reading="inline" />,
+  );
+  expect(chatProps.mock.lastCall![0].awaitingAdmittedJob).toBe(true);
+});
+
+// Kevin (#2954 r3): "delete sun button" from the in-game chat sheet.
+it('opens the in-game chat without a model settings orb', () => {
   const queryClient = new QueryClient();
-  const conversation = {
-    gameId: 'game',
-    branchId: 'main',
-    title: 'Game',
-    onAdmitted: () => {},
-    reading: 'inline' as const,
-    job: buildChatJob(),
-  };
-  const workspace = (suspendEditorPortals = false) => (
+  render(
     <QueryClientProvider client={queryClient}>
       <GameEditWorkspace
         editing
         game={<div />}
-        conversation={conversation}
-        suspendEditorPortals={suspendEditorPortals}
+        conversation={{
+          gameId: 'game',
+          branchId: 'main',
+          title: 'Game',
+          onAdmitted: () => {},
+          reading: 'inline',
+          job: buildChatJob(),
+        }}
       />
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
-  const { rerender } = render(workspace());
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-  const draft = screen.getByRole('textbox', { name: 'Draft' });
-  fireEvent.change(draft, { target: { value: 'Keep the draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Draft' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Model and effort settings' })).toBeNull();
+  expect(chatProps.mock.lastCall![0].headerActions).toBeUndefined();
+});
 
-  rerender(workspace(true));
-  expect(screen.queryByRole('dialog')).toBeNull();
-
-  rerender(workspace());
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('textbox', { name: 'Draft' })).toBe(draft);
-  expect(draft).toHaveValue('Keep the draft');
+/* #3499: the coming-soon page opens its drawer on the creator's first message; admitting its job counts as that send. */
+it('reports every send attempt, admitted or refused, as the creator sending', () => {
+  chatProps.mockClear();
+  const admitted = vi.fn();
+  const sent = vi.fn();
+  render(
+    <EditConversation
+      gameId="game"
+      branchId="main"
+      title="Game"
+      onAdmitted={admitted}
+      onSent={sent}
+      reading="inline"
+    />,
+  );
+  const props = chatProps.mock.lastCall![0];
+  expect(props.onAdmitted).toBe(admitted);
+  // A refused first send still opens the drawer, so its offer or error has the glass behind it.
+  expect(props.onAttempt).toBe(sent);
 });

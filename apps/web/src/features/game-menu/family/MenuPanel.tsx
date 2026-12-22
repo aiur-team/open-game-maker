@@ -8,9 +8,10 @@ import {
   type Ref,
 } from 'react';
 
-import { GlassOrb, GlassSheet } from '../../../components/glass';
+import { GlassOrb, GlassPinnedNav, GlassSheet } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import './menu-family.css';
+import './menu-pinned-nav.css';
 
 function dialogAttributes(label: string) {
   return { role: 'dialog', 'aria-modal': true, 'aria-label': label } as const;
@@ -86,14 +87,14 @@ export function MenuPanel({
         children
       ) : (
         <>
-          <div className={`mf-head${onBack ? ' is-sub' : ''}`}>
+          <GlassPinnedNav className={`mf-head${onBack ? ' is-sub' : ''}`}>
             {onBack ? (
               <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
                 <Icon name="caretLeft" />
               </GlassOrb>
             ) : null}
             <h2>{title}</h2>
-          </div>
+          </GlassPinnedNav>
           <div className="mf-body">{children}</div>
         </>
       )}

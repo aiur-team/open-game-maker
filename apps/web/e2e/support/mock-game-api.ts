@@ -25,6 +25,7 @@ export async function installGameApi(
   page: Page,
   initialDesign?: DesignDoc,
   title = 'Goblin Cellar',
+  gameId = 'game',
 ): Promise<GameApiFixture> {
   let rev = 4;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
@@ -39,13 +40,13 @@ export async function installGameApi(
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    const path = url.pathname.slice('/api/v1'.length);
+    const path = url.pathname.slice('/api/v1'.length).replace(`/games/${gameId}`, '/games/game');
     if (path === '/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (path === '/notifications/stream') return eventStream(route);
     if (path === '/notifications' && request.method() === 'GET') return json(route, []);
     if (path === '/games/game' && request.method() === 'GET') {
       return json(route, {
-        id: 'game',
+        id: gameId,
         ownerId: 'u1',
         title,
         canEdit: true,
@@ -124,9 +125,17 @@ export async function installFrameAssetApi(page: Page): Promise<void> {
     if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fulfill({ status: 405 });
     const game = match[1] ?? match[3];
     const build = match[2] ?? match[4];
-    const upstream = await route.fetch({ url: `${bridgeOrigin}/g/${game}/${build}/${match[5]}` });
+    let upstream: Awaited<ReturnType<Route['fetch']>>;
+    let bytes: Buffer;
+    try {
+      upstream = await route.fetch({ url: `${bridgeOrigin}/g/${game}/${build}/${match[5]}` });
+      bytes = await upstream.body();
+    } catch (error) {
+      // A page or test that ends mid-fetch disposes the response; that request no longer matters.
+      if (/disposed|closed|Test ended/u.test(String(error))) return route.abort().catch(() => undefined);
+      throw error;
+    }
     const type = upstream.headers()['content-type'] ?? 'application/octet-stream';
-    const bytes = await upstream.body();
     const body =
       match[5] === 'index.html'
         ? bytes

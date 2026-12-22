@@ -6,18 +6,24 @@ import { format, resolveConfig } from 'prettier';
 
 const source = new URL('../../../docs/design/ogm-glass/tokens.json', import.meta.url);
 const destination = new URL('../src/glass-tokens.css', import.meta.url);
+const pointerDestination = new URL('../public/glass-pointer-tokens.css', import.meta.url);
+const boardDestination = new URL('../src/glass-board-tokens.css', import.meta.url);
 const tokens = JSON.parse(await readFile(source, 'utf8'));
 const properties = [];
 const accentProperties = [];
 const sliderProperties = [];
+const pointerProperties = [];
 const baseValues = new Map();
 function emit(name, value) {
   baseValues.set(name, String(value));
-  const target = String(value).includes('var(--ogm-action-color)')
-    ? accentProperties
-    : String(value).includes('var(--ogm-slider-fill)')
-      ? sliderProperties
-      : properties;
+  const target =
+    name === 'component-pc-legend-fill'
+      ? pointerProperties
+      : String(value).includes('var(--ogm-action-color)')
+        ? accentProperties
+        : String(value).includes('var(--ogm-slider-fill)')
+          ? sliderProperties
+          : properties;
   target.push(`  --ogm-${name}: ${scaled(name, String(value))};`);
 }
 /* The player's text size (Settings) scales every glass font; 1 keeps the design's pixels. */
@@ -80,6 +86,14 @@ const themeBlocks = Object.entries(tokens.themes ?? {}).map(([theme, delta]) => 
   }
   return `[data-ogm-theme='${theme}'] {\n${lines.join('\n')}\n}\n`;
 });
+const boardProperties = Object.entries(tokens.board)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --${name}: ${value};`);
+const workCardGradients = Object.entries(tokens.workCardGradients)
+  .filter(([name]) => !name.startsWith('$'))
+  .map(([name, value]) => `  --ogm-work-card-gradient-${name}: ${value};`);
+/* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n.ogm-work-card-media {\n${workCardGradients.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +
@@ -87,9 +101,19 @@ const output = await format(
     `.ogm-glass-slider {\n${sliderProperties.join('\n')}\n}\n`,
   { ...(await resolveConfig(fileURLToPath(destination))), parser: 'css' },
 );
-if (process.argv.includes('--check')) {
-  if ((await readFile(destination, 'utf8').catch(() => '')) !== output) {
-    console.error(`${fileURLToPath(destination)} is stale; run node apps/web/tools/generate-glass-tokens.mjs`);
-    process.exitCode = 1;
-  }
-} else await writeFile(destination, output);
+const pointerOutput = await format(
+  `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root {\n${pointerProperties.join('\n')}\n}\n`,
+  { ...(await resolveConfig(fileURLToPath(pointerDestination))), parser: 'css' },
+);
+for (const [path, content] of [
+  [destination, output],
+  [pointerDestination, pointerOutput],
+  [boardDestination, boardOutput],
+]) {
+  if (process.argv.includes('--check')) {
+    if ((await readFile(path, 'utf8').catch(() => '')) !== content) {
+      console.error(`${fileURLToPath(path)} is stale; run node apps/web/tools/generate-glass-tokens.mjs`);
+      process.exitCode = 1;
+    }
+  } else await writeFile(path, content);
+}

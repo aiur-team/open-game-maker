@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { shippedPrefixes } from './routes-scan-prefixes.js';
 
 // Temp contexts live inside the package so their `import 'hono'` resolves like a real context.
 const roots: string[] = [];
@@ -37,10 +38,8 @@ describe('scanRoutes', () => {
     const { app, mounted } = await scan(tempRoot({ 'zz-test': { 'routes.ts': ping } }));
     expect(mounted).toEqual([{ prefix: '/api/v1/zz-test', file: 'zz-test/routes.ts' }]);
     const response = await app.request('/api/v1/zz-test/ping');
-    expect(response.status).toBe(200);
-    expect(await response.text()).toBe('pong');
+    expect([response.status, await response.text()]).toEqual([200, 'pong']);
   });
-
   it('ignores contexts without routes.ts, stray files and the app directory', async () => {
     const { mounted } = await scan(
       tempRoot({
@@ -51,7 +50,6 @@ describe('scanRoutes', () => {
     );
     expect(mounted).toEqual([]);
   });
-
   it('honours an exported prefix and runs setup with the deps first', async () => {
     const source = `import { Hono } from 'hono';
 export const prefix = '/internal/x';
@@ -63,12 +61,10 @@ export default new Hono().get('/seen', (c) => c.text(seen));
     expect(await (await app.request('/internal/x/seen')).text()).toBe('test-version');
     expect((await app.request('/api/v1/x/seen')).status).toBe(404);
   });
-
   it('fails boot naming the file when the default export is not a Hono app', async () => {
     const root = tempRoot({ broken: { 'routes.ts': 'export default { fetch() {} };\n' } });
     await expect(scan(root)).rejects.toThrow(/broken\/routes\.ts: default export must be a Hono app/);
   });
-
   it('lets directory-scanned contexts share a prefix when their routes are distinct', async () => {
     const a = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/a', c => c.text('a'));\n`;
     const b = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/b', c => c.text('b'));\n`;
@@ -85,7 +81,6 @@ export default new Hono().get('/seen', (c) => c.text(seen));
       /b\/routes\.ts: route GET \/same\/ping is already mounted by a\/routes\.ts/,
     );
   });
-
   it('lets shared-prefix contexts use different methods on the same path', async () => {
     const get = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().get('/ping', c => c.text('get'));\n`;
     const post = `import { Hono } from 'hono';\nexport const prefix = '/same';\nexport default new Hono().post('/ping', c => c.text('post'));\n`;
@@ -93,71 +88,10 @@ export default new Hono().get('/seen', (c) => c.text(seen));
     expect(await (await app.request('/same/ping')).text()).toBe('get');
     expect(await (await app.request('/same/ping', { method: 'POST' })).text()).toBe('post');
   });
-
   it('mounts the shipped contexts', async () => {
     const { mounted } = await makeApp();
-    expect(mounted.map(({ prefix }) => prefix)).toEqual([
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/admin',
-      '/api/v1/analytics',
-      '/api/v1/artifacts',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/auth',
-      '/api/v1/blobs',
-      '/blobs',
-      '/api/v1',
-      '/api/v1/budget',
-      '/api/v1/jobs',
-      '/api/v1',
-      '/internal',
-      '/api/catalog',
-      '/api/v1',
-      '/internal',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/energy',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/games',
-      '/api/v1/game-drafts',
-      '/api/v1/admin/gameplay',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/internal',
-      '/api/v1',
-      '/api/v1/jobs',
-      '/api/v1',
-      '/api/v1/games',
-      '/internal/new-game',
-      '/api/v1/new-game/logos',
-      '/',
-      '/internal/operator',
-      '/api/v1',
-      '/internal/qa',
-      '/',
-      '/api/v1/reports',
-      '/api/v1',
-      '/api/v1',
-      '/',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1',
-      '/api/v1/supported-games',
-      '/api/v1/telemetry',
-      '/api/v1/admin/users',
-      '/',
-      '/api/v1/web-shell',
-      '/api/v1',
-    ]);
+    expect(mounted.map(({ prefix }) => prefix)).toEqual(shippedPrefixes);
+    expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'external-games/routes.ts' });
+    expect(mounted).toContainEqual({ prefix: '/api/v1', file: 'tasks/routes.ts' });
   });
 });

@@ -1,96 +1,107 @@
 import { describe, expect, it, vi } from 'vitest';
 import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
-import { listAllowedUsers, roleForEmail, setAllowedRole } from '../../src/auth/allow-list.js';
 import { authContextFor } from '../../src/auth/routes.js';
 import { INTERNAL_TOKEN, makeApp, makeDeps } from '../helpers.js';
 
-describe('health sessions', () => {
-  it('retains a provisioned account if session minting fails so the next run can retry', async () => {
-    const deps = makeDeps();
-    const { app } = await makeApp(deps);
-    const auth = authContextFor(deps)!;
-    const context = await auth.auth.$context;
-    const mint = vi.spyOn(context.internalAdapter, 'createSession').mockRejectedValueOnce(new Error('temporary'));
-    const request = () =>
-      app.request('/internal/qa/health-session', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN },
-        body: JSON.stringify({ email: 'retry@example.test', role: 'qa' }),
-      });
-    expect((await request()).status).toBe(500);
-    expect(roleForEmail(deps.db, 'retry@example.test')).toBe('qa');
-    expect((await request()).status).toBe(200);
-    mint.mockRestore();
-  }, 60_000);
-  it('creates a dedicated QA session, refuses existing accounts, and reuses only its own account', async () => {
-    const deps = makeDeps();
-    const { app } = await makeApp(deps);
-    const body = JSON.stringify({ email: 'health@example.test', role: 'qa' });
-    const request = (headers: Record<string, string> = {}) =>
-      app.request('/internal/qa/health-session', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...headers },
-        body,
-      });
-    expect((await request()).status).toBe(401);
-    const response = await request({ 'x-ogm-internal': INTERNAL_TOKEN });
-    expect(response.status).toBe(200);
-    const session = (await response.json()) as { cookie: { name: string; value: string } };
-    const me = await app.request('/api/v1/me', {
-      headers: { cookie: `${session.cookie.name}=${session.cookie.value}` },
-    });
-    expect(await me.json()).toMatchObject({ platformRole: 'qa', capability: 'creator' });
-    expect(roleForEmail(deps.db, 'health@example.test')).toBe('qa');
-    expect(listAllowedUsers(deps.db).find((user) => user.email === 'health@example.test')?.role).toBe('qa');
-    expect(setAllowedRole(deps.db, 'health@example.test', 'maker')).toBe(false);
-    expect(roleForEmail(deps.db, 'health@example.test')).toBe('qa');
-    expect((await request({ 'x-ogm-internal': INTERNAL_TOKEN })).status).toBe(200);
-    deps.db
-      .insert(schema.allowedUsers)
-      .values({ email: 'existing@example.test', role: 'admin', addedBy: 'test', addedAt: '2026-01-01' })
-      .run();
-    const collision = await app.request('/internal/qa/health-session', {
+// The fixed accounts live on the app's own host (the test config's `appOrigin`).
+const fixed = (role: string) => `qa-health-${role}@app.example.test`;
+
+async function healthApp() {
+  const deps = makeDeps();
+  const { app } = await makeApp(deps);
+  const request = (body: unknown, headers: Record<string, string> = { 'x-ogm-internal': INTERNAL_TOKEN }) =>
+    app.request('/internal/qa/health-session', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN },
-      body: JSON.stringify({ email: 'existing@example.test', role: 'qa' }),
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body),
     });
-    expect(collision.status).toBe(409);
-    // One health account per account type (core#2272): each signs in as exactly that type, never as QA.
+  const emails = () =>
+    deps.db
+      .select()
+      .from(schema.user)
+      .all()
+      .map((user) => user.email)
+      .sort();
+  return { app, deps, request, emails };
+}
+
+describe('health sessions', () => {
+  it('signs in the fixed player, maker and admin accounts and reuses them', async () => {
+    const { app, request, emails } = await healthApp();
     for (const [role, expected] of [
       ['player', { platformRole: 'none', capability: 'player' }],
       ['maker', { platformRole: 'none', capability: 'creator' }],
       ['admin', { platformRole: 'admin', capability: 'creator' }],
     ] as const) {
-      const minted = await app.request('/internal/qa/health-session', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN },
-        body: JSON.stringify({ email: `health-${role}@example.test`, role }),
-      });
-      expect(minted.status).toBe(200);
-      const typed = (await minted.json()) as { cookie: { name: string; value: string } };
-      const typedMe = await app.request('/api/v1/me', {
-        headers: { cookie: `${typed.cookie.name}=${typed.cookie.value}` },
-      });
-      expect(await typedMe.json()).toMatchObject(expected);
-      expect(roleForEmail(deps.db, `health-${role}@example.test`)).toBe(role);
+      for (let run = 0; run < 2; run++) {
+        const response = await request({ email: fixed(role), role });
+        expect(response.status).toBe(200);
+        const { cookie } = (await response.json()) as { cookie: { name: string; value: string } };
+        const me = await app.request('/api/v1/me', { headers: { cookie: `${cookie.name}=${cookie.value}` } });
+        expect(await me.json()).toMatchObject(expected);
+      }
     }
-    // A saved account is reused only for the role it was made for.
-    const mismatch = await app.request('/internal/qa/health-session', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN },
-      body: JSON.stringify({ email: 'health-player@example.test', role: 'admin' }),
-    });
-    expect(mismatch.status).toBe(409);
-    const family = await app.request('/internal/qa/health-session', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN },
-      body: JSON.stringify({ email: 'family@example.test', role: 'family', gameId: 'g1' }),
-    });
-    expect(family.status).toBe(400);
-    deps.sqlite.pragma('foreign_keys = OFF');
-    deps.db.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, 'health@example.test')).run();
-    expect(roleForEmail(deps.db, 'health@example.test')).toBeNull();
-    deps.sqlite.pragma('foreign_keys = ON');
+    expect(emails()).toEqual([fixed('admin'), fixed('maker'), fixed('player')]);
+  }, 60_000);
+
+  it('refuses any other address, mismatched roles and an unknown account type, making nothing', async () => {
+    const { deps, request, emails } = await healthApp();
+    for (const [email, role] of [
+      ['qa-health-run-7@app.example.test', 'player'],
+      [fixed('player'), 'admin'],
+      [fixed('maker'), 'player'],
+      [fixed('admin'), 'qa'],
+    ]) {
+      const response = await request({ email, role });
+      expect(response.status, `${email} as ${role}`).toBe(409);
+      expect(await response.json()).toMatchObject({ error: 'qa_email_not_fixed' });
+    }
+    expect((await request({ email: fixed('maintainer'), role: 'maintainer' })).status).toBe(400);
+    expect((await request({ email: fixed('maker'), role: 'maker' }, {})).status).toBe(401);
+    expect(emails()).toEqual([]);
+    expect(deps.lines.filter((line) => line.event === 'qa-sign-in-refused')).toHaveLength(4);
+  }, 60_000);
+
+  it('never borrows a fixed address a person already holds', async () => {
+    const { deps, request, emails } = await healthApp();
+    deps.db
+      .insert(schema.allowedUsers)
+      .values({ email: fixed('admin'), role: 'admin', addedBy: 'u_owner', addedAt: '2026-01-01' })
+      .run();
+    const response = await request({ email: fixed('admin'), role: 'admin' });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: 'qa_email_in_use' });
+    expect(emails()).toEqual([]);
+  }, 60_000);
+
+  it('reuses the fixed platform QA account with its existing read-only marker', async () => {
+    const { app, deps, request, emails } = await healthApp();
+    const email = fixed('qa');
+    deps.db
+      .insert(schema.allowedUsers)
+      .values({ email, role: 'player', addedBy: 'qa-health', addedAt: '2026-01-01' })
+      .run();
+    deps.db.insert(schema.qaUsers).values({ email }).run();
+    deps.db
+      .insert(schema.user)
+      .values({ id: 'u_qa', email, name: 'QA', emailVerified: true, createdAt: new Date(), updatedAt: new Date() })
+      .run();
+
+    const response = await request({ email, role: 'qa' });
+    expect(response.status).toBe(200);
+    const { cookie } = (await response.json()) as { cookie: { name: string; value: string } };
+    const me = await app.request('/api/v1/me', { headers: { cookie: `${cookie.name}=${cookie.value}` } });
+    expect(await me.json()).toMatchObject({ platformRole: 'qa', user: { id: 'u_qa', email } });
+    expect(emails()).toEqual([email]);
+  }, 60_000);
+
+  it('retains a provisioned account if session minting fails so the next run can retry', async () => {
+    const { deps, request, emails } = await healthApp();
+    const context = await authContextFor(deps)!.auth.$context;
+    const mint = vi.spyOn(context.internalAdapter, 'createSession').mockRejectedValueOnce(new Error('temporary'));
+    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(500);
+    expect((await request({ email: fixed('maker'), role: 'maker' })).status).toBe(200);
+    expect(emails()).toEqual([fixed('maker')]);
+    mint.mockRestore();
   }, 60_000);
 });

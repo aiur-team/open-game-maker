@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import {
-  controlDeclSchema,
-  type ControlDecl,
-  type EditorCommand,
-  type DesignDoc,
-  type GameManifest,
-  type PlacementResult,
-} from '@ogm/contracts/browser';
+import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
-import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
+import { GlassButton, type AssetBrowserItem } from '../../components/glass';
+import { AssetPicksSheet } from './AssetPicksSheet';
 import type { EditorSessionState } from './session';
-import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import { DevPanelHost } from './DevPanelHost';
+import { manifestControls } from './manifest-controls';
+import type { PanelChange } from './panel-changes';
+import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
 import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
@@ -29,10 +25,9 @@ import { Tools } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
 
-type EditorChromeProps = {
+export type EditorChromeProps = {
   gameId: string;
-  gameName?: string;
-  gameImage?: string;
+  game?: EditorGame;
   manifest: GameManifest;
   session: EditorSessionState;
   agentEditDisabledReason?: string;
@@ -72,8 +67,7 @@ type EditorChromeProps = {
 
 export function EditorChrome({
   gameId,
-  gameName,
-  gameImage,
+  game,
   manifest,
   session,
   agentEditDisabledReason,
@@ -264,43 +258,21 @@ export function EditorChrome({
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
         addingAssets ? (
-          createPortal(
-            <div
-              className="editor-asset-browser-overlay"
-              data-editor-asset-overlay
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || event.defaultPrevented) return;
-                event.stopPropagation();
-                setAddingAssets(false);
-              }}
-            >
-              <GlassOrb
-                className="editor-asset-browser-back"
-                aria-label="Back to the editor"
-                autoFocus
-                onClick={() => setAddingAssets(false)}
-              >
-                <CatalogueIcon name="back" size={18} />
-              </GlassOrb>
-              <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
-                <AssetBrowser
-                  surface="picks"
-                  game={{ id: gameId, name: gameName ?? 'Game', image: gameImage }}
-                  use="in-game"
-                  onAttach={
-                    onAttachAssets && !agentEditDisabledReason
-                      ? (items) => {
-                          onAttachAssets(items);
-                          closeAssetPicker();
-                          openChat?.();
-                        }
-                      : undefined
+          <AssetPicksSheet
+            gameId={gameId}
+            game={game}
+            host={assetOverlayHost ?? document.body}
+            onClose={() => setAddingAssets(false)}
+            onAttach={
+              onAttachAssets && !agentEditDisabledReason
+                ? (items) => {
+                    onAttachAssets(items);
+                    closeAssetPicker();
+                    openChat?.();
                   }
-                />
-              </GlassSheet>
-            </div>,
-            assetOverlayHost ?? document.body,
-          )
+                : undefined
+            }
+          />
         ) : (
           <EditorAssetPickerOverlay
             key={JSON.stringify([
@@ -376,6 +348,7 @@ export function EditorChrome({
                 onSave={onPanelSave}
                 captureLook={captureLook}
                 compareRoot={compareRoot}
+                uiLibrary={uiLibraryGallery(game)}
               />
             </div>,
             document.body,
@@ -475,16 +448,4 @@ export function EditorChrome({
       <HintStrip hint={picked?.hint} />
     </div>
   );
-}
-
-function manifestControls(manifest: GameManifest): ControlDecl[] {
-  const value = (manifest as GameManifest & { controls?: unknown }).controls;
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  return value.flatMap((candidate) => {
-    const parsed = controlDeclSchema.safeParse(candidate);
-    if (!parsed.success || seen.has(parsed.data.id)) return [];
-    seen.add(parsed.data.id);
-    return [parsed.data];
-  });
 }

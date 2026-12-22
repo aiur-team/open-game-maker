@@ -47,7 +47,7 @@ export function useActivityJobs(
         )
       ).flatMap((page) => page.jobs),
     }),
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const list = allGames.data ? (adminJobs.isError ? [] : (adminJobs.data?.jobs ?? [])) : jobs.jobs;
@@ -66,9 +66,3 @@ export const jobBucket = (job: MemberJob): Bucket =>
   job.stage === 'out_of_budget'
     ? 'next'
     : 'work';
-
-export function countLine(buckets: readonly Bucket[]): string {
-  const working = buckets.filter((bucket) => bucket === 'work').length;
-  const you = buckets.filter((bucket) => bucket === 'you').length;
-  return [`${working} working`, you ? `${you} need${you === 1 ? 's' : ''} you` : ''].filter(Boolean).join(' · ');
-}

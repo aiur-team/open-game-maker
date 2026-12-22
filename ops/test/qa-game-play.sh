@@ -226,7 +226,7 @@ GM
 chmod +x "$scratch/gm"
 export OGM_QA_GM=$scratch/gm OGM_TEST_CALLS=$scratch/calls OGM_ENV_DIR=$scratch/env OGM_TEST_SCRATCH=$scratch
 mkdir -p "$scratch/env"
-printf 'OGM_PUBLIC_APP_ORIGIN=https://app.example\nOGM_APP_ALIAS_ORIGINS="https://bare.example https://old.example"\n' \
+printf 'OGM_WEB_PREVIEW_ORIGIN=https://app.example\nOGM_PUBLIC_APP_ORIGIN=https://public.example\nOGM_APP_ALIAS_ORIGINS="https://bare.example https://old.example"\n' \
   > "$scratch/env/web.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example/\n' > "$scratch/env/api.env"
 attention=$scratch/attention
@@ -251,7 +251,7 @@ assert_grep 'exit=1 qa-game-play' "$scratch/out"
 assert_eq 1 "$(wc -l < "$attention")" 'one attention line for the one failing game'
 grep -qE "qa-game-play failed: $line" "$attention" || fail 'attention line lacks the failure, trace, load and stills'
 
-# The publish hook plays only the game it published.
+source "$test_dir/fixtures/qa-game-play-exclusions.sh"
 : > "$scratch/calls"
 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
 assert_eq "qa play-check g_ok build_new --out $stack/assets-local/review/app/play-check/build_new" "$(cat "$scratch/calls")" \
@@ -301,7 +301,7 @@ assert_eq 1 "$(wc -l < "$scratch/calls")" 'only the candidate was checked'
 grep -qE '^qa play-check g_ok build_candidate .* --release-check --release-rev 17$' "$scratch/calls" || fail 'the exact candidate revision was not passed to scoped play'
 assert_grep 'ok build_candidate: ok' "$scratch/out"
 [[ ! -s $scratch/calls.frames && ! -s $scratch/calls.cards ]] || fail 'candidate checks ran the live frame or card sweep'
-
+source "$test_dir/fixtures/qa-game-play-held-review.sh"
 for test_case in missing_release_proof wrong_release_revision; do
   set +e
   OGM_TEST_REPORT_CASE=$test_case "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out"
@@ -546,7 +546,7 @@ assert_grep 'api: /healthz did not answer within 0 s: check/host problem, not a 
 touch "$scratch/www/healthz"
 (sleep 2 && exec python3 -m http.server --bind 127.0.0.1 --directory "$scratch/www" "$port") > /dev/null 2>&1 &
 server=$!
-OGM_QA_HEALTH_WAIT_SEC=60 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
+OGM_QA_HEALTH_WAIT_SEC=60 OGM_QA_HEALTH_POLL_SEC=0.2 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
 kill "$server" 2> /dev/null || :
 assert_grep 'ok build_new: ok' "$scratch/out"
 assert_grep 'exit=0 qa-game-play' "$scratch/out"
@@ -590,11 +590,11 @@ assert_grep 'exit=70 qa-game-play' "$scratch/out"
 : > "$scratch/calls"
 : > "$scratch/calls.frames"
 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
-frame='qa frame-check https://games.example/g/g_ok/build_new/ --app https://app.example --app https://bare.example --app https://old.example'
+frame='qa frame-check https://games.example/g/g_ok/build_new/ --app https://app.example'
 assert_eq "$frame" "$(cat "$scratch/calls.frames")" 'the app origin first, then each alias, frame the played build'
 assert_eq "qa play-check g_ok build_new --out $stack/assets-local/review/app/play-check/build_new" "$(cat "$scratch/calls")" \
   'the game still plays after its frame check'
-assert_grep 'frames ok build_new: ok on https://app.example https://bare.example https://old.example' "$scratch/out"
+assert_grep 'frames ok build_new: ok on https://app.example' "$scratch/out"
 
 : > "$scratch/calls"
 : > "$scratch/calls.frames"
@@ -747,7 +747,7 @@ set +e
 rc=$?
 set -e
 assert_eq 75 "$rc" 'an unconfigured frame check is a host problem'
-assert_grep 'qa-frame-check incomplete: frames: not checked: OGM_PUBLIC_APP_ORIGIN in web.env or OGM_GAMES_ORIGIN' "$attention"
+assert_grep 'qa-frame-check incomplete: frames: not checked: no QA app origin' "$attention"
 mv "$scratch/api.env" "$scratch/env/api.env"
 
 python3 - "$db" << 'PY'

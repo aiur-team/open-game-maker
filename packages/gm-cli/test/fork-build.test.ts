@@ -333,7 +333,7 @@ it('hides configured asset stores and their real paths from the fork build', asy
   );
   writeFileSync(
     join(bin, 'npm'),
-    '#!/bin/sh\nset -eu\ntest -z "${OGM_FORK_ASSET_HISTORY_DIR+x}"\ncase "$OGM_ASSETS_ROOT" in "$PWD"/.gm/fork-build-*/assets) ;; *) exit 1 ;; esac\n[ -d "$OGM_ASSETS_ROOT/packs" ]\n[ "$OGM_BLOB_ROOT" = "$OGM_ASSETS_ROOT/blob-store" ]\n[ -d "$GM_ASSET_CACHE_DIR" ]\n',
+    '#!/bin/sh\nset -eu\ntest -z "${OGM_FORK_ASSET_HISTORY_DIR+x}"\ncase "$OGM_ASSETS_ROOT" in "$PWD"/.gm/fork-build-*/assets) ;; *) exit 1 ;; esac\n[ "$OGM_PUBLISH_STAGED_ASSETS" = "$OGM_ASSETS_ROOT" ]\n[ -d "$OGM_ASSETS_ROOT/packs" ]\n[ "$OGM_BLOB_ROOT" = "$OGM_ASSETS_ROOT/blob-store" ]\n[ -d "$GM_ASSET_CACHE_DIR" ]\n',
     { mode: 0o755 },
   );
   await buildForkSnapshot(

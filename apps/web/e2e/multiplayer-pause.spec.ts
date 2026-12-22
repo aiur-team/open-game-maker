@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 
 import { expect, test, type Page } from '@playwright/test';
+import { LIMITS_V2 } from '@ogm/contracts';
 import { build } from 'esbuild';
 
 import { connect, joinOptions, newRoom, startHarness } from '../../../services/rooms/test/helpers';
@@ -89,10 +90,16 @@ test('a room pause freezes both game frames until the shared countdown ends', as
     await expect(peer.getByText('Paused by owner')).toBeVisible();
     await expect.poll(() => framePaused(owner)).toBe(true);
     await expect.poll(() => framePaused(peer)).toBe(true);
-    const pausedPosition = await framePosition(peer);
-    expect(typeof pausedPosition).toBe('number');
+    // The pause message can arrive before the fixture's first animation frame reports a position.
+    let pausedPosition: number | undefined;
+    await expect
+      .poll(async () => {
+        pausedPosition = await pausedFramePosition(peer);
+        return pausedPosition;
+      })
+      .toEqual(expect.any(Number));
     await peer.waitForTimeout(500);
-    expect(await framePosition(peer)).toBe(pausedPosition);
+    expect(await pausedFramePosition(peer)).toBe(pausedPosition);
     await peer.getByRole('button', { name: 'Resume' }).click();
     await expect(peer.getByRole('button', { name: 'Resume' })).toBeDisabled();
     await expect.poll(() => room.state.matchPausedBy, { timeout: 15_000 }).toBe('');
@@ -129,7 +136,8 @@ test('two SDK clients stop and resume on the same per-seat tick', async ({ brows
     buildId,
     maxPlayers: 2,
     startLeadMs: 1000,
-    timings: { idleDisposeSec: 120, seatReconnectSec: 5 },
+    // The product's rejoin window: a seat starved of CPU may take seconds to reach the boundary, and is not late (#3352).
+    timings: { idleDisposeSec: 120, seatReconnectSec: LIMITS_V2.seatReconnectSec },
   });
   const ownerGrant = await joinOptions(room, 'owner', 'owner');
   const peerGrant = await joinOptions(room, 'peer', 'player');
@@ -218,9 +226,12 @@ async function framePaused(page: Page): Promise<boolean | undefined> {
   return frame?.evaluate(() => (window as Window & { __fixture?: { paused?: boolean } }).__fixture?.paused);
 }
 
-async function framePosition(page: Page): Promise<number | undefined> {
+async function pausedFramePosition(page: Page): Promise<number | undefined> {
   const frame = page.frames().find((item) => item.url().startsWith(`${bridgeOrigin}/frame-bootstrap/`));
-  return frame?.evaluate(() => (window as Window & { __fixture?: { firstY?: number } }).__fixture?.firstY);
+  return frame?.evaluate(() => {
+    const fixture = (window as Window & { __fixture?: { paused?: boolean; firstY?: number } }).__fixture;
+    return fixture?.paused === true ? fixture.firstY : undefined;
+  });
 }
 
 async function sdkState(page: Page): Promise<{ tick: number; paused: boolean } | undefined> {

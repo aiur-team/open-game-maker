@@ -139,9 +139,10 @@ assert_grep "sudo tailscale set --operator=$(id -un)" "$scratch/denied.err"
 
 # The doc carries the same ports as the script, with the host left as a placeholder (#317).
 doc=$repo/docs/ops/ingress.md
-assert_grep '/api/*  https://<tailnet-host>:8443/api/:splat  200' "$doc"
-assert_grep '/auth/*  https://<tailnet-host>:8443/auth/:splat  200' "$doc"
-assert_grep 'frame-src https://<tailnet-host>:10000' "$doc"
+assert_grep 'https://<app-host>/{api,auth}/*' "$doc"
+assert_grep '/blobs/*  /404  404!' "$doc"
+assert_grep '/*  /index.html  200' "$doc"
+assert_grep 'https://<tailnet-host>:10000' "$doc"
 assert_grep 'wss://<tailnet-host>:8443' "$doc"
 
 # The internal app preview (#1660) mounts on 8444 only when web.env names its port, and never through Funnel.

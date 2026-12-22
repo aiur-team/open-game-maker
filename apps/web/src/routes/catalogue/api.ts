@@ -1,7 +1,8 @@
+import { apiOrigin, apiUrl } from '../../lib/api/origin';
 import { ApiError } from '../../lib/api/client';
 
 async function catalogRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/catalog${path}`, { credentials: 'include', signal });
+  const response = await fetch(apiUrl(`/api/catalog${path}`), { credentials: 'include', signal });
   const text = await response.text();
   let body: unknown = text;
   try {
@@ -59,7 +60,7 @@ export type CatalogueAssetTile = Pick<
 export type Filters = { q: string; kind: string; style: string; pack: string; license: string; rights: string };
 /** Kind, style, pack and type take several values: an asset matches any one of them. `tag` takes one use tag. */
 /** `use` narrows to one rights use (the default `all` lists every asset); the other keys are filters. */
-export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use', string | string[]>>;
+export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use' | 'modelRig', string | string[]>>;
 
 export function cataloguePage(filters: Query, cursor?: string | null, signal?: AbortSignal, limit = 48): Promise<Page> {
   return catalogRequest(`/assets?${pageParams(filters, cursor, limit)}`, signal);
@@ -104,7 +105,8 @@ export function catalogueAsset(id: string, signal?: AbortSignal): Promise<Asset>
   return catalogRequest(`/assets/${encodeURIComponent(id)}`, signal);
 }
 
-export function catalogueMediaUrl(path?: string): string | undefined {
+function cataloguePath(url?: string): string | undefined {
+  const path = apiOrigin && url?.startsWith(`${apiOrigin}/`) ? url.slice(apiOrigin.length) : url;
   if (!path?.startsWith('/api/catalog/') || path.includes('\\')) return undefined;
   try {
     return new URL(path, 'https://catalogue.invalid').pathname.startsWith('/api/catalog/') ? path : undefined;
@@ -113,13 +115,24 @@ export function catalogueMediaUrl(path?: string): string | undefined {
   }
 }
 
+export function catalogueMediaUrl(url?: string): string | undefined {
+  const path = cataloguePath(url);
+  return path && apiUrl(path);
+}
+
+export function showcaseThumb(url: string | undefined) {
+  const path = cataloguePath(url);
+  return path?.startsWith('/api/catalog/style-sets/') ? { src: apiUrl(path), mode: 'cover' as const } : undefined;
+}
+
 export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
   const path = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
   return catalogueMediaUrl(path);
 }
 
+/** The short intake clip plays before the original, so browsing never streams a full file when a clip exists (#3443). */
 export function audioSource(asset: Asset): string | undefined {
-  return catalogueMediaUrl(asset.previews.source ?? asset.previews.loop ?? asset.previews.clip);
+  return catalogueMediaUrl(asset.previews.loop ?? asset.previews.clip ?? asset.previews.source);
 }
 
 /** Peaks are small server-generated metadata, never a browser-side audio decode. */
@@ -127,6 +140,7 @@ export function catalogueWaveform(
   path: string,
   signal?: AbortSignal,
 ): Promise<{ peaks?: number[]; pending?: boolean; retryAfterMs?: number }> {
-  if (!catalogueMediaUrl(path)) return Promise.reject(new Error('Invalid catalogue waveform URL'));
-  return catalogRequest(path.slice('/api/catalog'.length), signal);
+  const safePath = cataloguePath(path);
+  if (!safePath) return Promise.reject(new Error('Invalid catalogue waveform URL'));
+  return catalogRequest(safePath.slice('/api/catalog'.length), signal);
 }

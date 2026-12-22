@@ -4,39 +4,29 @@ import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedCardTrailer } from './card-trailer.js';
 import { authorizedPreview } from './authorized-preview.js';
-import { allowedAppOrigin } from './app-origin.js';
+import { mediaProtection, sessionHeaders } from './app-origin.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
 import { loadingFallback } from './loading-fallback.js';
+import { MEDIA_TYPES, mediaCacheHeaders, mediaFile, mediaTag, unchangedMedia } from './media-file.js';
 import { currentArtifactSession } from './current-session.js';
 import { artifactEpoch } from './session-grants.js';
 import { issueLegacyFrameGrant } from './legacy-frame.js';
 
-// Only media is exposed on the app origin. Game HTML and scripts must remain on the isolated games origin.
+// Only media may be rendered directly. Game HTML and scripts remain on the isolated games origin.
 const MEDIA_FILE = '(.+)';
 const MEDIA_PATH = new RegExp(`^/d/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/${MEDIA_FILE}$`, 'u');
 const PREVIEW_MEDIA_PATH = new RegExp(
   `^/p/([A-Za-z0-9_-]+)/([1-9]\\d{0,15})/(preview-[0-9a-f-]{36})/${MEDIA_FILE}$`,
   'u',
 );
-const TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  svg: 'image/svg+xml',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-};
 
 export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const path = new URL(c.req.url).pathname.slice('/api/v1/artifacts/media'.length);
   const preview = PREVIEW_MEDIA_PATH.exec(path);
   const match = preview ?? MEDIA_PATH.exec(path);
   if (!match || path.split('/').some((part) => part === '.' || part === '..')) return c.notFound();
-  const site = c.req.header('sec-fetch-site');
-  if ((site && site !== 'same-origin') || !allowedAppOrigin(c.get('deps'), c.req.header('origin'))) return c.notFound();
+  const protection = mediaProtection(c);
+  if (!protection) return c.notFound();
   const gameId = match[1]!;
   const principal = c.get('principal');
   if (principal.kind !== 'user') return c.notFound();
@@ -48,37 +38,21 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     gameEpoch === artifactEpoch(deps.db, 'game', gameId);
   const ticket = preview ? match[2]! : '';
   const buildId = match[preview ? 3 : 2]!;
-  let file: string;
-  let extension: string;
-  try {
-    const segments = match[preview ? 4 : 3]!.split('/').map(decodeURIComponent);
-    if (
-      segments.some(
-        (part) =>
-          !part ||
-          part === '.' ||
-          part === '..' ||
-          /[/\\]/u.test(part) ||
-          [...part].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127),
-      )
-    )
-      return c.notFound();
-    if (!segments.at(-1)!.includes('.')) return c.notFound();
-    extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
-    if (!Object.hasOwn(TYPES, extension)) return c.notFound();
-    file = segments.map(encodeURIComponent).join('/');
-  } catch {
-    return c.notFound();
-  }
+  const media = mediaFile(match[preview ? 4 : 3]!, protection !== 'same-origin');
+  if (!media) return c.notFound();
+  const { file, extension } = media;
   const loadingPreview = c.req.query('loadingPreview') === '1';
   if (loadingPreview && extension !== 'png') return c.notFound();
+  let tag = preview || loadingPreview ? null : mediaTag(buildId, file);
   const authorize = async () => {
     if (preview) return authorizedPreview(deps, principal, gameId, ticket, buildId);
-    if (await authorizedGrant(deps, principal, gameId, buildId, c.req.raw.headers)) return true;
-    // A selected early-access card trailer is readable without access to the rest of its build.
+    if (await authorizedGrant(deps, principal, gameId, buildId, sessionHeaders(c))) return true;
+    // A selected early-access card trailer is readable without access to the rest of its build, and is never kept.
+    tag = null;
     return file === 'media/trailer-landscape.mp4' && !!(await authorizedCardTrailer(deps, principal, gameId, buildId));
   };
   if (!(await authorize()) || !currentArtifactSession(c) || !stillAuthorized()) return c.notFound();
+  if (tag && c.req.header('if-none-match') === tag) return unchangedMedia(tag);
   const secret = deps.config.artifactProofSecret;
   const legacy = !secret && !preview && deps.config.allowLegacyFrameAssets === true;
   const grant = legacy ? await issueLegacyFrameGrant(c, gameId, buildId) : null;
@@ -127,8 +101,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
       return c.text('Media unavailable', 503, {
         'Retry-After': '1',
         'Cache-Control': 'no-store',
-        'Access-Control-Allow-Origin': '*',
-        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Cross-Origin-Resource-Policy': protection,
       });
     }
     return c.notFound();
@@ -138,12 +111,11 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
     return c.notFound();
   }
   const output = new Headers({
-    'Content-Type': TYPES[extension]!,
+    'Content-Type': MEDIA_TYPES[extension]!,
     'Content-Security-Policy': "default-src 'none'; sandbox",
     'X-Content-Type-Options': 'nosniff',
-    'Cache-Control': 'no-store',
-    'Access-Control-Allow-Origin': '*',
-    'Cross-Origin-Resource-Policy': 'cross-origin',
+    ...mediaCacheHeaders(tag),
+    'Cross-Origin-Resource-Policy': protection,
     'Referrer-Policy': 'no-referrer',
   });
   if (loadingPreview) {

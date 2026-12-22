@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, CatalogueSearch, GlassOrb } from '../../components/glass';
+import { CatalogueIcon, CatalogueSearch, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import {
   editorAssetDraftKey,
   executorAssetDraftKey,
@@ -100,6 +100,11 @@ export function CatalogueScreen() {
   }, [search, query, setParams, state]);
 
   const path = useMemo(() => browsePath(params), [params]);
+  const scrollRef = useRef<HTMLElement>(null);
+  const pathKey = JSON.stringify(path);
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [pathKey]);
   const kind = params.get('kind');
   const album = params.get('open') ?? params.get('pack');
   const linkedAlbum = !params.has('browse') && path[0] === 'audio' && path.length === 2 && !!album && validNode(album);
@@ -109,7 +114,12 @@ export function CatalogueScreen() {
   );
   const context =
     gameId && game.data && game.data.canEdit !== false
-      ? { id: game.data.id, name: game.data.title, image: game.data.coverUrl ?? game.data.logoUrl }
+      ? {
+          id: game.data.id,
+          name: game.data.title,
+          image: game.data.coverUrl ?? game.data.logoUrl,
+          comingSoonLogo: game.data.releaseState === 'coming_soon' && !game.data.coverUrl && !!game.data.logoUrl,
+        }
       : undefined;
   const returnBranch = from ? new URL(from, window.location.origin).searchParams.get('v')?.trim() || 'main' : 'main';
   const branches = useBranches(context && returnBranch !== 'main' ? context.id : null);
@@ -129,14 +139,14 @@ export function CatalogueScreen() {
   }
 
   return (
-    <section className="catalogue-screen">
-      <header className="catalogue-header">
+    <section className="catalogue-screen" ref={scrollRef}>
+      <GlassPinnedNav className="catalogue-header">
         <GlassOrb aria-label="Back" className="catalogue-back" onClick={back}>
           <CatalogueIcon name="back" size={20} />
         </GlassOrb>
         <h1>Catalogue</h1>
         <CatalogueSearch value={search} onChange={setSearch} />
-      </header>
+      </GlassPinnedNav>
       {gameId && game.isPending ? (
         <p role="status">Loading game assets…</p>
       ) : (

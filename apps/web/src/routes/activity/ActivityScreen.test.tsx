@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ActivityScreen } from './ActivityScreen';
 import { openConversation } from '../../features/build-chat/conversation';
 import { startGamepadPoller } from '../../lib/input/gamepad';
-
 const state = vi.hoisted(() => ({
   capability: 'creator',
   admin: false,
@@ -92,13 +91,15 @@ vi.mock('../../features/worker-builds/TicketConversation', () => ({
   TicketConversation: ({
     ticket,
     initialTab,
+    modal,
     onClose,
   }: {
     ticket: { gameId?: string; source?: string; daemon?: string; ticket: string; title: string };
     initialTab?: string;
+    modal?: object;
     onClose(): void;
   }) => (
-    <div role="dialog" aria-label={ticket.title} data-initial-tab={initialTab}>
+    <div role="dialog" aria-label={ticket.title} data-initial-tab={initialTab} data-modal={Boolean(modal)}>
       {ticket.gameId ?? `${ticket.source}${ticket.daemon ? `:${ticket.daemon}` : ''}`}:{ticket.ticket}
       <button type="button" onClick={onClose}>
         Close
@@ -161,11 +162,10 @@ vi.mock('@tanstack/react-query', () => ({
       : {};
   },
 }));
-
 describe('Activity', () => {
   it.each([
     { origin: 'the People directory', routeState: { fromAdmin: true }, back: '/admin' },
-    { origin: 'the Games tracker', routeState: { activityBack: 'games' }, back: '/all' },
+    { origin: 'the menu orb or the Games tracker', routeState: undefined, back: '/all' },
   ])('returns to $back when opened from $origin', ({ routeState, back }) => {
     function CurrentPath() {
       return <output aria-label="Current path">{useLocation().pathname}</output>;
@@ -182,15 +182,15 @@ describe('Activity', () => {
   });
 
   it.each([
-    { from: 'games', destination: 'Games' },
-    { from: undefined, destination: 'Settings' },
+    { from: { fromAdmin: true }, destination: 'People' },
+    { from: undefined, destination: 'Games' },
   ])('keeps Back pointed to $destination after changing views', ({ from, destination }) => {
     render(
-      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: { activityBack: from } }]}>
+      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: from }]}>
         <Routes>
           <Route path="/all/activity" element={<ActivityScreen />} />
           <Route path="/all" element={<h1>Games</h1>} />
-          <Route path="/settings" element={<h1>Settings</h1>} />
+          <Route path="/admin" element={<h1>People</h1>} />
         </Routes>
       </MemoryRouter>,
     );
@@ -229,7 +229,7 @@ describe('Activity', () => {
     expect(within(board).getByRole('region', { name: 'Backlog' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'In progress and In review' }));
     fireEvent.click(screen.getByRole('button', { name: /own ticket/i }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
+    expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveAttribute('data-modal', 'false');
   });
 
   it.each(['list', 'kanban'])('opens the selected ticket’s reviews from the %s view', (view) => {
@@ -284,7 +284,7 @@ describe('Activity', () => {
       const ticket = within(board).getByRole('button', { name: /own ticket/i });
       expect(ticket.querySelector('[data-fallback]')).toHaveAttribute('data-fallback', gradient);
       fireEvent.click(ticket);
-      expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveAttribute('data-modal', 'true');
     } finally {
       vi.unstubAllGlobals();
     }

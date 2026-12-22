@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-
 import { AgentConversationSchema, type AgentConversation, type AgentConversationStart } from './agent-conversation.js';
 import { ConfiguredModelRoutesSchema, type ConfiguredModelRoutes } from './configured-models.js';
 import { AiurConfigError, AiurHttpError, AiurUnavailableError } from './errors.js';
@@ -32,7 +31,7 @@ import {
   type TicketUsage,
   type UsageAccounts,
 } from './schemas.js';
-import { TicketDetailSchema, type TicketDetail } from './ticket-detail.js';
+import { ticketDetailPath, TicketDetailSchema, type TicketDetail, type TicketDetailQuery } from './ticket-detail.js';
 import {
   ExecutorThreadInfoSchema,
   ExecutorThreadMessageSchema,
@@ -44,6 +43,8 @@ import {
   type ExecutorThreadSend,
   type ExecutorThreadUpload,
 } from './executor-thread.js';
+import { buildViews, type AiurBuildActivityClient, type AiurBuildOrderClient } from './build-views.js';
+import { workflowViews, type AiurWorkflowClient } from './workflow.js';
 
 export type AiurDaemon = {
   baseUrl: string;
@@ -94,7 +95,7 @@ export type MessageAttachment = { name: string; mime_type: string; data: string 
 
 export type DecisionMediaFile = { mime: string; body: ReadableStream<Uint8Array> };
 
-export interface AiurClient {
+export interface AiurClient extends AiurWorkflowClient {
   readonly baseUrl: string;
   startAgentConversation(request: AgentConversationStart, signal?: AbortSignal): Promise<AgentConversation>;
   configuredModelRoutes(signal?: AbortSignal): Promise<ConfiguredModelRoutes>;
@@ -134,7 +135,7 @@ export interface AiurClient {
   decide(id: string, answer: DecisionAnswer): Promise<Decision>;
   answerAsCreator(id: string, answer: CreatorAnswer): Promise<void>;
   decisionMedia(id: string, attachmentId: string, signal?: AbortSignal): Promise<DecisionMediaFile>;
-  ticketDetail(id: string, signal?: AbortSignal): Promise<TicketDetail>;
+  ticketDetail(id: string, signal?: AbortSignal, query?: TicketDetailQuery): Promise<TicketDetail>;
   // One media file of a ticket's detail, by the signed URL the detail listed. Only that ticket's media route on this
   // daemon is fetched; any other URL is refused.
   ticketDetailMedia(id: string, url: string, signal?: AbortSignal): Promise<DecisionMediaFile>;
@@ -145,14 +146,6 @@ export interface AiurClient {
   uploadExecutorThreadFile(file: Blob, name: string, signal?: AbortSignal): Promise<ExecutorThreadUpload>;
   executorThreadAttachment(attachmentId: string, signal?: AbortSignal): Promise<DecisionMediaFile>;
   healthz(): Promise<boolean>;
-}
-
-export type BuildOrderScope = { kind: 'feature' | 'epic'; key: string };
-
-// Kept separately until a host route can resolve a game's authoritative Aiur scope.
-export interface AiurBuildOrderClient {
-  buildOrderFeatures(signal?: AbortSignal): Promise<string[]>;
-  scopedBuildOrder(principal: string, scope: BuildOrderScope, signal?: AbortSignal): Promise<unknown>;
 }
 
 export type AiurClientOptions = {
@@ -188,10 +181,9 @@ export function createAiurClient(
   daemon: AiurDaemon,
   fetchImpl: typeof fetch = globalThis.fetch,
   options: AiurClientOptions = {},
-): AiurClient & AiurBuildOrderClient {
+): AiurClient & AiurBuildOrderClient & AiurBuildActivityClient {
   const baseUrl = daemon.baseUrl.replace(/\/$/, '');
   const retryDelay = options.messageRetryDelayMs ?? 1000;
-
   async function fetchResponse(
     method: string,
     path: string,
@@ -278,57 +270,8 @@ export function createAiurClient(
       const { body } = await fetchResponse('GET', '/api/v1/models', { signal: signal ?? AbortSignal.timeout(15_000) });
       return parseContract(ConfiguredModelRoutesSchema, body);
     },
-    async buildOrderFeatures(signal) {
-      const { body } = await fetchResponse('POST', '/api/v1/control', {
-        body: {
-          contract: 'aiur.control.call',
-          contract_version: 1,
-          expression: 'Aiur.AgentControlCLI.feature(op: :show, json: true)',
-          max_scope: 'read',
-        },
-        write: true,
-        signal,
-      });
-      const result = parseContract(ControlResultSchema, body);
-      if (typeof result.output !== 'string') throw new Error('aiur_feature_registry_invalid');
-      const line = result.output.split('\n').find((value) => value.trimStart().startsWith('{'));
-      const listing: unknown = JSON.parse(line ?? 'null');
-      if (!listing || typeof listing !== 'object' || !('features' in listing) || !Array.isArray(listing.features))
-        throw new Error('aiur_feature_registry_invalid');
-      const keys: string[] = [];
-      for (const feature of listing.features) {
-        if (
-          !feature ||
-          typeof feature !== 'object' ||
-          !('key' in feature) ||
-          typeof feature.key !== 'string' ||
-          !/^[a-z0-9][a-z0-9_-]{0,63}$/u.test(feature.key)
-        )
-          throw new Error('aiur_feature_registry_invalid');
-        keys.push(feature.key);
-      }
-      return keys;
-    },
-    async scopedBuildOrder(principal, scope, signal) {
-      const { body: grant } = await fetchResponse('POST', '/api/v1/build-order/scope', {
-        body: { principal, build_order: scope, expires_in: 60 },
-        supervisor: true,
-        write: true,
-        signal,
-      });
-      const { token } = CommandScopeSchema.parse(grant);
-      const { body } = await fetchResponse('GET', '/api/v1/build-order/embed', { bearer: token, signal });
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        !('contract' in body) ||
-        body.contract !== 'aiur.build_order' ||
-        !('contract_version' in body) ||
-        body.contract_version !== 1
-      )
-        throw new Error('aiur_build_order_invalid');
-      return body;
-    },
+    ...buildViews(fetchResponse),
+    ...workflowViews(fetchResponse),
     async state(signal) {
       const { body } = await fetchResponse('GET', '/api/v1/state', { signal });
       return parseContract(StateSchema, body);
@@ -566,8 +509,8 @@ export function createAiurClient(
       if (response.body === null) throw new AiurUnavailableError(baseUrl, new Error('empty media response'));
       return { mime: response.headers.get('content-type') ?? 'application/octet-stream', body: response.body };
     },
-    async ticketDetail(id, signal) {
-      const { body } = await fetchResponse('GET', `/api/v1/tickets/${encodeURIComponent(id)}/detail`, { signal });
+    async ticketDetail(id, signal, query) {
+      const { body } = await fetchResponse('GET', ticketDetailPath(id, query), { signal });
       return parseContract(TicketDetailSchema, body);
     },
     async ticketDetailMedia(id, url, signal) {

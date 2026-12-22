@@ -4,5 +4,16 @@
     "rootDir": "src",
     "outDir": "dist"
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts"],
+  "references": [
+    {
+      "path": "../asset-cards"
+    },
+    {
+      "path": "../contracts"
+    },
+    {
+      "path": "../core-release"
+    }
+  ]
 }

@@ -4,6 +4,9 @@ import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
+import { currentPublishedBuild, publishedBuilds } from '../artifacts/published.js';
+import type { GameRow } from '../games/games.js';
+import { releaseFailed } from '../releases/release-check-store.js';
 import type { BaseDocSource } from './base-doc.js';
 
 export async function publishedSnapshotWithRelease(
@@ -14,7 +17,7 @@ export async function publishedSnapshotWithRelease(
 ) {
   const row = deps.sqlite
     .prepare(
-      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id WHERE g.id = ?`,
+      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
     )
     .get(gameId) as
     | {
@@ -49,6 +52,28 @@ export async function publishedSnapshotWithRelease(
   } catch {
     throw new HttpError(404, 'build_not_found');
   }
+}
+
+export async function publishedSnapshotForPlay(
+  deps: AppDeps,
+  source: BaseDocSource,
+  game: GameRow,
+  buildId: string,
+  releaseId: string,
+) {
+  if (game.publishedReleaseId !== releaseId || releaseFailed(deps, releaseId))
+    throw new HttpError(404, 'build_not_found');
+  const canFollowRelease =
+    deps.config.artifactReleaseGate || (game.visibility === 'listed' && game.releaseState === 'released');
+  if (
+    currentPublishedBuild(deps, game.id) !== buildId &&
+    (!canFollowRelease ||
+      !publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === buildId))
+  )
+    throw new HttpError(404, 'build_not_found');
+  const snapshot = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
+  if (snapshot.releaseId !== releaseId) throw new HttpError(404, 'build_not_found');
+  return snapshot;
 }
 
 export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, gameId: string, buildId: string) {

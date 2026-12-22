@@ -127,7 +127,7 @@ export function GizmoOverlay({
     const stopPicked = frame.onPicked((targets) => {
       receivePicked(targets, session, frame, setAnchor);
     });
-    const stopScreen = frame.onScreen((position) => {
+    const stopScreen = frame.onScreen?.((position) => {
       if ('offscreen' in position) {
         setAnchor((current) => (current?.id === position.id ? undefined : current));
       } else {
@@ -136,7 +136,7 @@ export function GizmoOverlay({
     });
     return () => {
       stopPicked();
-      stopScreen();
+      stopScreen?.();
     };
   }, [frame, manifest, session]);
 

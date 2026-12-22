@@ -21,6 +21,7 @@ import { gameDrafts } from '../new-game/drafts.js';
 import { legacyDrafts } from '../game-drafts/cleanup.js';
 import { voiceActor } from './access.js';
 import { deliverTicketInstruction } from './ticket.js';
+import { sendBuildInstruction } from './build-delivery.js';
 
 type Delivery = { promise: Promise<InstructResponse>; expiresAt: number };
 
@@ -67,9 +68,8 @@ async function deliverBuild(deps: AppDeps, request: InstructRequest): Promise<'d
   const chatId = `m_${stableUuid(`${targetKey(target)}:${request.idempotency_key}`)}`;
   if (getChatRow(deps.sqlite, chatId)) return 'delivered';
 
-  const aiur = await deps.aiurClientForGame(row.gameId);
   if (!voiceActor(deps.db, target)) throw new Error('voice access revoked');
-  await aiur.message(target.ticket, request.text, request.idempotency_key);
+  await sendBuildInstruction(deps, row, request, chatId);
   const { inserted } = insertChatRow(deps.sqlite, {
     id: chatId,
     jobId: row.id,
@@ -95,11 +95,7 @@ async function deliverScope(
   if (target.kind === 'scope') {
     const draftSession = gameDrafts.get(deps.db, target.session_id);
     if (draftSession?.id === target.game_id) {
-      if (
-        draftSession.creatorId !== target.creator_id ||
-        !['open', 'agreed'].includes(draftSession.status) ||
-        draftSession.ticketNumber === null
-      ) {
+      if (draftSession.creatorId !== target.creator_id || !['open', 'agreed'].includes(draftSession.status)) {
         throw new Error('voice scope target is unavailable');
       }
       const id = `m_${stableUuid(`${targetKey(target)}:${request.idempotency_key}`)}`;
@@ -114,7 +110,7 @@ async function deliverScope(
               actor: 'creator',
               kind: 'text',
               text: draft.text,
-              aiur: { ticket: String(draftSession.ticketNumber) },
+              ...(draftSession.ticketNumber === null ? {} : { aiur: { ticket: String(draftSession.ticketNumber) } }),
               mirrorState: 'pending',
             })
           : { inserted: false };
@@ -269,7 +265,7 @@ async function attempt(deps: AppDeps, request: InstructRequest): Promise<Instruc
 }
 
 export async function deliverInstruction(deps: AppDeps, request: InstructRequest): Promise<InstructResponse> {
-  if (legacyDrafts(deps).length > 0) {
+  if (request.target.kind === 'game_conversation' || legacyDrafts(deps).length > 0) {
     return { delivery_id: receiptFor(request.target, request.idempotency_key), status: 'failed' };
   }
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId)) {

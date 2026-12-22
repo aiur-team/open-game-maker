@@ -4,7 +4,12 @@ test_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 repo=$(git -C "$test_dir" rev-parse --show-toplevel)
 source "$test_dir/lib.sh"
 scratch=$(mktemp -d)
-trap 'rm -rf -- "$scratch"' EXIT
+cleanup() {
+  : > "$scratch/release"
+  sleep 0.2
+  find "$scratch" -depth -delete
+}
+trap cleanup EXIT
 mkdir -p "$scratch/env" "$scratch/data" "$scratch/state" "$scratch/checkout"
 printf 'OGM_DATA_DIR=%s\n' "$scratch/data" > "$scratch/env/api.env"
 python3 - "$scratch/data/ogm.sqlite3" <<'PY'
@@ -21,11 +26,68 @@ PY
 cat > "$scratch/health" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CALLS"
+if [[ -n ${HEALTH_SWITCH:-} ]]; then printf 'OGM_DATA_DIR=%s\n' "$HEALTH_SWITCH" > "$OGM_ENV_DIR/api.env"; fi
+if [[ -n ${HEALTH_STARTED:-} ]]; then
+  : > "$HEALTH_STARTED"
+  for _ in {1..600}; do [[ -e $HEALTH_RELEASE ]] && break; sleep 0.05; done
+fi
 if [[ $4 == "${HEALTH_PENDING_GAME:-}" ]]; then exit 75; fi
 exit "${HEALTH_RC:-0}"
 SH
 chmod +x "$scratch/health"
 export OGM_ENV_DIR=$scratch/env OGM_QA_ROOT=$scratch/state OGM_QA_GAME_HEALTH=$scratch/health CALLS=$scratch/calls OGM_QA_ATTENTION=$scratch/attention
+mkdir -p "$scratch/other-home" "$scratch/other-state" "$scratch/alias-env" "$scratch/data-alias"
+ln -s "$scratch/data/ogm.sqlite3" "$scratch/data-alias/ogm.sqlite3"
+printf 'OGM_DATA_DIR=%s\n' "$scratch/data-alias" > "$scratch/alias-env/api.env"
+mkdir -p "$scratch/checkout/ops/bin"
+cat > "$scratch/checkout/ops/bin/ogm-qa-release-check.ts" <<'JS'
+import { writeFileSync } from 'node:fs';
+writeFileSync(process.env.SWEEP_STARTED, 'started');
+JS
+rc=0
+(umask 022; HEALTH_RC=75 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" >/dev/null 2>&1) || rc=$?
+[[ $rc == 75 && $(stat -c %a "$scratch/data/ogm.sqlite3.qa-release-health.lock") == 600 ]] || fail 'the lock must be private'
+: > "$CALLS"
+exec 9>"$scratch/data/ogm.sqlite3.qa-release-health.lock"
+flock -n 9
+rc=0
+HOME="$scratch/other-home" OGM_ENV_DIR="$scratch/alias-env" OGM_QA_ROOT="$scratch/other-state" OGM_GAME_RELEASE_CHECK=1 SWEEP_STARTED="$scratch/independent-sweep" "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+[[ $rc == 75 && ! -s $CALLS && -e $scratch/independent-sweep ]] || fail 'contention must leave health pending and allow the independent sweep'
+flock -u 9
+mkdir "$scratch/failbin"
+printf '#!/bin/sh\nexit 2\n' > "$scratch/failbin/flock"
+chmod +x "$scratch/failbin/flock"
+rc=0
+PATH="$scratch/failbin:$PATH" "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+[[ $rc == 1 ]] || fail 'a broken lock command must be a failure'
+assert_grep 'release health lock unavailable' "$OGM_QA_ATTENTION"
+: > "$OGM_QA_ATTENTION"
+HEALTH_STARTED="$scratch/started" HEALTH_RELEASE="$scratch/release" "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" >"$scratch/worker.log" 2>&1 &
+worker=$!
+for _ in {1..600}; do [[ -e $scratch/started ]] && break; sleep 0.05; done
+[[ -e $scratch/started ]] || fail 'the health child did not start'
+kill -KILL "$worker"
+wait "$worker" 2>/dev/null || :
+rc=0
+"$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+[[ $rc == 75 ]] || fail 'a surviving health child must keep the database lock'
+: > "$scratch/release"
+flock -w 30 9 || fail 'the lock must release after the health child finishes'
+flock -u 9
+: > "$CALLS"
+mkdir "$scratch/switch-env" "$scratch/switch-data"
+cp "$scratch/data/ogm.sqlite3" "$scratch/switch-data/ogm.sqlite3"
+printf 'OGM_DATA_DIR=%s\n' "$scratch/data" > "$scratch/switch-env/api.env"
+rc=0
+OGM_ENV_DIR="$scratch/switch-env" HEALTH_SWITCH="$scratch/switch-data" "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+[[ $rc == 1 ]] || fail 'a changed host configuration must leave the event pending'
+[[ $(python3 - "$scratch/data/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+print(sqlite3.connect(sys.argv[1]).execute("select count(*) from game_health_cursors").fetchone()[0])
+PY
+) == 0 ]] || fail 'a configuration change must not advance the cursor'
+: > "$CALLS"
+: > "$OGM_QA_ATTENTION"
 cursor() { python3 - "$scratch/data/ogm.sqlite3" "$1" <<'PY'
 import sqlite3, sys
 row = sqlite3.connect(sys.argv[1]).execute('select value from game_health_cursors where name=?', (sys.argv[2],)).fetchone()

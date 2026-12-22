@@ -1,4 +1,5 @@
 import type { AppDeps } from '../app/types.js';
+import { closedByFileGrants } from '../games/file-grants.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
@@ -13,7 +14,7 @@ export function publishedBuilds(deps: AppDeps): PublishedBuild[] {
   return deps.sqlite
     .prepare<[string], PublishedBuild>(
       `
-    SELECT g.id AS game_id, b.id AS build_id, g.visibility FROM games g
+    SELECT g.id AS game_id, b.id AS build_id, CASE WHEN g.test = 1 THEN 'private' ELSE g.visibility END AS visibility FROM games g
     JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id
     JOIN builds b ON b.id = r.build_id AND b.game_id = g.id
     JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = b.id
@@ -53,6 +54,15 @@ export function currentPublishedBuild(deps: AppDeps, gameId: string): string | u
     .get(gameId, releaseCheckPrefix)?.build_id;
 }
 
+/* A player may hold either the current published build or the released one: with the release gate off they differ
+ * when a publish failed after its build step, and the play shell frames the release (#3422). */
+export function servesBuild(deps: AppDeps, gameId: string, buildId: string): boolean {
+  return (
+    currentPublishedBuild(deps, gameId) === buildId ||
+    publishedBuilds(deps).some((build) => build.game_id === gameId && build.build_id === buildId)
+  );
+}
+
 /** How long a player grant keeps the build it was issued for after a newer build or release replaces it. */
 export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
 
@@ -62,7 +72,7 @@ export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
  * unpublish or a rollback away from it still revokes it at once, and no new grant is issued for a replaced build.
  * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. */
 export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: string, now = Date.now()): boolean {
-  if (releaseCheck(deps, buildId) === 'failed') return false;
+  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return false;
   const row = deps.config.artifactReleaseGate
     ? deps.sqlite
         .prepare<[string, string, string, string], { superseded_at: string | null }>(

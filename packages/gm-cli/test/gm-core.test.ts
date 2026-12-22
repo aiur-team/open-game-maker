@@ -11,18 +11,15 @@ function lines(name: string): string[] {
 
 describe('gm skill pack', () => {
   it('keeps gm-core short, sandbox-safe, and routed to every first-party skill', () => {
-    const core = lines('gm-core');
-    const text = core.join('\n');
+    const text = readFileSync(`${SKILLS}/gm-core/SKILL.md`, 'utf8');
+    const core = text.trimEnd().split('\n');
     const firstParty = readdirSync(SKILLS)
       .filter((name) => name.startsWith('gm-') && !name.startsWith('gm-set-'))
       .sort();
 
-    // Registry entries grow independently of the hand-written routing instructions.
-    const routing = text
-      .replace(/<!-- preferences:start -->[\s\S]*?<!-- preferences:end -->/, '')
-      .trimEnd()
-      .split('\n');
-    expect(routing.length).toBeLessThanOrEqual(122); /* 12-14: +2 rows for the pixel bake-off skills Kevin kept */
+    expect(Buffer.byteLength(text)).toBeLessThan(36_000);
+    expect(core.length).toBeLessThanOrEqual(123); /* 12-14: +2 pixel bake-off rows, +1 resources rule (#2979) */
+    expect(text).toContain('](references/creator-preferences.md)');
     for (const name of firstParty) expect(text).toContain(`| ${name} |`);
     for (const activity of [
       'asset_pipeline',
@@ -37,6 +34,10 @@ describe('gm skill pack', () => {
     ]) {
       expect(text).toContain(activity);
     }
+    // Kevin (2026-12-14): agents check our skills, then the one external resources list, before building, unasked.
+    expect(text).toContain(
+      '`gm skills search <words>`); 2) then check [external-resources.md](references/external-resources.md)',
+    );
     expect(text).toContain('gm check');
     expect(text).toContain('gm test');
     expect(text).toContain('gm run');

@@ -53,29 +53,30 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.clearAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
 describe('SignInScreen', { timeout: 10_000 }, () => {
-  it('builds the email form and passkey button from the UI library (core #2423)', async () => {
+  it('ports the SignIn board markup and classes (#3260)', async () => {
     enablePasskeys();
     withoutGoogle();
     const { container } = renderSignIn('/signin?next=%2Fgames');
-    expect(await screen.findByLabelText('Email')).toHaveClass('ogm-glass-input');
-    expect(container.querySelector('.auth-card')).toHaveClass('ogm-glass-pane');
-    expect(screen.getByRole('button', { name: 'Send sign-in link' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(screen.getByRole('button', { name: 'Use a passkey' })).toHaveClass('ogm-glass-button', 'ogm-tone-light');
+    expect(await screen.findByLabelText('Email')).toHaveClass('input');
+    expect(container.querySelector('main')).toHaveClass('g', 'rim', 'si');
+    expect(container.querySelector('form')).toHaveClass('pane', 'strong', 'si-card');
+    expect(container.querySelector('.si-lead')).toHaveTextContent('Access is by invitation. Request access.');
+    expect(container.querySelector('.si-or')).toHaveTextContent('or');
+    expect(screen.getByRole('button', { name: 'Send sign-in link' })).toHaveClass('btn', 'go', 'lg', 'block');
+    expect(screen.getByRole('button', { name: 'Use a passkey' })).toHaveClass('btn', 'lg', 'block', 'light');
   });
 
-  it('builds Google sign-in and the passkey offer from the UI library (core #2423)', async () => {
+  it('builds Google sign-in on the board and the passkey offer from the UI library (core #2423)', async () => {
     enablePasskeys();
     renderSignIn('/signin?next=%2Fgames');
-    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toHaveClass(
-      'ogm-glass-button',
-      'ogm-tone-go',
-    );
+    expect(await screen.findByRole('button', { name: 'Continue with Google' })).toHaveClass('btn', 'go', 'lg', 'block');
     cleanup();
     auth.useSession.mockReturnValue({ data: { user: { id: 'u1' } }, isPending: false });
     renderSignIn('/signin?next=%2Fgames&magic=1');
@@ -113,8 +114,8 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     fireEvent.click(google);
     expect(auth.authClient.signIn.social).toHaveBeenCalledWith({
       provider: 'google',
-      callbackURL: '/games',
-      errorCallbackURL: '/signin?next=%2Fgames',
+      callbackURL: `${window.location.origin}/games`,
+      errorCallbackURL: `${window.location.origin}/signin?next=%2Fgames`,
     });
     expect(auth.authClient.signIn.magicLink).not.toHaveBeenCalled();
   });
@@ -137,35 +138,6 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     expect(auth.authClient.signIn.magicLink).toHaveBeenCalledWith(
       expect.objectContaining({ email: 'kim@example.com', callbackURL: expect.stringContaining('/signin?') }),
     );
-  });
-
-  it('offers only magic-link sign-in on a preview build even with Google and passkeys available', async () => {
-    vi.stubEnv('VITE_WEB_PREVIEW', '1');
-    vi.stubGlobal('PublicKeyCredential', { isConditionalMediationAvailable: vi.fn(async () => true) });
-    renderSignIn('/signin?next=%2Fgames');
-
-    const input = await screen.findByLabelText('Email');
-    expect(input).toHaveAttribute('autocomplete', 'email');
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['Send sign-in link']);
-    expect(auth.authClient.signIn.passkey).not.toHaveBeenCalled();
-    fireEvent.change(input, { target: { value: 'kim@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send sign-in link' }));
-
-    expect(await screen.findByRole('status')).toHaveTextContent('Check your email');
-    expect(auth.authClient.signIn.magicLink).toHaveBeenCalledWith({
-      email: 'kim@example.com',
-      callbackURL: `${window.location.origin}/signin?next=%2Fgames&magic=1`,
-    });
-  });
-
-  it('returns a signed-in preview user to their destination without offering passkey enrollment', async () => {
-    vi.stubEnv('VITE_WEB_PREVIEW', '1');
-    enablePasskeys();
-    auth.useSession.mockReturnValue({ data: { user: { id: 'u1' } }, isPending: false });
-    renderSignIn('/signin?next=%2Fgames&magic=1');
-
-    expect(await screen.findByRole('heading', { name: 'Games destination' })).toBeVisible();
-    expect(auth.authClient.useListPasskeys).not.toHaveBeenCalled();
   });
 
   it('keeps the sent confirmation tied to the submitted email', async () => {

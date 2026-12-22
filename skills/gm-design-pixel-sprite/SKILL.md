@@ -10,7 +10,9 @@ Our existing pixel skills each own one slice; this is the order to use them in w
 and how this skill resolves them: [consolidation-notes.md](references/consolidation-notes.md). Tool paths below are
 under `skills/vendor/sprite-forge/` (`$SF`); run them with `~/.local/share/ogm/forge-venv/bin/python -I` on the host
 or `gm py --`. Image generation goes only through `generate2dmedia/scripts/route_media.py` (Codex CLI fallback, no
-key, no reference needed; the broker rules of `gm-image-mock` apply to mocks that attach pack art).
+key, no reference needed; the broker rules of `gm-image-mock` apply to mocks that attach pack art). Before any pack
+card goes to a model as a reference, run `gm sprite-forge handoff <card-id>... --route <route>` (`mock-broker` for the
+broker) and send nothing it refuses: it checks `style-reference`, `vision-input` off the broker and `local-only`.
 
 Each image generation is about 3 minutes and counts against Codex; plan the count first (master 1-2, one strip per
 direction, scene 1-2, 2 spare). Run independent generations as background commands and block on `until [ -f out ]`.
@@ -91,4 +93,11 @@ inside the budget, or say so in the report.
 reference until the creator approves it ([gm-sprite-forge](../gm-sprite-forge/SKILL.md): a generated image is not the
 production sprite of a pack-clone game).
 
+For a frame or sheet a game adopts, write its receipt from the approved master and register it:
+`gm sprite-forge receipt <game-path> --master master.json --action <step> --out receipt.json`, then
+`gm assets register <game-path> --receipt receipt.json`. The receipt hashes the finished file and ties it to the
+approved master; master references are named by the library card with the same digest, and one with no card leaves
+the receipt unresolved. Chain each later crop, recolour or sheet with `--parent receipt.json --action <step>`.
+
+This skill's tools, preferred first: [external-resources.md § Sprites and animation](../gm-core/references/external-resources.md#sprites-and-animation).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

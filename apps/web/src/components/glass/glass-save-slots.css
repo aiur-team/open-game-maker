@@ -65,7 +65,7 @@
 .ogm-save-history-list {
   position: relative;
   border: 0;
-  background: var(--ogm-component-save-row-gloss), color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
+  background: color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
 }
 
 .ogm-save-body [data-part='slots'],
@@ -379,5 +379,79 @@
     width: 560px;
     max-height: calc(100% - var(--save-sheet-top) - 10px - var(--safe-b, 0px));
     translate: -50% 0;
+  }
+}
+
+.ogm-save-content.ogm-glass-sheet {
+  --save-sheet-top: calc(60px + var(--safe-t, 0px));
+  top: var(--save-sheet-top);
+  bottom: auto;
+  max-height: calc(100% - var(--save-sheet-top) - 10px - var(--safe-b, 0px));
+}
+
+.ogm-save-content .ogm-save-body {
+  gap: 18px;
+  overflow-y: auto;
+  padding: 6px 14px 22px;
+}
+
+.ogm-save-content p {
+  margin: 0;
+}
+
+.ogm-save-entry.ogm-glass-row {
+  min-height: 86px;
+}
+
+.ogm-save-entry .ogm-save-copy {
+  gap: 5px;
+}
+
+.ogm-save-entry .ogm-save-meta {
+  white-space: normal;
+}
+
+.ogm-save-content-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ogm-save-content-actions .ogm-save-action {
+  flex: 1;
+  min-height: 48px;
+  white-space: nowrap;
+}
+
+.ogm-save-summary.ogm-glass-row {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+}
+
+.ogm-save-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ogm-ink-rule);
+}
+
+.ogm-save-identity dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+@media (orientation: landscape) and (max-height: 650px) {
+  .ogm-save-content.ogm-glass-sheet {
+    --save-sheet-top: max(8px, var(--safe-t, 0px));
+  }
+}
+
+@media (min-width: 700px) and (min-height: 651px) {
+  .ogm-save-content.ogm-glass-sheet {
+    --save-sheet-top: min(120px, 13.33%);
   }
 }

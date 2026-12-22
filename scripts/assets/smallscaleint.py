@@ -36,7 +36,7 @@ from smallscaleint_layouts import (  # noqa: E402
     slug,
 )
 from smallscaleint_unity import extract_unitypackage  # noqa: E402
-from smallscaleint_subjects import describe_tile  # noqa: E402
+from smallscaleint_subjects import content_for, describe_tile  # noqa: E402
 
 TOOL = "smallscaleint-layout@0.1"
 NOW = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -45,10 +45,10 @@ FACING = re.compile(r"^(.*)_(NE|NW|SE|SW|E|N|S|W)$", re.IGNORECASE)
 PACKS = (
     "smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-character-knight",
     "smallscaleint-2d-character-pack-1", "smallscaleint-2d-character-pack-2",
-    "smallscaleint-2d-demons-topdown-assetpack", "smallscaleint-2d-desert-fantasy-tileset",
+    "smallscaleint-2d-demons-topdown-assetpack", "smallscaleint-2d-desert-fantasy-tileset", "smallscaleint-2d-dinosaurs-pack-1",
     "smallscaleint-2d-hd-barbarian-pack-1", "smallscaleint-2d-hd-character-knight",
     "smallscaleint-2d-hd-character-pack-1", "smallscaleint-2d-hd-enemy-pack-1",
-    "smallscaleint-2d-hd-undead-pack-1", "smallscaleint-2d-hd-zombie-individual-sprites",
+    "smallscaleint-2d-hd-undead-pack-1", "smallscaleint-2d-hd-zombie-city-tileset", "smallscaleint-2d-hd-zombie-individual-sprites",
     "smallscaleint-2d-hd-zombie-interior-tiles", "smallscaleint-2d-hd-zombie-pack-1",
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-orcs-and-goblins-topdown",
     "smallscaleint-2d-projectiles-character-pack-1", "smallscaleint-2d-projectiles-character-pack-2",
@@ -56,15 +56,19 @@ PACKS = (
     "smallscaleint-fantasy-tileset-2d-isometric", "smallscaleint-free-character-16-bit-thug-outlined",
     "smallscaleint-free-character-hd-survivor-w-bike", "smallscaleint-knight-demo-character",
     "smallscaleint-projectiles-2d-hd-character-pack-1", "smallscaleint-projectiles-barbarian-pack-hd",
-    "smallscaleint-character-creator-fantasy",
+    "smallscaleint-character-creator-fantasy", "smallscaleint-character-creator-modern",
 )
 MODERN = {
     "smallscaleint-2d-hd-enemy-pack-1", "smallscaleint-2d-hd-zombie-individual-sprites",
     "smallscaleint-2d-hd-zombie-interior-tiles", "smallscaleint-2d-hd-zombie-pack-1",
     "smallscaleint-2d-hd-zombie-rural-tileset", "smallscaleint-2d-zombie-pack-2-top-down",
     "smallscaleint-free-character-16-bit-thug-outlined", "smallscaleint-free-character-hd-survivor-w-bike",
+    "smallscaleint-character-creator-modern",
+    "smallscaleint-2d-hd-zombie-city-tileset",
 }
-CREATURES = {"smallscaleint-2d-animals-mega-pack-1"}
+CREATURES = {"smallscaleint-2d-animals-mega-pack-1", "smallscaleint-2d-dinosaurs-pack-1"}
+# Packs with published showcase media. Registry members can also have collection and item compatibility only.
+SET_PACKS = set(PACKS) - {"smallscaleint-2d-dinosaurs-pack-1", "smallscaleint-2d-hd-zombie-city-tileset"}
 def world_for(pack_id: str) -> str:
     if pack_id in CREATURES:
         return "creatures"
@@ -73,7 +77,7 @@ def world_for(pack_id: str) -> str:
 
 def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) -> dict:
     """Add the canonical set, world, and local illustration references to one collection card."""
-    if pack_id not in PACKS:
+    if pack_id not in SET_PACKS and (pack_id not in PACKS or card["describe"].get("set") != "smallscaleint"):
         return card
     if card["describe"].get("style_family") == "isometric-2d":
         card["describe"].pop("style_family")
@@ -83,6 +87,8 @@ def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) 
         card["provenance"][f"describe.{field}"] = {
             "by": "code", "tool": TOOL, "at": NOW, "input": value,
         }
+    if pack_id not in SET_PACKS:
+        return card
     world = world_for(pack_id)
     card["previews"] = {
         **card.get("previews", {}),
@@ -164,6 +170,10 @@ def measured_card(collection: dict, ext: Path, rel_id: str, title: str, subkind:
     if describe.get("style_family") == "isometric-2d":
         describe.pop("style_family")
     pack_id = collection["id"].split(":", 1)[1].split("@", 1)[0]
+    if subkind in ("tile", "prop"):
+        contents = {content_for(pack_id, file["path"]) for file in files}
+        if len(contents) == 1 and None not in contents:
+            describe["keywords"] = ["content-" + next(iter(contents))]
     view = "topdown" if re.search(r"(?:^|-)top-?down(?:-|$)", pack_id) else "iso"
     return {
         "schema": collection["schema"], "vocab": collection["vocab"],

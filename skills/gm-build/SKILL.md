@@ -18,7 +18,7 @@ description: Install and build a Game Maker repo inside the network-off sandbox.
    mobile per scene). If the boot set exceeds its budget, trim it instead of waiting for the budget to change.
    When the game uses approved saved scenes, make its build copy the committed pool into `dist/` as described in
    `gm-level-design`; a file added only to `dist/` will not survive the fresh publish build.
-4. Run the `gm-core` done gates before handing off.
+4. Before merging a game ticket, follow `gm-release-version` to record its classified release note. Run the `gm-core` done gates before handing off.
 
 For Python image work, run `gm py -- <script> [arguments]`. Before starting the offline sandbox, provision the managed
 numpy, Pillow, scipy and scikit-image environment on the host with `gm py setup`. Use `--env <directory>` on setup and

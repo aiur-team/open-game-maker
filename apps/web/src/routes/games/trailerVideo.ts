@@ -1,4 +1,5 @@
 import { status } from '../../lib/sound';
+import { apiResourceCredentials, apiResourceUrl } from '../../lib/api/origin';
 import { ctx, musicBus, node, ramp, trailerBus } from '../../lib/sound/context';
 import type { GameSummary } from './types';
 
@@ -57,8 +58,8 @@ export function trailerVideo(url: string): HTMLVideoElement {
     video.muted = true;
     video.playsInline = true;
     video.preload = 'auto';
-    video.crossOrigin = 'anonymous';
-    video.src = url;
+    video.crossOrigin = apiResourceCredentials(url) ?? 'anonymous';
+    video.src = apiResourceUrl(url);
     const gain = node(trailerBus, 0);
     ctx.createMediaElementSource(video).connect(gain);
     gains.set(video, gain);

@@ -64,6 +64,9 @@ assert_grep 'POST /api/v1/game-drafts' "$scratch/requests"
 assert_grep 'POST /api/v1/jobs' "$scratch/requests"
 assert_grep 'POST /api/v1/reports' "$scratch/requests"
 assert_grep 'POST /internal/qa/energy-budget/end' "$scratch/requests"
+# Without an override the session picks the fixed account: a retired address in qa.env is not passed back to it.
+env -u OGM_QA_EMAIL "$repo/ops/bin/qa-energy-budget" > /dev/null
+assert_not_grep '--email' "$scratch/session-args"
 "$repo/ops/bin/qa-energy-budget" --recover > /dev/null
 assert_grep 'GET /internal/qa/energy-budget' "$scratch/requests"
 printf '%s\n' 'qa-energy-budget: ok'

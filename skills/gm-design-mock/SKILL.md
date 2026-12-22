@@ -5,6 +5,7 @@ description: Use on a ticket labelled phase:mock, the first step of gm-design-lo
 
 # Mock (`phase:mock`, effort low)
 
+A UI mock starts from the existing board and commits any new board ([design-port.md](../gm-core/references/design-port.md), Mock rung).
 Game screens are code artboards and a screen image is inspiration only (`gm-design-loop`, first section); image mocks
 are for scenes, art direction and moods. The Executor makes the artboards on its Claude Design canvas: a worker writes
 `Executor:` in the workpad with the screens it needs and continues the scene and sound options. When a screen already has an image mock, start its artboard from
@@ -78,4 +79,5 @@ a mock, an in-engine render offered as a mock, an option without media, a built-
 - `gm check images` when the round adds or changes an image slot in `gm.manifest.json`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check`, `gm design spec`, `gm check images`, `gm context`, `gm decisions answer`, `gm design current`, `gm look check`, `gm options check`.

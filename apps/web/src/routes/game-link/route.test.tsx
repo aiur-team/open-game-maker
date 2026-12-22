@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 
@@ -16,6 +16,9 @@ vi.mock('../../lib/api/client', async (original) => {
   const actual = await original<typeof import('../../lib/api/client')>();
   return { ...actual, api: vi.fn() };
 });
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_owner' }, session: { id: 'session_1' } } }),
+}));
 vi.mock('../../features/commands-inbox/ReviewDeck', async () => {
   const { markSent } = await import('../../features/commands-inbox/drafts');
   return {
@@ -106,13 +109,10 @@ function renderAt(entry: string) {
   return Object.assign(router, { client });
 }
 
-beforeEach(() => {
-  mockedApi.mockReset();
-});
-
 afterEach(() => {
   cleanup();
   resetReviewDrafts();
+  mockedApi.mockReset();
 });
 
 describe('short game links', () => {
@@ -195,12 +195,12 @@ describe('short game links', () => {
     expect(screen.queryByText('Deck for d_one')).not.toBeInTheDocument();
   });
 
-  it('says the review is not open when no Command has that number', async () => {
+  it('says there is nothing to review when no Command has that number', async () => {
     serve([command('d_one', 1)]);
 
     renderAt('/blobs/review/7');
 
-    expect(await screen.findByText('That review is not open. It may already be answered.')).toBeVisible();
+    expect(await screen.findByText('Nothing to review here.')).toBeVisible();
   });
 
   it('says the link points at nothing for a slug no game has', async () => {
@@ -261,7 +261,7 @@ describe('the old review link', () => {
 
     const router = renderAt(`/game/${game.id}/review/cp_gone`);
 
-    expect(await screen.findByText('That review is not open. It may already be answered.')).toBeVisible();
+    expect(await screen.findByText('Nothing to review here.')).toBeVisible();
     expect(router.state.location.pathname).toBe(`/game/${game.id}/review/cp_gone`);
   });
 });

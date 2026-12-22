@@ -1,0 +1,324 @@
+<!doctype html>
+<html data-proto="SettingsModels2158" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model, class and effort by page (#2158)</title>
+<script src="./support.js"></script>
+<script src="./proto.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="chat.css">
+<link rel="stylesheet" href="workcard.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* Where this sits (#2158): Settings, Resources, the Ticket tab in chat, and Admin > Resources.
+   Reused: GlassSegmented, GlassSelect, the existing Ticket tab, progress bars, pills and pinned navigation. */
+.sm-h{height:72px;align-items:center;padding:12px 14px 0}
+.sm-h .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none}
+.sm-h .orb.hm{width:44px;height:44px}
+.sm-body{position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow-y:auto;padding-bottom:24px}
+.sm-col{display:flex;flex-direction:column;gap:16px;min-height:0;flex:none}
+.sm-ic{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;font:700 18px var(--display);color:#1d1b16}
+.sm-av{border-radius:50%;background:var(--gloss),#a95bd1}
+.sm-res{background:color-mix(in srgb,#f0a63a 22%,transparent);color:#f0c25a}
+.sm-claude{background:#d9825b}
+.sm-codex{background:#e9e4d6}
+/* every percentage carries its bar (Kevin 12-16) */
+.sm-pb{display:grid;grid-template-columns:18px minmax(0,1fr) 40px;align-items:center;gap:8px;font:700 13px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.sm-pb img{width:16px;height:16px;object-fit:contain}
+.sm-pb .n{text-align:right}
+.sm-pb.txt{grid-template-columns:64px minmax(0,1fr) 40px;font:700 12px/1 var(--body);color:var(--muted)}
+.sm-pb.txt .n{color:var(--ink-2);font:700 13px/1 var(--display)}
+.bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
+.bar.gas>b{background:linear-gradient(90deg,var(--gas-1),var(--gas-3))}
+.bar.unk{background:repeating-linear-gradient(135deg,rgba(242,234,214,.14) 0 6px,transparent 6px 12px)}
+.sm-res-row{align-items:flex-start}
+.sm-res-row .grow{display:flex;flex-direction:column;gap:7px}
+.sm-mod{flex-direction:column;align-items:stretch;gap:8px}
+.sm-mod .hd{display:flex;align-items:center;gap:12px}
+.sm-mod .pct{margin-left:auto;text-align:right;font:700 22px/1 var(--display);font-variant-numeric:tabular-nums}
+.sm-mod .pct small{display:block;font:700 11px/1.3 var(--body);color:var(--muted)}
+.sm-rs{display:flex;justify-content:space-between;gap:10px;font:700 12px/1.3 var(--body);color:var(--muted)}
+.sm-rs .unk{color:#f0c25a}
+.sm-pick{flex-direction:column;align-items:stretch;gap:10px}
+.sm-pick .lbl{font:800 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.sm-pick .seg{flex-wrap:wrap}
+.sm-pick select:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+.sm-sum{font:700 13px/1.35 var(--body);color:var(--ink-2)}
+.sm-sum b{color:var(--ink)}
+.sm-src{font:700 11px/1.35 var(--body);color:var(--muted);padding:0 6px}
+.sm-src code{font:700 11px/1 ui-monospace,monospace;color:var(--ink-2)}
+.sm-dim{opacity:.55}
+.sm-pri{display:flex;align-items:center;gap:8px;padding:6px 10px}
+.sm-pri+.sm-pri{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
+.sm-pri .k{width:16px;text-align:center;color:var(--muted);font:800 12px var(--body);flex:none}
+.sm-brand{width:28px;height:28px;border-radius:9px;font:700 13px var(--display)}
+.sm-pri .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.sm-pri .t{display:flex;align-items:center;gap:8px;font:600 13px/1.2 var(--display)}
+.sm-pri .t span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-pri .t small{font:700 11px/1.3 var(--body);color:var(--ink-2);white-space:nowrap}
+.sm-pri .t .n{width:33px;text-align:right;font-variant-numeric:tabular-nums}
+.sm-pri .t .sm-route-class{height:20px;padding:0 7px;background:#594370;color:var(--ink);font-size:10px}
+.sm-class-pills{display:flex;flex-wrap:wrap;gap:5px}
+.sm-class-pills .pill{height:24px;padding:0 8px;color:var(--ink);font-size:11px;background:#40364f}
+.sm-stack{display:flex;overflow:hidden}
+.sm-stack>b{display:block;flex:none;height:100%;border-radius:0}
+.sm-stack>b.sm-class-0{background:#bb8ee6}.sm-stack>b.sm-class-1{background:#77c1e8}.sm-stack>b.sm-class-2{background:#e6b45e}
+.sm-class-pills .sm-class-0{background:#594370}.sm-class-pills .sm-class-1{background:#385c70}.sm-class-pills .sm-class-2{background:#705638}
+.sm-ro{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:10px;background:#393643;color:var(--ink-2);font:800 10px/1 var(--body);letter-spacing:.06em}
+.sm-admin-tabs>a,.sm-admin-tabs>span{display:grid;place-items:center;flex:1;min-width:0;height:40px;border-radius:var(--r-pill);font:700 15px var(--body)}
+.g .sm-admin-tabs>a{color:var(--muted)}
+.sm-admin-tabs>[aria-current="page"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.sm-ticket-control{background:transparent;overflow:visible}
+.sm-ticket-pick{gap:6px;margin-bottom:12px}
+/* desktop: two columns, same sections */
+.wide.sm-desk{width:1440px;height:900px}
+.sm-desk .sm-h{height:96px;padding:24px 40px 0}
+.sm-desk .sm-h .ttl{top:30px}
+.sm-desk .sm-body{inset:104px 40px 32px;display:grid;grid-template-columns:560px minmax(0,1fr);gap:32px;overflow:hidden;padding:0}
+.sm-desk .sm-col.r{overflow-y:auto}
+.sm-desk .sm-mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sm-desk .sm-mods .row{border-radius:18px;margin:0;border-color:rgba(242,234,214,.08)}
+</style>
+</helmet>
+<div class="g {{rootCls}}" style="{{rootStyle}}" data-page="{{page}}" data-role="{{role}}">
+<sc-if value="{{notTicket}}"><div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div></sc-if>
+
+<sc-if value="{{isTicket}}" hint-placeholder-val="{{ false }}">
+<div class="row sm-pick sm-ticket-pick" data-part="ticket-inline">
+<div class="sm-sum">This ticket</div>
+<span class="lbl" id="tk-model">Model</span>
+<sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{modelGroup.many}}"><select class="input" aria-labelledby="tk-model" onChange="{{modelGroup.change}}" ref="{{modelGroup.focus}}"></select></sc-if>
+<span class="lbl" id="tk-class">Class</span>
+<sc-if value="{{classGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-class"><sc-for list="{{classGroup.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{classGroup.many}}"><select class="input" aria-labelledby="tk-class" onChange="{{classGroup.change}}" ref="{{classGroup.focus}}"></select></sc-if>
+<span class="lbl" id="tk-effort">Effort</span>
+<sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="tk-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="tk-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
+<div class="sm-sum" data-part="ticket-summary">Forest road runs on <b>{{sumTxt}}</b>. Your Settings default is {{defTxt}}.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{notTicket}}" hint-placeholder-val="{{ true }}">
+<div class="top sm-h pinned-nav">
+<a class="orb sm back" href="{{backHref}}" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="ttl">{{title}}</h1>
+<div class="sp"></div>
+<a class="orb hm" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+<div class="sm-body">
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ true }}">
+<div class="sm-col l">
+<a class="row" href="Account.dc.html" style="min-height:68px"><span class="sm-ic sm-av">K</span><div class="grow"><div class="t">Kim</div><div class="s">{{roleLine}} · kim@example.com</div></div></a>
+<div class="sec"><div class="cap">GitHub</div>
+<a class="row" href="ProdConnectGithub.dc.html"><div class="grow"><div class="t" style="font-size:16px">Connected as @kim</div></div></a>
+</div>
+<div class="sec" data-part="usage"><div class="cap">Usage</div>
+<a class="row sm-res-row" href="{{resourcesHref}}" data-part="resources"><span class="sm-ic sm-res"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"></path></svg></span><div class="grow"><div class="t">Resources</div>
+<div class="sm-pb"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals"><div class="bar thin min" role="meter" aria-label="Minerals left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><b style="width:62%"></b></div><span class="n">62%</span></div>
+<div class="sm-pb"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas"><div class="bar thin gas" role="meter" aria-label="Gas left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><b style="width:40%"></b></div><span class="n">40%</span></div>
+<div class="s">By model, game and task</div></div></a>
+</div>
+</div>
+<div class="sm-col r">
+<div class="sec" data-part="defaults"><div class="cap">New tickets</div>
+<div class="row sm-pick">
+<span class="lbl" id="sm-model">Model</span>
+<sc-if value="{{modelGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-model"><sc-for list="{{modelGroup.options}}" as="o" hint-placeholder-count="2"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{modelGroup.many}}"><select class="input" aria-labelledby="sm-model" onChange="{{modelGroup.change}}" ref="{{modelGroup.focus}}"></select></sc-if>
+<span class="lbl" id="sm-class">Class</span>
+<sc-if value="{{classGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-class"><sc-for list="{{classGroup.options}}" as="o" hint-placeholder-count="3"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{classGroup.many}}"><select class="input" aria-labelledby="sm-class" onChange="{{classGroup.change}}" ref="{{classGroup.focus}}"></select></sc-if>
+<span class="lbl" id="sm-effort">Effort</span>
+<sc-if value="{{effortGroup.few}}"><div class="seg" role="group" aria-labelledby="sm-effort"><sc-for list="{{effortGroup.options}}" as="o" hint-placeholder-count="4"><button aria-pressed="{{o.on}}" onClick="{{o.pick}}" ref="{{o.focus}}">{{o.name}}</button></sc-for></div></sc-if>
+<sc-if value="{{effortGroup.many}}"><select class="input" aria-labelledby="sm-effort" onChange="{{effortGroup.change}}" ref="{{effortGroup.focus}}"></select></sc-if>
+<div class="sm-sum" data-part="summary">Your next ticket runs on <b>{{sumTxt}}</b>. Each ticket can change its own in the ticket chat.</div>
+</div>
+<div class="sm-src">Options are what aiur config lists for each model.</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isResources}}" hint-placeholder-val="{{ false }}">
+<div class="sm-col l">
+<div class="meter"><div class="hd"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="" style="width:20px;height:20px">Minerals<b>62% left</b></div><div class="bar min"><b style="width:62%"></b></div><div class="r">Resets Thu 17 Dec, 9:00 AM PST · Weekly</div></div>
+<div class="meter"><div class="hd"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="" style="width:20px;height:20px">Gas<b>40% left</b></div><div class="bar gas"><b style="width:40%"></b></div><div class="r">Resets Fri 1 Jan, 12:00 AM PST · Monthly</div></div>
+</div>
+<div class="sm-col r">
+<div class="sec" data-part="models"><div class="cap">Minerals by model</div>
+<div class="sm-mods rows">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="2">
+<div class="row sm-mod" data-model="{{m.id}}">
+<div class="hd"><span class="sm-ic {{m.icCls}}">{{m.ini}}</span><div style="min-width:0"><div class="t">{{m.name}}</div><div class="s">{{m.classTxt}}</div></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
+<div class="bar thin {{m.barCls}}" role="meter" aria-label="{{m.name}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.left}}"><b style="{{m.barStyle}}"></b></div>
+<div class="sm-rs"><span class="{{m.resetCls}}">{{m.resetTxt}}</span><span>{{m.period}}</span></div>
+</div>
+</sc-for>
+</div>
+</div>
+<div class="row sm-dim"><div class="grow"><div class="t" style="font-size:15px">This game · Working now · Previous work</div><div class="s">Unchanged from the Resources board</div></div></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<div class="sm-col l">
+<nav class="seg sm-admin-tabs" aria-label="Admin sections"><a href="Admin.dc.html">People</a><span aria-current="page">Resources</span><a href="ProdAdminBuilds.dc.html">Work</a><a href="ProdAdminIntake.dc.html">Intake</a></nav>
+<div class="sec" data-part="priority"><div class="cap">Priority order <span class="sm-ro">READ-ONLY</span></div>
+<div class="ulist">
+<sc-for list="{{priority}}" as="p" hint-placeholder-count="3">
+<div class="sm-pri" data-route="{{p.route}}" role="group" aria-label="{{p.route}}"><span class="k">{{p.n}}</span><span class="sm-ic sm-brand {{p.icCls}}" role="img" aria-label="{{p.name}}">{{p.ini}}</span><div class="grow"><div class="t"><span>{{p.account}}</span><sc-if value="{{p.className}}"><span class="pill sm-route-class">{{p.className}}</span></sc-if><small>{{p.plan}}</small><span class="n">{{p.pctTxt}}</span></div>
+<sc-if value="{{p.known}}"><div class="bar thin {{p.barCls}}" role="meter" aria-label="{{p.route}} left" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{p.left}}"><b style="{{p.barStyle}}"></b></div></sc-if><sc-if value="{{p.unknown}}"><div class="bar thin unk" role="img" aria-label="{{p.route}} allowance unknown"></div></sc-if></div></div>
+</sc-for>
+</div>
+<div class="sm-src">From <code>agent.priority</code> in aiur config; the daemon reloads it live. Change it there, not here.</div>
+</div>
+</div>
+<div class="sm-col r">
+<div class="sec" data-part="models"><div class="cap">Minerals by model · class usage</div>
+<div class="sm-mods rows">
+<sc-for list="{{models}}" as="m" hint-placeholder-count="2">
+<div class="row sm-mod" data-model="{{m.id}}">
+<div class="hd"><span class="sm-ic {{m.icCls}}" role="img" aria-label="{{m.name}}">{{m.ini}}</span><div class="sm-class-pills"><sc-for list="{{m.usage}}" as="u"><span class="pill {{u.cls}}" data-class-usage="{{u.value}}">{{u.name}} {{u.value}}%</span></sc-for></div><div class="pct">{{m.pctTxt}}<small>{{m.pctLbl}}</small></div></div>
+<div class="bar thin sm-stack" role="meter" aria-label="{{m.name}} Minerals used by class" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{m.used}}"><sc-for list="{{m.usage}}" as="u"><b class="{{u.cls}}" data-segment="{{u.name}}" style="{{u.barStyle}}"></b></sc-for></div>
+<div class="sm-rs"><span class="{{m.resetCls}}">{{m.resetTxt}}</span><span>{{m.period}}</span></div>
+</div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"page":{"editor":"enum","options":["settings","resources","ticket","admin"],"default":"settings"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"role":{"editor":"enum","options":["maker","admin"],"default":"maker"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    /* def = the Settings default; tk = the pick the user made for this ticket in the sample */
+    this.state = { def: { model: 'codex', cls: 'gpt-6.1-terra', effort: 'medium' }, tk: { model: 'claude', cls: 'Opus 5.5', effort: 'high' } };
+  }
+  renderVals() {
+    var self = this, st = this.state;
+    var page = this.props.page || 'settings';
+    var desk = this.props.layout === 'desktop';
+    var admin = this.props.role === 'admin';
+    /* Illustrative configuration. Options, account defaults and ticket override persistence, readback and dispatch timing
+       require aiur contracts. left null = no reading yet. */
+    var CONFIG = {
+      models: [
+        { id: 'claude', name: 'Claude', ini: 'C', icCls: 'sm-claude',
+          classes: ['Opus 5.5', 'Fable', 'Sonnet 5'], efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
+          usage: [15, 7, 4],
+          left: 74, reset: 'Resets Thu 17 Dec, 9:00 AM PST', period: 'Weekly' },
+        { id: 'codex', name: 'Codex', ini: 'X', icCls: 'sm-codex',
+          classes: ['gpt-6.1-terra', 'gpt-6.1-mini'], efforts: ['low', 'medium', 'high', 'xhigh'],
+          usage: [35, 15],
+          left: 50, reset: null, period: 'Reading 10 min old' }
+      ],
+      /* agent.priority, in order (admins only) */
+      priority: [
+        { route: 'claude@second', model: 'claude', account: 'Second', left: 90, plan: '$200 / mo' },
+        { route: 'codex@gamebuilder', model: 'codex', account: 'Gamebuilder', left: 50, plan: '$200 / mo' },
+        { route: 'claude@default', model: 'claude', account: 'Default', left: 74, plan: '$200 / mo' },
+        { route: 'openrouter:anthropic/claude-sonnet-5', model: 'claude', account: 'OpenRouter', className: 'Sonnet 5', left: null, plan: 'Pay per use' }
+      ]
+    };
+    var byId = function (id) { return CONFIG.models.filter(function (m) { return m.id === id; })[0]; };
+    var pct = function (left) {
+      var known = left !== null;
+      return { left: known ? left : '', pctTxt: known ? left + '%' : '?', barCls: known ? 'min' : 'unk', barStyle: 'width:' + (known ? left : 0) + '%' };
+    };
+    var label = function (p) { return byId(p.model).name + ' ' + p.cls + ' · ' + p.effort; };
+    /* one picker for Settings and the ticket pane: the class and effort lists follow the model */
+    var picker = function (cur, save) {
+      var m = byId(cur.model);
+      return {
+        modelOpts: CONFIG.models.map(function (o) {
+          return { name: o.name, on: String(o.id === cur.model), pick: function () {
+            /* keep the effort step when the new model has fewer steps (Claude max becomes Codex xhigh) */
+            var i = Math.min(m.efforts.indexOf(cur.effort), o.efforts.length - 1);
+            save({ model: o.id, cls: o.classes[0], effort: o.efforts[Math.max(0, i)] });
+          } };
+        }),
+        classOpts: m.classes.map(function (c) {
+          return { name: c, on: String(c === cur.cls), pick: function () { save({ model: cur.model, cls: c, effort: cur.effort }); } };
+        }),
+        effortOpts: m.efforts.map(function (e) {
+          return { name: e, on: String(e === cur.effort), pick: function () { save({ model: cur.model, cls: cur.cls, effort: e }); } };
+        })
+      };
+    };
+    var ticket = page === 'ticket';
+    var cur = ticket ? (st.tk || st.def) : st.def;
+    var pk = picker(cur, function (v) { self.setState(ticket ? { tk: v } : { def: v }); });
+    var group = function (raw, key) {
+      var restore = function (el, target) {
+        if (self.focusAfter === target) {
+          self.focusAfter = null;
+          setTimeout(function () { el.focus(); }, 0);
+        }
+      };
+      var options = raw.map(function (o) {
+        return { name: o.name, on: o.on, pick: function (event) {
+          if (o.on === 'true') return;
+          self.focusAfter = key + (event && event.target.tagName === 'SELECT' ? ':select' : ':' + o.name);
+          o.pick();
+        }, focus: function (el) { restore(el, key + ':' + o.name); } };
+      });
+      return { options: options, few: options.length <= 4, many: options.length > 4,
+        change: function (event) {
+          var selected = options.filter(function (o) { return o.name === event.target.value; })[0];
+          if (selected) selected.pick(event);
+        },
+        focus: function (el) {
+          options.forEach(function (o) {
+            var option = el.ownerDocument.createElement('option');
+            option.value = o.name;
+            option.textContent = o.name;
+            el.appendChild(option);
+          });
+          var selected = options.filter(function (o) { return o.on === 'true'; })[0];
+          if (selected) el.value = selected.name;
+          restore(el, key + ':select');
+        }
+      };
+    };
+    var models = CONFIG.models.map(function (m) {
+      var p = pct(m.left);
+      return { id: m.id, name: m.name, ini: m.ini, icCls: m.icCls, classTxt: m.classes.join(' · '),
+        left: p.left, pctTxt: p.pctTxt, pctLbl: m.left !== null ? 'left' : 'unknown', barCls: p.barCls, barStyle: p.barStyle,
+        used: m.left === null ? '' : 100 - m.left,
+        usage: m.usage.map(function (amount, i) { return { name: m.classes[i], value: amount, cls: 'sm-class-' + i, barStyle: 'width:' + amount + '%' }; }),
+        resetTxt: m.reset || 'Reset time unknown', resetCls: m.reset ? '' : 'unk', period: m.period };
+    });
+    var priority = CONFIG.priority.map(function (r, i) {
+      var p = pct(r.left);
+      return { n: i + 1, route: r.route, name: byId(r.model).name, ini: byId(r.model).ini, icCls: byId(r.model).icCls, account: r.account, className: r.className, plan: r.plan, known: r.left !== null, unknown: r.left === null,
+        left: p.left, pctTxt: p.pctTxt, barCls: p.barCls, barStyle: p.barStyle };
+    });
+    var TITLES = { settings: 'Settings', resources: 'Resources', admin: 'Admin' };
+    var BACK = { settings: 'Games.dc.html', resources: desk ? 'SettingsModels2158Desktop.dc.html' : 'SettingsModels2158.dc.html', admin: 'Games.dc.html' };
+    return {
+      rootCls: ticket ? 'sm-ticket-control' : desk ? 'wide sm-desk' : 'phone', rootStyle: !desk && page === 'settings' ? 'height:900px' : '',
+      page: page, role: admin ? 'admin' : 'maker', roleLine: admin ? 'Admin' : 'Maker',
+      isTicket: ticket, ticketDesktop: ticket && desk, notTicket: !ticket, isSettings: page === 'settings', isResources: page === 'resources',
+      /* Admin > Resources is admin-only; a maker never gets the priority order or plan costs */
+      isAdmin: page === 'admin' && admin,
+      title: TITLES[page] || '', backHref: BACK[page] || 'Games.dc.html',
+      resourcesHref: desk ? 'SettingsModels2158ResourcesDesktop.dc.html' : 'SettingsModels2158Resources.dc.html',
+      modelGroup: group(pk.modelOpts, 'model'), classGroup: group(pk.classOpts, 'class'), effortGroup: group(pk.effortOpts, 'effort'),
+      sumTxt: label(cur), defTxt: label(st.def),
+      models: models, priority: priority
+    };
+  }
+}
+</script>
+</body>
+</html>

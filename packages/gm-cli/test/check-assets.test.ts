@@ -8,7 +8,7 @@ import { BoundaryVerdict, type AssetCard, type AssetsLock } from '@ogm/contracts
 
 import { gm, tempDir } from './helpers.js';
 import { mapsLibrary } from './library-rights.js';
-import { ORC, SHEET, SYNTY, WALL, preparedLibrary, useOrc } from './assets-fixture.js';
+import { ORC, SHEET, SYNTY, WALL, preparedLibrary, seedLegacyVendored, useOrc } from './assets-fixture.js';
 
 const ORC_FILE = 'packs/kenney-mini-dungeon/2.0/extracted/Models/GLB format/character-orc.glb';
 
@@ -56,11 +56,8 @@ describe('gm check assets', () => {
     const cwd = tempDir();
     const root = preparedLibrary();
     await useOrc(cwd, root);
-    expect(await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } })).toEqual({
-      code: 0,
-      out: [],
-      err: [],
-    });
+    const clean = await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } });
+    expect(clean).toEqual({ code: 0, out: [], err: [] });
     writeFileSync(join(root, ORC_FILE), 'changed');
     const changed = await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } });
     expect(changed.code).toBe(1);
@@ -76,10 +73,11 @@ describe('gm check assets', () => {
   it('verifies vendored files and their companions in the repo', async () => {
     const cwd = tempDir();
     const root = preparedLibrary();
-    await gm(['assets', 'use', WALL, '--vendor', '--family', 'chunky-low-poly', '--pov', 'iso'], {
+    await gm(['assets', 'use', WALL, '--family', 'chunky-low-poly', '--pov', 'iso'], {
       cwd,
       env: { OGM_ASSETS_ROOT: root },
     });
+    seedLegacyVendored(cwd, root, WALL, 'assets/model/kenney-mini-dungeon');
     expect((await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } })).code).toBe(0);
     writeFileSync(join(cwd, 'assets/model/kenney-mini-dungeon/colormap.png'), 'changed');
     const changed = await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } });
@@ -103,7 +101,7 @@ describe('gm check assets', () => {
     expect(missing.err.join('\n')).toContain('t3:coin-hop/model/door  missing-file');
   });
 
-  /* #2141: Blobs is a private family game; Kevin approved a sprite whose pack forbids redistribution. */
+  /* #2141: Blobs is a private game; Kevin approved a sprite whose pack forbids redistribution. */
   it('passes an asset whose pack forbids redistribution only in a private game, naming it otherwise', async () => {
     const blobs = tempDir('gm-blobs-');
     const hex = createHash('sha256').update('door-bytes').digest('hex');

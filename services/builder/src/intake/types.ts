@@ -1,4 +1,3 @@
-import type { AiurClient } from '@ogm/aiur-client';
 import type { Db } from '@ogm/db';
 import type { SkillPack } from '@ogm/game-repo-template';
 
@@ -28,7 +27,11 @@ export type IntakeDeps = {
       };
   issues: IssuesClient;
   // Keyed by the daemon the game resolved to: its own, or the registered daemon its repository shares.
-  aiurForGame: (daemonSlug: string) => Promise<Pick<AiurClient, 'setSpendCap' | 'refresh'>>;
+  // The work runner (#3428) passes a client with no aiur behind it: OGM's own reservation is the budget fence.
+  aiurForGame: (daemonSlug: string) => Promise<{
+    setSpendCap(id: string, usd: string): Promise<unknown>;
+    refresh(): Promise<void>;
+  }>;
   skillPack: SkillPack;
   plannerTicketLimit?: number;
   coreRepo?: string;

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { MemberBudgetStatus, MemberJob } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { api, ApiError } from '../../lib/api/client';
+import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { useAdminMe } from '../../routes/admin/api';
@@ -73,8 +73,11 @@ export function useBudgetUnitLabel(): string {
   return data ?? 'coins';
 }
 
-export async function cancelJob(jobId: string): Promise<void> {
-  await api(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST', reauthenticate: true });
+export async function cancelJob(
+  jobId: string,
+  options?: Pick<ApiInit, 'reauthenticate' | 'expectedUserId'>,
+): Promise<void> {
+  await api(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST', reauthenticate: true, ...options });
   await queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
 }
 

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,7 +8,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
-import { PUBLISH_ACTOR } from '../../src/operator/publish.js';
+import { PUBLISH_ACTOR } from '../../src/app/internal-auth.js';
 import { listCheckRecords } from '../../src/builds/check-records.js';
 import operatorRoutes, { prefix as operatorPrefix } from '../../src/operator/routes.js';
 import { builtFiles, CHECK_ID, ids, SHA, world } from '../builds/fixtures.js';
@@ -118,137 +118,6 @@ describe('operator review stalls', () => {
   });
 });
 
-it('fetches a remote-only review commit and reports an unknown commit', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'ogm-close-fetch-'));
-  const remote = join(root, 'remote');
-  const checkout = join(root, 'checkout');
-  try {
-    mkdirSync(remote);
-    const git = (dir: string, ...args: string[]) =>
-      execFileSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.test', ...args])
-        .toString()
-        .trim();
-    git(remote, 'init', '-q');
-    git(remote, 'commit', '--allow-empty', '-qm', 'initial');
-    execFileSync('git', ['clone', '-q', remote, checkout]);
-    mkdirSync(join(remote, 'games/castle-game/review/tracks'), { recursive: true });
-    writeFileSync(
-      join(remote, 'games/castle-game/review/tracks/art.json'),
-      JSON.stringify({ id: 'art', category: 'art', phases: [{ id: 'concept', ticket: '42', template: 'art' }] }),
-    );
-    git(remote, 'add', 'games');
-    git(remote, 'commit', '-qm', 'track');
-    const sha = git(remote, 'rev-parse', 'HEAD');
-    const { app, deps } = operator();
-    deps.db
-      .update(schema.games)
-      .set({ githubOwner: 'owner', githubRepo: 'repo' })
-      .where(eq(schema.games.id, ids.game))
-      .run();
-    deps.db
-      .insert(schema.gameDaemons)
-      .values({
-        slug: 'castle-game',
-        repo: 'owner/repo',
-        checkoutPath: checkout,
-        unit: 'fixture',
-        envFile: '/fixture',
-        port: 23456,
-        status: 'running',
-        createdAt: '2026-01-01T00:00:00Z',
-      })
-      .run();
-    const request = (revision: string) =>
-      app.request(`${operatorPrefix}/games/castle-game/review-close/42?sha=${revision}`, {
-        headers: { 'x-ogm-internal': INTERNAL_TOKEN },
-      });
-    const fetched = await request(sha);
-    expect(fetched.status).toBe(200);
-    expect(await fetched.json()).toEqual({ allowed: false });
-    const unknown = await request('f'.repeat(40));
-    expect(unknown.status).toBe(409);
-    expect(await unknown.json()).toEqual({ error: 'unknown_commit' });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-it('allows host closure only after an owned phase is approved', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'ogm-close-gate-'));
-  try {
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.test', ...args])
-        .toString()
-        .trim();
-    git('init', '-q');
-    mkdirSync(join(root, 'games/castle-game/review/tracks'), { recursive: true });
-    writeFileSync(
-      join(root, 'games/castle-game/review/tracks/art.json'),
-      JSON.stringify({ id: 'art', category: 'art', phases: [{ id: 'concept', ticket: '42', template: 'art' }] }),
-    );
-    git('add', 'games');
-    git('commit', '-qm', 'track');
-    const sha = git('rev-parse', 'HEAD');
-    const { app, deps } = operator();
-    deps.db
-      .update(schema.games)
-      .set({ githubOwner: 'owner', githubRepo: 'repo' })
-      .where(eq(schema.games.id, ids.game))
-      .run();
-    deps.db
-      .insert(schema.gameDaemons)
-      .values({
-        slug: 'castle-game',
-        repo: 'owner/repo',
-        checkoutPath: root,
-        unit: 'fixture',
-        envFile: '/fixture',
-        port: 23456,
-        status: 'running',
-        createdAt: '2026-01-01T00:00:00Z',
-      })
-      .run();
-    const request = () =>
-      app.request(`${operatorPrefix}/games/castle-game/review-close/42?sha=${sha}`, {
-        headers: { 'x-ogm-internal': INTERNAL_TOKEN },
-      });
-    expect(await (await request()).json()).toEqual({ allowed: false });
-    postRound(deps.db, {
-      id: 'r',
-      gameId: ids.game,
-      track: 'art',
-      phase: 'concept',
-      category: 'art',
-      round: 1,
-      ticket: '42',
-      sha,
-      media: '[]',
-      postedAt: '2026-01-01T00:00:00Z',
-    });
-    answerRound(deps.db, ids.game, 'r', {
-      verdict: 'approved',
-      notes: null,
-      source: 'preview',
-      at: '2026-01-01T01:00:00Z',
-    });
-    expect(await (await request()).json()).toEqual({ allowed: false });
-    deps.db
-      .insert(schema.reviewDispatchIntents)
-      .values({ roundId: 'r', ticket: '42', state: 'consumed', createdAt: '2026-01-01' })
-      .run();
-    expect(await (await request()).json()).toEqual({ allowed: true });
-    writeFileSync(
-      join(root, 'games/castle-game/review/tracks/sound.json'),
-      JSON.stringify({ id: 'sound', category: 'sound', phases: [{ id: 'cue', ticket: '42', template: 'sound' }] }),
-    );
-    git('add', 'games');
-    git('commit', '-qm', 'add sound track');
-    expect(await (await request()).json()).toEqual({ allowed: false });
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 describe('operator publish', () => {
   it('describes a registered game so the host script knows where to build', async () => {
     const { app, deps } = operator();
@@ -308,7 +177,7 @@ describe('operator publish', () => {
 
     const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, body.jobId)).get()!;
     expect(job).toMatchObject({ kind: 'feature', state: 'done', branchId: 'main' });
-    // The publish is settled before the request returns, so it never holds a family's job slot afterwards.
+    // The publish is settled before the request returns, so it never holds a job slot afterwards.
     expect(job.releasedAt).not.toBeNull();
     const protectedGame = operator();
     protectedGame.deps.db

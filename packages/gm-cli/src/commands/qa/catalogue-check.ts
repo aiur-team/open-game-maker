@@ -1,21 +1,22 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { qaAppCookie } from '../../qa-app-routes.js';
 import { CatalogueBrowseHttpError, checkCatalogueBrowse } from '../../qa-catalogue-browse.js';
 import {
   catalogueAudioMedia,
   catalogueAudioTiles,
   catalogueBrowserInterrupted,
-  catalogueDeploymentSha,
   catalogueIdentity,
   cataloguePageProblem,
   requireCatalogueDeployment,
   requireCatalogueIdentity,
   sampleCatalogueAudio,
 } from '../../qa-catalogue-check.js';
+import { webDeploymentSha } from '../../qa-deployment.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
+import { transferLine, watchTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 
 const kinds = [
@@ -41,16 +42,16 @@ export const command: GmCommand = {
   summary: 'check phone catalogue browsing, asset listings and audio playback',
   usage: '[--app <app origin>] [--browse-only]',
   flags: {
-    app: { type: 'string', help: 'the configured app origin (default: OGM_APP_ORIGIN)' },
+    app: { type: 'string', help: 'the QA app origin (default: the tailnet preview)' },
     'browse-only': { type: 'boolean', help: 'run only the signed-in owner phone browse check' },
   },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm help qa catalogue-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
-    const api = readEnvFile(join(envDir, 'api.env'));
-    const requested = typeof flags.app === 'string' ? flags.app : (api.OGM_APP_ORIGIN ?? '');
-    if (!matchesConfiguredOrigin(requested, api.OGM_APP_ORIGIN))
-      throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa catalogue-check');
+    const configured = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir });
+    const requested = typeof flags.app === 'string' ? flags.app : configured;
+    if (!matchesConfiguredOrigin(requested, configured))
+      throw new UsageError('--app must match the QA app origin (the tailnet preview)', 'gm help qa catalogue-check');
     const app = new URL(requested).origin;
     const browseOnly = flags['browse-only'] === true;
     const owner = readEnvFile(join(envDir, 'qa-health-owner.env'));
@@ -74,7 +75,7 @@ export const command: GmCommand = {
     let catalogue: Awaited<ReturnType<typeof catalogueIdentity>>;
     const cookie = `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}`;
     try {
-      [deployment, catalogue] = await Promise.all([catalogueDeploymentSha(app), catalogueIdentity(app, cookie)]);
+      [deployment, catalogue] = await Promise.all([webDeploymentSha(app), catalogueIdentity(app, cookie)]);
     } catch {
       ctx.err('qa catalogue-check: deployment identity unavailable');
       return EXIT.timeout;
@@ -169,18 +170,16 @@ export const command: GmCommand = {
         if (ownerProblem) throw new AuditIncomplete(ownerProblem);
         return failures.length ? EXIT.failed : EXIT.ok;
       }
-
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
       });
       await context.addCookies([qaAppCookie(app, qa.OGM_QA_SESSION_COOKIE_NAME, qa.OGM_QA_SESSION_COOKIE)]);
+      const readTransfer = watchTransfer(context);
       const page = await context.newPage();
       let pageCrashed = false;
-      page.on('crash', () => {
-        pageCrashed = true;
-      });
+      page.on('crash', () => void (pageCrashed = true));
       const media = new Map<string, string>();
       page.on('response', (response) => {
         const path = new URL(response.url()).pathname;
@@ -323,6 +322,7 @@ export const command: GmCommand = {
       }
       await requireSameDeployment();
       ctx.out(`audited web ${deployment}; API ${catalogue.version}; catalogue ${catalogue.generation}`);
+      ctx.out(transferLine(await readTransfer()));
       await context.close();
       if (ownerProblem && !failures.length) throw new AuditIncomplete(ownerProblem);
     } catch (error) {

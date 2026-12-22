@@ -1,63 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import type { ResolvedCard } from '@ogm/asset-cards';
+import type { AssetsLock } from '@ogm/contracts';
 
 import { intersectLockRights, refusalsForCheck, refusalsForUse } from '../src/rules.js';
 
-function card(overrides: Partial<ResolvedCard> = {}): ResolvedCard {
-  return {
-    schema: 'ogm.asset-card/1.1',
-    vocab: '2026-10-26',
-    id: 't1:fixture/orc@1',
-    card_type: 'asset',
-    status: 'reviewed',
-    title: 'Orc',
-    kind: 'model',
-    subkind: 'character',
-    source: {
-      files: [{ path: 'orc.glb', sha256: `sha256:${'0'.repeat(64)}`, bytes: 1, format: 'glb', role: 'primary' }],
-    },
-    provenance: {},
-    resolved: {
-      license: 'CC0-1.0',
-      rights: {
-        uses: ['in-game', 'placeholder'],
-        audience: 'public',
-        redistribution: 'free',
-      },
-      style_family: 'chunky-low-poly',
-      provenance: {},
-    },
-    ...overrides,
-  } as ResolvedCard;
-}
-
-const LOCK: AssetsLock = { version: 1, family: 'chunky-low-poly', pov: 'iso', assets: [] };
-
-function entry(overrides: Partial<LockEntry> = {}): LockEntry {
-  return {
-    id: 't1:fixture/orc@1',
-    sha256: '0'.repeat(64),
-    path: 'assets/model/fixture/orc.glb',
-    license: 'CC0-1.0',
-    rights: {
-      uses: ['in-game', 'placeholder'],
-      audience: 'public',
-      redistribution: 'free',
-      attribution: null,
-    },
-    credit: {
-      pack: 'fixture',
-      title: 'Fixture assets',
-      licenseSource: 'Fixture CC0 declaration',
-      attribution: 'none required',
-      source: { label: 'test fixture' },
-    },
-    added: '2026-11-01',
-    ...overrides,
-  };
-}
+import { card, entry, LOCK } from './rules-fixture.js';
 
 describe('asset refusal rules', () => {
   it('allows in-game rights and gates placeholder-only cards behind --placeholder', () => {
@@ -81,7 +28,7 @@ describe('asset refusal rules', () => {
     const privateLock: AssetsLock = { ...LOCK, audience: 'private' };
     const publicLock: AssetsLock = { ...LOCK, audience: 'public' };
     expect(refusalsForUse(snivel, privateLock, { placeholder: false, visibility: 'private' })).toEqual([]);
-    /* The instance is family-only, so a lock that says nothing, or no lock yet, is a private game (#2193). */
+    /* The instance is invite-only, so a lock that says nothing, or no lock yet, is a private game (#2193). */
     expect(refusalsForUse(snivel, LOCK, { placeholder: false, visibility: 'private' })).toEqual([]);
     expect(refusalsForUse(snivel, null, { placeholder: false })).toEqual([]);
     /* A public repository or a lock that declares a public game keeps refusing it. */

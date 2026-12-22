@@ -960,12 +960,12 @@ describe('fileJob', () => {
       status: 'stopped',
       reasons: ['config drift: tracker.github.allowed_users'],
     });
-
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({
       failed: 'preflight',
       reasons: ['config drift: tracker.github.allowed_users'],
     });
-    expect(input.db.select().from(schema.jobs).get()?.state).toBe('failed');
+    const row = input.db.select().from(schema.jobs).get();
+    expect(row).toMatchObject({ state: 'failed', failureReasons: '["preflight_studio_not_ready"]' });
     expect(input.failJob).toHaveBeenCalledWith('j_1');
     expect(input.issues.ensureLabel).not.toHaveBeenCalled();
     expect(input.alerts).toEqual([

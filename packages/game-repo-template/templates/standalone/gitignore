@@ -1,0 +1,8 @@
+node_modules/
+dist/
+generated/
+shots/
+.gm/
+.aiur/config
+.aiur/hooks
+.aiur/prompt.md

@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { GameCommand } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassChoice, GlassNoteField, GlassOrb } from '../../components/glass';
@@ -14,9 +14,11 @@ import {
 } from '../../features/commands-inbox/drafts';
 import { letterOf, mediaKindOf, reviewOf, withoutLinks } from '../../features/commands-inbox/review';
 import { ReReviewCheckbox } from '../../features/worker-builds/ReReviewCheckbox';
+import { commandChoice } from '../../features/worker-builds/decision-choice';
 import { TicketConversation } from '../../features/worker-builds/TicketConversation';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
 import { useSession } from '../../lib/api/session';
+import { rememberScopedAnswer } from '../../features/worker-builds/useAnsweredReviews';
 import { reviewTitle } from './title';
 import { useReviewDictation } from './useReviewDictation';
 import './picture-review.css';
@@ -47,6 +49,7 @@ export function PictureReview({
   onSkip,
   onAnswered,
   onCloseConversation,
+  onSendingChange,
 }: {
   gameId: string;
   command: PictureCommand;
@@ -55,10 +58,18 @@ export function PictureReview({
   voice: ReactNode;
   onClose(): void;
   onSkip(): void;
-  onAnswered(): void;
+  onAnswered(choice?: string): void;
   onCloseConversation(): void;
+  onSendingChange?(sending: boolean): void;
 }) {
   const { data: session } = useSession();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const creatorId = session?.user.id;
   const draftLoading = useServerDrafts(gameId);
   const [conversation, setConversation] = useState(false);
@@ -74,16 +85,41 @@ export function PictureReview({
   );
   const answer = useMutation({
     mutationFn: (optionId: string) =>
-      answerCommand(gameId, command, optionId, {
-        ...previous,
-        likes: [optionId],
-        dislikes: previous.dislikes.filter(({ option_id }) => option_id !== optionId),
-      }),
-    onSuccess: () => {
-      markSent(command);
-      onAnswered();
+      answerCommand(
+        gameId,
+        command,
+        optionId,
+        {
+          ...previous,
+          likes: [optionId],
+          dislikes: previous.dislikes.filter(({ option_id }) => option_id !== optionId),
+        },
+        creatorId,
+      ),
+    onSuccess: (result, optionId) => {
+      if (!mounted.current) return;
+      const choice = commandChoice(command, [optionId], optionId);
+      if (creatorId && choice && result === 'ledger-pending')
+        rememberScopedAnswer(
+          creatorId,
+          session?.session?.id,
+          { ...command, game_id: gameId, game_title: '' },
+          {
+            ...previous,
+            likes: [optionId],
+            dislikes: previous.dislikes.filter(({ option_id }) => option_id !== optionId),
+            optionId,
+            choice,
+          },
+          true,
+        );
+      markSent(command, choice);
+      onAnswered(choice);
     },
   });
+  useEffect(() => {
+    onSendingChange?.(answer.isPending);
+  }, [answer.isPending, onSendingChange]);
 
   useEffect(() => {
     if (!draftLoading) saveDraft(gameId, command);
@@ -134,7 +170,7 @@ export function PictureReview({
           </svg>
         </GlassOrb>
       </header>
-      <div className="picture-review-question">
+      <div className="picture-review-question" data-decision-pending>
         <h1>{withoutLinks(command.question)}</h1>
         <div className="picture-review-options" role="group" aria-label="Choose an option">
           {command.options.map((option) => {

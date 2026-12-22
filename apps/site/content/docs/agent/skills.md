@@ -12,7 +12,7 @@ A skill is a `SKILL.md` playbook plus its references and scripts. A ticket's `ro
 
 {{roles}}
 
-The `game:<slug>` label adds `gm-core` and the game's set skill, `gm-set-<set>`, from `gm.lock.json`.
+The `game:<slug>` label adds `gm-core`, `gm-design-review` and, when the game names a set in `gm.lock.json`, its `gm-set-<set>` skill.
 
 ## All skills
 

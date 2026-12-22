@@ -128,9 +128,16 @@ import { boundedResume } from './qa-resume-check.js';
 /** Use a separate capture slot and browser scope so the control cannot charge the game's memory limit. */
 export async function measureScopedConcurrentFrames(
   verify: Pick<typeof import('@ogm/gm-verify'), 'acquireSlot' | 'launch' | 'launchWebkit'>,
-  options: { runtimeDir?: string; device: 'iphone' | 'android'; software: boolean; dnsArgs?: string[] },
+  options: {
+    runtimeDir?: string;
+    device: 'iphone' | 'android';
+    software: boolean;
+    dnsArgs?: string[];
+    singleBrowser?: boolean;
+  },
   game: () => Promise<CanvasFrameSample>,
 ): Promise<Awaited<ReturnType<typeof measureConcurrentFrames>> | { state: 'setup-unavailable' }> {
+  if (options.singleBrowser) return { state: 'setup-unavailable' };
   try {
     const slot = await verify.acquireSlot({ runtimeDir: options.runtimeDir, waitMs: 5_000 });
     let releaseOnExit = true;

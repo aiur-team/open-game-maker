@@ -1,15 +1,18 @@
 import { execFileSync } from 'node:child_process';
 
+import { pendingHostSteps } from './host-steps.ts';
+
 export type Pull = {
   number: number;
   state: 'open' | 'closed';
   draft: boolean;
   merged?: boolean;
+  merge_commit_sha?: string | null;
   created_at: string;
   body: string | null;
   labels: { name: string }[];
   head: { sha: string; ref: string; repo: { full_name: string } | null };
-  base: { ref: string; repo: { full_name: string } };
+  base: { ref: string; sha: string; repo: { full_name: string } };
 };
 
 type Check = {
@@ -48,7 +51,11 @@ const interruptedCheck = new Set(['cancelled', 'timed_out', 'stale', 'startup_fa
 const requiredJobs = new Set([
   'detect changes',
   'PR body check',
+  'gates',
+  'build',
   'workspace',
+  'workspace apps',
+  'Open Games typecheck',
   'ops shell tests',
   'voice host',
   'handheld runtime (x86 + armhf)',
@@ -105,6 +112,54 @@ export class Github {
     return this.api<Pull>(`pulls/${number}`);
   }
 
+  requireFreshMain() {
+    type Rule = {
+      type: string;
+      parameters?: {
+        strict_required_status_checks_policy?: boolean;
+        required_status_checks?: { context: string }[];
+      };
+    };
+    const rules = this.pages<Rule[]>('rules/branches/main?per_page=100').flat();
+    if (
+      !rules.some(
+        ({ type, parameters }) =>
+          type === 'required_status_checks' &&
+          parameters?.strict_required_status_checks_policy &&
+          parameters.required_status_checks?.some(({ context }) => context === 'required'),
+      )
+    ) {
+      throw new Error('main must require branches to be up to date for the required check before landing a core batch');
+    }
+  }
+
+  mergeBatch(number: number, head: string) {
+    const result = this.api<{ merged: boolean; sha: string }>(`pulls/${number}/merge`, 'PUT', {
+      sha: head,
+      merge_method: 'merge',
+    });
+    if (!result.merged || !isSha(result.sha)) throw new Error(`GitHub did not confirm merge of batch PR #${number}`);
+    return result.sha;
+  }
+
+  verifyBatchMerge(number: number, mergeSha: string, base: string, head: string, members: Candidate[]) {
+    type Commit = { parents: { sha: string }[]; tree: { sha: string } };
+    const landed = this.api<Commit>(`git/commits/${mergeSha}`);
+    const checked = this.api<Commit>(`git/commits/${head}`);
+    if (landed.parents.map(({ sha }) => sha).join(',') !== `${base},${head}` || landed.tree.sha !== checked.tree.sha) {
+      throw new Error(`Batch PR #${number} merged with unexpected parents or tree at ${mergeSha}`);
+    }
+    const waiting = [];
+    for (const member of members) {
+      const pull = this.pull(member.number);
+      if (pull.head.sha !== member.sha || (pull.state === 'closed' && !pull.merged)) {
+        throw new Error(`Batch PR #${number} landed but member PR #${member.number} no longer matches its receipt`);
+      }
+      if (!pull.merged) waiting.push(member.number);
+    }
+    return waiting;
+  }
+
   eligible(pull: Pull): boolean {
     return (
       pull.state === 'open' &&
@@ -118,8 +173,23 @@ export class Github {
     );
   }
 
+  private hasPendingHostSteps(pull: Pull): boolean {
+    if (!pendingHostSteps(pull.body)) return false;
+    console.log(`#${pull.number}: waiting for required host steps`);
+    return true;
+  }
+
+  hostStepsReady(members: Candidate[], pulls: Pull[]): boolean {
+    return members.every(({ number }) => {
+      const pull = pulls.find((entry) => entry.number === number);
+      if (pull) return !this.hasPendingHostSteps(pull);
+      console.log(`#${number}: missing from the current list of open PRs`);
+      return false;
+    });
+  }
+
   candidate(pull: Pull, includePC: boolean, checkRequired = true): Candidate | undefined {
-    if (!this.eligible(pull)) return;
+    if (!this.eligible(pull) || this.hasPendingHostSteps(pull)) return;
     // Only promote the opening ticket links to closing keywords on the batch PR.
     const links = [];
     for (const line of (pull.body ?? '').trimStart().split(/\r?\n/)) {

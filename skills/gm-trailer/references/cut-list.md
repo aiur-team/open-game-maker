@@ -14,19 +14,21 @@
     "boss": ["bugon", "lygon"]
   },
   "music": [
-    { "file": "audio/outside.wav", "bpm": 108, "start": 0, "beats": 16 },
-    { "file": "audio/battle.wav", "bpm": 152, "start": 3.158, "beats": 32, "gain": 0.9 }
+    { "file": "audio/outside.wav", "bpm": 108, "start": 0, "beats": 16, "phrase_beats": 16 },
+    { "file": "audio/battle.wav", "bpm": 152, "start": 3.158, "beats": 32, "gain": 0.9, "crossfade_beats": 1 }
   ],
+  "overlay_font": "fonts/game.ttf",
   "shots": [
     {
-      "id": "storm-hook",
+      "id": "storm-roll",
       "src": "takes/storm",
       "in": 1.2,
       "beats": 4,
       "crop": [0, 90, 960, 540],
       "crop_to": [0, 120, 960, 540],
       "scale": "nearest",
-      "tags": { "kind": "hook", "location": "bedrooms" },
+      "tags": { "kind": "action", "stage": 1, "location": "bedrooms" },
+      "overlay": "Psi powers",
       "cues": [{ "t": 0.4, "file": "audio/sfx.wav", "from": 12.1, "len": 1.5, "gain": 0.8 }]
     }
   ],
@@ -36,15 +38,34 @@
 
 - **inventory**: every key is a tag name; each listed item must appear in some shot's `tags` under that key, or
   the self-check fails. Fill it from the game, not from what was easy to capture.
-- **music**: segments play in order, each `beats` long from `start` seconds into its file (start on a downbeat).
-  Shots consume the beats in order and may not straddle two segments, so the change of track is also a cut.
+- **music** uses one track from the game's soundtrack by default. `start` selects the first downbeat in seconds.
+  `beats` sets the segment's length at its `bpm`. Shots consume those beats and round cuts to the nearest frame.
+  For one planned change, add a second track with `crossfade_beats` of at least 1, measured at the slower of the
+  two tempos. The first track must last a whole phrase before the change (`phrase_beats` defaults to 16) and
+  have enough source audio after that boundary for the overlap. The second track starts on its own downbeat at
+  the change. Its beats set the cut grid from there.
 - **shots**: `src` is a folder of frames named `f00000.png…` (or `.jpg`) at `fps`, or a video file; `in` is where the shot
   starts in it. `beats` sets its length at the current segment's tempo. `crop` is `[x, y, w, h]` in source pixels
   and must be the output's aspect; `crop_to` pans to a second position of the same size across the shot. Punch in
   by cutting to a tighter crop, not by zooming. `scale` is `nearest` (pixel art, default) or `smooth`.
-- **tags**: `kind` is one of `hook`, `world`, `action`, `boss`, `reveal`; the other keys match the inventory.
-  `action` and `boss` shots count as action time.
-- **cues**: the game's own sound effects, `t` seconds after the shot's in-point; `from`/`len` cut one effect out of
-  a longer file. Take them from the capture's sound log so they land on the frame that made them.
+- **tags**: `kind` is one of `story`, `key`, `world`, `action`, `boss`, `reveal`, `death`; `stage` is a number;
+  the other keys match the inventory. `action` and `boss` shots count as action time. The self-check holds the cut
+  to Kevin's arc (preference `trailer-arc`): it opens on `story` shots (the game's intro scenes, each with a premise
+  line), then the `key` moment, then shots whose `stage` never falls and covers at least two stages, and it ends on
+  the player's `death` with the closing line.
+- **overlay** is text drawn over the shot's lower third: a premise line on `story` shots and the closing line on the
+  last shot (up to 6 words), a 1–2 word feature name elsewhere. `overlay_font` (optional) is the game's font file;
+  without it the system sans is used.
+- **cues** are the game's own sound effects, `t` seconds after the shot's in-point. `from`/`len` cut one effect
+  out of a longer file. Use cues from the effects bus, so they land on the frame that made them. Assembly mixes
+  them on a separate stem and ducks the bed under them.
 - **targets** (optional) override the self-check's defaults: `min_shots` 12, `max_average` 2.5 s, `max_shot` 4 s,
-  `min_action_share` 0.35, `max_frozen` 0.8 s, `min_cuts_seen` 0.8.
+  `min_action_share` 0.35, `max_frozen` 0.8 s, `min_cuts_seen` 0.8. The overlay word limits are fixed.
+
+Assembly writes a `.music.json` record with the MP4's SHA-256 and the rendered bed's source offsets, time spans
+and any crossfade. Keep it beside the MP4 for `selfcheck.py` and `gm trailer --check`. Reassemble after an edit so
+the record covers the delivered video.
+
+Assembly also writes the frame record (`.frames.json`, one scene per shot) for `gm trailer --check`: `story` shots
+are recorded as the game's intro, outside play, and every drawn overlay is recorded with its scene. The check allows
+frames outside play only in story scenes that open the trailer, carry their line and fill at most half of it.

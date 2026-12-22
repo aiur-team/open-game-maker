@@ -20,7 +20,7 @@ Pick one style, such as pixel, low poly or isometric, for a consistent look. Aft
 
 ## Bring your own assets
 
-Use human-made art and sound from asset stores, artists you know, or your own work. Licences and credits stay attached. Private assets never ship.
+Use human-made art and sound from stores, artists or your own work. Licences and credits stay attached. Private assets stay out of public builds.
 
 ## Make changes
 

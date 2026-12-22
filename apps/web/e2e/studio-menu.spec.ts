@@ -1,6 +1,5 @@
-import { expect, test, type Page, type Route, type TestInfo } from '@playwright/test';
-import { Buffer } from 'node:buffer';
-import { readFile, writeFile } from 'node:fs/promises';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import {
@@ -10,9 +9,12 @@ import {
   swipeDeckFailures,
 } from '../../../packages/gm-cli/src/qa-review-checks';
 import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
-import { installAuthRoutes } from './fixtures/auth-routes';
+import { authenticatedJson, installAuthRoutes } from './fixtures/auth-routes';
+import { energyView, gamesResources } from './fixtures/energy';
 import { installNewRoutes } from './fixtures/new-routes';
-import { installGameApi } from './support/mock-game-api';
+import { capturePhone } from './support/capture-phone';
+import { buildId, installGameApi } from './support/mock-game-api';
+import { installReviewTaskFixtures, linkedRoundTask, taskCommandId, taskItem } from './support/task-fixtures';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const runningJob = {
@@ -57,12 +59,13 @@ const decision = (n: number, topic: string, question: string, labels: [string, s
   ticket: '570',
   title: topic,
   summary: topic,
-  command_id: `d_blobs_${n}`,
-  decision_id: `d_blobs_${n}`,
+  command_id: taskCommandId(n),
+  decision_id: taskCommandId(n),
   version: 1,
   question,
   options: labels.map((label, index) => ({ id: `o${index + 1}`, label })),
   blocking,
+  text_only: true,
   opened_at: `2026-11-08T0${n}:00:00.000Z`,
   review_number: n,
 });
@@ -71,20 +74,6 @@ const blobsDecisions = () => [
   decision(2, 'Jump feel', 'How should a jump feel?', ['Floaty', 'Snappy']),
   decision(3, 'Level length', 'How long should a level be?', ['One minute', 'Three minutes']),
 ];
-const energyView = {
-  level: 'limited',
-  preference: 'balanced',
-  windows: [
-    { window: 'day', usedPercent: 40, resetsAt: '2026-11-09T08:00:00.000Z' },
-    { window: 'week', usedPercent: 80, resetsAt: '2026-11-09T08:00:00.000Z' },
-    { window: 'month', usedPercent: null, resetsAt: '2026-12-01T08:00:00.000Z' },
-  ],
-  services: [
-    { service: 'voice', usedPercent: null },
-    { service: 'images', usedPercent: null },
-  ],
-};
-
 test.use({ serviceWorkers: 'block' });
 
 test('shows review ages and restores a dismissed card', async ({ page }, testInfo) => {
@@ -109,6 +98,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     }),
   );
   let dismissed = false;
+  let dismissalBody: unknown;
   const question =
     'Where should the character stand beside the board, and does the stump placement look right next to it?';
   const rounds = [
@@ -122,20 +112,32 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
     },
     {
       id: 'r2',
-      ticket: '41',
+      ticket: '42',
       round: 1,
       question: 'Does the gate look right?',
       postedAt: new Date(Date.now() - 48 * 3600_000).toISOString(),
       media: [],
     },
   ];
+  await page.route(/\/api\/v1\/me\/tasks$/, (route) => {
+    const origin = new URL(route.request().url()).origin;
+    const items = (dismissed ? rounds.slice(1) : rounds).map((round) =>
+      linkedRoundTask({ gameId, title: 'Moon Vault', round, origin, commandNumber: round.id === 'r1' ? 101 : 102 }),
+    );
+    return json(route, { tasks: items, incomplete: false });
+  });
   await page.route(/\/api\/v1\/games\/[^/]+\/review-rounds\?/, (route) =>
     json(route, { rounds: dismissed ? rounds.slice(1) : rounds }),
   );
   await page.route(/\/api\/v1\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-  await page.route(/\/review-rounds\/r1\/dismiss$/, (route) => {
-    dismissed = route.request().method() === 'POST';
-    return json(route, dismissed ? { status: 'dismissed', remainingMs: 5000 } : { status: 'restored' });
+  await page.route(`**/commands/${taskCommandId(101)}/dismiss`, (route) => {
+    dismissed = true;
+    dismissalBody = route.request().postDataJSON();
+    return json(route, { id: 'dismissal-101', remainingMs: 5000 });
+  });
+  await page.route('**/inbox-dismissals/dismissal-101', (route) => {
+    dismissed = false;
+    return json(route, { status: 'restored' });
   });
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
@@ -143,6 +145,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   const list = page.getByRole('dialog', { name: 'Tasks' });
   await expect(list).toContainText('3h');
   await expect(list).toContainText('2d');
+  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute('aria-label', /ticket 41/i);
+  await expect(list.getByRole('button', { name: /^Where should/ })).not.toContainText(taskCommandId(101));
   await expect(list).not.toContainText('#41');
   for (const viewport of [
     { width: 390, height: 844 },
@@ -163,7 +167,8 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.pauseAt(new Date(Date.now() + 1000));
   await list.getByRole('button', { name: `Dismiss: ${question}` }).click();
-  await expect(list.getByText('Dismissed', { exact: true })).toBeVisible();
+  await expect(list.getByText('Task dismissed', { exact: true })).toBeVisible();
+  expect(dismissalBody).toEqual({ version: 1 });
   await capturePhone(page, testInfo, 'reviews-undo');
   await list.getByRole('button', { name: 'Undo' }).click();
   await expect(list.getByText(question, { exact: true })).toBeVisible();
@@ -177,76 +182,21 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   let roundAnswer: unknown;
   let choiceAnswer: unknown;
   let asked = 0;
-  const fixtures = resolve(import.meta.dirname, '../../../packages/gm-cli/qa/review-e2e');
-  const mediaFiles = [
-    { file: 'still.png', mime: 'image/png', kind: 'image' },
-    { file: 'clip.mp4', mime: 'video/mp4', kind: 'video' },
-    { file: 'sound.mp3', mime: 'audio/mpeg', kind: 'audio' },
-  ];
-  for (const { file, mime } of mediaFiles) {
-    await page.route(`**/qa-media/${file}`, (route) =>
-      route.fulfill({ path: resolve(fixtures, file), contentType: mime }),
-    );
-  }
-  const options = ['A', 'B', 'C'].map((label, index) => ({
-    id: label.toLowerCase(),
-    label,
-    media: { url: `/qa-media/${mediaFiles[index]!.file}`, kind: mediaFiles[index]!.kind, width: 100, height: 100 },
-  }));
-  await page.route(/\/api\/v1\/me\/commands(?:\?.*)?$/, (route) =>
-    json(route, {
-      commands: [
-        {
-          game_id: gameId,
-          game_title: 'Moon Vault',
-          job_id: null,
-          ticket: '43',
-          title: 'Choose',
-          command_id: 'c',
-          decision_id: 'd',
-          version: 1,
-          question: 'Which?',
-          options,
-          blocking: true,
-          opened_at: '2026-11-13T00:00:00Z',
-        },
-      ],
-      sessions: [],
-    }),
-  );
-  await page.route(/\/api\/v1\/games\/[^/]+\/review-rounds\?/, (route) =>
-    json(route, {
-      rounds: [
-        {
-          id: 'r1',
-          ticket: '41',
-          question: 'Review?',
-          media: [
-            { kind: 'still', url: '/qa-media/still.png', role: 'target' },
-            { kind: 'still', url: '/qa-media/still.png' },
-            { kind: 'clip', url: '/qa-media/clip.mp4' },
-            { kind: 'audio', url: '/qa-media/sound.mp3' },
-          ],
-        },
-        { id: 'r2', ticket: '42', question: 'Missing?', media: [] },
-      ],
-    }),
-  );
-  await page.route(/\/api\/v1\/games\/[^/]+\/previews$/, (route) => json(route, { previews: [] }));
-  await page.route(/\/review-rounds\/r2\/missing-media$/, (route) => {
+  await installReviewTaskFixtures(page, gameId);
+  await page.route(/\/review-rounds\/r2\/missing-media(?:\?.*)?$/, (route) => {
     asked++;
     return json(route, { status: 'asked' });
   });
-  await page.route(/\/review-rounds\/r1\/answer$/, (route) => {
+  await page.route(new RegExp(`/commands/${taskCommandId(201)}/answer$`), (route) => {
     roundAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.route(/\/review-rounds\/r1\/status$/, (route) =>
     json(route, { status: roundAnswer ? 'sent' : 'pending' }),
   );
-  await page.route(/\/commands\/d\/answer$/, (route) => {
+  await page.route(new RegExp(`/commands/${taskCommandId(203)}/answer$`), (route) => {
     choiceAnswer = route.request().postDataJSON();
-    return json(route, { status: 'answered' });
+    return authenticatedJson(route, { status: 'answered' });
   });
   await page.goto('/all');
   // The prod review E2E's own step (#891): if this path changes, the prod run would break, so CI fails here first.
@@ -310,10 +260,14 @@ test('reviews a queue with swipe, undo, notes and an option pick', async ({ page
   await page.getByRole('button', { name: 'Send changes' }).click();
   await expect
     .poll(() => roundAnswer, { timeout: 10_000 })
-    .toEqual({ verdict: 'needs_work', note: 'More contrast', reReview: false });
+    .toMatchObject({
+      option_id: 'needs_work',
+      version: 1,
+      review: { likes: ['needs_work'], dislikes: [], notes: 'More contrast', reReview: false },
+    });
   const conversation = page.getByRole('dialog', { name: 'Ticket 41' });
   await expect(conversation).toBeVisible();
-  await conversation.getByRole('button', { name: 'Close' }).click();
+  await conversation.getByRole('button', { name: 'Back', exact: true }).click();
   await dialog.getByRole('button', { name: 'Next' }).click();
   await expect(dialog.getByText('Asked the agent for media in the next round.')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close' }).click();
@@ -375,6 +329,10 @@ test('opens the play route from a build toast', async ({ page, hasTouch }) => {
   await page.route('**/api/v1/games/resolve/g_forest', (route) => json(route, { game: forest }));
   await page.route('**/api/v1/games/g_forest', (route) => json(route, forest));
   await page.route('**/api/v1/games/g_forest/play', (route) => json(route, { played: true }));
+  /* Play is recorded once the play document has a design snapshot to load. */
+  await page.route('**/api/v1/games/g_forest/branches/main/design', (route) =>
+    json(route, { rev: 1, buildId, doc: { globals: {} } }),
+  );
   await page.route('**/api/v1/notifications/stream', (route) =>
     route.fulfill({
       contentType: 'text/event-stream',
@@ -390,7 +348,7 @@ test('opens the play route from a build toast', async ({ page, hasTouch }) => {
   await expect(page).toHaveURL(/\/g\/g_forest\?mode=play$/);
   await expect(page.locator('.game-screen.is-playing')).toBeVisible();
   expect((await playRecorded).ok()).toBe(true);
-  await expect(play).toHaveCount(0);
+  await expect(play).toHaveCount(0, { timeout: 5_000 }); // The toast hides itself after 6 s; the press must do it.
 });
 
 test('updates the worker tracker without a reload', async ({ page }, testInfo) => {
@@ -420,26 +378,26 @@ test('updates the worker tracker without a reload', async ({ page }, testInfo) =
       },
     }),
   );
+  await page.clock.install(); // The tracker polls every 30 s while awake (#3002): the test runs the clock to each poll.
   await page.goto('/all');
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
   const builds = page.getByRole('region', { name: 'Activity' });
   await expect(builds.getByText('40%', { exact: true })).toBeVisible();
   percent = 80;
-  await expect(builds.getByText('80%', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.clock.fastForward(30_000);
+  await expect(builds.getByText('80%', { exact: true })).toBeVisible();
   const row = builds.getByRole('button', { name: /Moon gate/ });
-  await expect(row).toBeVisible();
-  await row.click();
+  await row.click(); // Waits for the row to be visible.
   await expect(row).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Building', { exact: true })).toBeVisible();
   await capturePhone(page, testInfo, 'worker-builds-expanded');
   await page.getByRole('button', { name: 'Close activity' }).click();
   complete = true;
   await expect(page.getByText('Moon gate is ready')).toHaveCount(0);
+  await page.clock.fastForward(30_000);
   await page.getByRole('button', { name: 'Activity', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Activity' }).getByText('Moon gate is ready')).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(builds.getByText('Moon gate is ready')).toBeVisible();
 });
 
 test('does not show a menu on the title', async ({ page }, testInfo) => {
@@ -449,7 +407,7 @@ test('does not show a menu on the title', async ({ page }, testInfo) => {
   await stubTown(page);
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Menu' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Start' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
   await capturePhone(page, testInfo, 'title-no-menu');
 });
 
@@ -509,24 +467,24 @@ test('counts the open decisions and walks through each one from the menu', async
   await capturePhone(page, testInfo, 'decisions-deck-1');
   await page.getByRole('button', { name: 'Pastel' }).click();
   await page.getByRole('button', { name: 'Next decision' }).click();
-
   await expect(page.getByRole('dialog', { name: 'Jump feel' })).toBeVisible();
   await page.getByRole('button', { name: 'Snappy' }).click();
   await capturePhone(page, testInfo, 'decisions-deck-next');
   await page.getByRole('button', { name: 'Next decision' }).click();
-
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toBeVisible();
-  await page.getByRole('button', { name: 'One minute' }).click();
-  await expect(page.getByRole('dialog', { name: 'Level length' })).toHaveCount(0);
+  const lastDecision = page.getByRole('dialog', { name: 'Level length' });
+  await lastDecision.getByRole('button', { name: 'One minute' }).click();
+  await expect(lastDecision.locator('.ogm-status-done')).toHaveText('One minute');
+  await lastDecision.getByRole('button', { name: 'Close' }).click();
+  await expect(lastDecision).toHaveCount(0);
   expect(answered).toEqual([
-    { decision: 'd_blobs_1', option: 'o2' },
-    { decision: 'd_blobs_2', option: 'o2' },
-    { decision: 'd_blobs_3', option: 'o1' },
+    { decision: taskCommandId(1), option: 'o2' },
+    { decision: taskCommandId(2), option: 'o2' },
+    { decision: taskCommandId(3), option: 'o1' },
   ]);
   await capturePhone(page, testInfo, 'decisions-done');
 });
 
-test('rings Energy in the menu and opens its windows, then its settings', async ({ page }, testInfo) => {
+test('rings Energy in the menu and opens its windows, then Resources for all games', async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000);
   await installAuthRoutes(page, { signedIn: true });
   await stubBrandArt(page);
@@ -540,10 +498,11 @@ test('rings Energy in the menu and opens its windows, then its settings', async 
   await capturePhone(page, testInfo, 'games-menu-energy');
 
   await detail.click();
-  await expect(page).toHaveURL(/\/settings\/energy$/);
+  await expect(page).toHaveURL(/\/settings\/energy\?from=games$/);
   await expect(page.getByRole('heading', { name: 'Resources' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Balanced' })).toHaveAttribute('aria-pressed', 'true');
-  await capturePhone(page, testInfo, 'settings-energy');
+  await expect(page.getByText('This period by game')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Blobs VS Blocks/ })).toBeVisible();
+  await capturePhone(page, testInfo, 'games-resources');
 });
 
 // The prototype header keeps sound and builds visible; menu actions open beneath them.
@@ -591,7 +550,7 @@ test('opens game tools from the editor menu', async ({ page }) => {
   await expect(menu.getByRole('button', { name: /^Activity/ })).toBeVisible();
 });
 
-test('keeps the phone menu row clear of style media', async ({ page, isMobile }, testInfo) => {
+test('keeps phone Back clear of style media', async ({ page, isMobile }, testInfo) => {
   testInfo.setTimeout(90_000);
   test.skip(!isMobile, 'phone layout acceptance path');
   await installAuthRoutes(page, { signedIn: true });
@@ -603,16 +562,16 @@ test('keeps the phone menu row clear of style media', async ({ page, isMobile },
   await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
   await page.getByRole('button', { name: 'Isometric' }).dispatchEvent('click');
 
-  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   const media = page.locator('.new-style-track');
   await expect(media).toHaveCount(2);
-  const [menuBox, mediaTop] = await Promise.all([
-    menu.evaluate((element) => element.getBoundingClientRect().toJSON()),
+  const [backBox, mediaTop] = await Promise.all([
+    back.evaluate((element) => element.getBoundingClientRect().toJSON()),
     media.evaluateAll((elements) => Math.min(...elements.map((element) => element.getBoundingClientRect().top))),
   ]);
 
-  expect(menuBox.bottom).toBeLessThanOrEqual(mediaTop);
-  await capturePhone(page, testInfo, 'new-style-menu-row');
+  expect(backBox.bottom).toBeLessThanOrEqual(mediaTop);
+  await capturePhone(page, testInfo, 'new-style-back-row');
 });
 
 async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blobsDecisions> = []) {
@@ -621,6 +580,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/api/v1/me/commands') return json(route, { commands: open, sessions: [] });
+    if (url.pathname === '/api/v1/me/tasks') return json(route, { tasks: open.map(taskItem), incomplete: false });
     if (url.pathname === '/api/v1/me/core-commands') return json(route, { commands: [], targets: [] });
     const answer = /^\/api\/v1\/games\/[^/]+\/commands\/([^/]+)\/answer$/.exec(url.pathname);
     if (answer && route.request().method() === 'POST') {
@@ -630,7 +590,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
         open.findIndex((candidate) => candidate.decision_id === answer[1]),
         1,
       );
-      return json(route, { status: 'answered', decision_id: answer[1], option_id: option });
+      return authenticatedJson(route, { status: 'answered', decision_id: answer[1], option_id: option });
     }
     if (url.pathname === '/api/v1/notifications/stream') {
       return route.fulfill({ contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
@@ -663,6 +623,7 @@ async function installGamesMenuApi(page: Page, decisions: ReturnType<typeof blob
     if (url.pathname === '/api/v1/me')
       return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (url.pathname === '/api/v1/energy') return json(route, energyView);
+    if (url.pathname === '/api/v1/energy/resources') return json(route, gamesResources);
     return json(route, { error: 'not_mocked', path: url.pathname }, 404);
   });
   return answered;
@@ -686,21 +647,6 @@ async function stubTown(page: Page) {
 async function stubBrandArt(page: Page) {
   const logo = await readFile(new URL('../../site/public/hero/logo.webp', import.meta.url));
   await page.route(/\/art\/logo\.webp$/, (route) => route.fulfill({ contentType: 'image/webp', body: logo }));
-}
-
-async function capturePhone(page: Page, testInfo: TestInfo, name: string) {
-  if (testInfo.project.name !== 'phone') return;
-  await page.waitForTimeout(200);
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  const path = testInfo.outputPath(`${name}.png`);
-  const session = await page.context().newCDPSession(page);
-  try {
-    const { data } = await session.send('Page.captureScreenshot', { format: 'png', fromSurface: true });
-    await writeFile(path, Buffer.from(data, 'base64'));
-  } finally {
-    await session.detach();
-  }
-  await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
 async function json(route: Route, body: unknown, status = 200) {

@@ -1,0 +1,17 @@
+{
+  "id": "SettingsModels2158Resources.dc.html",
+  "order": [
+    "136160",
+    "632857084697553532015763865102445118407903404964742791391747064141975704765937773932"
+  ],
+  "board": {
+    "x": 470,
+    "y": 2300,
+    "w": 390,
+    "h": 844,
+    "title": "Resources: Minerals by model (#2158)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

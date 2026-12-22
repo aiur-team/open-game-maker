@@ -35,6 +35,7 @@ import { checkRecordBody, passedChecks, recordChecks } from './check-records.js'
 import { parseBody } from '../app/validate.js';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
+import { publishContext } from './publish-context.js';
 import { awaitsBuild, isPublishing, publishStaged, runCompleted, stageArtifact } from './publish.js';
 import { ARCHIVE_LIMITS, BadArchive } from './untar.js';
 
@@ -108,16 +109,7 @@ export function buildRoutes(opts: {
     .get('/jobs/by-ticket/:identifier/publish-context', async (c) => {
       const admitted = await admit(c);
       if (admitted instanceof Response) return admitted;
-      const game = c
-        .get('deps')
-        .db.select({ path: schema.games.githubPath, visibility: schema.games.repoVisibility, slug: schema.games.slug })
-        .from(schema.jobs)
-        .innerJoin(schema.games, eq(schema.jobs.gameId, schema.games.id))
-        .where(eq(schema.jobs.id, admitted.jobId))
-        .get();
-      if (!game) return c.json({ error: { code: 'not_found' } }, 404);
-      const repositoryHash = createHash('sha256').update(admitted.repo.toLowerCase()).digest('hex');
-      return c.json({ path: game.path, visibility: game.visibility, slug: game.slug, repositoryHash });
+      return publishContext(c, admitted);
     })
     .post('/jobs/by-ticket/:identifier/publish-checks', bodyLimit({ maxSize: 65536 }), async (c) => {
       const admitted = await admit(c);

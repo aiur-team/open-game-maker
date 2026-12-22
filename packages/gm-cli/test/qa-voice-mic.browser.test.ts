@@ -67,7 +67,11 @@ it('feeds the recorded clip, and only the clip, into the page microphone', async
         for (const sample of samples2) after = Math.max(after, Math.abs(sample));
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-      const micOnly = (window as unknown as { __ogmFakeMic: { playedSeconds: number } }).__ogmFakeMic.playedSeconds;
+      const playedSeconds = () =>
+        Object.values(
+          (window as unknown as { __ogmFakeMic: { playedAudio: Record<string, number> } }).__ogmFakeMic.playedAudio,
+        ).reduce((sum, seconds) => sum + seconds, 0);
+      const micOnly = playedSeconds();
       // The client's one-sample audio unlock is not a reply.
       const unlock = context.createBufferSource();
       unlock.buffer = context.createBuffer(1, 1, 24_000);
@@ -75,9 +79,11 @@ it('feeds the recorded clip, and only the clip, into the page microphone', async
       // The page's own playback (the agent's reply) counts; the fake microphone's clips do not.
       const reply = context.createBufferSource();
       reply.buffer = context.createBuffer(1, 24_000, 24_000);
+      // Silent buffers are not counted as speech, so the reply carries a tone.
+      reply.buffer.getChannelData(0).fill(0.25);
       reply.connect(context.destination);
       reply.start();
-      const withReply = (window as unknown as { __ogmFakeMic: { playedSeconds: number } }).__ogmFakeMic.playedSeconds;
+      const withReply = playedSeconds();
       return { silent, speaking, after, micOnly, withReply, requested: mic.requested };
     });
     expect(levels.requested).toBe(2);

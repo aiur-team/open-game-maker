@@ -83,6 +83,12 @@ agent:
         - gm-map-inspiration
         - gm-game-feel
         - gm-playtest
+      role:controls:
+        - gm-core
+        - gm-input
+        - gamedev-craft-controls
+        - gm-game-feel
+        - gm-verify
       role:combat:
         - gm-core
         - gm-combat
@@ -109,6 +115,7 @@ agent:
         - gm-core
         - gm-audio
         - gm-voiceover
+        - gamedev-craft-audio
       role:concept:
         - gm-core
         - gm-design-mock
@@ -128,6 +135,9 @@ agent:
         - gm-ui-hud
         - gm-input
         - gm-verify
+        - gamedev-craft-feedback
+        - gamedev-craft-onboarding
+        - gamedev-craft-visual-readability
       role:design:
         - gm-core
         - gm-design-implement
@@ -140,15 +150,21 @@ agent:
         - gm-vfx
         - gm-performance
         - gm-verify
+        - gamedev-craft-frame-pacing
+        - gamedev-craft-loading
       role:qa:
         - gm-core
         - gm-qa
         - gm-verify
         - gm-playtest
+        - gamedev-craft-playtesting
+        - gamedev-craft-audit
       role:multiplayer:
         - gm-core
         - gm-multiplayer-ready
         - gm-qa
+        - gm-qa-multiplayer
+        - gamedev-craft-coop
       role:game-design:
         - gm-core
         - gm-research
@@ -161,6 +177,9 @@ agent:
         - gm-pack-adapter
         - gm-asset-showcase
         - gm-dream-loop
+      role:import-game:
+        - gm-core
+        - gm-import-game
       phase:mock:
         - gm-design-loop
         - gm-design-review
@@ -186,6 +205,9 @@ agent:
         - gm-verify
       build-lane:web:
         - gm-glass
+      bake-off:
+        - gm-bake-off
+        - gm-design-review
   codex:
     approval_policy: on-request
     thread_sandbox: workspace-write

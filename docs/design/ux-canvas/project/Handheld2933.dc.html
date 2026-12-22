@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>OGM on handheld screens</title>
+    <script src="./support.js"></script>
+    <link rel="stylesheet" href="glass.css" />
+  </head>
+  <body>
+    <x-dc>
+      <helmet>
+        <link
+          href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap"
+          rel="stylesheet"
+        />
+        <style>
+          body {
+            margin: 0;
+            background: #0f0e16;
+          }
+          .board {
+            box-sizing: border-box;
+            width: 1480px;
+            padding: 24px;
+            background: #0f0e16;
+            color: var(--ink);
+            font: 600 15px/1.4 var(--body);
+          }
+          .board * {
+            box-sizing: border-box;
+          }
+          .board h1 {
+            font: 700 30px/1.1 var(--display);
+            margin: 0 0 8px;
+          }
+          .board p {
+            margin: 0;
+            color: var(--ink-2);
+          }
+          .board-note {
+            max-width: 1180px;
+          }
+          .board .legend {
+            margin-top: 8px;
+            color: var(--muted);
+          }
+          .board-row {
+            display: flex;
+            gap: 24px;
+            align-items: flex-start;
+            margin-top: 28px;
+          }
+          .board figure {
+            margin: 0;
+            flex: none;
+          }
+          .board figcaption {
+            margin: 0 0 8px;
+            font: 700 15px/1.2 var(--body);
+            color: var(--ink);
+          }
+          .hh {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            background: #14121c;
+            color: var(--ink);
+          }
+          .hh .glows {
+            opacity: 0.8;
+          }
+          .hh .head {
+            position: relative;
+            z-index: 1;
+            height: 56px;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+          }
+          .hh .head .logo {
+            height: 36px;
+            width: auto;
+          }
+          .hh .head .spacer {
+            flex: 1;
+          }
+          .hh .orb {
+            width: 42px;
+            height: 42px;
+            flex: none;
+          }
+          .hh .orb svg,
+          .hh .btn svg,
+          .hh .tile-icon svg {
+            width: 21px;
+            height: 21px;
+          }
+          .hh .foc {
+            outline: 3px solid var(--aqua);
+            outline-offset: 2px;
+            z-index: 2;
+          }
+          .hh .new-game {
+            position: absolute;
+            right: 16px;
+            bottom: 16px;
+            z-index: 3;
+            width: 56px;
+            height: 56px;
+          }
+          .hh .library {
+            position: absolute;
+            inset: 56px 14px 12px;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-rows: calc((100cqw - 40px) * 0.28125);
+            gap: 12px;
+            overflow: auto;
+            scrollbar-width: thin;
+            padding: 4px;
+          }
+          .hh {
+            container-type: size;
+          }
+          .hh .cover {
+            position: relative;
+            min-width: 0;
+            min-height: 0;
+            border: 0;
+            border-radius: 20px;
+            background: #34303c;
+            color: var(--ink);
+            display: flex;
+            align-items: end;
+            justify-content: start;
+            text-align: left;
+            padding: 18px;
+            font: 700 19px var(--display);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+          }
+          .hh .cover:nth-child(2) {
+            background: #292a35;
+          }
+          .hh .cover:nth-child(3) {
+            background: #373037;
+          }
+          .hh .cover:nth-child(4) {
+            background: #2a3634;
+          }
+          .hh .open {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            background: #25232c;
+          }
+          .hh .open-info {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 12px;
+            padding: 20px;
+            background: #252a23;
+          }
+          .hh .open-info h2 {
+            font: 700 23px/1.1 var(--display);
+            margin: 0;
+          }
+          .hh .open-info p {
+            font: 700 13px/1.35 var(--body);
+            color: var(--muted);
+            margin: 0;
+          }
+          .hh .tags {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+          }
+          .hh .tags .tag {
+            height: 25px;
+            padding: 0 9px;
+          }
+          .hh .actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+          }
+          .hh .actions .btn {
+            min-height: 44px;
+            flex: 1;
+            padding: 0 12px;
+          }
+          .hh .game-art {
+            position: relative;
+            background: #35313d;
+            display: grid;
+            place-items: center;
+            color: rgba(242, 234, 214, 0.26);
+            font: 600 14px var(--body);
+          }
+          .hh .game-art .orb {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+          }
+          .hh .settings-body {
+            position: absolute;
+            inset: 56px 14px 12px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 1.15fr;
+            gap: 12px;
+          }
+          .hh .settings-card {
+            border-radius: 22px;
+            background: #252a23;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            gap: 8px;
+          }
+          .hh .settings-card h2 {
+            margin: 0;
+            font: 700 22px var(--display);
+          }
+          .hh .settings-card p {
+            margin: 0;
+            color: var(--muted);
+            font-size: 13px;
+          }
+          .hh .settings-grid {
+            align-content: start;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 8px;
+          }
+          .hh .tile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            min-height: 64px;
+            padding: 10px;
+            border: 0;
+            border-radius: 18px;
+            background: rgba(15, 14, 22, 0.6);
+            text-align: left;
+            font: 600 15px var(--display);
+          }
+          .hh .tile-icon {
+            width: 36px;
+            height: 36px;
+            display: grid;
+            place-items: center;
+            border: 1px solid currentColor;
+            border-radius: 11px;
+            color: #74c8ed;
+            flex: none;
+          }
+          .hh .game {
+            position: absolute;
+            inset: 0;
+            background: #252530;
+          }
+          .hh .game .orb {
+            position: absolute;
+            right: 14px;
+            top: 14px;
+          }
+          .hh .shade {
+            position: absolute;
+            inset: 0;
+            background: rgba(7, 7, 12, 0.5);
+          }
+          .hh .sheet {
+            position: absolute;
+            z-index: 1;
+            inset: 20px auto auto 50%;
+            transform: translateX(-50%);
+            width: min(460px, calc(100% - 32px));
+            max-height: calc(100% - 40px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 26px;
+            background: rgba(30, 27, 40, 0.96);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+          }
+          .hh .sheet-head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 14px 8px;
+            flex: none;
+          }
+          .hh .sheet-head h2 {
+            flex: 1;
+            min-width: 0;
+            margin: 0;
+            text-align: center;
+            font: 600 21px/1.1 var(--display);
+          }
+          .hh .sheet-content {
+            min-height: 0;
+            overflow: auto;
+            padding: 8px 16px 16px;
+            scrollbar-width: thin;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          }
+          .hh .sheet-content .ulist {
+            flex: none;
+          }
+          .hh .sheet-content .u {
+            min-height: 48px;
+            padding: 8px 12px;
+          }
+          .hh .ulist .u.foc {
+            outline: 0;
+            box-shadow: inset 0 0 0 3px var(--aqua);
+            border-radius: 16px;
+          }
+          .hh .sheet-content .t {
+            font-size: 15px;
+          }
+          .hh .menu-actions {
+            display: flex;
+            gap: 10px;
+          }
+          .hh .menu-actions .btn {
+            flex: 1;
+            min-height: 50px;
+          }
+          .hh .menu-actions .btn.danger {
+            background: var(--red);
+          }
+          .hh .menu-orbs {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 4px;
+          }
+          .hh .devices {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+          }
+          .hh .device {
+            position: relative;
+            min-height: 118px;
+            border: 1px solid var(--rule);
+            border-radius: 20px;
+            background: rgba(15, 14, 22, 0.35);
+            color: var(--ink);
+            font: 600 15px var(--display);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            gap: 8px;
+          }
+          .hh .device svg {
+            width: 48px;
+            height: 48px;
+          }
+          .hh .device[aria-disabled='true'] {
+            opacity: 0.5;
+          }
+          .hh .device .soon {
+            position: absolute;
+            right: 7px;
+            top: 7px;
+          }
+          .hh .guide {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+          }
+          .hh .step {
+            height: 30px;
+            width: 30px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            flex: none;
+            background: var(--yellow);
+            color: var(--dark);
+            font: 700 15px var(--display);
+          }
+          .hh .foot {
+            padding: 0 16px 14px;
+            flex: none;
+          }
+          .hh .foot .btn {
+            min-height: 44px;
+            width: 100%;
+          }
+          .hh .row-label {
+            width: 86px;
+            flex: none;
+            font: 600 15px var(--display);
+          }
+          .hh .seg {
+            flex: 1;
+          }
+          .hh .seg button {
+            min-width: 0;
+            height: 36px;
+          }
+          .hh .control-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-height: 52px;
+            padding: 7px 12px;
+          }
+          .hh .control-row + .control-row {
+            box-shadow: inset 0 1px 0 rgba(242, 234, 214, 0.08);
+          }
+          .hh .mapping {
+            color: var(--ink-2);
+            font: 700 13px var(--body);
+          }
+          .hh .settings-page {
+            position: absolute;
+            inset: 56px 16px 12px;
+            overflow: auto;
+            padding: 8px 2px;
+            scrollbar-width: thin;
+          }
+          .hh .settings-page h3 {
+            font: 800 11px var(--body);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 0 0 7px 4px;
+          }
+
+          .hh .auth-card {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: min(500px, calc(100% - 36px));
+            max-height: calc(100% - 32px);
+            overflow: auto;
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+          }
+          .hh .auth-card h2 {
+            font: 700 28px/1.1 var(--display);
+            margin: 0;
+          }
+          .hh .auth-card p {
+            margin: 0;
+            color: var(--ink-2);
+          }
+          .hh .auth-card label {
+            font: 800 11px var(--body);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted);
+          }
+          .hh .auth-card .input {
+            height: 44px;
+          }
+          .hh .auth-card .btn {
+            min-height: 44px;
+            width: 100%;
+          }
+          .hh .auth-divider {
+            text-align: center;
+            color: var(--muted);
+            font: 600 13px var(--body);
+          }
+          .hh .keyboard {
+            position: absolute;
+            inset: 16px auto 16px 50%;
+            transform: translateX(-50%);
+            width: min(580px, calc(100% - 32px));
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 2;
+          }
+          .hh .keyboard h2 {
+            font: 600 19px var(--display);
+            margin: 0;
+          }
+          .hh .keyboard .input {
+            height: 42px;
+            flex: none;
+          }
+          .hh .key-rows {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            flex-direction: column;
+            gap: 7px;
+          }
+          .hh .key-row {
+            display: flex;
+            flex: 1;
+            min-height: 0;
+            justify-content: center;
+            gap: 6px;
+          }
+          .hh .key {
+            min-width: 0;
+            flex: 1;
+            max-width: 60px;
+            border: 1px solid var(--rule);
+            border-radius: 10px;
+            background: var(--card-fill-hi);
+            color: var(--ink);
+            font: 700 15px var(--body);
+          }
+          .hh .key-actions {
+            display: flex;
+            gap: 8px;
+          }
+          .hh .key-actions .btn {
+            min-height: 40px;
+            flex: 1;
+          }
+          .hh .key-actions .btn[aria-pressed='true'] {
+            background: var(--ink);
+            color: var(--dark);
+          }
+          .hh .numeric {
+            width: min(440px, calc(100% - 32px));
+          }
+          .hh .numeric .key {
+            max-width: 120px;
+          }
+          .hh .seg[aria-disabled='true'] {
+            opacity: 0.45;
+          }
+          .hh .status {
+            font: 700 14px var(--body);
+            color: var(--ink-2);
+          }
+          .hh .game-schematic {
+            position: absolute;
+            inset: 12px;
+            border: 1px dashed rgba(242, 234, 214, 0.28);
+            display: grid;
+            place-items: center;
+            color: rgba(242, 234, 214, 0.6);
+            font: 700 14px var(--body);
+          }
+          .hh .game-schematic .hud-schematic {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 76px;
+            height: 40px;
+            border: 1px dashed rgba(242, 234, 214, 0.28);
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+          }
+          .hh .guide .illustration {
+            display: block;
+            width: 48px;
+            height: 32px;
+            flex: none;
+          }
+        </style>
+      </helmet>
+      <main class="board">
+        <h1>OGM on handheld screens</h1>
+        <p class="board-note">
+          The proposed OGM sign-in, library, game and settings at 640 × 480 and 752 × 560. Neutral fills and dashed
+          outlines represent game content and HUD areas; they are schematic, not game imagery.
+        </p>
+        <p class="legend">
+          In OGM menus: D-pad moves focus, A selects and B goes back to the control that opened the sheet. During play,
+          Start opens the game menu; the game owns its controls and Select can act as Back when enabled.
+        </p>
+        <p class="legend">
+          Mini Flip implementation: verify the browser mapping on-device. Its profile assigns A to east, while the web
+          menu poller currently confirms with standard button 0.
+        </p>
+        <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+          <symbol id="h-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></symbol>
+          <symbol id="h-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+          <symbol id="h-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+          <symbol id="h-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+          <symbol id="h-play" viewBox="0 0 24 24">
+            <path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" />
+          </symbol>
+          <symbol id="h-settings" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
+            <circle cx="12" cy="12" r="7" />
+          </symbol>
+          <symbol id="h-dots" viewBox="0 0 24 24">
+            <circle cx="5" cy="12" r="1.5" />
+            <circle cx="12" cy="12" r="1.5" />
+            <circle cx="19" cy="12" r="1.5" />
+          </symbol>
+          <symbol id="h-device" viewBox="0 0 48 48">
+            <rect x="2" y="14" width="44" height="20" rx="10" />
+            <rect x="14" y="18" width="20" height="12" rx="2" />
+            <path d="M8 22v6M5 25h6M39 22v.1M40 27v.1" />
+          </symbol>
+          <symbol id="h-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4" /></symbol>
+          <symbol id="h-versions" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" /></symbol>
+          <symbol id="h-forks" viewBox="0 0 24 24">
+            <circle cx="6" cy="5" r="2" />
+            <circle cx="18" cy="5" r="2" />
+            <circle cx="12" cy="19" r="2" />
+            <path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4" />
+          </symbol>
+          <symbol id="h-access" viewBox="0 0 24 24">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 21v-1a7 7 0 0 1 14 0v1" />
+          </symbol>
+          <symbol id="h-assets" viewBox="0 0 24 24">
+            <rect x="4" y="4" width="7" height="7" rx="1" />
+            <rect x="13" y="4" width="7" height="7" rx="1" />
+            <rect x="4" y="13" width="7" height="7" rx="1" />
+            <rect x="13" y="13" width="7" height="7" rx="1" />
+          </symbol>
+          <symbol id="h-sound" viewBox="0 0 24 24">
+            <path d="M4 10h4l5-4v12l-5-4H4zM16 9c2 2 2 4 0 6M19 6c4 4 4 8 0 12" />
+          </symbol>
+          <symbol id="h-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16zM14 6l4 4" /></symbol>
+          <symbol id="h-bug" viewBox="0 0 24 24">
+            <rect x="7" y="8" width="10" height="11" rx="5" />
+            <path d="M9 8V6a3 3 0 0 1 6 0v2M4 10h3M17 10h3M4 15h3M17 15h3M12 9v9" />
+          </symbol>
+          <symbol id="h-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+          <symbol id="h-flip" viewBox="0 0 48 48">
+            <rect x="11" y="4" width="26" height="19" rx="3" />
+            <rect x="15" y="8" width="18" height="11" rx="1" />
+            <rect x="11" y="25" width="26" height="19" rx="3" />
+            <path d="M17 31v6M14 34h6M30 32v.1M33 36v.1" />
+          </symbol>
+        </svg>
+        <sc-for list="{{screens}}" as="screen">
+          <section class="board-row" aria-label="{{screen.label}}">
+            <sc-for list="{{screen.sizes}}" as="size">
+              <figure>
+                <figcaption>{{screen.label}} · {{size.width}} × {{size.height}}</figcaption>
+                <div
+                  class="g rim hh"
+                  style="width:{{size.width}}px;height:{{size.height}}px"
+                  data-state="{{screen.id}}"
+                  data-width="{{size.width}}"
+                >
+                  <sc-if value="{{screen.signInGoogle}}"
+                    ><div class="auth-card pane strong">
+                      <h2>Sign in</h2>
+                      <p>Access is by invitation. Request access.</p>
+                      <button class="btn go foc" data-controller-focus>Continue with Google</button>
+                      <div class="auth-divider">or</div>
+                      <button class="btn">Use a passkey</button>
+                    </div></sc-if
+                  >
+                  <sc-if value="{{screen.passkeyOffer}}"
+                    ><div class="auth-card pane strong">
+                      <h2>Make next time easier</h2>
+                      <button class="btn go foc" data-controller-focus>Add a passkey</button
+                      ><button class="btn ghost">Not now</button>
+                    </div></sc-if
+                  >
+                  <sc-if value="{{screen.showSignin}}">
+                    <div class="auth-card pane strong">
+                      <h2>Sign in</h2>
+                      <p>Access is by invitation. Request access.</p>
+                      <label>Email</label
+                      ><input
+                        class="input {{screen.emailFocusClass}}"
+                        data-controller-focus="{{screen.emailFocus}}"
+                        aria-label="Email"
+                        value="{{screen.emailValue}}"
+                      /><button class="btn go">Send sign-in link</button>
+                      <div class="auth-divider">or</div>
+                      <button class="btn">Use a passkey</button>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.showCheckEmail}}">
+                    <div class="auth-card pane strong">
+                      <h2>Check your email</h2>
+                      <p>Open the sign-in link we sent to kim@example.com, or enter its code here.</p>
+                      <label>Enter code</label
+                      ><input
+                        class="input {{screen.codeFocusClass}}"
+                        data-controller-focus="{{screen.codeFocus}}"
+                        aria-label="Enter code"
+                        value="{{screen.codeValue}}"
+                      /><sc-if value="{{screen.codeError}}"
+                        ><p role="alert" style="color: var(--red-ink)">{{screen.codeErrorText}}</p></sc-if
+                      ><button class="btn go">Sign in</button
+                      ><sc-if value="{{screen.codeExpired}}"
+                        ><button class="btn foc" data-controller-focus>Send a new link</button></sc-if
+                      ><button class="btn ghost">Use another email</button>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.keyboard}}">
+                    <div class="shade"></div>
+                    <div
+                      class="keyboard pane strong {{screen.keyboardClass}}"
+                      role="dialog"
+                      aria-label="{{screen.keyboardLabel}}"
+                    >
+                      <h2>{{screen.keyboardHeading}}</h2>
+                      <input class="input" aria-label="Text being entered" value="{{screen.keyboardValue}}" readonly />
+                      <div class="key-rows">
+                        <sc-for list="{{screen.keyRows}}" as="row"
+                          ><div class="key-row">
+                            <sc-for list="{{row.keys}}" as="key"
+                              ><button class="key {{key.focusClass}}" data-controller-focus="{{key.focus}}">
+                                {{key.label}}
+                              </button></sc-for
+                            >
+                          </div></sc-for
+                        >
+                      </div>
+                      <div class="key-actions">
+                        <sc-if value="{{screen.emailKeys}}"
+                          ><button class="btn" aria-pressed="{{screen.shifted}}">Shift</button
+                          ><button class="btn" aria-pressed="{{screen.symbols}}">Symbols</button></sc-if
+                        ><button class="btn">Cancel</button><button class="btn">Delete</button
+                        ><button class="btn go">Done</button>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.library}}">
+                    <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                    <header class="head">
+                      <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker" /><span
+                        class="spacer"
+                      ></span
+                      ><button class="orb" aria-label="Menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <use href="#h-menu"></use>
+                        </svg>
+                      </button>
+                    </header>
+                    <div class="library">
+                      <button class="cover foc" data-controller-focus>Blobs VS Blocks</button
+                      ><button class="cover">Dusk Helm</button><button class="cover">Goblin Cellar</button
+                      ><button class="cover">Restorebound</button>
+                    </div>
+                    <button class="orb new new-game" aria-label="New game">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <use href="#h-plus"></use>
+                      </svg>
+                    </button>
+                  </sc-if>
+                  <sc-if value="{{screen.gameOpen}}">
+                    <div class="open">
+                      <div class="open-info">
+                        <h2>Blobs VS Blocks</h2>
+                        <p>Kevin<br />v14.2.0</p>
+                        <p>Squish, stack and bounce your blobs past the blocks.</p>
+                        <div class="tags">
+                          <span class="tag">Puzzle</span><span class="tag">Versus</span><span class="tag">Online</span>
+                        </div>
+                        <div class="actions">
+                          <button class="btn go foc" data-controller-focus aria-label="Play Blobs VS Blocks">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <use href="#h-play"></use>
+                            </svg></button
+                          ><sc-if value="{{screen.showEdit}}"
+                            ><button class="btn glassy" style="--c: var(--yellow)" aria-label="Edit Blobs VS Blocks">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <use href="#h-edit"></use>
+                              </svg></button></sc-if
+                          ><button class="orb" aria-label="Game settings">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <use href="#h-settings"></use>
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="game-art">
+                        <button class="orb" aria-label="Close game">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <use href="#h-close"></use>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.gameSettings}}">
+                    <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                    <header class="head">
+                      <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker" /><span
+                        class="spacer"
+                      ></span
+                      ><button class="orb" aria-label="Menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <use href="#h-menu"></use>
+                        </svg>
+                      </button>
+                    </header>
+                    <div class="settings-body">
+                      <div class="settings-card">
+                        <h2>Blobs VS Blocks</h2>
+                        <p>Kevin</p>
+                        <div class="actions">
+                          <button class="orb" aria-label="Play Blobs VS Blocks">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <use href="#h-play"></use>
+                            </svg></button
+                          ><button class="orb" aria-label="Game settings">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                              <use href="#h-settings"></use>
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                      <div class="settings-grid">
+                        <button class="tile">
+                          <span class="tile-icon"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <use href="#h-activity"></use></svg></span
+                          >Activity</button
+                        ><button class="tile">
+                          <span class="tile-icon"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <use href="#h-versions"></use></svg></span
+                          >Versions</button
+                        ><button class="tile">
+                          <span class="tile-icon"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <use href="#h-forks"></use></svg></span
+                          >Forks</button
+                        ><button class="tile foc" data-controller-focus>
+                          <span class="tile-icon"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <use href="#h-access"></use></svg></span
+                          >Access</button
+                        ><button class="tile">
+                          <span class="tile-icon"
+                            ><svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="2"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            >
+                              <use href="#h-assets"></use></svg></span
+                          >Assets
+                        </button>
+                      </div>
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.gameplay}}"
+                    ><div class="game">
+                      <div class="game-schematic" aria-label="Schematic game view">
+                        <span>Game view</span>
+                        <div class="hud-schematic">Game HUD</div>
+                      </div>
+                      <button class="orb" aria-label="Open game menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <use href="#h-menu"></use>
+                        </svg>
+                      </button></div
+                  ></sc-if>
+                  <sc-if value="{{screen.dialog}}">
+                    <sc-if value="{{screen.gameDialog}}"><div class="game"></div></sc-if>
+                    <sc-if value="{{screen.preplayDialog}}"
+                      ><div data-underlay="game-settings" aria-hidden="true">
+                        <div class="glows"><i></i><i></i><i></i><i></i></div>
+                        <header class="head">
+                          <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="" />
+                        </header>
+                        <div class="settings-body">
+                          <div class="settings-card">
+                            <h2>Blobs VS Blocks</h2>
+                            <p>Kevin</p>
+                          </div>
+                          <div class="settings-grid">
+                            <div class="tile">Activity</div>
+                            <div class="tile">Versions</div>
+                            <div class="tile">Forks</div>
+                            <div class="tile">Access</div>
+                            <div class="tile">Assets</div>
+                          </div>
+                        </div>
+                      </div></sc-if
+                    >
+                    <sc-if value="{{screen.libraryMenu}}"
+                      ><div data-underlay="library" aria-hidden="true">
+                        <div class="glows"><i></i><i></i><i></i><i></i></div>
+                        <header class="head">
+                          <img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="" />
+                        </header>
+                        <div class="library">
+                          <div class="cover">Blobs VS Blocks</div>
+                          <div class="cover">Dusk Helm</div>
+                          <div class="cover">Goblin Cellar</div>
+                          <div class="cover">Restorebound</div>
+                        </div>
+                      </div></sc-if
+                    >
+                    <div class="shade"></div>
+                    <div class="sheet pane strong" role="dialog" aria-label="{{screen.label}}">
+                      <header class="sheet-head">
+                        <button
+                          class="orb sm {{screen.backFocusClass}}"
+                          data-controller-focus="{{screen.backFocus}}"
+                          aria-label="Back"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <use href="#h-back"></use>
+                          </svg>
+                        </button>
+                        <h2>{{screen.heading}}</h2>
+                        <button class="orb sm" aria-label="Close">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <use href="#h-close"></use>
+                          </svg>
+                        </button>
+                      </header>
+                      <div class="sheet-content">
+                        <sc-if value="{{screen.pauseMenu}}"
+                          ><div class="menu-actions">
+                            <button class="btn go foc" data-controller-focus aria-label="Resume game">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <use href="#h-play"></use>
+                              </svg></button
+                            ><button class="btn danger">Leave</button>
+                          </div>
+                          <div class="ulist">
+                            <button class="u">
+                              <span class="grow t">Restart</span
+                              ><svg
+                                class="chev"
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <use href="#h-next"></use>
+                              </svg>
+                            </button>
+                          </div>
+                          <div class="menu-orbs">
+                            <button class="orb" aria-label="Sound">
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <use href="#h-sound"></use>
+                              </svg></button
+                            ><sc-if value="{{screen.showEdit}}"
+                              ><button class="orb" aria-label="Edit">
+                                <svg
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  stroke-width="2"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                >
+                                  <use href="#h-edit"></use>
+                                </svg></button></sc-if
+                            ><button class="orb" aria-label="Report a bug">
+                              <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              >
+                                <use href="#h-bug"></use>
+                              </svg></button
+                            ><button class="orb" aria-label="More">
+                              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <use href="#h-dots"></use>
+                              </svg>
+                            </button></div
+                        ></sc-if>
+                        <sc-if value="{{screen.libraryMenu}}"
+                          ><div class="ulist">
+                            <button class="u"><span class="grow t">Tasks</span></button
+                            ><button class="u"><span class="grow t">Activity</span></button
+                            ><button class="u"><span class="grow t">Catalogue</span></button
+                            ><button class="u"><span class="grow t">Report a bug</span></button
+                            ><button class="u foc" data-controller-focus><span class="grow t">Settings</span></button
+                            ><button class="u"><span class="grow t">Sign out</span></button>
+                          </div></sc-if
+                        >
+                        <sc-if value="{{screen.access}}"
+                          ><div class="ulist">
+                            <button class="u"><span class="grow t">Versions</span></button
+                            ><button class="u"><span class="grow t">Activity</span></button
+                            ><button class="u"><span class="grow t">Forks</span></button
+                            ><button class="u"><span class="grow t">Access</span></button
+                            ><button class="u foc" data-controller-focus>
+                              <span class="grow"
+                                ><span class="t">Download</span><span class="s">Play on a handheld</span></span
+                              ><svg
+                                class="chev"
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <use href="#h-next"></use>
+                              </svg>
+                            </button></div
+                        ></sc-if>
+                        <sc-if value="{{screen.moreMenu}}"
+                          ><div class="ulist">
+                            <button class="u foc" data-controller-focus>
+                              <span class="grow t">Controls</span
+                              ><svg
+                                class="chev"
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <use href="#h-next"></use>
+                              </svg></button
+                            ><button class="u">
+                              <span class="grow t">Saves</span
+                              ><svg
+                                class="chev"
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <use href="#h-next"></use>
+                              </svg></button
+                            ><button class="u">
+                              <span class="grow t">Credits</span
+                              ><svg
+                                class="chev"
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2"
+                              >
+                                <use href="#h-next"></use>
+                              </svg>
+                            </button></div
+                        ></sc-if>
+                        <sc-if value="{{screen.devicePicker}}"
+                          ><div class="devices">
+                            <button class="device" aria-label="Miyoo Mini Flip" aria-disabled="true">
+                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <use href="#h-flip"></use></svg
+                              >Miyoo Mini Flip</button
+                            ><button
+                              class="device {{screen.deckFocusClass}}"
+                              data-controller-focus="{{screen.deckFocus}}"
+                              aria-disabled="{{screen.deckDisabled}}"
+                              aria-label="Steam Deck"
+                            >
+                              <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <use href="#h-device"></use></svg
+                              >Steam Deck</button
+                            ><button class="device" aria-label="Android handheld" aria-disabled="true">
+                              <span class="pill wait soon">Soon</span
+                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <use href="#h-device"></use></svg
+                              >Android handheld</button
+                            ><button class="device" aria-label="Other handhelds" aria-disabled="true">
+                              <span class="pill wait soon">Soon</span
+                              ><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4">
+                                <use href="#h-device"></use></svg
+                              >Other handhelds
+                            </button>
+                          </div>
+                          <sc-if value="{{screen.deviceLoading}}"
+                            ><p class="status" role="status">Downloading the installer…</p></sc-if
+                          ><sc-if value="{{screen.deviceError}}"
+                            ><p class="status" role="alert">
+                              Couldn’t download the installer. Select Steam Deck to try again.
+                            </p></sc-if
+                          ></sc-if
+                        >
+                        <sc-if value="{{screen.deckGuide}}"
+                          ><div class="ulist">
+                            <div class="u">
+                              <span class="grow"
+                                ><span class="t">ogm-deck-install.desktop</span><span class="s">Installer</span></span
+                              >
+                            </div>
+                          </div>
+                          <div class="ulist">
+                            <div class="u guide">
+                              <svg
+                                class="illustration"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 132 88"
+                                aria-hidden="true"
+                              >
+                                <rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect>
+                                <rect
+                                  x="18"
+                                  y="12"
+                                  width="96"
+                                  height="64"
+                                  rx="6"
+                                  fill="#0f0e16"
+                                  stroke="rgba(242,234,214,.35)"
+                                  stroke-width="1.5"
+                                ></rect>
+                                <rect x="18" y="64" width="96" height="12" fill="rgba(242,234,214,.12)"></rect>
+                                <rect x="26" y="20" width="16" height="14" rx="2" fill="#94d742"></rect>
+                                <rect
+                                  x="26"
+                                  y="40"
+                                  width="16"
+                                  height="14"
+                                  rx="2"
+                                  fill="rgba(242,234,214,.2)"
+                                ></rect></svg
+                              ><span class="step">1</span><span class="t">Desktop Mode</span>
+                            </div>
+                            <div class="u guide">
+                              <svg
+                                class="illustration"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 132 88"
+                                aria-hidden="true"
+                              >
+                                <rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect>
+                                <rect
+                                  x="18"
+                                  y="12"
+                                  width="96"
+                                  height="64"
+                                  rx="6"
+                                  fill="#0f0e16"
+                                  stroke="rgba(242,234,214,.35)"
+                                  stroke-width="1.5"
+                                ></rect>
+                                <path d="M54 24h18l8 8v30H54z" fill="#282532" stroke="#94d742" stroke-width="2"></path>
+                                <path
+                                  d="M60 46l5 5 9-10"
+                                  stroke="#94d742"
+                                  stroke-width="3"
+                                  fill="none"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                                ></path></svg
+                              ><span class="step">2</span><span class="t">Open the installer</span>
+                            </div>
+                            <div class="u guide">
+                              <svg
+                                class="illustration"
+                                xmlns="http://www.w3.org/2000/svg"
+                                viewBox="0 0 132 88"
+                                aria-hidden="true"
+                              >
+                                <rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect>
+                                <rect
+                                  x="10"
+                                  y="26"
+                                  width="112"
+                                  height="40"
+                                  rx="20"
+                                  fill="#282532"
+                                  stroke="rgba(242,234,214,.5)"
+                                  stroke-width="1.5"
+                                ></rect>
+                                <rect x="38" y="32" width="56" height="28" rx="3" fill="#0f0e16"></rect>
+                                <rect
+                                  x="46"
+                                  y="38"
+                                  width="12"
+                                  height="16"
+                                  rx="2"
+                                  fill="#f76d67"
+                                  stroke="#94d742"
+                                  stroke-width="2"
+                                ></rect>
+                                <rect x="62" y="38" width="12" height="16" rx="2" fill="rgba(242,234,214,.2)"></rect>
+                                <rect
+                                  x="78"
+                                  y="38"
+                                  width="10"
+                                  height="16"
+                                  rx="2"
+                                  fill="rgba(242,234,214,.2)"
+                                ></rect></svg
+                              ><span class="step">3</span><span class="t">Back to Gaming Mode</span>
+                            </div>
+                          </div></sc-if
+                        >
+                        <sc-if value="{{screen.gameControls}}"
+                          ><div class="ulist">
+                            <div class="control-row">
+                              <span class="row-label">On-screen</span>
+                              <div class="seg" role="group" aria-label="On-screen controls">
+                                <sc-for list="{{screen.controlOptions}}" as="option"
+                                  ><button
+                                    class="{{option.focusClass}}"
+                                    data-controller-focus="{{option.focus}}"
+                                    aria-pressed="{{option.selected}}"
+                                  >
+                                    {{option.label}}
+                                  </button></sc-for
+                                >
+                              </div>
+                            </div>
+                            <div class="control-row">
+                              <span class="row-label">Buttons</span>
+                              <div
+                                class="seg"
+                                role="group"
+                                aria-label="Touch button side"
+                                aria-disabled="{{screen.hideControls}}"
+                              >
+                                <button aria-pressed="false" disabled="{{screen.disableButtons}}">Left</button
+                                ><button aria-pressed="true" disabled="{{screen.disableButtons}}">Right</button>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="ulist">
+                            <div class="u"><span class="grow t">Move</span><span class="mapping">D-pad</span></div>
+                            <div class="u"><span class="grow t">Rotate</span><span class="mapping">A / B</span></div>
+                            <div class="u"><span class="grow t">Hold</span><span class="mapping">X</span></div>
+                            <div class="u"><span class="grow t">Hard drop</span><span class="mapping">Up</span></div>
+                          </div></sc-if
+                        >
+                      </div>
+                      <sc-if value="{{screen.deckGuide}}"
+                        ><footer class="foot">
+                          <button class="btn go foc" data-controller-focus>Done</button>
+                        </footer></sc-if
+                      >
+                    </div>
+                  </sc-if>
+                  <sc-if value="{{screen.settingsControls}}"
+                    ><div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                    <header class="head">
+                      <button class="orb" aria-label="Back">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <use href="#h-back"></use>
+                        </svg>
+                      </button>
+                      <h2 style="flex: 1; text-align: center; margin: 0; font: 600 22px var(--display)">Settings</h2>
+                      <button class="orb" aria-label="Menu">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                          <use href="#h-menu"></use>
+                        </svg>
+                      </button>
+                    </header>
+                    <div class="settings-page">
+                      <h3>Sound</h3>
+                      <div class="ulist">
+                        <div class="control-row">
+                          <span class="row-label">Music</span>
+                          <div class="slider" style="flex: 1">
+                            <div
+                              class="track"
+                              role="slider"
+                              aria-label="Music"
+                              aria-valuenow="60"
+                              aria-valuemin="0"
+                              aria-valuemax="100"
+                              tabindex="0"
+                            >
+                              <b style="width: 60%"></b><i style="left: 60%"></i>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="control-row">
+                          <span class="row-label">Effects</span>
+                          <div class="slider" style="flex: 1">
+                            <div
+                              class="track"
+                              role="slider"
+                              aria-label="Effects"
+                              aria-valuenow="85"
+                              aria-valuemin="0"
+                              aria-valuemax="100"
+                              tabindex="0"
+                            >
+                              <b style="width: 85%"></b><i style="left: 85%"></i>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <h3 style="margin-top: 20px">Display and controls</h3>
+                      <div class="ulist">
+                        <div class="control-row">
+                          <span class="row-label">Text</span>
+                          <div class="seg" role="group" aria-label="Text size">
+                            <button aria-pressed="false">S</button><button aria-pressed="true">M</button
+                            ><button aria-pressed="false">L</button>
+                          </div>
+                        </div>
+                        <div class="control-row">
+                          <span class="row-label">On-screen</span>
+                          <div class="seg" role="group" aria-label="On-screen controls">
+                            <sc-for list="{{screen.controlOptions}}" as="option"
+                              ><button
+                                class="{{option.focusClass}}"
+                                data-controller-focus="{{option.focus}}"
+                                aria-pressed="{{option.selected}}"
+                              >
+                                {{option.label}}
+                              </button></sc-for
+                            >
+                          </div>
+                        </div>
+                        <div class="control-row">
+                          <span class="row-label">Buttons</span>
+                          <div
+                            class="seg"
+                            role="group"
+                            aria-label="Touch button side"
+                            aria-disabled="{{screen.hideControls}}"
+                          >
+                            <button aria-pressed="false" disabled="{{screen.disableButtons}}">Left</button
+                            ><button aria-pressed="true" disabled="{{screen.disableButtons}}">Right</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div></sc-if
+                  >
+                </div>
+              </figure>
+            </sc-for>
+          </section>
+        </sc-for>
+      </main>
+    </x-dc>
+    <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1480,"height":18760}}'>
+      class Component extends DCLogic {
+        renderVals() {
+          const sizes = [{ width: 640, height: 480 }, { width: 752, height: 560 }];
+          const screens = [
+            ['sign-in', 'Sign in', 'signIn'],
+            ['sign-in-google', 'Sign in with Google', 'signInGoogle'],
+            ['email-keyboard', 'Enter email', 'emailKeyboard'],
+            ['email-uppercase', 'Enter email: uppercase', 'emailKeyboard'],
+            ['email-symbols', 'Enter email: symbols', 'emailKeyboard'],
+            ['check-email', 'Check email', 'checkEmail'],
+            ['check-email-invalid', 'Incorrect sign-in code', 'checkEmail'],
+            ['check-email-expired', 'Expired sign-in code', 'checkEmail'],
+            ['code-keyboard', 'Enter sign-in code', 'codeKeyboard'],
+            ['passkey-offer', 'Passkey offer', 'passkeyOffer'],
+            ['library', 'Library', 'library'],
+            ['library-menu', 'Library menu', 'libraryMenu', 'Menu'],
+            ['game-open', 'Opened game: maker', 'gameOpen'],
+            ['game-open-player', 'Opened game: player', 'gameOpen'],
+            ['game-settings', 'Game settings', 'gameSettings'],
+            ['access', 'Game access and download', 'access', 'Blobs VS Blocks'],
+            ['device-picker', 'Device picker', 'devicePicker', 'Play on a handheld'],
+            ['device-loading', 'Downloading installer', 'devicePicker', 'Play on a handheld'],
+            ['device-error', 'Installer download failed', 'devicePicker', 'Play on a handheld'],
+            ['deck-guide', 'Steam Deck installer', 'deckGuide', 'Steam Deck'],
+            ['gameplay', 'Playing', 'gameplay'],
+            ['pause-menu', 'Game menu: maker', 'pauseMenu', 'Blobs VS Blocks'],
+            ['pause-menu-player', 'Game menu: player', 'pauseMenu', 'Blobs VS Blocks'],
+            ['more-menu', 'Game menu: More', 'moreMenu', 'More'],
+            ['game-controls', 'Game controls: Auto', 'gameControls', 'Controls', 'auto'],
+            ['game-controls-show', 'Game controls: Show', 'gameControls', 'Controls', 'show'],
+            ['game-controls-hide', 'Game controls: Hide', 'gameControls', 'Controls', 'hide'],
+            ['settings-controls', 'Settings controls: Auto', 'settingsControls', '', 'auto'],
+            ['settings-controls-show', 'Settings controls: Show', 'settingsControls', '', 'show'],
+            ['settings-controls-hide', 'Settings controls: Hide', 'settingsControls', '', 'hide'],
+          ];
+          return { screens: screens.map(([id, label, kind, heading, mode]) => {
+            const keyboard = kind === 'emailKeyboard' || kind === 'codeKeyboard';
+            const numeric = kind === 'codeKeyboard';
+            const rows = numeric ? ['123', '456', '789', '0'] : id === 'email-symbols' ? ["!#$%&'*", '+-/=?^', '_`{|}~', '@.'] : ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '@._+-'];
+            const keyRows = rows.map((row, y) => ({ keys: [...(id === 'email-uppercase' ? row.toUpperCase() : row)].map((label, x) => ({
+              label, focusClass: x === 0 && y === 0 ? 'foc' : '', focus: x === 0 && y === 0 ? true : undefined,
+            })) }));
+            const controlOptions = ['Auto', 'Show', 'Hide'].map((label) => {
+              const selected = label.toLowerCase() === mode;
+              return { label, selected, focusClass: selected ? 'foc' : '', focus: selected ? true : undefined };
+            });
+            const deviceLoading = id === 'device-loading';
+            const player = id.endsWith('-player');
+            return {
+              id, label, sizes, heading, [kind]: true, showEdit: !player,
+              dialog: ['libraryMenu', 'access', 'devicePicker', 'deckGuide', 'pauseMenu', 'moreMenu', 'gameControls'].includes(kind),
+              preplayDialog: ['access', 'devicePicker', 'deckGuide'].includes(kind),
+              gameDialog: ['pauseMenu', 'moreMenu', 'gameControls'].includes(kind),
+              showSignin: kind === 'signIn' || kind === 'emailKeyboard',
+              showCheckEmail: kind === 'checkEmail' || numeric,
+              emailFocusClass: kind === 'signIn' ? 'foc' : '', emailFocus: kind === 'signIn' ? true : undefined,
+              codeFocusClass: kind === 'checkEmail' && id !== 'check-email-expired' ? 'foc' : '', codeFocus: kind === 'checkEmail' && id !== 'check-email-expired' ? true : undefined,
+              codeError: id === 'check-email-invalid' || id === 'check-email-expired', codeExpired: id === 'check-email-expired',
+              codeErrorText: id === 'check-email-expired' ? 'That code has expired. Send a new link.' : 'That code is not right.',
+              emailValue: keyboard && !numeric ? 'kim@example.com' : '', codeValue: '',
+              keyboard, keyRows, emailKeys: !numeric, shifted: id === 'email-uppercase', symbols: id === 'email-symbols', keyboardClass: numeric ? 'numeric' : '',
+              keyboardLabel: numeric ? 'Numeric keyboard' : 'Keyboard',
+              keyboardHeading: numeric ? 'Enter code' : 'Email', keyboardValue: numeric ? '' : 'kim@example.com',
+              deviceLoading, deviceError: id === 'device-error', deckDisabled: deviceLoading,
+              deckFocusClass: deviceLoading ? '' : 'foc', deckFocus: deviceLoading ? undefined : true,
+              backFocusClass: deviceLoading ? 'foc' : '', backFocus: deviceLoading ? true : undefined,
+              controlOptions, hideControls: mode === 'hide', disableButtons: mode === 'hide' ? true : undefined,
+            };
+          }) };
+
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -74,9 +74,13 @@ describe('title screen', () => {
     expect(screen.getByRole('img', { name: 'Open Game Maker' })).toHaveAttribute('src', '/brand/logo.webp');
   });
 
-  it('uses the approved glossy green Start control', () => {
+  // Kevin 2026-12-18: the title's one button reads "▶ Play" like the Blobs title, on the same glossy green pill.
+  it('uses the approved glossy green Play control with a play triangle', () => {
     renderTitle();
-    expect(screen.getByRole('button', { name: 'Start' })).toHaveClass('ogm-glass-button', 'ogm-tone-go', 'ogm-size-lg');
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play).toHaveClass('ogm-glass-button', 'ogm-tone-go', 'ogm-size-lg');
+    expect(play.querySelector('svg[aria-hidden="true"] path')).toHaveAttribute('d', 'M8 5v14l11-7z');
+    expect(screen.queryByRole('button', { name: 'Start' })).toBeNull();
   }, 30_000);
 
   it('stops title music when leaving and starts it again on return', () => {
@@ -90,7 +94,7 @@ describe('title screen', () => {
 
   it('sends a signed-out creator to sign in and then straight to the games screen', async () => {
     renderTitle();
-    screen.getByRole('button', { name: 'Start' }).click();
+    screen.getByRole('button', { name: 'Play' }).click();
     // No GitHub connect step: the instance operator installed the App on the instance repository once.
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/signin?next=%2Fall'));
   });
@@ -98,7 +102,7 @@ describe('title screen', () => {
   it('sends a signed-in creator to the games screen', async () => {
     session.data = { user: { id: 'u1' } };
     renderTitle();
-    screen.getByRole('button', { name: 'Start' }).click();
+    screen.getByRole('button', { name: 'Play' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/all'));
   });
 

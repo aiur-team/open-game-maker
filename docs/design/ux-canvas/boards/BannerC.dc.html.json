@@ -1,0 +1,13 @@
+{
+  "id": "BannerC.dc.html",
+  "order": 93184,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Activity C: bottom dock",
+    "page": "choices",
+    "radius": 38
+  }
+}

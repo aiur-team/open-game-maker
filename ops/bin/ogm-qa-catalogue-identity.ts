@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { qaAppOrigin } from './qa-app-origin.ts';
 
 function readEnv(path: string): Record<string, string> {
   const values: Record<string, string> = {};
@@ -17,8 +18,8 @@ try {
   const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
   const api = readEnv(join(dir, 'api.env'));
   const qa = readEnv(join(dir, 'qa.env'));
-  if (!api.OGM_APP_ORIGIN || !qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) throw new Error();
-  const origin = api.OGM_APP_ORIGIN.replace(/\/$/, '');
+  if (!qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) throw new Error();
+  const origin = qaAppOrigin({ ...process.env, OGM_ENV_DIR: dir });
   const response = await fetch(`${origin}/api/catalog/identity`, {
     headers: { cookie: `${qa.OGM_QA_SESSION_COOKIE_NAME}=${qa.OGM_QA_SESSION_COOKIE}`, 'cache-control': 'no-cache' },
     signal: AbortSignal.timeout(10_000),

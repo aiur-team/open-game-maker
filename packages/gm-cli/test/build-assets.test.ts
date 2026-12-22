@@ -7,16 +7,16 @@ import { Document, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import {
   assetManifestSchema,
-  SLOT_MUSIC_BUDGET,
   SLOT_MUSIC_PHASE,
   type AssetManifest,
   type AssetMetadata,
+  type CachePlan,
 } from '@ogm/contracts';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-
 import { gm, tempDir } from './helpers.js';
+import { commitInventory, emptyLibrary } from './assets-fixture.js';
 import { seedAssetCache } from '../src/commands/publish/index.js';
 
 type LockAsset = {
@@ -24,6 +24,7 @@ type LockAsset = {
   path: string;
   license?: string;
   private?: boolean;
+  bytes?: Uint8Array;
   meta?: AssetMetadata;
 };
 
@@ -34,22 +35,21 @@ const toktxAvailable = spawnSync('toktx', ['--version'], { stdio: 'ignore' }).st
 function sha256(bytes: Uint8Array | Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
-
 function writeAsset(cwd: string, path: string, bytes: Uint8Array | Buffer): string {
   const target = join(cwd, path);
   mkdirSync(join(target, '..'), { recursive: true });
   writeFileSync(target, bytes);
   return sha256(bytes);
 }
-
-function writeLock(cwd: string, assets: LockAsset[], family = 'chunky-low-poly'): void {
+async function writeLock(cwd: string, assets: LockAsset[], family = 'chunky-low-poly'): Promise<void> {
   const entries = assets
     .map((asset) => {
-      const bytes = readFileSync(join(cwd, asset.path));
+      const bytes = asset.bytes ?? readFileSync(join(cwd, asset.path));
       return {
         id: asset.id,
         sha256: sha256(bytes),
         path: asset.path,
+        ...(asset.private ? { source: 'blob' } : {}),
         license: asset.license ?? 'CC0-1.0',
         rights: {
           uses: ['in-game'],
@@ -73,8 +73,8 @@ function writeLock(cwd: string, assets: LockAsset[], family = 'chunky-low-poly')
     join(cwd, 'assets.lock.json'),
     `${JSON.stringify({ version: 1, family, pov: 'iso', assets: entries }, null, 2)}\n`,
   );
+  await commitInventory(cwd, emptyLibrary());
 }
-
 function updateLockEntry(cwd: string, id: string, changes: Record<string, unknown>): void {
   const path = join(cwd, 'assets.lock.json');
   const lock = JSON.parse(readFileSync(path, 'utf8')) as { assets: Array<Record<string, unknown>> };
@@ -83,7 +83,6 @@ function updateLockEntry(cwd: string, id: string, changes: Record<string, unknow
   Object.assign(entry, changes);
   writeFileSync(path, `${JSON.stringify(lock, null, 2)}\n`);
 }
-
 async function png(width: number, height: number, random = false): Promise<Buffer> {
   const data = Buffer.alloc(width * height * 3);
   let seed = 0x12345678;
@@ -105,7 +104,6 @@ async function png(width: number, height: number, random = false): Promise<Buffe
     .png({ compressionLevel: random ? 0 : 9 })
     .toBuffer();
 }
-
 function wav(): Buffer {
   const sampleRate = 8_000;
   const samples = 800;
@@ -128,7 +126,6 @@ function wav(): Buffer {
   }
   return bytes;
 }
-
 function noiseWav(seconds: number, seed: number): Buffer {
   const sampleRate = 44_100;
   const samples = sampleRate * seconds;
@@ -152,7 +149,6 @@ function noiseWav(seconds: number, seed: number): Buffer {
   }
   return bytes;
 }
-
 async function glb(width: number, height: number, texture?: Buffer, rigged = false, animated = false): Promise<Buffer> {
   const document = new Document();
   const buffer = document.createBuffer();
@@ -242,8 +238,9 @@ async function glb(width: number, height: number, texture?: Buffer, rigged = fal
   return Buffer.from(await new NodeIO().writeBinary(document));
 }
 
-async function fixtureGame(): Promise<{ cwd: string; meta: AssetMetadata }> {
+async function fixtureGame(): Promise<{ cwd: string; meta: AssetMetadata; blobs: string }> {
   const cwd = tempDir('gm-build-assets-');
+  const blobs = tempDir('gm-build-blobs-');
   const colormap = await png(16, 16);
   if (ffmpegAvailable) writeAsset(cwd, 'assets/audio/tone.wav', wav());
   writeAsset(cwd, 'assets/image/sheet.png', await png(16, 8));
@@ -254,7 +251,9 @@ async function fixtureGame(): Promise<{ cwd: string; meta: AssetMetadata }> {
   writeAsset(cwd, 'assets/model/kit/rig-meta.glb', await glb(4, 4, colormap));
   writeAsset(cwd, 'assets/model/declared/a.glb', await glb(4, 4, await png(8, 8)));
   writeAsset(cwd, 'assets/model/declared/b.glb', await glb(4, 4, await png(8, 8, true)));
-  writeAsset(cwd, 'assets/model/grid.glb', await glb(100, 50));
+  const privateModel = await glb(100, 50);
+  mkdirSync(join(blobs, 'blobs/sha256'), { recursive: true });
+  writeFileSync(join(blobs, 'blobs/sha256', sha256(privateModel)), privateModel);
   writeAsset(cwd, 'assets/model/rigged.glb', await glb(20, 10, undefined, true));
   writeAsset(cwd, 'assets/ui/test.ttf', Buffer.from('font fixture'));
   const meta = {
@@ -269,7 +268,7 @@ async function fixtureGame(): Promise<{ cwd: string; meta: AssetMetadata }> {
       ],
     },
   } satisfies AssetMetadata;
-  writeLock(cwd, [
+  await writeLock(cwd, [
     ...(ffmpegAvailable ? [{ id: 't3:fixture/audio-tone', path: 'assets/audio/tone.wav' }] : []),
     { id: 't3:fixture/image-sheet', path: 'assets/image/sheet.png', meta },
     { id: 't3:fixture/kit-chest', path: 'assets/model/kit/chest.glb' },
@@ -292,11 +291,12 @@ async function fixtureGame(): Promise<{ cwd: string; meta: AssetMetadata }> {
       path: 'assets/model/grid.glb',
       license: 'LicenseRef-private',
       private: true,
+      bytes: privateModel,
     },
     { id: 't3:fixture/model-rigged', path: 'assets/model/rigged.glb' },
     { id: 't3:fixture/ui-font', path: 'assets/ui/test.ttf' },
   ]);
-  return { cwd, meta };
+  return { cwd, meta, blobs };
 }
 
 function outputMtimes(out: string): Record<string, number> {
@@ -318,7 +318,7 @@ describe('gm build assets', () => {
     const chestIo = new NodeIO().registerExtensions(ALL_EXTENSIONS);
     const source = await chestIo.read(kenneyChest);
     writeAsset(cwd, path, await chestIo.writeBinary(source));
-    writeLock(cwd, [{ id: 't3:fixture/chest', path }]);
+    await writeLock(cwd, [{ id: 't3:fixture/chest', path }]);
     const result = await gm(['build', 'assets', '--json'], { cwd });
     expect(result, JSON.stringify(result)).toMatchObject({ code: 0, err: [] });
     const manifest = assetManifestSchema.parse(
@@ -370,7 +370,7 @@ describe('gm build assets', () => {
     const path = 'assets/image/cache.png';
     const bytes = await png(2, 2);
     writeAsset(source, path, bytes);
-    writeLock(source, [{ id: 't3:fixture/cache', path }]);
+    await writeLock(source, [{ id: 't3:fixture/cache', path }]);
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: source });
     execFileSync('git', ['add', '-A'], { cwd: source });
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture'], {
@@ -391,8 +391,8 @@ describe('gm build assets', () => {
   });
 
   it('writes a LOD1 per tier for an unrigged model with --lod, and lists it in the cache plan and budget', async () => {
-    const { cwd } = await fixtureGame();
-    const result = await gm(['build', 'assets', '--lod', '--json'], { cwd, env: {} });
+    const { cwd, blobs } = await fixtureGame();
+    const result = await gm(['build', 'assets', '--lod', '--json'], { cwd, env: { OGM_BLOB_ROOT: blobs } });
     expect(result, JSON.stringify(result)).toMatchObject({ code: 0, err: [] });
     const manifest = assetManifestSchema.parse(
       JSON.parse(readFileSync(join(cwd, 'public/assets/manifest.json'), 'utf8')),
@@ -411,7 +411,7 @@ describe('gm build assets', () => {
     const mobile = (
       JSON.parse(result.out[0]!) as { reports: Array<{ tier: string; phase: string; tris: number }> }
     ).reports.find((report) => report.tier === 'mobile' && report.phase === 'boot');
-    const plain = await gm(['build', 'assets', '--json'], { cwd, env: {} });
+    const plain = await gm(['build', 'assets', '--json'], { cwd, env: { OGM_BLOB_ROOT: blobs } });
     const plainMobile = (
       JSON.parse(plain.out[0]!) as { reports: Array<{ tier: string; phase: string; tris: number }> }
     ).reports.find((report) => report.tier === 'mobile' && report.phase === 'boot');
@@ -419,9 +419,10 @@ describe('gm build assets', () => {
   });
 
   it('builds tiered assets, validates the manifest, preserves metadata, and reuses the cache', async () => {
-    const { cwd, meta } = await fixtureGame();
+    const { cwd, meta, blobs } = await fixtureGame();
     const events = join(cwd, 'events.jsonl');
-    const first = await gm(['build', 'assets', '--json'], { cwd, env: { GM_EVENTS_FILE: events } });
+    const env = { GM_EVENTS_FILE: events, OGM_BLOB_ROOT: blobs };
+    const first = await gm(['build', 'assets', '--json'], { cwd, env });
     expect(first, JSON.stringify(first)).toMatchObject({ code: 0, err: [] });
 
     const out = join(cwd, 'public/a');
@@ -564,7 +565,7 @@ describe('gm build assets', () => {
         attribution: 'Updated vendor',
       },
     });
-    const second = await gm(['build', 'assets', '--json'], { cwd, env: { GM_EVENTS_FILE: events } });
+    const second = await gm(['build', 'assets', '--json'], { cwd, env });
     expect(second.code).toBe(0);
     const secondOutput = JSON.parse(second.out[0]!) as { cache: { hits: number; misses: number } };
     expect(secondOutput.cache.misses).toBeGreaterThanOrEqual(2);
@@ -589,10 +590,9 @@ describe('gm build assets', () => {
       attribution: 'Updated vendor',
       use: 'personal',
     });
-
     const before = outputMtimes(out);
     await new Promise((resolve) => setTimeout(resolve, 20));
-    const third = await gm(['build', 'assets', '--json'], { cwd, env: { GM_EVENTS_FILE: events } });
+    const third = await gm(['build', 'assets', '--json'], { cwd, env });
     expect(third.code).toBe(0);
     expect(outputMtimes(out)).toEqual(before);
     expect(readdirSync(join(cwd, '.gm/cache/assets')).length).toBeGreaterThan(0);
@@ -607,7 +607,7 @@ describe('gm build assets', () => {
   it('writes every exceeded mobile budget number and exits 1', async () => {
     const cwd = tempDir('gm-build-budget-');
     writeAsset(cwd, 'assets/image/large.png', await png(2_048, 2_048, true));
-    writeLock(cwd, [{ id: 't3:fixture/large-texture', path: 'assets/image/large.png' }]);
+    await writeLock(cwd, [{ id: 't3:fixture/large-texture', path: 'assets/image/large.png' }]);
     const result = await gm(['build', 'assets', '--budget', 'mobile', '--json'], { cwd, env: {} });
     expect(result.code).toBe(1);
     const output = JSON.parse(result.out[0]!) as { reports: Array<{ tier: string; exceeded: { metric: string }[] }> };
@@ -624,7 +624,7 @@ describe('gm build assets', () => {
   it('budgets lazy groups independently and honors game overrides on cached builds', async () => {
     const cwd = tempDir('gm-build-phases-');
     writeAsset(cwd, 'assets/image/a.png', await png(16, 16));
-    writeLock(cwd, [{ id: 't3:fixture/a', path: 'assets/image/a.png' }]);
+    await writeLock(cwd, [{ id: 't3:fixture/a', path: 'assets/image/a.png' }]);
     updateLockEntry(cwd, 't3:fixture/a', { phase: 'lazy:backdrop-nim' });
     writeFileSync(
       join(cwd, 'gm.manifest.json'),
@@ -669,7 +669,7 @@ describe('gm build assets', () => {
         writeAsset(cwd, path, noiseWav(120, index + 1));
         return { id: `t3:fixture/music-${index}`, path };
       });
-      writeLock(cwd, assets);
+      await writeLock(cwd, assets);
       for (const asset of assets) updateLockEntry(cwd, asset.id, { phase: 'lazy:music-loop' });
 
       const withoutSetting = await gm(['build', 'assets'], { cwd, env: {} });
@@ -695,33 +695,31 @@ describe('gm build assets', () => {
   );
 
   // #2341: a music card the editor picker locks may carry no music word in its id or path; its group makes it music.
+  // #3018: a creator can pick a whole album, so the limit is for each song and the total is only reported.
   it.skipIf(!ffmpegAvailable)(
-    'streams an editor-slot music entry under the stream budget whatever its file is named',
+    'streams editor-slot music and holds each song to the limit, not the album',
     async () => {
       const cwd = tempDir('gm-build-slot-music-');
-      const path = 'assets/audio/silencia.wav';
-      writeAsset(cwd, path, noiseWav(4, 7));
-      writeLock(cwd, [{ id: 't3:fixture/silencia', path }]);
-      updateLockEntry(cwd, 't3:fixture/silencia', { phase: SLOT_MUSIC_PHASE });
-      writeFileSync(
-        join(cwd, 'gm.manifest.json'),
-        JSON.stringify({ assetBudgets: { lazy: { 'music-slots': SLOT_MUSIC_BUDGET } } }),
-      );
-      const result = await gm(['build', 'assets', '--json'], { cwd, env: {} });
-      expect(result, JSON.stringify(result.err)).toMatchObject({ code: 0 });
-      const plan = JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')) as {
-        entries: Array<{ ids?: string[]; kind: string; phase: string }>;
-      };
-      expect(plan.entries.find((entry) => entry.ids?.includes('t3:fixture/silencia'))).toMatchObject({
-        kind: 'music',
-        phase: 'stream',
+      const songs = [4, 4, 8].map((seconds, index) => {
+        const path = `assets/audio/silencia-${index}.wav`;
+        writeAsset(cwd, path, noiseWav(seconds, index + 1));
+        return { id: `t3:fixture/silencia-${index}`, path };
       });
-      const reports = JSON.parse(readFileSync(join(cwd, 'public/assets/budget.json'), 'utf8')) as Array<{
-        tier: string;
-        phase: string;
-        bytes: number;
-      }>;
-      expect(reports.find((report) => report.tier === 'mobile' && report.phase === 'boot')?.bytes).toBe(0);
+      await writeLock(cwd, songs);
+      for (const { id } of songs) updateLockEntry(cwd, id, { phase: SLOT_MUSIC_PHASE });
+      const build = (mobile: number) => {
+        writeFileSync(join(cwd, 'gm.manifest.json'), `{"assetBudgets":{"lazy":{"music-slots":{"mobile":${mobile}}}}}`);
+        return gm(['build', 'assets'], { cwd, env: {} });
+      };
+      const album = await build(100_000);
+      expect(album, JSON.stringify(album.err)).toMatchObject({ code: 0, err: [] });
+      const row = (phase: string) => album.out.find((line) => line.startsWith(`mobile ${phase} `))!.split(/ +/u);
+      expect(row('boot').slice(2, 4)).toEqual(['0', '0']);
+      expect(Number(row(SLOT_MUSIC_PHASE)[2])).toBeGreaterThan(100_000);
+      const { entries } = JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')) as CachePlan;
+      expect(entries.map(({ kind, phase }) => `${kind} ${phase}`)).toEqual(Array(3).fill('music stream'));
+      const tooBig = await build(60_000);
+      expect(tooBig).toMatchObject({ code: 1, err: [expect.stringContaining('t3:fixture/silencia-2 bytes 76')] });
     },
     60_000,
   );
@@ -733,11 +731,11 @@ describe('gm build assets', () => {
   });
 
   // Lossy WebP bleeds colours across sprite-frame edges; a pixel-art game needs every source pixel back.
-  it('encodes images losslessly for a pixel-art family game', async () => {
+  it('encodes images losslessly for a pixel-art style game', async () => {
     const cwd = tempDir('gm-build-pixel-');
     const source = await png(16, 8, true);
     writeAsset(cwd, 'assets/image/sheet.png', source);
-    writeLock(cwd, [{ id: 't3:fixture/pixel-sheet', path: 'assets/image/sheet.png' }], 'pixel-art');
+    await writeLock(cwd, [{ id: 't3:fixture/pixel-sheet', path: 'assets/image/sheet.png' }], 'pixel-art');
     const result = await gm(['build', 'assets'], { cwd, env: {} });
     expect(result).toMatchObject({ code: 0, err: [] });
     const manifest = JSON.parse(readFileSync(join(cwd, 'public/assets/manifest.json'), 'utf8')) as AssetManifest;
@@ -752,7 +750,7 @@ describe('gm build assets', () => {
     const build = async (family: string) => {
       const cwd = tempDir('gm-build-pixel-large-');
       writeAsset(cwd, 'assets/image/tileset.png', source);
-      writeLock(cwd, [{ id: 't3:fixture/tileset', path: 'assets/image/tileset.png' }], family);
+      await writeLock(cwd, [{ id: 't3:fixture/tileset', path: 'assets/image/tileset.png' }], family);
       /* Both sizes exceed the mobile texture budget; that exit code is not what this test guards. */
       await gm(['build', 'assets'], { cwd, env: {} });
       const manifest = JSON.parse(readFileSync(join(cwd, 'public/assets/manifest.json'), 'utf8')) as AssetManifest;
@@ -770,7 +768,7 @@ describe('gm build assets', () => {
     const cwd = tempDir('gm-build-corrupt-');
     writeAsset(cwd, 'assets/image/ok.png', await png(8, 8));
     writeAsset(cwd, 'assets/model/bad.glb', Buffer.from('not glb'));
-    writeLock(cwd, [
+    await writeLock(cwd, [
       { id: 't3:fixture/bad-model', path: 'assets/model/bad.glb' },
       { id: 't3:fixture/ok-image', path: 'assets/image/ok.png' },
     ]);
@@ -783,7 +781,7 @@ describe('gm build assets', () => {
     const strictCwd = tempDir('gm-build-corrupt-strict-');
     writeAsset(strictCwd, 'assets/image/ok.png', await png(8, 8));
     writeAsset(strictCwd, 'assets/model/bad.glb', Buffer.from('not glb'));
-    writeLock(strictCwd, [
+    await writeLock(strictCwd, [
       { id: 't3:fixture/bad-model', path: 'assets/model/bad.glb' },
       { id: 't3:fixture/ok-image', path: 'assets/image/ok.png' },
     ]);
@@ -797,7 +795,7 @@ describe('gm build assets', () => {
     async () => {
       const cwd = tempDir('gm-build-audio-');
       writeAsset(cwd, 'assets/audio/tone.wav', wav());
-      writeLock(cwd, [{ id: 't3:fixture/tone', path: 'assets/audio/tone.wav' }]);
+      await writeLock(cwd, [{ id: 't3:fixture/tone', path: 'assets/audio/tone.wav' }]);
       const result = await gm(['build', 'assets'], { cwd, env: {} });
       expect(result.code).toBe(0);
       const manifest = JSON.parse(readFileSync(join(cwd, 'public/assets/manifest.json'), 'utf8')) as AssetManifest;

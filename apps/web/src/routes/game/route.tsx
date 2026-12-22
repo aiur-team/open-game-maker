@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { UNSAFE_LocationContext, useNavigate, useParams } from 'react-router';
 import type { ScreenRoute } from '../../app/screen';
 import { useSession } from '../../lib/api/session';
+import { GamesBackdrop } from '../games/GamesBackdrop';
 import { GamesScreen } from '../games/GamesScreen';
 import { clearEditTransition, readEditTransition } from '../games/edit-transition';
 import { GameScreen } from './GameScreen';
@@ -10,6 +11,7 @@ import { releasesRoute } from './releases/route';
 import { versionsRoute } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
 import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
+import { GameResources } from './GameResources';
 
 function GameEntry() {
   const { gameId } = useParams();
@@ -73,6 +75,7 @@ function GameEntryForLocation() {
           }}
         >
           <div>
+            <GamesBackdrop paused />
             <GamesScreen
               editLoading
               editSnapshot={snapshot}
@@ -107,5 +110,6 @@ export const route: ScreenRoute = {
     mergeRoute,
     { path: 'assets', element: <AllowlistScreen /> },
     { path: 'assets/scope', element: <AssetScopeScreen /> },
+    { path: 'resources', element: <GameResources /> },
   ],
 };

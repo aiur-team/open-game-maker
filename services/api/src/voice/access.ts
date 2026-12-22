@@ -8,6 +8,7 @@ import { roleForEmail } from '../auth/allow-list.js';
 import { normalizeEmail, parseEmailList } from '../auth/access.js';
 import { getGameAccess } from '../games/games.js';
 import { gameDrafts } from '../new-game/drafts.js';
+import { conversationBranch } from '../game-conversation/branch.js';
 
 // The host can keep a token open after the user's role or game access changes. Resolve both anew
 // for every callback and briefing; the creator id in the target is an identity, not authority.
@@ -33,13 +34,18 @@ export function voiceActor(db: Db, target: VoiceTarget, instanceOwnerId?: string
   if (target.kind === 'scope') {
     const draft = gameDrafts.get(db, target.session_id);
     if (draft?.id === target.game_id) {
-      return ['open', 'agreed'].includes(draft.status) && authorize(actor, 'game.edit', { ownerId: draft.creatorId }).ok
+      return draft.gameId === null &&
+        ['open', 'agreed'].includes(draft.status) &&
+        authorize(actor, 'game.edit', { ownerId: draft.creatorId }).ok
         ? actor
         : null;
     }
   }
   const game = db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
   if (!game || (game.delistedAt !== null && game.ownerId !== user.id && platformRole === 'none')) return null;
+  if (target.kind === 'game_conversation') {
+    if (game.ownerId !== user.id || conversationBranch(db, game.id, target.branch_id) === null) return null;
+  }
   return authorize(actor, 'game.edit', {
     ownerId: game.ownerId,
     gameAccess: getGameAccess(db, game.id, user.id),

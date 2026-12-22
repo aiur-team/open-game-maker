@@ -6,6 +6,7 @@ import type { GameCommand, ReviewDraftsPage } from '@ogm/contracts';
 
 import { hydrateDrafts, resetReviewDrafts, useIsSent } from './drafts';
 import { ReviewDeck } from './ReviewDeck';
+import { deckCommand } from './review-deck-fixture';
 
 vi.mock('./review-play-gate', () => ({
   useReviewPlayGate: () => ({ checked: true }),
@@ -15,39 +16,6 @@ vi.mock('./review-play-gate', () => ({
 const calls: Array<{ url: string; method: string; body: unknown }> = [];
 let answerStatus = 200;
 let serverDrafts: ReviewDraftsPage['drafts'] = [];
-
-function deckCommand(overrides: Partial<GameCommand> = {}): GameCommand {
-  return {
-    job_id: 'j_1',
-    ticket: '478',
-    title: 'Pick the voices',
-    command_id: 'cp_1',
-    decision_id: 'd_1',
-    version: 3,
-    question: 'Which voices should Blobs use?',
-    options: [
-      {
-        id: 'v1',
-        label: 'Voice one',
-        media: { url: 'https://media.example.test/v1.wav', width: 320, height: 320, duration_ms: 2400 },
-      },
-      {
-        id: 'v2',
-        label: 'Voice two',
-        media: { url: 'https://media.example.test/v2.wav', width: 320, height: 320, duration_ms: 2400 },
-      },
-      {
-        id: 'v3',
-        label: 'Voice three',
-        media: { url: 'https://media.example.test/v3.wav', width: 320, height: 320, duration_ms: 2400 },
-      },
-    ],
-    recommend: 'v1',
-    blocking: true,
-    opened_at: '2026-11-04T10:00:00.000Z',
-    ...overrides,
-  };
-}
 
 // The Blobs character voices deck (#631): each card is a portrait with the character's voice beside it.
 function characterCommand(): GameCommand {
@@ -98,7 +66,12 @@ beforeEach(() => {
           headers: { 'content-type': 'application/json' },
         });
       if (url.endsWith('/answer'))
-        return json(answerStatus === 200 ? { status: 'answered' } : { error: 'no' }, answerStatus);
+        return json(
+          answerStatus === 200
+            ? { status: 'answered' }
+            : { error: answerStatus === 503 ? 'review_ledger_pending' : 'no' },
+          answerStatus,
+        );
       if (url.endsWith('/review-drafts') && method === 'GET') return json({ drafts: serverDrafts });
       if (url.includes('/review-drafts/') && method === 'PUT') return json(null, 204);
       return json({ error: 'unexpected' }, 500);
@@ -190,6 +163,7 @@ describe('ReviewDeck', () => {
     vote('Like');
 
     await waitFor(() => expect(onAnswered).toHaveBeenCalled());
+    expect(screen.getByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
     expect(answers()).toEqual([
       {
         url: '/api/v1/jobs/j_1/commands/cp_1/answer',
@@ -197,7 +171,6 @@ describe('ReviewDeck', () => {
         body: { option_id: 'v1', review: { likes: ['v1', 'v3'], dislikes: [{ option_id: 'v2' }], reReview: false } },
       },
     ]);
-    // The rows and the arrows read the sent mark from the drafts, so the question shows as sent everywhere.
     expect(renderHook(() => useIsSent(deckCommand())).result.current).toBe(true);
   });
 
@@ -402,12 +375,12 @@ describe('ReviewDeck', () => {
     vote('Like');
     expect(await screen.findByRole('alert')).toHaveTextContent('The review did not send.');
     expect(answers()).toHaveLength(1);
-
-    answerStatus = 200;
+    answerStatus = 503;
     fireEvent.click(screen.getByRole('button', { name: 'Undo the last swipe' }));
     vote('Like');
 
     await waitFor(() => expect(answers()).toHaveLength(2));
+    expect(await screen.findByText('Voice one', { selector: '.ogm-status-done' })).toBeVisible();
   });
 
   it('plays an audio card when it appears and again on a tap, and says how long it runs', () => {

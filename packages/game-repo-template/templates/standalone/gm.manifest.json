@@ -1,0 +1,25 @@
+{
+  "id": "standalone-game",
+  "sdk": "*",
+  "title": "Standalone Game",
+  "inputs": {
+    "actions": { "move": "stick", "a": "button", "start": "button" },
+    "controls": {
+      "gameplay": {
+        "layout": "stick",
+        "stick": "move",
+        "buttons": [{ "action": "a", "icon": "action", "label": "Light", "behavior": "tap" }]
+      }
+    }
+  },
+  "presentation": { "orientation": "landscape", "minLogical": { "w": 320, "h": 180 }, "fit": "fixed" },
+  "view": "side",
+  "dimension": "2d",
+  "capabilities": [],
+  "palette": { "categories": [], "items": [] },
+  "tools": [],
+  "gizmos": {},
+  "grid": { "size": 16, "units": "px" },
+  "saves": true,
+  "overrides": { "aliases": {}, "retired": [] }
+}

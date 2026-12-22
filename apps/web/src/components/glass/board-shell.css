@@ -1,0 +1,184 @@
+/* New Game step shell, copied from the Ng* boards (NgLook.dc.html:18-21): docs/design/ux-canvas/project/catalogue.css
+   4-11 (.cat tokens, .gb, .gb.round, .gb.acc), 71-74 (.dots), 118-123 (blended .gb rim) and glass.css 19-22 (.g button
+   and svg), 136-140 (.top backdrop). Colour literals live only in the token files, so each board value is the app token
+   that holds it (or color-mix of black/white for its translucent edges); the board's inline footer sizes
+   (height:56px, Skip padding 0 22px, Next font 600 20px Fredoka, Adjust 56x56) are the last rules. */
+.cat {
+  --ink: var(--ogm-ink-ink);
+  --body: var(--ogm-font-body);
+  --acc: var(--ogm-role-working);
+  --acc-ink: var(--catalogue-on-blue);
+  --lt: color-mix(in srgb, white 30%, transparent);
+  --dk: color-mix(in srgb, black 42%, transparent);
+  --soft: 0 6px 18px color-mix(in srgb, black 30%, transparent);
+}
+.cat .gb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: var(--catalogue-control-fill);
+  color: var(--ink);
+  box-shadow: var(--soft);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  backdrop-filter: blur(16px) saturate(1.3);
+  font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cat .gb::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--board-rim-pill);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+/* glass.css 234-235, 244-245: boards with .rim (Genre, Vibe, World, Players, Sound) gloss the pill and brighten its
+   rim; the .rim --gloss is the same value as --ogm-glass-gloss. */
+.cat.rim .gb::before {
+  background: var(--board-rim);
+}
+.cat.rim .gb {
+  background-image: var(--ogm-glass-gloss);
+}
+.cat .gb svg {
+  display: block;
+  flex: none;
+}
+.cat .gb:focus-visible {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: 2px;
+}
+/* Not on the boards: light and prism themes keep the themed button fill, as glass-catalogue-button.css does. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .cat .gb:not(.acc) {
+  background-color: var(--ogm-component-button-fill);
+}
+/* Not on the boards: the app disables Back while finishing and Next until the summary is ready. The Fonts
+   board (.ngf.cat) draws its disabled buttons at full strength. */
+.new-game-screen.cat .gb:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.cat .gb.round {
+  width: 44px;
+  padding: 0;
+}
+.cat .gb.acc {
+  background: var(--acc);
+  color: var(--acc-ink);
+}
+.cat .dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.cat .dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
+}
+.cat .dots i.done {
+  background: color-mix(in srgb, var(--acc) 55%, color-mix(in srgb, var(--ink) 24%, transparent));
+}
+.cat .dots i.on {
+  width: 22px;
+  background: var(--acc);
+}
+
+/* .top: the board header's softened backdrop replaces the studio scroll edge on these steps. */
+.new-game-screen:is(.cat, .chat) > .top {
+  position: relative;
+  isolation: isolate;
+}
+.new-game-screen.cat > .top::before {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--safe-t)) calc(-1 * var(--new-right-inset, 14px)) 0 calc(-1 * var(--new-left-inset, 14px));
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ogm-ground-night) 28%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: var(--ogm-pinned-nav-fade);
+  mask-image: var(--ogm-pinned-nav-fade);
+}
+/* Talk uses GlassPinnedNav's shared fade, bleeding past the wizard's safe-area gutters. */
+.new-game-screen.chat > .ogm-pinned-nav::before {
+  inset: calc(-1 * var(--safe-t)) calc(-1 * var(--new-right-inset, 14px)) 0 calc(-1 * var(--new-left-inset, 14px));
+}
+/* The board centres Back on its own; spanning both grid rows, the 44px orb would stretch the title and dots apart. */
+.new-game-screen.cat > .top > .new-head-back {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  height: 0;
+}
+.app-chrome:has(.new-game-screen:is(.cat, .chat) > .top) > .studio-scroll-edge {
+  display: none;
+}
+/* .glows (glass.css 28-33) replace the studio backdrop and sit under the step, as the board's .g paints them first. */
+.app-chrome:has(.new-game-screen > .canvas-glow-backdrop) > .studio-backdrop {
+  display: none;
+}
+.new-game-screen:has(> .canvas-glow-backdrop) {
+  isolation: isolate;
+}
+.new-game-screen > .canvas-glow-backdrop {
+  z-index: -1;
+}
+/* The board's glows are brighter than the shared canvas glows. */
+.new-game-screen > .canvas-glow-backdrop span:nth-child(1) {
+  background: var(--board-glow-1);
+}
+.new-game-screen > .canvas-glow-backdrop span:nth-child(2) {
+  background: var(--board-glow-2);
+}
+.new-game-screen > .canvas-glow-backdrop span:nth-child(3) {
+  background: var(--board-glow-3);
+}
+.new-game-screen > .canvas-glow-backdrop span:nth-child(4) {
+  background: var(--board-glow-4);
+}
+
+.cat .new-game-foot .gb {
+  height: 56px;
+  min-height: 56px;
+}
+.cat .new-game-foot .gb:not(.acc, .round) {
+  padding: 0 22px;
+}
+.cat .new-game-foot .gb.acc {
+  flex: 1;
+  font: 600 calc(20px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+}
+.cat .new-game-foot .gb.round {
+  width: 56px;
+}
+
+/* App-only: the step body scrolls, so it would clip the tiles' shadows and the picked circles' glow, which the boards
+   draw in full. Reach over the 14px page inset and into the 18px gap above the footer. */
+.new-game-screen[data-frame='canvas']:not(:has(.new-style-detail))
+  .new-game-body:is([data-step='vibe'], [data-step='family'], [data-step='world'], [data-step='players']) {
+  margin-inline: -14px;
+  margin-bottom: -14px;
+  padding-inline: 14px;
+  padding-bottom: 14px;
+}

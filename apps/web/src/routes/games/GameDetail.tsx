@@ -1,19 +1,24 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { apiMediaProps } from '../../lib/api/origin';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
+import { GlassEditButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
+import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
-import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
+import { DetailTagIcon } from './DetailIcons';
+import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
+import './game-detail-board.css';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
@@ -93,6 +98,9 @@ export function GameDetail({
   onEdit,
   editLoading = false,
   canManage = false,
+  initialCogOpen = false,
+  canViewForks = false,
+  allowDownload = false,
   moderation,
   publishedVersion,
   onClose,
@@ -108,6 +116,11 @@ export function GameDetail({
   editLoading?: boolean;
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
   canManage?: boolean;
+  initialCogOpen?: boolean;
+  /** Whether the current account may inspect forks. */
+  canViewForks?: boolean;
+  /** Whether the current account may open the handheld download picker. */
+  allowDownload?: boolean;
   moderation?: ModerationScope;
   publishedVersion?: string | null;
   onInitialContentSettled?(): void;
@@ -120,14 +133,40 @@ export function GameDetail({
   const edit = Boolean(onEdit && game.canEdit !== false);
   const manageGame = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
   const moderateGame = !game.id.startsWith('showcase:') ? moderation : undefined;
-  const settings = manageGame || Boolean(moderateGame);
+  const showForks = canViewForks && !game.id.startsWith('showcase:') && game.canPlay !== false;
+  const canDownload = Boolean(allowDownload && onPlay && game.canPlay !== false);
+  const settings = manageGame || Boolean(moderateGame) || showForks || canDownload;
   const cog = useRef<HTMLButtonElement>(null);
-  const [cogOpen, setCogOpen] = useState(false);
-  useEffect(() => setCogOpen(false), [game.id]);
+  const [cogOpen, setCogOpen] = useState(initialCogOpen);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const downloadTrigger = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!downloadOpen && downloadTrigger.current?.isConnected) {
+      downloadTrigger.current.focus();
+      downloadTrigger.current = null;
+    }
+  }, [downloadOpen]);
+  const cogContext = useRef({ gameId: game.id, ownerId: game.ownerId, canManage, canViewForks, allowDownload });
+  useLayoutEffect(() => {
+    const previous = cogContext.current;
+    if (
+      previous.gameId !== game.id ||
+      previous.ownerId !== game.ownerId ||
+      previous.canManage !== canManage ||
+      previous.canViewForks !== canViewForks ||
+      previous.allowDownload !== allowDownload
+    )
+      setCogOpen(false);
+    cogContext.current = { gameId: game.id, ownerId: game.ownerId, canManage, canViewForks, allowDownload };
+  }, [game.id, game.ownerId, canManage, canViewForks, allowDownload]);
+  useLayoutEffect(() => {
+    if (!canDownload) setDownloadOpen(false);
+  }, [canDownload]);
   useLayoutEffect(() => close.current?.focus({ preventScroll: true }), [game.id]);
   return (
     <section
       className="games-spotlight"
+      data-controller-focus-scope
       aria-live="polite"
       aria-label={`${game.title} spotlight`}
       onKeyDown={(event) => {
@@ -172,7 +211,7 @@ export function GameDetail({
         <div className="games-title-row">
           {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
             <h1 aria-label={game.title}>
-              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+              <img className="games-detail-logo" {...apiMediaProps(game.logoUrl)} alt="" />
             </h1>
           ) : (
             <h1>{game.title}</h1>
@@ -191,7 +230,7 @@ export function GameDetail({
           <ul className="games-detail-tags" aria-label="Tags">
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <Icon name={tagArtwork(tag.key)} />
+                <DetailTagIcon tag={tag.key} />
                 <span>{tag.label}</span>
               </li>
             ))}
@@ -199,23 +238,15 @@ export function GameDetail({
         )}
         <div className="games-spotlight-actions">
           <GlassPlayButton
+            wide
+            fill
+            label="Play"
             className="games-play"
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
           />
           {edit && (
-            <GlassButton
-              tone="glassy"
-              accent="create"
-              size="sm"
-              className="games-edit"
-              aria-label="Edit"
-              onClick={onEdit}
-              disabled={editLoading}
-              aria-busy={editLoading}
-            >
-              <Icon name="edit" />
-            </GlassButton>
+            <GlassEditButton className="games-edit" onClick={onEdit} disabled={editLoading} aria-busy={editLoading} />
           )}
           {settings && (
             <GlassOrb
@@ -240,6 +271,15 @@ export function GameDetail({
               canManageAccess: manageGame && game.canManageAccess,
             }}
             managementTools={manageGame}
+            showForks={showForks}
+            onDownload={
+              canDownload
+                ? () => {
+                    downloadTrigger.current = document.activeElement as HTMLElement;
+                    setDownloadOpen(true);
+                  }
+                : undefined
+            }
             settings={
               moderateGame ? (
                 <GameModerationActions
@@ -256,6 +296,17 @@ export function GameDetail({
             }}
           />
         ) : null}
+        {downloadOpen &&
+          createPortal(
+            <div className="ogm-glass-scrim deck-export-scrim" data-gm-overlay-allowed>
+              <DeckExportSheet
+                onBack={() => setDownloadOpen(false)}
+                onClose={() => setDownloadOpen(false)}
+                resumeDisabled={false}
+              />
+            </div>,
+            document.body,
+          )}
         {/* Decisions sit under the actions so Play and Edit keep their place however many are waiting. */}
         {!game.delistedAt && !game.id.startsWith('showcase:') && (
           <CommandsInbox
@@ -269,9 +320,4 @@ export function GameDetail({
       </div>
     </section>
   );
-}
-
-/** The opened game's ring takes its leading tag's colour. */
-export function gameAccent(game: GameSummary): string {
-  return detailOf(game).tags[0]?.color ?? 'var(--green-b)';
 }

@@ -15,14 +15,8 @@ import {
 import { join } from 'node:path';
 import { DesignDocSchema } from '@ogm/contracts';
 import { sandboxPath } from './publish-sandbox.js';
-import {
-  assertForkBuildOutput,
-  assertRegularBuildFiles,
-  buildForkSnapshot,
-  ensureForkDirectory,
-  forkLockCommand,
-  readGamePackage,
-} from './fork-build.js';
+import { assertForkBuildOutput, assertRegularBuildFiles, ensureForkDirectory, forkLockCommand } from './fork-build.js';
+import { buildLiveFork, liveBuildScript } from './live-script.js';
 
 /** Build into a private directory, then switch the live pointer after it succeeds. */
 export async function buildLiveSnapshot(
@@ -77,8 +71,7 @@ export async function buildLiveSnapshot(
     const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production' };
     delete childEnv.OGM_INTERNAL_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
-    const pkg = readGamePackage(game, fork);
-    const script = pkg.scripts?.build ?? '';
+    const { name: scriptName, script } = liveBuildScript(game, fork);
     if (!script) throw new Error('the game has no build script');
     if (!recipe && script.includes('--outDir'))
       throw new Error('the build script must allow the live output directory');
@@ -89,10 +82,10 @@ export async function buildLiveSnapshot(
       ...(script.includes('--mode') ? [] : ['--mode=published']),
     ];
     if (fork) {
-      const history = await buildForkSnapshot(game, childEnv, target, undefined, recipe?.packageManager ?? 'pnpm');
+      const history = await buildLiveFork(game, childEnv, target, recipe?.packageManager ?? 'pnpm');
       if (history) notice?.(`previous generated assets kept at ${history}`);
     } else {
-      const result = spawnSync('pnpm', ['run', 'build', ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
+      const result = spawnSync('pnpm', ['run', scriptName, ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
       if (result.status !== 0)
         throw new Error(`build failed: ${result.stderr || result.stdout || result.error?.message || ''}`);
     }

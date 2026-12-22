@@ -6,6 +6,8 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, notLike, or, s
 
 import { HttpError } from '../app/errors.js';
 import { classify, type Classification } from './classify.js';
+import { countSignature } from './count-signature.js';
+import { isMutedReporter } from './qa-reporters.js';
 import { signature, textSignature, type SignatureScope } from './signature.js';
 import { qaIssue } from './qa-delivery.js';
 
@@ -34,6 +36,8 @@ export function recordReport(
   const { db } = deps;
   let { body } = input;
   const at = input.now.toISOString();
+  // A QA report on a person's game is kept, already archived, so no person or agent ever sees it (#2953).
+  const muted = isMutedReporter(db, body.gameId, input.reporterId);
   return deps.sqlite
     .transaction(() => {
       if (body.requestKey) {
@@ -88,7 +92,7 @@ export function recordReport(
 
       const classified = classify({ report: body, existing: { seenInOtherGame, wrongBehaviourCount: textCount } });
       const classification =
-        body.skipRepair && classified.route === 'game_repair'
+        muted || (body.skipRepair && classified.route === 'game_repair')
           ? { ...classified, route: 'stored' as const }
           : classified;
       const scope: SignatureScope = classification.route === 'platform' ? 'platform' : 'game';
@@ -96,21 +100,7 @@ export function recordReport(
         textSig ??
         (scope === 'platform' ? platformSig! : signature({ error: body.error!, gameId: body.gameId, scope }));
 
-      db.insert(schema.reportSignatures)
-        .values({
-          signature: sig,
-          scope,
-          gameId: scope === 'game' ? body.gameId : null,
-          count: 1,
-          firstAt: at,
-          lastAt: at,
-          status: 'open',
-        })
-        .onConflictDoUpdate({
-          target: schema.reportSignatures.signature,
-          set: { count: sql`${schema.reportSignatures.count} + 1`, lastAt: at },
-        })
-        .run();
+      countSignature(db, { sig, scope, gameId: body.gameId, at, muted });
 
       const report: ReportRow = {
         id: `r_${randomUUID()}`,
@@ -123,7 +113,7 @@ export function recordReport(
         capturesJson: body.captures?.length ? JSON.stringify(body.captures) : null,
         requestKey: body.requestKey ?? null,
         signature: sig,
-        platformSignature: platformSig,
+        platformSignature: muted ? null : platformSig,
         route: classification.route,
         reproduction: classification.reproduction,
         jobId: null,
@@ -135,7 +125,7 @@ export function recordReport(
         diagnosticsKey: null,
         reporterId: input.reporterId,
         // A platform report goes to the platform queue, never to a game's repair agent, so it needs no approval.
-        approval: input.approval && classification.route !== 'platform' ? 'pending' : null,
+        approval: muted ? 'archived' : input.approval && classification.route !== 'platform' ? 'pending' : null,
         reporterType: input.approval && classification.route !== 'platform' ? input.approval.reporterType : null,
         createdAt: at,
       };

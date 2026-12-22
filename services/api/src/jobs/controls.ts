@@ -1,29 +1,26 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { AiurConfigError, AiurHttpError, AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
 import { readDaemonLabelPrefix, withJobDispatchLock } from '@ogm/builder';
 import { JOB_STAGE_WORDS, JobPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { authorize, type Action } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import type { IssueStateWriter } from '../app/registry.js';
 import { parseBody } from '../app/validate.js';
-import { isCurrentGameEditor } from '../games/authorize.js';
-import { getGameAccess, requireGameVisibility } from '../games/games.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
+import { loadAuthorized } from './authorize.js';
 import { daemonRowForGame } from './daemons.js';
 import { findJob, findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
+import { cancelOpenTickets, recordTerminalSnapshot } from './ticket-lifecycle.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
 import { requireCommandOwner } from '../commands/owner.js';
 
-const messageBody = z
+export const messageBody = z
   .object({
     text: z.string().min(1).max(4_000),
     messageId: z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/),
@@ -61,43 +58,12 @@ function defaults(deps: AppDeps) {
   };
 }
 
-// The job's row and its game's row: the game carries the daemon's key (its slug) and the label prefix controls use.
-function loadAuthorized(
-  c: Context<ApiBindings>,
-  action: Action,
-): { row: JobRow; game: typeof schema.games.$inferSelect } {
-  const principal = requirePrincipal(c, ['user']);
-  const deps = c.get('deps');
-  const id = c.req.param('id');
-  if (!id) throw new HttpError(404, 'job_not_found');
-  const row = findJobRow(deps.db, id);
-  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, row.gameId)).get();
-  if (!game) throw new HttpError(404, 'game_not_found');
-  requireGameVisibility(game, actorFromPrincipal(principal));
-  if (!isCurrentGameEditor(deps, game, principal)) throw new HttpError(403, 'forbidden');
-  const actor = actorFromPrincipal(principal);
-  const decision = authorize(actor, action, {
-    gameId: game.id,
-    ownerId: game.ownerId,
-  });
-  if (!decision.ok && action === 'job.edit') {
-    requireAuthorization(
-      authorize(actor, 'game.edit', {
-        gameId: game.id,
-        ownerId: game.ownerId,
-        gameAccess: getGameAccess(deps.db, game.id, principal.userId),
-      }),
-    );
-  } else requireAuthorization(decision);
-  return { row, game };
-}
-
 function ticket(row: JobRow): { repo: string; issue: number } {
   if (row.aiurRepo === null || row.aiurIssueNumber === null) throw new HttpError(409, 'job_not_filed');
   return { repo: row.aiurRepo, issue: row.aiurIssueNumber };
 }
 
-function active(row: JobRow): void {
+export function active(row: JobRow): void {
   if (!['filed', 'running', 'paused_budget'].includes(row.state)) throw new HttpError(409, 'job_not_active');
 }
 
@@ -111,6 +77,8 @@ function cancelled(deps: AppDeps, row: JobRow, now: () => Date) {
           'cancelled',
           row.aiurIssueNumber === null || row.state === 'queued' ? {} : { deferRelease: true },
         );
+  // The cancel ends the job's tickets too: a row left open keeps the creator's slot (#3666).
+  if (row.state !== 'cancelled') cancelOpenTickets(deps.db, row.id);
   return { ...job, stage: 'cancelled' as const, stageText: JOB_STAGE_WORDS.cancelled };
 }
 
@@ -226,11 +194,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
               deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, status });
               throw new HttpError(503, 'cancel_unconfirmed', undefined, { status });
             }
-            deps.db
-              .update(schema.jobTickets)
-              .set({ terminalState: 'cancelled' })
-              .where(and(eq(schema.jobTickets.jobId, row.id), eq(schema.jobTickets.issueNumber, linked.issueNumber)))
-              .run();
+            recordTerminalSnapshot(deps.db, row.id, linked.issueNumber, 'cancelled');
           }
           const current = findJobRow(deps.db, row.id);
           if (current.state === 'done' || current.state === 'failed') throw new HttpError(409, 'job_not_active');

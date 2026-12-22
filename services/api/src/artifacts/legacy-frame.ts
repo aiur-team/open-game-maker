@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
-import { allowedAppOrigin } from './app-origin.js';
+import { allowedArtifactRequest } from './app-origin.js';
 import { authorizedGrantRole } from './authorized-grant.js';
 import { currentArtifactSession } from './current-session.js';
 import { issueGrant } from './grants.js';
@@ -15,13 +15,7 @@ export async function issueLegacyFrameGrant(
 ): Promise<string | null> {
   const deps = c.get('deps');
   const principal = c.get('principal');
-  const site = c.req.header('sec-fetch-site');
-  if (
-    deps.config.allowLegacyFrameAssets !== true ||
-    principal.kind !== 'user' ||
-    (site && site !== 'same-origin') ||
-    !allowedAppOrigin(deps, c.req.header('origin'))
-  )
+  if (deps.config.allowLegacyFrameAssets !== true || principal.kind !== 'user' || !allowedArtifactRequest(c))
     return null;
   const userEpoch = artifactEpoch(deps.db, 'user', principal.userId);
   const gameEpoch = artifactEpoch(deps.db, 'game', gameId);

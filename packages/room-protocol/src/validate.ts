@@ -1,4 +1,11 @@
-import { DesignTxSchema, InputFrameSchema, LIMITS, type DesignTx, type InputFrame, type RoomPin } from '@ogm/contracts';
+import {
+  DesignTxSchema,
+  InputFrameSchema,
+  LIMITS,
+  type DesignTx,
+  type InputFrame,
+  type RoomPin,
+} from '@ogm/contracts/room';
 
 const encoder = new TextEncoder();
 

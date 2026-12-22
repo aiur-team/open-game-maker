@@ -8,7 +8,7 @@ import { ext, extLoop, extSilence, titleReady } from '../../lib/sound';
 // sounds. Until the town has drawn its first frame a poster of that same view shows, then the town fades in under it.
 // Protocol (T09 §4): parent→town {tap:[x,y]}, 'pause', 'resume'; town→parent 'town-ready', {sfx}, {loop}.
 export const TOWN_SRC = '/town/index.html?cam=menu&scene=all&embed';
-const POSTER = '/town/models/bake/poster';
+const POSTER = __TOWN_BAKE__ ? `/town-bake/${__TOWN_BAKE__}/poster` : '/town/models/bake/poster';
 const FADE_MS = 1200;
 const DECODE_WAIT_MS = 2500;
 const WATCHDOG_MS = 20000;

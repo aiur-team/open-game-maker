@@ -6,3 +6,5 @@ export * from './ticket-detail.js';
 export * from './executor-thread.js';
 export * from './agent-conversation.js';
 export * from './configured-models.js';
+export * from './build-views.js';
+export * from './workflow.js';

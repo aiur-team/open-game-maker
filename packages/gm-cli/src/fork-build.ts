@@ -23,6 +23,13 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { CommandError } from './command.js';
+import { assetGamePaths } from './asset-game-paths.js';
+import {
+  AIUR_LOCAL_SETTINGS,
+  AIUR_RUNTIME_DIRS,
+  forkBuildDeniedPaths,
+  stageForkAssetInputs,
+} from './fork-build-inputs.js';
 import {
   publishSandboxEnv,
   sandboxExecutable,
@@ -30,11 +37,8 @@ import {
   trustedExecutable,
   writePublishSandbox,
 } from './publish-sandbox.js';
-import { stagePublishAssets, stagingError } from './publish-assets.js';
 
 const FORK_BUILD_TIMEOUT_MS = 30 * 60 * 1000;
-const AIUR_RUNTIME_DIRS = ['.aiur-runtime', 'logs'];
-const AIUR_LOCAL_SETTINGS = '.claude/settings.local.json';
 
 /** Hold the build lock until the parent closes the helper's stdin. */
 export function forkLockCommand(path: string, workspaces: string[], hostPath: string): [string, string[]] {
@@ -156,8 +160,8 @@ export function ensureForkDirectory(game: string, directory: string): void {
   }
 }
 
-function unignoredGeneratedFiles(root: string, git: string, path: string): string[] {
-  if (!existsSync(join(root, '.git'))) return [];
+function unignoredGeneratedFiles(root: string, git: string, path: string, repository = root): string[] {
+  if (!existsSync(join(repository, '.git'))) return [];
   const result = spawnSync(
     git,
     ['-C', root, 'ls-files', '-z', '--others', '--exclude-standard', '--', 'public/a', 'public/assets'],
@@ -285,7 +289,10 @@ export async function buildForkSnapshot(
   manager: 'npm' | 'pnpm' = 'npm',
   pnpmBuildArgs?: readonly string[],
 ): Promise<string | undefined> {
-  const roots = [game];
+  game = resolve(game);
+  const { files: repository } = assetGamePaths(game);
+  const overlay = repository !== game;
+  const roots = [repository];
   if (env.OGM_FORK_ASSET_HISTORY_DIR && existsSync(env.OGM_FORK_ASSET_HISTORY_DIR))
     roots.push(env.OGM_FORK_ASSET_HISTORY_DIR);
   const hostPath = sandboxPath(roots, env.PATH ?? '/usr/bin:/bin');
@@ -295,6 +302,13 @@ export async function buildForkSnapshot(
   const [lock, lockArgs] = forkLockCommand(gm, roots, hostPath);
   ensureForkDirectory(game, gm);
   const scratch = mkdtempSync(join(gm, 'fork-build-'));
+  const validateOverlayPaths = () => {
+    if (!overlay) return;
+    assertForkBuildOutput(repository, game);
+    assertForkBuildOutput(game, scratch);
+    const capture = lstatSync(output, { throwIfNoEntry: false }) ? output : dirname(output);
+    if (capture !== game && lstatSync(capture, { throwIfNoEntry: false })) assertForkBuildOutput(game, capture);
+  };
   const profile = join(scratch, 'profile');
   const runtime = join(scratch, 'runtime');
   const cache = join(gm, 'cache', 'npm');
@@ -315,7 +329,7 @@ export async function buildForkSnapshot(
       const stat = lstatSync(candidate);
       const inside = (path: string) =>
         path === '' || (path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path));
-      const protectedRoots = [game, env.OGM_ASSETS_ROOT, env.OGM_BLOB_ROOT, env.GM_ASSET_CACHE_DIR]
+      const protectedRoots = [repository, env.OGM_ASSETS_ROOT, env.OGM_BLOB_ROOT, env.GM_ASSET_CACHE_DIR]
         .filter((value): value is string => Boolean(value))
         .map((value) => resolve(game, value))
         .map((value) => (existsSync(value) ? realpathSync(value) : value));
@@ -366,6 +380,15 @@ export async function buildForkSnapshot(
   const stop = () => interrupt.abort(new CommandError('standalone build interrupted'));
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+  const releaseGuard = async () => {
+    try {
+      guard.stdin.end();
+      await guardDone;
+    } finally {
+      process.off('SIGINT', stop);
+      process.off('SIGTERM', stop);
+    }
+  };
   let failure: unknown;
   let failed = false;
   try {
@@ -377,7 +400,7 @@ export async function buildForkSnapshot(
     signal.throwIfAborted();
     if (!locked) throw new CommandError('another standalone build is already running');
     if (env.OGM_FORK_ASSET_HISTORY_DIR) historyRoot = configuredHistoryRoot();
-    if (existsSync(join(game, '.git'))) {
+    if (existsSync(join(repository, '.git'))) {
       for (const args of [
         ['diff', '--quiet', '--', 'public/a', 'public/assets'],
         ['diff', '--cached', '--quiet', '--', 'public/a', 'public/assets'],
@@ -388,9 +411,9 @@ export async function buildForkSnapshot(
         if (result.status !== 0) throw new CommandError('cannot inspect tracked asset changes');
       }
     }
-    const unignoredBefore = unignoredGeneratedFiles(game, hostGit, hostPath);
+    const unignoredBefore = unignoredGeneratedFiles(game, hostGit, hostPath, repository);
     if (unignoredBefore.length) throw unignoredAssetError(unignoredBefore);
-    if (existsSync(join(game, '.git'))) {
+    if (existsSync(join(repository, '.git'))) {
       const tracked = spawnSync(hostGit, ['-C', game, 'ls-files', '-z', '--', 'public/a', 'public/assets'], {
         encoding: 'utf8',
         env: { PATH: hostPath },
@@ -410,8 +433,7 @@ export async function buildForkSnapshot(
         savedTracked.push({ source, backup });
       }
     }
-    mkdirSync(profile);
-    mkdirSync(runtime);
+    for (const dir of [profile, runtime]) mkdirSync(dir);
     ensureForkDirectory(game, cache);
     if (verifyDist) {
       const local = relative(gm, output);
@@ -479,39 +501,10 @@ export async function buildForkSnapshot(
       clearVerifyDist = true;
     }
     for (const { source } of saved) unlinkSync(source);
-    // Keep other worker runtime data out of fork code; only its npm cache and output are writable carve-outs.
-    const denied = readdirSync(gm)
-      .map((name) => join(gm, name))
-      .filter((path) => path !== scratch);
-    if (historyRoot) denied.push(historyRoot);
-    denied.push(...['.claude', '.codex', '.agents'].map((name) => join(game, name, 'skills')).filter(existsSync));
-    denied.push(...[...AIUR_RUNTIME_DIRS, AIUR_LOCAL_SETTINGS].map((name) => join(game, name)).filter(existsSync));
-    for (const value of [env.OGM_ASSETS_ROOT, env.OGM_BLOB_ROOT, env.GM_ASSET_CACHE_DIR]) {
-      if (!value) continue;
-      const path = resolve(game, value);
-      const roots = existsSync(path) ? [path, realpathSync(path)] : [path];
-      for (const root of roots) {
-        const fromRoot = relative(root, game);
-        if (!fromRoot || (fromRoot !== '..' && !fromRoot.startsWith(`..${sep}`) && !isAbsolute(fromRoot)))
-          throw new CommandError('fork workspace overlaps a protected asset directory');
-        denied.push(root);
-      }
-    }
+    const denied = forkBuildDeniedPaths(game, repository, scratch, env, historyRoot);
     const home = env.HOME || homedir();
-    const stagedAssets = join(scratch, 'assets');
-    const assetCache = join(scratch, 'asset-cache');
-    mkdirSync(assetCache);
-    try {
-      await stagePublishAssets(
-        game,
-        stagedAssets,
-        env.OGM_ASSETS_ROOT ? resolve(game, env.OGM_ASSETS_ROOT) : null,
-        null,
-      );
-    } catch (error) {
-      throw new CommandError(stagingError(error));
-    }
-    writePublishSandbox(profile, home, game, game, denied, verifyDist ? [cache] : [output, cache]);
+    const { stagedAssets, assetCache } = await stageForkAssetInputs(game, repository, scratch, env);
+    writePublishSandbox(profile, home, repository, repository, denied, verifyDist ? [cache] : [output, cache]);
     const childEnv = publishSandboxEnv(
       {
         ...env,
@@ -522,6 +515,7 @@ export async function buildForkSnapshot(
         NODE_ENV: 'production',
         OGM_BUILD_OUTPUT_DIR: verifyDist ?? output,
         OGM_ASSETS_ROOT: stagedAssets,
+        OGM_PUBLISH_STAGED_ASSETS: stagedAssets,
         OGM_BLOB_ROOT: join(stagedAssets, 'blob-store'),
         GM_ASSET_CACHE_DIR: assetCache,
         npm_config_cache: cache,
@@ -530,7 +524,7 @@ export async function buildForkSnapshot(
       profile,
     );
     const buildScript = manager === 'pnpm' && !pnpmBuildArgs ? (readGamePackage(game, true).scripts?.build ?? '') : '';
-    if (manager === 'pnpm' && buildScript.includes('--outDir'))
+    if (buildScript.includes('--outDir'))
       throw new CommandError('the build script must allow the isolated output directory');
     const commands =
       manager === 'npm'
@@ -605,8 +599,9 @@ export async function buildForkSnapshot(
             );
         });
       });
+      validateOverlayPaths();
     }
-    const newUnignored = unignoredGeneratedFiles(game, hostGit, hostPath);
+    const newUnignored = unignoredGeneratedFiles(game, hostGit, hostPath, repository);
     if (newUnignored.length) throw unignoredAssetError(newUnignored);
     if (savedTracked.length) {
       const tracked = spawnSync(hostGit, ['-C', game, 'diff', '--quiet', '--', 'public/a', 'public/assets'], {
@@ -626,6 +621,14 @@ export async function buildForkSnapshot(
   } catch (error) {
     failed = true;
     failure = error;
+  }
+  if (overlay) {
+    try {
+      validateOverlayPaths();
+    } catch (error) {
+      await releaseGuard();
+      throw error;
+    }
   }
   let keepScratch = false;
   let archive: string | undefined;
@@ -685,13 +688,7 @@ export async function buildForkSnapshot(
       failure = error;
     }
   }
-  try {
-    guard.stdin.end();
-    await guardDone;
-  } finally {
-    process.off('SIGINT', stop);
-    process.off('SIGTERM', stop);
-  }
+  await releaseGuard();
   if (distRestoreError) throw distRestoreError;
   if (keepScratch)
     throw new CommandError(`could not restore previous generated assets; copies are saved under ${history}`);

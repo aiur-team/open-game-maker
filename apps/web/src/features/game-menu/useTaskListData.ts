@@ -1,0 +1,156 @@
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSession } from '../../lib/api/session';
+import { api } from '../../lib/api/client';
+import type { MemberJob } from '@ogm/contracts/browser';
+import { conversationJobQueryKey, useConversation } from '../build-chat/conversation';
+import { taskChatJob } from './taskChatJob';
+import { useDock } from '../build-chat/dock';
+import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
+import { useWorkers } from '../worker-builds/useWorkers';
+import { type TaskContext, type TaskScope } from './taskScopes';
+import { useTaskImages, type Ticket } from './useTaskImages';
+import { useTaskScopeData } from './useTaskScopeData';
+import { taskFeedRows } from './taskFeedRows';
+import type { useTasks } from './useTasks';
+
+type Input = {
+  gameId?: string;
+  creatorId?: string;
+  commandPrincipal?: string;
+  editorGameId?: string;
+  games: readonly { id: string }[];
+  ownedGames: readonly { id: string }[];
+  linked: boolean;
+  jobs: readonly MemberJob[];
+  workers: WorkerBuild[];
+  reviews: readonly WorkerReview[];
+  taskFeed: ReturnType<typeof useTasks>;
+  error: boolean;
+  incomplete: boolean;
+};
+
+export function useTaskListData(input: Input) {
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<TaskContext>();
+  const [activeScope, setActiveScope] = useState<TaskScope>('all');
+  const [visibleTickets, setVisibleTickets] = useState<Ticket[]>([]);
+  const { data: session } = useSession();
+  const client = useQueryClient();
+  const listOpen = open || input.linked;
+  const fromPage = useTaskChatContext(input.jobs, input.creatorId, session?.session?.id, input.gameId);
+  const selected = chosen ?? fromPage;
+  const permitted = new Set([
+    ...input.games.map((game) => game.id),
+    ...(input.editorGameId ? [input.editorGameId] : []),
+    ...input.taskFeed.tasks.flatMap((task) => (task.identity.source === 'game' ? [task.identity.game_id] : [])),
+  ]);
+  const context = selected && permitted.has(selected.gameId) ? selected : undefined;
+  useEffect(() => {
+    if (chosen && !permitted.has(chosen.gameId)) setChosen(undefined);
+  }, [chosen, [...permitted].sort().join('\0')]);
+  const needsOther = Boolean(
+    input.gameId &&
+    listOpen &&
+    (activeScope === 'all' ||
+      (context && context.gameId !== input.gameId) ||
+      (input.editorGameId && !input.games.some((game) => game.id === input.editorGameId))),
+  );
+  const taskGames = [
+    ...input.games,
+    ...(input.editorGameId && !input.games.some((game) => game.id === input.editorGameId)
+      ? [{ id: input.editorGameId }]
+      : []),
+  ];
+  const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId, input.taskFeed.tasks);
+  const otherWorkers = useWorkers(needsOther ? input.ownedGames : [], undefined, input.creatorId);
+  const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
+  const scope = useTaskScopeData(
+    activeScope === 'chat'
+      ? []
+      : [...new Set(visibleTickets.map((ticket) => ticket.gameId).filter((gameId) => permitted.has(gameId)))],
+    activeScope === 'chat' ? context : undefined,
+    input.creatorId,
+    listOpen,
+    canReadLedger,
+  );
+  const workers = needsOther && !otherWorkers.loading ? otherWorkers.workers : input.workers;
+  const visibleReviews = needsOther && !otherReviews.loading ? otherReviews.reviews : input.reviews;
+  const { reviews, commands, decisions } = taskFeedRows(input.taskFeed.tasks, visibleReviews);
+  const taskImages = useTaskImages(
+    visibleTickets.filter((ticket) => permitted.has(ticket.gameId)),
+    input.creatorId,
+    listOpen,
+  );
+  return {
+    onOpenChange(next: boolean) {
+      setOpen(next);
+      if (!next) setChosen(undefined);
+    },
+    props: {
+      workers,
+      reviews,
+      commands,
+      targets: [],
+      decisions,
+      sessions: [],
+      entryGameId: input.gameId,
+      scopeContext: context,
+      sections: scope.sections,
+      taskImages,
+      history: scope.history,
+      historyLoading: scope.historyLoading,
+      historyError: scope.historyError,
+      onRetryHistory: scope.retryHistory,
+      onContextChange: setChosen,
+      authorizedGames: [...permitted],
+      sessionId: session?.session?.id,
+      canReadLedger,
+      onScopeChange: setActiveScope,
+      onVisibleTicketsChange: setVisibleTickets,
+      error: input.error || scope.orderError || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
+      onRetry: () => {
+        scope.retryOrders();
+        for (const key of [
+          'tasks',
+          'game-workers',
+          'game-review-rounds',
+          'game-previews',
+          'task-review-history',
+          'task-review-preview',
+        ])
+          void client.invalidateQueries({ queryKey: [key] });
+      },
+    },
+  };
+}
+
+function useTaskChatContext(
+  jobs: readonly MemberJob[],
+  creatorId?: string,
+  sessionId?: string,
+  gameId?: string,
+): TaskContext | undefined {
+  const dockJobId = useDock((state) => (state.view === 'chat' ? state.openJobId : undefined));
+  const draft = useDock((state) => (state.view === 'chat' ? state.draft : undefined));
+  const conversationJobId = useConversation((state) => state.jobId);
+  const conversation = useQuery<MemberJob>({
+    queryKey: [...conversationJobQueryKey(conversationJobId ?? ''), creatorId, sessionId],
+    enabled: false,
+    queryFn: () => api<MemberJob>(`/jobs/${encodeURIComponent(conversationJobId!)}`, { expectedUserId: creatorId }),
+  });
+  const job = taskChatJob(jobs, conversationJobId, dockJobId, draft, conversation.data);
+  const fromPage = job
+    ? {
+        gameId: job.gameId,
+        ...(job.aiurIssueNumber != null ? { ticket: String(job.aiurIssueNumber) } : {}),
+        title: job.plan.title,
+        jobId: job.id,
+      }
+    : gameId
+      ? { gameId: gameId }
+      : undefined;
+  return fromPage;
+}

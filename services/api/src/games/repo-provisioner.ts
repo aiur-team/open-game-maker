@@ -20,8 +20,8 @@ export class NullRepoProvisioner implements RepoProvisioner {
   async provision(game: ProvisionInput): Promise<ProvisionedRepo> {
     this.calls.push(game);
     const path = gameFolder(game.slug);
-    const owner = game.repository?.owner ?? this.#owner;
-    const repo = game.repository?.name ?? this.#repo;
+    const owner = this.#owner;
+    const repo = this.#repo;
     return {
       owner,
       repo,
@@ -36,6 +36,15 @@ export class NullRepoProvisioner implements RepoProvisioner {
 // bot — the commit service creates no repository and needs no per-creator GitHub account.
 export class GitHubRateLimitError extends Error {}
 export class ProvisioningOutcomeUnknownError extends Error {}
+// The commit service answered and refused; its status and error code tell a retry apart from a missing permission.
+export class ProvisioningRefusedError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+  ) {
+    super(`commit service refused create_game (${status}${code ? ` ${code}` : ''})`);
+  }
+}
 
 export class CommitServiceRepoProvisioner implements RepoProvisioner {
   readonly #baseUrl: string;
@@ -45,13 +54,13 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
   readonly #fetch: typeof fetch;
 
   constructor(input: {
-    baseUrl: string;
+    baseUrl: string | undefined; // unset in the prod API role (#3310), which mounts no game creation
     token: string;
     instanceRepo: { owner: string; name: string };
     templateRef?: string;
     fetch?: typeof fetch;
   }) {
-    this.#baseUrl = input.baseUrl.replace(/\/$/, '');
+    this.#baseUrl = (input.baseUrl ?? '').replace(/\/$/, '');
     this.#token = input.token;
     this.#instanceRepo = input.instanceRepo;
     this.#templateRef = input.templateRef ?? 'game-2d@1';
@@ -71,13 +80,15 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
           visibility: game.visibility,
           templateRef: this.#templateRef,
         }),
-        signal: AbortSignal.timeout(20_000),
+        // A new vendored core set can require downloading its archives and resolving the lockfile before merge.
+        signal: AbortSignal.timeout(180_000),
       });
     } catch (error) {
       throw new ProvisioningOutcomeUnknownError('commit outcome is unknown', { cause: error });
     }
     const result = (await response.json().catch(() => null)) as {
       ok?: boolean;
+      error?: unknown;
       sha?: unknown;
       verdict?: { reasons?: { detail?: string }[] };
     } | null;
@@ -87,11 +98,12 @@ export class CommitServiceRepoProvisioner implements RepoProvisioner {
     if (response.status >= 500 || (response.ok && result?.ok !== true && result?.ok !== false)) {
       throw new ProvisioningOutcomeUnknownError('commit service outcome is unknown');
     }
-    if (!response.ok || result?.ok !== true) throw new Error(`commit service refused create_game (${response.status})`);
+    if (!response.ok || result?.ok !== true)
+      throw new ProvisioningRefusedError(response.status, typeof result?.error === 'string' ? result.error : undefined);
     if (typeof result.sha !== 'string' || !/^[0-9a-f]{40}$/.test(result.sha)) {
       throw new ProvisioningOutcomeUnknownError('commit service returned an invalid create commit');
     }
-    const { owner, name } = game.repository ?? this.#instanceRepo;
+    const { owner, name } = this.#instanceRepo;
     return {
       owner,
       repo: name,

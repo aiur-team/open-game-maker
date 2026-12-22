@@ -1,0 +1,13 @@
+{
+  "id": "NgLogoLandscape.dc.html",
+  "order": 236544,
+  "board": {
+    "x": 7050,
+    "y": 0,
+    "w": 844,
+    "h": 390,
+    "title": "10 Logo chat, landscape",
+    "page": "newgame",
+    "is_interactive": true
+  }
+}

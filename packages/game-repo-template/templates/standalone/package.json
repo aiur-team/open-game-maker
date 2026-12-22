@@ -1,0 +1,28 @@
+{
+  "name": "standalone-game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "stage": "node scripts/stage.ts",
+    "typecheck": "pnpm run stage && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "build": "pnpm run stage && vite build",
+    "test": "pnpm run stage && vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "eslint": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  }
+}

@@ -2,6 +2,7 @@
 export async function withDeadline<T>(
   signal: AbortSignal | undefined,
   request: (signal: AbortSignal) => Promise<T>,
+  timeoutMs = 10_000,
 ): Promise<T> {
   const controller = new AbortController();
   let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -19,7 +20,7 @@ export async function withDeadline<T>(
         timeout = setTimeout(() => {
           reject(new Error('Request timed out'));
           controller.abort();
-        }, 10_000);
+        }, timeoutMs);
       }),
     ]);
   } finally {

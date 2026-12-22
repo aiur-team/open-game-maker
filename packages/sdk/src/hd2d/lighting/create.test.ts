@@ -79,6 +79,33 @@ describe('quality tiers', () => {
     lights: Array.from({ length: 6 }, (_, i) => ({ ...preset.lights![0]!, id: `lamp${i}` })),
   };
 
+  it('keeps lighting active with fewer lights at the minimal tier', () => {
+    const { scene, state } = fakePhaserScene();
+    const lighting = createPhaserLighting({ scene }, many, { quality: 'minimal' });
+    lighting.update(0);
+    expect(state.enabled).toBe(true);
+    expect(state.images).toHaveLength(2);
+    expect(state.lights).toHaveLength(2);
+    lighting.dispose();
+  });
+
+  it('limits native three.js point lights as quality decreases', () => {
+    const scene = new Scene();
+    const lighting = createThreeLighting(
+      { renderer: {} as WebGLRenderer, scene, camera: new OrthographicCamera() },
+      many,
+      { quality: 'high' },
+    );
+    const count = () => scene.children.filter((child) => child instanceof PointLight).length;
+    expect(count()).toBe(8);
+    lighting.setQuality('low');
+    expect(count()).toBe(4);
+    lighting.setQuality('minimal');
+    expect(count()).toBe(2);
+    lighting.dispose();
+    expect(count()).toBe(0);
+  });
+
   it('caps three.js lights per tier and restores them after off', () => {
     const scene = new Scene();
     const lighting = createThreeLighting(

@@ -8,6 +8,26 @@ import { GlassButton, GlassOrb, GlassPane, GlassSlider } from '../../components/
 import type { GameFrameController } from './frame';
 import './replay-viewer.css';
 
+/** The editor's Replay toggle and, while open, the viewer beside it. */
+export function ReplayControls({
+  frame,
+  open,
+  onOpenChange,
+}: {
+  frame: GameFrameController;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+}) {
+  return (
+    <>
+      <GlassButton className="replay-viewer-toggle" onClick={() => onOpenChange(!open)} aria-expanded={open}>
+        Replay
+      </GlassButton>
+      {open && <ReplayViewer frame={frame} onClose={() => onOpenChange(false)} />}
+    </>
+  );
+}
+
 /** A compact editor panel that scrubs the running game using the replay's original assets. */
 export function ReplayViewer({ frame, onClose }: { frame: GameFrameController; onClose(): void }) {
   const [replay, setReplay] = useState<ReplayRecord>();

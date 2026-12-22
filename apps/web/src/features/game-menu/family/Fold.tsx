@@ -11,6 +11,7 @@ export function Fold({
   title,
   sub,
   children,
+  grouped = false,
 }: {
   open: boolean;
   onToggle(): void;
@@ -19,10 +20,12 @@ export function Fold({
   title: ReactNode;
   sub?: string;
   children: ReactNode;
+  grouped?: boolean;
 }) {
+  const Container = grouped ? 'li' : 'div';
   return (
-    <div className="mf-fold">
-      <GlassMenuItem aria-expanded={open} onClick={onToggle}>
+    <Container className={grouped ? 'mf-fold mf-version-fold' : 'mf-fold'}>
+      <GlassMenuItem className={grouped ? 'ogm-user-row' : undefined} aria-expanded={open} onClick={onToggle}>
         {icon ? (
           <span className="mf-tint" style={{ '--k': tint } as CSSProperties}>
             <Icon name={icon} />
@@ -35,6 +38,6 @@ export function Fold({
         <Icon name="caretRight" />
       </GlassMenuItem>
       {open ? <div className="mf-fold-body">{children}</div> : null}
-    </div>
+    </Container>
   );
 }

@@ -31,10 +31,16 @@ export function diffPaths(a: unknown, b: unknown, path = '', out: string[] = [],
 
 async function serialized(frame: Frame | Page): Promise<{ state?: unknown; error?: string }> {
   return frame.evaluate(() => {
-    const gm = (window as unknown as { __gm?: { renderGameToText?(): { state?: unknown; truncated?: boolean } } }).__gm;
+    const gm = (
+      window as unknown as {
+        __gm?: { renderGameToText?(): { state?: unknown; stateUnavailable?: boolean; truncated?: boolean } };
+      }
+    ).__gm;
     if (typeof gm?.renderGameToText !== 'function') return { error: 'the game exposes no renderGameToText()' };
     const text = gm.renderGameToText();
-    return text.truncated ? { error: 'the serialized state is over 64 KiB (truncated)' } : { state: text.state };
+    if (text.truncated) return { error: 'the serialized state is over 64 KiB (truncated)' };
+    if (text.stateUnavailable || text.state === undefined) return { error: 'the game exposes no serialized state' };
+    return { state: text.state };
   });
 }
 

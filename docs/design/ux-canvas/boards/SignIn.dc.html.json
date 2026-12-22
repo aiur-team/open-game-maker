@@ -1,0 +1,14 @@
+{
+  "id": "SignIn.dc.html",
+  "order": 2048,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Sign in",
+    "page": "start",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

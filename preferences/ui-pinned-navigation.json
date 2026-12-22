@@ -1,0 +1,15 @@
+{
+  "id": "ui-pinned-navigation",
+  "date": "2026-12-14",
+  "quote": "This is another thing that I've wrestled with for a while. The top nav should always be pinned elements. And if scrolling through a list like this, we can add a blur so that those elements are a little more clear to see, but agents keep on shipping these fully blacked out or separate panes that completely cover whatever the content is under it. That is not what I want. I believe this should already live in the design, but either way. Make sure to improve this.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2974",
+  "scope": "all",
+  "topic": "ui-pinned-navigation",
+  "value": "floating-controls-transparent-scroll-edge",
+  "owner_ticket": 2974,
+  "check": {
+    "kind": "review-only",
+    "reason": "The pinned-navigation browser test checks scrolling and tap-through; visual review checks that content remains visible beneath the controls."
+  },
+  "status": "active"
+}

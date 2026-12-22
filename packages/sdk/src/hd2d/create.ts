@@ -2,6 +2,8 @@ import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
 import type Phaser from 'phaser';
 
 import { linkHd2d } from '../core/hd2d-link.js';
+import { createSceneEmitters, type Hd2dEmitterHandle } from './emitters.js';
+import { findPhaserObject } from './phaser-object.js';
 import { createFocus, type Focus, type FocusTarget } from './focus/index.js';
 import { createLighting, type Lighting, type LightingTarget, type SkyConditions } from './lighting/index.js';
 import {
@@ -9,10 +11,11 @@ import {
   type Particles,
   type ParticlesOptions,
   type ParticlesTarget,
+  type ParticleEffect,
   type WindSettings,
 } from './particles/index.js';
 import { createFrameGovernor, DEFAULT_FRAME_BUDGET, type FrameBudget, type Hd2dQuality } from './quality.js';
-import { emitterEffect, parseHd2dScene, type Hd2dSceneConfig } from './scene.js';
+import { parseHd2dScene, type Hd2dSceneConfig } from './scene.js';
 
 /**
  * What HD-2D draws into. three.js: the renderer, scene and camera the game renders with, and optionally the group
@@ -34,6 +37,8 @@ export interface Hd2d {
   readonly lighting: Lighting;
   readonly focus: Focus;
   readonly particles: Particles;
+  /** Document emitters in scene order; runtime changes do not alter the editor document. */
+  readonly emitters: readonly Hd2dEmitterHandle[];
   readonly quality: Hd2dQuality;
   setQuality(quality: Hd2dQuality): void;
   setWind(wind: Partial<WindSettings>): void;
@@ -61,7 +66,7 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
     if (id === undefined) return undefined;
     return 'three' in target
       ? target.three.scene.getObjectByName(id)
-      : (target.phaser.scene.children.getByName(id) ?? undefined);
+      : findPhaserObject(target.phaser.scene.children.list, id);
   };
   const focusConfig = () => {
     const { mode, target: focusTarget, smoothing, strength, range } = scene.focus;
@@ -83,30 +88,6 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
     particleLook.lighting = scene.lighting;
     particleLook.focus = { config: focusConfig(), depth: scene.particles.focusDepth ?? DEFAULT_FOCUS_DEPTH };
   };
-  const makeParticles = (): Particles => {
-    syncParticleLook();
-    const effects = Object.fromEntries(
-      scene.particles.emitters.map((emitter, index) => [index, emitterEffect(emitter)]),
-    );
-    const particleTarget: ParticlesTarget = 'three' in target ? { three: target.three } : { phaser: target.phaser };
-    const driver = createParticles(particleTarget, {
-      wind: scene.particles.wind,
-      effects,
-      quality,
-      seed,
-      get lighting() {
-        return particleLook.lighting;
-      },
-      get focus() {
-        return particleLook.focus;
-      },
-    });
-    scene.particles.emitters.forEach((emitter, index) =>
-      driver.emit(String(index), { at: emitter.at, intensity: emitter.density ?? 1 }),
-    );
-    return driver;
-  };
-
   const lightingTarget: LightingTarget =
     'three' in target ? { three: target.three } : { phaser: { scene: target.phaser.scene } };
   const core = createLighting(lightingTarget, scene.lighting, { quality, seed });
@@ -123,7 +104,22 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
     },
   };
   let focus = makeFocus();
-  let particles = makeParticles();
+  syncParticleLook();
+  const effects: Record<string, ParticleEffect> = {};
+  const particleTarget: ParticlesTarget = 'three' in target ? { three: target.three } : { phaser: target.phaser };
+  const particles = createParticles(particleTarget, {
+    wind: scene.particles.wind,
+    effects,
+    quality,
+    seed,
+    get lighting() {
+      return particleLook.lighting;
+    },
+    get focus() {
+      return particleLook.focus;
+    },
+  });
+  const emitters = createSceneEmitters(particles, effects, scene.particles.emitters);
 
   const setQuality = (next: Hd2dQuality) => {
     if (next === quality) return;
@@ -142,6 +138,9 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
     get particles() {
       return particles;
     },
+    get emitters() {
+      return emitters.handles;
+    },
     get quality() {
       return quality;
     },
@@ -158,8 +157,12 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
       };
     },
     applyScene(next) {
-      const previous = scene;
-      scene = parseHd2dScene(next);
+      const parsed = parseHd2dScene(next);
+      emitters.assertCapacity(parsed.particles.emitters);
+      if (JSON.stringify(parsed.particles.wind) !== JSON.stringify(scene.particles.wind))
+        particles.setWind(parsed.particles.wind);
+      emitters.apply(parsed.particles.emitters);
+      scene = parsed;
       authored = scene;
       lighting.apply(scene.lighting);
       // A renamed, late-spawned or respawned hero rebinds focus; the same document re-applied repairs a stale one.
@@ -170,11 +173,7 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
         focus.configure(focusConfig());
         focus.setAtmosphere(scene.atmosphere);
       }
-      // Emitters restart from their seeds, so an applied scene draws what a fresh boot of it would.
-      if (JSON.stringify(scene.particles) !== JSON.stringify(previous.particles)) {
-        particles.dispose();
-        particles = makeParticles();
-      } else syncParticleLook();
+      syncParticleLook();
       link.changed();
     },
     update(timeMs) {
@@ -186,6 +185,7 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
     },
     dispose() {
       link.unlink();
+      emitters.apply([]);
       particles.dispose();
       focus.dispose();
       core.dispose();

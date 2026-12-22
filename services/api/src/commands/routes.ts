@@ -1,12 +1,12 @@
+import { randomUUID } from 'node:crypto';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { AiurHttpError } from '@ogm/aiur-client';
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { schema } from '@ogm/db';
-import { eq, isNull } from 'drizzle-orm';
-
 import { CommandAnswerBody, decisionKeyFromMarker } from '@ogm/contracts';
-
+import { actorFromPrincipal } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
+import { reviewGames } from '../games/games.js';
 import { requirePrincipal } from '../app/principal.js';
 import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
@@ -16,13 +16,13 @@ import { reviewDecisionFields, reviewMessage, reviewProblem } from '../reviews/r
 import { tryRecordReview } from '../reviews/store.js';
 import { answerReportApproval, isReportDecision } from '../reports/approval.js';
 import { toGameCommand } from './aiur.js';
-import { currentRung, deliverQueuedAdvance, discardAdvance, queueAdvance } from './advance.js';
-import { queueReviewDelivery, discardReviewDelivery, deliverReview, type ReviewDelivery } from './review-delivery.js';
-import coreRoutes, { hasMissingDeclaredMedia } from './core.js';
-import { findCommand, parseCommand } from '../build-chat/store.js';
+import { currentRung, deliverQueuedAdvance, queueAdvance } from './advance.js';
+import { queueReviewDelivery, deliverReview, deliverVerifiedReview, type ReviewDelivery } from './review-delivery.js';
+import coreRoutes from './core.js';
+import missingMediaRoutes from './missing-media.js';
 import { isForCreator } from '../job-commands/correlate.js';
 import { findGameCommand, listCreatorCommands, listGameCommandPage, listProductQuestions } from './list.js';
-import { gameTicketFilter } from './scope.js';
+import { aiurOff, gameTicketFilter } from './scope.js';
 import {
   beginReviewAnswer,
   bindReviewEpisode,
@@ -30,30 +30,36 @@ import {
   readReviewEpisode,
 } from '../review-rounds/answer-guard.js';
 import { getRound, latestPublishedPrototypeRound, latestRoundForTicket } from '../review-rounds/store.js';
-import { verdictOf } from '../review-rounds/command-verdicts.js';
+import { latestTaskRound } from '../review-rounds/task-links.js';
+import { assignCommandAnswer, releaseCommandAttempt, roundAlreadyHandled } from './round-answer.js';
 import { logReviewFeedRefresh } from '../review-rounds/feed-log.js';
 import { requireCommandOwner } from './owner.js';
-import { dismissInbox, inboxHidden, questionSnapshot, undoInbox } from './dismissals.js';
+import {
+  dismissInbox,
+  gameInboxSource,
+  inboxHidden,
+  questionSnapshot,
+  undoInbox,
+  validInboxSource,
+} from './dismissals.js';
 import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
-
 export const prefix = '/api/v1';
-
 // The Commands inbox (M3): one game's open aiur Commands across its tickets, in the shape the embeddable
 // `<aiur-commands>` component consumes (aiur#7487). A job's Commands answer through the job's Command route; a
 // registered game's Commands have no job and answer through this route, which calls aiur's Decision API directly.
-
 const AnswerCommandBody = CommandAnswerBody.extend({
   // The version the player saw. Aiur refuses an answer to a newer version, so a stale inbox shows its conflict.
   version: z.number().int().positive(),
   change_request: z.boolean().optional(),
 });
-
 export default new Hono<ApiBindings>()
   .route('/', coreRoutes)
+  .route('/', missingMediaRoutes)
   .post('/games/:gameId/commands/:decisionId/dismiss', async (c) => {
     requireCommandOwner(c);
     const game = authorizedCreatorReviewGame(c);
     const deps = c.get('deps');
+    const origin = gameInboxSource(deps.db, game.id);
     const { version } = await parseBody(c, z.object({ version: z.number().int().positive() }));
     const command = await findGameCommand(deps, game, c.req.param('decisionId'));
     if (!command) throw new HttpError(404, 'command_not_found');
@@ -65,9 +71,13 @@ export default new Hono<ApiBindings>()
     const ticket = command.ticket ?? (resolved?.version === command.version ? resolved.ticket : null);
     if (!ticket || !(await gameTicketFilter(deps, game, true))(ticket))
       throw new HttpError(409, 'command_worker_unavailable');
-    const record = dismissInbox(deps.db, `game:${game.id}`, [
-      { id: command.decision_id, version: command.version, ticket },
-    ]);
+    if (!validInboxSource(deps.db, game.id, origin, [ticket])) throw new HttpError(409, 'command_worker_unavailable');
+    const record = dismissInbox(
+      deps.db,
+      `game:${game.id}`,
+      [{ id: command.decision_id, version: command.version, ticket }],
+      origin,
+    );
     if (!record) throw new HttpError(409, 'command_dismissed');
     return c.json({ id: record.id, remainingMs: Math.max(0, dismissalDeadline(record.dismissedAt) - Date.now()) });
   })
@@ -75,8 +85,9 @@ export default new Hono<ApiBindings>()
     requireCommandOwner(c);
     const game = authorizedCreatorReviewGame(c);
     const deps = c.get('deps');
+    const origin = gameInboxSource(deps.db, game.id);
     const { snapshot } = await parseBody(c, z.object({ snapshot: z.string().regex(/^[a-f0-9]{64}$/) }));
-    const questions = await listProductQuestions(deps, game);
+    const questions = await listProductQuestions(deps, game, resourceOrigin(deps.config, c.req.raw));
     if (questionSnapshot(questions) !== snapshot) throw new HttpError(409, 'question_session_changed');
     const allowedTicket = await gameTicketFilter(deps, game, true);
     const commands = await Promise.all(
@@ -90,7 +101,16 @@ export default new Hono<ApiBindings>()
         return { id: command.decision_id, version: command.version, ticket };
       }),
     );
-    const record = dismissInbox(deps.db, `game:${game.id}`, commands);
+    if (
+      !validInboxSource(
+        deps.db,
+        game.id,
+        origin,
+        commands.map((command) => command.ticket),
+      )
+    )
+      throw new HttpError(409, 'question_worker_unavailable');
+    const record = dismissInbox(deps.db, `game:${game.id}`, commands, origin);
     if (!record) throw new HttpError(409, 'question_session_empty');
     return c.json({ id: record.id, remainingMs: Math.max(0, dismissalDeadline(record.dismissedAt) - Date.now()) });
   })
@@ -104,25 +124,19 @@ export default new Hono<ApiBindings>()
   .get('/me/review-games', (c) => {
     const principal = requirePrincipal(c, ['user']);
     if (!isReviewAdmin(c.get('deps'), principal)) throw new HttpError(403, 'forbidden');
-    const games = c
-      .get('deps')
-      .db.select({
-        id: schema.games.id,
-        title: schema.games.title,
-        ownerId: schema.games.ownerId,
-        slug: schema.games.slug,
-      })
-      .from(schema.games)
-      .where(isNull(schema.games.delistedAt))
-      .all();
+    const games = reviewGames(c.get('deps').db, actorFromPrincipal(principal));
     return c.json({ games });
   })
   .get('/games/:gameId/commands', async (c) => {
-    requireCommandOwner(c);
+    const principal = requireCommandOwner(c);
     const game = authorizedReviewGame(c);
-    const principal = requirePrincipal(c, ['user']);
     // A product question waits for a voice session (#612); the game's inbox shows the decisions only.
-    const page = await listGameCommandPage(c.get('deps'), game, principal);
+    const page = await listGameCommandPage(
+      c.get('deps'),
+      game,
+      principal,
+      resourceOrigin(c.get('deps').config, c.req.raw),
+    );
     await logReviewFeedRefresh(
       'game_commands',
       game.id,
@@ -132,9 +146,8 @@ export default new Hono<ApiBindings>()
       c.get('deps').log,
       c.get('deps').reviewLogPath,
     );
-    return c.json(page);
+    return c.json(aiurOff(c.get('deps')) ? { ...page, source: 'off' as const } : page);
   })
-  // The menu's decision inbox: the caller's player-facing Commands across every game they may edit.
   .get('/me/commands', async (c) => {
     requireCommandOwner(c);
     const principal = requirePrincipal(c, ['user']);
@@ -143,6 +156,7 @@ export default new Hono<ApiBindings>()
       principal,
       c.req.query('includeQuestions') === '1',
       c.req.query('owned') === '1',
+      resourceOrigin(c.get('deps').config, c.req.raw),
     );
     await logReviewFeedRefresh(
       'creator_commands',
@@ -154,36 +168,6 @@ export default new Hono<ApiBindings>()
       c.get('deps').reviewLogPath,
     );
     return c.json(page);
-  })
-  .post('/games/:gameId/commands/:decisionId/missing-media', async (c) => {
-    requireCommandOwner(c);
-    const game = authorizedCreatorReviewGame(c);
-    const deps = c.get('deps');
-    const command = await findGameCommand(deps, game, c.req.param('decisionId'));
-    if (!command || !command.ticket) throw new HttpError(404, 'command_not_found');
-    if (command.options.every((option) => option.media || option.audio || option.audioClips?.length || option.playable))
-      throw new HttpError(409, 'media_present');
-    const client = await deps.aiurClientForGame(game.id);
-    const decision = await client.decision(command.decision_id);
-    // A declared attachment may still be copying to the blob store. Do not report it as absent.
-    const stored = command.job_id ? findCommand(deps.sqlite, command.job_id, command.command_id) : null;
-    const original = stored ? parseCommand(stored) : null;
-    const missing = command.options.filter(
-      (option) => !option.media && !option.audio && !option.audioClips?.length && !option.playable,
-    );
-    const undeclared = missing.filter(
-      (option) => !original?.options.some((item) => item.id === option.id && (item.media_id || item.playable)),
-    );
-    if (!undeclared.length || !hasMissingDeclaredMedia(decision, { ...command, options: undeclared }))
-      throw new HttpError(409, 'media_unavailable');
-    const receipt = await client.message(
-      command.ticket,
-      'This creator review is missing media. Please add media for every option and resend it.',
-      `review-media:${command.decision_id}:${command.version}`,
-      AbortSignal.timeout(15000),
-    );
-    if (receipt.warning) throw new HttpError(502, 'message_unconfirmed');
-    return c.json({ status: 'asked' });
   })
   // A Command with no job: the player answered one the game's own aiur instance holds. Aiur's canonical Decision API
   // validates the option and the version, so an answer from here lands exactly as one from the aiur dashboard would.
@@ -199,7 +183,7 @@ export default new Hono<ApiBindings>()
     }
     // A game with no daemon row has no aiur instance to answer to; that is a conflict, not a server error.
     const client = await deps.aiurClientForGame(game.id).catch((error: unknown) => {
-      if (error instanceof HttpError) throw new HttpError(409, 'daemon_not_found');
+      if (error instanceof HttpError) throw new HttpError(409, aiurOff(deps) ? 'aiur_off' : 'daemon_not_found');
       throw error;
     });
     // The Command aiur holds is read first: a review answer is checked against its cards, so a client cannot name a
@@ -226,20 +210,10 @@ export default new Hono<ApiBindings>()
     }
     const key = decisionKeyFromMarker(decision.context?.long_context_markdown);
     const round = key ? getRound(deps.db, game.id, key) : null;
-    if (
-      round &&
-      round.ticket === canonical.ticket &&
-      (deps.db.select().from(schema.reviewDismissals).where(eq(schema.reviewDismissals.roundId, round.id)).get() ||
-        deps.db.select().from(schema.olderReviewFeedback).where(eq(schema.olderReviewFeedback.roundId, round.id)).get())
-    )
+    if (round && round.ticket === canonical.ticket && roundAlreadyHandled(deps.db, round.id))
       throw new HttpError(409, 'review_round_answered');
     const older = Boolean(
-      round &&
-      round.ticket === canonical.ticket &&
-      (round.track === 'prototype-publish'
-        ? latestPublishedPrototypeRound(deps.db, game.id)
-        : latestRoundForTicket(deps.db, game.id, round.ticket)
-      )?.id !== round.id,
+      round && round.ticket === canonical.ticket && latestTaskRound(deps.db, round)?.id !== round.id,
     );
     const advance = older ? undefined : body.advance;
     if (
@@ -322,46 +296,49 @@ export default new Hono<ApiBindings>()
           decisionId,
           createdAt: new Date().toISOString(),
           principal: requirePrincipal(c, ['user']).userId,
-          ...(round?.ticket === canonical.ticket ? { reviewRoundId: round.id } : {}),
+          ...(round?.ticket === canonical.ticket
+            ? { reviewRoundId: round.id, version: body.version, linkedRoundAttemptId: randomUUID() }
+            : {}),
           ...(answerOption ? { option: answerOption } : { response: fields!.response }),
           ...(ledgerInput ? { ledgerInput } : {}),
         }
       : undefined;
     const pendingAdvanceId = pendingAdvance ? queueAdvance(deps, pendingAdvance) : undefined;
-    const principalId = requirePrincipal(c, ['user']).userId;
-    const roundHandlesAnswer = Boolean(
-      round &&
-      round.track !== 'prototype-publish' &&
-      round.ticket === canonical.ticket &&
-      verdictOf(
-        {
-          ...decision,
-          active_answer: null,
-          answer: {
-            actor: { kind: 'operator', id: principalId },
-            ...(answerOption ? { option_id: answerOption } : { custom_response: fields?.response }),
-          },
-        },
-        game.ownerId,
-      ),
-    );
-    const delivery: ReviewDelivery | undefined =
-      review && !advance && !roundHandlesAnswer && repo
-        ? {
-            source: { kind: 'game', id: game.id },
-            repo,
-            ticket: canonical.ticket,
-            ...(round?.ticket === canonical.ticket ? { reviewRoundId: round.id } : {}),
-            decisionId,
-            version: body.version,
-            principal: requirePrincipal(c, ['user']).userId,
-            ...(answerOption ? { option: answerOption } : { response: fields!.response }),
-            text: `Creator review:\n${reviewMessage(command.options, review)}`,
-          }
-        : undefined;
-    const deliveryId = delivery ? queueReviewDelivery(deps, delivery) : undefined;
+    const { userId } = requirePrincipal(c, ['user']);
+    const { assignment, delivery, deliveryId } = deps.db.transaction((tx) => {
+      const assignment = assignCommandAnswer(tx, round, decision, game.ownerId, userId, answerOption, fields?.response);
+      const delivery: ReviewDelivery | undefined =
+        !advance && repo && (review || assignment)
+          ? {
+              source: { kind: 'game', id: game.id },
+              repo,
+              ticket: canonical.ticket!,
+              ...(round?.ticket === canonical.ticket
+                ? { reviewRoundId: round.id, linkedRoundAnswer: true, linkedRoundAttemptId: randomUUID() }
+                : {}),
+              ...(assignment ? { forceMessage: true } : {}),
+              ...(assignment === 'round' ? { roundOwnerFallback: true } : {}),
+              decisionId,
+              version: body.version,
+              principal: requirePrincipal(c, ['user']).userId,
+              ...(answerOption ? { option: answerOption } : { response: fields!.response }),
+              text: `Creator review:\n${review ? reviewMessage(command.options, review) : `Selected ${command.options.find((option) => option.id === body.option_id)?.label ?? body.option_id}`}`,
+            }
+          : undefined;
+      const deliveryId = delivery ? queueReviewDelivery({ ...deps, db: tx }, delivery) : undefined;
+      return { assignment, delivery, deliveryId };
+    });
+    const release = () =>
+      releaseCommandAttempt(
+        deps,
+        game.id,
+        assignment && round ? round.id : undefined,
+        decisionId,
+        body.version,
+        deliveryId,
+        pendingAdvanceId,
+      );
     try {
-      // The creator's own answer (#631): aiur refuses the supervisor's `decide` on a decision only a human may take.
       // A review's answer is its like/dislike map; aiur takes one of an option or a response, never both.
       await client.answerAsCreator(decisionId, {
         ticket: canonical.ticket,
@@ -375,23 +352,22 @@ export default new Hono<ApiBindings>()
         ...(fields === undefined || singlePick ? { option: body.option_id } : { response: fields.response }),
       });
     } catch (error) {
-      if (pendingAdvanceId && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
-        discardAdvance(deps, pendingAdvanceId);
+      if (error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status)) release();
       if (guard && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
         discardReviewAnswer(deps.db, game.id, canonical.ticket, guard);
-      if (deliveryId && error instanceof AiurHttpError && [400, 403, 404, 422].includes(error.status))
-        discardReviewDelivery(deps, deliveryId);
       // Another writer answered first: aiur's status is final and the inbox refetches.
       if (error instanceof AiurHttpError && error.status === 409) {
-        if (guard) {
+        if (guard || assignment) {
           const latest = await client.decision(decisionId).catch(() => null);
           if (
             latest &&
             !latest.answer &&
             !latest.active_answer &&
             ['open', 'deferred', 'pending'].includes(latest.decision_status)
-          )
-            discardReviewAnswer(deps.db, game.id, canonical.ticket, guard);
+          ) {
+            if (guard) discardReviewAnswer(deps.db, game.id, canonical.ticket, guard);
+            release();
+          }
         }
         return c.json({ status: 'conflict' as const, by: 'other' as const }, 409);
       }
@@ -407,9 +383,12 @@ export default new Hono<ApiBindings>()
     if (ledgerInput && !tryRecordReview(deps.db, ledgerInput, deps.log))
       throw new HttpError(503, 'review_ledger_pending');
     if (delivery && deliveryId)
-      await deliverReview(deps, deliveryId, delivery, client).catch((error: unknown) =>
-        deps.log({ event: 'command_review_delivery_failed', error: (error as Error).name }),
-      );
+      await (assignment || (round && round.ticket === canonical.ticket) ? deliverVerifiedReview : deliverReview)(
+        deps,
+        deliveryId,
+        delivery,
+        client,
+      ).catch((error: unknown) => deps.log({ event: 'command_review_delivery_failed', error: (error as Error).name }));
     if (review !== undefined && !older) {
       const episode = await readReviewEpisode(
         deps.registry.reviewEpisode,

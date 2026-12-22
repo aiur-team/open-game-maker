@@ -78,7 +78,7 @@ export function CommandsInbox({
           return (
             <li className="commands-inbox-entry" key={command.command_id}>
               <GlassPane className="commands-inbox-item">
-                {isReviewDeck(command) ? (
+                {command.report || isReviewDeck(command) ? (
                   <ReviewRowLink command={command} href={deckHref(gameId, slug, command)} />
                 ) : (
                   <>

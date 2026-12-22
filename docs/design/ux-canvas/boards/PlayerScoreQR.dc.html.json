@@ -1,0 +1,13 @@
+{
+  "id": "PlayerScoreQR.dc.html",
+  "order": 288768,
+  "board": {
+    "x": 5824,
+    "y": 1300,
+    "w": 752,
+    "h": 560,
+    "title": "High score: QR to claim (#2671) · 752×560",
+    "page": "handheld",
+    "is_interactive": true
+  }
+}

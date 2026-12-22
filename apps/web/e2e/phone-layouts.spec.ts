@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
+import { taskCommandId, taskItem } from './support/task-fixtures';
 
 // #629: Kevin's phones. The title scene must reach the bottom of the screen, and a game's spotlight in landscape must
 // show its first decision on arrival with New game clear of the cover and the list.
@@ -48,7 +49,7 @@ test('the title scene reaches the bottom of the screen even when the title box i
   await page.route('**/town/index.html*', (route) => route.fulfill({ contentType: 'text/html', body: '<body>' }));
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
-  const start = page.getByRole('button', { name: 'Start', exact: true });
+  const start = page.getByRole('button', { name: 'Play', exact: true });
   await expect(start).toBeVisible({ timeout: 15_000 });
   // iOS Safari sizes 100svh above its toolbar, which floats over (or hides from) the bottom of the screen; stand in
   // for that gap with a title box shorter than the window.
@@ -79,6 +80,22 @@ for (const [device, viewport] of Object.entries(landscapes)) {
     await page.route('**/api/v1/me/commands**', (route) =>
       route.fulfill({
         json: { commands: commands.map((command) => ({ ...command, game_id: 'g_2', game_title: 'Goblin Cellar' })) },
+      }),
+    );
+    await page.route('**/api/v1/me/tasks', (route) =>
+      route.fulfill({
+        json: {
+          tasks: commands.map((command, index) =>
+            taskItem({
+              ...command,
+              game_id: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e70',
+              game_title: 'Goblin Cellar',
+              command_id: taskCommandId(index + 1),
+              decision_id: taskCommandId(index + 1),
+            }),
+          ),
+          incomplete: false,
+        },
       }),
     );
     await page.setViewportSize(viewport);
@@ -144,7 +161,7 @@ test('keeps the landscape game Play button clear of the pinned Executor chat', a
   await page.setViewportSize(landscapes.iPad);
   await page.goto('/all?spotlight=g_2', { waitUntil: 'domcontentloaded' });
   const bar = page.locator('.executor-chat-bar');
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
   await expect(bar).toBeVisible();
   for (const viewport of [landscapes.iPad, { width: 1280, height: 800 }, landscapes['844 phone']]) {
     await page.setViewportSize(viewport);

@@ -12,9 +12,15 @@ root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
 queue=$root/game-health-requests
 umask 077
 mkdir -p "$queue"
-request=$(mktemp "$queue/pending.XXXXXXXXXX")
-printf '%s\n%s\n' "$game" "$build" > "$request"
-mv -- "$request" "$queue/tick.${request##*.}"
+if node "$(dirname -- "${BASH_SOURCE[0]}")/game-health-queue-state.ts" "$@"; then
+  shopt -s nullglob
+  requests=("$queue"/tick.*)
+  ((${#requests[@]})) || exit 0
+else
+  request=$(mktemp "$queue/pending.XXXXXXXXXX")
+  printf '%s\n%s\n' "$game" "$build" > "$request"
+  mv -- "$request" "$queue/tick.${request##*.}"
+fi
 # If activation fails, retain the request and alert; the next tick will retry it.
 if ! "${OGM_SYSTEMCTL:-systemctl}" --user start --no-block ogm-qa-game-health.service; then
   attention=${OGM_QA_ATTENTION:-}

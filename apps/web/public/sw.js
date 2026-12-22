@@ -32,6 +32,9 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/ogm-build.json' ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
+    url.pathname.startsWith('/blobs/') ||
+    url.pathname === '/_threaded' ||
+    url.pathname.startsWith('/_threaded/') ||
     (request.mode === 'navigate' &&
       /^\/g\/[^/]+\/?$/i.test(url.pathname) &&
       url.searchParams.get('wasmThreads') === '1') ||
@@ -61,7 +64,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) {
+  // town-bake/<hash>/ is content-addressed (#3003), so it joins the durable cache; the unhashed bake path does not.
+  if (
+    (/\/(town\/models|art)\//.test(url.pathname) && !url.pathname.includes('/bake/')) ||
+    url.pathname.startsWith('/town-bake/')
+  ) {
     const assetCache = caches.open(ASSETS);
     const network = assetCache.then(async (cache) => {
       const response = await fetch(request);

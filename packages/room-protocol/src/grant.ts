@@ -1,13 +1,22 @@
 import { randomUUID } from 'node:crypto';
 
-import { LIMITS, RoomGrantSchema, type Role, type RoomGrant } from '@ogm/contracts';
+import { LIMITS, RoomGrantSchema, type Role, type RoomGrant } from '@ogm/contracts/room';
 import { errors, jwtVerify, SignJWT } from 'jose';
 
 /** Clock skew `verifyGrant` tolerates, and no more. */
 export const GRANT_LEEWAY_SEC = 30;
 const MIN_SECRET_BYTES = 32;
 
-export type GrantClaims = { sub: string; roomId: string; gameId: string; role: Role; name: string; ttlSec?: number };
+export type GrantClaims = {
+  sub: string;
+  roomId: string;
+  gameId: string;
+  role: Role;
+  name: string;
+  ttlSec?: number;
+  buildId?: string;
+  deviceId?: string;
+};
 export type GrantResult = { ok: true; grant: RoomGrant } | { ok: false; code: 'GRANT_INVALID' | 'GRANT_EXPIRED' };
 
 /** Accepts the env string as read through @ogm/config, or raw bytes. */

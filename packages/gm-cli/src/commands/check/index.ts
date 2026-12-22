@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { command as assetsCommand } from './assets.js';
+import { checkGameLocation } from '../../check-game-location.js';
+export { checkGameLocation } from '../../check-game-location.js';
 import { command as lookCommand } from '../look/check.js';
-import { gameDir, hasRootGame, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
+import { gameDir, gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 import { checkLoading } from '../../loading-check.js';
 import { checkDescription } from '../../description-check.js';
 import { checkControls } from '../../controls-check.js';
@@ -15,6 +17,7 @@ import { checkPixelScale, fractionalSetScale } from '../../pixel-scale-check.js'
 import { findControlsGame } from '../../controls-manifest.js';
 import { checkImageSlots } from '../../image-slots-check.js';
 import { checkPlayArea } from '../../play-area-check.js';
+import { withApprovedState } from '../../approved-state-check.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
 import { checkPrReview } from '../../pr-review-check.js';
 import {
@@ -160,7 +163,7 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     };
     let hasApprovedScreen = false;
     try {
-      hasApprovedScreen = reviewScreens(game).some(
+      hasApprovedScreen = reviewScreens(gameMetadataDir(game, root)).some(
         (screen) => typeof screen.target === 'string' && hasApprovalPhase(screen.phase),
       );
     } catch {
@@ -239,35 +242,6 @@ export function printGate(ctx: GmContext, result: GateResult): number {
   return result.ok ? EXIT.ok : EXIT.failed;
 }
 
-export function checkGameLocation(cwd: string): { checkDir: string; game: string; standalone: boolean } {
-  try {
-    const root = workspaceRoot(cwd, {});
-    const game = gameDir(cwd, root);
-    const standalone = game === root && existsSync(join(root, 'package.json')) && hasRootGame(root);
-    return { checkDir: standalone ? root : cwd, game, standalone };
-  } catch (error) {
-    rethrowAmbiguousGame(error);
-    // Static checks also work outside a git workspace, but a broken worktree must not bypass game selection.
-    let dir = resolve(cwd);
-    while (true) {
-      let hasGit: boolean;
-      try {
-        const dotGit = join(dir, '.git');
-        // A sandbox can mount an empty .git placeholder above a directory with no repository.
-        hasGit = !lstatSync(dotGit).isDirectory() || readdirSync(dotGit).length > 0;
-      } catch (inspection) {
-        if ((inspection as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-        hasGit = false;
-      }
-      if (hasGit) throw error;
-      const parent = dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-  }
-  return { checkDir: cwd, game: cwd, standalone: false };
-}
-
 export async function runSelected(ctx: GmContext, checks: RunL0Options): Promise<number> {
   const { checkDir } = checkGameLocation(ctx.cwd);
   const verify = await import('@ogm/gm-verify');
@@ -305,7 +279,7 @@ export const command: GmCommand = {
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
     const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
-    const gate = verify.runL0(checkDir);
+    const gate = await withApprovedState(ctx, game, verify.runL0(checkDir), flags.base as string | undefined);
 
     const out: string[] = [];
     const err: string[] = [];

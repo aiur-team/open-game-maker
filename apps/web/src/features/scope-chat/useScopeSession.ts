@@ -1,59 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AgreedScope, ChatCommand, ScopeChoices } from '@ogm/contracts';
+import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 
-import { ApiError } from '../../lib/api/client';
 import { reduceMessagesInArrivalOrder, type StreamedChatMessage } from '../build-chat/stream';
-import { createReplyReader } from '../voice-preferences/reply-reader';
+import { latestWins } from './latest-wins';
+import { scopeTurn, type ScopeTurn } from './scope-transcript';
+import { describeScopeFailure, isDraftFinished, isTransient } from './scope-errors';
 import { scopeTransport, type ScopeTransport } from './transport';
+import { awakeInterval } from '../../lib/awake';
 
-export type ScopeTurn = {
-  id: string;
-  who: 'you' | 'builder';
-  text: string;
-  quickReply?: { jobId: string; command: ChatCommand };
-};
+export type { ScopeTurn } from './scope-transcript';
 export type ScopeStatus = 'connecting' | 'open' | 'agreed' | 'unavailable' | 'error' | 'reauthenticate';
 
 /**
- * Waits between attempts to create the scope session. Creating it waits on the shared aiur daemon, which can stall for
- * a minute under host load (2026-12-09: three attempts on Kevin's phone failed this way), so a transient refusal is
- * retried while the screen still says Connecting.
+ * Waits between attempts to create the scope session. Retry a transient refusal while the conversation is connecting.
  */
 export const CREATE_RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 20_000] as const;
-
-/** A failure that a later attempt can fix: the API's own retryable refusal, a proxy timeout, or a dropped request. */
-export function isTransient(cause: unknown): boolean {
-  if (!(cause instanceof ApiError)) return cause instanceof TypeError;
-  return cause.status === 429 || cause.status === 502 || cause.status === 504 || isDraftScopeUnavailable(cause);
-}
-
-function isDraftScopeUnavailable(cause: ApiError): boolean {
-  return (
-    cause.status === 503 &&
-    Boolean(cause.body) &&
-    typeof cause.body === 'object' &&
-    (cause.body as { error?: unknown }).error === 'draft_scope_unavailable'
-  );
-}
 
 export function useScopeSession(gameId: string, choices: ScopeChoices, transport: ScopeTransport = scopeTransport) {
   const [sessionId, setSessionId] = useState<string>();
   const [jobId, setJobId] = useState<string>();
   const [scope, setScope] = useState<AgreedScope>();
+  const [frozen, setFrozen] = useState(false);
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
   const [status, setStatus] = useState<ScopeStatus>('connecting');
+  const [serverThinking, setServerThinking] = useState(false);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   // What the creator says before the draft opens (or after it was lost) waits here and goes out once a draft is open.
   const [queued, setQueued] = useState<ScopeTurn[]>([]);
+  const [queueError, setQueueError] = useState('');
   const queuedCount = useRef(0);
   const flushing = useRef(false);
-  const latestScope = useRef<string | undefined>(undefined);
   const retainDraft = useRef(false);
+  const refreshRef = useRef<() => Promise<void>>(async () => undefined);
   const choicesKey = JSON.stringify(choices);
   const addMessage = useCallback(
     (message: StreamedChatMessage) => setMessages((existing) => reduceMessagesInArrivalOrder(existing, message)),
+    [],
+  );
+  const removeMessage = useCallback(
+    (id: string) => setMessages((existing) => existing.filter((message) => message.id !== id)),
     [],
   );
   const confirmQuickReply = useCallback((replyJobId: string, id: string, optionId: string) => {
@@ -68,37 +55,32 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
 
   useEffect(() => {
     let current = true;
-    const reader = createReplyReader(0);
-    let refreshing = false;
     let stopStream: (() => void) | undefined;
-    let poll: ReturnType<typeof setInterval> | undefined;
+    let stopPoll: (() => void) | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let sessionIdForCleanup: string | undefined;
+    let streamVersion = 0;
 
-    const refresh = async (id: string) => {
-      if (refreshing) return;
-      refreshing = true;
-      try {
-        const session = await transport.getSession(gameId, id);
-        if (!current) return;
-        if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
-          const next = JSON.stringify(session.scope);
-          if (latestScope.current === next) return;
-          latestScope.current = next;
-          setScope(session.scope);
-          setStatus('agreed');
-          setError('');
-        } else if (session.status === 'abandoned') {
-          setStatus('error');
-          setError('This scope conversation was closed.');
-        } else {
-          setStatus('open');
-          setError('');
-        }
-      } finally {
-        refreshing = false;
+    const refresh = latestWins(async () => {
+      const readVersion = streamVersion;
+      const session = await transport.getSession(gameId, sessionIdForCleanup!);
+      if (!current || readVersion !== streamVersion) return;
+      setServerThinking(Boolean(session.thinking));
+      if (session.attached || session.status === 'promoted') setFrozen(true);
+      if ((session.status === 'agreed' || session.status === 'promoted') && session.scope) {
+        const next = session.scope;
+        setScope((existing) => (sameScope(existing, next) ? existing : next));
+        setStatus('agreed');
+        setError('');
+      } else if (session.status === 'abandoned') {
+        setStatus('error');
+        setError('This scope conversation was closed.');
+      } else {
+        setScope(undefined);
+        setStatus('open');
+        setError('');
       }
-    };
+    });
 
     const create = (retries: number) =>
       transport
@@ -114,7 +96,13 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     const pollFailed = (cause: unknown) => {
       if (!isTransient(cause)) handleError(cause);
     };
-    void create(0);
+    const read = () => refresh().catch(pollFailed);
+    refreshRef.current = read;
+    const reread = () => void read();
+    // StrictMode tears down its first effect before this microtask; avoid creating a draft for that probe.
+    void Promise.resolve().then(() => {
+      if (current) return create(0);
+    });
 
     function opened({ sessionId: createdSessionId, jobId: createdJobId }: { sessionId: string; jobId: string }) {
       if (!current) {
@@ -125,61 +113,30 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
       setSessionId(createdSessionId);
       setJobId(createdJobId);
       setStatus('open');
-      stopStream = transport.subscribe(createdJobId, (message, live) => {
-        if (current) {
-          if (live) reader.push(message);
-          addMessage(message);
-        }
+      stopStream = transport.subscribe(createdJobId, (message) => {
+        if (!current) return;
+        streamVersion += 1;
+        setServerThinking(true);
+        addMessage(message);
+        reread();
       });
-      void refresh(createdSessionId).catch(pollFailed);
-      poll = setInterval(() => void refresh(createdSessionId).catch(pollFailed), 2_000);
+      reread();
+      stopPoll = awakeInterval(reread, 30_000);
     }
 
     function handleError(cause: unknown) {
       if (!current) return;
-      if (
-        cause instanceof ApiError &&
-        cause.status === 401 &&
-        cause.body &&
-        typeof cause.body === 'object' &&
-        'error' in cause.body &&
-        cause.body.error === 'fresh_sign_in_required'
-      ) {
-        setStatus('reauthenticate');
-        return;
-      }
-      if (
-        cause instanceof ApiError &&
-        cause.status === 402 &&
-        cause.body &&
-        typeof cause.body === 'object' &&
-        'window' in cause.body &&
-        cause.body.window === 'week' &&
-        'resetsAt' in cause.body &&
-        typeof cause.body.resetsAt === 'string'
-      ) {
-        setStatus('unavailable');
-        setError(
-          `The interim new-game limit is exhausted. The limit resets ${new Date(cause.body.resetsAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.`,
-        );
-      } else if (
-        isTransient(cause) ||
-        (cause instanceof ApiError && (cause.status === 402 || cause.status === 404 || cause.status === 503))
-      ) {
-        setStatus('unavailable');
-        setError('The builder is unavailable right now. Try again later.');
-      } else {
-        setStatus('error');
-        setError('The builder lost the conversation. Try again.');
-      }
+      const failure = describeScopeFailure(cause);
+      setStatus(failure.status);
+      setError(failure.error);
     }
 
     return () => {
       current = false;
+      refreshRef.current = async () => undefined;
       clearTimeout(retry);
-      clearInterval(poll);
+      stopPoll?.();
       stopStream?.();
-      reader.dispose();
       if (sessionIdForCleanup && !retainDraft.current) {
         void transport.abandonSession(gameId, sessionIdForCleanup).catch(() => undefined);
       }
@@ -199,55 +156,57 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
 
   const send = useCallback(
     async (text: string, attachments?: string[]) => {
-      if (!jobId || status === 'unavailable' || status === 'error') return queue([text]);
-      addMessage(await (attachments ? transport.postText(jobId, text, attachments) : transport.postText(jobId, text)));
+      if (frozen) throw new Error('The plan has been saved. Continue with Make the plan.');
+      if (!jobId || queueError || status === 'unavailable' || status === 'error') return queue([text]);
+      try {
+        const posted = await (attachments
+          ? transport.postText(jobId, text, attachments)
+          : transport.postText(jobId, text));
+        addMessage(posted);
+        return posted;
+      } catch (cause) {
+        if (isDraftFinished(cause)) setFrozen(true);
+        throw cause;
+      }
     },
-    [addMessage, jobId, queue, status, transport],
+    [addMessage, frozen, jobId, queue, queueError, status, transport],
   );
 
   useEffect(() => {
     const next = queued[0];
-    if (!jobId || (status !== 'open' && status !== 'agreed') || !next || flushing.current) return;
+    if (frozen || !jobId || queueError || (status !== 'open' && status !== 'agreed') || !next || flushing.current)
+      return;
     flushing.current = true;
     transport
       .postText(jobId, next.text)
       .then((message) => {
+        flushing.current = false;
         addMessage(message);
         setQueued((existing) => existing.filter(({ id }) => id !== next.id));
       })
-      .catch(() => undefined)
-      .finally(() => {
+      .catch(() => {
         flushing.current = false;
+        setQueueError('Your message could not be sent. Try again to keep talking.');
       });
-  }, [addMessage, jobId, queued, status, transport]);
+  }, [addMessage, frozen, jobId, queued, queueError, status, transport]);
 
   // Keep stream order when multiple messages share a timestamp.
   const orderedMessages = useMemo(
     () => [...messages].sort((first, second) => Date.parse(first.at) - Date.parse(second.at)),
     [messages],
   );
-  const transcript = useMemo(
-    () =>
-      orderedMessages.flatMap<ScopeTurn>(({ id, actor, text, job_id: replyJobId, command }) => {
-        if (actor === 'system') return [];
-        // Single text choices can be answered in the interview. Media and multi-pick reviews need their review surface.
-        if (
-          actor === 'agent' &&
-          command &&
-          command.choice_kind !== 'media' &&
-          command.pick !== 'many' &&
-          command.options.length > 0 &&
-          command.options.every((option) => !option.media_id && !option.playable)
-        ) {
-          return [{ id, who: 'builder', text: command.question, quickReply: { jobId: replyJobId, command } }];
-        }
-        return text ? [{ id, who: actor === 'creator' ? 'you' : 'builder', text }] : [];
-      }),
-    [orderedMessages],
-  );
+  const transcript = useMemo(() => orderedMessages.flatMap(scopeTurn), [orderedMessages]);
+  const lastActor = orderedMessages.filter((message) => message.actor !== 'system').at(-1)?.actor;
+  const thinking =
+    !frozen &&
+    !queueError &&
+    (status === 'connecting' ||
+      ((status === 'open' || status === 'agreed') &&
+        (serverThinking || queued.length > 0 || lastActor === 'creator' || (status === 'open' && !lastActor))));
 
   // A new draft carries the creator's messages and agreed choices forward as text.
   const tryAgain = useCallback(() => {
+    retainDraft.current = false;
     const said = transcript.flatMap(({ who, text, quickReply }) => {
       if (who === 'you') return [text];
       const command = quickReply?.command;
@@ -258,14 +217,15 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     setSessionId(undefined);
     setJobId(undefined);
     setScope(undefined);
+    setFrozen(false);
     setMessages([]);
     setQueued((existing) => [
       ...said.map((text) => ({ id: `queued-${(queuedCount.current += 1)}`, who: 'you' as const, text })),
       ...existing,
     ]);
-    latestScope.current = undefined;
     setStatus('connecting');
     setError('');
+    setQueueError('');
     setAttempt((current) => current + 1);
   }, [transcript]);
 
@@ -273,14 +233,22 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     sessionId,
     jobId,
     scope,
+    frozen,
     turns: [...transcript, ...queued],
     messages,
-    status,
-    error,
+    status: queueError ? ('error' as const) : status,
+    thinking,
+    error: queueError || error,
     send,
     addMessage,
+    removeMessage,
     confirmQuickReply,
     retain,
+    refresh: () => refreshRef.current(),
     tryAgain,
   };
+}
+
+function sameScope(existing: AgreedScope | undefined, next: AgreedScope): boolean {
+  return existing?.session_id === next.session_id && existing.revision === next.revision;
 }

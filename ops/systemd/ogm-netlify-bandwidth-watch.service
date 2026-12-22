@@ -1,0 +1,15 @@
+[Unit]
+Description=OGM Netlify bandwidth and QA automation watch
+After=network-online.target ogm-api.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm.slice
+EnvironmentFile=-%h/.config/ogm/env/api.env
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+EnvironmentFile=%h/.config/ogm/env/netlify-bandwidth-watch.env
+ExecStart=@REPO@/ops/bin/ogm-netlify-bandwidth-watch
+NoNewPrivileges=yes
+UMask=0077
+TimeoutStartSec=1min

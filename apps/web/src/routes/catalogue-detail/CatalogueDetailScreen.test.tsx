@@ -10,16 +10,16 @@ vi.mock('../../components/glass', async (importOriginal) => {
     ...actual,
     AnimationPreview: ({
       rigSource,
-      defaultRigSource,
+      fallbackRigSource,
       onCompareChange,
     }: {
       rigSource?: string;
-      defaultRigSource?: string;
+      fallbackRigSource?: string;
       onCompareChange?(value: boolean): void;
     }) => (
       <div>
         <span>Rig: {rigSource ?? 'none'}</span>
-        <span>Stand-in: {defaultRigSource ?? 'none'}</span>
+        <span>Stand-in: {fallbackRigSource ?? 'none'}</span>
         <button type="button" onClick={() => onCompareChange?.(true)}>
           Compare two
         </button>
@@ -228,22 +228,27 @@ it('loads an explicitly supplied game rig through the catalogue before offering 
   expect(screen.getByRole('heading', { name: 'Compare' })).toBeVisible();
 });
 
-it('uses a compatible model when an animation library has no model of its own', async () => {
+it('offers a compatible rig from another pack and uses a model as fallback for motion-only libraries', async () => {
   const animation = {
     ...item('motion', 'animation'),
     targetRigId: 'rig:shared',
     clips: [{ name: 'Walk', duration_s: 1 }],
   };
-  const model = { ...item('knight', 'model'), rigId: 'rig:shared' };
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      async (url: string) =>
-        new Response(JSON.stringify(url.includes('?') ? { assets: [model], facets: {}, nextCursor: null } : animation)),
+  const rig = { ...item('knight', 'model'), pack: { id: 'other', title: 'Other' }, rigId: 'rig:shared' };
+  const match = { ...rig, id: 'mage', previews: { source: '/api/catalog/assets/mage/media/source' } };
+  const mismatch = { ...item('wrong', 'model'), rigId: 'rig:other' };
+  const fetchMock = vi.fn(async (url: string) =>
+    Response.json(
+      url.includes('modelRig=rig%3Ashared')
+        ? { assets: [mismatch, rig, match], facets: {}, nextCursor: null }
+        : animation,
     ),
   );
+  vi.stubGlobal('fetch', fetchMock);
   mount('motion');
-  expect(await screen.findByText('Stand-in: /api/catalog/assets/knight/media/source')).toBeInTheDocument();
+  expect(await screen.findByText('Rig: /api/catalog/assets/knight/media/source')).toBeInTheDocument();
+  expect(screen.getByText('Stand-in: /api/catalog/assets/mage/media/source')).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('modelRig=rig%3Ashared'), expect.anything());
 });
 
 it('compares audio with another accessible catalogue track', async () => {

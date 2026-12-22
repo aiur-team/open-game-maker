@@ -1,3 +1,4 @@
+import { apiMediaProps } from '../../lib/api/origin';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import type { GameManifest } from '@ogm/contracts/browser';
@@ -151,9 +152,9 @@ export function Palette({
                 }}
               >
                 {item.thumbnail ? (
-                  <img src={item.thumbnail} alt="" />
+                  <img {...apiMediaProps(item.thumbnail)} alt="" />
                 ) : asset && /\.(png|jpe?g|webp)(?:\?|$)/i.test(asset.url) ? (
-                  <img src={asset.url} alt="" />
+                  <img {...apiMediaProps(asset.url)} alt="" />
                 ) : asset ? (
                   <SceneryThumbnail key={asset.url} url={asset.url} />
                 ) : (

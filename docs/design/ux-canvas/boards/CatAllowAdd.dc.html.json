@@ -1,0 +1,13 @@
+{
+  "id": "CatAllowAdd.dc.html",
+  "order": 58368,
+  "board": {
+    "x": 3384,
+    "y": 1524,
+    "w": 390,
+    "h": 844,
+    "title": "Allowlist: add",
+    "page": "archive",
+    "radius": 38
+  }
+}

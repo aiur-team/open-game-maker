@@ -1,0 +1,13 @@
+{
+  "id": "ActivityBoardDesktop.dc.html",
+  "order": 83968,
+  "board": {
+    "x": 1520,
+    "y": 2300,
+    "w": 1440,
+    "h": 900,
+    "title": "Activity · board, desktop",
+    "page": "review",
+    "is_interactive": true
+  }
+}

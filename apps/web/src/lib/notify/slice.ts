@@ -1,6 +1,11 @@
+import { apiUrl } from '../api/origin';
 import { useHostStore } from '../../app/store';
 
-export type Toast = { id: number; text: string; play?: { gameId: string; title: string } };
+export type Toast = {
+  id: number;
+  text: string;
+  play?: { gameId: string; title: string };
+};
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
 export type Update = Pick<Toast, 'id' | 'text'> & { gameId?: string; asset?: AssetUpdate };
@@ -68,7 +73,7 @@ export function readUpdates(gameId?: string): void {
     const epoch = ownerEpoch;
     void Promise.all(
       pending.map((update) =>
-        fetch(`/api/v1/notifications/${encodeURIComponent(update.asset!.noticeId)}/read`, {
+        fetch(apiUrl(`/api/v1/notifications/${encodeURIComponent(update.asset!.noticeId)}/read`), {
           method: 'POST',
           credentials: 'include',
           signal: AbortSignal.timeout(10_000),
@@ -101,7 +106,12 @@ export function readUpdates(gameId?: string): void {
 export function setUpdateOwner(owner: string | undefined): void {
   if (read().updateOwner !== owner) {
     ownerEpoch++;
-    write({ updateOwner: owner, updates: [], unreadUpdates: 0, toasts: read().toasts.filter((toast) => !toast.play) });
+    write({
+      updateOwner: owner,
+      updates: [],
+      unreadUpdates: 0,
+      toasts: read().toasts.filter((toast) => !toast.play),
+    });
   }
 }
 

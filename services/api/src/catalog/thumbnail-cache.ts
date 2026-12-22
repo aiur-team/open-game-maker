@@ -7,7 +7,13 @@ import sharp from 'sharp';
 const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
 type Thumbnail = { digest: string; bytes: Buffer; persisted: boolean };
 export type ThumbnailSource = string | Buffer | { identity: string; load(): Promise<Buffer> };
-type Job = { promise: Promise<Thumbnail>; controller: AbortController; subscribers: number; settled: boolean };
+type Job = {
+  promise: Promise<Thumbnail>;
+  controller: AbortController;
+  subscribers: number;
+  settled: boolean;
+  writing: boolean;
+};
 const pending = new Map<string, Job>();
 let active = 0;
 const waiting: { grant(): void }[] = [];
@@ -67,7 +73,13 @@ function subscribe(key: string, job: Job, signal?: AbortSignal): Promise<Thumbna
     };
     const onAbort = () => {
       finish();
-      reject(signal?.reason);
+      if (job.subscribers === 0 && !job.settled && job.writing) {
+        // Drain an in-flight write before the last viewer's cancellation completes.
+        void job.promise.then(
+          () => reject(signal?.reason),
+          () => reject(signal?.reason),
+        );
+      } else reject(signal?.reason);
     };
     signal?.addEventListener('abort', onAbort, { once: true });
     if (signal?.aborted) onAbort();
@@ -130,6 +142,56 @@ async function cached(directory: string, key: string): Promise<Thumbnail | undef
   }
 }
 
+/** A catalogue tile never exceeds this many bytes, so browsing costs the same whatever the original weighs (#3443). */
+export const TILE_MAX_BYTES = 30_000;
+const XMP = `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:ogm="urn:ogm:catalogue" ogm:restriction="${PRIVATE_CATALOGUE_TILE_MARKER}"/></rdf:RDF></x:xmpmeta>`;
+/** Largest first: pixel art keeps lossless at 256 px when it fits, then quality, size and finally motion give way. */
+const TILE_STEPS = [
+  { size: 256, lossless: true, quality: 78, animated: true },
+  { size: 256, lossless: false, quality: 78, animated: true },
+  { size: 256, lossless: false, quality: 55, animated: true },
+  { size: 192, lossless: false, quality: 50, animated: true },
+  { size: 128, lossless: false, quality: 45, animated: true },
+  { size: 128, lossless: false, quality: 45, animated: false },
+  { size: 64, lossless: false, quality: 35, animated: false },
+];
+
+async function encodeTile(input: string | Buffer, pixel: boolean, signal: AbortSignal): Promise<Buffer> {
+  for (const step of TILE_STEPS) {
+    if (step.lossless && !pixel) continue;
+    signal.throwIfAborted();
+    const bytes = await sharp(input, { animated: step.animated, limitInputPixels: 100_000_000 })
+      .rotate()
+      .resize(step.size, step.size, {
+        fit: 'inside',
+        withoutEnlargement: true,
+        kernel: pixel ? 'nearest' : 'lanczos3',
+      })
+      .webp(step.lossless ? { lossless: true } : { quality: step.quality })
+      .withXmp(XMP)
+      .toBuffer();
+    if (bytes.length <= TILE_MAX_BYTES) return bytes;
+  }
+  throw new Error(`thumbnail exceeds ${TILE_MAX_BYTES} bytes`);
+}
+
+async function tileKey(source: ThumbnailSource, pixel: boolean): Promise<string> {
+  const identity = Buffer.isBuffer(source)
+    ? hash(source)
+    : typeof source === 'string'
+      ? await stat(source).then((info) =>
+          [source, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join('\0'),
+        )
+      : source.identity;
+  return hash(`webp-256-v5\0${pixel}\0${identity}`);
+}
+
+/** The persisted tile's size, without generating one: undefined means the next viewer would make it. */
+export async function cachedThumbnailBytes(root: string, source: ThumbnailSource, pixel: boolean) {
+  const directory = await cacheDirectory(root).catch(() => undefined);
+  return directory ? (await cached(directory, await tileKey(source, pixel)))?.bytes.length : undefined;
+}
+
 /** Persist each derivative once; the URL digest names the actual output bytes, not a mutable source path. */
 export async function optimizedThumbnail(
   root: string,
@@ -142,14 +204,7 @@ export async function optimizedThumbnail(
 ): Promise<Thumbnail> {
   const { pixel = false, beforeGenerate, signal } = options;
   signal?.throwIfAborted();
-  const identity = Buffer.isBuffer(source)
-    ? hash(source)
-    : typeof source === 'string'
-      ? await stat(source).then((info) =>
-          [source, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join('\0'),
-        )
-      : source.identity;
-  const key = hash(`webp-256-v4\0${pixel}\0${identity}`);
+  const key = await tileKey(source, pixel);
   const directory = await cacheDirectory(root).catch(() => undefined);
   const existing = directory ? await cached(directory, key) : undefined;
   signal?.throwIfAborted();
@@ -158,7 +213,7 @@ export async function optimizedThumbnail(
   const previous = pending.get(pendingKey);
   if (previous) return subscribe(pendingKey, previous, signal);
   const controller = new AbortController();
-  const job: Job = { promise: undefined!, controller, subscribers: 0, settled: false };
+  const job: Job = { promise: undefined!, controller, subscribers: 0, settled: false, writing: false };
   job.promise = (async () => {
     if (beforeGenerate && !(await beforeGenerate())) throw new Error('private thumbnail protection unavailable');
     return withSlot(controller.signal, async () => {
@@ -167,14 +222,7 @@ export async function optimizedThumbnail(
       if (again) return again;
       const input = typeof source === 'object' && !Buffer.isBuffer(source) ? await source.load() : source;
       controller.signal.throwIfAborted();
-      const pipeline = sharp(input, { animated: true, limitInputPixels: 100_000_000 })
-        .rotate()
-        .resize(256, 256, { fit: 'inside', withoutEnlargement: true, kernel: pixel ? 'nearest' : 'lanczos3' })
-        .webp(pixel ? { lossless: true } : { quality: 78 });
-      pipeline.withXmp(
-        `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:ogm="urn:ogm:catalogue" ogm:restriction="${PRIVATE_CATALOGUE_TILE_MARKER}"/></rdf:RDF></x:xmpmeta>`,
-      );
-      const bytes = await pipeline.toBuffer();
+      const bytes = await encodeTile(input, pixel, controller.signal);
       controller.signal.throwIfAborted();
       if (!bytes.includes(PRIVATE_CATALOGUE_TILE_MARKER)) throw new Error('private thumbnail marker missing');
       const digest = hash(bytes);
@@ -182,7 +230,9 @@ export async function optimizedThumbnail(
       if (directory) {
         try {
           const space = await statfs(directory);
+          controller.signal.throwIfAborted();
           if (space.bavail * space.bsize < 1024 ** 3 + bytes.length * 2) throw new Error('thumbnail disk reserve');
+          job.writing = true;
           await atomicWrite(join(directory, `${digest}.webp`), bytes);
           await atomicWrite(join(directory, `${key}.ref`), digest);
           persisted = true;

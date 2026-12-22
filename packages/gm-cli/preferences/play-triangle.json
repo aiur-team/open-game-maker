@@ -17,5 +17,6 @@
     "kind": "review-only",
     "reason": "Rendered app tests require an icon-only Play action with the accessible name Play. Review new game launch surfaces for GlassPlayButton use."
   },
-  "status": "active"
+  "status": "superseded",
+  "superseded_by": "play-pill-yellow-edit"
 }

@@ -30,6 +30,13 @@ from pathlib import Path
 TOOL = "smallscaleint-subjects@0.1"
 INPUT = "vendor family table (2026-11-29 SmallScaleInt variety audit, 01-inventory.md)"
 REPO = Path(__file__).resolve().parents[2]
+CONTENT_RULES = json.loads((REPO / 'packages/asset-cards/data/smallscaleint-content.v1.json').read_text())['rules']
+
+
+def content_for(pack_id: str, path: str) -> str | None:
+    matches = {rule['subkind'] for rule in CONTENT_RULES
+               if pack_id in rule['packs'] and re.search(rule['pattern'], path, re.IGNORECASE)}
+    return next(iter(matches)) if len(matches) == 1 else None
 
 # Packs whose tiles this table describes, by the scheme their vendor names follow.
 SCHEMES = {
@@ -236,12 +243,13 @@ def subject(pack_id: str, title: str) -> dict | None:
 def describe_tile(card: dict, pack_id: str, now: str) -> bool:
     """Add objects, keywords, pov_fit and the tile layer to one tile card in place; True when it changed."""
     found = subject(pack_id, card.get("title", ""))
-    if found is None or card.get("subkind") != "tile":
+    if found is None or (card.get("subkind") != "tile" and not card.get("sprite", {}).get("tile")):
         return False
     before = json.dumps(card, sort_keys=True)
     describe = card.setdefault("describe", {})
     for field in ("objects", "keywords", "pov_fit"):
-        describe[field] = found[field]
+        existing = [item for item in describe.get(field, []) if field == "keywords" and item.startswith("content-")]
+        describe[field] = list(dict.fromkeys([*existing, *found[field]]))[:12]
     tile = card.setdefault("sprite", {}).setdefault("tile", {"autotile": "none"})
     tile["layer"] = found["layer"]
     if json.dumps(card, sort_keys=True) == before:

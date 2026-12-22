@@ -16,7 +16,14 @@ export type ShimRuntimeV1<Save = unknown, Capabilities extends ShimCapabilitiesV
 
 export type ShimStartupRestoreV1<Save> =
   | { readonly kind: 'available'; readonly save: SaveData<Save> }
-  | { readonly kind: 'pending'; wait(): Promise<SaveData<Save> | undefined> };
+  | {
+      readonly kind: 'pending';
+      wait(): Promise<SaveData<Save> | undefined>;
+      /** Release first-frame gating after a family-specific bounded wait. */
+      releaseHold?(): void;
+      /** Continue observing the original restore after the bounded wait. */
+      late?(): Promise<SaveData<Save> | undefined>;
+    };
 
 type LoadProgress = Extract<GameToHost, { t: 'load.progress' }>['payload'];
 export type ShimLoadProgressV1 = LoadProgress & { phase: Exclude<LoadProgress['phase'], 'ready'> };
@@ -29,6 +36,8 @@ export interface ShimHostV1<Save = unknown> {
   readonly startupRestore?: ShimStartupRestoreV1<Save>;
   onInput(callback: (frame: ActionFrame) => void): () => void;
   loadProgress(progress: ShimLoadProgressV1): void;
+  /** Report a terminal engine failure without passing engine diagnostics or draft credentials to the host. */
+  reportError?(kind: 'startup' | 'runtime', code?: 'runtime-out-of-memory'): void;
   /** Call after an actual first frame. The SDK transport may already be ready for startup restore. */
   ready(): void;
 }

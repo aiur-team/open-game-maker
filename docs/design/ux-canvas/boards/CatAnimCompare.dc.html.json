@@ -1,0 +1,14 @@
+{
+  "id": "CatAnimCompare.dc.html",
+  "order": 52224,
+  "board": {
+    "x": 940,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Animation compare",
+    "page": "catalogue",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

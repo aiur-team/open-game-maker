@@ -1,22 +1,33 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import sharp from 'sharp';
 import { expect, it, vi } from 'vitest';
 
-import { logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
+import {
+  enqueueLogoRequest,
+  logoLookDirection,
+  logoLookReferences,
+  readLogoOptions,
+} from '../../src/new-game/logo-broker.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
-  return { ...fs, readFile: vi.fn(fs.readFile) };
+  return { ...fs, readFile: vi.fn(fs.readFile), rename: vi.fn(fs.rename) };
 });
 
 const fixture = new URL(
   '../../../../packages/asset-cards/test/fixtures/library/packs/kenney-mini-dungeon/',
   import.meta.url,
 );
+
+it('uses the approved new looks and recognizes a previously saved Simple low poly direction', () => {
+  expect(logoLookDirection('stylized-3d')).toMatch(/^Stylized 3D,/);
+  expect(logoLookDirection('photoreal')).toMatch(/^Realistic 3D,/);
+  expect(logoLookDirection('simple-low-poly')).toBe(logoLookDirection('detailed-low-poly'));
+});
 
 it('allows text-only generation when the configured library has no packs directory', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ogm-logo-refs-'));
@@ -171,34 +182,52 @@ it('allows a symlinked packs root but keeps each reference in its own pack', asy
   }
 });
 
-it('accepts separated logos and rejects artwork crossing the cell boundaries', async () => {
-  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-sheet-'));
+it('accepts whole logos one image at a time and rejects artwork cut off at the edge', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-options-'));
   try {
     const done = join(workspace, '.gm-mock', 'done');
     const output = join(workspace, '.gm-mock', 'new-game-logos');
     await Promise.all([mkdir(done, { recursive: true }), mkdir(output, { recursive: true })]);
-    await writeFile(join(done, 'logo.json'), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
     const logo = await sharp({ create: { width: 64, height: 64, channels: 4, background: 'red' } })
       .png()
       .toBuffer();
-    const writeSheet = (offset: number, stride: number) =>
-      sharp({ create: { width: 256, height: 256, channels: 4, background: '#00000000' } })
-        .composite(
-          Array.from({ length: 2 }, (_, index) => ({
-            input: logo,
-            left: offset + index * stride,
-            top: 64,
-          })),
-        )
+    const writeLogo = (index: number, left: number) =>
+      sharp({ create: { width: 128, height: 128, channels: 4, background: '#00000000' } })
+        .composite([{ input: logo, left, top: 32 }])
         .png()
-        .toFile(join(output, 'logo.png'));
+        .toFile(join(output, `logo-${index}.png`));
 
-    await writeSheet(32, 128);
+    await writeLogo(0, 32);
+    expect(await readLogoOptions(workspace, 'logo')).toMatchObject({ state: 'pending', images: [expect.any(Buffer)] });
     vi.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error('Temporary I/O error'), { code: 'EIO' }));
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('pending');
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('ready');
-    await writeSheet(64, 64);
-    expect((await readLogoSheet(workspace, 'logo')).state).toBe('failed');
+    expect((await readLogoOptions(workspace, 'logo')).state).toBe('pending');
+    await writeLogo(1, 64);
+    await writeFile(join(done, 'logo.json'), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
+    const ready = await readLogoOptions(workspace, 'logo');
+    expect(ready.state === 'ready' && ready.images).toHaveLength(1);
+    await writeLogo(0, 64);
+    expect(await readLogoOptions(workspace, 'logo')).toEqual({ state: 'failed', reason: 'invalid_image' });
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
+  }
+});
+
+it('leaves neither the upload nor a partial request behind when queueing fails', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-enqueue-'));
+  try {
+    vi.mocked(rename).mockRejectedValueOnce(Object.assign(new Error('No space left'), { code: 'ENOSPC' }));
+    const request = {
+      id: 'logo',
+      title: 'Lantern Bay',
+      direction: {},
+      references: { paths: [], cards: [] },
+      upload: Buffer.from('png'),
+      expiresAt: Date.now() + 60_000,
+    };
+    await expect(enqueueLogoRequest(workspace, request)).rejects.toThrow('No space left');
+    // The broker deletes an upload only with its claim, so an unqueued one would stay forever.
+    expect(await readdir(join(workspace, '.gm-mock', 'uploads'))).toEqual([]);
+    expect(await readdir(join(workspace, '.gm-mock', 'requests'))).toEqual([]);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }

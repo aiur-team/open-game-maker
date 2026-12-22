@@ -1,0 +1,13 @@
+.ogm-glass-orb.ogm-tone-quiet {
+  width: 44px;
+  height: 44px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ogm-glass-orb.ogm-tone-quiet::after {
+  content: none;
+}

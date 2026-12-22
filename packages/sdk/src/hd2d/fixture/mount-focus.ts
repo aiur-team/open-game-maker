@@ -1,7 +1,7 @@
-import type Phaser from 'phaser';
 import type { Object3D } from 'three';
 
 import { createFocus, DEFAULT_FOCUS, type FocusTarget, type SceneAtmosphere } from '../focus/index.js';
+import { findPhaserObject } from '../phaser-object.js';
 import type { Mount } from './mount.js';
 
 const mountFocus: Mount = (ctx) => {
@@ -20,7 +20,7 @@ const mountFocus: Mount = (ctx) => {
     target = { three: { ...ctx.three!, hero } };
   } else {
     const scene = ctx.phaser!.scene;
-    const hero = scene.children.list.find((object) => (object as Phaser.GameObjects.Image).texture?.key === 'hero');
+    const hero = findPhaserObject(scene.children.list, 'hero');
     target = { phaser: { scene, hero } };
   }
   const focus = createFocus(target, { ...DEFAULT_FOCUS, quality: ctx.quality }, atmosphere);

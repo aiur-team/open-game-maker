@@ -3,7 +3,7 @@ vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { GameMenuProvider, useGameMenu, useGameMenuControls } from './GameMenu';
@@ -24,10 +24,17 @@ vi.mock('../features/worker-builds/useWorkerReviews', () => ({
 vi.mock('../features/worker-builds/usePastTickets', () => ({
   usePastTickets: () => ({ tickets: [], error: false, loading: false }),
 }));
+vi.mock('../features/game-menu/useTasks', () => ({
+  useTasks: () => ({ tasks: [], error: false, loading: false, denied: false }),
+}));
 vi.mock('../features/commands-inbox/commands', () => ({
   useCoreReviewCommands: () => ({ commands: [], targets: [], error: false, loading: false }),
   useCreatorReviewCommands: () => ({ commands: [], error: false, loading: false }),
   useCreatorCommands: () => ({ commands: [], sessions: [] }),
+}));
+vi.mock('../features/executor-thread/thread', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/executor-thread/thread')>()),
+  useThreadAccess: () => false,
 }));
 const account = vi.hoisted(() => ({ creator: false }));
 vi.mock('../lib/api/session', () => ({
@@ -133,6 +140,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Stands in for the room invite: a created room hands the player to its lobby the way GameScreen's activateRoom does. */
+function RoomInviteControls() {
+  const navigate = useNavigate();
+  const controls = useMemo(
+    () => ({
+      actions: [],
+      extras: [
+        <button
+          key="invite"
+          className="menu-circle"
+          type="button"
+          aria-label="Invite"
+          onClick={() =>
+            void navigate({ search: '?v=main&room=room-1' }, { replace: true, state: { joinedRoom: 'room-1' } })
+          }
+        />,
+      ],
+    }),
+    [navigate],
+  );
+  useGameMenuControls(controls);
+  return null;
+}
+
 describe('StudioMenu inside the pause panel', () => {
   it('opens the global menu independently of the pause panel', async () => {
     renderGame();
@@ -221,5 +252,34 @@ describe('StudioMenu inside the pause panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Toggle more' }));
 
     expect(screen.getByTestId('more-host')).toContainElement(screen.getByRole('button', { name: 'Invite pending' }));
+  });
+});
+
+describe('StudioMenu over a room handoff', () => {
+  // Before the bridge handshake no pause panel hosts the Menu orb, so a creator's tap opens the studio menu. An invite
+  // from there must not leave that menu over the room's lobby, where it takes the host's Ready tap (#3393).
+  it('closes the studio menu when an invite from it hands the player to the room lobby', async () => {
+    account.creator = true;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Promise<Response>(() => {})),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter initialEntries={['/g/game-1']}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <RoomInviteControls />
+          </GameMenuProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Menu' }));
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Invite' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull());
   });
 });

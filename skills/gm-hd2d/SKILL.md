@@ -125,4 +125,5 @@ SDK does not check this, and a size mismatch lights the wrong pixels.
 - Clips of the procedural test scene, both renderers at both tiers, are in `docs/research/2026-11-21-hd2d/engine/`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § 3D to 2D](../gm-core/references/external-resources.md#3d-to-2d).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm perf`.

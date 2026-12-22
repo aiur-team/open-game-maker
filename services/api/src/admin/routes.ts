@@ -8,22 +8,23 @@ import { z } from 'zod';
 
 import { daemonPaths, unitName } from '@ogm/builder';
 import { schema } from '@ogm/db';
-import { authorize, type Action, type Actor } from '@ogm/policy';
+import type { Actor } from '@ogm/policy';
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
-import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
-import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { markOpened } from '../auth/mail-admin-inbox.js';
+import { qaUserIds, withoutQaInvitations } from '../auth/qa-accounts.js';
 import { allowanceRemaining } from '../budget/allowance.js';
 import { BUDGET_SETTINGS_ID, getBudgetSettings } from '../budget/settings.js';
-import { findGame, findVisibleGame, gameResponse } from '../games/games.js';
+import { findGame, findVisibleGame, gameResponse, listsGame } from '../games/games.js';
 import { registerExistingGame } from '../games/register.js';
 import { invitationResponse } from '../invites/invites.js';
 import { budgetAccount, budgetAccounts, budgetDefaults, budgetOverview } from '../budget/accounts.js';
 import { mailRecipients } from './emails.js';
+import { admin } from './authorization.js';
+import { gameImportRoutes } from './game-imports.js';
 import { instanceBuilds } from './builds.js';
 import { readIntake } from './intake-status.js';
 import {
@@ -50,18 +51,6 @@ function mailToRecipient(recipients: string[]) {
   return inArray(sql`lower(${schema.mailOutbox.to})`, recipients);
 }
 
-// Without an `ownerId`, `game.delist` is admin-only, so a game's owner cannot relist what an admin delisted.
-function admin(c: Context<ApiBindings>, action: Action): Actor {
-  const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-  requireAuthorization(authorize(actor, action));
-  // The browser's session state can lag behind the credentials sent with this request.
-  const expectedUserId = c.req.header('x-ogm-expected-user-id');
-  if (expectedUserId !== undefined && expectedUserId !== actor.userId) {
-    throw new HttpError(409, 'admin_account_changed');
-  }
-  return actor;
-}
-
 /* Admin > Games lists every game to a platform admin, so its row actions must reach them too. */
 function oversightGame(db: Parameters<typeof findGame>[0], actor: Actor, id: string) {
   return actor.platformRole !== 'none' ? findGame(db, id) : findVisibleGame(db, id, actor);
@@ -77,6 +66,7 @@ function budgetChanged(c: Context<ApiBindings>, userIds: string[]): void {
 }
 
 const routes = new Hono<ApiBindings>()
+  .route('/game-imports', gameImportRoutes)
   // Every play and room invitation on the instance; any admin may revoke one.
   .get('/invites', (c) => {
     admin(c, 'admin.members.manage');
@@ -86,7 +76,7 @@ const routes = new Hono<ApiBindings>()
       .from(schema.invitations)
       .orderBy(desc(schema.invitations.createdAt))
       .all();
-    return c.json({ invitations: invitations.map(invitationResponse) });
+    return c.json({ invitations: withoutQaInvitations(c.get('deps').db, invitations).map(invitationResponse) });
   })
   .delete('/invites/:id', (c) => {
     admin(c, 'admin.members.manage');
@@ -162,7 +152,7 @@ const routes = new Hono<ApiBindings>()
     return c.json(budgetOverview(c.get('deps'), new Date()));
   })
   .get('/games', (c) => {
-    admin(c, 'game.delist');
+    const listed = listsGame(admin(c, 'game.delist'));
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')
@@ -180,24 +170,28 @@ const routes = new Hono<ApiBindings>()
       .orderBy(desc(schema.games.createdAt))
       .all();
     return c.json({
-      games: games.map(({ game, publishedReleaseId, publishedVersion }) => ({
-        ...gameResponse(game),
-        publishedReleaseId,
-        publishedVersion,
-      })),
+      games: games
+        .filter(({ game }) => listed(game))
+        .map(({ game, publishedReleaseId, publishedVersion }) => ({
+          ...gameResponse(game, c.get('deps').db),
+          publishedReleaseId,
+          publishedVersion,
+        })),
     });
   })
   .get('/games/:id/early-access', (c) => {
     admin(c, 'admin.members.manage');
     const db = c.get('deps').db;
     const game = findGame(db, c.req.param('id'));
+    const qa = qaUserIds(db);
     return c.json({
       userIds: db
         .select({ userId: schema.gameEarlyAccess.userId })
         .from(schema.gameEarlyAccess)
         .where(eq(schema.gameEarlyAccess.gameId, game.id))
         .all()
-        .map((row) => row.userId),
+        .map((row) => row.userId)
+        .filter((userId) => !qa.has(userId)),
     });
   })
   .post('/games/:id/early-access', async (c) => {
@@ -274,12 +268,13 @@ const routes = new Hono<ApiBindings>()
       repo: body.repo,
       daemon: { ...body.daemon, unit, envFile },
       ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
+      instanceAudience: deps.config.instanceAudience,
       repoVisibility: body.repoVisibility,
     });
     // The daemon row is the registration's other half: the operator sees which port and checkout now answer for it.
     return c.json(
       {
-        ...gameResponse(game),
+        ...gameResponse(game, deps.db),
         descriptionCheck: body.description === undefined ? 'unchecked' : 'declared',
         daemon: {
           slug: game.slug,
@@ -302,7 +297,7 @@ const routes = new Hono<ApiBindings>()
         .run();
       if (!game.delistedAt) invalidateArtifactGrants(tx, 'game', game.id);
     });
-    return c.json(gameResponse(findGame(db, game.id)));
+    return c.json(gameResponse(findGame(db, game.id), db));
   })
   .post('/games/:id/relist', (c) => {
     const { db } = c.get('deps');
@@ -315,7 +310,7 @@ const routes = new Hono<ApiBindings>()
           .values({ gameId: game.id, gameSlug: game.slug, createdAt: new Date().toISOString() })
           .run();
     });
-    return c.json(gameResponse(findGame(db, game.id)));
+    return c.json(gameResponse(findGame(db, game.id), db));
   })
   .post('/games/:id/flag-abuse', async (c) => {
     const { db } = c.get('deps');
@@ -339,8 +334,8 @@ const routes = new Hono<ApiBindings>()
     return c.json({ flag: response }, 201);
   })
   .get('/builds', async (c) => {
-    admin(c, 'admin.analytics.read');
-    return c.json({ builds: await instanceBuilds(c.get('deps')) });
+    const actor = admin(c, 'admin.analytics.read');
+    return c.json({ builds: await instanceBuilds(c.get('deps'), actor) });
   })
   .get('/intake', (c) => {
     admin(c, 'admin.settings.set');

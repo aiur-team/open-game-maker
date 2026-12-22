@@ -2,13 +2,15 @@ import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 
 import { ChatPostBody, ChatSinceQuery, type ChatMessagesPage } from '@ogm/contracts';
+import { resourceOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
+import { aiurOff } from '../app/aiur-switch.js';
 import { principalMiddleware, requirePrincipal } from '../app/principal.js';
 import { readBoundedBody } from '../app/read-body.js';
 import type { ChatJob } from '../app/registry.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
-import { authorizedChatJob } from './authorization.js';
+import { authorizedChatJob, requireDraftChatOpen } from './authorization.js';
 import { createMirror, type Mirror } from './aiur-mirror.js';
 import {
   attachmentLimit,
@@ -34,8 +36,10 @@ import {
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
 import { getNarrationRenderer } from '../narration/render.js';
+import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
 import { isReviewAdmin } from '../games/review-admin.js';
+import { guardExternalChat } from '../external-games/admission.js';
 
 export const prefix = '/api/v1/jobs';
 
@@ -63,14 +67,20 @@ export function setup(deps: AppDeps): void {
   const publish = (jobId: string) => hub.publish(jobId);
   const jobs = () => deps.registry.chatJobs;
   const clientFor = () => deps.registry.aiurClientFor;
-  const mirror = createMirror({
+  const toAiur = createMirror({
     sqlite: deps.sqlite,
     jobs,
     clientFor,
+    runner: () => deps.registry.workRunner,
     blobStore: deps.blobStore,
     publish,
     log: deps.log,
   });
+  // A New Game draft's message is answered here, not sent to a ticket (#3435).
+  const mirror: Mirror = {
+    mirror: (id) => (acceptDraftMessage(deps, id) ? Promise.resolve() : toAiur.mirror(id)),
+    flushPending: toAiur.flushPending,
+  };
   runtimes.set(deps, { hub, mirror, posts: new Map(), uploads: new Map() });
 
   const flush = (jobId: string) =>
@@ -79,7 +89,7 @@ export function setup(deps: AppDeps): void {
     });
   deps.events.on('job.changed', ({ jobId }) => void flush(jobId));
 
-  if (deps.config.chatPollMs !== undefined) {
+  if (deps.config.chatPollMs !== undefined && !aiurOff(deps)) {
     createProgressPoller({ sqlite: deps.sqlite, jobs, clientFor, publish, log: deps.log, flushPending: flush }).start(
       deps.config.chatPollMs,
     );
@@ -135,13 +145,14 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
 }
 
 // Creator rows carry their attachments; other rows never do, so they skip the lookup.
-function messageOf(deps: AppDeps, row: ChatRow) {
+function messageOf(deps: AppDeps, row: ChatRow, origin: string) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
-  return toMessage(row, deps.config.appOrigin, attachments);
+  return toMessage(row, origin, attachments);
 }
 
 function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
   const deps = c.get('deps');
+  const origin = resourceOrigin(deps.config, c.req.raw);
   const userId = requirePrincipal(c, ['user']).userId;
   const headers = new Headers(c.req.raw.headers);
   const auth = new Hono<ApiBindings>();
@@ -192,7 +203,7 @@ function chatStream(c: Context<ApiBindings>, job: ChatJob, since: number) {
                   finish();
                   return;
                 }
-                const message = await messageOf(deps, row);
+                const message = await messageOf(deps, row, origin);
                 if (!(await allowed())) {
                   finish();
                   return;
@@ -238,9 +249,11 @@ export default new Hono<ApiBindings>()
   .get('/:jobId/chat/messages', async (c) => {
     const job = await authorizedChatJob(c, true);
     const since = sinceOf(c);
-    const rows = listSince(c.get('deps').sqlite, job.jobId, since);
+    const deps = c.get('deps');
+    const origin = resourceOrigin(deps.config, c.req.raw);
+    const rows = listSince(deps.sqlite, job.jobId, since);
     const page: ChatMessagesPage = {
-      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(c.get('deps'), row))),
+      messages: await Promise.all(rows.filter(shownInChat).map((row) => messageOf(deps, row, origin))),
       last_seq: rows.at(-1)?.seq ?? since,
     };
     return c.json(page);
@@ -275,6 +288,8 @@ export default new Hono<ApiBindings>()
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
 
     const { row, attachments } = deps.sqlite.transaction(() => {
+      requireDraftChatOpen(deps.db, job.jobId);
+      guardExternalChat(deps.db, job.jobId);
       const id = newMessageId();
       const attached =
         body.attachments === undefined
@@ -312,5 +327,54 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    return c.json(await toMessage(row, deps.config.appOrigin, attachments.map(toChatAttachment)), 201);
+    return c.json(await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment)), 201);
   });
+
+/**
+ * Puts the creator's private-chat message and its images into the job the message started (#2973), as their own chat
+ * message, so the worker gets the images the same way as ones attached in the job's chat. Once per message: the ids
+ * are the chat's own, so a retry inserts nothing.
+ */
+export function carryChatImages(
+  deps: AppDeps,
+  input: {
+    jobId: string;
+    creatorId: string;
+    messageId: string;
+    text: string;
+    images: { id: string; name: string; blobHash: string; bytes: number }[];
+  },
+): void {
+  if (input.images.length === 0) return;
+  const { row, inserted, attachments } = deps.sqlite.transaction(() => {
+    const { row, inserted } = insertChatRow(deps.sqlite, {
+      id: input.messageId,
+      jobId: input.jobId,
+      actor: 'creator',
+      kind: 'text',
+      text: input.text.slice(0, 8000),
+      mirrorState: 'pending',
+    });
+    if (!inserted) return { row, inserted, attachments: [] };
+    const at = new Date().toISOString();
+    const insert = deps.sqlite.prepare(
+      `INSERT OR IGNORE INTO build_chat_attachments
+       (id, job_id, creator_id, message_id, kind, name, mime, blob_hash, bytes, created_at)
+       VALUES (?, ?, ?, ?, 'image', ?, 'image/webp', ?, ?, ?)`,
+    );
+    for (const image of input.images)
+      insert.run(image.id, input.jobId, input.creatorId, input.messageId, image.name, image.blobHash, image.bytes, at);
+    return { row, inserted, attachments: messageAttachments(deps.sqlite, input.messageId) };
+  })();
+  const runtime = runtimes.get(deps);
+  if (!inserted || !row || !runtime) return;
+  runtime.hub.publish(input.jobId);
+  void writeAttachmentInbox(deps, input.jobId, attachments)
+    .catch((error: unknown) => {
+      deps.log({ event: 'attachment-inbox-error', jobId: input.jobId, error: (error as Error).name });
+    })
+    .then(() => runtime.mirror.mirror(row.id))
+    .catch((error: unknown) => {
+      deps.log({ event: 'chat-mirror-error', jobId: input.jobId, error: (error as Error).name });
+    });
+}

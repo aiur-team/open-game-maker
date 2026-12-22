@@ -1,0 +1,14 @@
+{
+  "id": "V2SceneNew.dc.html",
+  "order": 321536,
+  "board": {
+    "x": 0,
+    "y": 8704,
+    "w": 390,
+    "h": 844,
+    "title": "Scene 1 · Map › Scenes › New",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

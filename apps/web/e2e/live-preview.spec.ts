@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installFrameAssetApi } from './support/mock-game-api';
 import { gameFrame } from './support/visibility';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -51,7 +52,7 @@ test('phone players can tap Menu in a live review build', async ({ page }, testI
   await page.setViewportSize({ width: 390, height: 844 });
   await openLivePreview(page);
 
-  await applyStandalonePlayStyles(page);
+  await applyIOSPlayStyles(page);
   await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');
 
@@ -63,13 +64,13 @@ test('phone players can tap Menu in a live review build', async ({ page }, testI
   await expect
     .poll(() => page.evaluate(() => document.elementFromPoint(window.innerWidth / 4, 8)?.tagName))
     .toBe('IFRAME');
-  await page.screenshot({ path: testInfo.outputPath('play-390x844.png') });
+  await artifactShot(page, { path: testInfo.outputPath('play-390x844.png') });
   await menu.tap();
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
 });
 
-async function applyStandalonePlayStyles(page: Page): Promise<void> {
-  // Desktop browser engines can't enter iOS Home Screen mode. Apply the shipped rules under those two conditions
+async function applyIOSPlayStyles(page: Page): Promise<void> {
+  // Desktop browser engines don't expose iOS touch support. Apply the shipped iOS play rules
   // so this test exercises their real selectors and declarations against the live preview route.
   const content = await page.evaluate(() => {
     return Array.from(document.styleSheets)
@@ -81,11 +82,10 @@ async function applyStandalonePlayStyles(page: Page): Promise<void> {
           : [],
       )
       .flatMap((rule) =>
-        rule instanceof CSSMediaRule && rule.conditionText.replace(/\s/g, '') === '(display-mode:standalone)'
-          ? Array.from(rule.cssRules, (style) => style.cssText)
-          : [],
+        rule instanceof CSSStyleRule && rule.selectorText.includes('.is-game-playing') ? [rule.cssText] : [],
       )
       .join('\n');
   });
+  expect(content, 'shipped iOS play rules').not.toBe('');
   await page.addStyleTag({ content });
 }

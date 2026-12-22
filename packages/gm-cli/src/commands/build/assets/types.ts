@@ -68,7 +68,7 @@ export type BuildJob = {
   items: BuildItem[];
   tiers: Tier[];
   recipe: Record<string, unknown>;
-  /** Image jobs in a `pixel-art` family game encode losslessly so sheet frames stay exact. */
+  /** Image jobs in a `pixel-art` style game encode losslessly so sheet frames stay exact. */
   pixelArt?: boolean;
   /** Model jobs also write a coarser LOD1 per tier (`gm build assets --lod`). */
   lod?: boolean;
@@ -87,7 +87,8 @@ export type AssetBudgetReport = {
   tris: number;
   gpuTexMB: number;
   maxTexture: number;
-  exceeded: Array<{ metric: string; value: number; limit: number }>;
+  /** `id` names the one asset that is too big when the limit is per asset rather than for the whole phase. */
+  exceeded: Array<{ metric: string; id?: string; value: number; limit: number }>;
 };
 
 export function licenseFor(entry: LockEntry): LicenseEntry {

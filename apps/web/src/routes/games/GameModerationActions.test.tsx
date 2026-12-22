@@ -38,7 +38,7 @@ function BrowserBack() {
 }
 
 function openGames(
-  platformRole: 'admin' | 'maintainer' | 'none',
+  platformRole: 'admin' | 'maintainer' | 'qa' | 'none',
   selectedGame = game,
   delistedGames: GameSummary[] = [],
   options: {
@@ -407,14 +407,13 @@ it('keeps a new confirmation open when an earlier tester removal finishes', asyn
   expect(countTesterReads()).toBeGreaterThan(readsBeforeRemoval);
   expect(screen.getByRole('alertdialog', { name: 'Delist this game?' })).toBeVisible();
 });
-
-it('hides Settings moderation from an owner without the platform role', async () => {
-  const fetcher = openGames('none', { ...game, ownerId: 'moderator', canManageAccess: true });
+it.each(['none', 'qa'] as const)('hides Settings moderation from an owner with role %s', async (role) => {
+  const fetcher = openGames(role, { ...game, ownerId: 'moderator', canManageAccess: true });
   await openCog();
   expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+  if (role === 'qa') expect(screen.queryByRole('button', { name: 'Access' })).not.toBeInTheDocument();
   expect(fetcher).not.toHaveBeenCalledWith('/api/v1/admin/games?includeDelisted=1', expect.anything());
 });
-
 it.each([
   ['1.2.0', '1.2.0'],
   [null, 'Not published'],
@@ -501,7 +500,6 @@ it('automatically opens the active game and keeps a newer delisted game selectab
     gridLayout.mockRestore();
   }
 });
-
 it('drops privileged controls and their open confirmation when an admin views as Maker', async () => {
   openGames('admin');
   await openSettings();
@@ -510,9 +508,11 @@ it('drops privileged controls and their open confirmation when an admin views as
   act(() => setViewAs('moderator', 'creator'));
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Versions' })).not.toBeInTheDocument();
+  await openCog();
+  expect(screen.getByRole('button', { name: 'Forks' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Versions' })).not.toBeInTheDocument();
 });
-
 it('offers moderation on a released game without owner tools or early access', async () => {
   openGames('maintainer', { ...game, canManageRelease: false, releaseState: 'released' });
   await openCog();

@@ -245,6 +245,25 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/asset-cdn:
+    dependencies:
+      '@ogm/config':
+        specifier: workspace:*
+        version: link:../config
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      eslint:
+        specifier: 10.14.0
+        version: 10.14.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/asset-measure:
     dependencies:
       '@gltf-transform/core':
@@ -380,6 +399,16 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/game-repo-template:
+    dependencies:
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../asset-cards
+      '@ogm/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+      '@ogm/core-release':
+        specifier: workspace:*
+        version: link:../core-release
     devDependencies:
       liquidjs:
         specifier: 10.30.1
@@ -423,6 +452,9 @@ importers:
       '@ogm/blob-store':
         specifier: workspace:*
         version: link:../blob-store
+      '@ogm/commit':
+        specifier: workspace:*
+        version: link:../../services/commit
       '@ogm/config':
         specifier: workspace:*
         version: link:../config
@@ -696,21 +728,36 @@ importers:
       '@ogm/iframe-bridge':
         specifier: workspace:*
         version: link:../iframe-bridge
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      fake-indexeddb:
+        specifier: 6.2.5
+        version: 6.2.5
       fastnoise-lite:
         specifier: 1.1.1
         version: 1.1.1
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       idb:
         specifier: 8.0.3
         version: 8.0.3
       meshoptimizer:
         specifier: 1.3.0
         version: 1.3.0
+      parse5:
+        specifier: 8.0.1
+        version: 8.0.1
       phaser:
         specifier: 4.2.1
         version: 4.2.1
       three:
         specifier: 0.186.1
         version: 0.186.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -727,12 +774,6 @@ importers:
       '@types/three':
         specifier: 0.186.0
         version: 0.186.0
-      esbuild:
-        specifier: 0.28.2
-        version: 0.28.2
-      fake-indexeddb:
-        specifier: 6.2.5
-        version: 6.2.5
       jsdom:
         specifier: 27.4.0
         version: 27.4.0(@noble/hashes@2.4.0)
@@ -803,6 +844,9 @@ importers:
       '@better-auth/passkey':
         specifier: 1.7.15
         version: 1.7.15(@better-auth/core@1.7.15(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-call@1.4.4(zod@4.6.7))(jose@6.2.14)(kysely@0.29.8)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.7.15(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.0.3)(kysely@0.29.8))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.4(zod@4.6.7))(nanostores@1.5.5)
+      '@gm/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       '@hono/node-server':
         specifier: 2.1.5
         version: 2.1.5(hono@4.13.16)
@@ -812,6 +856,9 @@ importers:
       '@ogm/asset-cards':
         specifier: workspace:*
         version: link:../../packages/asset-cards
+      '@ogm/asset-cdn':
+        specifier: workspace:*
+        version: link:../../packages/asset-cdn
       '@ogm/blob-store':
         specifier: workspace:*
         version: link:../../packages/blob-store
@@ -863,6 +910,9 @@ importers:
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@26.6.6)
+      undici:
+        specifier: 7.21.0
+        version: 7.21.0
       web-push:
         specifier: 3.6.7
         version: 3.6.7
@@ -921,6 +971,9 @@ importers:
       '@octokit/request':
         specifier: 10.0.16
         version: 10.0.16
+      '@ogm/asset-cards':
+        specifier: workspace:*
+        version: link:../../packages/asset-cards
       '@ogm/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -955,6 +1008,21 @@ importers:
       '@ogm/core-release':
         specifier: workspace:*
         version: link:../../packages/core-release
+
+  services/games-cdn:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+      eslint:
+        specifier: 10.14.0
+        version: 10.14.0
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@26.6.6)(jsdom@27.4.0(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   services/games-host:
     dependencies:
@@ -1427,6 +1495,9 @@ importers:
       '@playwright/test':
         specifier: 1.64.1
         version: 1.64.1
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -4770,6 +4841,10 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
+  undici@7.21.0:
+    resolution: {integrity: sha512-Hn2tCQpoDt1wv23a68Ctc8Cr/BHpUSfaPYrkajTXOS9IKpxVRx/X5m1K2YkbK2ipgZgxXSgsUinl3x+2YdSSfg==}
+    engines: {node: '>=20.18.1'}
+
   uniq@1.0.1:
     resolution: {integrity: sha512-Gw+zz50YNKPDKXs+9d+aKAjVwpjNwqzvNpLigIruT4HA9lMZNdMqs9x07kKHB/L9WRzqp4+DlTU5s4wG2esdoA==}
 
@@ -8064,6 +8139,8 @@ snapshots:
   ulid@3.0.2: {}
 
   undici-types@8.9.0: {}
+
+  undici@7.21.0: {}
 
   uniq@1.0.1: {}
 

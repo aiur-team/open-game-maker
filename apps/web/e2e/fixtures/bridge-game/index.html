@@ -37,6 +37,8 @@
         applies: [],
         cameras: [],
         hd2d: [],
+        liveMode: 'play',
+        instance: crypto.randomUUID(),
       });
       const envelope = (t, payload, replyTo) => ({
         v: 1,
@@ -52,7 +54,19 @@
         if (message.t === 'hello' && !ready) {
           ready = true;
           fixture.mode = message.payload.mode;
-          send('ready', { protocol: 1, manifest, marks: [['fixture-ready', performance.now()]] }, message.id);
+          const capabilities = window.__fixtureLiveEdit
+            ? [...manifest.capabilities, 'live-edit']
+            : manifest.capabilities;
+          send(
+            'ready',
+            {
+              protocol: 1,
+              manifest: { ...manifest, capabilities },
+              marks: [['fixture-ready', performance.now()]],
+              screenTracking: true,
+            },
+            message.id,
+          );
           /* A real SDK game reports its first frame; without it the shell raises Try again after 20 s. */
           send('load.frame', {});
         } else if (message.t === 'design.apply') {
@@ -60,6 +74,14 @@
           send('design.applied', { rev: message.payload.rev, result: 'live' }, message.id);
         } else if (message.t === 'mode.set') {
           fixture.mode = message.payload.mode;
+        } else if (message.t === 'mode:edit' || message.t === 'mode:play') {
+          /* Live edit (#2521): hold or resume in place, with no pause hook. */
+          fixture.liveMode = message.t.slice(5);
+          send('mode.changed', { mode: fixture.liveMode, ok: true }, message.id);
+        } else if (message.t === 'scene.apply') {
+          send('scene.applied', { ok: true }, message.id);
+        } else if (message.t === 'save.capture') {
+          send('save.captured', { save: { saveSchemaVersion: 1, data: { scene: 'cave' } } }, message.id);
         } else if (message.t === 'editor.pick') {
           send(
             'editor.picked',
@@ -76,7 +98,8 @@
           );
         } else if (message.t === 'editor.select') {
           fixture.selected = message.payload.ids;
-          for (const id of fixture.selected) send('editor.screen', { id, x: 50, y: 30 });
+        } else if (message.t === 'editor.track') {
+          send('editor.screen', { things: message.payload.ids.map((id) => ({ id, x: 0.5, y: 0.3 })) });
         } else if (message.t === 'hd2d.apply') {
           /* Echo it the way the SDK does: the edited document, now running. */
           fixture.hd2d.push(message.payload);

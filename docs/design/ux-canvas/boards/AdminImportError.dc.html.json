@@ -1,0 +1,13 @@
+{
+  "id": "AdminImportError.dc.html",
+  "order": 226304,
+  "board": {
+    "x": 9260,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Admin: import error",
+    "page": "settings",
+    "is_interactive": true
+  }
+}

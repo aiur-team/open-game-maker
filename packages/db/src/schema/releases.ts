@@ -15,6 +15,7 @@ export const builds = sqliteTable(
       .notNull()
       .references(() => branches.id, { onDelete: 'cascade' }),
     gitSha: text('git_sha').notNull(),
+    releaseNotesJson: text('release_notes_json'),
     jobId: text('job_id'),
     sdkVersion: text('sdk_version').notNull(),
     saveSchemaVersion: integer('save_schema_version').notNull(),
@@ -89,6 +90,7 @@ export const releases = sqliteTable(
       .notNull()
       .references(() => overrideSnapshots.id),
     gitTag: text('git_tag').notNull(),
+    sourceSha: text('source_sha'),
     kind: text('kind', { enum: ['publish', 'rollback'] }).notNull(),
     restoresReleaseId: text('restores_release_id'),
     predecessorReleaseId: text('predecessor_release_id'),
@@ -115,6 +117,9 @@ export const changeNotes = sqliteTable(
     jobId: text('job_id'),
     txId: text('tx_id'),
     kind: text('kind', { enum: ['fix', 'add', 'change', 'remove'] }).notNull(),
+    impact: text('impact', { enum: ['major', 'minor', 'patch'] }),
+    source: text('source'),
+    url: text('url'),
     text: text('text').notNull(),
     releaseId: text('release_id').references(() => releases.id),
     createdAt: text('created_at').notNull(),
@@ -124,3 +129,11 @@ export const changeNotes = sqliteTable(
     check('change_notes_kind_check', sql`${table.kind} IN ('fix', 'add', 'change', 'remove')`),
   ],
 );
+
+/** Historical notes supplement an immutable release without changing its original ledger row. */
+export const releaseChangelogBackfills = sqliteTable('release_changelog_backfills', {
+  releaseId: text('release_id')
+    .primaryKey()
+    .references(() => releases.id),
+  changelogJson: text('changelog_json').notNull(),
+});

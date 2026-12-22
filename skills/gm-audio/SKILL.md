@@ -31,6 +31,9 @@ cannot see. Add each new verdict there as a label; never re-ask a slot his game 
 - Generated cues: ZzFX for small UI, pickup, movement and impact sounds (section 4); `song.json` for music as data.
   Voices and announcer lines: `gm-voiceover`. Music the library lacks: ask the Executor (Pixabay intake is a host
   step), never download in a ticket.
+- An audio file the game ships that you made (rendered, recorded, trimmed or mixed) gets a receipt from its final bytes:
+  `gm assets audio-receipt <file> --origin <origin> --out <r.json>`, then `gm assets register <file> --receipt <r.json>`
+  ([hand-built and audio receipts](../gm-assets/references/hand-built-receipt.md)). Cues made at runtime need none.
 
 Call `GmAudio.preload(ids)` for assets needed before play begins. Plan the cue list before coding: one row per game event
 with its layers, bus, level, variation and cooldown, written to the game's audio design data (for example `src/data/audio-design.ts`), so levels tune without touching code.
@@ -110,8 +113,8 @@ Details and code in [music.md](references/music.md).
   `{"assetBudgets":{"lazy":{"music":{"mobile":8388608,"desktop":16777216}}}}` (bytes). Stream-only groups may use up to
   32 MiB on mobile/low and 64 MiB on desktop; groups with preloaded assets stay capped at 1.5 MiB and 4 MiB. The build
   report shows the measured bytes and rejects values above those ceilings. Set `loadingMusic` in `gm.manifest.json`.
-  A music card the creator picks in the editor is locked into `lazy:music-slots` (budgeted by `music-slots`, else
-  `music`); play it by id when the manifest has it, and never preload it at boot.
+  A music card the creator picks in the editor is locked into `lazy:music-slots`, where the `music-slots` budget (else
+  `music`) limits each song, not the group; play it by id when the manifest has it, and never preload it at boot.
 - MP3 loops can click at the seam on Safari (encoder padding); the SDK tapers loop edges over 5 ms. Prefer the card's
   `loop_points` (`loop: [start, end]`) or a track whose card says `loopable: true`, and listen to the seam.
 - When the host requests iOS audio fallback, enable `GmAudio.relay(true)`: samples and loops leave through the
@@ -139,6 +142,8 @@ Full steps in [verify-and-review.md](references/verify-and-review.md).
 `vendor/gamedev/audio-design` for general mix and variation practice, `vendor/phaser/audio-and-sound` only for engine
 facts. The SDK graph wins when a vendor reference suggests a separate context, mixer, unlock path or asset loader.
 Gameplay timing (hitstop frames, shake, flashes): `gm-game-feel`. Trailer cuts on the beat: `gm-trailer`.
+A trailer's audio is asked about only after he has seen the finished cut (preference `trailer-audio-after-cut`).
 
 ## Other skills and tools
-Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets facets`, `gm assets info`, `gm assets search`, `gm assets unused`, `gm assets use`, `gm build assets`, `gm decide`, `gm qa playtest`, `gm run`, `gm trailer`.
+This skill's tools, preferred first: [external-resources.md § Audio](../gm-core/references/external-resources.md#audio).
+Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm assets audio-receipt`, `gm assets facets`, `gm assets info`, `gm assets search`, `gm assets unused`, `gm assets use`, `gm build assets`, `gm decide`, `gm qa playtest`, `gm run`, `gm trailer`.

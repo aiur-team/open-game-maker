@@ -6,7 +6,6 @@ import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import type { DisplayImage } from '../builds/display-images.js';
-import type { gameLogoMedia } from '../new-game/logos.js';
 import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
 import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft } from '../artifacts/grants.js';
@@ -22,7 +21,7 @@ const exists = async (path: string) =>
 
 const MAX_LEGACY_MANIFEST_BYTES = 1024 * 1024;
 
-type GameMedia = {
+export type GameMedia = {
   logoUrl?: string;
   logoInArt?: boolean;
   loadingUrls?: { portrait?: string; landscape: string };
@@ -40,26 +39,7 @@ type GameMedia = {
   slotImages?: Partial<Record<SlotId, Partial<Record<ViewportId, DisplayImage>>>>;
 };
 
-export function withWizardLogo(media: GameMedia | undefined, logo: Awaited<ReturnType<typeof gameLogoMedia>>) {
-  if (!logo.logoUrl) return { ...media, ...logo };
-  const result = { ...media, ...logo, logoImage: undefined };
-  if (!media?.logoInArt) return result;
-  // The shell can layer the wizard's logo only on title-free backgrounds. Keep the original build intact.
-  const slotImages = { ...media.slotImages };
-  delete slotImages.tile;
-  delete slotImages.loading;
-  return {
-    ...result,
-    logoInArt: false,
-    coverUrl: undefined,
-    coverImage: undefined,
-    loadingUrls: undefined,
-    loadingImages: undefined,
-    slotImages,
-  };
-}
-
-async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
+export async function readDisplayFile(path: string): Promise<Record<string, unknown> | undefined> {
   try {
     const file = await open(path, 'r');
     try {
@@ -183,7 +163,7 @@ async function manifestMedia(
 }
 
 /** Resolve the build used for public card media alongside the current main draft. */
-export function gameMediaBuilds(deps: AppDeps, gameIds: string[]) {
+export function gameMediaBuilds(deps: Pick<AppDeps, 'db'>, gameIds: string[]) {
   if (!gameIds.length) return [];
   return deps.db
     .select({
@@ -215,11 +195,12 @@ export async function gameMedia(
   viewer?: {
     principal: Extract<Principal, { kind: 'user' }>;
     headers: Headers;
+    apiOrigin?: string;
   },
   operatorHeaders?: Headers,
+  branches = gameMediaBuilds(deps, gameIds),
 ): Promise<Map<string, GameMedia>> {
   if (!gameIds.length) return new Map();
-  const branches = gameMediaBuilds(deps, gameIds);
   const entries: Array<readonly [string, GameMedia]> = [];
   for (let index = 0; index < branches.length; index += 8) {
     entries.push(
@@ -242,16 +223,14 @@ export async function gameMedia(
             completeBuildTrailerFile(directory),
             manifestMedia(directory, owner),
           ]);
-          const origin =
-            viewer || operatorHeaders ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
-          const prefix =
-            viewer || operatorHeaders
-              ? `${origin}/d/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`
-              : `${origin}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
+          const proxied = !!viewer || !!operatorHeaders;
+          const gamesOrigin = deps.config.gamesOrigin.replace(/\/$/, '');
+          const origin = proxied ? `${viewer?.apiOrigin ?? ''}/api/v1/artifacts/media` : gamesOrigin;
+          const prefix = `${origin}/${proxied ? 'd' : 'g'}/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
           const base = `${prefix}media`;
           const assetUrl = (path: string) =>
             path.startsWith('/a/')
-              ? operatorHeaders || viewer
+              ? proxied
                 ? `${prefix}a/${path.slice(3)}`
                 : `${origin}${path}`
               : `${prefix}${path}`;

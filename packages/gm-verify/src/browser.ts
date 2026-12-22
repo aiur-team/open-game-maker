@@ -7,15 +7,21 @@ import {
   type BrowserContextOptions,
   type Frame,
   type Page,
-  type Request,
 } from 'playwright';
 
+import {
+  isSoftware,
+  rendererString,
+  watchCaptureDiagnostics,
+  type CaptureDiagnosticsOptions,
+} from './browser-diagnostics.js';
 import { launchScoped } from './browser-scope.js';
-import { ConsoleCollector } from './console.js';
-import { watchCspViolations } from './csp.js';
+import type { ConsoleCollector } from './console.js';
 import { HookDriver } from './hooks.js';
 import { MUTE_AUDIO_ARGS, MUTED_AUDIO_ENV } from './mute.js';
-import { SOFTWARE_RENDERER, type ViewportName } from './report.js';
+import type { ViewportName } from './report.js';
+
+export { isSoftware, rendererString } from './browser-diagnostics.js';
 
 export const GPU_ARGS = ['--use-angle=gl-egl', '--enable-gpu', '--ignore-gpu-blocklist'];
 export const SOFTWARE_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
@@ -70,10 +76,6 @@ export async function pauseClockAhead(
   }
 }
 
-export function isSoftware(renderer: string): boolean {
-  return SOFTWARE_RENDERER.test(renderer);
-}
-
 export function launch(
   software: boolean,
   disableGpuCompositing = false,
@@ -92,14 +94,16 @@ export function launchWebkit(): Promise<Browser> {
   return launchScoped(webkit, { headless: true, env: { ...process.env, ...MUTED_AUDIO_ENV } });
 }
 
-/** The WebGL `UNMASKED_RENDERER_WEBGL` string available to the selected page or frame. */
-export async function rendererString(target: Page | Frame): Promise<string> {
-  return target.evaluate(() => {
-    const gl = (document.createElement('canvas').getContext('webgl2') ??
-      document.createElement('canvas').getContext('webgl')) as WebGLRenderingContext | null;
-    if (!gl) return 'no WebGL';
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    return String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+/**
+ * Headless WebKit with an on-disk profile, as a device keeps one. Playwright's ephemeral WebKit context drops Cache
+ * Storage on every navigation, so a load-twice measurement in it can never see a kept file.
+ */
+export function launchWebkitProfile(profile: string, options: BrowserContextOptions = {}): Promise<BrowserContext> {
+  return webkit.launchPersistentContext(profile, {
+    ...options,
+    headless: true,
+    // eslint-disable-next-line no-restricted-properties -- the browser inherits the caller's whole environment (DISPLAY, PATH)
+    env: { ...process.env, ...MUTED_AUDIO_ENV },
   });
 }
 
@@ -148,16 +152,24 @@ export const LEGACY_FRAME = /^\/d\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]+)\/[A-Za-z0-
  */
 export async function routeGameToLocal(context: BrowserContext, app: AppFrame & { localUrl: string }): Promise<void> {
   const appOrigin = new URL(app.url).origin;
+  const assetPath = /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/(.+)$/u;
   let gamesOrigin: string | undefined;
-  // The app authenticates the frame and then fetches each asset from its own origin.
-  // Replace only byte responses, retaining the real app's binding and bootstrap flow.
+  // Replace only the app broker's byte responses. The real API handles binding and CORS preflight.
   await context.route(
-    (url) => url.origin === appOrigin && /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/.+/u.test(url.pathname),
+    (url) => assetPath.test(url.pathname),
     async (route) => {
       const request = route.request();
       if (request.method() !== 'GET' && request.method() !== 'HEAD') return route.fallback();
       const url = new URL(request.url());
-      const match = /^\/api\/v1\/artifacts\/bytes\/[^/]+\/[^/]+\/(.+)$/u.exec(url.pathname);
+      const crossOrigin = url.origin !== appOrigin;
+      if (
+        crossOrigin &&
+        ((await request.headerValue('origin')) !== appOrigin ||
+          (await request.headerValue('x-ogm-artifact-request')) !== '1')
+      ) {
+        return route.fallback();
+      }
+      const match = assetPath.exec(url.pathname);
       if (!match) return route.fallback();
       const local = new URL(match[1]!, app.localUrl);
       if (local.origin !== new URL(app.localUrl).origin || !local.pathname.startsWith(new URL(app.localUrl).pathname))
@@ -174,6 +186,12 @@ export async function routeGameToLocal(context: BrowserContext, app: AppFrame & 
         'x-ogm-transformed-integrity': 'identity',
         'cache-control': 'no-store',
       };
+      if (crossOrigin) {
+        headers['access-control-allow-origin'] = appOrigin;
+        headers['access-control-allow-credentials'] = 'true';
+        headers['access-control-expose-headers'] =
+          'accept-ranges, content-range, x-ogm-asset-content-type, x-ogm-transformed-integrity';
+      }
       for (const name of [
         'content-range',
         'accept-ranges',
@@ -235,6 +253,15 @@ export function captureParams({ appOrigin, tier }: { appOrigin: string; tier: We
 
 export type GameFrameSelection = { allowLegacy?: boolean; expectedBuildUrl?: string };
 
+export class GameFrameSessionError extends Error {
+  constructor(url: string) {
+    super(
+      `the app showed Sign in at ${url}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`,
+    );
+    this.name = 'GameFrameSessionError';
+  }
+}
+
 /** The game's frame inside the app shell, once the app has mounted it. */
 export async function gameFrame(
   page: Page,
@@ -269,32 +296,25 @@ export async function gameFrame(
         .first()
         .isVisible()
         .catch(() => false);
+      if (signIn) throw new GameFrameSessionError(page.url());
       throw new Error(
-        signIn
-          ? `the app showed Sign in at ${page.url()}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`
-          : `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
+        `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
       );
     }
     await page.waitForTimeout(200);
   }
 }
 
-export type OpenGameOptions = {
+export type OpenGameOptions = CaptureDiagnosticsOptions & {
   viewport: ViewportName;
   tier: WebTier;
   rig?: ViewId;
-  /** Shared across viewports so one report counts each message once per occurrence. */
-  console?: ConsoleCollector;
   readyTimeoutMs?: number;
   contextOptions?: BrowserContextOptions;
   /** Record SDK sound requests against the deterministic game clock. */
   trailerAudio?: boolean;
   /** Capture inside the app shell instead of the bare game page. */
   app?: AppFrame;
-  /** Observe completed page requests from before navigation. */
-  onRequestFinished?: (request: Request) => void;
-  onRequest?: (request: Request) => void;
-  onRequestFailed?: (request: Request) => void;
 };
 
 export type OpenedGame = {
@@ -322,22 +342,7 @@ export async function openGame(browser: Browser, url: string, options: OpenGameO
     /* A service worker would answer game requests before the local-build route sees them. */
     ...(app?.localUrl ? { serviceWorkers: 'block' as const } : {}),
   });
-  const collector = options.console ?? new ConsoleCollector();
-  let failEarly: (error: Error) => void = () => {};
-  const early = new Promise<never>((_, reject) => {
-    failEarly = reject;
-  });
-  early.catch(() => {});
-  let ready = false;
-  /* The games host's CSP blocks what a player's browser blocks; a capture that hides it proves nothing. */
-  await watchCspViolations(
-    context,
-    (text) => {
-      collector.add('error', text);
-      if (!ready) failEarly(new Error(`page failed before ready: ${text}`));
-    },
-    app ? new URL(app.url).origin : undefined,
-  );
+  const diagnostics = await watchCaptureDiagnostics(context, options, app ? new URL(app.url).origin : undefined);
   if (options.trailerAudio) {
     await context.addInitScript(() => {
       (window as unknown as { __gmTrailerAudio: unknown }).__gmTrailerAudio = {
@@ -352,28 +357,17 @@ export async function openGame(browser: Browser, url: string, options: OpenGameO
     await context.addInitScript(captureParams, { appOrigin: new URL(app.url).origin, tier: options.tier });
   }
   const page = await context.newPage();
-  if (options.onRequest) page.on('request', options.onRequest);
-  if (options.onRequestFinished) page.on('requestfinished', options.onRequestFinished);
-  if (options.onRequestFailed) page.on('requestfailed', options.onRequestFailed);
+  diagnostics.watchRequests(page);
   if (options.trailerAudio) await page.clock.install();
-  page.on('pageerror', (error) => {
-    collector.add('error', error.message);
-    if (!ready) failEarly(new Error(`page failed before ready: ${error.message}`));
-  });
-  page.on('console', (message) => {
-    const type = message.type();
-    /* Our own doing: the app shell's service worker is blocked so the local-build route sees every request. */
-    if (app?.localUrl && message.text() === 'Service Worker registration blocked by Playwright') return;
-    if (type === 'error') collector.add('error', message.text());
-    else if (type === 'warning') collector.add('warning', message.text());
-  });
+  diagnostics.watchPageMessages(page, Boolean(app?.localUrl));
+  const { earlyError } = diagnostics;
   const timeout = options.readyTimeoutMs ?? READY_TIMEOUT_MS;
   try {
     await Promise.race([
       page.goto(app ? app.url : gameUrl(url, options.tier), { waitUntil: 'commit', timeout }),
-      early,
+      earlyError,
     ]);
-    const game = app ? await Promise.race([gameFrame(page, new URL(app.url).origin, timeout), early]) : page;
+    const game = app ? await Promise.race([gameFrame(page, new URL(app.url).origin, timeout), earlyError]) : page;
     await Promise.race([
       game.waitForFunction(
         () => {
@@ -383,9 +377,9 @@ export async function openGame(browser: Browser, url: string, options: OpenGameO
         null,
         { timeout, polling: 100 },
       ),
-      early,
+      earlyError,
     ]);
-    ready = true;
+    diagnostics.markReady();
     const renderer = await rendererString(page);
     const hooks = await HookDriver.attach(page, options.rig, game);
     if (options.trailerAudio) await pauseClockAhead(page);
@@ -395,7 +389,7 @@ export async function openGame(browser: Browser, url: string, options: OpenGameO
       hooks,
       renderer,
       software: isSoftware(renderer) || renderer === 'no WebGL',
-      console: collector,
+      console: diagnostics.collector,
       close: () => context.close(),
     };
   } catch (error) {

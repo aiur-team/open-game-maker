@@ -5,11 +5,14 @@ import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
 import { hasInternalCredential } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
-import { parseBody } from '../app/validate.js';
+import { parseBody, parseQuery } from '../app/validate.js';
 import { parseEmailList } from '../auth/access.js';
 import { authContextFor } from '../auth/routes.js';
-import { ensureQaAccount, mintQaSession } from './account.js';
+import { QA_ACCOUNT_ROLES } from '../auth/qa-accounts.js';
+import { ensureQaAccount, provisionQaReviewGame } from './account.js';
+import { mintQaSession } from './fixed-accounts.js';
 import { healthSession } from './health-account.js';
+import { runPinnedPreviewPlay } from './preview-play.js';
 import { activeEnergyProbe, beginEnergyProbe, endEnergyProbe } from './energy-probe.js';
 import { cardGames } from './cards.js';
 import { deleteTicketFixtures, seedTicketFixtures } from './tickets.js';
@@ -18,6 +21,7 @@ import { deleteReviewFixtures, reviewFixtureReport, seedReviewFixtures } from '.
 import { beginQaReviewDaemon, endQaReviewDaemon } from './daemon-lifecycle.js';
 import { deleteVoiceFixtures, seedVoiceFixture, voiceFixtureReport } from './voice.js';
 import { deleteQaNewGame, listNewQaGames, newGameQaReport } from './unprovisioned-games.js';
+import { editTurnaroundTickets, recordTurnaroundStage } from './edit-turnaround.js';
 
 // The host's QA routes (#859): the QA creator account and its session (`ops/bin/ogm-qa-session`), and the fixtures a
 // prod review, voice and ticket chat checks (`gm qa review-e2e`, `gm qa voice-e2e`, `gm qa ticket-chat`) seed, read back and delete on the QA game. Only the internal token reaches
@@ -25,10 +29,9 @@ import { deleteQaNewGame, listNewQaGames, newGameQaReport } from './unprovisione
 export const prefix = '/internal/qa';
 
 const RUN = /^[a-z0-9-]{1,40}$/u;
-const SessionBody = z.object({ email: z.string().email(), provisionOnly: z.boolean().optional() }).strict();
-const HealthSessionBody = z
-  .object({ email: z.string().email(), role: z.enum(['qa', 'player', 'maker', 'admin']) })
-  .strict();
+const SessionBody = z.object({ email: z.string().email(), provisionReviewGame: z.literal(true).optional() }).strict();
+const HealthSessionBody = z.object({ email: z.string().email(), role: z.enum(QA_ACCOUNT_ROLES) }).strict();
+const PreviewPlayBody = z.object({ url: z.string().max(2048) }).strict();
 const Base64 = z.string().min(1).max(4_000_000);
 const RunBody = z.object({ run: z.string().regex(RUN) }).strict();
 const DaemonLease = z.object({ lease: z.string().regex(/^[a-f0-9]{32}$/u) }).strict();
@@ -67,6 +70,13 @@ const ReviewFixturesBody = FixturesBody.extend({
     .regex(/^[a-f0-9]{32}$/u)
     .optional(),
 });
+
+const TurnaroundQuery = z.object({ since: z.iso.datetime() }).strict();
+
+// Persist the edit-turnaround stages that no other table records (`gm qa edit-turnaround`, #3311).
+export function setup(deps: AppDeps): void {
+  deps.events.on('turnaround.stage', (event) => recordTurnaroundStage(deps.db, event));
+}
 
 function requireOperator(c: Context<ApiBindings>): void {
   if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
@@ -110,6 +120,12 @@ async function commitQa(
 }
 
 export default new Hono<ApiBindings>()
+  .get('/edit-turnaround', (c) => {
+    requireOperator(c);
+    const { since } = parseQuery(c, TurnaroundQuery);
+    c.header('cache-control', 'no-store');
+    return c.json({ tickets: editTurnaroundTickets(c.get('deps').db, new Date(since)) });
+  })
   .get('/energy-budget', (c) => {
     requireOperator(c);
     c.header('cache-control', 'no-store');
@@ -130,8 +146,9 @@ export default new Hono<ApiBindings>()
     requireOperator(c);
     const body = await parseBody(c, FenceBody);
     const id = c.req.param('id');
-    if (!/^g_qa-fence-probe-[a-z0-9-]{1,40}$/u.test(id)) newGameQaReport(c.get('deps').db, id);
-    const result = await commitQa(c.get('deps'), 'POST', 'create-fence', id, body.owner);
+    const deps = c.get('deps');
+    if (!/^g_qa-fence-probe-[a-z0-9-]{1,40}$/u.test(id)) newGameQaReport(deps.db, id, deps.config);
+    const result = await commitQa(deps, 'POST', 'create-fence', id, body.owner);
     if (typeof result.ready !== 'boolean') throw new HttpError(502, 'qa_commit_response_invalid');
     return c.json({ ready: result.ready });
   })
@@ -144,8 +161,9 @@ export default new Hono<ApiBindings>()
   })
   .get('/create-audit/:id', async (c) => {
     requireOperator(c);
-    newGameQaReport(c.get('deps').db, c.req.param('id'));
-    const result = await commitQa(c.get('deps'), 'GET', 'create-audit', c.req.param('id'));
+    const deps = c.get('deps');
+    newGameQaReport(deps.db, c.req.param('id'), deps.config);
+    const result = await commitQa(deps, 'GET', 'create-audit', c.req.param('id'));
     if (typeof result.terminal !== 'boolean') throw new HttpError(502, 'qa_commit_response_invalid');
     return c.json({ terminal: result.terminal });
   })
@@ -159,31 +177,25 @@ export default new Hono<ApiBindings>()
     c.header('cache-control', 'no-store');
     const deps = c.get('deps');
     return c.json({
-      games: listNewQaGames(deps.db),
+      games: listNewQaGames(deps.db, deps.config),
       instanceRepo: `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
-      repo: deps.config.qaInstanceRepo
-        ? `${deps.config.qaInstanceRepo.owner}/${deps.config.qaInstanceRepo.name}`
-        : null,
+      plannerChildrenParked: true,
     });
   })
   .get('/new-games/:id', (c) => {
     requireOperator(c);
     c.header('cache-control', 'no-store');
-    return c.json(newGameQaReport(c.get('deps').db, c.req.param('id')));
+    const deps = c.get('deps');
+    return c.json(newGameQaReport(deps.db, c.req.param('id'), deps.config));
   })
   .delete('/new-games/:id', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, DeleteNewGameBody);
     const deps = c.get('deps');
-    newGameQaReport(deps.db, c.req.param('id'));
+    newGameQaReport(deps.db, c.req.param('id'), deps.config);
     const fence = await commitQa(deps, 'POST', 'create-fence', c.req.param('id'), body.fenceOwner);
     if (fence.ready !== true) throw new HttpError(409, 'qa_create_fence_not_ready');
-    deleteQaNewGame(
-      deps.db,
-      c.req.param('id'),
-      body,
-      `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
-    );
+    deleteQaNewGame(deps.db, c.req.param('id'), body, deps.config);
     return c.json({ status: 'deleted' });
   })
   .post('/session', async (c) => {
@@ -192,21 +204,15 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const auth = authContextFor(deps);
     if (!auth) throw new HttpError(503, 'auth_unavailable');
-    const state = await ensureQaAccount(deps.db, auth.auth, {
+    const state = ensureQaAccount(deps.db, {
       email: body.email,
+      appOrigin: deps.config.appOrigin,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
+      log: deps.log,
     });
+    if (body.provisionReviewGame) await provisionQaReviewGame(deps, state);
     c.header('cache-control', 'no-store');
-    if (body.provisionOnly) {
-      const context = await auth.auth.$context;
-      return c.json({
-        userId: state.userId,
-        email: state.email,
-        gameId: state.gameId,
-        cookieName: context.authCookies.sessionToken.name,
-      });
-    }
-    const session = await mintQaSession(auth.auth, state.userId);
+    const session = await mintQaSession(deps.db, auth.auth, state.userId, deps.log, { agentProof: true });
     return c.json({ userId: state.userId, email: state.email, gameId: state.gameId, ...session });
   })
   .post('/health-session', async (c) => {
@@ -217,10 +223,18 @@ export default new Hono<ApiBindings>()
     if (!auth) throw new HttpError(503, 'auth_unavailable');
     const session = await healthSession(deps.db, auth.auth, {
       ...body,
+      appOrigin: deps.config.appOrigin,
       maintainers: parseEmailList(auth.env.OGM_MAINTAINER_EMAILS),
+      log: deps.log,
     });
     c.header('cache-control', 'no-store');
     return c.json(session);
+  })
+  .post('/preview-play', bodyLimit({ maxSize: 4096 }), async (c) => {
+    requireOperator(c);
+    const { url } = await parseBody(c, PreviewPlayBody);
+    c.header('cache-control', 'no-store');
+    return c.json(await runPinnedPreviewPlay(c.get('deps'), url, c.req.raw.signal));
   })
   .post('/review-fixtures', bodyLimit({ maxSize: 12_000_000 }), async (c) => {
     requireOperator(c);

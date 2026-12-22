@@ -17,6 +17,7 @@
         "chunky-low-poly",
         "detailed-low-poly",
         "simple-low-poly",
+        "stylized-3d",
         "pixel-art",
         "flat-cartoon",
         "isometric-2d",
@@ -1439,8 +1440,10 @@
                       "3d-render",
                       "image-gen",
                       "2d-edit",
-                      "procedural"
-                    ]
+                      "procedural",
+                      "receipt"
+                    ],
+                    "description": "receipt: promoted from a game's verified asset-provenance record; recipe.path names the record beside the asset."
                   },
                   "derived_from": {
                     "type": "array",
@@ -1593,6 +1596,280 @@
           "set": {
             "type": "string",
             "minLength": 1
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "receipt": {
+                "type": "object",
+                "properties": {
+                  "schema": {
+                    "type": "string",
+                    "const": "ogm.asset-provenance/1"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "generated",
+                      "derivative",
+                      "composition",
+                      "hand-built"
+                    ]
+                  },
+                  "producer": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "tool",
+                          "skill"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e-\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      },
+                      "version": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e-\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ai_generated": {
+                    "type": "boolean"
+                  },
+                  "model": {
+                    "type": "object",
+                    "properties": {
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e-\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e-\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "prompt": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "const": "recorded"
+                          },
+                          "ref": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "ref"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "const": "unavailable"
+                          }
+                        },
+                        "required": [
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "const": "not-applicable"
+                          }
+                        },
+                        "required": [
+                          "status"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "output": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "model",
+                          "anim",
+                          "sprite",
+                          "texture",
+                          "vfx",
+                          "audio",
+                          "ui"
+                        ]
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "blob": {
+                        "type": "string",
+                        "pattern": "^sha256:[0-9a-f]{64}$"
+                      },
+                      "sha256": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "sha256"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "inputs": {
+                    "maxItems": 200,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "contributing",
+                            "reference"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "maxLength": 300,
+                          "pattern": "^t[123]:\\S+$"
+                        },
+                        "pin": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "member": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
+                      },
+                      "required": [
+                        "role",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "actions": {
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,39}$"
+                        },
+                        "from": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        }
+                      },
+                      "required": [
+                        "action"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "lineage": {
+                    "type": "string",
+                    "enum": [
+                      "complete",
+                      "unresolved"
+                    ]
+                  },
+                  "rights_evidence": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                  },
+                  "license": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e-\\u200f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  }
+                },
+                "required": [
+                  "schema",
+                  "kind",
+                  "producer",
+                  "ai_generated",
+                  "prompt",
+                  "output",
+                  "inputs",
+                  "lineage"
+                ],
+                "additionalProperties": false
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "license_source": {
+                "type": "string",
+                "enum": [
+                  "default",
+                  "explicit",
+                  "inherited",
+                  "unresolved"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "asserted",
+                  "unresolved"
+                ]
+              },
+              "gaps": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "required": [
+              "receipt",
+              "digest",
+              "license_source",
+              "status"
+            ],
+            "additionalProperties": false
           },
           "added": {
             "type": "string",

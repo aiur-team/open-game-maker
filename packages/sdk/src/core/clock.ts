@@ -3,6 +3,15 @@ import type { ActionFrame } from '@ogm/contracts';
 export const FIXED_DT = 1 / 60;
 export const STEP_MS = 1000 / 60;
 
+/** Online, a slow browser runs every tick of a long frame, up to this much: the other seats wait for its input. */
+export const MAX_ONLINE_FRAME_MS = 500;
+
+/** Stepping may take half as long as the last frame did, so catching up can never make the next frame ever longer. */
+export function stepBudget(elapsedMs: number): () => boolean {
+  const deadline = performance.now() + elapsedMs / 2;
+  return () => performance.now() < deadline;
+}
+
 export type StepListener = (dt: number, frames: ActionFrame[]) => void;
 
 export interface Clock {
@@ -19,8 +28,12 @@ export class FixedClock implements Clock {
   private accumulatorMs = 0;
   private currentTick = 0;
   private isPaused = false;
+  private editHeld = false;
   private readonly listeners = new Set<StepListener>();
   private readonly pendingFrames: ActionFrame[] = [];
+  private readonly arrivals = new Set<() => void>();
+  /** Asked before every step. A refusal holds the clock and drops the time, so a held clock never races to catch up. */
+  stepGate: ((tick: number) => boolean) | undefined;
 
   constructor(listener?: StepListener) {
     if (listener) this.listeners.add(listener);
@@ -31,6 +44,14 @@ export class FixedClock implements Clock {
   }
 
   get paused(): boolean {
+    return this.isPaused || this.editHeld;
+  }
+
+  get isEditHeld(): boolean {
+    return this.editHeld;
+  }
+
+  get isBasePaused(): boolean {
     return this.isPaused;
   }
 
@@ -43,20 +64,27 @@ export class FixedClock implements Clock {
     return this.currentTick * STEP_MS + this.accumulatorMs;
   }
 
-  advance(ms: number): number {
+  /** `mayContinue` is asked after each step: false ends this call and drops the rest of its time. */
+  advance(ms: number, mayContinue?: () => boolean): number {
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('clock duration must be a non-negative finite number');
-    if (this.isPaused) return 0;
+    if (this.paused) return 0;
 
     this.accumulatorMs += ms;
     let steps = 0;
-    while (!this.isPaused && this.accumulatorMs >= STEP_MS - 1e-9) {
+    while (!this.paused && this.accumulatorMs >= STEP_MS - 1e-9) {
+      const spent = steps > 0 && mayContinue?.() === false;
+      if (spent || this.stepGate?.(this.currentTick + 1) === false) {
+        this.accumulatorMs = Math.min(this.accumulatorMs, STEP_MS);
+        break;
+      }
       this.accumulatorMs -= STEP_MS;
       this.currentTick += 1;
       steps += 1;
       const frames = this.pendingFrames.splice(0);
       for (const listener of this.listeners) listener(this.dt, frames);
+      for (const arrive of this.arrivals) arrive();
     }
-    if (this.isPaused) this.accumulatorMs = 0;
+    if (this.paused) this.accumulatorMs = 0;
     return steps;
   }
 
@@ -66,6 +94,11 @@ export class FixedClock implements Clock {
 
   resume(): void {
     this.isPaused = false;
+  }
+
+  /** An edit hold must not release a separate lifecycle or network pause. */
+  setEditHeld(held: boolean): void {
+    this.editHeld = held;
   }
 
   inject(frame: ActionFrame): void {
@@ -81,6 +114,15 @@ export class FixedClock implements Clock {
     return () => this.listeners.delete(listener);
   }
 
+  /** Calls back after the step or reset that brings the clock to `tick` or past it, until cancelled. */
+  onReach(tick: number, callback: () => void): () => void {
+    const arrive = () => {
+      if (this.currentTick >= tick) callback();
+    };
+    this.arrivals.add(arrive);
+    return () => this.arrivals.delete(arrive);
+  }
+
   reset(tick: number, accumulatorMs = 0): void {
     if (!Number.isInteger(tick) || tick < 0) throw new RangeError('clock tick must be a non-negative integer');
     if (!Number.isFinite(accumulatorMs) || accumulatorMs < 0 || accumulatorMs >= STEP_MS) {
@@ -89,5 +131,6 @@ export class FixedClock implements Clock {
     this.currentTick = tick;
     this.accumulatorMs = accumulatorMs;
     this.pendingFrames.length = 0;
+    for (const arrive of this.arrivals) arrive();
   }
 }

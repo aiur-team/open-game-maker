@@ -1,49 +1,56 @@
 #!/usr/bin/env bash
 # OGM QA review hook: after a deploy, check creator ticket and review reads (`gm qa review-e2e --creator-only`) when it touched the review
-# screens or the review API, and the prod voice E2E (`gm qa voice-e2e`, #879) when it touched a voice path, and wake the
-# Executor when a run fails. New Game runs for template, games API or commit-service changes and on the daily timer.
+# screens or the review API, and the preview voice E2E (`gm qa voice-e2e`, #879) when it touched a voice path, and wake the
+# Executor when a run fails. New Game preflight runs for template, games API or commit-service changes and on the daily timer.
 # Deploys that touch a player's boot path (the shell, the bridge, the SDK, the games host, publishing) also play every
 # published game in the production shell (ops/bin/ogm-qa-game-play, #1272); a game publish plays that game.
 # Room changes run the two-account production room journey.
 # Ticket-chat changes check creator message delivery (`gm qa ticket-chat --creator-only`, #1417).
 # Owner verdicts are unchecked here; the full owner checks remain separate.
 # Every deploy also checks the QA account's Activity, Resources and review screens, and that paid APIs stay refused
-# to games while the admin setting is off (ops/bin/ogm-qa-paid-apis).
-# The host's auto-update calls it right after a successful deploy with the commits it
-# deployed from and to.
+# to games while the admin setting is off (ops/bin/ogm-qa-paid-apis), and that an admin's game lists hold no test game
+# (ops/bin/ogm-qa-test-games).
+# Auto-update supplies the successful deploy's base and head commits.
 #
-# usage: ogm-qa-review-hook <have> <want> [--daily|--web] [--repo <checkout>] [--attention <file>]
+# usage: ogm-qa-review-hook <have> <want> [--daily|--web|--preview] [--repo <checkout>] [--attention <file>]
 #        ogm-qa-review-hook --game-publish <slug> <build-id> [--api <url>] [--repo <checkout>] [--attention <file>]
 #        ogm-qa-review-hook --publish-sweep [--repo <checkout>] [--attention <file>]
 #
 #   <have> <want>  the deployed range; only paths changed in it decide which E2E runs
 #   --repo         the deployed checkout (default: this script's repository)
-#   --daily        run the New Game smoke even when no relevant paths changed
+#   --daily        run New Game preflight even when no relevant paths changed
 #   --web          app upload handles game health and catalogue QA; voice E2E stays on the stack release
+#   --preview      supplemental checks after a preview-only deploy; MVP owns voice, the role matrix and New Game
 #   --attention    the file the Executor listens on; a failure appends one line to it (default: $OGM_QA_ATTENTION)
 #
 # Review paths: apps/web/src/**review**, the deck's apps/web/src/features/{worker-builds,commands-inbox}/ and
 # app/StudioMenu*, and services/api/src/{review-rounds,commands,previews,qa,worker-progress,blobs,blob-proxy}/. Voice
 # paths: the list in ops/voice-paths, the same one CI's voice host job reads. Before the runs it signs in the QA creator
-# (ops/bin/ogm-qa-session). Stills land in <repo>/assets-local/review/app/{qa-e2e,voice-e2e}/<want>/ and each run's log
-# in ~/.local/state/ogm/qa/{review-e2e,voice-e2e}/<want>.log. Prints each E2E's last line, `exit=<n> qa-review-creator-e2e` and
-# `exit=<n> qa-voice-e2e`.
+# (ops/bin/ogm-qa-session). Stills land in <repo>/assets-local/review/app/{qa-e2e,voice-e2e}/<sha>/ and each run's log
+# in ~/.local/state/ogm/qa/{review-e2e,voice-e2e}/<sha>.log. Voice uses the served preview SHA, followed by the stack
+# SHA when they differ. Prints each E2E's last line, `exit=<n> qa-review-creator-e2e` and `exit=<n> qa-voice-e2e`.
 #
 # exit 0 passed or nothing to check; 1 an E2E or the session failed; 64 bad usage.
 
 set -uo pipefail
 
+# The checks keep each QA account's HTTP cache between runs (#3033); 0 turns it off.
+export OGM_QA_BROWSER_CACHE=${OGM_QA_BROWSER_CACHE:-1}
+
 usage() {
-  printf 'usage: ogm-qa-review-hook <have> <want> [--daily|--web] [--repo <checkout>] [--attention <file>]\n' >&2
+  printf 'usage: ogm-qa-review-hook <have> <want> [--daily|--web|--preview] [--repo <checkout>] [--attention <file>]\n' >&2
   printf '       ogm-qa-review-hook --game-publish <slug> <build-id> [--api <url>] [--repo <checkout>] [--attention <file>]\n' >&2
   printf '       ogm-qa-review-hook --publish-sweep [--repo <checkout>] [--attention <file>]\n' >&2
   exit 64
 }
 
-repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+ops_bin=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=$(cd -- "$ops_bin/../.." && pwd)
+alert_helper=$repo/ops/bin/qa-review-alerts.mjs
 attention=${OGM_QA_ATTENTION:-}
 daily=0
 web=0
+preview=0
 range=()
 game_publish=()
 publish_sweep=0
@@ -55,6 +62,7 @@ while (($#)); do
   case $1 in
     --daily) daily=1; shift ;;
     --web) web=1; shift ;;
+    --preview) preview=1; shift ;;
     --skip-review-check) skip_review_check=1; shift ;;
     --game-publish)
       [[ $# -ge 3 ]] || usage
@@ -85,13 +93,13 @@ while (($#)); do
   esac
 done
 if ((${#game_publish[@]})); then
-  ((${#game_publish[@]} == 2 && ${#range[@]} == 0 && daily == 0 && web == 0 && publish_sweep == 0)) || usage
+  ((${#game_publish[@]} == 2 && ${#range[@]} == 0 && daily + web + preview == 0 && publish_sweep == 0)) || usage
   slug=${game_publish[0]}
   build_id=${game_publish[1]}
 elif ((publish_sweep)); then
-  ((${#range[@]} == 0 && daily == 0 && web == 0)) || usage
+  ((${#range[@]} == 0 && daily + web + preview == 0)) || usage
 else
-  ((${#range[@]} == 2 && daily + web <= 1)) || usage
+  ((${#range[@]} == 2 && daily + web + preview <= 1)) || usage
   have=${range[0]}
   want=${range[1]}
 fi
@@ -119,6 +127,34 @@ host_retry_wait() {
   sleep "${OGM_QA_HOST_RETRY_SEC:-300}"
 }
 
+preview_build_sha() {
+  curl --fail --silent --show-error --max-time 10 -H 'Cache-Control: no-cache' "$1/ogm-build.json" |
+    node -e '
+      try {
+        const { sha } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        if (typeof sha !== "string" || !/^[0-9a-f]{40}$/.test(sha)) throw new Error();
+        console.log(sha);
+      } catch {
+        process.exitCode = 1;
+      }
+    '
+}
+
+preview_has_voice_frontend() {
+  local path
+  local frontend_paths=() changed_frontend=()
+  for path in "${voice_paths[@]}"; do
+    case $path in apps/web/* | packages/voice-client/*) frontend_paths+=("$path") ;; esac
+  done
+  (("${#frontend_paths[@]}" > 0)) || return 0
+  mapfile -d '' -t changed_frontend < <(
+    git -C "$repo" diff --no-renames --name-only -z "$have" "$want" -- "${frontend_paths[@]}"
+  )
+  wait "$!" || return 1
+  (("${#changed_frontend[@]}" == 0)) ||
+    git --literal-pathspecs -C "$repo" diff --quiet "$voice_sha" "$want" -- "${changed_frontend[@]}" 2> /dev/null
+}
+
 game_health() {
   local log="$qa_root/game-health.log" rc
   local check=("${OGM_QA_GAME_HEALTH:-$repo/ops/bin/ogm-qa-game-health}" --repo "$repo")
@@ -144,8 +180,8 @@ if ((publish_sweep)); then
   rc=$?
   if ((rc != 0)); then
     worst=1
-    [[ -n $attention ]] && printf '%s published prototype review reconciliation failed (exit %s): %s\n' "$(date -u +%FT%TZ)" "$rc" "$log" >> "$attention"
   fi
+  node "$alert_helper" "$log_dir/reconcile-alerts.json" "$log" "$attention" "$rc" || worst=1
   tail -n 1 "$log" || true
   printf 'exit=%s qa-publish-review-sweep\n' "$rc"
   exit "$worst"
@@ -198,7 +234,9 @@ if ((${#game_publish[@]})); then
   # Serving files is not playing (#1272: three stacked causes kept every game on "Try again" for a day): play the
   # published game in the production shell to a first frame and one input. Its own lines carry the trace and stills.
   play_log=$log_dir/$build_id.play.log
-  play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
+  lock_dir=$qa_root/review-play-locks
+  mkdir -p "$lock_dir"
+  play=(flock -n -E 75 "$lock_dir/$slug-$build_id.lock" ${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --game "$slug" --build "$build_id" --repo "$repo")
   [[ -z $attention ]] || play+=(--attention "$attention")
   "${play[@]}" > "$play_log" 2>&1
   play_rc=$?
@@ -225,43 +263,96 @@ changed=$(git -C "$repo" diff --name-only "$have" "$want" 2> /dev/null) || {
   printf 'ogm-qa-review-hook: cannot diff %s..%s in %s\n' "$have" "$want" "$repo" >&2
   exit 64
 }
-# The app deploy script already ran the matrix in web mode.
-((web)) || game_health
+source "$ops_bin/qa-review-selection.sh" || exit 70
+
+# Resolve the deployed preview explicitly. Inherited overrides cannot send QA to the public app.
+preview_origin=
+if ((preview)); then
+  unset OGM_QA_ALLOW_PUBLIC OGM_APP_ORIGIN
+  preview_origin=$("$ops_bin/ogm-qa-origin" --preview) || preview_origin=
+  export OGM_QA_APP_ORIGIN=$preview_origin
+  want_commit=$(git -C "$repo" rev-parse --verify "$want^{commit}") || exit 64
+fi
+preview_current() {
+  [[ -n $preview_origin && $(preview_build_sha "$preview_origin") == "$want_commit" ]]
+}
+
+if ((preview)); then
+  printf 'skip qa-game-health: MVP owns the per-preview role matrix; the scheduled full sweep is independent\n'
+elif ((web)); then
+  printf 'skip qa-game-health: app upload owns the matrix\n'
+else
+  game_health
+fi
 # The deck is more than the files named review: its swipe, Command cards and menu live beside them.
 review='^apps/web/src/(.*[Rr]eview|features/(worker-builds|commands-inbox)/|app/StudioMenu)'
 review+='|^services/api/src/(review-rounds|commands|previews|qa|worker-progress|blobs|blob-proxy)/'
 runs=()
-grep -qE "$review" <<< "$changed" && runs+=(review)
+((preview)) && runs+=(phone-performance paid-apis app-routes test-games)
+select_changed "$review" review
 # The ticket chat (#1417): its dialog and composer, the conversation and Command routes, the aiur client.
 ticket_chat='^apps/web/src/features/(worker-builds/|build-chat/(AiurComposer|attachments))'
 ticket_chat+='|^services/api/src/(worker-progress|qa|build-chat|commands)/|^packages/aiur-client/'
-grep -qE "$ticket_chat" <<< "$changed" && runs+=(ticket-chat)
-mapfile -t voice_paths < "$(dirname -- "${BASH_SOURCE[0]}")/../voice-paths"
-# Run paid voice E2E once, on the stack release. Check WebKit as well as Chromium (core #2284).
-if ((web == 0)) && ! git -C "$repo" diff --quiet "$have" "$want" -- "${voice_paths[@]}" 2> /dev/null; then
-  runs+=(voice voice-webkit)
+select_changed "$ticket_chat" ticket-chat
+mapfile -t voice_paths < "$ops_bin/../voice-paths"
+# Run the paid pair once per stack release once the served frontend includes its voice changes.
+if ((preview || web)); then
+  voice_owner='MVP owns voice'
+  ((preview)) || voice_owner='stack release owns voice'
+  skip_check voice "$voice_owner"
+  skip_check voice-webkit "$voice_owner"
+elif ! git -C "$repo" diff --quiet "$have" "$want" -- "${voice_paths[@]}" 2> /dev/null; then
+  voice_blocker=
+  if ! voice_origin=$(env -u OGM_QA_ALLOW_PUBLIC "$ops_bin/ogm-qa-origin") ||
+    ! voice_sha=$(preview_build_sha "$voice_origin"); then
+    voice_blocker='could not read the deployed preview SHA'
+  elif ! preview_has_voice_frontend; then
+    stack_commit=$(git -C "$repo" rev-parse --verify "$want^{commit}")
+    voice_blocker="could not verify that preview $voice_sha matches stack $stack_commit on changed voice frontend files"
+  fi
+  if [[ -n $voice_blocker ]]; then
+    message="voice QA incomplete: $voice_blocker"
+    printf '%s\n' "$message" >&2
+    [[ -z $attention ]] || printf '%s %s\n' "$(date -u +%FT%TZ)" "$message" >> "$attention"
+    printf 'exit=1 %s\n' qa-voice-e2e qa-voice-webkit-e2e
+    worst=1
+  else
+    runs+=(voice voice-webkit)
+  fi
 fi
 new_game='^(templates/game-[^/]+/|packages/game-repo-template/|services/api/src/games/|services/commit/)'
-if ((daily)) || grep -qE "$new_game" <<< "$changed"; then runs+=(new-game); fi
+if ((preview)); then
+  skip_check new-game 'MVP owns New Game preflight'
+elif ((daily)) || grep -qE "$new_game" <<< "$changed"; then
+  runs+=(new-game)
+fi
 games_cache='^(services/games-host/|services/api/src/(games|builds)/|apps/web/src/routes/games/)'
-grep -qE "$games_cache" <<< "$changed" && runs+=(games-cache game-boot)
+select_changed "$games_cache" games-cache game-boot
 # What a player's boot runs through: the shell, the bridge and its contract, the SDK, the games host, publishing.
 game_play='^(apps/web/(src/(routes/game|features/(editor|room))/|index\.html|vite\.config|package\.json)'
 game_play+='|packages/(contracts|host|iframe-bridge|sdk)/|services/games-host/|services/api/src/(games|builds)/)'
-grep -qE "$game_play" <<< "$changed" && runs+=(game-play)
+((preview)) || select_changed "$game_play" game-play
 rooms='^(apps/web/src/(app/StudioMenu|features/room/|net/room-|routes/(game/|join/))'
 rooms+='|packages/(contracts/src/(bridge|room)|iframe-bridge/|room-protocol/|sdk/src/net/)|services/(api/src/(invites|rooms)/|rooms/)'
 rooms+='|ops/bin/ogm-qa-rooms\.ts$)'
-grep -qE "$rooms" <<< "$changed" && runs+=(rooms)
-grep -qE '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.ts|ops/bin/ogm-qa-executor-notify(\.ts)?)$' <<< "$changed" && runs+=(executor-notify)
+select_changed "$rooms" rooms
+select_changed '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.ts|ops/bin/ogm-qa-executor-notify(\.ts)?)$' executor-notify
 # Free and fast, and the gate can regress from any path: it runs on every deploy (#1221).
-runs+=(phone-performance paid-apis app-routes)
+((preview)) || runs+=(phone-performance paid-apis app-routes test-games)
 catalogue_changed=false
 catalogue='^apps/web/src/(routes/catalogue|components/(asset-browser/|glass/([Cc]atalogue|asset-browser/)))'
 catalogue+='|^packages/(asset-cards/(src/|data/style-families\.json$)|gm-cli/src/(qa-catalogue-|commands/qa/catalogue-check))'
 # The owner journey uses the read-only QA exception for the catalogue browse POST.
 catalogue+='|^services/api/src/(catalog/|app/principal\.ts$)|^ops/bin/ogm-qa-catalogue-'
-grep -qE "$catalogue" <<< "$changed" && catalogue_changed=true
+if ((preview)); then
+  # The queued catalogue service is outside the MVP's memory cap. Audit inline instead.
+  select_changed "$catalogue" catalogue-check
+  select_changed "$game_play" game-play
+elif ((web)); then
+  skip_check catalogue-check 'app upload owns catalogue QA'
+else
+  grep -qE "$catalogue" <<< "$changed" && catalogue_changed=true
+fi
 
 sha=$(git -C "$repo" rev-parse --short=12 "$want")
 gm=${OGM_QA_GM:-node $repo/packages/gm-cli/dist/index.js}
@@ -269,34 +360,49 @@ session=${OGM_QA_SESSION_CMD:-$repo/ops/bin/ogm-qa-session}
 # A hung browser or call must not hold the hook (and the next deploy's check) forever; a timeout counts as a failure.
 limit=${OGM_QA_TIMEOUT_SEC:-3600}
 session_rc=
+preview_incomplete=0
 for kind in "${runs[@]}"; do
-  name=qa-$kind-e2e
-  [[ $kind == games-cache ]] && name=qa-games-cache
-  [[ $kind == game-boot ]] && name=qa-game-boot
-  [[ $kind == game-play ]] && name=qa-game-play
-  [[ $kind == paid-apis ]] && name=qa-paid-apis
-  [[ $kind == executor-notify ]] && name=qa-executor-notify
-  [[ $kind == review ]] && name=qa-review-creator-e2e
-  [[ $kind == ticket-chat ]] && name=qa-ticket-chat-creator
-  [[ $kind == phone-performance ]] && name=qa-phone-performance
-  [[ $kind == app-routes ]] && name=qa-app-routes
+  run_sha=$sha
+  if [[ $kind == voice || $kind == voice-webkit ]]; then
+    run_sha=${voice_sha:0:12}
+  fi
+  evidence_key=$run_sha
+  [[ $run_sha == "$sha" ]] || evidence_key=$run_sha-$sha
+  name=$(check_name "$kind")
+  if ((preview)) && ! preview_current; then
+    skip_check "$kind" 'preview unavailable or superseded'
+    preview_incomplete=1
+    worst=1
+    continue
+  fi
+  if ((preview)) && [[ -n $session_rc && $session_rc != 0 ]]; then
+    skip_check "$kind" "QA session failed (exit $session_rc)"
+    continue
+  fi
   stills=qa-e2e
   [[ $kind == voice ]] && stills=voice-e2e
   [[ $kind == voice-webkit ]] && stills=voice-e2e-webkit
-  [[ $kind == new-game ]] && stills=new-game-e2e
   logs=$qa_root/$kind-e2e
   [[ $kind == games-cache ]] && logs=$qa_root/games-cache
   [[ $kind == game-boot ]] && logs=$qa_root/game-boot
   [[ $kind == game-play ]] && logs=$qa_root/game-play
   [[ $kind == paid-apis ]] && logs=$qa_root/paid-apis
   [[ $kind == ticket-chat ]] && logs=$qa_root/ticket-chat
-  mkdir -p "$logs"
-  log=$logs/$sha.log
-  : > "$log"
+  [[ $kind == new-game ]] && logs=$qa_root/new-game-preflight
+  [[ $kind == catalogue-check ]] && logs=$qa_root/catalogue
+  mkdir -p "$logs" || exit 70
+  log=$logs/$evidence_key.log
+  : > "$log" || exit 70
   # One fresh session serves both runs; its output goes to the first run's log.
   if [[ -z $session_rc ]]; then
     timeout --kill-after=30 "$limit" $session >> "$log" 2>&1
     session_rc=$?
+    if ((preview && session_rc == 0)) && ! preview_current; then
+      skip_check "$kind" 'preview changed during session setup'
+      preview_incomplete=1
+      worst=1
+      continue
+    fi
   fi
   rc=$session_rc
   if ((rc == 0)); then
@@ -306,6 +412,8 @@ for kind in "${runs[@]}"; do
       timeout --kill-after=30 "$limit" "${OGM_QA_PHONE_PERFORMANCE:-$repo/ops/bin/ogm-qa-phone-performance}" >> "$log" 2>&1
     elif [[ $kind == paid-apis ]]; then
       timeout --kill-after=30 "$limit" ${OGM_QA_PAID_APIS:-$repo/ops/bin/ogm-qa-paid-apis} >> "$log" 2>&1
+    elif [[ $kind == test-games ]]; then
+      timeout --kill-after=30 "$limit" ${OGM_QA_TEST_GAMES:-$repo/ops/bin/ogm-qa-test-games} >> "$log" 2>&1
     elif [[ $kind == app-routes ]]; then
       if [[ -n ${OGM_QA_APP_ROUTES:-} ]]; then
         timeout --kill-after=30 "$limit" "$OGM_QA_APP_ROUTES" >> "$log" 2>&1
@@ -316,6 +424,10 @@ for kind in "${runs[@]}"; do
       timeout --kill-after=30 "$limit" "${OGM_QA_ROOMS:-$repo/ops/bin/ogm-qa-rooms.ts}" >> "$log" 2>&1
     elif [[ $kind == game-play ]]; then
       play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --repo "$repo")
+      if ((preview)); then
+        play+=(--exclude-game blobs --exclude-game goblin-cellar)
+        printf 'Blobs and Goblin Cellar: see their MVP role matrix results\n' >> "$log"
+      fi
       [[ -z $attention ]] || play+=(--attention "$attention")
       timeout --kill-after=30 "$limit" "${play[@]}" >> "$log" 2>&1
     elif [[ $kind == game-boot ]]; then
@@ -324,8 +436,16 @@ for kind in "${runs[@]}"; do
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa ticket-chat --creator-only) >> "$log" 2>&1
     elif [[ $kind == review ]]; then
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa review-e2e --creator-only --sha "$sha" --out "$repo/assets-local/review/app/$stills/$sha") >> "$log" 2>&1
-    elif [[ $kind == voice-webkit ]]; then
-      (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa voice-e2e --browser webkit --sha "$sha" --out "$repo/assets-local/review/app/$stills/$sha") >> "$log" 2>&1
+    elif [[ $kind == voice || $kind == voice-webkit ]]; then
+      browser=chromium
+      [[ $kind != voice-webkit ]] || browser=webkit
+      (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa voice-e2e --browser "$browser" \
+        --origin "$voice_origin" --sha "$voice_sha" --out "$repo/assets-local/review/app/$stills/$evidence_key") >> "$log" 2>&1
+    elif [[ $kind == new-game ]]; then
+      # The preview can share the live API. Only the deliberate launch run creates games and requests provider work.
+      (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa new-game-e2e --preflight) >> "$log" 2>&1
+    elif [[ $kind == catalogue-check ]]; then
+      (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa catalogue-check) >> "$log" 2>&1
     elif [[ $kind == games-cache ]]; then
       (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa games-cache --game blobs --json) >> "$log" 2>&1
     else
@@ -334,9 +454,16 @@ for kind in "${runs[@]}"; do
     rc=$?
     if [[ $kind == game-play ]] && ((rc == 75 && session_rc == 0)); then
       host_retry_wait
-      timeout --kill-after=30 "$limit" "${play[@]}" >> "$log" 2>&1
-      rc=$?
+      if ((preview == 0)) || preview_current; then
+        timeout --kill-after=30 "$limit" "${play[@]}" >> "$log" 2>&1
+        rc=$?
+      fi
     fi
+  fi
+  if ((preview && session_rc == 0)) && ! preview_current; then
+    skip_check "$kind" 'preview changed during check'
+    preview_incomplete=1; worst=1
+    continue
   fi
   if [[ $kind == game-play ]] && ((rc == 75 && session_rc == 0)); then
     worst=1
@@ -344,15 +471,27 @@ for kind in "${runs[@]}"; do
   elif ((rc != 0)); then
     worst=1
     # A game that failed to play wrote its own line, with its trace and stills (exit 1); anything else did not.
-    [[ -n $attention ]] && ! [[ $kind == game-play && $rc == 1 && $session_rc == 0 ]] && printf '%s %s failed on %s (exit %s): %s\n' "$(date -u +%FT%TZ)" "$name" "$sha" "$rc" "$log" >> "$attention"
+    [[ -n $attention ]] && ! [[ $kind == game-play && $rc == 1 && $session_rc == 0 ]] && printf '%s %s failed on %s (exit %s): %s\n' "$(date -u +%FT%TZ)" "$name" "$run_sha" "$rc" "$log" >> "$attention"
   fi
-  if [[ ( $kind != phone-performance && $kind != app-routes ) || $rc != 0 ]]; then
+  if ((preview)); then
+    if ((session_rc != 0)); then
+      skip_check "$kind" "QA session failed (exit $session_rc)"
+      preview_incomplete=1
+    elif [[ $kind == paid-apis && $rc == 0 ]] && grep -Fxq 'paid APIs during gameplay are on: nothing to refuse' "$log"; then
+      skip_check "$kind" 'paid APIs during gameplay are on'
+    else
+      printf 'exit=%s %s\n' "$rc" "$name"
+    fi
+  elif [[ ( $kind != phone-performance && $kind != app-routes && $kind != test-games ) || $rc != 0 ]]; then
     grep -E "^exit=[0-9]+ $name\$" "$log" | tail -n 1 || printf 'exit=%s %s\n' "$rc" "$name"
   fi
-  # Without a session every run would fail the same way: wake the Executor once.
-  ((session_rc == 0)) || break
+  # Without a session wake the Executor once; preview reports every remaining skipped check.
+  ((preview || session_rc == 0)) || break
 done
-if ((web == 0)) && [[ $catalogue_changed == true ]]; then
+if ((preview && preview_incomplete == 0)); then
+  printf 'complete qa-preview-hook\n'
+fi
+if [[ $catalogue_changed == true ]]; then
   from_sha=$(git -C "$repo" rev-parse "$have")
   if OGM_QA_ATTENTION="$attention" "${OGM_QA_CATALOGUE_QUEUE:-$repo/ops/bin/ogm-qa-catalogue-queue}" --repo "$repo" --sha "$sha" --event "api-$from_sha-$sha"; then
     printf 'exit=0 qa-catalogue-queued\n'

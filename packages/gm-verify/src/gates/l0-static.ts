@@ -73,6 +73,13 @@ function typecheck(root: string): GateCheck[] {
   return [{ id: 'typecheck', ok: false, detail: `${result.stderr || result.stdout}`.trim() || 'tsc failed' }];
 }
 
+/** SDK boots that build the GameModule from a game's adapter and pass it to `boot` themselves. */
+const ADAPTER_BOOTS = new Map([
+  ['@gm/sdk/external', 'bootExternalGame'],
+  ['@gm/sdk/shim-jsloop', 'bootJsLoop'],
+  ['@gm/sdk/shim-emscripten/love/runtime', 'bootLoveGame'],
+]);
+
 export function checkHookPresence(root: string): GateCheck {
   let files: string[];
   try {
@@ -83,20 +90,21 @@ export function checkHookPresence(root: string): GateCheck {
   let moduleFile: string | undefined;
   let moduleLine = 1;
   let wired = false;
+  let adapterBooted = false;
   for (const path of files) {
     const text = readFileSync(path, 'utf8');
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
     const bootNames = new Set<string>();
+    const adapterBootNames = new Set<string>();
     for (const statement of source.statements) {
-      if (
-        !ts.isImportDeclaration(statement) ||
-        statement.moduleSpecifier.getText(source).slice(1, -1) !== '@gm/sdk/core'
-      )
-        continue;
+      if (!ts.isImportDeclaration(statement)) continue;
+      const specifier = statement.moduleSpecifier.getText(source).slice(1, -1);
+      const adapterBoot = ADAPTER_BOOTS.get(specifier);
       const bindings = statement.importClause?.namedBindings;
-      if (!bindings || !ts.isNamedImports(bindings)) continue;
+      if ((specifier !== '@gm/sdk/core' && !adapterBoot) || !bindings || !ts.isNamedImports(bindings)) continue;
       for (const element of bindings.elements) {
-        if ((element.propertyName ?? element.name).text === 'boot') bootNames.add(element.name.text);
+        const imported = (element.propertyName ?? element.name).text;
+        if (imported === (adapterBoot ?? 'boot')) (adapterBoot ? adapterBootNames : bootNames).add(element.name.text);
       }
     }
     const visit = (node: ts.Node): void => {
@@ -120,12 +128,13 @@ export function checkHookPresence(root: string): GateCheck {
           ts.isIdentifier(node.expression.expression.expression) &&
           node.expression.expression.expression.text === 'host';
         wired ||= sdkBoot || directRegistration;
+        adapterBooted ||= ts.isIdentifier(node.expression) && adapterBootNames.has(node.expression.text);
       }
       ts.forEachChild(node, visit);
     };
     visit(source);
   }
-  if (moduleFile && wired) return { id: 'hook-present', ok: true };
+  if (adapterBooted || (moduleFile && wired)) return { id: 'hook-present', ok: true };
   return {
     id: 'hook-present',
     ok: false,

@@ -1,4 +1,5 @@
 import type { Card } from './cards.ts';
+import type { FeedCard } from './feeds.ts';
 import { keepReviewCard } from './retention.ts';
 
 /** Creator-facing cards need review media or a playable/review link. */
@@ -65,7 +66,10 @@ export function selectCards(
 }
 
 /** JSON is inert inside the script element even when a title contains HTML. */
-export function renderPage(template: string, cards: Card[]): string {
+export function renderPage(template: string, cards: FeedCard[]): string {
   if (!template.includes('__DATA__')) throw new Error('Review page template is missing its data placeholder');
-  return template.replace('__DATA__', () => JSON.stringify(cards).replaceAll('</', '<\\/'));
+  const data = JSON.stringify(cards, (key, value: unknown) =>
+    key === 'prNumber' || key === 'roundPlay' || key === 'playSource' || key === 'reviewAudit' ? undefined : value,
+  );
+  return template.replace('__DATA__', () => data.replaceAll('</', '<\\/'));
 }

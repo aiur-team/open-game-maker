@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform, LicenceBadge } from '../Catalogue';
+import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
@@ -11,6 +11,7 @@ import type {
   AssetBrowserReview,
 } from './types';
 import './asset-browser.css';
+import './asset-browser-card-orbs.css';
 
 export function BrowserImage({
   image,
@@ -112,13 +113,24 @@ export function BrowserCategoryCard({
 }) {
   const samples = category.images ?? [];
   const [failedThumbnail, setFailedThumbnail] = useState<string>();
+  const revision = category.thumbnailRevision;
+  const [failures, setFailures] = useState<{ revision: typeof revision; images: ReadonlySet<string> }>();
+  const failedImages = failures?.revision === revision ? failures?.images : undefined;
+  const missing = (source: string) =>
+    setFailures((existing) => ({
+      revision,
+      images: new Set(existing && existing.revision === revision ? existing.images : undefined).add(source),
+    }));
   const thumbnail = category.thumbnail;
-  const thumbnailKey = thumbnail && `${thumbnail.src} ${thumbnail.src2x ?? ''}`;
+  const thumbnailKey = thumbnail && `${thumbnail.src} ${thumbnail.src2x ?? ''} ${category.thumbnailRevision ?? ''}`;
   // Different tracks or sprites may share the same source artwork.
-  const images = category.varied ? [...new Map(samples.map((sample) => [sample.src, sample])).values()] : samples;
+  const valid = samples.filter((sample) => !failedImages?.has(sample.src));
+  const images = category.varied ? [...new Map(valid.map((sample) => [sample.src, sample])).values()] : valid;
+  const thumb = category.thumb && !failedImages?.has(category.thumb.src) ? category.thumb : undefined;
   const mosaic = category.varied
     ? images.length > 1
-    : !category.thumb && !category.waveform && category.count > 4 && images.length >= 4;
+    : !thumb && !category.waveform && category.count > 4 && images.length >= 4;
+  const image = thumb ?? images[0];
   return (
     <div className="asset-browser-card-wrap">
       <CatalogueTileFrame
@@ -130,13 +142,23 @@ export function BrowserCategoryCard({
         media={
           <>
             {thumbnail && thumbnailKey !== failedThumbnail ? (
-              <BrowserImage image={thumbnail} icon={category.icon} onError={() => setFailedThumbnail(thumbnailKey)} />
+              <BrowserImage
+                key={thumbnailKey}
+                image={thumbnail}
+                icon={category.icon}
+                onError={() => setFailedThumbnail(thumbnailKey)}
+              />
             ) : category.thumbnailPending ? (
               <BrowserImage icon={category.icon} />
             ) : mosaic ? (
-              <BrowserMosaic images={images} />
+              <BrowserMosaic key={revision} images={images} onError={missing} />
             ) : (
-              <BrowserImage image={category.thumb ?? images[0]} icon={category.icon} />
+              <BrowserImage
+                key={`${revision}:${image?.src ?? ''}`}
+                image={image}
+                icon={category.icon}
+                onError={image && (() => missing(image.src))}
+              />
             )}
             {category.waveform && (
               <span className="asset-browser-category-wave">
@@ -220,7 +242,6 @@ export function BrowserAssetCard({
         media={
           <>
             <BrowserImage image={itemImage(item)} icon={item.kind} />
-            {item.license && item.license !== 'In-game' && <LicenceBadge kind={item.license} />}
             {item.ours && <span className="asset-browser-ours">Ours</span>}
             {!review && <BrowserMarker item={item} selected={selected} />}
           </>

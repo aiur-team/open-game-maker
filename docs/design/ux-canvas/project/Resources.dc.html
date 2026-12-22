@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html data-proto="Resources" lang="en">
 <head>
 <meta charset="utf-8">
 <title>Resources</title>
 <script src="./support.js"></script>
+<script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="resources.css">
 <link rel="stylesheet" href="workcard.css">
@@ -209,7 +210,7 @@ class Component extends DCLogic {
     var gtask = function (name, sub, min, gas) { return task(name, sub, min, gas); };
     var players = [
       { id: 'kevin', ini: 'K', name: 'Kevin', min: 27.5, gas: 47, sub: '4 games · 15 tasks',
-        rows: [gtask('Goblin Cellar', '6 tasks', 12.2, 16), gtask('Dusk Helm', '2 tasks', 4.2, 24.5), gtask('Blobs VS Blocks', '3 tasks', 6.0, 4.0), gtask('RestoreBound', '2 tasks', 5.1, 2.5)] },
+        rows: [gtask('Goblin Cellar', '6 tasks', 12.2, 16), gtask('Dusk Helm', '2 tasks', 4.2, 24.5), gtask('Blobs VS Blocks', '3 tasks', 6.0, 4.0), gtask('RestoreBound', '4 tasks', 5.1, 2.5)] },
       { id: 'adam', ini: 'A', name: 'Adam', min: 6.5, gas: 9, sub: '2 games · 4 tasks',
         rows: [gtask('Goblin Cellar', '1 task', 3.1, 6.0), gtask('Blobs VS Blocks', '3 tasks', 3.4, 3.0)] },
       { id: 'qa', ini: 'Q', name: 'QA', min: 4.0, gas: 4, sub: '1 game · 2 tasks',

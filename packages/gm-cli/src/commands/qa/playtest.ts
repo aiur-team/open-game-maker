@@ -8,7 +8,8 @@ import type { PlaytestRun } from '@ogm/gm-verify';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { readPlaytestPlan } from '../../playtest-plan.js';
+import { playtestGame, readPlaytestPlan } from '../../playtest-plan.js';
+import { playtestRunLines } from '../../playtest-report.js';
 import { buildUrl } from '../../qa.js';
 import { hostedBuild } from '../../qa-hosted.js';
 import { niceCapture } from '../run/index.js';
@@ -58,7 +59,7 @@ export const command: GmCommand = {
       throw new UsageError('--seconds must be between 0 and 600', 'gm help qa playtest');
     if (!Number.isInteger(seed)) throw new UsageError('--seed must be an integer', 'gm help qa playtest');
     if (!Number.isFinite(timeout) || timeout <= 0) throw new UsageError('invalid timeout', 'gm help qa playtest');
-    const game = resolve(ctx.cwd, args[0]!);
+    const game = playtestGame(ctx.cwd, args[0]!);
     let plan;
     try {
       plan = readPlaytestPlan(game, {
@@ -126,6 +127,7 @@ export const command: GmCommand = {
               compareBaseline: flags['review-clip'] !== true,
               ...(flags['review-clip'] === true ? { reviewClip: true } : {}),
               keys: plan.keys,
+              ...(plan.controls ? { controls: plan.controls } : {}),
               board: plan.board,
               software,
               ...(scenario ? { scenario } : {}),
@@ -162,25 +164,7 @@ export const command: GmCommand = {
     if (ctx.json) printJson(ctx, { verdict: failed ? 'fail' : 'pass', out: shown, notes: plan.notes, runs });
     else {
       for (const note of plan.notes) ctx.out(`note: ${note}`);
-      for (const run of runs) {
-        ctx.out(
-          `${run.mode} at ${run.viewport} (${run.bot} bot, seed ${run.seed}): ${run.failures.length ? 'fail' : 'pass'}`,
-        );
-        if (run.baselineComparison) {
-          ctx.out(`  baseline comparison: ${run.baselineComparison.verdict}`);
-          for (const line of run.baselineComparison.differences) ctx.out(`    ${line}`);
-        }
-        for (const line of run.failures) ctx.out(`  ${line}`);
-        for (const line of run.unchecked) ctx.out(`  unchecked: ${line}`);
-        if (run.feel)
-          ctx.out(
-            `  feel: hit-stop ${run.feel.hitStops.join(', ') || 'none'} ticks; input latency median ${run.feel.medianInputLatencyMs ?? '?'} ms, max ${run.feel.maxInputLatencyMs ?? '?'} ms`,
-          );
-        if (run.pacing && run.pacing.deathsPerAttempt !== null)
-          ctx.out(`  pacing: ${run.pacing.deathsPerAttempt} deaths per attempt`);
-        if (run.pacing && run.pacing.meanRewardGap !== null)
-          ctx.out(`  pacing: ${run.pacing.meanRewardGap} s between rewards (longest ${run.pacing.longestRewardGap} s)`);
-      }
+      for (const run of runs) for (const line of playtestRunLines(run)) ctx.out(line);
       ctx.out(`${failed ? 'fail' : 'pass'}: stills and clips in ${shown}`);
     }
     return failed ? EXIT.failed : EXIT.ok;

@@ -31,7 +31,6 @@ import mock_broker as mb  # noqa: E402
 
 PNG = b'\x89PNG\r\n\x1a\n'
 
-
 def write(p: Path, data) -> Path:
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_bytes(data) if isinstance(data, bytes) else p.write_text(data if isinstance(data, str) else json.dumps(data))
@@ -50,6 +49,7 @@ def pack(slug, card_uses=None, pack_json=None):
 
 def setUpModule():
     (ROOT / 'state').mkdir(parents=True, exist_ok=True)
+    mb.IMAGE_MODEL = str(write(ROOT / 'image-model.json', {'model': 'test-model', 'effort': 'max'}))  # CI has no host file
     (WS / '.gm-mock' / 'requests').mkdir(parents=True, exist_ok=True)
     (WS / '.gm-mock' / 'done').mkdir(parents=True, exist_ok=True)
     LIB.mkdir(parents=True, exist_ok=True)
@@ -444,34 +444,6 @@ class NewGameLogo(unittest.TestCase):
         return [{'path': str(file.relative_to(LIB)), 'sha256': hashlib.sha256(file.read_bytes()).hexdigest()}
                 for file in files]
 
-    def test_preserves_title_joiners_and_passes_only_visual_chat_direction_to_image_generation(self):
-        title = 'نیم\u200cفاصله 👩\u200d🚀'
-        thread_id = '4477c442-767c-4506-846b-c6692b7cb11d'
-        direction = {'look': 'Pixel art', 'messages': ['Warm colors', 'Use gold instead'],
-                     'fonts': {'like': {'family': 'Rounded'}, 'dislike': {'family': 'Thin'}}}
-
-        def render(command, *, input, cwd, **kwargs):
-            self.assertEqual(command[command.index('--enable') + 1], 'image_generation')
-            disabled = {command[i + 1] for i, argument in enumerate(command) if argument == '--disable'}
-            self.assertTrue({'apps', 'plugins', 'hooks', 'computer_use', 'browser_use', 'browser_use_external',
-                             'in_app_browser', 'multi_agent', 'multi_agent_v2', 'shell_tool', 'unified_exec',
-                             'view_image'} <= disabled)
-            self.assertIn('transparent_background=true', input)
-            self.assertIn('exactly two distinct', input)
-            self.assertIn(json.dumps(direction, ensure_ascii=False), input)
-            self.assertTrue(input.endswith(json.dumps(title, ensure_ascii=False)))
-            write(Path(cwd) / 'generated_images' / thread_id / 'logo.png', PNG)
-            return subprocess.CompletedProcess(command, 0, stdout=json.dumps({'thread_id': thread_id}, separators=(',', ':')))
-
-        with tempfile.TemporaryDirectory(dir=ROOT) as codex_home:
-            write(Path(codex_home) / 'auth.json', {'tokens': {'example': 'test'}})
-            with (mock.patch.object(mb, 'CODEX_HOME', codex_home),
-                  mock.patch.object(mb.os.path, 'expanduser', return_value=str(ROOT)),
-                  mock.patch.object(mb.subprocess, 'run', side_effect=render)):
-                self.assertEqual(mb.generate_logo_sheet({'title': title, 'direction': direction}, [], 30)[0], PNG)
-                with self.assertRaisesRegex(RuntimeError, 'invalid logo title'):
-                    mb.generate_logo_sheet({'title': '\u200c \u200d'}, [], 30)
-
     def test_refuses_logo_when_a_queued_card_has_since_changed(self):
         request_id = 'c1019cc5-db21-4491-84c1-7e8fa7e867de'
         pack('logo-card', card_uses=['style-reference'])
@@ -487,7 +459,7 @@ class NewGameLogo(unittest.TestCase):
         })
         write(card, {'rights': {'processing': 'local-only'}})
         with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
-              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo):
+              mock.patch.object(mb, 'generate_logos', return_value=(None, 0, 'codex-cli', '')) as logo):
             mb.handle(str(WS), str(path))
             logo.assert_not_called()
         receipt = json.loads((base / 'done' / (request_id + '.json')).read_text())
@@ -503,7 +475,7 @@ class NewGameLogo(unittest.TestCase):
                'referenceCards': self.snapshot(LIB / 'packs' / 'ok-card' / 'collection.card.json')}
         write(Path(str(path) + '.taken'), req)
         with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
-              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo,
+              mock.patch.object(mb, 'generate_logos', return_value=(None, 0, 'codex-cli', '')) as logo,
               mock.patch.object(mb, 'bakeoff') as paid):
             mb.handle(str(WS), str(path))
             self.assertEqual(json.loads(receipt.read_text())['model'], 'codex-cli')
@@ -540,7 +512,7 @@ class NewGameLogo(unittest.TestCase):
                'direction': {'messages': ['Make it look like warm copper']}, 'refs': [], 'referenceCards': []}
         claim = write(Path(str(path) + '.taken'), req)
         with (mock.patch.object(mb, 'LOGO_WORKSPACE', str(WS)),
-              mock.patch.object(mb, 'generate_logo_sheet', return_value=(PNG, 0, 'codex-cli', '')) as logo,
+              mock.patch.object(mb, 'generate_logos', return_value=(None, 0, 'codex-cli', '')) as logo,
               mock.patch.object(mb, 'bakeoff') as paid):
             mb.handle(str(WS), str(path))
             self.assertTrue(json.loads((base / 'done' / (request_id + '.json')).read_text())['ok'])

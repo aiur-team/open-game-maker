@@ -9,7 +9,7 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 
 import type { AssetsLock } from '@ogm/contracts';
 
-import { SHEET, preparedLibrary } from './assets-fixture.js';
+import { SHEET, preparedLibrary, seedLegacyVendored } from './assets-fixture.js';
 import { gm, tempDir } from './helpers.js';
 
 const SHEET_FILE = 'packs/kenney-mini-dungeon/2.0/extracted/Spritesheets/character-sheet.png';
@@ -76,13 +76,13 @@ function manifest(cwd: string): string {
 }
 
 describe('gm build assets sources', () => {
-  // D-ASSETS-REFERENCE done-when: dropping the repo copies changes nothing the game loads.
-  it('builds the same manifest from a library reference as from a vendored copy, with no assets directory', async () => {
+  it('builds a library reference and refuses a vendored copy of the pack file', async () => {
     const root = await libraryWithSheet();
     const referenced = tempDir('gm-build-library-');
     const vendored = tempDir('gm-build-vendored-');
     await useSheet(referenced, root);
-    await useSheet(vendored, root, '--vendor');
+    await useSheet(vendored, root);
+    seedLegacyVendored(vendored, root, SHEET, 'assets/sprite/kenney-mini-dungeon');
 
     const fromLibrary = await gm(['build', 'assets', '--no-cache'], {
       cwd: referenced,
@@ -91,11 +91,12 @@ describe('gm build assets sources', () => {
     const fromRepo = await gm(['build', 'assets', '--no-cache'], { cwd: vendored, env: { OGM_ASSETS_ROOT: root } });
 
     expect(fromLibrary.code).toBe(0);
-    expect(fromRepo.code).toBe(0);
+    expect(fromRepo.code).toBe(1);
+    expect(fromRepo.err.join('\n')).toContain('library assets must be referenced');
     expect(existsSync(join(referenced, 'assets'))).toBe(false);
     expect(existsSync(join(vendored, 'assets'))).toBe(true);
     expect(JSON.parse(manifest(referenced))).toMatchObject({ assets: { [SHEET]: expect.any(Object) } });
-    expect(manifest(referenced)).toBe(manifest(vendored));
+    expect(existsSync(join(vendored, 'public/assets/manifest.json'))).toBe(false);
   });
 
   it('builds a tier-3 entry from the blob store by sha', async () => {
@@ -114,7 +115,7 @@ describe('gm build assets sources', () => {
     expect(Object.keys((JSON.parse(manifest(cwd)) as { assets: object }).assets).sort()).toEqual([SHEET, DOOR].sort());
   });
 
-  /* #2141: a private family game builds a sprite whose pack forbids redistribution; a public one refuses it by id. */
+  /* #2141: a private game builds a sprite whose pack forbids redistribution; a public one refuses it by id. */
   it('builds an asset whose pack forbids redistribution only for a private game', async () => {
     const blobs = tempDir('gm-build-blobs-');
     const cwd = tempDir('gm-build-family-');
@@ -202,9 +203,7 @@ describe('gm build assets sources', () => {
   it('builds a library game without waiting on the library index lock while a card is newer than the index', async () => {
     expect(spawnSync('flock', ['--version']).status).toBe(0);
     const root = await libraryWithSheet();
-    const vendored = tempDir('gm-build-lock-vendored-');
     const referenced = tempDir('gm-build-lock-referenced-');
-    await useSheet(vendored, root, '--vendor');
     await useSheet(referenced, root);
     const index = join(root, 'index/cards.index.json');
     const written = statSync(index).mtimeMs;
@@ -218,11 +217,9 @@ describe('gm build assets sources', () => {
     /* Runs even when the test times out, so a hung build never leaves the lock held. */
     onTestFinished(() => process.kill(-holder.pid!));
     await new Promise((resolve) => holder.stdout.once('data', resolve));
-    for (const cwd of [vendored, referenced]) {
-      const result = await gm(['build', 'assets', '--no-cache'], { cwd, env: { OGM_ASSETS_ROOT: root } });
-      expect(result.code).toBe(0);
-      expect(JSON.parse(manifest(cwd))).toMatchObject({ assets: { [SHEET]: expect.any(Object) } });
-    }
+    const result = await gm(['build', 'assets', '--no-cache'], { cwd: referenced, env: { OGM_ASSETS_ROOT: root } });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(manifest(referenced))).toMatchObject({ assets: { [SHEET]: expect.any(Object) } });
     /* The build read only its own pack; the library-wide index is left for the next full reader to refresh. */
     expect(statSync(index).mtimeMs).toBe(written);
   }, 30_000);

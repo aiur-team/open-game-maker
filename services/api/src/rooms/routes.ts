@@ -14,6 +14,7 @@ import { eq } from 'drizzle-orm';
 import { hashOf } from '../invites/tokens.js';
 import { acceptInvitation } from '../invites/invites.js';
 import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
+import { deviceMatchRequest, roomPrincipal } from './device.js';
 import {
   createRoom,
   createRoomInvitation,
@@ -82,18 +83,18 @@ function requireRoomsSecret(c: Context<ApiBindings>): void {
 
 const routes = new Hono<ApiBindings>()
   .post('/api/v1/games/:gameId/rooms', async (c) => {
-    const principal = requirePrincipal(c, ['user']);
+    const principal = roomPrincipal(c);
     c.header('cache-control', 'no-store');
     return c.json(
       await createRoom(c.get('deps'), principal, {
         gameId: c.req.param('gameId'),
-        ...(await parseBody(c, createRoomBody)),
+        ...deviceMatchRequest(principal, await parseBody(c, createRoomBody)),
       }),
       201,
     );
   })
   .get('/api/v1/join/:inviteToken', async (c) => {
-    const principal = requirePrincipal(c, ['user']);
+    const principal = roomPrincipal(c);
     const token = c.req.param('inviteToken');
     const limit = joinLimiter(c);
     if (!limit.ip(clientIp(c.req.raw.headers)) || (/^\d{4}$/.test(token) && !limit.codeAccount(principal.userId))) {
@@ -112,13 +113,15 @@ const routes = new Hono<ApiBindings>()
       .get();
     // A play invitation's mail link opens /join too: accepting it grants play on the game.
     if (invitation?.kind === 'play') {
+      /* A play invitation grants game access, which only a signed-in person may accept. */
+      if (principal.deviceId) throw new HttpError(403, 'forbidden');
       if (expectedPin) throw new HttpError(400, 'invalid_room_pin');
       return c.json(await acceptInvitation(deps, token, principal.userId));
     }
     return c.json(await joinRoom(deps, principal, token, Date.now(), expectedPin));
   })
   .get('/api/v1/rooms/:roomId/grant', async (c) => {
-    const principal = requirePrincipal(c, ['user']);
+    const principal = roomPrincipal(c);
     c.header('cache-control', 'no-store');
     return c.json(await freshRoomGrant(c.get('deps'), principal, c.req.param('roomId')));
   })

@@ -1,4 +1,4 @@
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { GlassScrollParallax } from '../../components/glass';
 import { preloadDisplayImage } from './DisplayImage';
@@ -13,19 +13,18 @@ export const GameSpotlightActive = createContext(true);
 export function GameCell({
   game,
   selected,
+  playTrailer = true,
   openId = null,
   eager = false,
-  accent,
   tile,
   spotlight,
 }: {
   game: GameSummary;
   selected: boolean;
+  playTrailer?: boolean;
   /** The game that is open now, if any: a panel fading out waits for that game's art. */
   openId?: string | null;
   eager?: boolean;
-  /** The opened game's ring colour, shared by its rail tab and its panel. */
-  accent?: string;
   tile: ReactNode;
   spotlight: ReactNode;
 }) {
@@ -37,7 +36,8 @@ export function GameCell({
   const lastSpotlight = useRef<ReactNode>(null);
   const [exiting, setExiting] = useState(false);
   const [coverReturning, setCoverReturning] = useState(false);
-  const [showTrailer, setShowTrailer] = useState(selected);
+  const trailerActive = selected && playTrailer;
+  const [showTrailer, setShowTrailer] = useState(trailerActive);
   const wasSelected = useRef(selected);
   const previousSize = useRef<{ width: number; height: number } | null>(null);
   const [host] = useState(() => document.createElement('span'));
@@ -137,17 +137,11 @@ export function GameCell({
   useEffect(() => {
     if (!game.trailerUrl) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = window.setTimeout(() => setShowTrailer(selected), reduced ? 0 : 300);
+    const timer = window.setTimeout(() => setShowTrailer(trailerActive), reduced ? 0 : 300);
     return () => window.clearTimeout(timer);
-  }, [game.trailerUrl, selected]);
+  }, [game.trailerUrl, trailerActive]);
   return (
-    <div
-      ref={cell}
-      role="gridcell"
-      data-game-id={game.id}
-      className={selected ? 'is-selected' : undefined}
-      style={accent ? ({ '--k': accent } as CSSProperties) : undefined}
-    >
+    <div ref={cell} role="gridcell" data-game-id={game.id} className={selected ? 'is-selected' : undefined}>
       <GlassScrollParallax
         // The shared cover must keep the geometry measured for its return glide.
         enabled={!selected && !closing && !coverReturning}
@@ -169,7 +163,7 @@ export function GameCell({
       {createPortal(
         <>
           <Cover game={game} hero={selected} eager={eager} />
-          {game.trailerUrl && selected && showTrailer && (
+          {game.trailerUrl && trailerActive && showTrailer && (
             <span className={`game-trailer-layer${selected ? '' : ' is-closing'}`}>
               <GameTrailer game={game} transparentPoster />
             </span>

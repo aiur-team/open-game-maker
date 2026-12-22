@@ -2,9 +2,8 @@ name: ci
 
 on:
   pull_request:
-    branches: [main]
-    # No `edited`: aiur and workers edit PR bodies many times per hour, and every edit cancelled the ~18-min run on the
-    # same head (cancel-in-progress), so CI rarely finished (2026-12-01: PRs #1643, #1443, #1714 cancelled 3-5x per sha).
+    # Test the merge result on every base. The Executor's post-retarget push starts a fresh `synchronize` run.
+    # Keep body edits out of CI. Ordinary edits repeatedly cancelled in-flight runs on the same head (#1738).
     # The PR-body check reads the body when its job runs; after a body edit, re-run the PR body check job.
     types: [opened, synchronize, reopened, ready_for_review]
   push:
@@ -34,10 +33,11 @@ jobs:
       actions: read
       contents: read
     outputs:
-      browser: ${{ steps.detect.outputs.browser }}
+      browser_matrix: ${{ steps.detect.outputs.browser_matrix }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
       main_base: ${{ steps.detect.outputs.main_base }}
       handheld: ${{ steps.detect.outputs.handheld }}
+      game_typecheck: ${{ steps.detect.outputs.game_typecheck }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,11 +52,6 @@ jobs:
           MQ_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
           GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
-          # Every package with browser tests, its workspace dependencies and the shared inputs (#2220).
-          # A plain assignment so a script failure fails the step (an empty list would diff the whole tree).
-          browser_path_list=$(node .github/scripts/browser-paths.mjs)
-          mapfile -t browser_paths <<< "$browser_path_list"
-
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
             base="$PR_BASE_SHA"
             head="$PR_HEAD_SHA"
@@ -76,15 +71,19 @@ jobs:
             diff_available=true
           fi
 
+          # The browser shards whose suite the diff can affect (#3027): a suite's packages, their workspace
+          # dependencies and the shared inputs (lockfile, vendored code, CI). Main pushes and the merge queue run all.
+          # Plain assignments so a script failure fails the step instead of running or skipping everything.
           if [[ "$EVENT_NAME" != "pull_request" || "$diff_available" != "true" ]]; then
-            echo "browser=true" >> "$GITHUB_OUTPUT"
-          elif git diff --quiet "$base" "$head" -- "${browser_paths[@]}"; then
-            echo "browser=false" >> "$GITHUB_OUTPUT"
+            browser_matrix=$(node .github/scripts/browser-suites.mjs matrix .github/browser-shards.json --all < /dev/null)
           else
-            echo "browser=true" >> "$GITHUB_OUTPUT"
+            changed=$(git diff --name-only "$base...$head")
+            browser_matrix=$(node .github/scripts/browser-suites.mjs matrix .github/browser-shards.json <<< "$changed")
           fi
+          echo "browser_matrix=$browser_matrix" >> "$GITHUB_OUTPUT"
 
-          if [[ "$diff_available" != "true" ]]; then
+          # A main push runs every job; the path filters only skip jobs on PRs and the merge queue.
+          if [[ "$EVENT_NAME" == "push" || "$diff_available" != "true" ]]; then
             echo "voice_host=true" >> "$GITHUB_OUTPUT"
           # The voice paths (ops/voice-paths) are the host and every package that speaks its protocol (#879).
           elif mapfile -t voice_paths < ops/voice-paths && git diff --quiet "$base" "$head" -- "${voice_paths[@]}" .github/workflows/ci.yml; then
@@ -100,6 +99,22 @@ jobs:
           else
             echo "handheld=true" >> "$GITHUB_OUTPUT"
           fi
+
+          # Check the scope on all event types, including main pushes that superseded pending CI runs.
+          game_typecheck=true
+          if [[ "$diff_available" == "true" ]]; then
+            if [[ "$EVENT_NAME" == "pull_request" ]]; then
+              base=$(git merge-base "$base" "$head")
+            fi
+            if bash .github/scripts/game-contract-changes.sh "$base" "$head"; then
+              game_typecheck=true
+            elif [[ $? == 1 ]]; then
+              game_typecheck=false
+            else
+              exit 1
+            fi
+          fi
+          echo "game_typecheck=$game_typecheck" >> "$GITHUB_OUTPUT"
 
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
@@ -203,11 +218,12 @@ jobs:
             ${{ runner.temp }}/app-parity/*/parity-*.png
           if-no-files-found: ignore
 
-  workspace:
-    name: workspace
+  gates:
+    # The quick static checks. The heavy jobs wait for these, so a lint or size failure does not hold their runners (#3025).
+    name: gates
     needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -239,7 +255,7 @@ jobs:
             args+=(--baseline-since "$SOURCE_SIZE_BASE" --history-head "$SOURCE_SIZE_PR_HEAD")
           fi
           node scripts/source-size.mjs "${args[@]}"
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
+      - run: pnpm --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
@@ -254,34 +270,13 @@ jobs:
             args+=(--baseline-since "$MAIN_CI_BASE")
           fi
           node apps/web/tools/ui-lint.mjs "${args[@]}"
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
-      - name: Core package publish dry run
-        run: node packages/core-release/dist/bin.js publish --root . --dry-run
-      - run: node .github/scripts/smoke-workspace.mjs
 
-  browser:
-    name: browser tests (${{ matrix.shard }})
-    needs: changes
+  build:
+    # The workspace is built once per run; the workspace, browser and ops jobs unpack this artifact instead of rebuilding (#3027).
+    name: build
+    needs: gates
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        # Four runners side by side, each well under the limit (#1697): the web Playwright suite (~27 min on one
-        # runner) in two halves, the gm-cli suite (~24 min) alone, and every other package (~9 min).
-        include:
-          - shard: web 1/2
-            filter: '--filter=@ogm/web'
-            web_shard: '1/2'
-          - shard: web 2/2
-            filter: '--filter=@ogm/web'
-            web_shard: '2/2'
-          - shard: gm-cli
-            filter: '--filter=@ogm/gm-cli'
-          - shard: packages
-            filter: '--filter=!@ogm/web --filter=!@ogm/gm-cli'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -291,28 +286,166 @@ jobs:
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
+      - name: Pack build outputs
+        run: |
+          # Every ignored file outside node_modules is a build output: dist, tsbuildinfo, generated indexes.
+          git ls-files -z --others --ignored --exclude-standard | grep -zv -e '^node_modules/' -e '/node_modules/' > "$RUNNER_TEMP/outputs"
+          tr '\0' '\n' < "$RUNNER_TEMP/outputs" | cut -d/ -f1-2 | sort | uniq -c
+          tar -czf "$RUNNER_TEMP/workspace-build.tgz" --null -T "$RUNNER_TEMP/outputs"
+          ls -lh "$RUNNER_TEMP/workspace-build.tgz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: workspace-build
+          path: ${{ runner.temp }}/workspace-build.tgz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  workspace:
+    # Tests for every package except the three in workspace_apps (#3637). Both jobs use the restored build,
+    # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
+    name: workspace
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
+      # Every test worker is a new process. Without this, each one recompiles the same libraries.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      - name: Generated-file checks from the pre-scripts
+        run: node .github/scripts/prebuilt-checks.mjs
+      # Two packages of two workers fill the four cores. A third pushed 2-second tests past their 5-second limit.
+      - name: Test the smaller packages
+        env:
+          VITEST_MAX_WORKERS: '2'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+      - name: Test gm-cli
+        env:
+          VITEST_MAX_WORKERS: '4'
+        run: pnpm --config.enable-pre-post-scripts=false --filter @ogm/gm-cli run test
+      - name: Core package publish dry run
+        run: node packages/core-release/dist/bin.js publish --root . --dry-run
+      - run: node .github/scripts/smoke-workspace.mjs
+
+  workspace_apps:
+    name: workspace apps
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
+      # Every test worker is a new process. Without this, each one recompiles the same libraries.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      # The three largest suites after gm-cli, one after the other: each fills the runner by itself.
+      - name: Test the SDK, the API and the web app
+        env:
+          VITEST_MAX_WORKERS: '4'
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @gm/sdk --filter @ogm/api --filter @ogm/web -r run test
+
+  browser:
+    name: browser tests (${{ matrix.shard }})
+    needs: [changes, build]
+    # Only the shards whose suite the change can affect (#3027); none takes no runner at all.
+    if: needs.changes.outputs.browser_matrix != '{"include":[]}'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The shards are listed in .github/browser-shards.json (#1697: web in two halves, #3026: gm-cli in three
+      # duration-weighted groups, and every other package together), each with the suite whose changes select it.
+      matrix: ${{ fromJSON(needs.changes.outputs.browser_matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/restore-build
       - name: Browser tests (packages that declare test:browser)
         env:
-          BROWSER_CHANGED: ${{ needs.changes.outputs.browser }}
           BROWSER_FILTER: ${{ matrix.filter }}
+          BROWSER_TEST_FILES: ${{ matrix.test_files }}
           OGM_WEB_E2E_SHARD: ${{ matrix.web_shard }}
         run: |
-          if [[ "$BROWSER_CHANGED" != "true" ]]; then
-            echo "browser tests skipped: no browser-relevant paths changed"
-            exit 0
-          fi
-
           browser_package=$(grep -rls '"test:browser"' --include=package.json apps packages services skills templates 2>/dev/null | head -n 1)
           if [[ -n "$browser_package" ]]; then
             pnpm --dir "$(dirname "$browser_package")" exec playwright install --with-deps chromium
             read -r -a filters <<< "$BROWSER_FILTER"
-            pnpm -r --workspace-concurrency=1 "${filters[@]}" --if-present run test:browser
+            test_args=()
+            if [[ -n "$BROWSER_TEST_FILES" ]]; then
+              read -r -a test_files <<< "$BROWSER_TEST_FILES"
+              test_args=("${test_files[@]}")
+            fi
+            pnpm -r --workspace-concurrency=1 "${filters[@]}" --if-present run test:browser "${test_args[@]}"
           else
             echo "no browser tests"
           fi
 
+  game_typecheck:
+    name: Open Games typecheck
+    needs: [changes, gates]
+    if: needs.changes.outputs.game_typecheck == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Require a trusted branch and game checkout access
+        env:
+          FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          OPEN_GAMES_READ_KEY_PRESENT: ${{ secrets.OPEN_GAMES_READ_KEY != '' }}
+        run: |
+          if [[ "$FORK_PR" == "true" ]]; then
+            echo '::error::A maintainer must review this change and run it from a branch in the core repository to check the private games.'
+            exit 1
+          fi
+          if [[ "$OPEN_GAMES_READ_KEY_PRESENT" != "true" ]]; then
+            echo '::error::Configure OPEN_GAMES_READ_KEY with a read-only deploy key for its-everdred/open-games.'
+            exit 1
+          fi
+      # The bump script builds and packs the exact candidate from a clean checkout.
+      - uses: actions/checkout@v4
+        with:
+          path: core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: its-everdred/open-games
+          ref: main
+          path: open-games
+          ssh-key: ${{ secrets.OPEN_GAMES_READ_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - name: Typecheck the games against the candidate core
+        run: bash core/.github/scripts/game-typecheck.sh core open-games
+
   ops:
     name: ops shell tests
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -323,104 +456,86 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
+      - uses: ./.github/actions/restore-build
+      # Nothing writes shared output without the pre-scripts, so packages can run side by side. It is here
+      # because this job is short and already has the build (#3637).
+      - name: Typecheck
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)
         timeout-minutes: 6
+        # Each script works in its own mktemp scratch, so they run across the runner's cores (#3229).
+        # A finished script prints one line at once; full output follows in name order once all are done.
         run: |
-          shopt -s nullglob; rc=0
-          for t in ops/test/*.sh; do echo "== $t"; bash "$t" || rc=1; done
+          shopt -s nullglob; rc=0; logs=$RUNNER_TEMP/ops-tests; mkdir -p "$logs"
+          printf '%s\n' ops/test/*.sh | xargs -P "$(nproc)" -I{} bash -c \
+            'n=$(basename "$1"); s=$SECONDS; bash "$1" > "$2/$n.log" 2>&1; c=$?; echo "$c $((SECONDS - s))" > "$2/$n.rc"; echo "done $1 exit $c in $((SECONDS - s))s"' _ {} "$logs"
+          for t in ops/test/*.sh; do
+            n=$(basename "$t"); read -r c secs < "$logs/$n.rc" || { c=missing; secs=?; }
+            echo "::group::$t (exit $c, ${secs}s)"; cat "$logs/$n.log" || true; echo "::endgroup::"
+            [[ $c == 0 ]] || { echo "::error::$t failed (exit $c)"; rc=1; }
+          done
           exit $rc
 
   voice_host:
     name: voice host
     needs: changes
+    # Skipped at job level so an unrelated diff takes no runner. `!= 'false'` runs the job if detection said nothing.
+    if: needs.changes.outputs.voice_host != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    env:
-      VOICE_CHANGED: ${{ needs.changes.outputs.voice_host }}
     steps:
-      # The job always runs, so a skip is a visible line naming why rather than a silently skipped check.
-      - name: Voice paths changed?
-        run: |
-          if [[ "$VOICE_CHANGED" == "true" ]]; then
-            echo "voice paths changed: building and testing the voice host"
-          else
-            echo "voice host not run: this diff changes none of the paths in ops/voice-paths"
-          fi
-      - if: env.VOICE_CHANGED == 'true'
-        uses: actions/checkout@v4
-      - if: env.VOICE_CHANGED == 'true'
-        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4
         with:
           working_directory: services/voice-host
           cache: true
       - name: Fetch voice-host dependencies
-        if: env.VOICE_CHANGED == 'true'
         working-directory: services/voice-host
         run: mise exec -- mix deps.get
       - name: Compile voice host
-        if: env.VOICE_CHANGED == 'true'
         working-directory: services/voice-host
         run: mise exec -- mix compile --warnings-as-errors
       - name: Check voice-host formatting
-        if: env.VOICE_CHANGED == 'true'
         working-directory: services/voice-host
         run: mise exec -- mix format --check-formatted
       - name: Test voice host
-        if: env.VOICE_CHANGED == 'true'
         working-directory: services/voice-host
         run: mise exec -- mix test
 
   handheld_runtime:
     name: handheld runtime (x86 + armhf)
     needs: changes
+    if: needs.changes.outputs.handheld != 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      HANDHELD_CHANGED: ${{ needs.changes.outputs.handheld }}
     steps:
-      - name: Handheld paths changed?
-        run: |
-          case "$HANDHELD_CHANGED" in
-            true) echo "building and testing ogmrt on x86 and armhf" ;;
-            false) echo "handheld runtime not run: no changes to packages/handheld-runtime or ci.yml" ;;
-            *) echo "handheld runtime could not determine changed paths" >&2; exit 1 ;;
-          esac
-      - if: env.HANDHELD_CHANGED == 'true'
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # HX-38 builds the base commit for its Callgrind comparison.
           persist-credentials: false
-      - if: env.HANDHELD_CHANGED == 'true'
-        uses: actions/cache@v4
+      - uses: actions/cache@v4
         with:
           path: ~/.cache/ogm
           key: miyoo-toolchain-v0.0.3-e158b6eb
       - name: Install qemu and Valgrind
-        if: env.HANDHELD_CHANGED == 'true'
         run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends qemu-user-static valgrind
       - name: Build and test on x86
-        if: env.HANDHELD_CHANGED == 'true'
         working-directory: packages/handheld-runtime
         run: cmake --workflow --preset x86
       - name: Build for Miyoo and test under qemu
-        if: env.HANDHELD_CHANGED == 'true'
         env:
           OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
         run: packages/handheld-runtime/scripts/test-arm.sh
-      - if: env.HANDHELD_CHANGED == 'true'
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 24
       - name: Test the performance gate
-        if: env.HANDHELD_CHANGED == 'true'
         working-directory: packages/handheld-runtime
         run: node --test scripts/perf-gate.test.mjs
       - name: Build the base runtime for Callgrind
         id: handheld_base
-        if: env.HANDHELD_CHANGED == 'true'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.main_base || github.event.before }}
         run: |
@@ -439,7 +554,6 @@ jobs:
           cmake --build --preset x86-release --parallel "$(nproc)" --target ogmrt
           echo "bin=$PWD/build/x86/ogmrt" >> "$GITHUB_OUTPUT"
       - name: Check handheld performance budgets
-        if: env.HANDHELD_CHANGED == 'true'
         working-directory: packages/handheld-runtime
         env:
           BASE_BIN: ${{ steps.handheld_base.outputs.bin }}
@@ -452,7 +566,20 @@ jobs:
 
   required:
     name: required
-    needs: [changes, pr_body, workspace, browser, ops, voice_host, handheld_runtime]
+    needs:
+      [
+        changes,
+        pr_body,
+        gates,
+        build,
+        workspace,
+        workspace_apps,
+        browser,
+        ops,
+        voice_host,
+        handheld_runtime,
+        game_typecheck,
+      ]
     # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -461,15 +588,44 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PR_BODY_RESULT: ${{ needs.pr_body.result }}
+          GATES_RESULT: ${{ needs.gates.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
           WORKSPACE_RESULT: ${{ needs.workspace.result }}
+          WORKSPACE_APPS_RESULT: ${{ needs.workspace_apps.result }}
           BROWSER_RESULT: ${{ needs.browser.result }}
+          BROWSER_MATRIX: ${{ needs.changes.outputs.browser_matrix }}
           OPS_RESULT: ${{ needs.ops.result }}
           VOICE_HOST_RESULT: ${{ needs.voice_host.result }}
           HANDHELD_RESULT: ${{ needs.handheld_runtime.result }}
+          GAME_TYPECHECK_RESULT: ${{ needs.game_typecheck.result }}
+          GAME_TYPECHECK_SELECTED: ${{ needs.changes.outputs.game_typecheck }}
         run: |
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$BROWSER_RESULT" == "success" && "$OPS_RESULT" == "success" && "$VOICE_HOST_RESULT" == "success" && "$HANDHELD_RESULT" == "success" ]]; then
+          # Only the path-filtered jobs may be skipped. Browser counts as skipped on purpose only when detection
+          # selected no shard; a skip from a failed dependency still fails here (#3027).
+          path_filtered_ok() { [[ "$1" == "success" || "$1" == "skipped" ]]; }
+          browser_ok() {
+            [[ "$BROWSER_RESULT" == "success" ]] && return 0
+            [[ "$BROWSER_RESULT" == "skipped" && "$CHANGES_RESULT" == "success" ]] && jq -e '.include == []' <<< "$BROWSER_MATRIX" > /dev/null
+          }
+          game_typecheck_ok() {
+            [[ "$GAME_TYPECHECK_RESULT" == "success" ]] ||
+              [[ "$GAME_TYPECHECK_RESULT" == "skipped" && "$GAME_TYPECHECK_SELECTED" == "false" ]]
+          }
+
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$GATES_RESULT" == "success" && "$BUILD_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$WORKSPACE_APPS_RESULT" == "success" && "$OPS_RESULT" == "success" ]] && browser_ok && path_filtered_ok "$VOICE_HOST_RESULT" && path_filtered_ok "$HANDHELD_RESULT" && game_typecheck_ok; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT gates=$GATES_RESULT build=$BUILD_RESULT workspace=$WORKSPACE_RESULT workspace-apps=$WORKSPACE_APPS_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT game-typecheck=$GAME_TYPECHECK_RESULT" >&2
           exit 1
+      - name: Require base-aware merge runner for stacked PRs
+        # The legacy drain merges green PRs on any base. Keep its signal red until the Executor cuts over.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.base_ref }}
+          STACKED_PR_CI: ${{ vars.OGM_STACKED_PR_CI }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" && "$PR_BASE" != "main" && "$STACKED_PR_CI" != "1" ]]; then
+            echo "::error::Stacked PR CI passed, but the Executor must enable OGM_STACKED_PR_CI after the merge runner cutover."
+            exit 1
+          fi

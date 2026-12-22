@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
   GlassButton,
@@ -15,15 +16,18 @@ import {
 } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
+import { useSession } from '../../../lib/api/session';
 import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
-import { VariantsTool } from './VariantsTool';
+import { ForksTool } from './ForksTool';
 import { VersionsTool } from './VersionsTool';
+import { PreviewsTool } from './PreviewsFold';
+import { usePreviews } from '../../../routes/review/PreviewReviews';
 import './access-tool.css';
 import './menu-family.css';
 
-export type ToolName = 'activity' | 'versions' | 'variants' | 'access' | 'settings';
+export type ToolName = 'activity' | 'versions' | 'forks' | 'access' | 'settings' | 'download' | 'source';
 
 export type ToolGame = {
   id: string;
@@ -35,9 +39,11 @@ export type ToolGame = {
 const TOOLS: Record<ToolName, { label: string; icon: string; color: string }> = {
   activity: { label: 'Activity', icon: 'activity', color: 'var(--purple-b)' },
   versions: { label: 'Versions', icon: 'versions', color: 'var(--green-b)' },
-  variants: { label: 'Variants', icon: 'fork', color: 'var(--orange-b)' },
+  forks: { label: 'Forks', icon: 'fork', color: 'var(--orange-b)' },
   access: { label: 'Access', icon: 'person', color: 'var(--blue-b)' },
   settings: { label: 'Settings', icon: 'settings', color: 'var(--yellow-b)' },
+  download: { label: 'Download', icon: 'download', color: 'var(--green-b)' },
+  source: { label: 'Source & updates', icon: 'fork', color: 'var(--blue-b)' },
 };
 type User = {
   email: string;
@@ -56,7 +62,7 @@ const useAccess = (gameId: string, enabled: boolean) =>
     enabled,
   });
 
-/** Activity, Versions, Variants, Access and (where the caller has them) Settings, as tiles with their current state. */
+/** Activity, Versions, Forks, Access and (where the caller has them) Settings, as tiles with their current state. */
 export function GameToolTiles({
   game,
   tools,
@@ -249,17 +255,23 @@ export function GameTool({
   tool,
   game,
   settings,
+  previewsOnly = false,
   onNavigate,
+  onBack,
 }: {
   tool: ToolName;
   game: ToolGame;
   /** The Settings tool's rows come from the caller. */
   settings?: ReactNode;
+  /** A player's Versions holds only the game's previews. */
+  previewsOnly?: boolean;
   onNavigate?(): void;
+  onBack?(): void;
 }) {
   if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'versions' && previewsOnly) return <PreviewsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
-  if (tool === 'variants') return <VariantsTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'forks') return <ForksTool gameId={game.id} onNavigate={onNavigate} onBack={onBack} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
   return <>{settings}</>;
 }
@@ -269,22 +281,46 @@ export function CogTools({
   game,
   onEscape,
   managementTools = true,
+  showForks = false,
+  onDownload,
   settings,
 }: {
   game: ToolGame;
   onEscape(): void;
   managementTools?: boolean;
+  showForks?: boolean;
+  onDownload?(): void;
   settings?: ReactNode;
 }) {
   const [tool, setTool] = useState<ToolName>();
+  const navigate = useNavigate();
+  const { data: session } = useSession();
+  const source = useQuery({
+    queryKey: ['external-source', session?.user.id, session?.session?.id, game.id],
+    queryFn: () =>
+      api<{ imported: boolean }>(`/games/${encodeURIComponent(game.id)}/external-source`, {
+        expectedUserId: session?.user.id,
+      }),
+    enabled: managementTools && game.canManageAccess === true && game.ownerId === session?.user.id,
+    retry: false,
+  });
   const root = useRef<HTMLDivElement>(null);
-  const tools: ToolName[] = managementTools ? ['activity', 'versions', 'variants'] : [];
+  /* Anyone who may play the game sees its previews under Versions (Kevin 2026-12-17). */
+  const playerPreviews = usePreviews(game.id, !managementTools && showForks).data?.previews?.length ?? 0;
+  const tools: ToolName[] = managementTools
+    ? ['activity', 'versions', 'forks']
+    : showForks
+      ? [...(playerPreviews > 0 ? (['versions'] as const) : []), 'forks']
+      : [];
   if (managementTools && game.canManageAccess) tools.push('access');
   if (settings) tools.push('settings');
+  if (onDownload) tools.push('download');
+  if (managementTools && game.canManageAccess && (source.isError || (source.isSuccess && source.data.imported)))
+    tools.push('source');
   const activeTool = tool && tools.includes(tool) ? tool : undefined;
   useEffect(() => {
     if (tool && !activeTool) setTool(undefined);
-    root.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (activeTool !== 'forks') root.current?.querySelector('button')?.focus({ preventScroll: true });
     root.current?.scrollIntoView?.({ block: 'nearest' });
   }, [tool, activeTool]);
   return (
@@ -308,10 +344,26 @@ export function CogTools({
             </GlassOrb>
             <h3>{toolLabel(activeTool)}</h3>
           </div>
-          <GameTool tool={activeTool} game={game} settings={settings} />
+          <GameTool
+            tool={activeTool}
+            game={game}
+            settings={settings}
+            previewsOnly={!managementTools}
+            onBack={() => setTool(undefined)}
+          />
         </>
       ) : (
-        <GameToolTiles game={game} tools={tools} onOpen={setTool} />
+        <GameToolTiles
+          game={game}
+          tools={tools}
+          onOpen={(next) =>
+            next === 'download'
+              ? onDownload?.()
+              : next === 'source'
+                ? navigate(`/all/game/${encodeURIComponent(game.id)}/source`)
+                : setTool(next)
+          }
+        />
       )}
     </div>
   );

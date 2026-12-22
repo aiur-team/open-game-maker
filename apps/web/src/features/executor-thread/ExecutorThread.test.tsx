@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { VoiceClient } from '@ogm/voice-client';
@@ -8,6 +8,7 @@ import { VoiceClient } from '@ogm/voice-client';
 import { executorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../build-chat/asset-draft';
 import * as speechQueue from '../voice-preferences/speech-queue';
 import { ExecutorThread } from './ExecutorThread';
+import { holdExecutorUpload } from './upload.testing';
 import {
   pull,
   threadMessages,
@@ -78,7 +79,6 @@ afterEach(() => {
   resetChatAssetDrafts();
   vi.unstubAllGlobals();
 });
-
 describe('executor thread', () => {
   it('sends the original point and crop even after the current game changes', async () => {
     const crop = new Blob(['image'], { type: 'image/webp' });
@@ -114,6 +114,7 @@ describe('executor thread', () => {
     expect(screen.getByText('GlassButton')).toBeTruthy();
     const composer = document.querySelector('aiur-composer') as ComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    expectNoStandingSoundControl();
     await composer.onSend!('Make this bigger', []);
     const sent = calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST');
     expect(sent?.body).toMatchObject({
@@ -127,7 +128,6 @@ describe('executor thread', () => {
     expect(sent?.body).not.toHaveProperty('context.game_id');
     expect(useThreadStore.getState().pointed).toBeUndefined();
   });
-
   it('keeps the point and send locked while uploading even if the dialog reopens', async () => {
     vi.stubGlobal(
       'URL',
@@ -138,19 +138,7 @@ describe('executor thread', () => {
         static revokeObjectURL() {}
       },
     );
-    const defaultFetch = globalThis.fetch;
-    let finishUpload!: (response: Response) => void;
-    const upload = new Promise<Response>((resolve) => {
-      finishUpload = resolve;
-    });
-    const uploadStarted = vi.fn();
-    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input).endsWith('/uploads')) {
-        uploadStarted();
-        return upload;
-      }
-      return defaultFetch(input, init);
-    });
+    const { finishUpload, uploadStarted } = holdExecutorUpload();
     useThreadStore.setState({
       owner: OWNER,
       pointed: {
@@ -244,6 +232,7 @@ describe('executor thread', () => {
     const start = vi.spyOn(VoiceClient.prototype, 'startFromGesture').mockResolvedValue(undefined);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const speak = vi.spyOn(speechQueue, 'enqueueSpeech').mockImplementation(() => {});
+    const { finishUpload, uploadStarted } = holdExecutorUpload();
     try {
       useThreadStore.setState({ owner: OWNER, journal: [reply(1, 'Already seen')], after: 1, loaded: true });
       render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
@@ -266,9 +255,19 @@ describe('executor thread', () => {
         },
       ];
       const file = new File(['image'], 'example.png', { type: 'image/png' });
-      await act(async () => {
-        await composer.onSend!('Keep this image', [{ name: file.name, file }]);
+      let sending!: ReturnType<NonNullable<ComposerElement['onSend']>>;
+      act(() => {
+        sending = composer.onSend!('Keep this image', [{ name: file.name, file }]);
       });
+      try {
+        await waitFor(() => expect(uploadStarted).toHaveBeenCalledOnce());
+        expect(composer).toHaveAttribute('data-live-call');
+      } finally {
+        await act(async () => {
+          finishUpload(json({ upload_id: 'up_1' }, 201));
+          await sending;
+        });
+      }
       const journal = within(screen.getByRole('log', { name: '' }));
       expect(journal.getByText('Image kept')).toBeVisible();
       expect(screen.getAllByText('Image kept')).toHaveLength(1);

@@ -8,6 +8,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./core-pin": {
+      "types": "./dist/core-pin.d.ts",
+      "default": "./dist/core-pin.js"
+    },
+    "./core-pin-build": {
+      "types": "./dist/core-pin-build.d.ts",
+      "default": "./dist/core-pin-build.js"
+    },
+    "./core-pin-record": {
+      "types": "./dist/core-pin-record.d.ts",
+      "default": "./dist/core-pin-record.js"
     }
   },
   "files": [
@@ -16,9 +28,16 @@
   ],
   "scripts": {
     "build": "tsc -b",
+    "pretypecheck": "tsc -b",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "pretest": "tsc -b"
+  },
+  "dependencies": {
+    "@ogm/asset-cards": "workspace:*",
+    "@ogm/contracts": "workspace:*",
+    "@ogm/core-release": "workspace:*"
   },
   "devDependencies": {
     "liquidjs": "10.30.1",

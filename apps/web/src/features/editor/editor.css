@@ -166,7 +166,7 @@
 }
 
 .palette-item .made-by-gm {
-  font: 700 10px/1.15 var(--body);
+  font: 700 calc(10px * var(--ogm-text-scale, 1))/1.15 var(--body);
   text-align: center;
 }
 
@@ -327,6 +327,20 @@ body:has(.studio-back-button, .scene-strip-toggle) .ogm-editor-picker-back {
   top: 29.62dvh;
   pointer-events: auto;
   overflow: hidden;
+}
+
+.ogm-glass-sheet.editor-asset-browser:has(.editor-asset-browser-grab) {
+  padding-top: 8px;
+}
+
+.editor-asset-browser-grab {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: var(--catalogue-flag-handle);
+  flex: none;
 }
 
 @media (max-height: 540px) {

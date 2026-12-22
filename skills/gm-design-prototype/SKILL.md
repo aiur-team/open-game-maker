@@ -5,7 +5,8 @@ description: Executor only (fleet workers have no Claude Design tool). Use on a 
 
 # Prototype (`phase:prototype`, effort medium)
 
-Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does.
+Follow `gm-design-loop` for every turn; this skill adds only what the prototype step does. Build from the board's
+own code ([design-port.md](../gm-core/references/design-port.md), Prototype rung).
 
 - **Tool:** always Claude on a Claude Design canvas (`model:claude`). Fleet workers have no Claude Design tool yet, so
   the Executor takes this step in its own session; a worker without the tool records that prerequisite, continues only
@@ -38,8 +39,21 @@ Follow `gm-design-loop` for every turn; this skill adds only what the prototype 
   if available, else an authenticated Claude CLI session with the design MCP that writes the artifact straight to a
   workspace file (check type, size and SHA-256, then read it in bounded chunks). No secrets, restricted assets or
   download links; if the export or its rights are unavailable, record what is missing.
+- **Click-through prototype** (Kevin, 2026-12-14: the app canvas is a full end-to-end flow that is ahead of prod; prod
+  catches up to it): `docs/design/ux-canvas/prototype-map.md` names the one current board per screen, and
+  `project/prototype-links.json` wires its hotspots. Every approved UI change updates both in the same step: point the
+  screen at the new board, update incoming hotspots and redirects from replaced boards, and move those boards to the
+  Archive page (change the board registry entry; never delete a file). Run
+  `python3 docs/design/ux-canvas/tools/build-proto.py docs/design/ux-canvas/project` to rebuild the prototype layer.
+  Follow `docs/design/ux-canvas/README.md` for per-board registration, ordering and sync.
+  Never commit `canvas.json`.
+  Serve `docs/design/ux-canvas` on `127.0.0.1:8765` and run
+  `node docs/design/ux-canvas/tools/verify-proto.mjs http://127.0.0.1:8765 docs/design/ux-canvas/project <shots-dir>`
+  with Playwright and Chromium installed, then publish the changed files to the canvas in patch mode. The prototype
+  opens at `<canvas url>#play-Main`, any screen at `#play-<Board>`.
 - **Record each review:** artifact and revision, reviewer, and the decision or outstanding feedback, carried forward on
   the same ticket (`gm-design-review`).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § UI design and app screens](../gm-core/references/external-resources.md#ui-design-and-app-screens).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools).

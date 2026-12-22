@@ -39,6 +39,14 @@
     "jti": {
       "type": "string",
       "minLength": 1
+    },
+    "buildId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deviceId": {
+      "type": "string",
+      "minLength": 1
     }
   },
   "required": [

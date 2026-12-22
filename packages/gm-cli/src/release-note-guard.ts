@@ -1,0 +1,82 @@
+import type { ReleaseGit } from './publish-history.js';
+import { ReleaseNoteFileSchema } from './release-note-file.js';
+import {
+  changedReleaseFiles,
+  isCoreBumpRelease,
+  isGameScopedReleaseLockfile,
+  isInternalReleasePath,
+  type ReleaseFileChange,
+} from './release-note-paths.js';
+
+const gamePath = /^games\/([a-z0-9][a-z0-9-]*)\/(.+)$/su;
+const ticketNote = /^release-notes\/[1-9][0-9]*\.json$/u;
+
+function hasSharedChanges(git: ReleaseGit, base: string, head: string, changes: ReleaseFileChange[]): boolean {
+  const paths = changes.map(({ path }) => path);
+  return (
+    paths.some(
+      (path) => path === 'packages' || path.startsWith('packages/') || path === 'vendor' || path.startsWith('vendor/'),
+    ) ||
+    (paths.includes('pnpm-lock.yaml') && !isGameScopedReleaseLockfile(git, base, head, changes))
+  );
+}
+
+function sharedGames(git: ReleaseGit, head: string): string[] {
+  const files = git(['ls-tree', '-r', '--name-only', '-z', head, '--', 'games/']);
+  if (!files.ok) throw new Error('Could not list games for the release note check.');
+  return files.out.split('\0').flatMap((file) => {
+    const game = gamePath.exec(file);
+    return game?.[2] === 'gm.manifest.json' && game[1] ? [`games/${game[1]}`] : [];
+  });
+}
+
+/** Check the exact candidate diff using committed blobs from the trusted Git checkout. */
+export function releaseNoteProblems({
+  git,
+  base,
+  head,
+  branch,
+}: {
+  git: ReleaseGit;
+  base: string;
+  head: string;
+  branch: string;
+}): string[] {
+  const changes = changedReleaseFiles(git, base, head);
+  if (!changes) throw new Error('Could not read the release note diff.');
+  const paths = changes.map(({ path }) => path);
+  if (branch === 'executor/core-bump' && isCoreBumpRelease(paths)) return [];
+
+  const ticket = /^aiur\/([1-9][0-9]*)(?:$|[-/])/u.exec(branch)?.[1];
+  const required = new Set(hasSharedChanges(git, base, head, changes) ? sharedGames(git, head) : []);
+  const classified = new Set<string>();
+  const invalid = new Set<string>();
+  const problems: string[] = [];
+  for (const { path, status } of changes) {
+    const match = gamePath.exec(path);
+    if (!match) continue;
+    const [, game, relative = ''] = match;
+    const root = `games/${game}`;
+    if ((status === 'A' || status === 'M') && relative.startsWith('release-notes/') && relative.endsWith('.json')) {
+      const note = git(['show', `${head}:${path}`]);
+      if (!note.ok) throw new Error(`Could not read release note: ${path}`);
+      try {
+        ReleaseNoteFileSchema.parse(JSON.parse(note.out));
+        if (ticket ? relative === `release-notes/${ticket}.json` : ticketNote.test(relative)) classified.add(root);
+      } catch {
+        invalid.add(root);
+        problems.push(`Invalid release note: ${path}. Follow gm-release-version to fix it in this PR.`);
+      }
+    } else if (!isInternalReleasePath(path, root)) {
+      required.add(root);
+    }
+  }
+  for (const game of required) {
+    if (!classified.has(game) && !invalid.has(game)) {
+      problems.push(
+        `Add or update ${game}/release-notes/${ticket ?? '<ticket>'}.json in this PR. See gm-release-version.`,
+      );
+    }
+  }
+  return problems;
+}

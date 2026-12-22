@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 
 import { browserMatches, catalogBrowserPath } from '../src/catalog-browser.js';
+import { rememberRecoveredTaxonomy } from '../src/catalog-taxonomy.js';
 import { searchCatalogPage, type CatalogAsset, type CatalogIndex } from '../src/catalog.js';
 
 const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
@@ -14,7 +15,7 @@ const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
   }) as CatalogAsset;
 
 it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isometric art', () => {
-  const monster = model('smallscaleint-2d-hd-undead-pack-1');
+  const monster = model('smallscaleint-2d-hd-undead-pack-1', { kind: 'sprite' });
   const extra = model('dusk-helm-generated', { style: 'pixel-art', type: 'item' });
   expect(catalogBrowserPath(monster).map(({ id }) => id)).toEqual(['visual', 'pixel', 'smallscaleint', 'monsters']);
   expect(catalogBrowserPath(extra, 'smallscaleint').map(({ id }) => id)).toEqual([
@@ -25,6 +26,11 @@ it('groups SSI sub-packs and custom assets under Pixel art, and facets flat isom
   ]);
   expect(browserMatches(monster, { path: ['visual', 'pixel', 'smallscaleint'], view: 'iso' })).toBe(true);
   expect(browserMatches(monster, { path: ['visual', 'pixel', 'smallscaleint'], view: 'side' })).toBe(false);
+  const model3d = model('smallscaleint-2d-hd-undead-pack-1', { povFit: ['topdown'] });
+  expect(browserMatches(model3d, { path: ['visual', 'pixel', 'smallscaleint'], view: 'topdown' })).toBe(false);
+  const orc = model('smallscaleint-2d-desert-fantasy-tileset', { kind: 'tile', type: 'tile' });
+  rememberRecoveredTaxonomy(orc, { subkind: 'character', subjects: ['orc'] });
+  expect(catalogBrowserPath(orc).at(-1)?.id).toBe('monsters');
 });
 
 it('puts bundled animations in the same style family as its models', () => {
@@ -36,6 +42,75 @@ it('puts bundled animations in the same style family as its models', () => {
   });
   expect(catalogBrowserPath(rig).map(({ id }) => id)).toEqual(['visual', 'lowpoly', 'kaykit', 'characters']);
   expect(catalogBrowserPath(movement).map(({ id }) => id)).toEqual(['animation', 'lowpoly', 'kaykit', 'movement']);
+});
+
+it('keeps saved pack breadcrumbs scoped to that pack after it joins a style set', () => {
+  const base = 'kenney-platformer-assets-base';
+  const expansion = 'kenney-platformer-assets-candy';
+  const nb3 = 'nb3-pixel-character-craft';
+  const quaternius = 'quaternius-universal-animation-library';
+  const asset = (
+    id: string,
+    pack: string,
+    kind: CatalogAsset['kind'],
+    type: string,
+    style: CatalogAsset['style'] = 'flat-cartoon',
+  ): CatalogAsset =>
+    model(pack, {
+      id,
+      kind,
+      type,
+      style,
+      previews: {},
+      rights: { uses: ['in-game'], attribution: '' },
+      license: 'CC0-1.0',
+      tags: [],
+      usedIn: [],
+      clips: [],
+    });
+  const index: CatalogIndex = {
+    assets: [
+      asset('base-tile', base, 'tile', 'terrain'),
+      asset('base-hero', base, 'sprite', 'character'),
+      asset('expansion-tile', expansion, 'tile', 'terrain'),
+      asset('nb3-hero', nb3, 'sprite', 'character', 'pixel-art'),
+      asset('ual-walk', quaternius, 'animation', 'movement', 'detailed-low-poly'),
+      asset('ual-attack', quaternius, 'animation', 'combat', 'detailed-low-poly'),
+      asset('ual2-walk', `${quaternius}-2`, 'animation', 'movement', 'detailed-low-poly'),
+    ],
+    packs: [],
+    catalogPackCount: 0,
+    recovered: new Map(),
+    toolRecoveryInputs: [],
+    collectionStyles: new Map(),
+    uncardedRoots: [],
+    generation: 'style-set-breadcrumb',
+  };
+  const path = ['visual', 'flat2d', base];
+  const categories = searchCatalogPage(index, { browse: { path, mode: 'categories' } }, 4).browser;
+  expect(categories?.trail.map(({ id }) => id)).toEqual(path);
+  expect(categories?.categories.map(({ id, count }) => [id, count])).toEqual([
+    ['characters', 1],
+    ['environment', 1],
+  ]);
+
+  const terrain = (group: string) =>
+    searchCatalogPage(index, { browse: { path: ['visual', 'flat2d', group, 'environment'], mode: 'results' } }, 4)
+      .assets.map(({ id }) => id)
+      .sort();
+  expect(terrain(base)).toEqual(['base-tile']);
+  expect(terrain('kenney-platformer-art-deluxe')).toEqual(['base-tile', 'expansion-tile']);
+
+  for (const { path, expected } of [
+    { path: ['visual', 'flat2d', nb3, 'characters'], expected: ['nb3-hero'] },
+    { path: ['visual', 'pixel', nb3, 'characters'], expected: ['nb3-hero'] },
+    { path: ['animation', 'hd', quaternius, 'movement'], expected: ['ual-walk'] },
+    { path: ['animation', 'lowpoly', 'quaternius-ual-fantasy', 'movement'], expected: ['ual-walk', 'ual2-walk'] },
+  ]) {
+    const page = searchCatalogPage(index, { browse: { path, mode: 'results' } }, 4);
+    expect(page.browser?.trail.map(({ id }) => id)).toEqual(path);
+    expect(page.assets.map(({ id }) => id).sort()).toEqual(expected.sort());
+  }
 });
 
 it('samples four distinct visual looks rather than filling top-level art with the first style', () => {

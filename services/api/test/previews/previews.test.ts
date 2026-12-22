@@ -45,7 +45,7 @@ import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
 import { hookPreviewToken } from '../../src/internal/bundle.js';
 import { asUser, seedAccounts } from '../helpers.js';
 import { builtFiles, ids, REPO, SECRET, SHA, world } from '../builds/fixtures.js';
-
+import { previewDelivery } from '../commands/review-delivery-fixtures.js';
 const archive = () => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', builtFiles(), '.']);
 
 function setup(authorizedLive = false) {
@@ -555,7 +555,7 @@ describe('review round previews', () => {
   });
 
   it('asks the worker for missing round media and refuses when media exists', async () => {
-    const { deps, app, message } = setup();
+    const { deps, app, message } = previewDelivery(setup(), ids.game);
     postRound(deps.db, {
       id: 'missing-round',
       gameId: ids.game,
@@ -588,7 +588,7 @@ describe('review round previews', () => {
   });
 
   it('asks for a missing playable but rejects a stale request when the preview exists', async () => {
-    const { deps, app, upload, message } = setup();
+    const { deps, app, upload, message } = previewDelivery(setup(), ids.game);
     postRound(deps.db, {
       id: 'missing-playable',
       gameId: ids.game,
@@ -956,7 +956,7 @@ describe('review round previews', () => {
       headers: asUser(ids.user),
     });
     expect(await allowed.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(target, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(target, ids.user);
   });
   it('pins a live check to the current generation before scheduling it', async () => {
     const { app, deps } = setup(true);
@@ -969,7 +969,7 @@ describe('review round previews', () => {
       { headers: asUser(ids.user) },
     );
     expect(await response.json()).toEqual({ state: 'checking' });
-    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, undefined, ids.user);
+    expect(gate).toHaveBeenCalledWith(`${target}&generation=11111111-1111-1111-1111-111111111111`, ids.user);
   });
   it('records a verdict against the posted build and retains the prior build', async () => {
     const { deps, app, upload, answer, message, publishLog } = setup();
@@ -1189,7 +1189,7 @@ syncBuiltinESMExports();
         .set({ newGameLogo: { requestId: logoRequest, index: null } })
         .where(eq(schema.games.id, ids.game))
         .run();
-      // The planner's creator is a signed-up maker (core#2272: no family membership to check).
+      // The planner's creator is a signed-up maker (core#2272).
       seedAccounts(deps, [
         { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
       ]);
@@ -1703,7 +1703,7 @@ syncBuiltinESMExports();
     rmSync(home, { recursive: true, force: true });
   });
   it('keeps an answered preview available to its branch without an access token', async () => {
-    const { deps, upload, list, editorList, answer } = setup();
+    const { deps, upload, list, editorList, answer } = previewDelivery(setup(), ids.game);
     const build = (await (await upload('12', SECRET, archive(), 'branch-a')).json()) as { buildId: string };
     const before = (await (await editorList()).json()) as { previews: { branchId: string; accessId?: string }[] };
     expect(before.previews[0]?.branchId).toBe('branch-a');
@@ -1722,14 +1722,14 @@ syncBuiltinESMExports();
     expect(existsSync(join(previewDirectory(deps, ids.game, build.buildId), 'index.html'))).toBe(true);
   });
   it('omits an old answered preview whose build was already removed', async () => {
-    const { deps, upload, editorList, answer } = setup();
+    const { deps, upload, editorList, answer } = previewDelivery(setup(), ids.game);
     const build = (await (await upload()).json()) as { buildId: string };
     expect((await answer(build.buildId)).status).toBe(200);
     rmSync(previewDirectory(deps, ids.game, build.buildId), { recursive: true, force: true });
     expect(((await (await editorList()).json()) as { previews: unknown[] }).previews).toEqual([]);
   });
   it('keeps the live branch untouched, serves the new build, and sends a verdict once', async () => {
-    const { deps, app, upload, list, answer, message } = setup();
+    const { deps, app, upload, list, answer, message } = previewDelivery(setup(), ids.game);
     expect((await upload('12', 'wrong')).status).toBe(401);
     expect((await app.request(`http://example.test/api/v1/games/${ids.game}/previews`)).status).toBe(401);
     const response = await upload();
@@ -1757,7 +1757,7 @@ syncBuiltinESMExports();
   });
 
   it('reopens on a new push and rejects a verdict for the superseded build', async () => {
-    const { upload, list, answer, message } = setup();
+    const { upload, list, answer, message } = previewDelivery(setup(), ids.game);
     const first = (await (await upload()).json()) as { buildId: string };
     const second = (await (await upload()).json()) as { buildId: string };
     expect(second.buildId).not.toBe(first.buildId);
@@ -1772,7 +1772,7 @@ syncBuiltinESMExports();
   });
 
   it('keeps a failed delivery in the queue', async () => {
-    const { upload, list, answer, message } = setup();
+    const { upload, list, answer, message } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     message.mockRejectedValueOnce(new Error('offline'));
     expect((await answer(preview.buildId)).status).toBe(500);
@@ -1781,7 +1781,7 @@ syncBuiltinESMExports();
   });
 
   it('keeps an uncertain delivery open for an idempotent retry', async () => {
-    const { upload, list, answer, message } = setup();
+    const { upload, list, answer, message } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     message.mockResolvedValueOnce({ warning: 'outcome_unknown' });
     expect((await answer(preview.buildId)).status).toBe(500);
@@ -1792,7 +1792,7 @@ syncBuiltinESMExports();
     expect(message.mock.calls[0]?.[2]).toBe(message.mock.calls[1]?.[2]);
   });
   it('asks for a re-review when a needs-work answer carries no flag', async () => {
-    const { app, upload, message } = setup();
+    const { app, upload, message } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     const response = await app.request(`http://example.test/api/v1/games/${ids.game}/previews/12/answer`, {
       method: 'POST',
@@ -1803,7 +1803,7 @@ syncBuiltinESMExports();
     expect(message.mock.calls[0]?.[1]).toContain('Re-review: required.');
   });
   it('retries a legacy pending needs-work answer without changing its message', async () => {
-    const { deps, upload, message } = setup();
+    const { deps, upload, message } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     const legacy = `Preview review of ${preview.buildId}: needs work.\nFix it`;
     message.mockResolvedValueOnce({ warning: 'outcome_unknown' });
@@ -1817,7 +1817,7 @@ syncBuiltinESMExports();
     expect(message.mock.calls[1]?.[1]).toBe(legacy);
   });
   it('reworks a waiting ticket with a standalone preview verdict', async () => {
-    const { deps, upload } = setup();
+    const { deps, upload } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     const rework = vi.fn().mockResolvedValue(undefined);
     deps.registry.reviewLabels = async () => ['agent:human-review'];
@@ -1828,7 +1828,7 @@ syncBuiltinESMExports();
     expect(rework).toHaveBeenCalledWith('12', expect.stringContaining('soften edges'), `preview:${preview.buildId}`);
   });
   it('backfills older previews and refuses a conflicting verdict after an interrupted write', async () => {
-    const { deps, upload, message } = setup();
+    const { deps, upload, message } = previewDelivery(setup(), ids.game);
     const preview = (await (await upload()).json()) as { buildId: string };
     const latestKey = `review:latest-preview:${ids.game}:12`;
     deps.db.delete(schema.appMeta).where(eq(schema.appMeta.key, latestKey)).run();

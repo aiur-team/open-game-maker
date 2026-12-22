@@ -2,8 +2,9 @@
 
 Every button, card, panel, modal, form control, progress bar, chip, tab, list row and toast in OGM comes from one
 library: `apps/web/src/components/glass` (import from `../components/glass`), built on the OGM Glass tokens
-(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css`). A look change is made once, in
-the tokens or the component, and every screen picks it up.
+(`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css` and
+`apps/web/public/glass-pointer-tokens.css`). A look change is made once, in the tokens or the component, and every
+screen picks it up.
 
 The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
 
@@ -17,15 +18,15 @@ Open the catalogue at **`/admin/ui`** (admin and maintainer accounts). Each coll
 ticket or chat: `/admin/ui#buttons`, `#cards`, `#modals`, `#forms`, `#progress`, `#navigation`, `#chat`, `#assets`,
 `#new-game`, and `#editor`.
 Each entry shows the component live over a colourful, a flat dark and a flat light backdrop, at phone or desktop width,
-with its import line. Register new exports in `apps/web/src/routes/admin/ui/catalogue.tsx` or its
-`canvas-catalogue.tsx` collections. The catalogue tests check export coverage.
+with its import line. Register new exports in the matching collection under `apps/web/src/routes/admin/ui/`.
+`catalogue.tsx` lists all collection modules in display order. The catalogue tests check export coverage.
 
 Try a swap and undo with catalogue media in the animation example at `/admin/ui#editor-picker-animation` or the music
 example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use `GlassPlayButton` for game launch, including the wide pill in Run Options. Use one primary role colour per view and the light pill for the passkey option.
+- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use `GlassPlayButton` for game launch, including the wide ▶ Play pill in Run Options and the Games spotlight. Use one primary role colour per view and the light pill for the passkey option.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.
@@ -33,7 +34,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
   `GlassSwitch`, items saved later `GlassCheckbox`; a range `GlassSlider`.
 - Progress: `GlassProgress`; a state word: `GlassStatus`; a label: `GlassTag`; a toast: `GlassToast`.
 - Lists: `GlassRow`; members and invitations: `GlassUserList` + `GlassUserRow`; sections of one screen: `GlassSegmented`.
-- Use `Icon name="edit"` for every pencil. See `/admin/ui#edit-icon`.
+- Use `Icon name="edit"` for every pencil. Every Edit action is `GlassEditButton`, the yellow create-tone circle (#3406). See `/admin/ui#edit-icon`.
 - **Glass or flat.** Chrome is glass (controls, navigation, the composer, floating buttons, panels). Content is flat
   (chat bubbles, list content, text blocks, pictures): solid fill, no rim, gloss or blur. `GlassChatMessage` is flat.
 - One glass recipe for every shape (circle, pill, panel): frosted fill, a thin rim brightest at top and bottom

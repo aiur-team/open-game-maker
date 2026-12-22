@@ -1,5 +1,5 @@
 import { staleCache } from './stale-cache.js';
-import { readStyleCollections } from './style-collections.js';
+import { readStyleCollections, setRequiresPrivateRepository } from './style-collections.js';
 import { createHash } from 'node:crypto';
 import { lstat, readFile, realpath, stat } from 'node:fs/promises';
 import { extname, isAbsolute, join, relative } from 'node:path';
@@ -10,7 +10,6 @@ import {
   isGamePack,
   loadFamilies,
   FAMILIES_PATH,
-  licenseFor,
   packCameras,
   packOf,
   packSettings,
@@ -38,11 +37,12 @@ import { catalogCache, type CatalogSource } from './cache.js';
 import { productionCatalog } from './production.js';
 import { streamMedia } from './byte-range.js';
 import { catalogMediaRoutes } from './media.js';
+import { lookThumbnail, lookThumbnailRoutes } from './look-thumbnails.js';
+import { catalogThumbnailRoutes } from './taxonomy-thumbnails.js';
 import { waveformCache } from './waveforms.js';
-
 export type { StyleFamilyApi } from '@ogm/asset-cards';
+export { setRequiresPrivateRepository } from './style-collections.js';
 
-// The creation flow (OGM-074) reads this path; T09 §4 fixed it before the `/api/v1` convention.
 export const prefix = '/api/catalog';
 
 const CACHE_MS = 5 * 60_000;
@@ -255,18 +255,6 @@ async function discoverShowcase(
   };
 }
 
-/** Fail closed unless every pack resolves to a recognized public SPDX license. */
-export function setRequiresPrivateRepository(
-  packIds: readonly string[],
-  resolvedLicenseFor: (packId: string) => string | undefined,
-): boolean {
-  return packIds.some((packId) => {
-    const value = resolvedLicenseFor(packId);
-    const license = value ? licenseFor(value) : undefined;
-    return !license || license.id.startsWith('LicenseRef-') || license.ceiling.audience !== 'public';
-  });
-}
-
 /** A same-origin path only for a public collection whose imported thumb blob the store holds. */
 export async function thumbnailUrl(
   blobStore: BlobStore,
@@ -293,13 +281,11 @@ async function styleFamilies(
   collections: Record<string, ResolvedCard>,
 ): Promise<StyleFamilyApi[]> {
   const byPack = new Map<string, ResolvedCard>();
-  {
-    for (const card of Object.values(collections)) {
-      const pack = packOf(card.id);
-      if (pack) byPack.set(pack, card);
-    }
+  for (const card of Object.values(collections)) {
+    const pack = packOf(card.id);
+    if (pack) byPack.set(pack, card);
   }
-  const apiPack = async (id: string) => {
+  async function readPack(id: string) {
     const card = byPack.get(id);
     const eligible = card && isGamePack(card);
     const cameras = eligible ? packCameras(card) : undefined;
@@ -315,44 +301,47 @@ async function styleFamilies(
       ...(cameras ? { cameras } : {}),
       ...(settings ? { settings } : {}),
     };
-  };
+  }
   return Promise.all(
-    loadFamilies().map(async (f) => ({
-      id: f.id,
-      label: f.label,
-      dimension: f.dimension,
-      fidelity: f.fidelity,
-      views: f.views,
-      creationChoice: f.creation_choice,
-      coverage: f.coverage,
-      packs: await Promise.all(packsOfFamily(f).map(apiPack)),
-      sets: await Promise.all(
-        f.sets.map(async (set) => {
-          const showcase = (await discoverShowcase(assetsRoot, set.id))?.showcase;
-          return {
-            id: set.id,
-            label: set.label,
-            pickerFamilies: set.picker_families ?? [],
-            vendors: set.vendors,
-            traits: set.traits,
-            requiresPrivateRepository: setRequiresPrivateRepository(
-              set.packs.map((pack) => pack.id),
-              (pack) => byPack.get(pack)?.resolved.license,
-            ),
-            packs: await Promise.all(
-              set.packs.map(async (pack) => ({
-                ...(await apiPack(pack.id)),
+    loadFamilies().map(async (f) => {
+      const packs = await Promise.all(packsOfFamily(f).map(readPack));
+      const packsById = new Map(packs.map((pack) => [pack.id, pack]));
+      return {
+        id: f.id,
+        label: f.label,
+        dimension: f.dimension,
+        fidelity: f.fidelity,
+        views: f.views,
+        creationChoice: f.creation_choice,
+        thumbnail: lookThumbnail(f.id),
+        coverage: f.coverage,
+        packs,
+        sets: await Promise.all(
+          f.sets.map(async (set) => {
+            const showcase = (await discoverShowcase(assetsRoot, set.id))?.showcase;
+            return {
+              id: set.id,
+              label: set.label,
+              creationChoice: set.creation_choice,
+              pickerFamilies: set.picker_families ?? [],
+              vendors: set.vendors,
+              traits: set.traits,
+              requiresPrivateRepository: setRequiresPrivateRepository(
+                set.packs.map((pack) => pack.id),
+                (pack) => byPack.get(pack)?.resolved.license,
+              ),
+              packs: set.packs.map((pack) => ({
+                ...packsById.get(pack.id)!,
                 compatibleWith: pack.compatible_with ?? [],
               })),
-            ),
-            ...(showcase ? { showcase, ...(set.showcase_pack ? { showcasePack: set.showcase_pack } : {}) } : {}),
-          };
-        }),
-      ),
-    })),
+              ...(showcase ? { showcase, ...(set.showcase_pack ? { showcasePack: set.showcase_pack } : {}) } : {}),
+            };
+          }),
+        ),
+      };
+    }),
   );
 }
-
 export function styleFamilyCache(assetsRoot: string | undefined, blobStore: BlobStore) {
   let collectionsVersion: string | undefined;
   let collections: Record<string, ResolvedCard> = {};
@@ -431,9 +420,11 @@ export function catalogRoutes(opts: {
         if (!file) return c.json({ error: 'not_found' }, 404);
         return streamMedia(file, c.req.header('range'));
       })
+      .route('/', lookThumbnailRoutes(opts.assetsRoot))
       // The Sound step's tiles and their 60 s montages (#357); the montage builder writes the files this reads.
       .route('/', audioStyleRoutes({ assetsRoot: opts.assetsRoot, prefix }))
       .route('/', catalogMediaRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
+      .route('/', catalogThumbnailRoutes(opts.assetsRoot, assets, opts.supportsPrivateTiles))
       .route('/', catalogAssetRoutes(assets, waveforms))
   );
 }

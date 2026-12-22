@@ -17,7 +17,7 @@ export function useAdminReviewGames(creatorId: string | undefined, admin: boolea
         throw error;
       }
     },
-    refetchInterval: 15_000,
+    refetchInterval: 30_000,
     refetchOnMount: 'always',
     retry: false,
   });

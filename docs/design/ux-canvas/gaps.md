@@ -44,7 +44,7 @@ Order: create → edit → play, then chat and voice, review, settings and theme
 | VoiceLive | Edit conversation sheet with the shared composer in live voice mode | `routes/game/EditConversation.tsx`, `features/build-chat/AiurComposer.tsx` | shipped-differs | canvas | This is the conversation sheet that users return to from VoiceLiveFull. See the full-screen variants in Held screens below. | #2490, #1425, #2617 |
 | PlayView | Play view, translucent glass touch pads, menu orb | `/g/:id`: `routes/game/GameScreen.tsx`, `PlatformHud.tsx`, `packages/host/src/overlay.ts` | shipped-matches | — | touch pads and stick come from the host overlay (#1542, #1394) | — |
 | PauseMenuPlayer, PauseMenu, PauseLandscape | Play menu (player; editor/admin) | `app/GameMenu.tsx`, `features/game-menu/family/PlayRoot.tsx`, `MenuPanel.tsx` | shipped-differs | prod | prod ships the newer approved menu family (#2155, approved 2026-12-08). These artboards predate it. | #2155 |
-| BugReport | Report a bug | `features/game-menu/BugComposer.tsx`, `features/bug-report/BugButton.tsx` | shipped-differs | canvas | prod is the bug composer inside the menu, the artboard a full sheet | #1802, #1450 |
+| BugReport | Report a bug | `features/game-menu/BugReportSheet.tsx`, `features/game-menu/PlayBugReportForm.tsx`, `features/bug-report/BugButton.tsx` | shipped-matches | canvas | the pause and pre-boot menus open the same voice-first sheet (#3038) | #1802, #1450, #3038 |
 | NgGenre, NgLook | New Game: genre, look | `/new`: `routes/new/NewGameScreen.tsx`, `OptionTile.tsx`, `FamilyStep.tsx`, `StyleStep.tsx` | shipped-differs | canvas | NgGenre has three "Pick up to 3" circles above Approve (#2551). The held pass adds NgVibe, NgWorld and NgPlayers and connects the new steps to NgGenre and NgLook. | #1424, #2580, PR #2558 |
 | NgSoundA, NgSoundALandscape, NgSoundFilters | New Game sound, round 2 A: list by artist with sort/filter sheet | `routes/new/SoundStep.tsx`, `sound-step.css` | shipped-differs | canvas | prod builds A (artist groups, like/dislike, sort and filter sheet). The canvas nests albums inside prod's glass cards, with art and waveforms (#2551, pass b). Kevin approved the phone view (NgSoundA). | #2517, PR #2558 |
 | NgSoundAEffects, NgSoundAEffectsLandscape | New Game sound effects tab | `SoundStep.tsx` (music only) | missing | canvas | SoundStep has no effects tab. Kevin approved the effects view (NgSoundAEffects). | — |
@@ -146,10 +146,22 @@ showed broken game images, a blank game frame or a white page. Prod loads those 
 ## Limits of this table
 
 - "shipped-differs" is judged from code structure and the canvas's prod stills, not from a pixel review of each screen.
-- The prod side of the `kevin` side-by-sides was captured 2026-12-11 with the QA account (a player in Kevin's family,
+- The prod side of the `kevin` side-by-sides was captured 2026-12-11 with the QA account (a player with Play access to Kevin's games,
   not an owner or admin). Four of them do not show the shipped screen, and that is itself a prod finding:
   - Activity and BuildOrder: `/all/activity` shows "Some activity is unavailable".
   - Resources: `/settings/energy` shows only "Sign in again" while the rest of the app is signed in.
   - Review: `/qa-review/review` shows "Previews could not be loaded".
   - CatAllowlist: `/g/<goblin cellar>/assets` opens the game, because QA is a player there, not the owner.
 - BuildOrder has no route of its own: it renders inside the Activity build tracker.
+
+## Game conversation review (#2973)
+
+The [conversation artboard](project/Conversation.dc.html) uses the shared composer for the editor, in-game menu,
+games list and player entry points. It shows a greeting and reply with no work, history loading, a pending send,
+retry, reconnection with saved history, and a silent voice turn with Send disabled. The editor can see proposed,
+queued and refused work. The queued example links to TicketChat. The player example stays answer-only and links to
+the separate bug-report screen for owner review. NewGameChat keeps Make the plan as an explicit action.
+
+The proposed thread scope is private to the signed-in person and the selected game and branch. A queued work item is
+visible to people who can access that work. The rest of the conversation stays private. The artboard uses scripted
+responses and does not make requests to the game API.

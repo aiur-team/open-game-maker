@@ -37,8 +37,24 @@ function reachable(importer: unknown, snapshots: MapValue): Set<string> {
   return found;
 }
 
+/** A core bump moves the overrides that name the vendored archives. Every other shared field still has to match. */
+function withoutCoreOverrides(rest: MapValue, isCore: (path: string) => boolean): MapValue {
+  if (rest.overrides === undefined) return rest;
+  const { overrides, ...others } = rest;
+  const kept = Object.entries(object(overrides)).filter(
+    ([, value]) => !(typeof value === 'string' && value.startsWith('file:') && isCore(value.slice('file:'.length))),
+  );
+  return kept.length ? { ...others, overrides: Object.fromEntries(kept) } : others;
+}
+
 /** Fail closed unless only the selected importer's graph and pnpm peer contexts can have changed. */
-export function scopedLockfile(baseText: string, headText: string, gamePath: string, manifestText: string): boolean {
+export function scopedLockfile(
+  baseText: string,
+  headText: string,
+  gamePath: string,
+  manifestText: string,
+  coreArchives?: ReadonlyMap<string, string>,
+): boolean {
   try {
     if (baseText.length > 2_000_000 || headText.length > 2_000_000) return false;
     const base = object(parse(baseText, { maxAliasCount: 0 }));
@@ -51,7 +67,13 @@ export function scopedLockfile(baseText: string, headText: string, gamePath: str
       ...beforeRest
     } = base;
     const { importers: afterValue, packages: afterPackagesValue, snapshots: afterSnapshotsValue, ...afterRest } = head;
-    if (!isDeepStrictEqual(beforeRest, afterRest)) return false;
+    const sameRest = coreArchives
+      ? isDeepStrictEqual(
+          withoutCoreOverrides(beforeRest, (path) => path.startsWith('vendor/core/')),
+          withoutCoreOverrides(afterRest, (path) => coreArchives.has(path)),
+        )
+      : isDeepStrictEqual(beforeRest, afterRest);
+    if (!sameRest) return false;
     const before = object(beforeValue),
       after = object(afterValue);
     if (!(gamePath in after)) return false;
@@ -88,10 +110,11 @@ export function scopedLockfile(baseText: string, headText: string, gamePath: str
       )
         return false;
     }
-    const oldPackages = object(beforePackagesValue),
-      packages = object(afterPackagesValue);
-    const oldSnapshots = object(beforeSnapshotsValue),
-      snapshots = object(afterSnapshotsValue);
+    // pnpm omits these maps entirely for an empty instance workspace.
+    const oldPackages = object(beforePackagesValue === undefined ? {} : beforePackagesValue),
+      packages = object(afterPackagesValue === undefined ? {} : afterPackagesValue);
+    const oldSnapshots = object(beforeSnapshotsValue === undefined ? {} : beforeSnapshotsValue),
+      snapshots = object(afterSnapshotsValue === undefined ? {} : afterSnapshotsValue);
     if ([oldPackages, packages, oldSnapshots, snapshots].some((entries) => Object.keys(entries).length > 20_000)) {
       return false;
     }

@@ -12,6 +12,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { normalizeEmail } from '../auth/access.js';
+import { qaEmails, refuseQaActor } from '../auth/qa-accounts.js';
 import {
   addAllowedUser,
   listAllowedUsers,
@@ -59,7 +60,7 @@ async function sendInvite(deps: AppDeps, address: string, gameId?: string): Prom
   if (!auth) throw new HttpError(503, 'mail_sender_unavailable');
   const callback = new URL(gameId ? `/g/${encodeURIComponent(gameId)}` : '/games', deps.config.appOrigin);
   const response = await auth.auth.handler(
-    new Request(new URL('/auth/sign-in/magic-link', deps.config.appOrigin), {
+    new Request(new URL('/auth/sign-in/magic-link', deps.config.publicApiOrigin ?? deps.config.appOrigin), {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: deps.config.appOrigin },
       body: JSON.stringify({ email: address, callbackURL: callback.href }),
@@ -72,16 +73,19 @@ async function sendInvite(deps: AppDeps, address: string, gameId?: string): Prom
 }
 
 function requireGame(deps: AppDeps, gameId: string): void {
-  const game = deps.db.select({ id: schema.games.id }).from(schema.games).where(eq(schema.games.id, gameId)).get();
-  if (!game) throw new HttpError(404, 'game_not_found');
+  const game = deps.db.select({ test: schema.games.test }).from(schema.games).where(eq(schema.games.id, gameId)).get();
+  if (!game || game.test) throw new HttpError(404, 'game_not_found');
 }
 
 const routes = new Hono<ApiBindings>()
   .get('/', (c) => {
     admin(c);
     const db = c.get('deps').db;
+    const qa = qaEmails(db);
     return c.json({
-      users: listAllowedUsers(db).map((user) => ({ ...user, weeklyBudget: weeklyLimits(db, user.email, user.role) })),
+      users: listAllowedUsers(db)
+        .filter((user) => !qa.has(user.email))
+        .map((user) => ({ ...user, weeklyBudget: weeklyLimits(db, user.email, user.role) })),
     });
   })
   .post('/', async (c) => {
@@ -89,9 +93,8 @@ const routes = new Hono<ApiBindings>()
     const deps = c.get('deps');
     const body = await parseBody(c, AddUserBody);
     if (body.gameId) requireGame(deps, body.gameId);
-    const qaRun = c.req.header('x-ogm-qa-run');
-    const addedBy = qaRun && /^[a-f0-9-]{36}$/.test(qaRun) ? `${actor.userId}:qa:${qaRun}` : actor.userId;
-    const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy });
+    refuseQaActor(deps.db, actor.userId);
+    const added = addAllowedUser(deps.db, { email: body.email, role: body.role, addedBy: actor.userId });
     if (!added) throw new HttpError(409, 'email_already_listed');
     try {
       await sendInvite(deps, added.email, body.gameId);
@@ -106,6 +109,7 @@ const routes = new Hono<ApiBindings>()
     const body = await parseBody(c, PatchUserBody);
     const address = normalizeEmail(c.req.param('email'));
     const deps = c.get('deps');
+    refuseQaActor(deps.db, actor.userId);
     if (address === callerEmail && body.role !== 'admin') throw new HttpError(409, 'self_demote');
     if (roleForEmail(deps.db, address) === 'qa') throw new HttpError(409, 'qa_role_managed');
     if (!setAllowedRole(deps.db, address, body.role, actor.userId)) throw new HttpError(404, 'user_not_found');
@@ -125,8 +129,9 @@ const routes = new Hono<ApiBindings>()
     return c.json({ weeklyBudget: budget });
   })
   .delete('/:email', (c) => {
-    const { email: callerEmail } = admin(c);
+    const { email: callerEmail, actor } = admin(c);
     const address = normalizeEmail(c.req.param('email'));
+    refuseQaActor(c.get('deps').db, actor.userId);
     if (address === callerEmail) throw new HttpError(409, 'self_remove');
     if (energyProbeOwnsEmail(c.get('deps').db, address)) throw new HttpError(409, 'qa_energy_probe_active');
     if (!removeAllowedUser(c.get('deps').db, address)) throw new HttpError(404, 'user_not_found');

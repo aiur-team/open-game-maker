@@ -69,7 +69,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 700 24px/1.1 var(--display);
+  font: 700 calc(24px * var(--ogm-text-scale, 1))/1.1 var(--display);
   margin: 0;
 }
 .allowlist-head .ogm-glass-orb {

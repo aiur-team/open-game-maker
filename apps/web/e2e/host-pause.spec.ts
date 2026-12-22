@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { artifactShot } from './support/artifact-shot';
 
 type GameHook = { bridgeState: string };
 type FixtureHook = { send(t: string, payload: unknown): void };
@@ -30,14 +31,14 @@ for (const viewport of [
 
     await tellHost(page, false);
     await expect(pause).toBeVisible();
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`game-menu-${viewport.width}x${viewport.height}.png`),
       timeout: 90_000,
     });
 
     await tellHost(page, true);
     await expect(pause).toBeVisible();
-    await page.screenshot({
+    await artifactShot(page, {
       path: testInfo.outputPath(`play-${viewport.width}x${viewport.height}.png`),
       timeout: 90_000,
     });

@@ -7,6 +7,12 @@ export { HOST_BUTTONS, type HostButton } from './host-buttons.js';
 /** Room ceiling is 8 players (D-ROOMS), so indexes run 0..7. */
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
+export const TOUCH_CONTROLS_CAPABILITY = 'host.pointerTouch.v1';
+/** The host forwards touches on the game from any control set, not only from a pointer set. */
+export const TOUCH_SURFACE_CAPABILITY = 'host.touchSurface.v1';
+export const MAX_TOUCH_CONTACTS = 10;
+export const MAX_TOUCH_ID = 2147483647;
+export const MAX_TOUCH_BATCH = 256;
 
 export const hostButtonSchema = z.enum(HOST_BUTTONS);
 export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad', 'faceDiamond'] as const;
@@ -31,6 +37,13 @@ export type Insets = z.infer<typeof insetsSchema>;
 export const actionValueSchema = z.union([z.boolean(), z.number(), z.looseObject({ x: z.number(), y: z.number() })]);
 export type ActionValue = z.infer<typeof actionValueSchema>;
 
+export const touchContactSchema = z.strictObject({
+  kind: z.enum(['start', 'move', 'end', 'cancel']),
+  id: z.number().int().min(0).max(MAX_TOUCH_ID),
+  position: z.strictObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }),
+});
+export type TouchContact = z.infer<typeof touchContactSchema>;
+
 export const actionFrameSchema = z.looseObject({
   playerIndex: z
     .number()
@@ -50,6 +63,10 @@ export const actionFrameSchema = z.looseObject({
     .optional(),
   /** Release pending input when the host changes or hides a control set. */
   cancelPending: z.boolean().optional(),
+  /** The named action carrying relative mouse motion for this input sample. */
+  relativeLook: z.string().min(1).max(32).optional(),
+  /** Ordered contacts from a control set with `touchEvents`. */
+  touches: z.array(touchContactSchema).min(1).max(MAX_TOUCH_BATCH).optional(),
   actions: z
     .record(z.string().min(1).max(32), actionValueSchema)
     .refine((actions) => Object.keys(actions).length <= MAX_ACTIONS_PER_FRAME, {
@@ -76,6 +93,64 @@ export type RigInputMapping = z.infer<typeof rigInputMappingSchema>;
  */
 export const controlsLayoutSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u);
 export type ControlsLayout = z.infer<typeof controlsLayoutSchema>;
+
+export const POINTER_CONTROLS_CAPABILITY = 'host.pointerControls.v1';
+
+const pointerAction = z.string().min(1).max(32);
+export const pointerControlsSchema = z
+  .strictObject({
+    position: pointerAction,
+    primary: pointerAction,
+    secondary: pointerAction,
+    drag: pointerAction,
+    zoom: pointerAction,
+  })
+  .refine((pointer) => new Set(Object.values(pointer)).size === 5, 'Pointer action IDs must be distinct');
+export type PointerControls = z.infer<typeof pointerControlsSchema>;
+
+const pcPointerControlsSchema = z.strictObject({ walk: pointerAction, look: pointerAction });
+export type PcPointerControls = z.infer<typeof pcPointerControlsSchema>;
+
+const pointerActionKinds = {
+  position: 'stick',
+  primary: 'button',
+  secondary: 'button',
+  drag: 'button',
+  zoom: 'axis',
+} as const;
+const pointerActionFields = Object.keys(pointerActionKinds) as (keyof PointerControls)[];
+
+export function validatePointerControlActions(
+  inputs: {
+    actions: Record<string, string>;
+    controls?: Record<string, { pointer?: PointerControls; pc?: PcPointerControls }>;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  for (const [name, { pointer, pc }] of Object.entries(inputs.controls ?? {})) {
+    if (!pointer) continue;
+    for (const field of pointerActionFields) {
+      const expected = pointerActionKinds[field];
+      if (inputs.actions[pointer[field]] !== expected) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['controls', name, 'pointer', field],
+          message: `Pointer ${field} must name a declared ${expected} action`,
+        });
+      }
+    }
+    if (!pc) continue;
+    for (const field of ['walk', 'look'] as const) {
+      if (inputs.actions[pc[field]] !== 'stick') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['controls', name, 'pc', field],
+          message: `PC ${field} must name a declared stick action`,
+        });
+      }
+    }
+  }
+}
 
 /** The shared icons the host touch overlay draws on its buttons; a manifest maps button actions to them. */
 export const touchIconSchema = z.enum([
@@ -126,6 +201,29 @@ export const hostButtonPositionSchema = z
   .transform((position) => buttonPositionSchema.safeParse(position).data);
 hostButtonPositionSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
 
+/** A slot of the standard face-button diamond. */
+export const diamondSlotSchema = z.enum(['top', 'left', 'right', 'bottom']);
+export type DiamondSlot = z.infer<typeof diamondSlotSchema>;
+
+/** The host's read of a diamond slot: one this web app predates leaves the button to fill the next free slot. */
+const hostDiamondSlotSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((slot) => diamondSlotSchema.safeParse(slot).data);
+hostDiamondSlotSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
+/** How a set arranges its buttons: today's `cluster`, or the standard `diamond` (top, left, right, bottom). */
+export const buttonLayoutSchema = z.enum(['cluster', 'diamond']);
+
+/** The host's read of a button layout: one this web app predates keeps the cluster. */
+const hostButtonLayoutSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((layout) => buttonLayoutSchema.safeParse(layout).data);
+hostButtonLayoutSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
+
 /** One host touch button in a control set. */
 const controlButtonShape = {
   action: z.string().min(1).max(32),
@@ -141,10 +239,23 @@ const controlButtonShape = {
   position: buttonPositionSchema.optional(),
   /** A stick action a drag from this button steers while it is held (turn while blocking). */
   dragStick: z.string().min(1).max(32).optional(),
+  /** In a diamond, the slot this button takes; buttons without one fill the free slots in declared order. */
+  slot: diamondSlotSchema.optional(),
+  /** In a diamond, draw this button bigger. */
+  primary: z.boolean().optional(),
 };
 
 const controlSetShape = {
   layout: z.enum(['stick', 'two-stick', 'dpad', 'tap']),
+  /** `cluster` (the default for a declared set) or `diamond`; a game with no control set gets the diamond. */
+  buttonLayout: buttonLayoutSchema.optional(),
+  /** A pointer set keeps the tap layout so hosts predating pointer support can still read it. */
+  kind: z.literal('pointer').optional(),
+  pointer: pointerControlsSchema.optional(),
+  /** Forward real touch contacts: a pointer set's instead of its trackpad, any other set's from behind its controls. */
+  touchEvents: z.boolean().optional(),
+  /** Desktop pointer sets can use named walk and relative look actions. */
+  pc: pcPointerControlsSchema.optional(),
   stick: z.string().min(1).max(32).optional(),
   secondStick: z.string().min(1).max(32).optional(),
   /** `floating` (the default) re-centres the first stick under the thumb anywhere in its zone; `fixed` keeps it put. */
@@ -161,32 +272,95 @@ const controlSetShape = {
   secondStickTap: z.string().min(1).max(32).optional(),
 };
 
+function validatePointerSet(
+  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls },
+  ctx: z.RefinementCtx,
+): void {
+  if ((set.kind === 'pointer') !== !!set.pointer) {
+    ctx.addIssue({ code: 'custom', path: ['pointer'], message: 'Pointer metadata and kind must be declared together' });
+  }
+  if (set.kind === 'pointer' && set.layout !== 'tap') {
+    ctx.addIssue({ code: 'custom', path: ['layout'], message: 'Pointer controls require the tap layout' });
+  }
+  if (set.pc) {
+    if (!set.pointer) ctx.addIssue({ code: 'custom', path: ['pc'], message: 'PC controls require a pointer set' });
+    else if (new Set([...Object.values(set.pointer), set.pc.walk, set.pc.look]).size !== 7)
+      ctx.addIssue({ code: 'custom', path: ['pc'], message: 'PC and cursor action IDs must be distinct' });
+  }
+}
+
+function validateDiamond(
+  set: { buttonLayout?: string; buttons: { slot?: string; primary?: boolean; position?: string }[] },
+  ctx: z.RefinementCtx,
+): void {
+  const placed = set.buttons.filter((button) => !button.position);
+  const slots = placed.flatMap((button) => (button.slot ? [button.slot] : []));
+  if (set.buttonLayout !== 'diamond') {
+    if (slots.length || set.buttons.some((button) => button.primary))
+      ctx.addIssue({ code: 'custom', path: ['buttonLayout'], message: 'Slots and primary need the diamond layout' });
+    return;
+  }
+  if (placed.length > 4)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'A diamond holds at most four buttons' });
+  if (new Set(slots).size !== slots.length)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'Each diamond slot holds one button' });
+  if (set.buttons.filter((button) => button.primary).length > 1)
+    ctx.addIssue({ code: 'custom', path: ['buttons'], message: 'A diamond has at most one primary button' });
+}
+
+// Zod refinements are not emitted automatically; preserve this dependency for JSON Schema consumers too.
+const touchPointerJson = {
+  allOf: [
+    {
+      if: { properties: { touchEvents: { const: true }, pointer: {} }, required: ['touchEvents', 'pointer'] },
+      then: { properties: { kind: { const: 'pointer' } }, required: ['kind'] },
+    },
+  ],
+};
+
 /**
  * A named set describes the controls the host presents on one game screen or context. Strict, so a build catches a
  * misspelt key; the host reads published manifests with `hostControlSetSchema`.
  */
-export const controlSetSchema = z.strictObject({
-  ...controlSetShape,
-  buttons: z.array(z.strictObject(controlButtonShape)).max(5),
-});
+export const controlSetSchema = z
+  .strictObject({
+    ...controlSetShape,
+    buttons: z.array(z.strictObject(controlButtonShape)).max(5),
+  })
+  .superRefine(validatePointerSet)
+  .superRefine(validateDiamond)
+  .meta(touchPointerJson);
 export type ControlSet = z.infer<typeof controlSetSchema>;
+
+const hostControlKindSchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .transform((kind): 'pointer' | undefined => (kind === 'pointer' ? kind : undefined));
+hostControlKindSchema._zod.toJSONSchema = () => ({ type: 'string', minLength: 1, maxLength: 32 });
 
 /**
  * The host's read of a control set: keys it does not know (a game built on a newer core than the deployed web app)
  * pass through and are ignored, so the game plays with today's controls; known keys keep their types (core #2352).
  */
-export const hostControlSetSchema = z.looseObject({
-  ...controlSetShape,
-  buttons: z
-    .array(
-      z.looseObject({
-        ...controlButtonShape,
-        icon: hostTouchIconSchema,
-        position: hostButtonPositionSchema.optional(),
-      }),
-    )
-    .max(5),
-});
+export const hostControlSetSchema = z
+  .looseObject({
+    ...controlSetShape,
+    kind: hostControlKindSchema.optional(),
+    buttonLayout: hostButtonLayoutSchema.optional(),
+    buttons: z
+      .array(
+        z.looseObject({
+          ...controlButtonShape,
+          icon: hostTouchIconSchema,
+          position: hostButtonPositionSchema.optional(),
+          slot: hostDiamondSlotSchema.optional(),
+        }),
+      )
+      .max(5),
+  })
+  .superRefine(validatePointerSet)
+  .meta(touchPointerJson);
 export type HostControlSet = z.infer<typeof hostControlSetSchema>;
 
 const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);

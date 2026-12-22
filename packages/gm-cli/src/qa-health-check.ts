@@ -1,5 +1,5 @@
 /** A health check uses a separate, explicitly provisioned session for each role: the QA owner and one account of
- * each type (Kevin 2026-12-09: player, maker, admin; no families). */
+ * each type (Kevin 2026-12-09: player, maker, admin). */
 export const HEALTH_ROLES = ['owner', 'player', 'maker', 'admin'] as const;
 export const HEALTH_DEVICES = ['iphone', 'android'] as const;
 
@@ -122,6 +122,21 @@ export function healthFrameReady(
   );
 }
 
+/** Agent routes a maker or admin health session, which has no agent proof, reads and is refused fresh_sign_in_required. */
+export function healthFreshSignInPath(pathname: string, gameId: string): boolean {
+  return (
+    [
+      '/api/v1/me/core-commands',
+      '/api/v1/me/executor/thread',
+      '/api/v1/jobs',
+      '/api/v1/energy',
+      `/api/v1/games/${gameId}/commands`,
+    ].includes(pathname) ||
+    /* The notification feed polls every visible game's rounds and previews (#3486). */
+    /^\/api\/v1\/games\/[^/]+\/(?:review-rounds|previews)$/u.test(pathname)
+  );
+}
+
 /** Recognize read-only probes that legitimately fail for this session and game. */
 export function expectedHealthHttpError(
   role: string,
@@ -138,18 +153,12 @@ export function expectedHealthHttpError(
     const url = new URL(raw);
     return (
       url.origin === new URL(app).origin &&
-      (((role === 'maker' || role === 'admin') &&
+      ((role !== 'player' &&
         actualRole === role &&
         method === 'GET' &&
         status === 401 &&
         errorCode === 'fresh_sign_in_required' &&
-        [
-          '/api/v1/me/core-commands',
-          '/api/v1/me/executor/thread',
-          '/api/v1/jobs',
-          '/api/v1/energy',
-          `/api/v1/games/${gameId}/commands`,
-        ].includes(url.pathname)) ||
+        healthFreshSignInPath(url.pathname, gameId)) ||
         (method === 'POST' &&
           status === 403 &&
           actualRole === 'qa' &&
@@ -166,8 +175,24 @@ export function expectedHealthHttpError(
   }
 }
 
+export const USER_AGENTS = {
+  iphone:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  android:
+    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+} as const;
+
+/**
+ * Chromium's gl-egl backend falls back to SwiftShader on the host's Intel GPU, where a three.js game such as Goblin
+ * Cellar draws about one frame a second and every canvas capture times out. ANGLE on Vulkan reaches the GPU (#3486);
+ * without a usable GPU it falls back to SwiftShader as before. Software GL keeps SwiftShader on purpose.
+ */
+export function healthChromiumArgs(software: boolean, extra: readonly string[] = []): string[] {
+  return [...(software ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan']), ...extra];
+}
+
 export function redactHealthText(value: string): string {
-  return value.replace(/(\/(?:d\/[^/\s"?]+\/[^/\s"?]+|p\/[^/\s"?]+)\/)[^/\s"?]+/gu, '$1<redacted>');
+  return value.replace(/(\/(?:[dm]\/[^/\s"?]+\/[^/\s"?]+|p\/[^/\s"?]+)\/)[^/\s"?]+/gu, '$1<redacted>');
 }
 
 export function healthRoleMatches(
@@ -176,7 +201,13 @@ export function healthRoleMatches(
   game: { ownerId?: string },
 ): boolean {
   if (!me.user?.id || !game.ownerId) return false;
-  if (role === 'owner') return me.platformRole === 'qa' || (me.capability === 'creator' && me.user.id === game.ownerId);
+  // The owner leg's session is the QA admin's (#2953), unless the account is the game's own owner.
+  if (role === 'owner')
+    return (
+      me.platformRole === 'qa' ||
+      me.platformRole === 'admin' ||
+      (me.capability === 'creator' && me.user.id === game.ownerId)
+    );
   if (me.platformRole === 'qa' || me.user.id === game.ownerId) return false;
   if (role === 'player') return me.capability === 'player' && me.platformRole === 'none';
   if (role === 'maker') return me.capability === 'creator' && me.platformRole === 'none';
@@ -188,7 +219,7 @@ export function healthResource(raw: string): string {
   try {
     const url = new URL(raw);
     const path = url.pathname
-      .replace(/(\/(?:d\/[^/]+\/[^/]+|p\/[^/]+)\/)[^/]+/gu, '$1<redacted>')
+      .replace(/(\/(?:[dm]\/[^/]+\/[^/]+|p\/[^/]+)\/)[^/]+/gu, '$1<redacted>')
       .replace(/(\/api\/v1\/(?:invites|join)\/)[^/]+/giu, '$1<redacted>');
     return `${url.origin}${path}`;
   } catch {

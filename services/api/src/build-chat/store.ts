@@ -115,10 +115,41 @@ export function parseCommand(row: ChatRow): StoredCommand | null {
   return row.commandJson === null ? null : (JSON.parse(row.commandJson) as StoredCommand);
 }
 
+const commandQueries = new WeakMap<Sqlite, ReturnType<Sqlite['prepare']>>();
+const gameCommandQueries = new WeakMap<Sqlite, ReturnType<Sqlite['prepare']>>();
+
+// The background loops read every job's Commands on each pass, so compile the query once per database.
 export function listCommands(sqlite: Sqlite, jobId: string): ChatRow[] {
-  return sqlite
-    .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND kind = 'command' ORDER BY seq ASC`)
-    .all(jobId) as ChatRow[];
+  let query = commandQueries.get(sqlite);
+  if (!query) {
+    query = sqlite.prepare(
+      `SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND kind = 'command' ORDER BY seq ASC`,
+    );
+    commandQueries.set(sqlite, query);
+  }
+  return query.all(jobId) as ChatRow[];
+}
+
+// Review-ready scans cover a game's full history. Fetching one job at a time made an idle pass issue almost one
+// thousand SQLite calls on the production-sized fixture, even though nearly every completed job had no Command.
+export function listCommandsForGame(sqlite: Sqlite, gameId: string): ChatRow[] {
+  let query = gameCommandQueries.get(sqlite);
+  if (!query) {
+    query = sqlite.prepare(
+      `SELECT
+         messages.seq, messages.id, messages.job_id AS jobId, messages.at, messages.actor, messages.kind, messages.text,
+         messages.media_hash AS mediaHash, messages.poster_hash AS posterHash, messages.width, messages.height,
+         messages.duration_ms AS durationMs, messages.command_json AS commandJson, messages.aiur_ticket AS aiurTicket,
+         messages.aiur_event_id AS aiurEventId, messages.aiur_topic AS aiurTopic,
+         messages.mirror_state AS mirrorState
+       FROM build_chat_messages AS messages
+       INNER JOIN jobs ON jobs.id = messages.job_id
+       WHERE jobs.game_id = ? AND messages.kind = 'command'
+       ORDER BY messages.seq ASC`,
+    );
+    gameCommandQueries.set(sqlite, query);
+  }
+  return query.all(gameId) as ChatRow[];
 }
 
 export function findCommand(sqlite: Sqlite, jobId: string, identifier: string): ChatRow | null {
@@ -147,6 +178,13 @@ export function listSince(sqlite: Sqlite, jobId: string, since: number, limit = 
   return sqlite
     .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?`)
     .all(jobId, since, limit) as ChatRow[];
+}
+
+export function listRecent(sqlite: Sqlite, jobId: string, limit = 200): ChatRow[] {
+  const rows = sqlite
+    .prepare(`SELECT ${columns} FROM build_chat_messages WHERE job_id = ? ORDER BY seq DESC LIMIT ?`)
+    .all(jobId, limit) as ChatRow[];
+  return rows.reverse();
 }
 
 export function latestSequence(sqlite: Sqlite, jobId: string): number {
@@ -192,10 +230,10 @@ export function updateCommand(sqlite: Sqlite, id: string, patch: Partial<StoredC
 
 export async function toMessage(
   row: ChatRow,
-  appOrigin: string,
+  origin: string,
   attachments: ChatAttachment[] = [],
 ): Promise<BuildChatMessage> {
-  const blobUrl = (hash: string) => `${appOrigin.replace(/\/$/u, '')}/blobs/sha256/${hash.slice(7)}`;
+  const blobUrl = (hash: string) => new URL(`/blobs/sha256/${hash.slice(7)}`, origin).href;
   const media =
     row.mediaHash === null || row.width === null || row.height === null
       ? undefined

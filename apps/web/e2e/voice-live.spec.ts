@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { installEditVoiceFixture } from './support/edit-voice-fixture';
+import { artifactShot } from './support/artifact-shot';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.skip(({ isMobile }) => !isMobile, 'Exercises the Edit chat on the phone project');
@@ -88,4 +89,25 @@ test('VoiceLive returns to the conversation when the voice service ends the call
   await expect(
     page.getByRole('log', { name: 'Live voice conversation' }).getByText('Save that crossing.'),
   ).toBeVisible();
+});
+
+test('VoiceLive lights the reply as its audio plays', async ({ page }, testInfo) => {
+  const session = await installEditVoiceFixture(page);
+  const { voice, send } = session;
+  await session.start();
+  const unheard = voice.locator('.ogm-voice-interim');
+
+  send({ type: 'transcript', kind: 'final', text: 'Can the torches flicker a bit more, like a real flame?' });
+  // Six seconds of 24 kHz silence. ElevenLabs can tag a reply's audio and caption with different ids.
+  const second = Buffer.alloc(48_000).toString('base64');
+  for (let index = 0; index < 6; index += 1)
+    send({ type: 'agent_audio', turn_id: '7', format: 'pcm_24000', data_b64: second });
+  const reply = "Sure. I'll add a soft flicker to every torch and send you a clip.";
+  send({ type: 'agent_text', turn_id: 'builder-1', text: reply, final: true });
+
+  await expect.poll(() => unheard.count()).toBeGreaterThan(8);
+  await expect.poll(async () => (await unheard.count()) < 8, { timeout: 10_000 }).toBe(true);
+  await artifactShot(page, { path: testInfo.outputPath('voice-live-speaking.png') });
+  await expect(unheard).toHaveCount(0, { timeout: 10_000 });
+  await expect(voice.locator('[data-speaker="assistant"]')).toContainText(reply);
 });

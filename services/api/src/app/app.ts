@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 
 import { Hono } from 'hono';
 
+import { browserCors } from './browser-cors.js';
 import { notFound, onError } from './errors.js';
+import { maintenanceGate } from './maintenance.js';
 import { principalMiddleware } from './principal.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
@@ -57,7 +59,7 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
       requestId,
     });
   });
-  app.use(principalMiddleware());
+  app.use(browserCors(), maintenanceGate(deps.sqlite), principalMiddleware());
   app.onError(onError);
   app.notFound(notFound);
 

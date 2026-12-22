@@ -34,6 +34,42 @@ NEEDS_AUDIO_ENV = unittest.skipUnless(
 )
 
 
+class SonnissCollectionRightsTests(unittest.TestCase):
+    def test_rebuild_carries_private_pack_confirmation_without_model_uses(self):
+        sys.path.insert(0, str(REPO / "scripts/assets"))
+        import build_collection_cards as builder
+
+        with TemporaryDirectory() as temporary:
+            manifest_path = Path(temporary) / "pack.json"
+            version = {"added": "2026-11-02"}
+            manifest = {"id": PACK, "vendor": "sonniss", "title": "Synthetic library", "category": "audio",
+                        "license": LICENCE, "current": "v1", "versions": {"v1": version}}
+            manifest_path.write_text(json.dumps(manifest))
+            table = builder.load_table()
+            original = builder.card(manifest_path, {}, table, None)
+            self.assertEqual(original["rights"]["uses"], ["vision-input"])
+
+            version["usage_rights"] = {
+                "uses": ["in-game", "derive", "vision-input", "audio-input"],
+                "audience": "private", "redistribution": "none", "processing": "local-only",
+                "confirmed_by": "kevin (standing rule 2026-11-01: owned packs usable in the private family project)",
+                "confirmed_on": "2026-11-02",
+            }
+            manifest_path.write_text(json.dumps(manifest))
+            rebuilt = builder.card(manifest_path, {}, table, original)
+            rights = rebuilt["rights"]
+            self.assertEqual(set(rights["uses"]), {"in-game", "edit-audio"})
+            self.assertEqual(rights["redistribution"], "none")
+            self.assertEqual(rights["audience"], "private")
+            self.assertEqual(rights["processing"], "local-only")
+            self.assertNotIn("confirmed_by", rights["basis"][0])
+            self.assertEqual(builder.card(manifest_path, {}, table, rebuilt), rebuilt)
+
+            del version["usage_rights"]
+            manifest_path.write_text(json.dumps(manifest))
+            self.assertEqual(builder.card(manifest_path, {}, table, rebuilt)["rights"], original["rights"])
+
+
 class SonnissCardTests(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
@@ -63,12 +99,12 @@ class SonnissCardTests(unittest.TestCase):
         self.collection = self.pack / "collection.card.json"
         self.collection.write_text(json.dumps(collection))
 
-    def wav(self, relative):
+    def wav(self, relative, amplitude=2000):
         path = self.extracted / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         with wave.open(str(path), "wb") as sound:
             sound.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
-            sound.writeframes(struct.pack("<1600h", *([2000, -2000] * 800)))
+            sound.writeframes(struct.pack("<1600h", *([amplitude, -amplitude] * 800)))
         return path
 
     def command(self, *args):
@@ -169,9 +205,31 @@ class SonnissCardTests(unittest.TestCase):
         self.assertNotIn("example.invalid", card)
 
     @NEEDS_VALIDATOR
+    def test_identical_source_aliases_make_one_card_without_moving_an_existing_source(self):
+        existing = "Library \uf027/First sound.wav"
+        self.wav(existing)
+        first = self.command("--write")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        old_card = next((self.pack / "cards").rglob("*.card.json"))
+        original = old_card.read_bytes()
+
+        self.wav("Library _/First sound.wav")
+        self.wav("Library _/Second sound.wav")
+        self.wav("Library \uf027/Second sound.wav")
+        applied = self.command("--write")
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertEqual(json.loads(applied.stdout)["written"], 1)
+        self.assertEqual(old_card.read_bytes(), original)
+        self.assertEqual(len(list((self.pack / "cards").rglob("*.card.json"))), 2)
+
+        replay = self.command("--write")
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        self.assertEqual(json.loads(replay.stdout)["written"], 0)
+
+    @NEEDS_VALIDATOR
     def test_colliding_normalized_ids_publish_nothing(self):
         self.wav("Example - Clocks/Metal hit.wav")
-        self.wav("Example - Clocks/Metal-hit.wav")
+        self.wav("Example - Clocks/Metal-hit.wav", amplitude=3000)
         result = self.command("--write")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("collide as card IDs", result.stderr)
@@ -188,7 +246,7 @@ class SonnissCardTests(unittest.TestCase):
         renamed = self.pack / "cards" / "editor-named.card.json"
         original.rename(renamed)
 
-        self.wav("Example - Clocks/Metal-hit.wav")
+        self.wav("Example - Clocks/Metal-hit.wav", amplitude=3000)
         result = self.command("--write")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("collide as card IDs", result.stderr)

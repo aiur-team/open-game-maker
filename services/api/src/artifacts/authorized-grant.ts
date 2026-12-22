@@ -5,7 +5,7 @@ import { buildDir, isComplete } from '@ogm/games-host/layout';
 import type { Principal } from '@ogm/contracts';
 import type { AppDeps } from '../app/types.js';
 import { actorFromPrincipal } from '../accounts/actor.js';
-import { getGameAccess, hasGameGrant } from '../games/games.js';
+import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
 import { canAccessDraft } from './grants.js';
 import { authContextFor } from '../auth/routes.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
@@ -56,6 +56,7 @@ export async function authorizedGrantRole(
     const currentBuild = deps.db.select().from(schema.builds).where(eq(schema.builds.id, buildId)).get();
     if (
       !latest ||
+      !mayReachTestGame(latest, actorFromPrincipal(principal)) ||
       !currentBuild ||
       currentBuild.gameId !== gameId ||
       currentBuild.status !== 'tested' ||
@@ -84,7 +85,7 @@ export async function authorizedGrantRole(
   if (!role) return null;
   const auth = authContextFor(deps)?.auth;
   if (auth) {
-    const session = await auth.api.getSession({ headers }).catch(() => null);
+    const session = await auth.api.getSession({ headers, query: { disableRefresh: true } }).catch(() => null);
     if (!session || session.user.id !== principal.userId) return null;
   }
   // Authentication may await; a concurrent permission or release change wins.

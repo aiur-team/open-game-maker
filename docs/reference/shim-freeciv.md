@@ -5,6 +5,44 @@ integration candidate based on the source build, solo play and save restoration 
 [#1387 viability research](../research/2026-12-10-civ-viability-1387.md). The standalone game and supported catalog entry
 require the verification below.
 
+## V1 entry and capabilities
+
+`freecivV1Adapter` implements `ShimAdapterV1<FreecivV1Config, never>` around the existing client and worker bridge;
+`mountFreecivClient` and `createFreecivWorkerBridge` keep their existing signatures and behavior. Its `startup`
+requires both client startup and a rendered-frame callback from the caller's dedicated-frame `port`. A `listening`
+notification or socket handoff alone must not be used as that callback. Startup is bounded by the client timeout,
+and disposal stops the bridge, subscriptions and the caller-owned frame. `requestSnapshot()` and `serverExited()`
+remain available on the V1 runtime.
+
+The port must provide a genuine native pause of both client and worker, including audio, and destroy the frame on
+`dispose`. The pinned build does not yet have a verified worker pause; `Module.wgHeld` alone cannot meet that
+requirement. Do not use a no-op pause to claim support.
+
+| V1 capability | Status |
+| --- | --- |
+| Input | `false`; existing native client input is unchanged and not an OGM host-input proof. |
+| Audio | `false`; host audio routing and native pause are unverified. |
+| Saves | `false`; the V1 manifest disables saves and V1 host restore is rejected. The legacy `client.restore` and `onSave` paths remain available to their caller. |
+| Pause and disposal | Required port callbacks; the pinned server worker still needs a real pause and frame teardown proof. |
+
+`saved` is the only worker message carrying save bytes. A `snapshotted` acknowledgement can arrive without a save or
+without identifying a particular save, so the V1 adapter never presents it as a successful capture.
+[#1387's viability research](../research/2026-12-10-civ-viability-1387.md) found that `Module.wgHeld` holds the client
+while active server AI can continue. The [native host follow-up](https://github.com/its-everdred/open-game-maker/issues/3280)
+tracks the gaps between that research, the synthetic checks and real OGM play.
+
+| Shared check | Result and follow-up |
+| --- | --- |
+| `boot.transport-hold` | The fixture simulates host readiness and the startup hold. Verify them in an OGM frame in #3280. |
+| `boot.after-render`, `teardown.releases` | Pass with a synthetic client, worker and first-frame marker. Verify a displayed map after the worker handshake and clean frame and worker teardown in #3280. |
+| `input.once`, `pause.owned` | Skipped. Verify hosted input, neutral controls and the single native pause in #3280. |
+| `pause.frozen`, `audio.settings` | Skipped. Verify that the client, server AI and SDL audio stop during pause and resume without catch-up in #3280. |
+| `boot.restore-first`, `save.round-trip` | Skipped. Verify a reliable native checkpoint, restore through `--file` and transfer over the OGM binary bridge from #1386 in #3280. |
+| `stage.reject-before-output` | Skipped. The pinned standalone recipe governs staging today. Track V1 staging conformance in #3280. |
+
+The experimental entry uses a caller-supplied port. #3280 covers connecting the shared `bootExternalGame` path after
+verifying the native input, pause and save boundaries.
+
 ## Pinned port and build inputs
 
 The shim targets the `wasmgame/freeciv.diff` in `wasmga-me/freeciv-wasm` at

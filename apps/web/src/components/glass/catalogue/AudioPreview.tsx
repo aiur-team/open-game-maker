@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { fetchApiResource } from '../../../lib/api/origin';
 import { GlassButton, GlassPane } from '../Glass';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { AudioPreviewEngine, waveform } from './audio-preview-engine';
 import { PreviewIcon } from './PreviewIcon';
 import './audio-preview.css';
-
 type Track = { url: string; title: string; pack: string; license: string; duration?: number; note?: string };
 export function AudioPreview({
   tracks,
@@ -63,7 +63,7 @@ export function AudioPreview({
     };
     const loads = urls.split('\n').map(async (url) => {
       try {
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await fetchApiResource(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Audio unavailable');
         return await context.decodeAudioData(await response.arrayBuffer());
       } catch {
@@ -284,7 +284,6 @@ export function AudioPreview({
                   <strong>{candidate.title}</strong>
                   <small>{candidate.pack}</small>
                 </div>
-                <span className="ogm-audio-license">{candidate.license}</span>
                 {candidate.duration !== undefined && Number.isFinite(candidate.duration) && candidate.duration >= 0 && (
                   <span className="ogm-audio-times">{formatTime(candidate.duration)}</span>
                 )}

@@ -10,8 +10,8 @@ const pass = {
   url,
   browser: 'webkit',
   verdict: 'pass',
-  sessionRole: 'qa',
   sessionVerified: true,
+  sessionRole: 'qa',
   durationMs: 60_000,
   viewport: { width: 390, height: 844, deviceScaleFactor: 3, hasTouch: true },
 };
@@ -30,7 +30,8 @@ it('accepts only a passing iPhone WebKit check for the exact URL', () => {
     { ...pass, url: url.replace('one', 'two') },
     { ...pass, durationMs: 59_999 },
     { ...pass, verdict: 'fail' },
-    { ...pass, sessionRole: 'none' },
+    { ...pass, sessionVerified: false },
+    { ...pass, sessionRole: undefined },
     { ...pass, viewport: { ...pass.viewport, deviceScaleFactor: 2 } },
   ]) {
     exec.mockReturnValue(JSON.stringify(bad));
@@ -48,10 +49,18 @@ it('fails closed and records the reason when the QA storage state is not configu
 it('fails closed without a checker, for another origin, and on checker failure', () => {
   expect(checkedPlay(url)).toBe(false);
   expect(checkedPlay('https://elsewhere.example/live/1', config)).toBe(false);
-  expect(checkedPlay('https://app.example.test/g/game/play?scenario=one', config)).toBe(false);
+  expect(checkedPlay('https://app.example.test/play/game?scenario=one', config)).toBe(false);
   expect(exec).not.toHaveBeenCalled();
   exec.mockReturnValue('invalid JSON');
   expect(checkedPlay(url, config)).toBe(false);
+});
+
+it('requires scenario evidence for a passing release link', () => {
+  const released = 'https://app.example.test/g/game/play?scenario=one';
+  exec.mockReturnValueOnce(JSON.stringify({ ...pass, url: released, scenarioUnchecked: 'no declared scenarios' }));
+  exec.mockReturnValueOnce(JSON.stringify({ ...pass, url: released }));
+  expect(checkedPlay(released, config)).toBe(false);
+  expect(checkedPlay(released, config)).toBe(true);
 });
 
 it('retains a failed checker report without enabling Play', () => {
@@ -72,7 +81,6 @@ it('requires a live generation before enabling a live review', () => {
   exec.mockReturnValue(
     JSON.stringify({
       ...pass,
-      sessionRole: undefined,
       url: liveUrl,
       generation: '00000000-0000-0000-0000-000000000000',
     }),
@@ -101,7 +109,14 @@ it('does not enable a live link without verified session evidence', () => {
 
 it('keeps using an existing authorized session for live links when no separate live state is configured', () => {
   const liveUrl = 'https://app.example.test/live/game/42?scenario=one';
-  exec.mockReturnValue(JSON.stringify({ ...pass, url: liveUrl, generation: '00000000-0000-0000-0000-000000000000' }));
+  exec.mockReturnValue(
+    JSON.stringify({
+      ...pass,
+      url: liveUrl,
+      sessionRole: undefined,
+      generation: '00000000-0000-0000-0000-000000000000',
+    }),
+  );
   expect(checkedPlay(liveUrl, config)).toBe(true);
   expect(exec).toHaveBeenCalledWith(
     config.command,

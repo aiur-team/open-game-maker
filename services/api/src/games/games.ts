@@ -9,12 +9,13 @@ import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { gameFolder } from '@ogm/contracts';
 import { assignSlug } from './slug.js';
-import { GitHubRateLimitError, ProvisioningOutcomeUnknownError } from './repo-provisioner.js';
-import { readQaState } from '../qa/state.js';
+import { GameProvisioningOutcomeUnknown, provisioningFailure } from './provision-failure.js';
 import { installStarterBuild } from './starter-build.js';
+import { isMarkedCreating, pendingCreationStep, wizardStillFinishing } from '../game-creation/steps.js';
 import type { Actor } from '@ogm/policy';
 import { sessionDisplayName } from '../auth/principal.js';
 import { gameAccesses } from './access-batch.js';
+import { livePromotion, promotionResponse } from '../promotions/store.js';
 
 export type GameRow = typeof schema.games.$inferSelect;
 
@@ -41,13 +42,18 @@ export function gameCreatorNames(db: Db, games: GameRow[]): Map<string, string> 
   return new Map(games.map((game) => [game.id, game.creatorName || names.get(game.ownerId) || 'Player']));
 }
 
-export class GameProvisioningOutcomeUnknown extends HttpError {
-  constructor(gameId: string) {
-    super(502, 'repo_provisioning_failed', undefined, { gameId });
-  }
+export { GameProvisioningOutcomeUnknown } from './provision-failure.js';
+
+// A New Game that stopped after its repository step (draft never completed, or its build never filed) reads as failed
+// once its wizard has had time to finish, so its owner can resume it.
+function creationStatus(game: GameRow, db: Db): 'creating' | 'failed' | 'ready' {
+  if (isGameProvisioning(game.id) || isMarkedCreating(game.id)) return 'creating';
+  if (game.repoUrl === null) return 'failed';
+  if (pendingCreationStep(db, game) === null) return 'ready';
+  return wizardStillFinishing(game) ? 'creating' : 'failed';
 }
 
-export function gameResponse(game: GameRow) {
+export function gameResponse(game: GameRow, db: Db) {
   return {
     id: game.id,
     ownerId: game.ownerId,
@@ -63,8 +69,15 @@ export function gameResponse(game: GameRow) {
     createdAt: game.createdAt,
     delistedAt: game.delistedAt,
     demo: game.demo,
-    creationStatus: isGameProvisioning(game.id) ? 'creating' : game.repoUrl === null ? 'failed' : 'ready',
+    creationStatus: creationStatus(game, db),
+    ...liveVersion(db, game.id),
   };
+}
+
+// The version prod serves, once one has been promoted (#3321).
+function liveVersion(db: Db, gameId: string) {
+  const live = livePromotion(db, gameId);
+  return live ? { liveVersion: promotionResponse(live) } : {};
 }
 
 export function findGame(db: Db, id: string): GameRow {
@@ -82,11 +95,16 @@ export function gameSlugFor(db: Db, gameId: string): string | null {
 
 const isAdmin = (actor: Actor) => actor.platformRole === 'admin' || actor.platformRole === 'maintainer';
 
+export function mayReachTestGame(game: Pick<GameRow, 'test' | 'ownerId'>, actor: Actor): boolean {
+  return !game.test || game.ownerId === actor.userId || isAdmin(actor) || actor.platformRole === 'qa';
+}
+
 // The game as the caller may reach it: every account reaches a listed game; a private one needs ownership, admin or
-// per-game access; a delisted one only its owner and admin. There is no family scope (core#2270). A game the caller
+// per-game access; a delisted one only its owner and admin. Access is per game (core#2270). A game the caller
 // cannot reach answers 404; a listed coming soon card is reachable and play stays gated by policy.
 export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
   const game = findGame(db, id);
+  if (!mayReachTestGame(game, actor)) throw new HttpError(404, 'game_not_found');
   if (actor.platformRole === 'qa' && game.delistedAt === null) return game;
   if (game.ownerId === actor.userId || isAdmin(actor)) return game;
   const access = getGameAccess(db, id, actor.userId);
@@ -98,14 +116,33 @@ export function findVisibleGame(db: Db, id: string, actor: Actor): GameRow {
 }
 
 export function requireGameVisibility(game: GameRow, actor: Actor): void {
-  if (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor))
+  if (!mayReachTestGame(game, actor) || (game.delistedAt !== null && game.ownerId !== actor.userId && !isAdmin(actor)))
     throw new HttpError(404, 'game_not_found');
 }
 
+// Whether a list built for the caller may name the game: a test game (one a QA account made, flagged by the
+// `games_test_flag` trigger) shows only to its owner and QA, admins included (#2950). Direct access also allows administrators.
+export const listsGame =
+  (actor: Actor) =>
+  (game: { test: boolean; ownerId: string }): boolean =>
+    !game.test || game.ownerId === actor.userId || actor.platformRole === 'qa';
+
+// Every listed-in-review game for a platform review administrator.
+export function reviewGames(db: Db, actor: Actor) {
+  const { id, title, ownerId, slug, test } = schema.games;
+  return db
+    .select({ id, title, ownerId, slug, test })
+    .from(schema.games)
+    .where(isNull(schema.games.delistedAt))
+    .all()
+    .filter(listsGame(actor))
+    .map(({ id, title, ownerId, slug }) => ({ id, title, ownerId, slug }));
+}
+
 // The games list for any account: every listed game (coming soon cards included), the caller's own games and games they
-// were given access to; an admin sees every game. Delisted games and games hidden from the caller are left out.
-export function listGames(db: Db, actor: Actor): GameRow[] {
-  const access = gameAccesses(db, actor.userId);
+// were given access to; an admin sees every game. Delisted games, games hidden from the caller and other accounts'
+// test games are left out.
+export function listGames(db: Db, actor: Actor, access = gameAccesses(db, actor.userId)): GameRow[] {
   const visibleIds = [...access].filter(([, value]) => value !== 'hide').map(([id]) => id);
   return db
     .select()
@@ -137,6 +174,7 @@ export function listGames(db: Db, actor: Actor): GameRow[] {
       ),
     )
     .all()
+    .filter(listsGame(actor))
     .filter((game) => game.ownerId === actor.userId || isAdmin(actor) || access.get(game.id) !== 'hide');
 }
 
@@ -214,15 +252,6 @@ export function isGameProvisioning(id: string): boolean {
 
 export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameRow> {
   if (game.repoUrl) return game;
-  const qa = readQaState(deps.db);
-  const isQaCreator = qa?.userId === game.ownerId;
-  if (isQaCreator) {
-    const repo = game.githubOwner && game.githubRepo ? `${game.githubOwner}/${game.githubRepo}`.toLowerCase() : '';
-    const instance = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase();
-    const qaRepo = deps.config.qaInstanceRepo;
-    const expected = qaRepo ? `${qaRepo.owner}/${qaRepo.name}`.toLowerCase() : '';
-    if (!repo || repo === instance || repo !== expected) throw new HttpError(503, 'qa_repository_not_configured');
-  }
   const provisioner = deps.registry.repoProvisioner;
   if (!provisioner) throw new HttpError(503, 'repo_provisioner_unavailable');
   const slug = game.slug;
@@ -235,9 +264,6 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
       title: game.title,
       slug,
       visibility: game.repoVisibility,
-      ...(isQaCreator && game.githubOwner && game.githubRepo
-        ? { repository: { owner: game.githubOwner, name: game.githubRepo } }
-        : {}),
     });
     try {
       deps.db
@@ -261,15 +287,7 @@ export async function provisionGame(deps: AppDeps, game: GameRow): Promise<GameR
     return findGame(deps.db, game.id);
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    if (error instanceof GitHubRateLimitError) {
-      throw new HttpError(502, 'repo_provisioning_failed', error.message);
-    }
-    if (error instanceof ProvisioningOutcomeUnknownError) {
-      deps.log({ event: 'repo-provision-outcome-unknown', gameId: game.id });
-      throw new GameProvisioningOutcomeUnknown(game.id);
-    }
-    deps.log({ event: 'repo-provision-failed', gameId: game.id, error: (error as Error).message });
-    throw new HttpError(502, 'repo_provisioning_failed');
+    throw provisioningFailure(deps, game.id, error);
   } finally {
     const remaining = (provisioningGames.get(game.id) ?? 1) - 1;
     if (remaining === 0) provisioningGames.delete(game.id);

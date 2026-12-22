@@ -1,5 +1,7 @@
 export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Role } from './bridge.js';
+export { SceneRefusedError } from './scene-opening.js';
 export { serveAssetPort } from './asset-broker.js';
+export { navigateAssetFrame } from './asset-navigate.js';
 export { createAssetClient } from './asset-client.js';
 export { createGameFrame, HostError, type GameFrame, type GameFrameOptions, type GameLoadEvent } from './frame.js';
 export type { OwnedDataFrameLaunch } from './owned-data.js';
@@ -49,8 +51,10 @@ export {
   type SdlJoystickState,
 } from './input-profile.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
+export { controlKey } from './overlay-placement.js';
 export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextEntryOsk } from './text-entry.js';
 export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } from './text-entry-view.js';
 export { SettingsController, type Settings } from './settings.js';
 export { ViewportTracker, type ViewportTrackerOptions } from './viewport.js';
 export { bindControlSet, type BoundControls } from './binding.js';
+export { externalPadBinding } from './gamepad-external.js';

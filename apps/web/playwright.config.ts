@@ -1,6 +1,9 @@
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig, devices } from '@playwright/test';
 
 import { launchArgs } from './e2e/support/gpu';
+import { filePatterns, readTimings, shardFiles, specFiles } from './e2e/support/shard-balance';
 
 // Keep CI's stable default while allowing concurrent local agent runs to choose an unused port.
 // eslint-disable-next-line no-restricted-properties
@@ -12,21 +15,43 @@ const bridgeOrigin = `http://127.0.0.1:${bridgePort}`;
 // CI splits this suite across runners with OGM_WEB_E2E_SHARD=<current>/<total> (#1697).
 // eslint-disable-next-line no-restricted-properties
 const shardMatch = /^(\d+)\/(\d+)$/.exec(process.env.OGM_WEB_E2E_SHARD ?? '');
+// Each shard runs whole spec files, balanced by measured duration (e2e/shard-timings.json), not Playwright's count split.
+const shard = shardMatch ? { current: Number(shardMatch[1]), total: Number(shardMatch[2]) } : null;
+const shardMatches = shard
+  ? filePatterns(
+      shardFiles(
+        specFiles(fileURLToPath(new URL('./e2e', import.meta.url)), fileURLToPath(new URL('.', import.meta.url))),
+        readTimings(fileURLToPath(new URL('./e2e/shard-timings.json', import.meta.url))),
+        shard,
+      ),
+    )
+  : null;
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: '**/*.spec.ts',
+  testMatch: shardMatches ?? '**/*.spec.ts',
   fullyParallel: true,
-  shard: shardMatch ? { current: Number(shardMatch[1]), total: Number(shardMatch[2]) } : null,
+  // Playwright's default is half the cores. Pages leave CI's four cores mostly idle since #3637, so use one more.
+  // eslint-disable-next-line no-restricted-properties
+  ...(process.env.CI ? { workers: 3 } : {}),
   reporter: [['list'], ['./e2e/support/setup-reporter.ts']],
-  // Context setup shares the test timeout and can be slow on CI runners.
-  timeout: 60_000,
+  // Context setup shares the test timeout and can be slow on CI runners; it must also leave room for slow expects.
+  timeout: 120_000,
+  // Covers expect(...) and expect.poll. CI runners can stall a page past Playwright's default 5 s (#3532).
+  expect: { timeout: 20_000 },
   use: {
     baseURL: previewOrigin,
     launchOptions: { args: launchArgs() },
     trace: 'retain-on-failure',
   },
   webServer: [
+    {
+      command: 'pnpm --filter @ogm/api exec tsx ../../apps/web/e2e/support/serve-api.ts',
+      wait: { stdout: /^\[browser API\] ready http:\/\/127\.0\.0\.1:\d+$/m },
+      stdout: 'pipe',
+      stderr: 'pipe',
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
+    },
     {
       command: `pnpm exec vite preview --host 127.0.0.1 --port ${previewPort} --strictPort`,
       url: previewOrigin,

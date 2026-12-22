@@ -28,6 +28,8 @@ fake() {
   chmod +x "$bin/$1"
 }
 fake systemctl "[[ \$2 == show ]] && { cat '$scratch/mainpid-'\"\${@: -1}\" 2> /dev/null || echo 0; exit 0; }
+[[ \$2 == is-active ]] && { [[ -e '$scratch/active-'\"\${@: -1}\" ]]; exit; }
+[[ \$2 == is-enabled ]] && { [[ -e '$scratch/enabled-'\"\${@: -1}\" ]]; exit; }
 printf 'ogm-api.service loaded active running OGM API\n'"
 fake journalctl '[[ " $* " == *" --disk-usage "* ]] && { echo "Archived and active journals take up 2G in the file system."; exit 0; }
 printf "PLACEHOLDER rooms\nlistening\nPLACEHOLDER rooms\n"'
@@ -52,7 +54,7 @@ touch "$OGM_BACKUP_STATE/last-ok"
 printf '20260101T033000Z\n' > "$OGM_BACKUP_STATE/last-stamp"
 
 "$status" > "$scratch/out.txt"
-for section in units placeholders listeners disk sizes backup ingress; do
+for section in units placeholders listeners disk sizes backup ingress review; do
   assert_grep "== $section" "$scratch/out.txt"
 done
 assert_eq 1 "$(grep -c '^PLACEHOLDER rooms$' "$scratch/out.txt")" 'placeholders are listed once each'
@@ -80,6 +82,25 @@ node -e 'const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "
 
 grep -v ':8792 ' "$scratch/ss.txt" > "$scratch/ss.clean" && mv "$scratch/ss.clean" "$scratch/ss.txt"
 "$status" --check > /dev/null || fail '--check should pass with no stray and a fresh backup'
+
+# A running staging tunnel (#3315) is audited against its template; one that cannot be audited fails --check.
+touch "$scratch/active-ogm-cloudflared.service"
+set +e
+OGM_ENV_DIR=$scratch/no-env "$status" --check > "$scratch/tunnel.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when the running tunnel cannot be audited'
+assert_grep 'tunnel ingress: ogm-tunnel: set OGM_WEB_PREVIEW_TUNNEL_ORIGIN in web.env' "$scratch/tunnel.txt"
+rm "$scratch/active-ogm-cloudflared.service"
+"$status" --check > /dev/null || fail '--check should not audit a tunnel that was never enabled'
+touch "$scratch/enabled-ogm-cloudflared.service"
+set +e
+"$status" --check > "$scratch/tunnel.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when the enabled tunnel is down'
+assert_grep 'tunnel enabled but not running: ogm-cloudflared' "$scratch/tunnel.txt"
+rm "$scratch/enabled-ogm-cloudflared.service"
 
 # A unit whose built entry is absent would only idle as a placeholder; --check names it.
 rm "$OGM_REPO/services/intake/dist/main.js"
@@ -123,6 +144,67 @@ assert_eq 1 "$code" '--check should fail when the review watchdog alerts'
 assert_grep 'review reconciler stale or API unavailable' "$scratch/review-alert.txt"
 printf '{"stale":false}\n' > "$HOME/.local/state/ogm/review-watchdog.json"
 "$status" --check > /dev/null || fail '--check should pass after the review watchdog recovers'
+
+# The review audit counts missing cards and stops claiming a healthy run after it becomes stale.
+export OGM_REVIEW_PAGE_STATE=$scratch/review-state
+mkdir -p "$OGM_REVIEW_PAGE_STATE"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:1,checkedAt:new Date().toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail for an uncarded review'
+assert_grep 'uncarded ticket fallbacks: 1' "$scratch/uncarded.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date(Date.now()-601000).toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-stale.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail for a stale review audit'
+assert_grep 'uncarded review audit is stale' "$scratch/uncarded-stale.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date(Date.now()+3600000).toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-future.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should reject a future audit timestamp'
+rm "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/uncarded-missing.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail if a configured review audit is missing'
+assert_grep 'uncarded review audit is unavailable' "$scratch/uncarded-missing.txt"
+# Once OGM publication is configured, a healthy legacy Artifact audit cannot hide a missing app receipt.
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({count:0,checkedAt:new Date().toISOString()}))' "$OGM_REVIEW_PAGE_STATE/uncarded-reviews.json"
+ogm_state=$scratch/ogm-review-state
+mkdir -p "$ogm_state"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({state:process.argv[2]}))' "$HOME/.config/ogm/review-cards.json" "$ogm_state"
+set +e
+"$status" --check > "$scratch/ogm-uncarded-missing.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail if app publication audit is missing'
+assert_grep 'uncarded review audit is unavailable' "$scratch/ogm-uncarded-missing.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"unavailable",checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/ogm-uncarded-unavailable.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when app publication read is unavailable'
+assert_grep 'uncarded review audit is unavailable' "$scratch/ogm-uncarded-unavailable.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"ok",count:1,checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+set +e
+"$status" --check > "$scratch/ogm-uncarded.txt"
+code=$?
+set -e
+assert_eq 1 "$code" '--check should fail when an app review round is missing'
+assert_grep 'uncarded review rounds: 1' "$scratch/ogm-uncarded.txt"
+node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({status:"ok",count:0,checkedAt:new Date().toISOString()}))' "$ogm_state/ogm-uncarded-reviews.json"
+"$status" --check > "$scratch/ogm-uncarded-zero.txt" || fail '--check should pass for fresh zero app reviews'
+assert_grep 'uncarded review rounds: 0' "$scratch/ogm-uncarded-zero.txt"
+rm "$HOME/.config/ogm/review-cards.json"
+unset OGM_REVIEW_PAGE_STATE
 
 touch -d '3 days ago' "$OGM_BACKUP_STATE/last-ok"
 set +e

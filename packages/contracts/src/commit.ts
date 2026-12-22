@@ -8,7 +8,7 @@ import {
   AssetPackRules,
 } from './assets-allowlist.js';
 import { AssetScope } from './asset-scope.js';
-import { lockEntrySchema } from './assets.js';
+import { lockEntrySchema, SLOT_ASSET_LIMIT } from './assets.js';
 
 const Visibility = z.enum(['public', 'private']);
 const Identifier = z.string().min(1);
@@ -96,7 +96,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('lock_slot_assets'),
       gameId: Identifier,
-      entries: z.array(lockEntrySchema).min(1).max(20),
+      entries: z.array(lockEntrySchema).min(1).max(SLOT_ASSET_LIMIT),
     })
     .strict(),
   z
@@ -134,6 +134,10 @@ export const CommitOp = z.discriminatedUnion('kind', [
       sha: Sha,
       semver: Identifier,
       changelog: z.string(),
+      // The API derives this from the instance's audience after checking the release artifact.
+      privateInstance: z.literal(true).optional(),
+      // The build was published with the host's file grants and its game is still private (#3660).
+      hostFileGrants: z.literal(true).optional(),
     })
     .strict(),
   // Restores one game's folder from an earlier commit and leaves every other folder untouched.
@@ -142,6 +146,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('restore_game'),
       gameId: Identifier,
       sha: Sha,
+      hostFileGrants: z.literal(true).optional(),
     })
     .strict(),
   z

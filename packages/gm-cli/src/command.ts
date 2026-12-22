@@ -34,6 +34,10 @@ export type GmContext = {
   blobApi?: { url: string; secretFile: string } | null;
   /** `OGM_BLOCKLIST_FILE`, resolved against cwd; null when unset. */
   blocklistFile: string | null;
+  /** Partial asset tree supplied to a publish sandbox; never authority for a release. */
+  stagedAssetsRoot?: string;
+  /** Original checkout used to verify inventory copied into a private export workspace. */
+  inventorySourceRoot?: string;
   /** The raw environment, for a command that reads its own names through `@ogm/config` (so a bad value fails only it). */
   env?: Record<string, string | undefined>;
   /** The user's home directory; host commands find `~/.config/ogm/env` and scratch state under it. */
@@ -73,3 +77,4 @@ export class CommandError extends Error {
     this.name = 'CommandError';
   }
 }
+export { qaAppOrigin, qaAppOriginOrEmpty } from './qa-origin.js';

@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
-
 type Toast = {
   keys: string[];
   title: string;
@@ -17,6 +16,7 @@ async function refresh(gameId: string) {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['game-commands', gameId] }),
     queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
+    queryClient.invalidateQueries({ queryKey: ['tasks'] }),
   ]);
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),

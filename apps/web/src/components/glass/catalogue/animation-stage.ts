@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { apiResourceCredentials, apiUrl } from '../../../lib/api/origin';
 import { clipTime } from './playback-clock';
 
 function disposeRig(rig: THREE.Object3D): void {
@@ -66,7 +67,7 @@ export function resourceResolver(
     if (requested.startsWith('data:') || requested.startsWith('blob:')) return requested;
     const absolute = new URL(requested, window.location.href).href;
     if (absolute === sourceUrl.href || absolute === rigUrl) return requested;
-    return allowed.get(absolute) ?? '/api/catalog/unavailable-resource';
+    return allowed.get(absolute) ?? apiUrl('/api/catalog/unavailable-resource');
   };
 }
 
@@ -78,6 +79,8 @@ export class AnimationStage {
   private rig?: THREE.Object3D;
   private mixer?: THREE.AnimationMixer;
   private action?: THREE.AnimationAction;
+  private clips: THREE.AnimationClip[] = [];
+  private retargeted = false;
   private disposed = false;
   private generation = 0;
   private width = 0;
@@ -85,6 +88,7 @@ export class AnimationStage {
   private center = new THREE.Vector3();
   private size = new THREE.Vector3(1, 1, 1);
   private floor?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private side?: THREE.Vector3;
 
   private releaseRig(): void {
     this.mixer?.stopAllAction();
@@ -94,6 +98,7 @@ export class AnimationStage {
     this.rig = undefined;
     this.mixer = undefined;
     this.action = undefined;
+    this.clips = [];
   }
 
   constructor(
@@ -128,21 +133,27 @@ export class AnimationStage {
     rigSource?: string,
     resources: readonly { path: string; url: string }[] = [],
     rigResources: readonly { path: string; url: string }[] = [],
-  ): Promise<void> {
+    fallbackRigSource?: string,
+  ): Promise<string | undefined> {
     if (this.disposed) return;
     const generation = ++this.generation;
     const manager = new THREE.LoadingManager();
-    manager.setURLModifier(resourceResolver(url, rigSource, resources, rigResources));
+    manager.setURLModifier(resourceResolver(url, rigSource ?? fallbackRigSource, resources, rigResources));
     const loader = new GLTFLoader(manager);
+    if (apiResourceCredentials(url) === 'use-credentials')
+      loader.setWithCredentials(true).setCrossOrigin('use-credentials');
     const gltf = await loader.loadAsync(url);
     let target = gltf.scene;
     if (this.disposed || generation !== this.generation) {
       disposeRig(gltf.scene);
       return;
     }
-    if (rigSource && rigSource !== url) {
+    const modelSource =
+      rigSource ??
+      (fallbackRigSource && new THREE.Box3().setFromObject(target).isEmpty() ? fallbackRigSource : undefined);
+    if (modelSource && modelSource !== url) {
       try {
-        target = (await loader.loadAsync(rigSource)).scene;
+        target = (await loader.loadAsync(modelSource)).scene;
       } catch (error) {
         disposeRig(gltf.scene);
         throw error;
@@ -172,13 +183,12 @@ export class AnimationStage {
     if (this.neutralMannequin && target === gltf.scene) neutralizeMannequin(target);
     this.releaseRig();
     this.rig = target;
+    this.clips = gltf.animations;
+    this.retargeted = target !== gltf.scene;
     this.scene.add(this.rig);
     if (clip) {
       this.mixer = new THREE.AnimationMixer(this.rig);
-      this.action = this.mixer.clipAction(clip);
-      this.action.setLoop(THREE.LoopOnce, 1);
-      this.action.clampWhenFinished = true;
-      this.action.play();
+      this.action = this.playClip(clip);
     }
     const bounds = new THREE.Box3().setFromObject(this.rig);
     if (bounds.isEmpty()) {
@@ -196,6 +206,46 @@ export class AnimationStage {
     this.camera.near = height / 100;
     this.camera.far = height * 100;
     this.frameCamera();
+    return modelSource;
+  }
+
+  private playClip(clip: THREE.AnimationClip): THREE.AnimationAction {
+    const action = this.mixer!.clipAction(clip);
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    return action.play();
+  }
+
+  /** Read one pose from the already decoded model before the caller draws the live playhead. */
+  capturePose(name: string, thumbnail: HTMLCanvasElement): string | undefined {
+    const clip = this.clips.find((item) => item.name === name);
+    const context = thumbnail.getContext('2d');
+    if (!clip || !context || !this.rig || !this.action) return;
+    if (this.retargeted) {
+      try {
+        assertCompatibleClip(this.rig, clip);
+      } catch {
+        return;
+      }
+    }
+    const previous = this.action;
+    previous.stop();
+    this.action = this.playClip(clip);
+    try {
+      this.render(clip.duration * 0.5, false);
+      const side = Math.min(this.canvas.width, this.canvas.height);
+      const x = (this.canvas.width - side) / 2;
+      const y = (this.canvas.height - side) / 2;
+      context.clearRect(0, 0, thumbnail.width, thumbnail.height);
+      context.drawImage(this.canvas, x, y, side, side, 0, 0, thumbnail.width, thumbnail.height);
+      return thumbnail.toDataURL('image/webp');
+    } catch {
+      // A thumbnail readback can fail while the live WebGL preview still works.
+      return;
+    } finally {
+      this.action.stop();
+      this.action = previous.play();
+    }
   }
 
   setRotation(radians: number): void {
@@ -207,8 +257,25 @@ export class AnimationStage {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Look from this side, and from far enough to see all of a model of any shape, instead of by the framing. */
+  lookFrom(x: number, y: number, z: number): void {
+    this.side = new THREE.Vector3(x, y, z).normalize();
+  }
+
+  /** The seconds its clip takes; none without one. */
+  get duration(): number {
+    return this.action?.getClip().duration ?? 0;
+  }
+
   private frameCamera(): void {
-    const tangent = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    if (this.side) {
+      this.camera.position.copy(this.center).addScaledVector(this.side, this.size.length() / 2 / Math.sin(half));
+      this.camera.lookAt(this.center);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+    const tangent = Math.tan(half);
     const distance = Math.max(
       this.size.y / (2 * tangent),
       this.size.x / (2 * tangent * this.camera.aspect),

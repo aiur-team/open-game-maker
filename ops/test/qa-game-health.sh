@@ -51,7 +51,7 @@ if [[ $role == player && $device == android && ${DNS_FAIL:-} == 1 ]]; then
   printf '{"failures":["public games host DNS unavailable"]}\n' > "$out/health-check.json"
   exit 1
 fi
-if [[ $role == owner && ${MISSING_OWNER:-} == 1 ]] || [[ " ${MISSING_ROLES:-} " == *" $role "* ]]; then
+if [[ " ${MISSING_ROLES:-} " == *" $role "* ]]; then
   printf '{"failures":["missing %s session"]}\n' "$role" > "$out/health-check.json"
   exit 1
 fi
@@ -92,22 +92,31 @@ if [[ $role == player && $device == iphone && ${FAIL:-} == 1 ]]; then
   printf '{"failures":["bridge error"]}\n' > "$out/health-check.json"
   exit 1
 fi
-actual=$role
-[[ $role != owner ]] || actual=qa
-case $role in owner) digit=a ;; player) digit=b ;; maker) digit=c ;; admin) digit=d ;; esac
+case $role in player) digit=b ;; maker) digit=c ;; admin) digit=d ;; esac
 [[ ${SAME_ACCOUNT:-} != 1 || $role != maker ]] || digit=b
 printf -v hash '%064d' 0
 hash=${hash//0/$digit}
 scale=2.75
 [[ $device != iphone ]] || scale=1
-printf '{"failures":[],"actualRole":"%s","sessionUserHash":"%s","emulatedDeviceScaleFactor":%s}\n' "$actual" "$hash" "$scale" > "$out/health-check.json"
+printf '{"failures":[],"actualRole":"%s","sessionUserHash":"%s","emulatedDeviceScaleFactor":%s}\n' "$role" "$hash" "$scale" > "$out/health-check.json"
 GM
 chmod +x "$scratch/gm"
 mkdir -p "$scratch/env"
+cat > "$scratch/identity" <<'SH'
+#!/usr/bin/env bash
+printf '%040x %040d %040d\n' "$PPID" 1 2
+SH
+cat > "$scratch/repair" <<'SH'
+#!/usr/bin/env bash
+exit 0
+SH
+chmod +x "$scratch/identity" "$scratch/repair"
 export OGM_QA_GM=$scratch/gm CALLS=$scratch/calls OGM_ENV_DIR=$scratch/env OGM_QA_ROOT=$scratch/qa
+export OGM_QA_HEALTH_IDENTITY_CMD=$scratch/identity OGM_QA_GAME_REPAIR=$scratch/repair
 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --attention "$scratch/attention" > "$scratch/out"
-assert_eq 16 "$(wc -l < "$scratch/calls")" 'every account type and browser is checked, including games with no slug'
-assert_grep 'blobs owner/iphone: ok (emulated DPR: 1; session role: qa)' "$scratch/out"
+assert_eq 12 "$(wc -l < "$scratch/calls")" 'every account type and browser is checked, including games with no slug'
+assert_grep 'blobs player/iphone: ok (emulated DPR: 1; session role: player)' "$scratch/out"
+if grep -q -- '--role owner' "$scratch/calls"; then fail 'no owner leg: there is no read-only QA account'; fi
 assert_grep 'blobs maker/android: ok (emulated DPR: 2.75; session role: maker)' "$scratch/out"
 assert_grep 'blobs admin/iphone: ok (emulated DPR: 1; session role: admin)' "$scratch/out"
 assert_grep 'g2 admin/android: ok' "$scratch/out"
@@ -120,7 +129,7 @@ JS
 : > "$scratch/calls"
 NODE_OPTIONS="--require=$scratch/high-load.cjs" STARVED_ONCE=1 STARVED_MARKER="$scratch/starved" \
   "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
-assert_eq 9 "$(wc -l < "$scratch/calls")" 'a load-starved leg is retried exactly once'
+assert_eq 7 "$(wc -l < "$scratch/calls")" 'a load-starved leg is retried exactly once'
 assert_grep 'blobs player/android: ok' "$scratch/out"
 
 # A persistent starvation stays inconclusive after one retry; it never becomes a pass.
@@ -131,7 +140,7 @@ NODE_OPTIONS="--require=$scratch/high-load.cjs" STARVED=1 \
 rc=$?
 set -e
 assert_eq 75 "$rc" 'persistent starvation remains inconclusive'
-assert_eq 9 "$(wc -l < "$scratch/calls")" 'persistent starvation is retried only once'
+assert_eq 7 "$(wc -l < "$scratch/calls")" 'persistent starvation is retried only once'
 assert_grep 'first evidence' "$scratch/out"
 
 set +e
@@ -166,12 +175,10 @@ set +e
 STARVED=1 FAIL=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a game failure remains a P0 alongside host starvation'
+assert_eq 75 "$rc" 'host starvation remains retryable alongside a game failure'
 assert_grep 'P0 game health failed: blobs player/iphone: bridge error' "$scratch/out"
 : > "$scratch/attention"
 assert_grep 'qa health-check g1 b1' "$scratch/calls"
-MISSING_OWNER=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
-assert_grep 'owner/iphone: skipped (owner QA session is not provisioned)' "$scratch/out"
 # Maker and admin accounts exist only once an operator provisions them; until then their legs are skipped, not alarms.
 MISSING_ROLES='maker admin' "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 assert_grep 'blobs maker/iphone: skipped (maker QA session is not provisioned)' "$scratch/out"
@@ -218,12 +225,12 @@ set +e
 NO_INVITE=1 EXTRA_FAILURE=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'an access denial must not hide other failures'
+assert_eq 2 "$rc" 'an access denial alongside an HTTP outage remains incomplete'
 set +e
 NO_INVITE=1 CROSS_ORIGIN=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'a denial on another origin must not be hidden'
+assert_eq 2 "$rc" 'a denial on another origin remains incomplete'
 set +e
 TIMEOUT=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
@@ -250,7 +257,7 @@ set +e
 TIMEOUT=1 FAIL=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
 rc=$?
 set -e
-assert_eq 1 "$rc" 'game failure remains a P0 alongside a timeout'
+assert_eq 2 "$rc" 'a timeout remains retryable alongside a game failure'
 assert_grep 'health check exceeded its browser deadline; bridge error' "$scratch/out"
 set +e
 SAME_ACCOUNT=1 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --attention "$scratch/attention" > "$scratch/out"
@@ -264,7 +271,7 @@ assert_grep 'blobs: health check skipped (on hold)' "$scratch/out"
 [[ ! -s "$scratch/calls" ]] || fail 'held game must not launch a check'
 : > "$scratch/calls"
 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game blobs --build b1 --attention "$scratch/attention" > "$scratch/out"
-assert_eq 8 "$(wc -l < "$scratch/calls")" 'a publish checks only the selected game'
+assert_eq 6 "$(wc -l < "$scratch/calls")" 'a publish checks only the selected game'
 assert_eq 2 "$(grep -c -- '--expect-build' "$scratch/calls")" 'both Player devices must open the published build'
 : > "$scratch/calls"
 "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/repo" --db "$scratch/db" --game soon --build b1 --attention "$scratch/attention" > "$scratch/out"

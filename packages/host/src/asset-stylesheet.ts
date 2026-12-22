@@ -1,4 +1,5 @@
 import type { RewrittenCss } from './asset-css.js';
+import { holdHint, isDirectHint, restoreMethod } from './asset-link-hints.js';
 
 const MAX_STYLESHEETS = 256;
 
@@ -29,6 +30,10 @@ export function installAssetStylesheets(
   };
   const assign = (link: HTMLLinkElement, value: string) => {
     clear(link);
+    if (isDirectHint(link.rel, value)) {
+      removeAttribute.call(link, 'href');
+      return holdHint(link, value, sources, () => !disposed);
+    }
     if (!isStylesheet(link.rel) || !value || /^(?:blob|data):/iu.test(value)) {
       href.set!.call(link, value);
       return;
@@ -119,14 +124,8 @@ export function installAssetStylesheets(
       if (Object.getOwnPropertyDescriptor(proto, 'href')?.set === setHref) Object.defineProperty(proto, 'href', href);
       if (Object.getOwnPropertyDescriptor(proto, 'rel')?.set === setRelProperty)
         Object.defineProperty(proto, 'rel', rel);
-      if (proto.setAttribute === set) {
-        if (oldSet) Object.defineProperty(proto, 'setAttribute', oldSet);
-        else Reflect.deleteProperty(proto, 'setAttribute');
-      }
-      if (proto.removeAttribute === remove) {
-        if (oldRemove) Object.defineProperty(proto, 'removeAttribute', oldRemove);
-        else Reflect.deleteProperty(proto, 'removeAttribute');
-      }
+      restoreMethod(proto, 'setAttribute', set, oldSet);
+      restoreMethod(proto, 'removeAttribute', remove, oldRemove);
     },
   };
 }

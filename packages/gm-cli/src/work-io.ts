@@ -5,6 +5,13 @@ import { CommandError, type GmContext } from './command.js';
 
 const exec = promisify(execFile);
 
+export function workJsonLines<T>(value: string): T[] {
+  return value
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as T);
+}
+
 /** Associate only local ticket references or ticket-named branches with feature members. */
 export function matchesWorkTicket(body: string, branch: string, members: Set<number>): boolean {
   const references = [...body.matchAll(/(?<![\w/])#(\d+)\b/g)].map((match) => Number(match[1]));

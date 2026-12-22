@@ -1,0 +1,75 @@
+:root {
+  --ogm-coming-soon-logo-saturation: 0.5;
+}
+
+.games-screen .game-cover[data-coming-soon] .game-logo {
+  filter: saturate(var(--ogm-coming-soon-logo-saturation)) drop-shadow(0 6px 14px var(--shadow-color-strong));
+}
+
+.games-spotlight:has(.game-cover[data-coming-soon]) .games-detail-logo,
+.game-loading-layer[data-coming-soon] .game-loading-logo,
+img[data-coming-soon-logo],
+[data-coming-soon-logo] > img {
+  filter: saturate(var(--ogm-coming-soon-logo-saturation));
+}
+
+.game-loading-coming-soon-title {
+  color: var(--text);
+}
+
+.game-loading-layer:has(.game-loading-coming-soon-title) .game-cover-placeholder span {
+  visibility: hidden;
+}
+
+/* The editor's coming-soon page: the badge sits in the loading layer's column, not pinned like a library card's. */
+.game-loading-glass .game-loading-coming-soon {
+  position: static;
+  margin: auto 0 0;
+  color: var(--text);
+}
+
+/* 24 frames across six columns and four rows. The strike marker's first iteration lands at frame 10 (500 ms). */
+.game-loading-forge {
+  height: min(230px, 26vh);
+  aspect-ratio: 300 / 230;
+  margin-top: auto;
+  background: url('/coming-soon/hammer-anvil-flat-cartoon.webp') 0 0 / 600% 400% no-repeat;
+  animation:
+    game-loading-forge-frame 0.3s steps(6, jump-none) infinite,
+    game-loading-forge-row 1.2s steps(4, jump-none) infinite,
+    game-loading-forge-strike 1.2s linear -0.7s infinite;
+}
+
+.game-loading-glass .game-loading-forge + .game-loading-coming-soon {
+  margin-top: 8px;
+}
+
+@keyframes game-loading-forge-frame {
+  to {
+    background-position-x: 100%;
+  }
+}
+
+@keyframes game-loading-forge-row {
+  to {
+    background-position-y: 100%;
+  }
+}
+
+@keyframes game-loading-forge-strike {
+  to {
+    --game-loading-forge-strike: 1;
+  }
+}
+
+.game-loading-forge[data-reduced-motion] {
+  animation: none;
+  background-position: 80% 33.333%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-loading-forge {
+    animation: none;
+    background-position: 80% 33.333%;
+  }
+}

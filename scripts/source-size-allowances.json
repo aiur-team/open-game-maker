@@ -1,0 +1,5625 @@
+{
+  "apps/site/e2e/factory.spec.ts": {
+    "lines": 311,
+    "spans": {
+      "function test('two phone captures play')": 101
+    }
+  },
+  "apps/site/public/factory/factory.css": {
+    "lines": 659,
+    "spans": {}
+  },
+  "apps/site/public/factory/sections.css": {
+    "lines": 610,
+    "spans": {}
+  },
+  "apps/site/public/factory/site-new.css": {
+    "lines": 581,
+    "spans": {}
+  },
+  "apps/web/e2e/admin.spec.ts": {
+    "lines": 685,
+    "spans": {
+      "function installAdminRoutes": 163,
+      "function installAdminRoutes > route('**/api/v1/**')": 105,
+      "function test('walks Settings, Admin and Users across portrait and landscape')": 154
+    }
+  },
+  "apps/web/e2e/asset-browser-thumbnails.spec.ts": {
+    "lines": 182,
+    "spans": {
+      "function installThumbnailRoutes": 105
+    }
+  },
+  "apps/web/e2e/asset-scope.spec.ts": {
+    "lines": 207,
+    "spans": {
+      "function test('R10 scope cards reflow and round-trip included, excluded and cleared choices')": 119
+    }
+  },
+  "apps/web/e2e/auth-system.spec.ts": {
+    "lines": 919,
+    "spans": {
+      "function test.describe callback 2": 794,
+      "function test.describe callback 2 > describe('play invitation')": 216,
+      "function test.describe callback 2 > describe('play invitation') > test('an invitee recovers from a failed welcome page and reopens the invitation')": 112,
+      "function test.describe callback 2 > test('hosted Blobs starts an online match with two players')": 199,
+      "function test.describe callback 2 > test('manual edit persists through the real game host')": 103
+    }
+  },
+  "apps/web/e2e/build-chat.spec.ts": {
+    "lines": 777,
+    "spans": {
+      "function test('asking for a change with no build running starts an edit job and streams it')": 106,
+      "function test('build composer fits the shared controls through dictation and live voice')": 186
+    }
+  },
+  "apps/web/e2e/chat-bar.spec.ts": {
+    "lines": 385,
+    "spans": {
+      "function test('dictates a message and speaks the Executor reply to a pointed live voice turn')": 160
+    }
+  },
+  "apps/web/e2e/deck-shortcuts.test.ts": {
+    "lines": 279,
+    "spans": {
+      "function call('Deck shortcuts.vdf writer')": 225
+    }
+  },
+  "apps/web/e2e/deploy-lib.test.ts": {
+    "lines": 507,
+    "spans": {
+      "function describe('deploy build cache')": 104,
+      "function describe('post-upload checks')": 166
+    }
+  },
+  "apps/web/e2e/executor-thread.spec.ts": {
+    "lines": 240,
+    "spans": {
+      "function test('asks the Executor from a game, reads the reply with media, and sees each game’s status')": 206,
+      "function test('asks the Executor from a game, reads the reply with media, and sees each game’s status') > route('**/api/v1/**')": 129
+    }
+  },
+  "apps/web/e2e/game-menu.spec.ts": {
+    "lines": 372,
+    "spans": {
+      "function test callback 2 (occurrence 2)": 124
+    }
+  },
+  "apps/web/e2e/games.spec.ts": {
+    "lines": 560,
+    "spans": {}
+  },
+  "apps/web/e2e/local-stack.case.ts": {
+    "lines": 613,
+    "spans": {
+      "function test callback 2": 283,
+      "function test('Activity API isolates creator, administrator and player visibility')": 103,
+      "function test('review choice and note reach the worker and open its conversation')": 127
+    }
+  },
+  "apps/web/e2e/map-maker.spec.ts": {
+    "lines": 509,
+    "spans": {
+      "function test callback 2": 114,
+      "function test('places and saves a 3D model scene for the running game to read')": 107
+    }
+  },
+  "apps/web/e2e/new.spec.ts": {
+    "lines": 579,
+    "spans": {
+      "function test('phone creation flow reaches scope admission and queues at reset')": 135,
+      "function test('style detail fits its media and navigation into phone and desktop viewports')": 177,
+      "function test('style detail fits its media and navigation into phone and desktop viewports') > test.step callback 2": 119
+    }
+  },
+  "apps/web/e2e/platform-pause.spec.ts": {
+    "lines": 272,
+    "spans": {
+      "function test callback 2": 140
+    }
+  },
+  "apps/web/e2e/preview-review.spec.ts": {
+    "lines": 150,
+    "spans": {
+      "function test('plays a preview, sends a verdict and shows a newer push')": 135
+    }
+  },
+  "apps/web/e2e/preview-server.test.ts": {
+    "lines": 185,
+    "spans": {
+      "function describe('internal app preview server')": 161
+    }
+  },
+  "apps/web/e2e/render-gltf.test.ts": {
+    "lines": 218,
+    "spans": {
+      "function describe('headless glTF renderer')": 165
+    }
+  },
+  "apps/web/e2e/review-deck.spec.ts": {
+    "lines": 575,
+    "spans": {}
+  },
+  "apps/web/e2e/review-parity.spec.ts": {
+    "lines": 621,
+    "spans": {
+      "function install": 108
+    }
+  },
+  "apps/web/e2e/room.spec.ts": {
+    "lines": 215,
+    "spans": {
+      "function test('scripts watcher catch-up, phases, and host-left through the fake session')": 130
+    }
+  },
+  "apps/web/e2e/studio-menu.spec.ts": {
+    "lines": 708,
+    "spans": {
+      "function test('reviews a queue with swipe, undo, notes and an option pick')": 180
+    }
+  },
+  "apps/web/e2e/thumbnail-scene-3d.test.ts": {
+    "lines": 387,
+    "spans": {
+      "function describe('3D scene planner')": 122
+    }
+  },
+  "apps/web/e2e/thumbnail-scene.test.ts": {
+    "lines": 504,
+    "spans": {
+      "function describe('headless thumbnail scene renderer')": 128,
+      "function describe('thumbnail specimens and store references')": 233
+    }
+  },
+  "apps/web/e2e/ticket-detail.spec.ts": {
+    "lines": 372,
+    "spans": {
+      "function installApi": 106,
+      "function test('switches Activity views and opens a scheduled ticket’s conversation')": 138
+    }
+  },
+  "apps/web/src/app/StudioMenu.test.tsx": {
+    "lines": 1975,
+    "spans": {
+      "function describe('StudioMenu')": 1652
+    }
+  },
+  "apps/web/src/app/StudioMenu.tsx": {
+    "lines": 1371,
+    "spans": {
+      "component StudioMenu": 1061
+    }
+  },
+  "apps/web/src/app/chrome.css": {
+    "lines": 739,
+    "spans": {}
+  },
+  "apps/web/src/app/netlify.test.ts": {
+    "lines": 217,
+    "spans": {
+      "function describe('Netlify static configuration')": 206
+    }
+  },
+  "apps/web/src/app/router.test.tsx": {
+    "lines": 536,
+    "spans": {
+      "function describe('screen route collection')": 387
+    }
+  },
+  "apps/web/src/app/tokens.test.ts": {
+    "lines": 228,
+    "spans": {
+      "function describe('shared design tokens')": 117
+    }
+  },
+  "apps/web/src/components/asset-browser/AssetBrowser.tsx": {
+    "lines": 866,
+    "spans": {
+      "component AssetBrowser": 759
+    }
+  },
+  "apps/web/src/components/glass/asset-browser/GlassAssetBrowser.test.tsx": {
+    "lines": 306,
+    "spans": {
+      "function describe('shared Glass asset browser')": 296
+    }
+  },
+  "apps/web/src/components/glass/asset-browser/GlassAssetBrowser.tsx": {
+    "lines": 430,
+    "spans": {
+      "component GlassAssetBrowser": 388
+    }
+  },
+  "apps/web/src/components/glass/asset-browser/asset-browser.css": {
+    "lines": 1089,
+    "spans": {}
+  },
+  "apps/web/src/components/glass/catalogue/AnimationPreview.tsx": {
+    "lines": 372,
+    "spans": {
+      "component AnimationPreview": 333
+    }
+  },
+  "apps/web/src/components/glass/catalogue/AudioPreview.tsx": {
+    "lines": 301,
+    "spans": {
+      "component AudioPreview": 289
+    }
+  },
+  "apps/web/src/components/glass/glass-work-card.css": {
+    "lines": 548,
+    "spans": {}
+  },
+  "apps/web/src/components/glass/glass.css": {
+    "lines": 1560,
+    "spans": {}
+  },
+  "apps/web/src/components/glass/new-game.css": {
+    "lines": 582,
+    "spans": {}
+  },
+  "apps/web/src/features/bug-report/send.test.ts": {
+    "lines": 279,
+    "spans": {
+      "function describe('sendReport')": 176
+    }
+  },
+  "apps/web/src/features/build-chat/AiurComposer.test.tsx": {
+    "lines": 1538,
+    "spans": {}
+  },
+  "apps/web/src/features/build-chat/AiurComposer.tsx": {
+    "lines": 860,
+    "spans": {
+      "component AiurComposer": 762,
+      "function AiurComposer > useEffect callback 1 (occurrence 4)": 559,
+      "function AiurComposer > useEffect callback 1 (occurrence 4) > postDraft": 103,
+      "function AiurComposer > useEffect callback 1 (occurrence 4) > start (occurrence 2)": 222
+    }
+  },
+  "apps/web/src/features/build-chat/BuildChatDock.test.tsx": {
+    "lines": 1033,
+    "spans": {
+      "function describe('BuildChatDock')": 897
+    }
+  },
+  "apps/web/src/features/build-chat/Chat.tsx": {
+    "lines": 344,
+    "spans": {
+      "component Chat": 301
+    }
+  },
+  "apps/web/src/features/build-chat/JobConversationModal.test.tsx": {
+    "lines": 402,
+    "spans": {
+      "function describe('JobConversationModal')": 292
+    }
+  },
+  "apps/web/src/features/build-chat/MessageList.test.tsx": {
+    "lines": 203,
+    "spans": {
+      "function describe('MessageList')": 162
+    }
+  },
+  "apps/web/src/features/build-chat/composer-voice-controls.ts": {
+    "lines": 154,
+    "spans": {
+      "function bindComposerVoiceControls": 137
+    }
+  },
+  "apps/web/src/features/chat-bar/point.test.ts": {
+    "lines": 162,
+    "spans": {
+      "function describe('pointing at an element')": 158
+    }
+  },
+  "apps/web/src/features/commands-inbox/CommandsInbox.test.tsx": {
+    "lines": 232,
+    "spans": {
+      "function describe('CommandsInbox')": 164
+    }
+  },
+  "apps/web/src/features/commands-inbox/DecisionDeck.test.tsx": {
+    "lines": 207,
+    "spans": {
+      "function describe('DecisionDeck')": 156
+    }
+  },
+  "apps/web/src/features/commands-inbox/ReviewDeck.test.tsx": {
+    "lines": 522,
+    "spans": {
+      "function describe('ReviewDeck')": 376
+    }
+  },
+  "apps/web/src/features/commands-inbox/ReviewDeck.tsx": {
+    "lines": 565,
+    "spans": {}
+  },
+  "apps/web/src/features/commands-inbox/ReviewRows.test.tsx": {
+    "lines": 326,
+    "spans": {
+      "function describe('ReviewRows')": 164
+    }
+  },
+  "apps/web/src/features/commands-inbox/decision-voice.test.tsx": {
+    "lines": 386,
+    "spans": {
+      "function describe('voice inside a decision')": 257
+    }
+  },
+  "apps/web/src/features/commands-inbox/decision-voice.tsx": {
+    "lines": 279,
+    "spans": {
+      "function useDecisionVoice": 150
+    }
+  },
+  "apps/web/src/features/commands-inbox/playable.test.tsx": {
+    "lines": 219,
+    "spans": {
+      "function describe('playable review cards')": 118
+    }
+  },
+  "apps/web/src/features/editor/DevPanelHost.test.tsx": {
+    "lines": 635,
+    "spans": {}
+  },
+  "apps/web/src/features/editor/DevPanelHost.tsx": {
+    "lines": 411,
+    "spans": {
+      "component DevPanelHost": 270
+    }
+  },
+  "apps/web/src/features/editor/EditorAssetFlow.integration.test.tsx": {
+    "lines": 185,
+    "spans": {
+      "function it('adds a catalogue track and swaps it into the restored editor slot')": 166
+    }
+  },
+  "apps/web/src/features/editor/EditorChrome.test.tsx": {
+    "lines": 417,
+    "spans": {
+      "function describe('EditorChrome')": 299
+    }
+  },
+  "apps/web/src/features/editor/EditorChrome.tsx": {
+    "lines": 490,
+    "spans": {
+      "component EditorChrome": 406
+    }
+  },
+  "apps/web/src/features/editor/GizmoOverlay.read-only.test.tsx": {
+    "lines": 262,
+    "spans": {
+      "function describe('GizmoOverlay read-only transitions')": 191
+    }
+  },
+  "apps/web/src/features/editor/GizmoOverlay.test.tsx": {
+    "lines": 863,
+    "spans": {
+      "function describe('GizmoOverlay')": 785
+    }
+  },
+  "apps/web/src/features/editor/GizmoOverlay.tsx": {
+    "lines": 775,
+    "spans": {
+      "component GizmoOverlay": 642,
+      "function GizmoOverlay > onPointerMove": 160
+    }
+  },
+  "apps/web/src/features/editor/Inspector.test.tsx": {
+    "lines": 264,
+    "spans": {
+      "function describe('Inspector')": 217
+    }
+  },
+  "apps/web/src/features/editor/api.test.ts": {
+    "lines": 388,
+    "spans": {
+      "function describe('editor API classifications')": 339
+    }
+  },
+  "apps/web/src/features/editor/api.ts": {
+    "lines": 621,
+    "spans": {}
+  },
+  "apps/web/src/features/editor/arena.test.tsx": {
+    "lines": 1115,
+    "spans": {
+      "function it('opens the Arena, places enemies and starts play using the controller, including after a collapse')": 117
+    }
+  },
+  "apps/web/src/features/editor/arena.tsx": {
+    "lines": 685,
+    "spans": {
+      "function useArena": 504
+    }
+  },
+  "apps/web/src/features/editor/frame.test.ts": {
+    "lines": 1834,
+    "spans": {
+      "function describe('game frame adapter')": 1814,
+      "function describe('game frame adapter') > it('mounts through @gm/host, forwards mode, and counts rejected origins')": 121
+    }
+  },
+  "apps/web/src/features/editor/frame.ts": {
+    "lines": 1182,
+    "spans": {
+      "function mountGameFrame": 904
+    }
+  },
+  "apps/web/src/features/editor/hd2d/Hd2dPanel.test.tsx": {
+    "lines": 192,
+    "spans": {
+      "function describe('Hd2dPanel')": 146
+    }
+  },
+  "apps/web/src/features/editor/lease.test.ts": {
+    "lines": 152,
+    "spans": {
+      "function describe('lease controller')": 139
+    }
+  },
+  "apps/web/src/features/editor/library/AssetLibrary.test.tsx": {
+    "lines": 227,
+    "spans": {
+      "function describe('asset library') callback 3": 149
+    }
+  },
+  "apps/web/src/features/editor/map/MapCanvas.tsx": {
+    "lines": 461,
+    "spans": {
+      "component MapCanvas": 334
+    }
+  },
+  "apps/web/src/features/editor/map/MapEditor.tsx": {
+    "lines": 576,
+    "spans": {
+      "component MapEditorReady": 415
+    }
+  },
+  "apps/web/src/features/editor/painted-preview.ts": {
+    "lines": 215,
+    "spans": {
+      "function mountPaintedPreview": 208
+    }
+  },
+  "apps/web/src/features/editor/scenery-preview.ts": {
+    "lines": 297,
+    "spans": {
+      "function mountSceneryPreview": 268
+    }
+  },
+  "apps/web/src/features/editor/scenery-thumbnail-renderer.ts": {
+    "lines": 210,
+    "spans": {
+      "function render": 108
+    }
+  },
+  "apps/web/src/features/editor/scenes/SceneStrip.test.tsx": {
+    "lines": 384,
+    "spans": {
+      "function describe('SceneStrip')": 229
+    }
+  },
+  "apps/web/src/features/editor/session-asset-races.test.ts": {
+    "lines": 644,
+    "spans": {
+      "function describe('asset transaction races')": 618
+    }
+  },
+  "apps/web/src/features/editor/session-assets.test.ts": {
+    "lines": 291,
+    "spans": {
+      "function describe('asset transaction recovery')": 277
+    }
+  },
+  "apps/web/src/features/editor/session.test.ts": {
+    "lines": 532,
+    "spans": {
+      "function describe('editor session')": 119
+    }
+  },
+  "apps/web/src/features/editor/session.ts": {
+    "lines": 631,
+    "spans": {
+      "function createEditorSession": 528,
+      "function createEditorSession > persist": 209,
+      "function createEditorSession > store": 192
+    }
+  },
+  "apps/web/src/features/editor/terrain-stroke.ts": {
+    "lines": 134,
+    "spans": {
+      "function useTerrainStroke": 115
+    }
+  },
+  "apps/web/src/features/editor/transactions.test.ts": {
+    "lines": 199,
+    "spans": {
+      "function describe('editor transaction intents')": 105
+    }
+  },
+  "apps/web/src/features/editor/use-editor-session.ts": {
+    "lines": 208,
+    "spans": {
+      "function useEditorSession": 141,
+      "function useEditorSession > useEffect callback 1": 114
+    }
+  },
+  "apps/web/src/features/executor-thread/ExecutorThread.test.tsx": {
+    "lines": 584,
+    "spans": {
+      "function describe('executor thread')": 455
+    }
+  },
+  "apps/web/src/features/game-menu/EditMenu.test.tsx": {
+    "lines": 300,
+    "spans": {
+      "function describe('edit menu (#1326)')": 171
+    }
+  },
+  "apps/web/src/features/game-menu/EditMenu.tsx": {
+    "lines": 447,
+    "spans": {
+      "component EditMenu": 346
+    }
+  },
+  "apps/web/src/features/game-menu/NeedsYou.tsx": {
+    "lines": 726,
+    "spans": {
+      "component NeedsYou": 642,
+      "function NeedsYou > map callback 1": 272,
+      "function NeedsYou > map callback 1 > map callback 1": 121
+    }
+  },
+  "apps/web/src/features/game-menu/PlayBugReportForm.test.tsx": {
+    "lines": 370,
+    "spans": {
+      "function describe('Play bug report sheet')": 332
+    }
+  },
+  "apps/web/src/features/game-menu/PlayBugReportForm.tsx": {
+    "lines": 358,
+    "spans": {
+      "component PlayBugReportForm": 336
+    }
+  },
+  "apps/web/src/features/game-menu/family/menu-family.css": {
+    "lines": 560,
+    "spans": {}
+  },
+  "apps/web/src/features/game-menu/file-bug.test.ts": {
+    "lines": 239,
+    "spans": {
+      "function describe('filing a bug from the play menu (#1326)')": 228
+    }
+  },
+  "apps/web/src/features/game-menu/useReviewDismissal.ts": {
+    "lines": 142,
+    "spans": {
+      "function useReviewDismissal": 116
+    }
+  },
+  "apps/web/src/features/owned-data/store.test.ts": {
+    "lines": 736,
+    "spans": {
+      "function describe('player-owned data store')": 564
+    }
+  },
+  "apps/web/src/features/owned-data/store.ts": {
+    "lines": 671,
+    "spans": {
+      "function createOwnedDataStore": 274
+    }
+  },
+  "apps/web/src/features/room/useRoomRuntime.ts": {
+    "lines": 290,
+    "spans": {
+      "function useRoomRuntime": 179
+    }
+  },
+  "apps/web/src/features/scope-chat/ScopeChat.test.tsx": {
+    "lines": 632,
+    "spans": {
+      "function describe('ScopeChat offers')": 493
+    }
+  },
+  "apps/web/src/features/scope-chat/useScopeSession.test.ts": {
+    "lines": 476,
+    "spans": {
+      "function describe('useScopeSession')": 409
+    }
+  },
+  "apps/web/src/features/scope-chat/useScopeSession.ts": {
+    "lines": 286,
+    "spans": {
+      "function useScopeSession": 247,
+      "function useScopeSession > useEffect callback 1": 119
+    }
+  },
+  "apps/web/src/features/worker-builds/BuildTracker.test.tsx": {
+    "lines": 212,
+    "spans": {
+      "function describe('build tracker')": 152
+    }
+  },
+  "apps/web/src/features/worker-builds/CommandReviewCard.test.tsx": {
+    "lines": 729,
+    "spans": {}
+  },
+  "apps/web/src/features/worker-builds/CommandReviewCard.tsx": {
+    "lines": 573,
+    "spans": {
+      "component CommandReviewCard": 502,
+      "function CommandReviewCard > map callback 1 (occurrence 2)": 113
+    }
+  },
+  "apps/web/src/features/worker-builds/ReviewInbox.test.tsx": {
+    "lines": 773,
+    "spans": {}
+  },
+  "apps/web/src/features/worker-builds/ReviewInbox.tsx": {
+    "lines": 619,
+    "spans": {
+      "component ReviewInbox": 499
+    }
+  },
+  "apps/web/src/features/worker-builds/TicketConversation.tsx": {
+    "lines": 291,
+    "spans": {
+      "component TicketConversation": 264
+    }
+  },
+  "apps/web/src/features/worker-builds/useWorkerFinishes.test.tsx": {
+    "lines": 182,
+    "spans": {
+      "function describe('worker finishing state')": 178
+    }
+  },
+  "apps/web/src/features/worker-builds/useWorkerReviews.test.tsx": {
+    "lines": 113,
+    "spans": {
+      "function describe('worker reviews')": 105
+    }
+  },
+  "apps/web/src/glass-tokens.css": {
+    "lines": 928,
+    "spans": {}
+  },
+  "apps/web/src/lib/api/auth.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function describe('auth client helpers')": 170
+    }
+  },
+  "apps/web/src/lib/api/client.test.ts": {
+    "lines": 158,
+    "spans": {
+      "function describe('API client')": 154
+    }
+  },
+  "apps/web/src/lib/input/gamepad.test.ts": {
+    "lines": 270,
+    "spans": {
+      "function describe('gamepad poller')": 215
+    }
+  },
+  "apps/web/src/lib/notify/push.test.ts": {
+    "lines": 432,
+    "spans": {
+      "function describe('useNotificationFeed')": 360
+    }
+  },
+  "apps/web/src/net/bridge-forwarding.test.ts": {
+    "lines": 256,
+    "spans": {
+      "function describe('bridge forwarding')": 179
+    }
+  },
+  "apps/web/src/net/bridge-forwarding.ts": {
+    "lines": 261,
+    "spans": {
+      "function attachBridgeForwarding": 185
+    }
+  },
+  "apps/web/src/net/room-client.integration.test.ts": {
+    "lines": 281,
+    "spans": {
+      "function describe('RoomClient with GameRoom')": 195,
+      "function describe('RoomClient with GameRoom') > it('starts an epoch after two SDK seats mark themselves ready')": 102
+    }
+  },
+  "apps/web/src/net/room-client.test.ts": {
+    "lines": 358,
+    "spans": {
+      "function describe('RoomClient')": 260
+    }
+  },
+  "apps/web/src/net/room-client.ts": {
+    "lines": 523,
+    "spans": {}
+  },
+  "apps/web/src/net/transport/index.ts": {
+    "lines": 247,
+    "spans": {
+      "function createSwitchboard": 158
+    }
+  },
+  "apps/web/src/net/transport/select.test.ts": {
+    "lines": 138,
+    "spans": {
+      "function describe('decide')": 125
+    }
+  },
+  "apps/web/src/net/transport/switchboard.test.ts": {
+    "lines": 212,
+    "spans": {
+      "function describe('createSwitchboard')": 164
+    }
+  },
+  "apps/web/src/net/transport/webrtc.test.ts": {
+    "lines": 222,
+    "spans": {
+      "function describe('WebRtcTransport')": 142
+    }
+  },
+  "apps/web/src/routes/activity/ActivityScreen.test.tsx": {
+    "lines": 760,
+    "spans": {
+      "function describe('Activity')": 596
+    }
+  },
+  "apps/web/src/routes/activity/ActivityScreen.tsx": {
+    "lines": 483,
+    "spans": {
+      "component ActivityScreen": 416
+    }
+  },
+  "apps/web/src/routes/activity/activity.css": {
+    "lines": 584,
+    "spans": {}
+  },
+  "apps/web/src/routes/admin/AdminImport.tsx": {
+    "lines": 385,
+    "spans": {
+      "component AdminImport": 270
+    }
+  },
+  "apps/web/src/routes/admin/AdminMail.test.tsx": {
+    "lines": 521,
+    "spans": {
+      "function describe('admin mail')": 467
+    }
+  },
+  "apps/web/src/routes/admin/GlassUsers.tsx": {
+    "lines": 454,
+    "spans": {
+      "component GlassUsers": 370
+    }
+  },
+  "apps/web/src/routes/admin/Users.test.tsx": {
+    "lines": 151,
+    "spans": {
+      "function describe('allow-list user management')": 122
+    }
+  },
+  "apps/web/src/routes/admin/ui/UiLibrary.test.tsx": {
+    "lines": 234,
+    "spans": {
+      "function describe('UI library catalogue')": 175
+    }
+  },
+  "apps/web/src/routes/admin/ui/canvas-catalogue.tsx": {
+    "lines": 664,
+    "spans": {}
+  },
+  "apps/web/src/routes/admin/ui/catalogue.tsx": {
+    "lines": 1000,
+    "spans": {}
+  },
+  "apps/web/src/routes/connect/ConnectGitHubScreen.test.tsx": {
+    "lines": 242,
+    "spans": {
+      "function describe('ConnectGitHubScreen')": 177
+    }
+  },
+  "apps/web/src/routes/game-link/route.test.tsx": {
+    "lines": 267,
+    "spans": {
+      "function describe('short game links')": 121
+    }
+  },
+  "apps/web/src/routes/game/GameScreen.preview.test.tsx": {
+    "lines": 1027,
+    "spans": {
+      "function describe('GameScreen previews')": 827
+    }
+  },
+  "apps/web/src/routes/game/GameScreen.test.tsx": {
+    "lines": 4600,
+    "spans": {
+      "function describe('GameScreen')": 3613,
+      "function describe('loading music')": 234
+    }
+  },
+  "apps/web/src/routes/game/GameScreen.tsx": {
+    "lines": 2740,
+    "spans": {
+      "component GameScreen": 2535,
+      "function GameScreen > useEffect callback 1 (occurrence 14)": 188
+    }
+  },
+  "apps/web/src/routes/game/LoadingLayer.test.tsx": {
+    "lines": 395,
+    "spans": {
+      "function describe('LoadingLayer')": 346
+    }
+  },
+  "apps/web/src/routes/game/PlatformHud.pause.test.tsx": {
+    "lines": 477,
+    "spans": {
+      "function describe('PlatformHud pause panel')": 405
+    }
+  },
+  "apps/web/src/routes/game/PlatformHud.test.tsx": {
+    "lines": 1498,
+    "spans": {
+      "function describe('PlatformHud')": 1417
+    }
+  },
+  "apps/web/src/routes/game/PlatformHud.tsx": {
+    "lines": 586,
+    "spans": {
+      "component PlatformHud": 463
+    }
+  },
+  "apps/web/src/routes/game/UpdateIndicator.test.tsx": {
+    "lines": 126,
+    "spans": {
+      "function describe('UpdateIndicator')": 111
+    }
+  },
+  "apps/web/src/routes/game/asset-scope/AssetScopeScreen.test.tsx": {
+    "lines": 367,
+    "spans": {
+      "function it('switches scope panes, cycles tiles and saves catalogue IDs')": 138
+    }
+  },
+  "apps/web/src/routes/game/away-pause.test.tsx": {
+    "lines": 360,
+    "spans": {
+      "function describe('useAwayPause (#874)')": 318
+    }
+  },
+  "apps/web/src/routes/game/away-pause.ts": {
+    "lines": 275,
+    "spans": {
+      "function useAwayPause": 155
+    }
+  },
+  "apps/web/src/routes/game/game-prototype.css": {
+    "lines": 788,
+    "spans": {}
+  },
+  "apps/web/src/routes/game/merge/MergeScreen.test.tsx": {
+    "lines": 272,
+    "spans": {
+      "function describe('MergeScreen')": 127
+    }
+  },
+  "apps/web/src/routes/game/merge/MergeScreen.tsx": {
+    "lines": 357,
+    "spans": {
+      "component MergeScreen": 295
+    }
+  },
+  "apps/web/src/routes/game/usePlatformSaves.ts": {
+    "lines": 280,
+    "spans": {
+      "function usePlatformSaves": 224
+    }
+  },
+  "apps/web/src/routes/games/Cover.test.tsx": {
+    "lines": 161,
+    "spans": {
+      "function describe('game covers')": 142
+    }
+  },
+  "apps/web/src/routes/games/GameDetail.test.tsx": {
+    "lines": 396,
+    "spans": {
+      "function describe('game detail')": 313
+    }
+  },
+  "apps/web/src/routes/games/GameModerationActions.test.tsx": {
+    "lines": 574,
+    "spans": {
+      "function openGames": 112
+    }
+  },
+  "apps/web/src/routes/games/GamesScreen.test.tsx": {
+    "lines": 1156,
+    "spans": {
+      "function describe('GamesScreen')": 778
+    }
+  },
+  "apps/web/src/routes/games/GamesScreen.tsx": {
+    "lines": 571,
+    "spans": {
+      "component GamesScreen": 448
+    }
+  },
+  "apps/web/src/routes/games/flip.test.ts": {
+    "lines": 248,
+    "spans": {
+      "function describe('glideTiles')": 210
+    }
+  },
+  "apps/web/src/routes/games/games-list.css": {
+    "lines": 583,
+    "spans": {}
+  },
+  "apps/web/src/routes/games/games.css": {
+    "lines": 589,
+    "spans": {}
+  },
+  "apps/web/src/routes/games/gamesCache.test.ts": {
+    "lines": 132,
+    "spans": {
+      "function describe('games cache')": 126
+    }
+  },
+  "apps/web/src/routes/games/useGridNav.test.ts": {
+    "lines": 167,
+    "spans": {
+      "function describe('useGridNav')": 157
+    }
+  },
+  "apps/web/src/routes/join/route.test.tsx": {
+    "lines": 186,
+    "spans": {
+      "function describe('JoinScreen')": 120
+    }
+  },
+  "apps/web/src/routes/live/LiveScreen.test.tsx": {
+    "lines": 377,
+    "spans": {
+      "function it('opens the authorized workspace generation at the linked scenario')": 104
+    }
+  },
+  "apps/web/src/routes/new/NewGameScreen.test.tsx": {
+    "lines": 740,
+    "spans": {
+      "function describe('NewGameScreen')": 637,
+      "function describe('NewGameScreen') > it('browses sound albums, plays a track and sends its review note into the brief')": 123
+    }
+  },
+  "apps/web/src/routes/new/NewGameScreen.tsx": {
+    "lines": 663,
+    "spans": {
+      "component NewGameScreen": 499
+    }
+  },
+  "apps/web/src/routes/new/StyleStep.test.tsx": {
+    "lines": 604,
+    "spans": {
+      "function describe('StyleStep')": 430
+    }
+  },
+  "apps/web/src/routes/new/adjust-save.ts": {
+    "lines": 155,
+    "spans": {
+      "function saveAdjustSelection": 124
+    }
+  },
+  "apps/web/src/routes/new/new-game-logo.ts": {
+    "lines": 257,
+    "spans": {
+      "function useNewGameLogo": 162
+    }
+  },
+  "apps/web/src/routes/new/new-prototype.css": {
+    "lines": 663,
+    "spans": {}
+  },
+  "apps/web/src/routes/new/new.css": {
+    "lines": 532,
+    "spans": {}
+  },
+  "apps/web/src/routes/new/useCreateGame.test.tsx": {
+    "lines": 172,
+    "spans": {
+      "function describe('useCreateGame')": 158
+    }
+  },
+  "apps/web/src/routes/review/ReviewScreen.test.tsx": {
+    "lines": 320,
+    "spans": {
+      "function describe('the decision screen with voice')": 184
+    }
+  },
+  "apps/web/src/routes/signin/SignInScreen.test.tsx": {
+    "lines": 335,
+    "spans": {
+      "function describe('SignInScreen') callback 3": 275
+    }
+  },
+  "apps/web/src/routes/title/TitleTown.test.tsx": {
+    "lines": 186,
+    "spans": {
+      "function describe('TitleTown')": 125
+    }
+  },
+  "apps/web/src/routes/title/crowd-path.test.ts": {
+    "lines": 115,
+    "spans": {
+      "function describe('crowd paths')": 112
+    }
+  },
+  "apps/web/src/tokens.css": {
+    "lines": 527,
+    "spans": {}
+  },
+  "apps/web/title-town/city.js": {
+    "lines": 962,
+    "spans": {}
+  },
+  "apps/web/title-town/earthbound.js": {
+    "lines": 518,
+    "spans": {
+      "function earthbound": 362
+    }
+  },
+  "apps/web/title-town/rampage.js": {
+    "lines": 810,
+    "spans": {
+      "function kaiju": 723
+    }
+  },
+  "apps/web/tools/preview-server.mjs": {
+    "lines": 243,
+    "spans": {
+      "function createPreviewServer": 131
+    }
+  },
+  "apps/web/tools/thumbnail-scene-3d.mjs": {
+    "lines": 1015,
+    "spans": {
+      "function buildSetShowcase": 118,
+      "function renderShowcase3d": 173
+    }
+  },
+  "games/samplers/smallscaleint/src/sampler.ts": {
+    "lines": 172,
+    "spans": {
+      "function sampleScene": 133
+    }
+  },
+  "ops/bin/ogm-qa-game-health.ts": {
+    "lines": 460,
+    "spans": {
+      "function main": 335
+    }
+  },
+  "ops/bin/ogm-qa-release-check.ts": {
+    "lines": 138,
+    "spans": {
+      "function main": 122
+    }
+  },
+  "ops/executor/core-batch.ts": {
+    "lines": 555,
+    "spans": {
+      "function build": 103
+    }
+  },
+  "ops/test/qa-game-play.sh": {
+    "lines": 762,
+    "spans": {}
+  },
+  "ops/test/qa-review-hook.sh": {
+    "lines": 532,
+    "spans": {}
+  },
+  "packages/aiur-client/src/client.ts": {
+    "lines": 647,
+    "spans": {
+      "function createAiurClient": 437
+    }
+  },
+  "packages/aiur-client/test/client.test.ts": {
+    "lines": 656,
+    "spans": {
+      "function describe('createAiurClient')": 622
+    }
+  },
+  "packages/aiur-client/test/events.test.ts": {
+    "lines": 517,
+    "spans": {
+      "function describe('subscribeEvents')": 388
+    }
+  },
+  "packages/asset-cards/src/atlas-page-query.ts": {
+    "lines": 122,
+    "spans": {
+      "function queryAtlasPage": 117
+    }
+  },
+  "packages/asset-cards/src/atlas.ts": {
+    "lines": 503,
+    "spans": {}
+  },
+  "packages/asset-cards/src/build.ts": {
+    "lines": 502,
+    "spans": {}
+  },
+  "packages/asset-cards/src/catalog-recover.ts": {
+    "lines": 414,
+    "spans": {
+      "function recoverCatalogCards": 184
+    }
+  },
+  "packages/asset-cards/src/catalog-snapshot.ts": {
+    "lines": 876,
+    "spans": {
+      "function searchPublishedCatalog": 103,
+      "function writeCatalogSnapshot": 149
+    }
+  },
+  "packages/asset-cards/src/catalog-taxonomy-page.ts": {
+    "lines": 195,
+    "spans": {
+      "function catalogTaxonomyPage": 122
+    }
+  },
+  "packages/asset-cards/src/catalog-uncarded.ts": {
+    "lines": 345,
+    "spans": {
+      "function indexUncardedPacks": 239,
+      "function indexUncardedPacks > worker": 185
+    }
+  },
+  "packages/asset-cards/src/catalog.ts": {
+    "lines": 1097,
+    "spans": {
+      "function buildCatalogSteps": 175,
+      "function searchCatalogPageSteps": 229
+    }
+  },
+  "packages/asset-cards/src/index-refresh.ts": {
+    "lines": 169,
+    "spans": {
+      "function refreshIndex": 102
+    }
+  },
+  "packages/asset-cards/src/taxonomy.ts": {
+    "lines": 302,
+    "spans": {
+      "function taxonomyTreeBuilder": 112
+    }
+  },
+  "packages/asset-cards/test/atlas.test.ts": {
+    "lines": 459,
+    "spans": {
+      "function describe('Pixel Art Atlas')": 372
+    }
+  },
+  "packages/asset-cards/test/catalog-snapshot.test.ts": {
+    "lines": 426,
+    "spans": {
+      "function describe('persisted catalogue search snapshot')": 290
+    }
+  },
+  "packages/asset-cards/test/catalog.test.ts": {
+    "lines": 491,
+    "spans": {
+      "function describe('asset catalogue projection')": 455
+    }
+  },
+  "packages/asset-cards/test/families.test.ts": {
+    "lines": 463,
+    "spans": {
+      "function describe('StyleFamilySchema')": 116,
+      "function describe('style-families.json')": 171
+    }
+  },
+  "packages/asset-cards/test/id-index.test.ts": {
+    "lines": 184,
+    "spans": {
+      "function describe('ID index')": 156
+    }
+  },
+  "packages/asset-cards/test/index.test.ts": {
+    "lines": 395,
+    "spans": {
+      "function describe('buildIndex')": 240,
+      "function describe('loadIndex')": 120
+    }
+  },
+  "packages/asset-cards/test/library.test.ts": {
+    "lines": 199,
+    "spans": {
+      "function describe('editorLibrary')": 119
+    }
+  },
+  "packages/asset-cards/test/search.test.ts": {
+    "lines": 582,
+    "spans": {
+      "function describe('search')": 478
+    }
+  },
+  "packages/asset-cards/test/sheet.test.ts": {
+    "lines": 116,
+    "spans": {
+      "function describe('writeSheet')": 106
+    }
+  },
+  "packages/asset-cards/test/taxonomy.test.ts": {
+    "lines": 213,
+    "spans": {
+      "function describe('asset taxonomy')": 207
+    }
+  },
+  "packages/asset-measure/test/font.test.ts": {
+    "lines": 249,
+    "spans": {
+      "function describe('measureFont categories')": 134
+    }
+  },
+  "packages/blob-store/test/fs-store.test.ts": {
+    "lines": 154,
+    "spans": {
+      "function describe('FsBlobStore')": 109
+    }
+  },
+  "packages/config/src/names.ts": {
+    "lines": 527,
+    "spans": {}
+  },
+  "packages/config/test/env-init.test.ts": {
+    "lines": 232,
+    "spans": {
+      "function describe('ogm-env-init')": 196
+    }
+  },
+  "packages/config/test/load-env.test.ts": {
+    "lines": 170,
+    "spans": {
+      "function describe('loadEnv')": 164
+    }
+  },
+  "packages/contracts/src/bridge.ts": {
+    "lines": 578,
+    "spans": {}
+  },
+  "packages/contracts/src/game-source.ts": {
+    "lines": 218,
+    "spans": {
+      "function checkDescription": 165
+    }
+  },
+  "packages/contracts/src/game.ts": {
+    "lines": 760,
+    "spans": {}
+  },
+  "packages/contracts/src/validate.ts": {
+    "lines": 150,
+    "spans": {
+      "function checkDocuments": 130
+    }
+  },
+  "packages/contracts/test/assets.test.ts": {
+    "lines": 131,
+    "spans": {
+      "function describe('assets contract')": 122
+    }
+  },
+  "packages/contracts/test/bridge.test.ts": {
+    "lines": 359,
+    "spans": {
+      "function describe('bridge contract')": 324
+    }
+  },
+  "packages/contracts/test/card.test.ts": {
+    "lines": 252,
+    "spans": {
+      "function describe('card schemas')": 246
+    }
+  },
+  "packages/contracts/test/credits.test.ts": {
+    "lines": 221,
+    "spans": {
+      "function describe('asset credits')": 152
+    }
+  },
+  "packages/contracts/test/game.test.ts": {
+    "lines": 264,
+    "spans": {
+      "function describe('game contract')": 231
+    }
+  },
+  "packages/contracts/test/handheld.test.ts": {
+    "lines": 249,
+    "spans": {
+      "function describe('handheld contract')": 141
+    }
+  },
+  "packages/contracts/test/input-profile.test.ts": {
+    "lines": 181,
+    "spans": {
+      "function describe('input profiles')": 170
+    }
+  },
+  "packages/contracts/test/owned-data.test.ts": {
+    "lines": 194,
+    "spans": {
+      "function describe('owned data declaration')": 170
+    }
+  },
+  "packages/contracts/test/ready-controls-forward.test.ts": {
+    "lines": 155,
+    "spans": {
+      "function describe('ready manifest from a game built on a newer core')": 112
+    }
+  },
+  "packages/contracts/test/review-rounds.test.ts": {
+    "lines": 137,
+    "spans": {
+      "function describe('review submissions')": 126
+    }
+  },
+  "packages/contracts/test/style-showcase-3d.test.ts": {
+    "lines": 149,
+    "spans": {
+      "function describe('3D set showcase contract')": 101
+    }
+  },
+  "packages/contracts/test/style-showcase.test.ts": {
+    "lines": 185,
+    "spans": {
+      "function describe('style showcase contracts')": 124
+    }
+  },
+  "packages/contracts/test/supported-games.test.ts": {
+    "lines": 166,
+    "spans": {
+      "function describe('supported games catalog')": 123
+    }
+  },
+  "packages/core-release/src/cli.ts": {
+    "lines": 251,
+    "spans": {
+      "function main": 161
+    }
+  },
+  "packages/core-release/src/diagnose.ts": {
+    "lines": 403,
+    "spans": {
+      "function diagnose": 276
+    }
+  },
+  "packages/core-release/test/cli.test.ts": {
+    "lines": 389,
+    "spans": {
+      "function describe('core-release publish')": 139,
+      "function describe('core-release switch')": 114
+    }
+  },
+  "packages/core-release/test/diagnose.test.ts": {
+    "lines": 271,
+    "spans": {
+      "function describe('diagnose')": 215
+    }
+  },
+  "packages/core-release/test/publish.test.ts": {
+    "lines": 382,
+    "spans": {
+      "function describe('publishPlan')": 123
+    }
+  },
+  "packages/core-release/test/switch.test.ts": {
+    "lines": 208,
+    "spans": {
+      "function describe('planSwitch')": 136
+    }
+  },
+  "packages/db/test/accounts-schema.test.ts": {
+    "lines": 128,
+    "spans": {
+      "function describe('accounts schema')": 116
+    }
+  },
+  "packages/db/test/design-schema.test.ts": {
+    "lines": 170,
+    "spans": {
+      "function describe('design-log schema')": 132
+    }
+  },
+  "packages/db/test/migrate.test.ts": {
+    "lines": 354,
+    "spans": {
+      "function describe('migrate')": 333,
+      "function describe('migrate') > it('applies the shipped migrations once and records them')": 177
+    }
+  },
+  "packages/design-log/src/reapply.ts": {
+    "lines": 264,
+    "spans": {
+      "function reapply": 168
+    }
+  },
+  "packages/design-log/src/scene.ts": {
+    "lines": 271,
+    "spans": {
+      "function commitScene": 111
+    }
+  },
+  "packages/design-log/test/merge.test.ts": {
+    "lines": 485,
+    "spans": {
+      "function describe('planMerge')": 225
+    }
+  },
+  "packages/design-log/test/reapply.test.ts": {
+    "lines": 375,
+    "spans": {
+      "function describe('reapply')": 259
+    }
+  },
+  "packages/design-log/test/reduce.test.ts": {
+    "lines": 321,
+    "spans": {
+      "function describe('reduce')": 259
+    }
+  },
+  "packages/design-log/test/replay.test.ts": {
+    "lines": 128,
+    "spans": {
+      "function describe('replay')": 120
+    }
+  },
+  "packages/design-log/test/scene.test.ts": {
+    "lines": 462,
+    "spans": {
+      "function describe('scene round trip between Kevin and agents')": 260
+    }
+  },
+  "packages/game-repo-template/templates/hooks.sh": {
+    "lines": 889,
+    "spans": {}
+  },
+  "packages/game-repo-template/test/daemon-files.test.ts": {
+    "lines": 695,
+    "spans": {
+      "function describe('after_create hook')": 595
+    }
+  },
+  "packages/game-repo-template/test/repo.test.ts": {
+    "lines": 140,
+    "spans": {
+      "function describe('renderRepoTemplate')": 101
+    }
+  },
+  "packages/game-repo-template/test/roles.test.ts": {
+    "lines": 142,
+    "spans": {
+      "function describe('ticket roles')": 128
+    }
+  },
+  "packages/gm-cli/src/assets-export/plan.ts": {
+    "lines": 585,
+    "spans": {
+      "function planAll": 121
+    }
+  },
+  "packages/gm-cli/src/commands/assets/allow.ts": {
+    "lines": 146,
+    "spans": {
+      "function run": 106
+    }
+  },
+  "packages/gm-cli/src/commands/assets/import.ts": {
+    "lines": 293,
+    "spans": {
+      "function run": 148
+    }
+  },
+  "packages/gm-cli/src/commands/assets/search.ts": {
+    "lines": 346,
+    "spans": {
+      "function run": 239
+    }
+  },
+  "packages/gm-cli/src/commands/assets/use.ts": {
+    "lines": 367,
+    "spans": {
+      "function run": 220
+    }
+  },
+  "packages/gm-cli/src/commands/build/assets.ts": {
+    "lines": 332,
+    "spans": {
+      "function run": 174
+    }
+  },
+  "packages/gm-cli/src/commands/build/assets/manifest.ts": {
+    "lines": 228,
+    "spans": {
+      "function assembleManifest": 178
+    }
+  },
+  "packages/gm-cli/src/commands/capture/shell.ts": {
+    "lines": 198,
+    "spans": {
+      "function run": 110
+    }
+  },
+  "packages/gm-cli/src/commands/check/assets.ts": {
+    "lines": 445,
+    "spans": {
+      "function run": 256
+    }
+  },
+  "packages/gm-cli/src/commands/check/index.ts": {
+    "lines": 475,
+    "spans": {
+      "function run": 184,
+      "function ticketGate": 116
+    }
+  },
+  "packages/gm-cli/src/commands/command/request.ts": {
+    "lines": 694,
+    "spans": {
+      "function requestCommand": 331
+    }
+  },
+  "packages/gm-cli/src/commands/decisions/raise.ts": {
+    "lines": 176,
+    "spans": {
+      "function run": 148
+    }
+  },
+  "packages/gm-cli/src/commands/design/parity.ts": {
+    "lines": 352,
+    "spans": {
+      "function run": 303
+    }
+  },
+  "packages/gm-cli/src/commands/look/check.ts": {
+    "lines": 711,
+    "spans": {
+      "function run": 495
+    }
+  },
+  "packages/gm-cli/src/commands/look/judge.ts": {
+    "lines": 164,
+    "spans": {
+      "function run": 136
+    }
+  },
+  "packages/gm-cli/src/commands/look/scope.ts": {
+    "lines": 196,
+    "spans": {
+      "function run": 174
+    }
+  },
+  "packages/gm-cli/src/commands/look/score.ts": {
+    "lines": 130,
+    "spans": {
+      "function run": 103
+    }
+  },
+  "packages/gm-cli/src/commands/look/shell.ts": {
+    "lines": 371,
+    "spans": {
+      "function run": 304
+    }
+  },
+  "packages/gm-cli/src/commands/packs/import.ts": {
+    "lines": 138,
+    "spans": {
+      "function run": 103
+    }
+  },
+  "packages/gm-cli/src/commands/packs/tag.ts": {
+    "lines": 274,
+    "spans": {
+      "function run": 139
+    }
+  },
+  "packages/gm-cli/src/commands/preview/index.ts": {
+    "lines": 244,
+    "spans": {
+      "function run": 199
+    }
+  },
+  "packages/gm-cli/src/commands/publish/index.ts": {
+    "lines": 1517,
+    "spans": {
+      "function run": 1236
+    }
+  },
+  "packages/gm-cli/src/commands/qa/cards-check.ts": {
+    "lines": 191,
+    "spans": {
+      "function run": 158
+    }
+  },
+  "packages/gm-cli/src/commands/qa/catalogue-check.ts": {
+    "lines": 345,
+    "spans": {
+      "function run": 298
+    }
+  },
+  "packages/gm-cli/src/commands/qa/games-cache.ts": {
+    "lines": 441,
+    "spans": {
+      "function run": 400,
+      "function run > withGamesCacheBrowser callback 2": 334
+    }
+  },
+  "packages/gm-cli/src/commands/qa/health-check.ts": {
+    "lines": 808,
+    "spans": {
+      "function run": 721,
+      "function run > on('response')": 103
+    }
+  },
+  "packages/gm-cli/src/commands/qa/new-game-e2e.ts": {
+    "lines": 238,
+    "spans": {
+      "function run": 159
+    }
+  },
+  "packages/gm-cli/src/commands/qa/play-check.ts": {
+    "lines": 905,
+    "spans": {
+      "function runViewport": 679
+    }
+  },
+  "packages/gm-cli/src/commands/qa/playtest.ts": {
+    "lines": 188,
+    "spans": {
+      "function run": 145
+    }
+  },
+  "packages/gm-cli/src/commands/qa/resume-check.ts": {
+    "lines": 596,
+    "spans": {
+      "function run": 561,
+      "function run > VIEWPORTS.map callback 1": 436,
+      "function run > VIEWPORTS.map callback 1 > runViewport": 425
+    }
+  },
+  "packages/gm-cli/src/commands/qa/review-e2e.ts": {
+    "lines": 161,
+    "spans": {
+      "function run": 122
+    }
+  },
+  "packages/gm-cli/src/commands/review/post.ts": {
+    "lines": 247,
+    "spans": {
+      "function run": 218
+    }
+  },
+  "packages/gm-cli/src/commands/run/index.ts": {
+    "lines": 447,
+    "spans": {
+      "function run": 172
+    }
+  },
+  "packages/gm-cli/src/commands/scenery/render.ts": {
+    "lines": 143,
+    "spans": {
+      "function run": 123
+    }
+  },
+  "packages/gm-cli/src/commands/sprite-forge/promote.ts": {
+    "lines": 431,
+    "spans": {
+      "function run": 368
+    }
+  },
+  "packages/gm-cli/src/commands/sprite-forge/rerun.ts": {
+    "lines": 120,
+    "spans": {
+      "function run": 102
+    }
+  },
+  "packages/gm-cli/src/commands/sprite/from-model.ts": {
+    "lines": 278,
+    "spans": {
+      "function run": 195,
+      "function run > withSpriteLock callback 2": 163
+    }
+  },
+  "packages/gm-cli/src/commands/verify/scene.ts": {
+    "lines": 188,
+    "spans": {
+      "function run": 102
+    }
+  },
+  "packages/gm-cli/src/commands/work/pr-check.ts": {
+    "lines": 166,
+    "spans": {
+      "function run": 130
+    }
+  },
+  "packages/gm-cli/src/commands/work/search.ts": {
+    "lines": 248,
+    "spans": {
+      "function run": 145
+    }
+  },
+  "packages/gm-cli/src/controls-check.ts": {
+    "lines": 117,
+    "spans": {
+      "function checkControls": 103
+    }
+  },
+  "packages/gm-cli/src/external-import/import.ts": {
+    "lines": 678,
+    "spans": {
+      "function buildImport": 149,
+      "function forkImport": 208
+    }
+  },
+  "packages/gm-cli/src/fork-build.ts": {
+    "lines": 705,
+    "spans": {
+      "function buildForkSnapshot": 426
+    }
+  },
+  "packages/gm-cli/src/game-ui-analysis.ts": {
+    "lines": 335,
+    "spans": {
+      "function referencesLibrary": 116
+    }
+  },
+  "packages/gm-cli/src/game-ui-pr-check.ts": {
+    "lines": 176,
+    "spans": {
+      "function gameUiPrCheck": 116
+    }
+  },
+  "packages/gm-cli/src/handheld/validate.ts": {
+    "lines": 305,
+    "spans": {
+      "function validateLayout": 200
+    }
+  },
+  "packages/gm-cli/src/image-slots-check.ts": {
+    "lines": 210,
+    "spans": {
+      "function checkImageSlots": 182
+    }
+  },
+  "packages/gm-cli/src/live-build.ts": {
+    "lines": 129,
+    "spans": {
+      "function buildLiveSnapshot": 102
+    }
+  },
+  "packages/gm-cli/src/look/parity-app-live.ts": {
+    "lines": 274,
+    "spans": {
+      "function captureApp": 148
+    }
+  },
+  "packages/gm-cli/src/look/parity-app.ts": {
+    "lines": 222,
+    "spans": {
+      "function appParity": 190
+    }
+  },
+  "packages/gm-cli/src/look/parity-design.ts": {
+    "lines": 369,
+    "spans": {
+      "function captureDesign": 140
+    }
+  },
+  "packages/gm-cli/src/look/parity-live.ts": {
+    "lines": 156,
+    "spans": {
+      "function captureLive": 143
+    }
+  },
+  "packages/gm-cli/src/look/profile-check.ts": {
+    "lines": 140,
+    "spans": {
+      "function profileChecks": 129,
+      "function profileChecks > entries.map callback 1": 104
+    }
+  },
+  "packages/gm-cli/src/offline-export/bundle.ts": {
+    "lines": 204,
+    "spans": {
+      "function bundleOfflinePage": 119
+    }
+  },
+  "packages/gm-cli/src/packs/cards.ts": {
+    "lines": 266,
+    "spans": {
+      "function createCards": 114
+    }
+  },
+  "packages/gm-cli/src/packs/importer.ts": {
+    "lines": 568,
+    "spans": {
+      "function importPack": 322
+    }
+  },
+  "packages/gm-cli/src/packs/model-preview.ts": {
+    "lines": 142,
+    "spans": {
+      "function runWorker": 104
+    }
+  },
+  "packages/gm-cli/src/packs/tag.ts": {
+    "lines": 691,
+    "spans": {
+      "function discoverTagTargets": 161,
+      "function prepareVisualPreviews": 146
+    }
+  },
+  "packages/gm-cli/src/packs/unity/assemble.ts": {
+    "lines": 174,
+    "spans": {
+      "function assemblePackBuilding": 153
+    }
+  },
+  "packages/gm-cli/src/packs/unity/color-factor.ts": {
+    "lines": 205,
+    "spans": {
+      "function createScalarFactor": 136,
+      "function createScalarFactor > scalarFactor": 127
+    }
+  },
+  "packages/gm-cli/src/packs/unity/material.ts": {
+    "lines": 278,
+    "spans": {
+      "function parseUnitySurface": 201,
+      "function parseUnitySurface > resolve": 129
+    }
+  },
+  "packages/gm-cli/src/packs/unity/overrides.ts": {
+    "lines": 129,
+    "spans": {
+      "function applyPrefabOverrides": 120
+    }
+  },
+  "packages/gm-cli/src/packs/unity/plan.ts": {
+    "lines": 273,
+    "spans": {
+      "function planUnityAssembly": 180,
+      "function planUnityAssembly > selected.map callback 1 (occurrence 2)": 152,
+      "function planUnityAssembly > selected.map callback 1 (occurrence 2) > surfaces": 124
+    }
+  },
+  "packages/gm-cli/src/packs/unity/shader-alpha.ts": {
+    "lines": 156,
+    "spans": {
+      "function shaderGraphAlpha": 117
+    }
+  },
+  "packages/gm-cli/src/packs/unity/shadergraph.ts": {
+    "lines": 651,
+    "spans": {
+      "function shaderGraphBase": 563,
+      "function shaderGraphBase > visit": 523
+    }
+  },
+  "packages/gm-cli/src/packs/unity/subgraphs.ts": {
+    "lines": 320,
+    "spans": {
+      "function inlineUnitySubgraphs": 290,
+      "function inlineUnitySubgraphs > expand": 284
+    }
+  },
+  "packages/gm-cli/src/packs/unity/uv-affine.ts": {
+    "lines": 273,
+    "spans": {
+      "function compileUvAffine": 210,
+      "function compileUvAffine > resolve": 170
+    }
+  },
+  "packages/gm-cli/src/packs/unity/weight-expression.ts": {
+    "lines": 250,
+    "spans": {
+      "function compileWeightExpression": 209,
+      "function compileWeightExpression > resolve": 185
+    }
+  },
+  "packages/gm-cli/src/packs/unity/world-uv.ts": {
+    "lines": 217,
+    "spans": {
+      "function compileWorldUv": 185,
+      "function compileWorldUv > resolve": 171
+    }
+  },
+  "packages/gm-cli/src/packs/workers.ts": {
+    "lines": 188,
+    "spans": {
+      "function runJsonWorker": 102
+    }
+  },
+  "packages/gm-cli/src/pixel-scale-check.ts": {
+    "lines": 208,
+    "spans": {
+      "function checkPixelScale": 169
+    }
+  },
+  "packages/gm-cli/src/play-area-check.ts": {
+    "lines": 210,
+    "spans": {
+      "function checkPlayArea": 172
+    }
+  },
+  "packages/gm-cli/src/portable-check-source.ts": {
+    "lines": 263,
+    "spans": {
+      "function checkPortableSource": 176
+    }
+  },
+  "packages/gm-cli/src/portable-check.test.ts": {
+    "lines": 289,
+    "spans": {
+      "function describe('profile selection and inputs')": 108
+    }
+  },
+  "packages/gm-cli/src/portable-export/bundle.ts": {
+    "lines": 298,
+    "spans": {
+      "function exportPortable": 158
+    }
+  },
+  "packages/gm-cli/src/pr-review-check.ts": {
+    "lines": 149,
+    "spans": {
+      "function checkPrReview": 107
+    }
+  },
+  "packages/gm-cli/src/preferences.ts": {
+    "lines": 293,
+    "spans": {
+      "function validatePreferences": 104
+    }
+  },
+  "packages/gm-cli/src/publish-assets.ts": {
+    "lines": 226,
+    "spans": {
+      "function stagePublishAssets": 101
+    }
+  },
+  "packages/gm-cli/src/qa-app-routes.ts": {
+    "lines": 132,
+    "spans": {
+      "function checkAppRoute": 113
+    }
+  },
+  "packages/gm-cli/src/qa-catalogue-browse.ts": {
+    "lines": 244,
+    "spans": {
+      "function checkCatalogueBrowse": 153
+    }
+  },
+  "packages/gm-cli/src/qa-executor-voice.ts": {
+    "lines": 276,
+    "spans": {
+      "function executorVoiceE2e": 150
+    }
+  },
+  "packages/gm-cli/src/qa-new-game-folder-github.ts": {
+    "lines": 256,
+    "spans": {
+      "function createQaFolderGit": 238
+    }
+  },
+  "packages/gm-cli/src/qa-new-game-open-pulls.ts": {
+    "lines": 224,
+    "spans": {
+      "function closeQaScopePulls": 214,
+      "function closeQaScopePulls > targets": 170
+    }
+  },
+  "packages/gm-cli/src/qa-new-game-run.ts": {
+    "lines": 122,
+    "spans": {
+      "function runNewGameQa": 101
+    }
+  },
+  "packages/gm-cli/src/qa-new-game-steps.ts": {
+    "lines": 153,
+    "spans": {
+      "function newGameSteps": 132
+    }
+  },
+  "packages/gm-cli/src/qa-play-check.ts": {
+    "lines": 581,
+    "spans": {}
+  },
+  "packages/gm-cli/src/qa-review-e2e.ts": {
+    "lines": 390,
+    "spans": {
+      "function runViewport": 248
+    }
+  },
+  "packages/gm-cli/src/qa-ticket-chat.ts": {
+    "lines": 160,
+    "spans": {
+      "function ticketChat": 122
+    }
+  },
+  "packages/gm-cli/src/qa-voice-e2e.ts": {
+    "lines": 641,
+    "spans": {
+      "function installFakeMic": 107,
+      "function voiceE2e": 165
+    }
+  },
+  "packages/gm-cli/src/run.ts": {
+    "lines": 146,
+    "spans": {
+      "function run": 101
+    }
+  },
+  "packages/gm-cli/src/scene-check/placement.ts": {
+    "lines": 187,
+    "spans": {
+      "function naturalPlacement": 125
+    }
+  },
+  "packages/gm-cli/src/scene-check/read.ts": {
+    "lines": 251,
+    "spans": {
+      "function readTiledScene": 170
+    }
+  },
+  "packages/gm-cli/src/skills/pack.ts": {
+    "lines": 543,
+    "spans": {}
+  },
+  "packages/gm-cli/test/assets-allow.test.ts": {
+    "lines": 236,
+    "spans": {
+      "function describe('gm assets allow')": 209
+    }
+  },
+  "packages/gm-cli/test/assets-atlas.test.ts": {
+    "lines": 308,
+    "spans": {
+      "function describe('gm assets Pixel Art Atlas')": 187
+    }
+  },
+  "packages/gm-cli/test/assets-export.test.ts": {
+    "lines": 1140,
+    "spans": {
+      "function describe('gm assets export --used')": 140,
+      "function describe('gm assets import refusals')": 109,
+      "function describe('gm assets import')": 132
+    }
+  },
+  "packages/gm-cli/test/assets-list-references.test.ts": {
+    "lines": 127,
+    "spans": {
+      "function describe(\"the game's asset list\")": 103
+    }
+  },
+  "packages/gm-cli/test/assets-register.test.ts": {
+    "lines": 249,
+    "spans": {
+      "function describe('gm assets register keeps tier-3 bytes in the blob store (D-ASSETS-REFERENCE)')": 139
+    }
+  },
+  "packages/gm-cli/test/assets-use.test.ts": {
+    "lines": 548,
+    "spans": {
+      "function describe('gm assets use')": 472
+    }
+  },
+  "packages/gm-cli/test/assets-variant.test.ts": {
+    "lines": 291,
+    "spans": {
+      "function describe('gm assets variant makes a t3 clone and never touches the original')": 224
+    }
+  },
+  "packages/gm-cli/test/assets-vendor.test.ts": {
+    "lines": 163,
+    "spans": {
+      "function describe('gm assets vendor')": 132
+    }
+  },
+  "packages/gm-cli/test/assets.test.ts": {
+    "lines": 241,
+    "spans": {
+      "function describe('gm assets facets, info, sheet, list')": 151
+    }
+  },
+  "packages/gm-cli/test/blocklist.test.ts": {
+    "lines": 235,
+    "spans": {
+      "function describe('gm packs blocklist')": 207
+    }
+  },
+  "packages/gm-cli/test/budget.test.ts": {
+    "lines": 178,
+    "spans": {
+      "function describe('portable asset budgets')": 141
+    }
+  },
+  "packages/gm-cli/test/build-assets-audio-retry.test.ts": {
+    "lines": 182,
+    "spans": {
+      "function describe('gm build assets audio conversion under load')": 130
+    }
+  },
+  "packages/gm-cli/test/build-assets-content-addressed.test.ts": {
+    "lines": 306,
+    "spans": {
+      "function describe('gm build assets content addresses')": 116
+    }
+  },
+  "packages/gm-cli/test/build-assets-mini-recipes.test.ts": {
+    "lines": 214,
+    "spans": {
+      "function describe('mini asset recipes')": 175
+    }
+  },
+  "packages/gm-cli/test/build-assets-safety.test.ts": {
+    "lines": 192,
+    "spans": {
+      "function describe('gm build assets safety boundaries')": 136
+    }
+  },
+  "packages/gm-cli/test/build-assets-shared-cache.test.ts": {
+    "lines": 232,
+    "spans": {
+      "function describe('gm build assets shared host cache')": 147
+    }
+  },
+  "packages/gm-cli/test/build-assets-sources.test.ts": {
+    "lines": 229,
+    "spans": {
+      "function describe('gm build assets sources')": 152
+    }
+  },
+  "packages/gm-cli/test/build-assets.test.ts": {
+    "lines": 825,
+    "spans": {
+      "function describe('gm build assets')": 516,
+      "function describe('gm build assets') > it('builds tiered assets, validates the manifest, preserves metadata, and reuses the cache')": 185
+    }
+  },
+  "packages/gm-cli/test/build.test.ts": {
+    "lines": 152,
+    "spans": {
+      "function describe('gm build')": 104
+    }
+  },
+  "packages/gm-cli/test/capture-shell.test.ts": {
+    "lines": 127,
+    "spans": {
+      "function describe('gm capture shell')": 120
+    }
+  },
+  "packages/gm-cli/test/chat.test.ts": {
+    "lines": 136,
+    "spans": {
+      "function describe('gm chat post')": 112
+    }
+  },
+  "packages/gm-cli/test/check-assets.test.ts": {
+    "lines": 778,
+    "spans": {
+      "function describe('gm check assets')": 725,
+      "function describe('gm check assets') > describe('--artifact (the API release rights check runs it in the build output)')": 133,
+      "function describe('gm check assets') > describe('--export')": 440
+    }
+  },
+  "packages/gm-cli/test/check-audio.test.ts": {
+    "lines": 125,
+    "spans": {
+      "function call('measures rendered audio and enforces -18 LUFS ±2 and -1 dBFS true peak')": 103
+    }
+  },
+  "packages/gm-cli/test/command.test.ts": {
+    "lines": 1112,
+    "spans": {
+      "function describe('gm command request')": 985
+    }
+  },
+  "packages/gm-cli/test/context.test.ts": {
+    "lines": 476,
+    "spans": {
+      "function describe('gm context')": 175
+    }
+  },
+  "packages/gm-cli/test/decide-answered.test.ts": {
+    "lines": 342,
+    "spans": {
+      "function describe('gm decide against answered decisions') callback 3": 238
+    }
+  },
+  "packages/gm-cli/test/decide.test.ts": {
+    "lines": 344,
+    "spans": {
+      "function describe('gm decide')": 257
+    }
+  },
+  "packages/gm-cli/test/decisions-chat-answer.test.ts": {
+    "lines": 143,
+    "spans": {
+      "function describe('gm decisions answer with a chat quote') callback 3": 106
+    }
+  },
+  "packages/gm-cli/test/decisions.test.ts": {
+    "lines": 866,
+    "spans": {
+      "function describe('gm decisions')": 820
+    }
+  },
+  "packages/gm-cli/test/energy.test.ts": {
+    "lines": 187,
+    "spans": {
+      "function describe('gm energy')": 104
+    }
+  },
+  "packages/gm-cli/test/export-blockers.test.ts": {
+    "lines": 368,
+    "spans": {
+      "function describe('exportBlockers')": 300
+    }
+  },
+  "packages/gm-cli/test/external-import/import.test.ts": {
+    "lines": 1103,
+    "spans": {
+      "function describe('external game import')": 150,
+      "function fixture": 133
+    }
+  },
+  "packages/gm-cli/test/fork-preview.test.ts": {
+    "lines": 425,
+    "spans": {
+      "function it('builds the changed root source with npm and sends the fork game and branch snapshot to the relay')": 128
+    }
+  },
+  "packages/gm-cli/test/game-ui-pr-check.test.ts": {
+    "lines": 756,
+    "spans": {}
+  },
+  "packages/gm-cli/test/gates.test.ts": {
+    "lines": 504,
+    "spans": {
+      "function describe('gm check')": 299
+    }
+  },
+  "packages/gm-cli/test/gm-asset-showcase.test.ts": {
+    "lines": 117,
+    "spans": {
+      "function describe('gm asset showcase workflow')": 105
+    }
+  },
+  "packages/gm-cli/test/handheld-layout.test.ts": {
+    "lines": 556,
+    "spans": {
+      "function describe('handheld SD layouts')": 429
+    }
+  },
+  "packages/gm-cli/test/handheld-pack.test.ts": {
+    "lines": 243,
+    "spans": {
+      "function describe('Mini pak')": 149
+    }
+  },
+  "packages/gm-cli/test/image-compose.test.ts": {
+    "lines": 264,
+    "spans": {
+      "function describe('layered image composition')": 241
+    }
+  },
+  "packages/gm-cli/test/image-slots-check.test.ts": {
+    "lines": 315,
+    "spans": {
+      "function describe('creator-visible image slots')": 282
+    }
+  },
+  "packages/gm-cli/test/ledger-game-dir.test.ts": {
+    "lines": 139,
+    "spans": {
+      "function describe('gameDir')": 123
+    }
+  },
+  "packages/gm-cli/test/look-check.test.ts": {
+    "lines": 1114,
+    "spans": {
+      "function describe('changed look checks') callback 3": 553,
+      "function describe('changed look checks') callback 3 > it('replays scoped screen evidence in a fresh checkout')": 117,
+      "function describe('gm look check with approved targets') callback 3": 260,
+      "function describe('gm look check') callback 3": 200
+    }
+  },
+  "packages/gm-cli/test/look-judge.test.ts": {
+    "lines": 278,
+    "spans": {
+      "function describe('gm look judge')": 209
+    }
+  },
+  "packages/gm-cli/test/look-profile.test.ts": {
+    "lines": 324,
+    "spans": {
+      "function describe('look profile')": 307,
+      "function describe('look profile') > it('runs declared profiles inside look check and fails malformed declarations')": 132
+    }
+  },
+  "packages/gm-cli/test/look-shell.test.ts": {
+    "lines": 598,
+    "spans": {
+      "function describe('gm look shell')": 483
+    }
+  },
+  "packages/gm-cli/test/maps-import.test.ts": {
+    "lines": 279,
+    "spans": {
+      "function describe('gm maps import')": 227
+    }
+  },
+  "packages/gm-cli/test/maps-search.test.ts": {
+    "lines": 413,
+    "spans": {
+      "function describe('gm maps index')": 104,
+      "function describe('gm maps search')": 138
+    }
+  },
+  "packages/gm-cli/test/new.test.ts": {
+    "lines": 384,
+    "spans": {
+      "function describe('gm new')": 339
+    }
+  },
+  "packages/gm-cli/test/options-replay.test.ts": {
+    "lines": 343,
+    "spans": {
+      "function describe('a rejected option never comes back')": 268,
+      "function describe('a rejected option never comes back') > it('withdraws the sibling Command and refuses the same options in a new session')": 266
+    }
+  },
+  "packages/gm-cli/test/options.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function describe('gm options reject')": 113
+    }
+  },
+  "packages/gm-cli/test/packs-discovery.test.ts": {
+    "lines": 242,
+    "spans": {
+      "function describe('pack discovery')": 227
+    }
+  },
+  "packages/gm-cli/test/packs-import.test.ts": {
+    "lines": 418,
+    "spans": {
+      "function describe('gm packs import')": 383
+    }
+  },
+  "packages/gm-cli/test/packs-index.test.ts": {
+    "lines": 168,
+    "spans": {
+      "function describe('gm packs index')": 109
+    }
+  },
+  "packages/gm-cli/test/packs-sync.test.ts": {
+    "lines": 437,
+    "spans": {
+      "function describe('gm packs sync')": 376
+    }
+  },
+  "packages/gm-cli/test/packs-tag-previews.test.ts": {
+    "lines": 396,
+    "spans": {
+      "function describe('prepareVisualPreviews')": 296
+    }
+  },
+  "packages/gm-cli/test/packs-tag.test.ts": {
+    "lines": 583,
+    "spans": {
+      "function describe('gm packs tag')": 509
+    }
+  },
+  "packages/gm-cli/test/packs-unity-assemble.test.ts": {
+    "lines": 216,
+    "spans": {
+      "function it('publishes a measured building card inheriting confirmed pack rights and refuses mixed-rights packs')": 167
+    }
+  },
+  "packages/gm-cli/test/packs-unity-bake.test.ts": {
+    "lines": 177,
+    "spans": {
+      "function call('bakes two distinct UV layers into the correct mesh coordinates (requires Blender and NumPy)')": 146
+    }
+  },
+  "packages/gm-cli/test/packs-unity-black-mask.test.ts": {
+    "lines": 119,
+    "spans": {
+      "function it('uses a null black texture property only for known RGB mask channels')": 115
+    }
+  },
+  "packages/gm-cli/test/packs-unity-export.test.ts": {
+    "lines": 677,
+    "spans": {
+      "function call('exports a transformed FBX and refuses to replace an existing GLB (requires Blender and NumPy)')": 641
+    }
+  },
+  "packages/gm-cli/test/packs-unity-plan-blend.test.ts": {
+    "lines": 419,
+    "spans": {
+      "function it('resolves texture paths inside blended graph terms')": 413
+    }
+  },
+  "packages/gm-cli/test/packs-unity-plan.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function it('resolves mesh and material GUIDs and refuses missing model metadata')": 143
+    }
+  },
+  "packages/gm-cli/test/packs-unity-shadergraph.test.ts": {
+    "lines": 321,
+    "spans": {
+      "function it('resolves interpolation endpoints and represents intermediate blending')": 101
+    }
+  },
+  "packages/gm-cli/test/packs-unity-uv-affine.test.ts": {
+    "lines": 117,
+    "spans": {
+      "function it('resolves material-driven tiling, offsets and clockwise Unity rotation into texture coordinates')": 113
+    }
+  },
+  "packages/gm-cli/test/packs-unpack.test.ts": {
+    "lines": 196,
+    "spans": {
+      "function describe('unpack')": 173
+    }
+  },
+  "packages/gm-cli/test/packs-workers.test.ts": {
+    "lines": 180,
+    "spans": {
+      "function describe('pack workers')": 164
+    }
+  },
+  "packages/gm-cli/test/parity-app.browser.test.ts": {
+    "lines": 618,
+    "spans": {}
+  },
+  "packages/gm-cli/test/parity-check.test.ts": {
+    "lines": 155,
+    "spans": {
+      "function call('requires passing part scores for the current head and unchanged design inputs in a $layout') callback 3": 140
+    }
+  },
+  "packages/gm-cli/test/parity-command.browser.test.ts": {
+    "lines": 148,
+    "spans": {
+      "function call('skips the undesigned 844x390 and $name')": 111
+    }
+  },
+  "packages/gm-cli/test/plan-premises.test.ts": {
+    "lines": 227,
+    "spans": {
+      "function describe('gm plan premises')": 131
+    }
+  },
+  "packages/gm-cli/test/portable-export-fixture.ts": {
+    "lines": 186,
+    "spans": {
+      "function portableFixture": 175
+    }
+  },
+  "packages/gm-cli/test/portable-export.test.ts": {
+    "lines": 129,
+    "spans": {
+      "function describe('gm export --profile')": 117
+    }
+  },
+  "packages/gm-cli/test/preview.test.ts": {
+    "lines": 156,
+    "spans": {
+      "function describe('gm preview')": 145,
+      "function describe('gm preview') > call('uploads with %s credentials (gallery: %s, proof: %s)')": 133
+    }
+  },
+  "packages/gm-cli/test/publish.test.ts": {
+    "lines": 1867,
+    "spans": {
+      "function beforeAll callback 1": 348,
+      "function beforeAll callback 1 > createServer callback 1": 108,
+      "function beforeAll callback 1 > createServer callback 1 > on('end')": 104,
+      "function describe('gm publish')": 1261,
+      "function describe('gm publish') > it('builds a standalone npm fork in the same offline sandbox and records the matching checks')": 145
+    }
+  },
+  "packages/gm-cli/test/qa-catalogue-browse.browser.test.ts": {
+    "lines": 180,
+    "spans": {
+      "function run": 125,
+      "function run > context.route callback 2": 105
+    }
+  },
+  "packages/gm-cli/test/qa-concurrent-frame-control.test.ts": {
+    "lines": 256,
+    "spans": {
+      "function describe('concurrent frame evidence')": 243
+    }
+  },
+  "packages/gm-cli/test/qa-frame-check.test.ts": {
+    "lines": 169,
+    "spans": {
+      "function describe('frame check verdict')": 140
+    }
+  },
+  "packages/gm-cli/test/qa-games-cache-launch.test.ts": {
+    "lines": 159,
+    "spans": {
+      "function call('measures authenticated frame transfers; current asset available: %s')": 107
+    }
+  },
+  "packages/gm-cli/test/qa-games-cache.test.ts": {
+    "lines": 195,
+    "spans": {
+      "function describe('gm qa games-cache report')": 178
+    }
+  },
+  "packages/gm-cli/test/qa-health-check.browser.test.ts": {
+    "lines": 618,
+    "spans": {
+      "function beforeAll callback 1": 122,
+      "function describe('real tile-to-pause check')": 433
+    }
+  },
+  "packages/gm-cli/test/qa-health-check.test.ts": {
+    "lines": 529,
+    "spans": {
+      "function describe('health check diagnostics')": 417,
+      "function describe('health check diagnostics') > call('records evidence from $base for $file')": 120
+    }
+  },
+  "packages/gm-cli/test/qa-new-game-folder-github.test.ts": {
+    "lines": 135,
+    "spans": {
+      "function describe('QA folder GitHub adapter')": 130
+    }
+  },
+  "packages/gm-cli/test/qa-new-game-open-pulls.test.ts": {
+    "lines": 245,
+    "spans": {
+      "function describe('QA scope pull cleanup')": 242
+    }
+  },
+  "packages/gm-cli/test/qa-new-game-run.test.ts": {
+    "lines": 155,
+    "spans": {
+      "function describe('New Game QA recovery')": 148
+    }
+  },
+  "packages/gm-cli/test/qa-play-check.test.ts": {
+    "lines": 586,
+    "spans": {
+      "function describe('qa play-check frames')": 141,
+      "function describe('qa play-check verdict')": 313
+    }
+  },
+  "packages/gm-cli/test/qa-play-command.test.ts": {
+    "lines": 1149,
+    "spans": {
+      "function describe('qa play-check published build')": 1112,
+      "function describe('qa play-check published build') > call('checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick wait $stickWait, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest, tap timeout $tapTimeout, failed tap probe $tapProbeFailed)')": 436,
+      "function describe('qa play-check published build') > call('checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick wait $stickWait, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest, tap timeout $tapTimeout, failed tap probe $tapProbeFailed)') > newContext": 118,
+      "function describe('qa play-check published build') > call('classifies %s failures and cleans up the browser')": 235
+    }
+  },
+  "packages/gm-cli/test/qa-play-record.test.ts": {
+    "lines": 182,
+    "spans": {
+      "function describe('play-check verdict records (#2150)')": 127
+    }
+  },
+  "packages/gm-cli/test/qa-play-release.test.ts": {
+    "lines": 173,
+    "spans": {
+      "function describe('scoped candidate play')": 145
+    }
+  },
+  "packages/gm-cli/test/qa-resume-command.test.ts": {
+    "lines": 1198,
+    "spans": {
+      "function call('classifies %s request evidence when the sample control is starved')": 112,
+      "function call('classifies resume with rendered control %i fps (expected=%i, lost=%s, capture failure=%s, swapped=%s, late=%s)')": 133,
+      "function it('keeps a confirmed phone failure when the tablet control is inconclusive')": 116
+    }
+  },
+  "packages/gm-cli/test/qa-review-e2e.test.ts": {
+    "lines": 762,
+    "spans": {
+      "function runAnswerReceiptCase": 166
+    }
+  },
+  "packages/gm-cli/test/qa-voice-e2e.test.ts": {
+    "lines": 625,
+    "spans": {
+      "function call('checks ticket dictation and %s audio')": 128
+    }
+  },
+  "packages/gm-cli/test/qa.test.ts": {
+    "lines": 244,
+    "spans": {
+      "function describe('gm qa usage')": 119
+    }
+  },
+  "packages/gm-cli/test/rules.test.ts": {
+    "lines": 185,
+    "spans": {
+      "function describe('asset refusal rules')": 124
+    }
+  },
+  "packages/gm-cli/test/scene-remote.test.ts": {
+    "lines": 311,
+    "spans": {
+      "function describe('gm scene through the shared store')": 156
+    }
+  },
+  "packages/gm-cli/test/scene.test.ts": {
+    "lines": 236,
+    "spans": {
+      "function describe('gm scene pull / push')": 131
+    }
+  },
+  "packages/gm-cli/test/search-family.test.ts": {
+    "lines": 195,
+    "spans": {
+      "function describe('gm assets search in a game repo (R55 family default)')": 113
+    }
+  },
+  "packages/gm-cli/test/skills-roles.test.ts": {
+    "lines": 356,
+    "spans": {
+      "function describe('gm plan check')": 255,
+      "function describe('gm plan check') > it('rejects malformed inventories and incomplete decision links in game tickets')": 129
+    }
+  },
+  "packages/gm-cli/test/skills-sync.test.ts": {
+    "lines": 391,
+    "spans": {
+      "function describe('gm skills sync')": 322
+    }
+  },
+  "packages/gm-cli/test/sprite-forge.test.ts": {
+    "lines": 524,
+    "spans": {
+      "function describe('sprite forge')": 391
+    }
+  },
+  "packages/gm-cli/test/ticket-lane-gates.test.ts": {
+    "lines": 633,
+    "spans": {
+      "function describe('gm check ticket lanes')": 581
+    }
+  },
+  "packages/gm-cli/test/tools-game-scope.test.ts": {
+    "lines": 378,
+    "spans": {
+      "function describe('tool discovery inside a game')": 241,
+      "function describe('tool discovery inside a game') > it('finds tools beside a scoped and set-locked game without bypassing explicit filters')": 156,
+      "function setup": 122
+    }
+  },
+  "packages/gm-verify/app-capture/capture-instrumentation.ts": {
+    "lines": 741,
+    "spans": {
+      "function trackShadowRoots": 740,
+      "function trackShadowRoots > (anonymous) (occurrence 7)": 157
+    }
+  },
+  "packages/gm-verify/app-capture/image-distortion.ts": {
+    "lines": 809,
+    "spans": {
+      "function measureImageDistortion": 795,
+      "function measureImageDistortion > frame.evaluate callback 1": 783
+    }
+  },
+  "packages/gm-verify/app-capture/open-shell.ts": {
+    "lines": 378,
+    "spans": {
+      "function openShell": 212
+    }
+  },
+  "packages/gm-verify/app-capture/play-area-dom.ts": {
+    "lines": 279,
+    "spans": {
+      "function inspectPlayArea": 278
+    }
+  },
+  "packages/gm-verify/app-capture/playtest.ts": {
+    "lines": 309,
+    "spans": {
+      "function playOne": 138
+    }
+  },
+  "packages/gm-verify/app-capture/runner.ts": {
+    "lines": 461,
+    "spans": {
+      "function measureImages": 152
+    }
+  },
+  "packages/gm-verify/scenarios/multi-client.ts": {
+    "lines": 930,
+    "spans": {
+      "function runMultiClient": 417
+    }
+  },
+  "packages/gm-verify/scenarios/multi-client/harness.ts": {
+    "lines": 595,
+    "spans": {}
+  },
+  "packages/gm-verify/scenarios/two-client.ts": {
+    "lines": 593,
+    "spans": {
+      "function runTwoClient": 319
+    }
+  },
+  "packages/gm-verify/src/boot.ts": {
+    "lines": 251,
+    "spans": {
+      "function runBoot": 135
+    }
+  },
+  "packages/gm-verify/src/gates/image-stretch.ts": {
+    "lines": 290,
+    "spans": {
+      "function scanImageStretch": 249
+    }
+  },
+  "packages/gm-verify/src/gates/l1-smoke.ts": {
+    "lines": 470,
+    "spans": {
+      "function runL1": 186
+    }
+  },
+  "packages/gm-verify/src/handheld/fake-api.ts": {
+    "lines": 519,
+    "spans": {
+      "function startFakeHandheldApi": 230,
+      "function startFakeHandheldApi > handle": 118
+    }
+  },
+  "packages/gm-verify/src/perf.ts": {
+    "lines": 140,
+    "spans": {
+      "function measureLoad": 101
+    }
+  },
+  "packages/gm-verify/src/profile/measure.ts": {
+    "lines": 185,
+    "spans": {
+      "function installProfileProbe": 140
+    }
+  },
+  "packages/gm-verify/src/profile/run.ts": {
+    "lines": 324,
+    "spans": {
+      "function runLane": 135
+    }
+  },
+  "packages/gm-verify/src/qa/drive.ts": {
+    "lines": 218,
+    "spans": {
+      "function driveJourney": 158
+    }
+  },
+  "packages/gm-verify/src/qa/room.ts": {
+    "lines": 269,
+    "spans": {
+      "function qaRoom": 202
+    }
+  },
+  "packages/gm-verify/src/queue.ts": {
+    "lines": 416,
+    "spans": {
+      "function capture": 101
+    }
+  },
+  "packages/gm-verify/src/review-play-access.ts": {
+    "lines": 163,
+    "spans": {
+      "function watchReviewAccess": 105
+    }
+  },
+  "packages/gm-verify/src/review-play.ts": {
+    "lines": 445,
+    "spans": {
+      "function checkReviewPlay": 281
+    }
+  },
+  "packages/gm-verify/src/run.ts": {
+    "lines": 411,
+    "spans": {
+      "function runVerify": 247
+    }
+  },
+  "packages/gm-verify/src/trailer-log.ts": {
+    "lines": 252,
+    "spans": {
+      "function soundLogCues": 148
+    }
+  },
+  "packages/gm-verify/src/trailer.ts": {
+    "lines": 149,
+    "spans": {
+      "function captureTrailer": 107
+    }
+  },
+  "packages/gm-verify/test/app-capture.browser.test.ts": {
+    "lines": 380,
+    "spans": {
+      "function it('captures play, game, menu and edit in the packaged app with a touch viewport')": 111
+    }
+  },
+  "packages/gm-verify/test/capture.browser.test.ts": {
+    "lines": 189,
+    "spans": {
+      "function describe('gm run against the stub game')": 129
+    }
+  },
+  "packages/gm-verify/test/handheld-fake-api.test.ts": {
+    "lines": 746,
+    "spans": {
+      "function describe('fake handheld HTTP API')": 487
+    }
+  },
+  "packages/gm-verify/test/handheld-pad.browser.test.ts": {
+    "lines": 203,
+    "spans": {
+      "function describe('handheld QA journeys')": 170
+    }
+  },
+  "packages/gm-verify/test/image-distortion.browser.test.ts": {
+    "lines": 652,
+    "spans": {
+      "function it('does not accept an empty UI report for a WebGL canvas')": 116,
+      "function it('ignores invisible canvas draws and forgets draws after a restored clip and clear')": 183
+    }
+  },
+  "packages/gm-verify/test/l1-promises.test.ts": {
+    "lines": 127,
+    "spans": {
+      "function describe('L1 promise specs')": 116
+    }
+  },
+  "packages/gm-verify/test/l1.browser.test.ts": {
+    "lines": 165,
+    "spans": {
+      "function describe('L1 deterministic browser smoke')": 124
+    }
+  },
+  "packages/gm-verify/test/link-transport.test.ts": {
+    "lines": 251,
+    "spans": {
+      "function describe('the link decorator')": 134
+    }
+  },
+  "packages/gm-verify/test/play-area-dom.browser.test.ts": {
+    "lines": 109,
+    "spans": {
+      "function it('detects overlapping HUD and sprites, exemptions, and viewport clipping')": 104
+    }
+  },
+  "packages/gm-verify/test/profile.test.ts": {
+    "lines": 110,
+    "spans": {
+      "function describe('portable Playwright launch config')": 104
+    }
+  },
+  "packages/gm-verify/test/qa-app.browser.test.ts": {
+    "lines": 144,
+    "spans": {
+      "function it('requires a real session before driving the app and routes the build into its frame')": 111
+    }
+  },
+  "packages/gm-verify/test/qa.browser.test.ts": {
+    "lines": 409,
+    "spans": {
+      "function describe('gm qa drive')": 209,
+      "function describe('gm qa room')": 119
+    }
+  },
+  "packages/gm-verify/test/qa.test.ts": {
+    "lines": 288,
+    "spans": {
+      "function describe('qa report')": 129
+    }
+  },
+  "packages/gm-verify/test/queue.test.ts": {
+    "lines": 302,
+    "spans": {
+      "function describe('verify queue')": 239
+    }
+  },
+  "packages/gm-verify/test/report-seats.test.ts": {
+    "lines": 166,
+    "spans": {
+      "function describe('the report schema stays additive for seats and link')": 112
+    }
+  },
+  "packages/gm-verify/test/shim-conformance.browser.test.ts": {
+    "lines": 226,
+    "spans": {
+      "function browserFixture": 154,
+      "function browserFixture > open (occurrence 2)": 134
+    }
+  },
+  "packages/handheld-runtime/js/prelude.js": {
+    "lines": 211,
+    "spans": {
+      "function (anonymous)": 211
+    }
+  },
+  "packages/handheld-runtime/src/audio/mix.c": {
+    "lines": 508,
+    "spans": {}
+  },
+  "packages/handheld-runtime/src/core/worker.c": {
+    "lines": 587,
+    "spans": {}
+  },
+  "packages/handheld-runtime/test/measure-rom-save.test.ts": {
+    "lines": 210,
+    "spans": {
+      "function describe('ROM save measurement')": 115
+    }
+  },
+  "packages/handheld-runtime/test/parity.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function call('CTest parity')": 182
+    }
+  },
+  "packages/host/src/asset-broker.ts": {
+    "lines": 464,
+    "spans": {
+      "function serveAssetPort": 377,
+      "function serveAssetPort > pump": 133,
+      "function serveAssetPort > pump > (anonymous)": 126
+    }
+  },
+  "packages/host/src/asset-client.test.ts": {
+    "lines": 543,
+    "spans": {}
+  },
+  "packages/host/src/asset-client.ts": {
+    "lines": 328,
+    "spans": {
+      "function createAssetClient": 254
+    }
+  },
+  "packages/host/src/asset-css.test.ts": {
+    "lines": 280,
+    "spans": {
+      "function describe('rewriteCssAssets')": 257
+    }
+  },
+  "packages/host/src/asset-css.ts": {
+    "lines": 248,
+    "spans": {
+      "function rewriteCssAssets": 175
+    }
+  },
+  "packages/host/src/asset-document.ts": {
+    "lines": 563,
+    "spans": {
+      "function prepareAssetDocument": 349,
+      "function prepareAssetDocument > walk": 188
+    }
+  },
+  "packages/host/src/asset-frame.test.ts": {
+    "lines": 148,
+    "spans": {
+      "function describe('frame asset channel ownership')": 114
+    }
+  },
+  "packages/host/src/asset-frame.ts": {
+    "lines": 117,
+    "spans": {
+      "function bindAssetFrame": 101
+    }
+  },
+  "packages/host/src/asset-html.ts": {
+    "lines": 288,
+    "spans": {
+      "function installAssetHtml": 243
+    }
+  },
+  "packages/host/src/asset-image.test.ts": {
+    "lines": 247,
+    "spans": {
+      "function describe('experimental authenticated image adapter')": 227
+    }
+  },
+  "packages/host/src/asset-image.ts": {
+    "lines": 317,
+    "spans": {
+      "function installAssetImages": 292
+    }
+  },
+  "packages/host/src/asset-media.test.ts": {
+    "lines": 282,
+    "spans": {
+      "function describe('authenticated dynamic media')": 264
+    }
+  },
+  "packages/host/src/asset-media.ts": {
+    "lines": 457,
+    "spans": {
+      "function installAssetMedia": 429,
+      "function installAssetMedia > assign": 101
+    }
+  },
+  "packages/host/src/asset-script.ts": {
+    "lines": 229,
+    "spans": {
+      "function installAssetScripts": 220
+    }
+  },
+  "packages/host/src/asset-stylesheet.ts": {
+    "lines": 132,
+    "spans": {
+      "function installAssetStylesheets": 127
+    }
+  },
+  "packages/host/src/asset-worker.test.ts": {
+    "lines": 716,
+    "spans": {
+      "function describe('authenticated classic worker prototype')": 650,
+      "function describe('authenticated classic worker prototype') > it('uses a private captured port for worker fetches, including cancellation')": 151
+    }
+  },
+  "packages/host/src/asset-worker.ts": {
+    "lines": 734,
+    "spans": {
+      "function installAssetWorkers": 439,
+      "function installAssetWorkers > AssetWorker": 294,
+      "function installAssetWorkers > AssetWorker > promiseThen callback 2": 202,
+      "function installAssetWorkers > AssetWorker > promiseThen callback 2 > deliver": 177,
+      "function installAssetWorkers > AssetWorker > promiseThen callback 2 > deliver > addListener callback 3": 134,
+      "function workerBootstrap": 263
+    }
+  },
+  "packages/host/src/asset-xhr.ts": {
+    "lines": 474,
+    "spans": {
+      "function installAssetXhr": 412
+    }
+  },
+  "packages/host/src/audio-output.test.ts": {
+    "lines": 252,
+    "spans": {
+      "function describe('host-owned game audio')": 148
+    }
+  },
+  "packages/host/src/audio-output.ts": {
+    "lines": 289,
+    "spans": {
+      "function mirror": 211,
+      "function mirror > apply": 122
+    }
+  },
+  "packages/host/src/bridge.test.ts": {
+    "lines": 1072,
+    "spans": {
+      "function describe('HostBridge')": 850,
+      "function harness": 139
+    }
+  },
+  "packages/host/src/bridge.ts": {
+    "lines": 558,
+    "spans": {}
+  },
+  "packages/host/src/browser/controls.spec.ts": {
+    "lines": 345,
+    "spans": {
+      "function test callback 2 (occurrence 3)": 111
+    }
+  },
+  "packages/host/src/components/glass/text-entry.ts": {
+    "lines": 172,
+    "spans": {
+      "function createGlassTextEntry": 141
+    }
+  },
+  "packages/host/src/frame-runtime.test.ts": {
+    "lines": 737,
+    "spans": {
+      "function describe('experimental frame runtime')": 677
+    }
+  },
+  "packages/host/src/frame-runtime.ts": {
+    "lines": 499,
+    "spans": {
+      "function startFrameRuntime": 432
+    }
+  },
+  "packages/host/src/frame.controls.test.ts": {
+    "lines": 663,
+    "spans": {}
+  },
+  "packages/host/src/frame.test.ts": {
+    "lines": 1043,
+    "spans": {
+      "function describe('createGameFrame')": 1031
+    }
+  },
+  "packages/host/src/frame.ts": {
+    "lines": 659,
+    "spans": {
+      "function createGameFrame": 465
+    }
+  },
+  "packages/host/src/gamepad.test.ts": {
+    "lines": 1597,
+    "spans": {
+      "function describe('GamepadPoller')": 1564
+    }
+  },
+  "packages/host/src/gamepad.ts": {
+    "lines": 573,
+    "spans": {}
+  },
+  "packages/host/src/input-profile.test.ts": {
+    "lines": 181,
+    "spans": {
+      "function describe('handheld input profiles')": 150
+    }
+  },
+  "packages/host/src/module-source.ts": {
+    "lines": 171,
+    "spans": {
+      "function createModuleHooks": 129
+    }
+  },
+  "packages/host/src/native-module-graph.ts": {
+    "lines": 134,
+    "spans": {
+      "function prepareNativeModuleGraph": 118
+    }
+  },
+  "packages/host/src/native-module-loader.ts": {
+    "lines": 185,
+    "spans": {
+      "function createNativeModuleLoader": 179
+    }
+  },
+  "packages/host/src/overlay-mid-badges.test.ts": {
+    "lines": 330,
+    "spans": {
+      "function describe('heart and flame buttons at mid-left and mid-right')": 188
+    }
+  },
+  "packages/host/src/overlay.test.ts": {
+    "lines": 995,
+    "spans": {
+      "function describe('TouchOverlay')": 954,
+      "function describe('TouchOverlay') > describe('floating aim stick')": 182
+    }
+  },
+  "packages/host/src/overlay.ts": {
+    "lines": 935,
+    "spans": {
+      "function TouchOverlay > createButton": 184,
+      "function TouchOverlay > createStick": 216,
+      "function TouchOverlay > render": 143
+    }
+  },
+  "packages/host/src/owned-data.test.ts": {
+    "lines": 258,
+    "spans": {
+      "function describe('approved owned-data frames')": 171
+    }
+  },
+  "packages/host/src/replay.test.ts": {
+    "lines": 138,
+    "spans": {
+      "function describe('ReplayRecorder')": 134
+    }
+  },
+  "packages/host/src/text-entry-view.ts": {
+    "lines": 153,
+    "spans": {
+      "function mountTextEntry": 103
+    }
+  },
+  "packages/host/src/text-entry.test.ts": {
+    "lines": 300,
+    "spans": {
+      "function describe('text entry')": 294
+    }
+  },
+  "packages/host/test/audio-mirror/check.ts": {
+    "lines": 332,
+    "spans": {
+      "function checkAudioMirror": 139
+    }
+  },
+  "packages/host/test/serve.ts": {
+    "lines": 166,
+    "spans": {
+      "function game": 107
+    }
+  },
+  "packages/iframe-bridge/test/hello.test.ts": {
+    "lines": 237,
+    "spans": {
+      "function describe('host handshake')": 131
+    }
+  },
+  "packages/iframe-bridge/test/limits.test.ts": {
+    "lines": 183,
+    "spans": {
+      "function describe('bridge limits')": 172
+    }
+  },
+  "packages/pack-adapters/kaykit/test/kit-piece.test.ts": {
+    "lines": 180,
+    "spans": {
+      "function describe('kitPiece')": 120
+    }
+  },
+  "packages/pack-adapters/limezu-modern/test/map.test.ts": {
+    "lines": 132,
+    "spans": {
+      "function describe('TopdownMap')": 112
+    }
+  },
+  "packages/pack-adapters/smallscaleint/src/assembly-map.ts": {
+    "lines": 138,
+    "spans": {
+      "function assemblyMap": 113
+    }
+  },
+  "packages/pack-adapters/smallscaleint/src/map.ts": {
+    "lines": 451,
+    "spans": {
+      "function IsoMap > (anonymous)": 114,
+      "function IsoMap > render": 106
+    }
+  },
+  "packages/pack-adapters/smallscaleint/test/fake-iso-scene.ts": {
+    "lines": 179,
+    "spans": {
+      "function fakeIsoScene": 136
+    }
+  },
+  "packages/pack-adapters/smallscaleint/test/map.test.ts": {
+    "lines": 177,
+    "spans": {
+      "function describe('IsoMap')": 155
+    }
+  },
+  "packages/pack-adapters/smallscaleint/test/scene-convert.test.ts": {
+    "lines": 262,
+    "spans": {
+      "function describe('isoMapToScene / sceneToIsoMap')": 166
+    }
+  },
+  "packages/policy/test/precedence.test.ts": {
+    "lines": 115,
+    "spans": {
+      "function describe('deny-wins precedence')": 103
+    }
+  },
+  "packages/sdk/src/assets/cache.test.ts": {
+    "lines": 607,
+    "spans": {
+      "function describe('prepare asset cache')": 464
+    }
+  },
+  "packages/sdk/src/assets/cache.ts": {
+    "lines": 573,
+    "spans": {}
+  },
+  "packages/sdk/src/assets/evict.test.ts": {
+    "lines": 295,
+    "spans": {
+      "function describe('evictAssetCaches')": 171
+    }
+  },
+  "packages/sdk/src/assets/loader.test.ts": {
+    "lines": 642,
+    "spans": {
+      "function describe('AssetLoader')": 510
+    }
+  },
+  "packages/sdk/src/audio/index.ts": {
+    "lines": 428,
+    "spans": {
+      "function createAudio": 331
+    }
+  },
+  "packages/sdk/src/audio/native.test.ts": {
+    "lines": 283,
+    "spans": {
+      "function describe('handheld SDK audio')": 242
+    }
+  },
+  "packages/sdk/src/audio/native.ts": {
+    "lines": 222,
+    "spans": {
+      "function createNativeAudio": 198
+    }
+  },
+  "packages/sdk/src/audio/samples.test.ts": {
+    "lines": 153,
+    "spans": {
+      "function describe('sample playback')": 126
+    }
+  },
+  "packages/sdk/src/audio/song.test.ts": {
+    "lines": 215,
+    "spans": {
+      "function describe('song.json')": 203
+    }
+  },
+  "packages/sdk/src/audio/spoken-text.test.ts": {
+    "lines": 177,
+    "spans": {
+      "function describe('SpokenText')": 146
+    }
+  },
+  "packages/sdk/src/camera/three/rigs.test.ts": {
+    "lines": 129,
+    "spans": {
+      "function describe('Three camera rigs')": 117
+    }
+  },
+  "packages/sdk/src/core/arena-session.ts": {
+    "lines": 186,
+    "spans": {
+      "function createArenaSession": 175,
+      "function createArenaSession > apply": 139
+    }
+  },
+  "packages/sdk/src/core/boot.editor-action.test.ts": {
+    "lines": 885,
+    "spans": {}
+  },
+  "packages/sdk/src/core/boot.integration.test.ts": {
+    "lines": 266,
+    "spans": {
+      "function describe('boot bridge integration')": 196,
+      "function describe('boot bridge integration') > it('boots across host and game windows, serves test requests and flushes on suspend')": 119
+    }
+  },
+  "packages/sdk/src/core/boot.published.test.ts": {
+    "lines": 205,
+    "spans": {
+      "function describe('published boot')": 169
+    }
+  },
+  "packages/sdk/src/core/boot.test.ts": {
+    "lines": 1859,
+    "spans": {
+      "function describe('boot')": 1798
+    }
+  },
+  "packages/sdk/src/core/boot.ts": {
+    "lines": 1033,
+    "spans": {
+      "function boot": 940,
+      "function boot > dispatchRuntime": 508
+    }
+  },
+  "packages/sdk/src/core/runtime.mode.test.ts": {
+    "lines": 211,
+    "spans": {
+      "function describe('the runtime seam')": 117
+    }
+  },
+  "packages/sdk/src/external/audio.test.ts": {
+    "lines": 175,
+    "spans": {
+      "function describe('imported audio')": 134
+    }
+  },
+  "packages/sdk/src/external/audio.ts": {
+    "lines": 285,
+    "spans": {
+      "function createImportedAudio": 245
+    }
+  },
+  "packages/sdk/src/hd2d/create.test.ts": {
+    "lines": 213,
+    "spans": {
+      "function describe('createHd2d')": 164
+    }
+  },
+  "packages/sdk/src/hd2d/create.ts": {
+    "lines": 202,
+    "spans": {
+      "function createHd2d": 150
+    }
+  },
+  "packages/sdk/src/hd2d/focus/three.ts": {
+    "lines": 324,
+    "spans": {
+      "function createThreeFocus": 233
+    }
+  },
+  "packages/sdk/src/hd2d/lighting/phaser.ts": {
+    "lines": 177,
+    "spans": {
+      "function createPhaserLighting": 149
+    }
+  },
+  "packages/sdk/src/hd2d/lighting/three.ts": {
+    "lines": 240,
+    "spans": {
+      "function createThreeLighting": 189
+    }
+  },
+  "packages/sdk/src/hd2d/particles/create.ts": {
+    "lines": 337,
+    "spans": {
+      "function createParticleDriver": 130
+    }
+  },
+  "packages/sdk/src/hd2d/particles/phaser.test.ts": {
+    "lines": 207,
+    "spans": {
+      "function describe('Phaser particles')": 119
+    }
+  },
+  "packages/sdk/src/hd2d/particles/pool.test.ts": {
+    "lines": 152,
+    "spans": {
+      "function describe('particle pool')": 126
+    }
+  },
+  "packages/sdk/src/hd2d/particles/pool.ts": {
+    "lines": 259,
+    "spans": {
+      "function createParticlePool": 200
+    }
+  },
+  "packages/sdk/src/hd2d/particles/three.ts": {
+    "lines": 162,
+    "spans": {
+      "function createThreeParticles": 106
+    }
+  },
+  "packages/sdk/src/input/merger.test.ts": {
+    "lines": 300,
+    "spans": {
+      "function describe('InputMerger')": 265
+    }
+  },
+  "packages/sdk/src/input/pointer.test.ts": {
+    "lines": 212,
+    "spans": {
+      "function describe('pointer input')": 194
+    }
+  },
+  "packages/sdk/src/menu/declarative.test.ts": {
+    "lines": 834,
+    "spans": {
+      "function describe('declarative menus')": 771
+    }
+  },
+  "packages/sdk/src/menu/index.test.ts": {
+    "lines": 347,
+    "spans": {
+      "function describe('createMenu')": 311
+    }
+  },
+  "packages/sdk/src/menu/index.ts": {
+    "lines": 569,
+    "spans": {}
+  },
+  "packages/sdk/src/mini/bitmap-font.ts": {
+    "lines": 228,
+    "spans": {
+      "function createBitmapText": 126
+    }
+  },
+  "packages/sdk/src/mini/shim.test.ts": {
+    "lines": 290,
+    "spans": {
+      "function describe('Mini Canvas2D')": 116
+    }
+  },
+  "packages/sdk/src/mini/shim.ts": {
+    "lines": 398,
+    "spans": {
+      "function wrapContext": 121
+    }
+  },
+  "packages/sdk/src/net/bind.test.ts": {
+    "lines": 128,
+    "spans": {
+      "function describe('local player net binding')": 121
+    }
+  },
+  "packages/sdk/src/net/index.test.ts": {
+    "lines": 313,
+    "spans": {
+      "function describe('GmNet controller')": 293
+    }
+  },
+  "packages/sdk/src/net/index.ts": {
+    "lines": 631,
+    "spans": {
+      "function createNetController": 447
+    }
+  },
+  "packages/sdk/src/net/modes/per-seat.test.ts": {
+    "lines": 402,
+    "spans": {
+      "function describe('per-seat authority mode')": 171,
+      "function describe('per-seat visibility')": 108
+    }
+  },
+  "packages/sdk/src/net/modes/per-seat.ts": {
+    "lines": 727,
+    "spans": {}
+  },
+  "packages/sdk/src/net/peer.test.ts": {
+    "lines": 162,
+    "spans": {
+      "function describe('peer net channel')": 150
+    }
+  },
+  "packages/sdk/src/net/test/fixture-game.ts": {
+    "lines": 178,
+    "spans": {
+      "function createFixtureGame": 117
+    }
+  },
+  "packages/sdk/src/net/test/loopback.ts": {
+    "lines": 296,
+    "spans": {
+      "function createLoopbackMatch": 213
+    }
+  },
+  "packages/sdk/src/net/test/visibility.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function describe('per-seat visibility over the loopback harness')": 138
+    }
+  },
+  "packages/sdk/src/net/visibility.test.ts": {
+    "lines": 147,
+    "spans": {
+      "function describe('per-recipient seat state')": 117
+    }
+  },
+  "packages/sdk/src/owned-data/owned-data.test.ts": {
+    "lines": 267,
+    "spans": {
+      "function describe('mountOwnedData')": 249
+    }
+  },
+  "packages/sdk/src/phaser/painted-scenery.test.ts": {
+    "lines": 116,
+    "spans": {
+      "function describe('Phaser painted scenery')": 109
+    }
+  },
+  "packages/sdk/src/phaser/painted-scenery.ts": {
+    "lines": 106,
+    "spans": {
+      "function createPaintedScenery": 101
+    }
+  },
+  "packages/sdk/src/saves/browser.spec.ts": {
+    "lines": 1528,
+    "spans": {
+      "function describe('phone report frames')": 103
+    }
+  },
+  "packages/sdk/src/saves/client.test.ts": {
+    "lines": 520,
+    "spans": {
+      "function describe('local save client')": 260,
+      "function describe('save client')": 210
+    }
+  },
+  "packages/sdk/src/saves/machine.test.ts": {
+    "lines": 228,
+    "spans": {
+      "function describe('save machine')": 187
+    }
+  },
+  "packages/sdk/src/saves/machine.ts": {
+    "lines": 128,
+    "spans": {
+      "function createSaveMachine": 103
+    }
+  },
+  "packages/sdk/src/saves/report-frame-ring.test.ts": {
+    "lines": 196,
+    "spans": {
+      "function describe('report frame ring')": 193
+    }
+  },
+  "packages/sdk/src/saves/thumbnail.test.ts": {
+    "lines": 291,
+    "spans": {
+      "function describe('save thumbnail')": 281
+    }
+  },
+  "packages/sdk/src/saves/thumbnail.ts": {
+    "lines": 610,
+    "spans": {}
+  },
+  "packages/sdk/src/scenery/painted-three.ts": {
+    "lines": 150,
+    "spans": {
+      "function createPaintedBackground": 145
+    }
+  },
+  "packages/sdk/src/shim-core/host.test.ts": {
+    "lines": 161,
+    "spans": {
+      "function describe('Shim V1 host')": 115
+    }
+  },
+  "packages/sdk/src/shim-freeciv/client.test.ts": {
+    "lines": 382,
+    "spans": {
+      "function describe('Freeciv browser client bootstrap')": 278
+    }
+  },
+  "packages/sdk/src/shim-freeciv/client.ts": {
+    "lines": 242,
+    "spans": {
+      "function mountFreecivClient": 149
+    }
+  },
+  "packages/sdk/src/shim-freeciv/worker.protocol.test.ts": {
+    "lines": 407,
+    "spans": {
+      "function describe('Freeciv worker protocol')": 361
+    }
+  },
+  "packages/sdk/src/shim-freeciv/worker.test.ts": {
+    "lines": 338,
+    "spans": {
+      "function describe('Freeciv local-worker bridge')": 299
+    }
+  },
+  "packages/sdk/src/shim-freeciv/worker.ts": {
+    "lines": 341,
+    "spans": {
+      "function createFreecivWorkerBridge": 286
+    }
+  },
+  "packages/sdk/src/shim-luanti/runtime.test.ts": {
+    "lines": 453,
+    "spans": {
+      "function describe('Luanti adapter')": 342
+    }
+  },
+  "packages/sdk/src/shim-luanti/runtime.ts": {
+    "lines": 403,
+    "spans": {
+      "function createLuantiAdapter": 315
+    }
+  },
+  "packages/sdk/src/shim-mgba/boot.ts": {
+    "lines": 257,
+    "spans": {
+      "function bootMgba": 183
+    }
+  },
+  "packages/sdk/src/shim-mgba/module.test.ts": {
+    "lines": 196,
+    "spans": {
+      "function describe('mGBA shim module')": 159
+    }
+  },
+  "packages/sdk/src/shim-mgba/sram.test.ts": {
+    "lines": 126,
+    "spans": {
+      "function describe('SRAM store')": 108
+    }
+  },
+  "packages/sdk/src/test/hooks.test.ts": {
+    "lines": 268,
+    "spans": {
+      "function describe('runtime hooks')": 230
+    }
+  },
+  "packages/sdk/src/three/pixel-character/pixel-pass.ts": {
+    "lines": 134,
+    "spans": {
+      "function createPixelPass": 107
+    }
+  },
+  "packages/sdk/src/three/pixel-character/system.ts": {
+    "lines": 369,
+    "spans": {
+      "function createPixelCharacters": 258,
+      "function createPixelCharacters > add": 196
+    }
+  },
+  "packages/sdk/src/vfx/vfx.ts": {
+    "lines": 291,
+    "spans": {
+      "function createVfx": 185
+    }
+  },
+  "packages/sdk/src/vite/index.test.ts": {
+    "lines": 390,
+    "spans": {
+      "function describe('scenery build integration')": 117,
+      "function describe('scenery build integration') > it('includes opt-in scenery as stable editable design entities')": 115
+    }
+  },
+  "packages/sdk/src/vite/index.ts": {
+    "lines": 432,
+    "spans": {
+      "function gmBuildArtifacts": 209,
+      "function gmBuildArtifacts > generateBundle": 150
+    }
+  },
+  "packages/sdk/src/vite/ui-library.test.ts": {
+    "lines": 762,
+    "spans": {
+      "function describe('published game UI library')": 680
+    }
+  },
+  "packages/voice-client/e2e/fake-voice-server.mjs": {
+    "lines": 149,
+    "spans": {
+      "function startFakeVoiceServer": 131
+    }
+  },
+  "packages/voice-client/src/audio/capture.ts": {
+    "lines": 193,
+    "spans": {
+      "function startCapture": 159
+    }
+  },
+  "packages/voice-client/test/capture-session.test.ts": {
+    "lines": 220,
+    "spans": {
+      "function describe('capture audio session')": 163
+    }
+  },
+  "packages/voice-client/test/client.test.ts": {
+    "lines": 526,
+    "spans": {
+      "function describe('VoiceClient')": 430
+    }
+  },
+  "packages/voice-client/test/dictation.test.ts": {
+    "lines": 393,
+    "spans": {
+      "function describe('Dictation')": 319
+    }
+  },
+  "scripts/assets/asset-search-bench.mjs": {
+    "lines": 671,
+    "spans": {}
+  },
+  "scripts/assets/build_collection_cards.py": {
+    "lines": 552,
+    "spans": {}
+  },
+  "scripts/assets/check_glb.py": {
+    "lines": 677,
+    "spans": {}
+  },
+  "scripts/assets/fantasy-rpg-sfx/test/build.test.mjs": {
+    "lines": 282,
+    "spans": {
+      "function describe(\"set build\")": 143
+    }
+  },
+  "scripts/assets/preprocess_kaykit.py": {
+    "lines": 719,
+    "spans": {}
+  },
+  "scripts/assets/showcase/collision.mjs": {
+    "lines": 386,
+    "spans": {
+      "function auditShowcaseCollisions": 151
+    }
+  },
+  "scripts/assets/showcase/model.mjs": {
+    "lines": 505,
+    "spans": {}
+  },
+  "scripts/assets/showcase/render.mjs": {
+    "lines": 462,
+    "spans": {
+      "function renderContinuous": 110
+    }
+  },
+  "scripts/assets/showcase/test/render-fixture.mjs": {
+    "lines": 157,
+    "spans": {
+      "function buildFixture": 139
+    }
+  },
+  "scripts/assets/showcase/test/render.test.mjs": {
+    "lines": 430,
+    "spans": {
+      "function buildContinuousFixture": 118
+    }
+  },
+  "scripts/assets/test_build_collection_cards.py": {
+    "lines": 1038,
+    "spans": {}
+  },
+  "scripts/assets/test_preprocess_kaykit.py": {
+    "lines": 574,
+    "spans": {}
+  },
+  "scripts/assets/version-watch/inventory.ts": {
+    "lines": 216,
+    "spans": {
+      "function inventory": 167
+    }
+  },
+  "scripts/meta/overlap-report.ts": {
+    "lines": 247,
+    "spans": {
+      "function report": 132
+    }
+  },
+  "scripts/net/transport-bench.mjs": {
+    "lines": 594,
+    "spans": {
+      "function measureRelay": 108
+    }
+  },
+  "scripts/preview/planner-bootstrap.ts": {
+    "lines": 145,
+    "spans": {
+      "function bootstrapPlanner": 127
+    }
+  },
+  "scripts/py/audio/analyze.py": {
+    "lines": 516,
+    "spans": {}
+  },
+  "scripts/py/audio/build_audio_cards.py": {
+    "lines": 772,
+    "spans": {}
+  },
+  "scripts/py/audio/card_coverage.py": {
+    "lines": 609,
+    "spans": {}
+  },
+  "scripts/py/audio/prepare_game_audio.py": {
+    "lines": 581,
+    "spans": {}
+  },
+  "scripts/py/audio/test_card_coverage.py": {
+    "lines": 734,
+    "spans": {}
+  },
+  "scripts/py/drive-sync/drive_sync.py": {
+    "lines": 1046,
+    "spans": {}
+  },
+  "scripts/py/drive-sync/test_drive_sync.py": {
+    "lines": 639,
+    "spans": {}
+  },
+  "scripts/py/maps/tag_maps.py": {
+    "lines": 673,
+    "spans": {}
+  },
+  "services/api/scripts/heap-profile.mjs": {
+    "lines": 517,
+    "spans": {}
+  },
+  "services/api/src/analytics/ingest.ts": {
+    "lines": 176,
+    "spans": {
+      "function ingestAnalytics": 108
+    }
+  },
+  "services/api/src/app/env.ts": {
+    "lines": 187,
+    "spans": {
+      "function loadApiEnv": 103
+    }
+  },
+  "services/api/src/artifacts/artifact-bytes.ts": {
+    "lines": 157,
+    "spans": {
+      "function serveArtifactBytes": 134
+    }
+  },
+  "services/api/src/artifacts/media-proxy.ts": {
+    "lines": 175,
+    "spans": {
+      "function mediaProxy": 143
+    }
+  },
+  "services/api/src/asset-allowlist/routes.ts": {
+    "lines": 417,
+    "spans": {
+      "function allowlistRoutes": 307
+    }
+  },
+  "services/api/src/auth/auth.ts": {
+    "lines": 211,
+    "spans": {
+      "function createAuth": 133
+    }
+  },
+  "services/api/src/budget/aiur-usage.ts": {
+    "lines": 334,
+    "spans": {
+      "function reconcileJob": 131
+    }
+  },
+  "services/api/src/build-chat/aiur-mirror.ts": {
+    "lines": 137,
+    "spans": {
+      "function createMirror": 101
+    }
+  },
+  "services/api/src/build-chat/outbox-relay.ts": {
+    "lines": 224,
+    "spans": {
+      "function createOutboxRelay": 173
+    }
+  },
+  "services/api/src/builds/cache-plan.ts": {
+    "lines": 418,
+    "spans": {
+      "function codeFiles": 107
+    }
+  },
+  "services/api/src/builds/publish.ts": {
+    "lines": 596,
+    "spans": {
+      "function publishStagedLocked": 199
+    }
+  },
+  "services/api/src/builds/routes.ts": {
+    "lines": 406,
+    "spans": {
+      "function buildRoutes": 355,
+      "function buildRoutes > post('/games/:ref/review-rounds') callback 3": 165
+    }
+  },
+  "services/api/src/catalog/assets.ts": {
+    "lines": 385,
+    "spans": {
+      "function catalogAssetRoutes": 297
+    }
+  },
+  "services/api/src/catalog/routes.ts": {
+    "lines": 457,
+    "spans": {
+      "function discoverShowcase": 158
+    }
+  },
+  "services/api/src/commands/aiur.ts": {
+    "lines": 254,
+    "spans": {
+      "function gameCommandsFromAiur": 114
+    }
+  },
+  "services/api/src/commands/core.ts": {
+    "lines": 527,
+    "spans": {
+      "function get('/me/core-commands')": 104,
+      "function post('/core/commands/:id/answer')": 126
+    }
+  },
+  "services/api/src/commands/list.ts": {
+    "lines": 394,
+    "spans": {
+      "function resolveGameCommands": 157
+    }
+  },
+  "services/api/src/commands/routes.ts": {
+    "lines": 442,
+    "spans": {
+      "function post('/games/:gameId/commands/:decisionId/answer')": 253
+    }
+  },
+  "services/api/src/design-reset/routes.ts": {
+    "lines": 323,
+    "spans": {
+      "function post('/games/:gameId/branches/:branch/editor/instance-count/reset')": 224
+    }
+  },
+  "services/api/src/design/routes.ts": {
+    "lines": 865,
+    "spans": {
+      "function post('/games/:gameId/branches/:branch/transactions')": 154,
+      "function validateTransaction": 123
+    }
+  },
+  "services/api/src/energy/providers.ts": {
+    "lines": 473,
+    "spans": {
+      "function aiurCapacityReadings": 112
+    }
+  },
+  "services/api/src/energy/threshold-mail.ts": {
+    "lines": 110,
+    "spans": {
+      "function sendResourceThresholdMail": 103
+    }
+  },
+  "services/api/src/executor-thread/notify.ts": {
+    "lines": 138,
+    "spans": {
+      "function createExecutorNotifier": 102
+    }
+  },
+  "services/api/src/forks/service.ts": {
+    "lines": 297,
+    "spans": {
+      "function forkGame": 103
+    }
+  },
+  "services/api/src/game-drafts/routes.ts": {
+    "lines": 282,
+    "spans": {
+      "function post('/')": 134
+    }
+  },
+  "services/api/src/games/media.ts": {
+    "lines": 384,
+    "spans": {
+      "function gameMedia": 173,
+      "function gameMedia > map callback 1": 153
+    }
+  },
+  "services/api/src/games/register.ts": {
+    "lines": 176,
+    "spans": {
+      "function registerExistingGame": 108
+    }
+  },
+  "services/api/src/games/routes.ts": {
+    "lines": 566,
+    "spans": {
+      "function get('/games')": 110
+    }
+  },
+  "services/api/src/games/starter-build.ts": {
+    "lines": 135,
+    "spans": {
+      "function installStarterBuild": 119
+    }
+  },
+  "services/api/src/internal/agent-scenes.ts": {
+    "lines": 160,
+    "spans": {
+      "function agentSceneRoutes": 133
+    }
+  },
+  "services/api/src/internal/bundle.ts": {
+    "lines": 305,
+    "spans": {
+      "function bundleRoutes": 193
+    }
+  },
+  "services/api/src/job-commands/answer.ts": {
+    "lines": 360,
+    "spans": {
+      "function answerCommandLocked": 176
+    }
+  },
+  "services/api/src/job-commands/poller.ts": {
+    "lines": 219,
+    "spans": {
+      "function createCommandPoller": 157,
+      "function createCommandPoller > tick": 123
+    }
+  },
+  "services/api/src/jobs/admission.ts": {
+    "lines": 373,
+    "spans": {
+      "function admit": 251,
+      "function admit > deps.sqlite.transaction callback 1": 234
+    }
+  },
+  "services/api/src/jobs/controls.ts": {
+    "lines": 400,
+    "spans": {
+      "function createControlsRoutes": 268,
+      "function createControlsRoutes > post('/:id/cancel')": 162,
+      "function createControlsRoutes > post('/:id/cancel') > withJobDispatchLock callback 2": 161
+    }
+  },
+  "services/api/src/jobs/projection.ts": {
+    "lines": 480,
+    "spans": {
+      "function applyAiurEvent": 114
+    }
+  },
+  "services/api/src/jobs/spend-cap.ts": {
+    "lines": 293,
+    "spans": {
+      "function raiseCap": 110,
+      "function raiseCap > withJobMutationLock callback 2": 103
+    }
+  },
+  "services/api/src/main.ts": {
+    "lines": 511,
+    "spans": {}
+  },
+  "services/api/src/operator/register.ts": {
+    "lines": 131,
+    "spans": {
+      "function registerOperatorGame": 110
+    }
+  },
+  "services/api/src/operator/routes.ts": {
+    "lines": 666,
+    "spans": {}
+  },
+  "services/api/src/previews/relay.ts": {
+    "lines": 999,
+    "spans": {
+      "function processRequest": 649
+    }
+  },
+  "services/api/src/previews/store.ts": {
+    "lines": 544,
+    "spans": {
+      "function createPreview": 138
+    }
+  },
+  "services/api/src/qa/aiur.ts": {
+    "lines": 175,
+    "spans": {
+      "function createQaAiurClient": 148
+    }
+  },
+  "services/api/src/qa/daemon.ts": {
+    "lines": 467,
+    "spans": {
+      "function startQaReviewDaemon": 345
+    }
+  },
+  "services/api/src/releases/release-check.ts": {
+    "lines": 471,
+    "spans": {
+      "function applyReleaseCheck": 134,
+      "function rejectRelease": 110
+    }
+  },
+  "services/api/src/releases/service.ts": {
+    "lines": 661,
+    "spans": {
+      "function appendRelease": 130,
+      "function appendRelease > deps.sqlite.transaction callback 1": 103
+    }
+  },
+  "services/api/src/reports/capture-delivery.ts": {
+    "lines": 166,
+    "spans": {
+      "function deliverReportCaptures": 107
+    }
+  },
+  "services/api/src/reports/qa-outbox.ts": {
+    "lines": 171,
+    "spans": {
+      "function deliverQaReport": 140
+    }
+  },
+  "services/api/src/reports/routes.ts": {
+    "lines": 443,
+    "spans": {
+      "function post('/') callback 4": 102
+    }
+  },
+  "services/api/src/reports/store.ts": {
+    "lines": 384,
+    "spans": {
+      "function recordReport": 152,
+      "function recordReport > deps.sqlite.transaction callback 1": 135
+    }
+  },
+  "services/api/src/review-rounds/advance-changed.ts": {
+    "lines": 173,
+    "spans": {
+      "function advanceChanged": 164
+    }
+  },
+  "services/api/src/review-rounds/approval.ts": {
+    "lines": 125,
+    "spans": {
+      "function advanceApproval": 116
+    }
+  },
+  "services/api/src/review-rounds/command-verdicts.ts": {
+    "lines": 175,
+    "spans": {
+      "function verdictOf": 110
+    }
+  },
+  "services/api/src/review-rounds/issues.ts": {
+    "lines": 143,
+    "spans": {
+      "function createReviewIssues": 131
+    }
+  },
+  "services/api/src/review-rounds/monitor.ts": {
+    "lines": 117,
+    "spans": {
+      "function inspectReviewOwners": 106
+    }
+  },
+  "services/api/src/review-rounds/routes.ts": {
+    "lines": 477,
+    "spans": {
+      "function get('/games/:gameId/review-rounds')": 189,
+      "function get('/games/:gameId/review-rounds') > rounds.map callback 1": 107
+    }
+  },
+  "services/api/src/review-rounds/runner.ts": {
+    "lines": 458,
+    "spans": {
+      "function createReviewSync": 409,
+      "function createReviewSync > (anonymous)": 370,
+      "function createReviewSync > (anonymous) > deliver": 148
+    }
+  },
+  "services/api/src/review-rounds/store.ts": {
+    "lines": 253,
+    "spans": {
+      "function submitRound": 105
+    }
+  },
+  "services/api/src/rooms/rooms.ts": {
+    "lines": 432,
+    "spans": {
+      "function createRoom": 143
+    }
+  },
+  "services/api/src/scenery/routes.ts": {
+    "lines": 340,
+    "spans": {
+      "function sceneryRoutes": 309
+    }
+  },
+  "services/api/src/voice/briefing-push.ts": {
+    "lines": 386,
+    "spans": {
+      "function buildBriefing": 108
+    }
+  },
+  "services/api/src/voice/instruct.ts": {
+    "lines": 296,
+    "spans": {
+      "function deliverScope": 111
+    }
+  },
+  "services/api/src/worker-progress/routes.ts": {
+    "lines": 553,
+    "spans": {
+      "function get('/games/:gameId/workers')": 131
+    }
+  },
+  "services/api/test/achievements-store.test.ts": {
+    "lines": 183,
+    "spans": {
+      "function describe('achievement catalog and store')": 131
+    }
+  },
+  "services/api/test/admin-intake.test.ts": {
+    "lines": 136,
+    "spans": {
+      "function describe('intake status reader')": 105
+    }
+  },
+  "services/api/test/admin-register-game.test.ts": {
+    "lines": 360,
+    "spans": {
+      "function describe('registering a game whose repository already exists')": 312
+    }
+  },
+  "services/api/test/admin-settings.test.ts": {
+    "lines": 440,
+    "spans": {
+      "function describe('admin games and mail')": 194,
+      "function describe('admin settings and budget')": 212
+    }
+  },
+  "services/api/test/admin-users.test.ts": {
+    "lines": 353,
+    "spans": {
+      "function describe('/api/v1/admin/users')": 198
+    }
+  },
+  "services/api/test/admission.test.ts": {
+    "lines": 256,
+    "spans": {
+      "function describe('job admission')": 161
+    }
+  },
+  "services/api/test/agent-routes.test.ts": {
+    "lines": 157,
+    "spans": {
+      "function describe('agent route session boundary')": 139
+    }
+  },
+  "services/api/test/allowance.test.ts": {
+    "lines": 153,
+    "spans": {
+      "function describe('allowance arithmetic')": 105
+    }
+  },
+  "services/api/test/analytics-ingest.test.ts": {
+    "lines": 262,
+    "spans": {
+      "function describe('POST /api/v1/analytics/events')": 238
+    }
+  },
+  "services/api/test/analytics-rollup.test.ts": {
+    "lines": 213,
+    "spans": {
+      "function describe('GET /api/v1/analytics/rollups')": 112
+    }
+  },
+  "services/api/test/analytics-timeline.test.ts": {
+    "lines": 178,
+    "spans": {
+      "function describe('analytics timelines')": 105
+    }
+  },
+  "services/api/test/artifact-access.test.ts": {
+    "lines": 645,
+    "spans": {
+      "function describe('artifact access')": 622,
+      "function describe('artifact access') > it('requires a release or a live creator session and limits shared blobs to release references')": 252
+    }
+  },
+  "services/api/test/artifact-grant-continuity.test.ts": {
+    "lines": 332,
+    "spans": {
+      "function describe('artifact grant continuity')": 219
+    }
+  },
+  "services/api/test/asset-allowlist.test.ts": {
+    "lines": 280,
+    "spans": {
+      "function it('keeps game editor access, used-in data, and the asset decision views consistent')": 263
+    }
+  },
+  "services/api/test/asset-scope.test.ts": {
+    "lines": 181,
+    "spans": {
+      "function it('shows the scope with its options and lets only the editor replace it')": 132
+    }
+  },
+  "services/api/test/asset-updates.test.ts": {
+    "lines": 154,
+    "spans": {
+      "function it('delivers one owner notification per pack version and restricts the screenshot')": 136
+    }
+  },
+  "services/api/test/auth-hooks.test.ts": {
+    "lines": 393,
+    "spans": {
+      "function describe('allow-list enforcement on Better Auth')": 214,
+      "function describe('sign-in methods')": 119
+    }
+  },
+  "services/api/test/branch-merge.test.ts": {
+    "lines": 408,
+    "spans": {
+      "function describe('branch merge routes')": 227
+    }
+  },
+  "services/api/test/branches.test.ts": {
+    "lines": 412,
+    "spans": {
+      "function describe('branch routes')": 273
+    }
+  },
+  "services/api/test/browser-system-harness.ts": {
+    "lines": 381,
+    "spans": {
+      "function startBrowserSystem": 361
+    }
+  },
+  "services/api/test/budget/aiur-usage.test.ts": {
+    "lines": 594,
+    "spans": {
+      "function describe('aiur usage reconciliation')": 493
+    }
+  },
+  "services/api/test/budget/routes.test.ts": {
+    "lines": 262,
+    "spans": {
+      "function describe('POST /api/v1/budget/estimate')": 186
+    }
+  },
+  "services/api/test/budget/weekly-admission.test.ts": {
+    "lines": 164,
+    "spans": {
+      "function describe('weekly admission')": 158
+    }
+  },
+  "services/api/test/build-chat/aiur-mirror.test.ts": {
+    "lines": 175,
+    "spans": {
+      "function describe('creator to aiur mirror')": 141
+    }
+  },
+  "services/api/test/build-chat/attachments.test.ts": {
+    "lines": 222,
+    "spans": {
+      "function describe('build chat attachments')": 163
+    }
+  },
+  "services/api/test/build-chat/job-directory.test.ts": {
+    "lines": 299,
+    "spans": {
+      "function describe('build chat job directory')": 253,
+      "function describe('build chat job directory') > it('resolves draft scope chats through the shared daemon without a game row')": 168
+    }
+  },
+  "services/api/test/build-chat/media.test.ts": {
+    "lines": 143,
+    "spans": {
+      "function describe('outbox media')": 115
+    }
+  },
+  "services/api/test/build-chat/outbox-relay.test.ts": {
+    "lines": 238,
+    "spans": {
+      "function describe('outbox relay')": 170
+    }
+  },
+  "services/api/test/build-chat/routes.test.ts": {
+    "lines": 332,
+    "spans": {
+      "function describe('build chat routes')": 265
+    }
+  },
+  "services/api/test/build-gc.test.ts": {
+    "lines": 333,
+    "spans": {
+      "function describe('build retention (#2331)')": 102
+    }
+  },
+  "services/api/test/builds/cache-plan.test.ts": {
+    "lines": 409,
+    "spans": {
+      "function describe('draft cache plans')": 295
+    }
+  },
+  "services/api/test/builds/hook.test.ts": {
+    "lines": 1181,
+    "spans": {
+      "function describe('before_remove hook to a playable build')": 1017,
+      "function describe('before_remove hook to a playable build') > it('stages and publishes an npm fork job at the reviewed source revision')": 121
+    }
+  },
+  "services/api/test/builds/publish.test.ts": {
+    "lines": 675,
+    "spans": {
+      "function describe('publishing a merged build')": 412
+    }
+  },
+  "services/api/test/catalog-media.test.ts": {
+    "lines": 601,
+    "spans": {}
+  },
+  "services/api/test/catalog-parity.test.ts": {
+    "lines": 159,
+    "spans": {
+      "function it('returns the same ids in the same order through the API and gm assets search')": 146
+    }
+  },
+  "services/api/test/catalog-taxonomy-thumbnails.test.ts": {
+    "lines": 211,
+    "spans": {
+      "function fixture": 114
+    }
+  },
+  "services/api/test/catalog-taxonomy.test.ts": {
+    "lines": 351,
+    "spans": {
+      "function checkScopedTaxonomy": 325
+    }
+  },
+  "services/api/test/catalog-tile.test.ts": {
+    "lines": 586,
+    "spans": {}
+  },
+  "services/api/test/catalog-waveforms.test.ts": {
+    "lines": 534,
+    "spans": {}
+  },
+  "services/api/test/catalog.test.ts": {
+    "lines": 700,
+    "spans": {
+      "function describe('GET /api/catalog/style-families')": 463
+    }
+  },
+  "services/api/test/commands/creator-commands.test.ts": {
+    "lines": 567,
+    "spans": {
+      "function describe('a job’s Commands in the decision inbox')": 186,
+      "function describe('the creator’s decision inbox')": 268
+    }
+  },
+  "services/api/test/commands/game-command-media.test.ts": {
+    "lines": 830,
+    "spans": {
+      "function describe('a jobless Command’s option media')": 679
+    }
+  },
+  "services/api/test/commands/game-commands.test.ts": {
+    "lines": 2213,
+    "spans": {
+      "function describe('a registered game’s own Commands')": 920,
+      "function describe('approving a phase ticket’s rung from a review card')": 305,
+      "function describe('game commands inbox')": 234,
+      "function it('lists and answers core Commands only for the instance owner')": 298
+    }
+  },
+  "services/api/test/commands/product-questions.test.ts": {
+    "lines": 251,
+    "spans": {
+      "function describe('the product-question queue')": 142
+    }
+  },
+  "services/api/test/commands/review-delivery.test.ts": {
+    "lines": 190,
+    "spans": {
+      "function describe('review delivery')": 165
+    }
+  },
+  "services/api/test/creator-analytics-rollup.test.ts": {
+    "lines": 194,
+    "spans": {
+      "function describe('creator analytics rollup')": 149
+    }
+  },
+  "services/api/test/decision-waits/poller.test.ts": {
+    "lines": 375,
+    "spans": {
+      "function describe('decision waits')": 208
+    }
+  },
+  "services/api/test/design-asset-access-routes.test.ts": {
+    "lines": 197,
+    "spans": {
+      "function describe('design asset access routes')": 181
+    }
+  },
+  "services/api/test/design-asset-slot-routes.test.ts": {
+    "lines": 514,
+    "spans": {
+      "function describe('design asset slot routes')": 504
+    }
+  },
+  "services/api/test/design-decisions/answer.test.ts": {
+    "lines": 219,
+    "spans": {
+      "function describe('design decisions recorded from the build chat')": 173
+    }
+  },
+  "services/api/test/design-decisions/defaults.test.ts": {
+    "lines": 192,
+    "spans": {
+      "function describe('design default sweep')": 125
+    }
+  },
+  "services/api/test/design-decisions/store.test.ts": {
+    "lines": 182,
+    "spans": {
+      "function describe('recordDesignDecision')": 125
+    }
+  },
+  "services/api/test/design-player.test.ts": {
+    "lines": 117,
+    "spans": {
+      "function describe('Player design access')": 108
+    }
+  },
+  "services/api/test/design-reapply-routes.test.ts": {
+    "lines": 230,
+    "spans": {
+      "function describe('design reapply routes')": 113
+    }
+  },
+  "services/api/test/design-reapply.test.ts": {
+    "lines": 471,
+    "spans": {
+      "function describe('design reapply service')": 349
+    }
+  },
+  "services/api/test/design-reset.test.ts": {
+    "lines": 716,
+    "spans": {
+      "function describe('instance count reset')": 551,
+      "function describe('instance count reset') > it('undo restores override history when a removed entity is also reset')": 158
+    }
+  },
+  "services/api/test/design-routes.test.ts": {
+    "lines": 245,
+    "spans": {
+      "function describe('design log routes')": 226
+    }
+  },
+  "services/api/test/design-slot-assets.test.ts": {
+    "lines": 216,
+    "spans": {
+      "function describe('slot asset locker')": 156
+    }
+  },
+  "services/api/test/design-store.test.ts": {
+    "lines": 217,
+    "spans": {
+      "function describe('edit lease')": 102
+    }
+  },
+  "services/api/test/devices-pairing.test.ts": {
+    "lines": 305,
+    "spans": {
+      "function describe('one-use device pairing routes')": 200
+    }
+  },
+  "services/api/test/editor-library.test.ts": {
+    "lines": 357,
+    "spans": {
+      "function describe('map maker asset library')": 161
+    }
+  },
+  "services/api/test/energy/admin.test.ts": {
+    "lines": 266,
+    "spans": {
+      "function describe('Energy admin resources')": 118
+    }
+  },
+  "services/api/test/energy/providers.test.ts": {
+    "lines": 689,
+    "spans": {
+      "function describe('Energy with provider readings')": 269,
+      "function describe('provider readings')": 199
+    }
+  },
+  "services/api/test/energy/threshold-mail.test.ts": {
+    "lines": 209,
+    "spans": {
+      "function describe('resource threshold email')": 177
+    }
+  },
+  "services/api/test/executor-notify.test.ts": {
+    "lines": 177,
+    "spans": {
+      "function describe('executor notices')": 131
+    }
+  },
+  "services/api/test/executor-thread.test.ts": {
+    "lines": 227,
+    "spans": {
+      "function describe('executor thread')": 150
+    }
+  },
+  "services/api/test/forks.test.ts": {
+    "lines": 713,
+    "spans": {
+      "function describe('game forks')": 541,
+      "function describe('game forks') > describe('variants')": 289,
+      "function describe('game forks') > describe('variants') > describe('offered back')": 191
+    }
+  },
+  "services/api/test/game-access.test.ts": {
+    "lines": 218,
+    "spans": {
+      "function describe('game access')": 151
+    }
+  },
+  "services/api/test/game-drafts/routes.test.ts": {
+    "lines": 640,
+    "spans": {
+      "function describe('temporary game drafts')": 586
+    }
+  },
+  "services/api/test/game-slugs.test.ts": {
+    "lines": 199,
+    "spans": {
+      "function describe('game slugs')": 124
+    }
+  },
+  "services/api/test/games-coming-soon-media.test.ts": {
+    "lines": 286,
+    "spans": {
+      "function call('serves private coming-soon trailers through the $route (legacy transport: $legacy)')": 247
+    }
+  },
+  "services/api/test/games.test.ts": {
+    "lines": 1552,
+    "spans": {
+      "function describe('games routes')": 1365,
+      "function describe('games routes') > it('lists coming soon games without granting players access')": 141,
+      "function describe('games routes') > it('lists media from the current complete main build')": 253,
+      "function describe('games routes') > it('lists plays and the published version as detail stats')": 109
+    }
+  },
+  "services/api/test/github-connect.test.ts": {
+    "lines": 354,
+    "spans": {
+      "function describe('GitHub connect routes')": 117
+    }
+  },
+  "services/api/test/heap-profile.test.ts": {
+    "lines": 125,
+    "spans": {
+      "function describe('offline heap replay safety')": 115
+    }
+  },
+  "services/api/test/internal/bundle.test.ts": {
+    "lines": 534,
+    "spans": {
+      "function describe('GET /internal/jobs/by-ticket/:identifier/bundle')": 323
+    }
+  },
+  "services/api/test/invites.test.ts": {
+    "lines": 392,
+    "spans": {
+      "function describe('invitation routes')": 264
+    }
+  },
+  "services/api/test/job-commands/bridge.test.ts": {
+    "lines": 816,
+    "spans": {
+      "function describe('command outbox and budget')": 104,
+      "function describe('command poller')": 164,
+      "function describe('command poller') > it('links marker Commands, mirrors creator-facing native questions, and marks missing open Commands moot')": 104,
+      "function describe('command routes and inbox')": 453,
+      "function describe('command routes and inbox') > call('reconciles a scoped draft answer when Aiur reports $result')": 160
+    }
+  },
+  "services/api/test/jobs-repo.test.ts": {
+    "lines": 207,
+    "spans": {
+      "function describe('job projection directory')": 127
+    }
+  },
+  "services/api/test/jobs-routes.test.ts": {
+    "lines": 644,
+    "spans": {
+      "function describe('jobs routes')": 561,
+      "function describe('jobs routes') > it(\"serves the web app's game and active jobs query strings\")": 106
+    }
+  },
+  "services/api/test/jobs/apply.test.ts": {
+    "lines": 229,
+    "spans": {
+      "function describe('applyAiurEvent')": 145
+    }
+  },
+  "services/api/test/jobs/controls.test.ts": {
+    "lines": 625,
+    "spans": {
+      "function describe('job controls')": 512
+    }
+  },
+  "services/api/test/jobs/multi-ticket.test.ts": {
+    "lines": 307,
+    "spans": {
+      "function describe('multi-ticket job lifecycle')": 198
+    }
+  },
+  "services/api/test/live-bytes.test.ts": {
+    "lines": 228,
+    "spans": {
+      "function it('keeps live capabilities server-side and rechecks access and generation for every byte request')": 105
+    }
+  },
+  "services/api/test/narration/render.test.ts": {
+    "lines": 237,
+    "spans": {
+      "function describe('narration renderer')": 145
+    }
+  },
+  "services/api/test/narration/routes.test.ts": {
+    "lines": 176,
+    "spans": {
+      "function describe('narration routes')": 128,
+      "function describe('narration routes') > it('allows the creator and builder service, rejects other actors, and limits batches')": 126
+    }
+  },
+  "services/api/test/new-game/context.test.ts": {
+    "lines": 399,
+    "spans": {
+      "function describe('GET /internal/new-game/requests/:requestId')": 161
+    }
+  },
+  "services/api/test/new-game/draft-assistant.test.ts": {
+    "lines": 302,
+    "spans": {
+      "function describe('draft scope assistant ticket')": 173
+    }
+  },
+  "services/api/test/new-game/logos.test.ts": {
+    "lines": 548,
+    "spans": {
+      "function describe('New Game logos')": 463
+    }
+  },
+  "services/api/test/notify-deliver.test.ts": {
+    "lines": 153,
+    "spans": {
+      "function describe('deliver')": 105
+    }
+  },
+  "services/api/test/notify-routes.test.ts": {
+    "lines": 153,
+    "spans": {
+      "function describe('notification routes')": 115
+    }
+  },
+  "services/api/test/operator/external-game-release.test.ts": {
+    "lines": 249,
+    "spans": {
+      "function it('installs a pinned standalone build, keeps the last good release on failure, and restores an earlier artifact')": 196
+    }
+  },
+  "services/api/test/operator/play-check-gate.test.ts": {
+    "lines": 333,
+    "spans": {
+      "function describe('game review rounds wait for a passing phone play (#2150)')": 231
+    }
+  },
+  "services/api/test/operator/publish.test.ts": {
+    "lines": 691,
+    "spans": {
+      "function describe('operator publish')": 262
+    }
+  },
+  "services/api/test/operator/rebind-game.test.ts": {
+    "lines": 432,
+    "spans": {
+      "function describe('operator repository rebind')": 325,
+      "function describe('operator repository rebind') > it('previews without writes, moves once, keeps saved state and other games, and rolls back')": 160
+    }
+  },
+  "services/api/test/operator/register.test.ts": {
+    "lines": 393,
+    "spans": {
+      "function describe('operator game registration')": 160,
+      "function it('registers a game in a private repository so its private-audience assets pass the publish check')": 111
+    }
+  },
+  "services/api/test/operator/release-check.test.ts": {
+    "lines": 351,
+    "spans": {
+      "function it('serves the last release while a broken build is checked, then restores it if a new live release fails')": 193
+    }
+  },
+  "services/api/test/operator/release-policy-race.test.ts": {
+    "lines": 626,
+    "spans": {}
+  },
+  "services/api/test/player-owned-game.test.ts": {
+    "lines": 160,
+    "spans": {
+      "function describe('player access to an owned game')": 153,
+      "function describe('player access to an owned game') > it('lists every listed game to every account, private games only to owner, admin and access holders')": 118
+    }
+  },
+  "services/api/test/previews/live-relay.test.ts": {
+    "lines": 282,
+    "spans": {
+      "function it('posts a live gameplay round from a granted workspace without an uploaded build or daemon')": 261
+    }
+  },
+  "services/api/test/previews/planner-bootstrap.test.ts": {
+    "lines": 132,
+    "spans": {
+      "function it('checks out a registered child checkpoint and writes answers through the scoped relay')": 123
+    }
+  },
+  "services/api/test/previews/planner-child.test.ts": {
+    "lines": 182,
+    "spans": {
+      "function describe('planner child admission')": 161
+    }
+  },
+  "services/api/test/previews/previews.test.ts": {
+    "lines": 1948,
+    "spans": {
+      "function describe('preview builds')": 927,
+      "function describe('preview builds') > it('publishes a scoped workspace request without network or a registered job')": 154,
+      "function describe('preview builds') > it('publishes from a shared repository daemon workspace using its host hook')": 312,
+      "function describe('review round previews')": 883
+    }
+  },
+  "services/api/test/principal-session.test.ts": {
+    "lines": 223,
+    "spans": {
+      "function describe('session principal resolver')": 175
+    }
+  },
+  "services/api/test/private-assets.test.ts": {
+    "lines": 184,
+    "spans": {
+      "function describe('assets whose pack forbids redistribution')": 128
+    }
+  },
+  "services/api/test/published-scenes.test.ts": {
+    "lines": 592,
+    "spans": {
+      "function describe('published scene pool')": 571,
+      "function describe('published scene pool') > it('serves only a published scene snapshot to a player without edit access')": 569
+    }
+  },
+  "services/api/test/qa/daemon.integration.test.ts": {
+    "lines": 129,
+    "spans": {
+      "function call('isolated review daemon')": 116,
+      "function call('isolated review daemon') > it('delivers the real API review and Command verdicts to the daemon and its inert worker')": 114
+    }
+  },
+  "services/api/test/qa/qa-new-game-cleanup.test.ts": {
+    "lines": 265,
+    "spans": {
+      "function describe('QA New Game cleanup')": 257,
+      "function describe('QA New Game cleanup') > it('requires the internal credential, remote confirmation, exact folder and stopped jobs')": 254
+    }
+  },
+  "services/api/test/qa/qa-ticket-chat.test.ts": {
+    "lines": 180,
+    "spans": {
+      "function describe('QA ticket chat (#1417)')": 128
+    }
+  },
+  "services/api/test/qa/qa-voice.test.ts": {
+    "lines": 285,
+    "spans": {
+      "function describe('QA voice fixtures (#879)')": 239
+    }
+  },
+  "services/api/test/qa/qa.test.ts": {
+    "lines": 616,
+    "spans": {
+      "function describe('QA Energy budget probe')": 102,
+      "function describe('QA creator account (#859)')": 119,
+      "function describe('QA review fixtures (#859)')": 288,
+      "function describe('QA review fixtures (#859)') > it('routes the isolated review fixture through its daemon and fails closed when it disappears')": 127
+    }
+  },
+  "services/api/test/release-previews.test.ts": {
+    "lines": 110,
+    "spans": {
+      "function describe('release previews')": 102
+    }
+  },
+  "services/api/test/release-safeguards.test.ts": {
+    "lines": 218,
+    "spans": {
+      "function describe('release safeguards')": 158
+    }
+  },
+  "services/api/test/releases.test.ts": {
+    "lines": 587,
+    "spans": {
+      "function describe('release routes')": 564
+    }
+  },
+  "services/api/test/report-owner-capture.test.ts": {
+    "lines": 127,
+    "spans": {
+      "function describe('owner bug capture admission')": 111
+    }
+  },
+  "services/api/test/reports-player-approval.test.ts": {
+    "lines": 352,
+    "spans": {
+      "function describe('player report approval')": 272
+    }
+  },
+  "services/api/test/reports-route.test.ts": {
+    "lines": 530,
+    "spans": {
+      "function describe('POST /api/v1/reports')": 371,
+      "function describe('report bundles and reads')": 147
+    }
+  },
+  "services/api/test/reports-triage.test.ts": {
+    "lines": 234,
+    "spans": {
+      "function describe('internal report triage')": 209,
+      "function describe('internal report triage') > it('marks one reproduced crash ready and atomically dedupes a different intake signature into it')": 105
+    }
+  },
+  "services/api/test/review-rounds/relay.test.ts": {
+    "lines": 415,
+    "spans": {
+      "function it('accepts only the granted ticket for a worker review submission')": 305
+    }
+  },
+  "services/api/test/review-rounds/store.test.ts": {
+    "lines": 209,
+    "spans": {
+      "function describe('review round posting')": 119
+    }
+  },
+  "services/api/test/reviews/review-ledger.test.ts": {
+    "lines": 392,
+    "spans": {
+      "function describe('recordReview')": 119,
+      "function describe('review deck answers')": 205
+    }
+  },
+  "services/api/test/rooms.test.ts": {
+    "lines": 825,
+    "spans": {
+      "function describe('room lifecycle service')": 732,
+      "function describe('room lifecycle service') > it('mounts room creation, direct join, and fresh grant routes')": 116
+    }
+  },
+  "services/api/test/routes-scan.test.ts": {
+    "lines": 163,
+    "spans": {
+      "function describe('scanRoutes')": 129
+    }
+  },
+  "services/api/test/saves-routes.test.ts": {
+    "lines": 248,
+    "spans": {
+      "function describe('save routes')": 180
+    }
+  },
+  "services/api/test/saves-web-client.test.ts": {
+    "lines": 213,
+    "spans": {
+      "function describe('web save client against the API')": 155
+    }
+  },
+  "services/api/test/scenery-source.test.ts": {
+    "lines": 675,
+    "spans": {
+      "function describe('no-build scenery source')": 528,
+      "function describe('no-build scenery source') > it('authorizes the owner and exposes only locked file URLs')": 371
+    }
+  },
+  "services/api/test/scenes.test.ts": {
+    "lines": 993,
+    "spans": {
+      "function describe('shared scene store')": 939,
+      "function describe('shared scene store') > it(\"saves Kevin's map edits as his revisions, which the agent pulls and cannot overwrite\")": 107,
+      "function describe('shared scene store') > it('allows the assigned shared daemon to pull an editor save only with its ticket-scoped workspace grant')": 143
+    }
+  },
+  "services/api/test/scheduler.test.ts": {
+    "lines": 274,
+    "spans": {
+      "function describe('job scheduler')": 215
+    }
+  },
+  "services/api/test/snapshot-build-access.test.ts": {
+    "lines": 868,
+    "spans": {
+      "function describe('snapshot build access')": 848,
+      "function describe('snapshot build access') > call('reopens legacy captures until %s')": 210,
+      "function describe('snapshot build access') > call('revokes a capture after %s on the same build')": 180,
+      "function describe('snapshot build access') > it('pins a released design and its scenes until the snapshot grant is revoked by rollback')": 113
+    }
+  },
+  "services/api/test/snapshot-provenance.test.ts": {
+    "lines": 260,
+    "spans": {
+      "function describe('snapshot provenance')": 227
+    }
+  },
+  "services/api/test/spend-cap.test.ts": {
+    "lines": 255,
+    "spans": {
+      "function describe('job spend cap and lifecycle')": 189
+    }
+  },
+  "services/api/test/system/local-api.ts": {
+    "lines": 143,
+    "spans": {
+      "function startLocalApi": 114
+    }
+  },
+  "services/api/test/voice-token.test.ts": {
+    "lines": 462,
+    "spans": {
+      "function describe('POST /api/v1/voice/dictation-token')": 111,
+      "function describe('POST /api/v1/voice/token')": 160
+    }
+  },
+  "services/api/test/voice/briefing-push.test.ts": {
+    "lines": 502,
+    "spans": {
+      "function describe('buildBriefing')": 265
+    }
+  },
+  "services/api/test/voice/command-answer.test.ts": {
+    "lines": 334,
+    "spans": {
+      "function describe('answerVoiceCommand')": 225
+    }
+  },
+  "services/api/test/voice/executor.test.ts": {
+    "lines": 199,
+    "spans": {
+      "function describe('voice with the Executor thread (#2490)')": 137
+    }
+  },
+  "services/api/test/voice/instruct.test.ts": {
+    "lines": 349,
+    "spans": {
+      "function describe('POST /internal/voice/instruct')": 292
+    }
+  },
+  "services/api/test/voice/transcript.test.ts": {
+    "lines": 238,
+    "spans": {
+      "function describe('POST /internal/voice/transcript')": 165
+    }
+  },
+  "services/api/test/web-shell.test.ts": {
+    "lines": 268,
+    "spans": {
+      "function describe('web shell authorization')": 249
+    }
+  },
+  "services/api/test/worker-progress/routes.test.ts": {
+    "lines": 569,
+    "spans": {
+      "function describe('worker progress route')": 553,
+      "function describe('worker progress route') > it('only exposes a game worker summary to an authorized creator')": 455
+    }
+  },
+  "services/builder/src/events/consumer.ts": {
+    "lines": 146,
+    "spans": {
+      "function createConsumers": 110
+    }
+  },
+  "services/builder/src/fleet/fleet.ts": {
+    "lines": 465,
+    "spans": {
+      "function createFleet": 387
+    }
+  },
+  "services/builder/src/github/issues.ts": {
+    "lines": 377,
+    "spans": {
+      "function createIssuesClient": 245
+    }
+  },
+  "services/builder/src/intake/file-job.ts": {
+    "lines": 988,
+    "spans": {
+      "function createIntake": 902,
+      "function createIntake > fileParent": 173,
+      "function createIntake > performFileJob": 590
+    }
+  },
+  "services/builder/test/events/consumer.test.ts": {
+    "lines": 216,
+    "spans": {
+      "function describe('feed consumers')": 175
+    }
+  },
+  "services/builder/test/events/decisions.test.ts": {
+    "lines": 133,
+    "spans": {
+      "function describe('decisions poller')": 113
+    }
+  },
+  "services/builder/test/fleet/fleet.test.ts": {
+    "lines": 547,
+    "spans": {
+      "function describe('ensureDaemon')": 381
+    }
+  },
+  "services/builder/test/github/issues.test.ts": {
+    "lines": 202,
+    "spans": {
+      "function describe('GitHub issues writer')": 190
+    }
+  },
+  "services/builder/test/intake/file-job.test.ts": {
+    "lines": 1000,
+    "spans": {
+      "function describe('fileJob')": 796
+    }
+  },
+  "services/builder/test/intake/parent.test.ts": {
+    "lines": 749,
+    "spans": {
+      "function describe('New Game parent issue')": 549
+    }
+  },
+  "services/commit/src/auth/app.ts": {
+    "lines": 214,
+    "spans": {
+      "function createGitHubApp": 164
+    }
+  },
+  "services/commit/src/boundary/lockfile-metadata.ts": {
+    "lines": 179,
+    "spans": {
+      "function verifiedLockfileMetadata": 148
+    }
+  },
+  "services/commit/src/ops/fold-design.ts": {
+    "lines": 129,
+    "spans": {
+      "function foldDesign": 101
+    }
+  },
+  "services/commit/src/ops/update-asset-allowlist.ts": {
+    "lines": 287,
+    "spans": {
+      "function updateAssetAllowlist": 257
+    }
+  },
+  "services/commit/src/server.ts": {
+    "lines": 271,
+    "spans": {
+      "function createCommitApp": 193
+    }
+  },
+  "services/commit/test/auth.test.ts": {
+    "lines": 267,
+    "spans": {
+      "function describe('GitHub App auth')": 230
+    }
+  },
+  "services/commit/test/boundary/rules.test.ts": {
+    "lines": 605,
+    "spans": {
+      "function describe('rights rule')": 119,
+      "function describe('secret rule')": 122
+    }
+  },
+  "services/commit/test/create-game.test.ts": {
+    "lines": 393,
+    "spans": {
+      "function describe('create_game')": 362
+    }
+  },
+  "services/commit/test/distribute-design.test.ts": {
+    "lines": 430,
+    "spans": {
+      "function describe('distributeDesign')": 168,
+      "function it('rebuilds a published design with edited scenery')": 107
+    }
+  },
+  "services/commit/test/fixture-repository.ts": {
+    "lines": 325,
+    "spans": {
+      "function FixtureRepository > #dispatch": 123
+    }
+  },
+  "services/commit/test/game-repair.test.ts": {
+    "lines": 123,
+    "spans": {
+      "function describe('game repair delivery')": 109,
+      "function describe('game repair delivery') > it('creates one issue for concurrent failures and reopens it after a later failure')": 107
+    }
+  },
+  "services/commit/test/github-request.test.ts": {
+    "lines": 182,
+    "spans": {
+      "function describe('withSafeGitHubRequests')": 173
+    }
+  },
+  "services/commit/test/installations.test.ts": {
+    "lines": 352,
+    "spans": {
+      "function describe('GitHub App ownership proof')": 133
+    }
+  },
+  "services/commit/test/instance-repository.test.ts": {
+    "lines": 385,
+    "spans": {
+      "function describe('one instance repository for every game')": 240
+    }
+  },
+  "services/commit/test/lock-slot-assets.test.ts": {
+    "lines": 242,
+    "spans": {
+      "function describe('lock_slot_assets')": 163
+    }
+  },
+  "services/commit/test/ops.test.ts": {
+    "lines": 373,
+    "spans": {
+      "function describe('file_issue')": 107
+    }
+  },
+  "services/commit/test/publish-gate/gate.test.ts": {
+    "lines": 294,
+    "spans": {
+      "function describe('RealBoundaryGate')": 231
+    }
+  },
+  "services/commit/test/qa-create-fence-http.test.ts": {
+    "lines": 188,
+    "spans": {
+      "function describe('QA create fence HTTP')": 180
+    }
+  },
+  "services/commit/test/server.test.ts": {
+    "lines": 178,
+    "spans": {
+      "function describe('commit HTTP service')": 130
+    }
+  },
+  "services/commit/test/update-asset-allowlist.test.ts": {
+    "lines": 377,
+    "spans": {
+      "function describe('update asset allowlist')": 370,
+      "function describe('update asset allowlist') > it('commits a dislike alongside the removal and clears the sidecar on reapproval')": 103
+    }
+  },
+  "services/games-host/src/server.ts": {
+    "lines": 800,
+    "spans": {
+      "function createApp": 508,
+      "function createApp > serveGame": 241
+    }
+  },
+  "services/games-host/test/browser/cross-site.spec.ts": {
+    "lines": 433,
+    "spans": {
+      "function describe('games origin browser boundary')": 396
+    }
+  },
+  "services/games-host/test/browser/entry-audio.spec.ts": {
+    "lines": 192,
+    "spans": {
+      "function test('gates native Web Audio and media until a parent releases them')": 101
+    }
+  },
+  "services/games-host/test/env.test.ts": {
+    "lines": 128,
+    "spans": {
+      "function describe('games-host environment')": 110
+    }
+  },
+  "services/games-host/test/frame-bootstrap.test.ts": {
+    "lines": 348,
+    "spans": {
+      "function describe('frame bootstrap')": 224
+    }
+  },
+  "services/games-host/test/layout.test.ts": {
+    "lines": 252,
+    "spans": {
+      "function describe('games-host layout')": 225
+    }
+  },
+  "services/games-host/test/live-route.test.ts": {
+    "lines": 124,
+    "spans": {
+      "function it('authorizes a live generation and pins its assets while the current build changes')": 115
+    }
+  },
+  "services/games-host/test/server.test.ts": {
+    "lines": 1131,
+    "spans": {
+      "function describe('games-host server')": 1114
+    }
+  },
+  "services/intake/test/intake.test.ts": {
+    "lines": 277,
+    "spans": {
+      "function describe('intake poller')": 182
+    }
+  },
+  "services/mock-broker/test_mock_broker.py": {
+    "lines": 573,
+    "spans": {}
+  },
+  "services/repair/src/worker.ts": {
+    "lines": 215,
+    "spans": {
+      "function createWorker": 118
+    }
+  },
+  "services/repair/test/domain.test.ts": {
+    "lines": 158,
+    "spans": {
+      "function describe('repair triage domain')": 131
+    }
+  },
+  "services/repair/test/worker.test.ts": {
+    "lines": 159,
+    "spans": {
+      "function describe('repair worker')": 133
+    }
+  },
+  "services/rooms/src/game-room.ts": {
+    "lines": 1394,
+    "spans": {}
+  },
+  "services/rooms/test/internal.test.ts": {
+    "lines": 169,
+    "spans": {
+      "function describe('rooms internal API')": 163
+    }
+  },
+  "services/rooms/test/lifecycle.test.ts": {
+    "lines": 289,
+    "spans": {
+      "function describe('GameRoom lifecycle')": 269
+    }
+  },
+  "services/rooms/test/match-pause.test.ts": {
+    "lines": 694,
+    "spans": {
+      "function describe('match pause')": 679
+    }
+  },
+  "services/rooms/test/relay.test.ts": {
+    "lines": 228,
+    "spans": {
+      "function describe('GameRoom relay rules')": 212
+    }
+  },
+  "services/rooms/test/room-v2-match.test.ts": {
+    "lines": 370,
+    "spans": {
+      "function describe('v2 pause, rejoin and forfeit')": 130,
+      "function describe('v2 ready check, start and tick')": 107,
+      "function describe('v2 routing, protocol and pinning')": 106
+    }
+  },
+  "services/rooms/test/room-v2-seats.test.ts": {
+    "lines": 151,
+    "spans": {
+      "function describe('v2 seats, teams and spectators')": 138
+    }
+  },
+  "services/voice-host/test/ogm_voice/e2e_fake_provider_test.exs": {
+    "lines": 562,
+    "spans": {}
+  },
+  "skills/gm-multiplayer-ready/scripts/check.test.ts": {
+    "lines": 261,
+    "spans": {
+      "function describe('gm-multiplayer-ready checker')": 219
+    }
+  },
+  "skills/gm-multiplayer-ready/scripts/check.ts": {
+    "lines": 341,
+    "spans": {
+      "function checkGame": 166
+    }
+  },
+  "skills/gm-new-game/scripts/check-ladder.test.ts": {
+    "lines": 168,
+    "spans": {
+      "function describe('check-ladder')": 152
+    }
+  },
+  "skills/gm-new-game/scripts/check-ladder.ts": {
+    "lines": 198,
+    "spans": {
+      "function checkLadder": 105
+    }
+  },
+  "templates/game-2d/src/game.ts": {
+    "lines": 358,
+    "spans": {
+      "function mount": 160
+    }
+  },
+  "templates/game-3d/src/game.ts": {
+    "lines": 395,
+    "spans": {
+      "function createGame": 256,
+      "function createGame > mount": 132
+    }
+  },
+  "templates/game-3d/src/main.ts": {
+    "lines": 283,
+    "spans": {
+      "function start": 223
+    }
+  },
+  "templates/game-3d/src/scene.ts": {
+    "lines": 135,
+    "spans": {
+      "function createScene": 107
+    }
+  },
+  "templates/game-3d/src/scenery.ts": {
+    "lines": 111,
+    "spans": {
+      "function attachScenery": 104
+    }
+  },
+  "templates/game-3d/tests/sim.test.ts": {
+    "lines": 267,
+    "spans": {
+      "function describe('game-3d simulation')": 182
+    }
+  },
+  "templates/game-multiplayer/src/game.ts": {
+    "lines": 373,
+    "spans": {
+      "function mount": 156
+    }
+  },
+  "templates/game-multiplayer/tests/sim.test.ts": {
+    "lines": 323,
+    "spans": {
+      "function describe('2D game module')": 126,
+      "function describe('per-seat authority hooks')": 104
+    }
+  },
+  "tools/review-page/src/app-preview.test.ts": {
+    "lines": 126,
+    "spans": {
+      "function it('opens the configured app preview from core UI cards and preserves other review links')": 119
+    }
+  },
+  "tools/review-page/src/cards.test.ts": {
+    "lines": 307,
+    "spans": {
+      "function describe('review cards')": 285
+    }
+  },
+  "tools/review-page/src/cards.ts": {
+    "lines": 190,
+    "spans": {
+      "function commandCard": 119
+    }
+  },
+  "tools/review-page/src/cli.test.ts": {
+    "lines": 489,
+    "spans": {
+      "function it('builds a publish bundle, records a version, and relays picks once')": 194
+    }
+  },
+  "tools/review-page/src/cli.ts": {
+    "lines": 503,
+    "spans": {
+      "function build": 209,
+      "function relay": 164
+    }
+  },
+  "tools/review-page/src/sources.ts": {
+    "lines": 294,
+    "spans": {
+      "function collectReviewTickets": 104
+    }
+  },
+  "tools/skills/eval.test.ts": {
+    "lines": 380,
+    "spans": {
+      "function describe('runner guard and dry run')": 146
+    }
+  },
+  "tools/skills/eval/runner.ts": {
+    "lines": 444,
+    "spans": {
+      "function runEvaluation": 148,
+      "function runEvaluation > runPool callback 3": 104
+    }
+  },
+  "tools/skills/wrappers.test.ts": {
+    "lines": 120,
+    "spans": {
+      "function describe('gm wrappers of the vendored tool sets')": 106
+    }
+  }
+}

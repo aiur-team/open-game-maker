@@ -154,7 +154,7 @@ export async function lookupBuildFile(
     }
   }
 
-  if (segments.some(isUnsafeSegment)) {
+  if (segments.some((segment) => isUnsafeSegment(segment) || isReleaseMetadata(segment))) {
     return { missing: false };
   }
 
@@ -168,6 +168,7 @@ export async function lookupBuildFile(
     throw error;
   }
   const relativePath = relative(realDirectory, candidate);
+  if (relativePath.split(sep).some(isReleaseMetadata)) return { missing: false };
   if (relativePath === '' || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith(`..${sep}`))
     return { missing: false };
   return { path: candidate };
@@ -260,6 +261,10 @@ function decodeUrlPath(urlPath: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isReleaseMetadata(segment: string): boolean {
+  return /^\.ogm-release-notes\.json(?:\.(?:br|gz))?$/u.test(segment);
 }
 
 function isUnsafeSegment(segment: string): boolean {

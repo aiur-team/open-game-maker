@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AgreedScope } from '@ogm/contracts';
 
+import { queryClient } from '../../app/query';
+import { myJobsQueryKey } from '../build-chat/jobs';
 import { admissionRefusal, admitNewGame } from './admit';
 
 const scope: AgreedScope = {
@@ -112,4 +114,19 @@ describe('admitNewGame', () => {
     );
     expect(navigate).toHaveBeenCalledWith('/games?spotlight=g_1');
   });
+});
+
+it('refreshes the cached library and Activity after admitting a new game', async () => {
+  queryClient.setQueryData(['games', 'u1', 'creator'], []);
+  const jobs = [...myJobsQueryKey, 'u1', 's1'];
+  queryClient.setQueryData(jobs, { jobs: [], games: [] });
+  const request = vi.fn().mockResolvedValue({ jobId: 'j_1', state: 'admitted' });
+
+  await admitNewGame(
+    { gameId: 'g_1', sessionId: 's_1', scope, attempt: 1, start: 'now' },
+    { request, navigate: vi.fn() },
+  );
+
+  expect(queryClient.getQueryState(['games', 'u1', 'creator'])?.isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(jobs)?.isInvalidated).toBe(true);
 });

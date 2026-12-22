@@ -18,6 +18,17 @@ import { fileURLToPath } from 'node:url';
 
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
+import {
+  browserPathsMeta,
+  CLASSIFICATION_PROJECTION_VERSION,
+  restrictRows,
+  smallAllowedQuery,
+  currentBrowserPaths,
+  savedBrowserPage,
+  type SavedBrowserPaths,
+} from './catalog-browser-snapshot.js';
+import { catalogueFtsMatch } from './catalog-fts-query.js';
+import { LEAN_REDUCED, leanOf } from './catalog-snapshot-projection.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
 import { ensureIndexDirectory, lockIndex } from './index-lock.js';
@@ -78,7 +89,7 @@ export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard; recoveredTo
 type Page = ReturnType<typeof searchCatalogPage>;
 type Scope = ReturnType<typeof catalogScopeDetails>;
 type SavedScope = { [K in keyof Scope]: Scope[K] extends Map<infer A, infer B> ? [A, B][] : never };
-type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats };
+type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats; paths?: SavedBrowserPaths };
 export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snapshot'>>;
 export type PublishedCatalog = CatalogIndex & {
   snapshot: {
@@ -95,57 +106,6 @@ function recoveredToolPreview(catalogue: CatalogIndex, asset: CatalogAsset): str
   if (asset.kind !== 'tool' || !asset.rights.uses.length) return;
   const previews = catalogue.recovered.get(asset.id)?.previews;
   return previews?.sheet ?? previews?.thumb;
-}
-
-const LEAN_REDUCED = ['tags', 'previews', 'usedIn', 'clips', 'pack'];
-/** Only what filtering and ranking read; media, clips and the card load for the final page alone. */
-function leanOf(asset: CatalogAsset): CatalogAsset {
-  const {
-    id,
-    title,
-    kind,
-    cardType,
-    kinds,
-    pack,
-    license,
-    rights,
-    aiGenerated,
-    style,
-    povFit,
-    genres,
-    type,
-    unindexed,
-    rigId,
-    targetRigId,
-  } = asset;
-  return {
-    id,
-    title,
-    kind,
-    ...(cardType ? { cardType } : {}),
-    ...(kinds ? { kinds } : {}),
-    ...(unindexed ? { unindexed } : {}),
-    ...(rigId ? { rigId } : {}),
-    ...(targetRigId ? { targetRigId } : {}),
-    pack: { id: pack.id } as CatalogAsset['pack'],
-    license,
-    rights,
-    aiGenerated,
-    style,
-    ...(povFit ? { povFit } : {}),
-    ...(genres ? { genres } : {}),
-    ...(type ? { type } : {}),
-    tags: [],
-    previews: {
-      thumb: asset.previews.thumb,
-      specimen: asset.previews.specimen,
-      diorama: asset.previews.diorama,
-      sheet: asset.previews.sheet,
-      ...(unindexed ? {} : { source: asset.previews.source, loop: asset.previews.loop, clip: asset.previews.clip }),
-    },
-    usedIn: [],
-    clips: asset.clips.slice(0, 1),
-  };
 }
 
 function stamp(root: string, path: string): Dep {
@@ -180,7 +140,9 @@ export function isCatalogSnapshotPublished(root: string): boolean {
   if (!publication) return false;
   try {
     const json = statSync(join(root, INDEX_PATH), { throwIfNoEntry: false });
-    return json !== undefined && publication.cardIdentity === JSON.stringify(identityOf(json));
+    return (
+      json !== undefined && publication.hasBrowserPaths && publication.cardIdentity === JSON.stringify(identityOf(json))
+    );
   } finally {
     publication.db.close();
   }
@@ -197,9 +159,7 @@ export async function writeCatalogSnapshot(
   index: CardIndex,
   built: number,
 ): Promise<string> {
-  // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
-  // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
-  // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
+  // The card index is rewritten here; compare other mtimes at Date.now()'s millisecond resolution (#2378).
   const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
   const identity = publishedIdentity.get(index);
   const cardIdentity = JSON.stringify(identity ?? null);
@@ -289,6 +249,7 @@ export async function writeCatalogSnapshot(
     const meta = {
       version: SNAPSHOT_VERSION,
       toolProjection: TOOL_PROJECTION_VERSION,
+      classificationProjection: CLASSIFICATION_PROJECTION_VERSION,
       built: String(built),
       generation: catalogue.generation,
       catalogPackCount: String(catalogue.catalogPackCount),
@@ -304,6 +265,7 @@ export async function writeCatalogSnapshot(
         audioArt: [...scope.audioArt],
       } satisfies SavedScope),
       browse: JSON.stringify({ all: all.stats, game: game.stats } satisfies SavedBrowse),
+      ...browserPathsMeta(db, catalogue.assets, catalogue.packs),
     };
     const put = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
@@ -360,15 +322,14 @@ async function openSnapshot(
     );
     if (meta.version === SNAPSHOT_VERSION) {
       const built = Number(meta.built);
-      // Older projections may have omitted recoverable tools entirely. Refresh them without blocking search.
       const toolsCurrent = meta.toolProjection === TOOL_PROJECTION_VERSION;
       const inputsUnchanged = (JSON.parse(meta.deps!) as Dep[]).every((dep) => {
         const now = stamp(root, dep[0]);
         return now[1] === dep[1] && now[2] === dep[2];
       });
-      // Listing and stat'ing every card file took about a minute on the 244k-card library (#1896).
       const stamped = inputsUnchanged ? await indexStampsCurrent(root) : false;
-      const fresh = toolsCurrent && (stamped ?? legacyInputsUnchanged(root, db, built));
+      const current = toolsCurrent && meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION;
+      const fresh = current && (stamped ?? legacyInputsUnchanged(root, db, built));
       return { db, meta, fresh, verify: stamped === true };
     }
   } catch {
@@ -395,18 +356,6 @@ function restore(row: Row, text: string): CatalogAsset {
       fields: saved.rank.fields.map(([weight, tokens]) => [weight, tokens ? tokens.split(' ') : []]),
     });
   return asset;
-}
-
-function catalogueFtsMatch(tokens: string[], query: CatalogQuery): string {
-  const quoted = (words: string[]) => words.map((word) => `"${word}"`).join(' AND ');
-  const words = quoted(tokens);
-  const selections = [...(query.allowedIds ?? []), ...(query.allowedPacks ?? [])];
-  // The indexed text includes the card and pack IDs. Use small allowlists to narrow FTS candidates,
-  // then apply the exact ID and pack checks in the shared filter.
-  if (selections.length === 0 || selections.length > 32) return words;
-  const alternatives = selections.map((id) => quoted([...new Set(searchTokens(id))]));
-  if (alternatives.some((clause) => !clause)) return words;
-  return `${words} AND (${alternatives.map((clause) => `(${clause})`).join(' OR ')})`;
 }
 
 function catalogShell(root: string, meta: Record<string, string>): CatalogIndex {
@@ -457,10 +406,14 @@ function openCatalogPublication(root: string) {
     db.prepare('SELECT rowid FROM words WHERE words MATCH ? LIMIT 0');
     const byId = db.prepare(`SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position)
       WHERE rows.id = ? ORDER BY rows.position LIMIT 1`);
+    const byPosition = db.prepare(
+      'SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position) WHERE position = ?',
+    );
     const extra = db.prepare('SELECT rest FROM assets WHERE position = ?');
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
     const { previews, subpackAssets, audioArt } = JSON.parse(meta.scope!) as SavedScope;
-    const browse = JSON.parse(meta.browse!) as SavedBrowse;
+    const paths = currentBrowserPaths(meta) ? (JSON.parse(meta.browserPaths!) as SavedBrowserPaths) : undefined;
+    const browse: SavedBrowse = { ...(JSON.parse(meta.browse!) as SavedBrowse), paths };
     const source = catalogShell(root, meta);
     const connection = db;
     const usedIn = (asset: CatalogAsset) => {
@@ -503,12 +456,21 @@ function openCatalogPublication(root: string) {
         },
         scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets), audioArt: new Map(audioArt) },
         async search(query: CatalogQuery, limit: number, cursor?: string, includeFacets = true) {
+          const saved =
+            !cursor && includeFacets
+              ? savedBrowserPage(paths, source, query, limit, (position) => {
+                  const row = byPosition.get(position) as { lean: string; rest: string };
+                  const parsed = JSON.parse(row.lean) as Row;
+                  return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
+                })
+              : undefined;
+          if (saved) return saved;
           const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor, includeFacets);
           return { ...page, assets: page.assets.map(usedIn) };
         },
       },
     });
-    return { db, catalogue, built, cardIdentity: meta.cardIdentity };
+    return { db, catalogue, built, cardIdentity: meta.cardIdentity, hasBrowserPaths: currentBrowserPaths(meta) };
   } catch {
     db?.close();
     return undefined;
@@ -534,7 +496,7 @@ async function searchPublishedCatalog(
   const defaultBrowse =
     (query.use === undefined || query.use === 'in-game') &&
     Object.entries(query).every(([field, value]) => field === 'use' || value === undefined);
-  const stats = defaultBrowse ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
+  const stats = defaultBrowse && browse.paths ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
   const parameters: string[] = [];
   const conditions: string[] = [];
   const whereIn = (column: string, values: string[]) => {
@@ -546,16 +508,16 @@ async function searchPublishedCatalog(
     conditions.push('words MATCH ?');
     parameters.push(catalogueFtsMatch(tokens, query));
   }
-  const packs = query.packs?.length ? query.packs : query.pack ? [query.pack] : [];
-  whereIn('rows.pack', packs);
-  const kinds: string[] = query.kinds?.length ? query.kinds : query.kind ? [query.kind] : [];
+  whereIn('rows.pack', query.packs?.length ? query.packs : query.pack ? [query.pack] : []);
+  const kinds = query.kinds?.length ? query.kinds : [query.kind ?? (query.modelRig ? 'model' : '')].filter(Boolean);
   if (kinds.length)
     whereIn('rows.kind', [...new Set([...kinds, '*', ...(kinds.includes('sprite') ? ['tile', 'sheet'] : [])])]);
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
+  if (query.modelRig) whereIn("json_extract(rows.lean, '$.asset.rigId')", [query.modelRig]);
+  restrictRows(query, browse.paths, conditions, parameters);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
-  // A multi-kind filter can require a SQLite sort. Keep JSON payloads out of that sort.
-  const sortedPositions = !tokens.length && !stats;
+  const sortedPositions = !tokens.length && !stats && !smallAllowedQuery(query, browse.all.matches);
   const statement = db.prepare(
     `SELECT rows.position${sortedPositions ? '' : ', rows.lean'} FROM ${
       tokens.length ? 'words CROSS JOIN rows ON rows.position = words.rowid' : 'rows'
@@ -740,7 +702,8 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     const open = await openSnapshot(root);
     open?.db.close();
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
-    if (open?.fresh && Number(open.meta.built) >= requested) return;
+    // Missing browser summaries are handled by the controlled host index rebuild, not by CLI searches.
+    if (open?.fresh && currentBrowserPaths(open.meta) && Number(open.meta.built) >= requested) return;
     const { index, catalogue, started } = await loadInputs(root);
     await writeCatalogSnapshot(root, catalogue, index, started);
     rmSync(log, { force: true });

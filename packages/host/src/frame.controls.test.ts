@@ -1,52 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { HostBridge } from './bridge.js';
-import { createGameFrame, type GameFrameOptions } from './frame.js';
 import { GamepadPoller, HOST_BUTTONS, type HostButton } from './gamepad.js';
 import { profileById } from './input-profile.js';
+import { manifest, phoneFrame } from './frame-controls.fixture.js';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.unstubAllGlobals();
 });
-
-/** A phone-sized frame whose game declares a stick and three buttons, as Dusk Helm's does. */
-function phoneFrame(options: Pick<GameFrameOptions, 'inputMapping' | 'inputProfile' | 'onSystemButton'> = {}) {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
-  const container = document.createElement('div');
-  document.body.append(container);
-  const on = vi.spyOn(HostBridge.prototype, 'on');
-  const frame = createGameFrame({
-    container,
-    gamesOrigin: 'https://games.test',
-    appOrigin: 'https://app.test',
-    gameId: 'g',
-    buildId: 'b',
-    build: 'published',
-    mode: 'play',
-    playerIndex: 0,
-    capabilities: [],
-    role: () => 'owner',
-    ...options,
-  });
-  const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
-  on.mockRestore();
-  const receive = (frame.bridge as unknown as { receive(message: unknown): void }).receive.bind(frame.bridge);
-  let id = 0;
-  /* `ready` goes straight to the host's handler: this manifest carries only the inputs under test. */
-  const game = (t: string, payload: unknown) =>
-    t === 'ready' ? ready(payload) : receive({ v: 1, id: `game-${++id}`, t, payload });
-  const layer = frame.iframe.nextElementSibling as HTMLElement;
-  const shown = (selector: string) => {
-    const control = layer.querySelector<HTMLElement>(selector);
-    return !layer.hidden && control !== null && control.style.visibility !== 'hidden';
-  };
-  return { frame, game, layer, shown };
-}
-
-const manifest = {
-  inputs: { actions: { move: 'stick', attack: 'button', use: 'button', cast: 'button', block: 'button' } },
-};
 
 it('uses the first D-pad press on a detected controller and resets the profile after disconnect', () => {
   const buttons = Array.from({ length: 17 }, (_, index) => ({
@@ -319,7 +280,7 @@ it('applies the player button-side setting to the active overlay', () => {
   const { frame, game, layer } = phoneFrame();
   game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
   frame.setSettings({ mute: false, volume: 1, textScale: 1, reduceMotion: false, touchSide: 'left' });
-  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('24px');
+  expect(layer.querySelector<HTMLElement>('[data-action="attack"]')!.style.left).toBe('80px');
   expect(layer.querySelector<HTMLElement>('[data-stick="move"]')!.style.right).toBe('24px');
   frame.dispose();
 });
@@ -631,33 +592,4 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
   frame.dispose();
-});
-
-it('keeps controls sent during mount and updates availability independently of counts', () => {
-  const { frame, game, layer } = phoneFrame();
-  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
-  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
-  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
-  game('host.controls', { ...controls, disabled: { use: true } });
-  game('ready', ready);
-  game('load.frame', {});
-  expect(button('use').getAttribute('aria-disabled')).toBe('true');
-  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
-  game('host.controls', { ...controls, disabled: { cast: false } });
-  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
-  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
-  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
-  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
-  expect(button('use').getAttribute('aria-disabled')).toBe('true');
-  expect(button('use').querySelector('[data-badge]')).toBeNull();
-  game('host.controls', { ...controls, disabled: { use: true } });
-  frame.dispose();
-
-  /* The shell replaces the frame on reload. */
-  const replacement = phoneFrame();
-  replacement.game('ready', ready);
-  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
-  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
-  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
-  replacement.frame.dispose();
 });

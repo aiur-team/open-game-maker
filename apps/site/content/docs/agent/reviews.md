@@ -14,7 +14,7 @@ pair: reviews
 
 ## Decision inventory
 
-Each game keeps every product decision in `docs/<slug>/decisions.json`, rendered to `decisions.md` with `gm decisions render`. One entry per thing judged by itself ("which three enemies", never "combat design"); nothing about engines, tooling or budgets.
+The inventory can have a game-local `games/<slug>/docs/decisions.json` and an instance-root `docs/<slug>/decisions.json`. Readers combine them, preferring the game-local entry when IDs match. The `gm decisions` commands read and write the game-local file if it exists, otherwise the root file; `gm decisions render` generates its `decisions.md`. One entry per thing judged by itself ("which three enemies", never "combat design"); nothing about engines, tooling or budgets.
 
 {{decision-fields}}
 

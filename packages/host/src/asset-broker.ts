@@ -1,4 +1,7 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
+import { artifactBytePath } from './asset-endpoint.js';
+import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
+
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
 const MAX_BYTES = 128 * 1024 * 1024;
@@ -98,7 +101,8 @@ export function serveAssetPort(
     liveTicket?: string;
     snapshotId?: string;
     frameBinding?: boolean;
-  } = {},
+    assetApiUrl?: (path: string) => string;
+  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -131,11 +135,8 @@ export function serveAssetPort(
   )
     throw new TypeError('invalid asset limits');
   if (maxBufferedBytes < 2 * maxAssetBytes) throw new TypeError('asset buffer limit is too small');
-  const prefix = limits.previewTicket
-    ? `/api/v1/artifacts/preview-bytes/${gameId}/${limits.previewTicket}/${buildId}/`
-    : limits.liveTicket
-      ? `/api/v1/artifacts/live-bytes/${gameId}/${limits.liveTicket}/${buildId}/`
-      : `/api/v1/artifacts/bytes/${gameId}/${buildId}/`;
+  const assetApiUrl = limits.assetApiUrl ?? ((path: string) => path);
+  const prefix = assetApiUrl(artifactBytePath(gameId, buildId, limits));
   const queue: AssetRequest[] = [];
   const ids = new Set<string>();
   const activeRequests = new Map<string, { controller: AbortController; canceled: boolean; waitingAck: boolean }>();
@@ -180,9 +181,9 @@ export function serveAssetPort(
       );
       try {
         const response = await Promise.race([
-          fetch('/api/v1/artifacts/frame-bindings', {
+          fetch(assetApiUrl('/api/v1/artifacts/frame-bindings'), {
             method: 'POST',
-            credentials: 'same-origin',
+            credentials: 'include',
             headers: { 'content-type': 'application/json', 'x-ogm-artifact-request': '1' },
             body,
             signal: request.signal,
@@ -220,9 +221,9 @@ export function serveAssetPort(
       controller.signal.addEventListener('abort', cancel, { once: true });
       if (controller.signal.aborted) cancel();
       const timer = setTimeout(cancel, idleTimeoutMs);
-      renewal = fetch('/api/v1/artifacts/frame-bindings/renew', {
+      renewal = fetch(assetApiUrl('/api/v1/artifacts/frame-bindings/renew'), {
         method: 'POST',
-        credentials: 'same-origin',
+        credentials: 'include',
         headers: { 'x-ogm-artifact-request': '1', 'x-ogm-frame-binding': current.token },
         signal: renewController.signal,
         redirect: 'error',
@@ -241,6 +242,20 @@ export function serveAssetPort(
     }
     return renewal;
   };
+  const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
+    const once = () =>
+      fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
+    const response = await once();
+    if (!renew || !frameId || response.status !== 404) return response;
+    const current = await activeBinding(true);
+    if (!current) return response;
+    void response.body?.cancel().catch(() => undefined);
+    headers.set('x-ogm-frame-binding', current.token);
+    return once();
+  };
+  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
+    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
+  );
   let active = 0;
   let admitted = 0;
   let buffered = 0;
@@ -272,6 +287,7 @@ export function serveAssetPort(
       void (async () => {
         let reserved = 0;
         let waitingAck = false;
+        let claim: StoreClaim | undefined;
         const requestController = new AbortController();
         const activeRequest = { controller: requestController, canceled: false, waitingAck: false };
         activeRequests.set(request.id, activeRequest);
@@ -304,36 +320,17 @@ export function serveAssetPort(
             if (!current) throw new Error('frame binding unavailable');
             headers.set('x-ogm-frame-binding', current.token);
           }
-          let response = await Promise.race([
-            fetch(prefix + request.path, {
-              method: request.method,
-              credentials: 'same-origin',
-              cache: 'no-store',
-              headers,
-              signal: requestController.signal,
-              redirect: 'error',
-            }),
-            aborted,
-          ]);
-          progress();
-          if (frameId && response.status === 404) {
-            const current = await Promise.race([activeBinding(true), aborted]);
-            if (current) {
-              void response.body?.cancel().catch(() => undefined);
-              headers.set('x-ogm-frame-binding', current.token);
-              response = await Promise.race([
-                fetch(prefix + request.path, {
-                  method: request.method,
-                  credentials: 'same-origin',
-                  cache: 'no-store',
-                  headers,
-                  signal: requestController.signal,
-                  redirect: 'error',
-                }),
-                aborted,
-              ]);
-            }
-          }
+          const found =
+            hashStore && request.method === 'GET'
+              ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
+              : {};
+          claim = found.claim;
+          const response =
+            found.response ??
+            (await Promise.race([
+              fetchAsset(request.path, request.method, headers, requestController.signal),
+              aborted,
+            ]));
           progress();
           const responseHeaders: Record<string, string> = {};
           for (const name of HEADER_NAMES) {
@@ -368,6 +365,8 @@ export function serveAssetPort(
             aborted,
             request.limit,
           );
+          if (response.status === 200 && responseHeaders['x-ogm-transformed-integrity'] === 'identity')
+            claim?.save(body, response.headers.get('x-ogm-asset-content-type') ?? '');
           reportProgress();
           const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
             byte.toString(16).padStart(2, '0'),
@@ -383,6 +382,7 @@ export function serveAssetPort(
           else
             send({ id: request.id, status: activeRequest.canceled ? 499 : error instanceof AssetTooLarge ? 413 : 503 });
         } finally {
+          claim?.release();
           clearTimeout(timer);
           requestController.signal.removeEventListener('abort', onAbort);
           controller.signal.removeEventListener('abort', stopRequest);

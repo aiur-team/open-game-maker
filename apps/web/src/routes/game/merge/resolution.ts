@@ -18,7 +18,7 @@ export function initialResolutions(conflicts: readonly MergeConflict[]): Resolut
 }
 
 export function allMine(conflicts: readonly MergeConflict[]): ResolutionMap {
-  return Object.fromEntries(conflicts.map(({ id }) => [id, 'ours' as const]));
+  return Object.fromEntries(conflicts.map(({ id }) => [id, 'theirs' as const]));
 }
 
 export function canPreview(plan: MergePlan, resolutions: ResolutionMap): boolean {
@@ -36,7 +36,7 @@ export function allowsBoth(conflict: MergeConflict): boolean {
   return conflict.kind === 'delete_vs_edit';
 }
 
-/** Whether the plan's source version is another game's: a change a variant offered back to this one. */
+/** Whether the plan's source version is another game's: a change a fork offered back to this one. */
 export function isOffer(plan: MergePlan, gameId: string): boolean {
   return plan.sourceGameId !== undefined && plan.sourceGameId !== gameId;
 }
@@ -49,7 +49,7 @@ function pointerPath(pointer: string): Patch['path'] {
 }
 
 /**
- * This game's doc with an offered change on it: the offer's side of the conflict cards, since the variant's own
+ * This game's doc with an offered change on it: the offer's side of the conflict cards, since the fork's own
  * build cannot play inside this game. A write that no longer fits the doc is left out.
  */
 export function withOffer(doc: DesignDoc, plan: Pick<MergePlan, 'auto' | 'conflicts'>): DesignDoc {

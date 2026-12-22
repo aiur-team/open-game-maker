@@ -333,6 +333,26 @@
                       "remove"
                     ]
                   },
+                  "source": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9:._-]{1,200}$"
+                  },
+                  "revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "impact": {
+                    "type": "string",
+                    "enum": [
+                      "major",
+                      "minor",
+                      "patch"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2048
+                  },
                   "text": {
                     "type": "string"
                   }
@@ -395,6 +415,26 @@
             "change",
             "remove"
           ]
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9:._-]{1,200}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "impact": {
+          "type": "string",
+          "enum": [
+            "major",
+            "minor",
+            "patch"
+          ]
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
         },
         "text": {
           "type": "string"

@@ -3,7 +3,7 @@ import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import type { ControlDecl, GameModule, SaveData } from '@ogm/contracts/game';
+import { gameManifestSchema, type ControlDecl, type GameModule, type SaveData } from '@ogm/contracts/game';
 import { build } from 'esbuild';
 
 import type { GameSource, PreviousBuild } from './types.js';
@@ -38,8 +38,22 @@ export async function designEntityIds(dir: string): Promise<string[]> {
   return ids;
 }
 
-/** Bundles `<gameDir>/src/game.ts` for Node and reads the manifest, controls and default design. */
+/** Read an external descriptor without importing the upstream source, or bundle an SDK GameModule for Node. */
 export async function loadGame(gameDir: string, workDir: string): Promise<GameSource> {
+  const descriptor = await readJsonIfPresent<{ capabilities?: unknown }>(join(gameDir, 'gm.manifest.json'));
+  if (Array.isArray(descriptor?.capabilities) && descriptor.capabilities.includes('external-game')) {
+    const manifest = gameManifestSchema.parse(descriptor);
+    if (manifest.saves || manifest.deterministic || manifest.net || manifest.scenarios?.length)
+      throw new Error('External saves, replay, multiplayer and scenarios require game-specific integrations');
+    return {
+      dir: gameDir,
+      manifest: { ...manifest, palette: { categories: [], items: [] }, tools: [], gizmos: {}, editorPanels: [] },
+      controls: [],
+      design: { schemaVersion: 1, globals: {}, entities: {} },
+      entityIds: [],
+      hasMigrateOverride: false,
+    };
+  }
   const outfile = join(workDir, 'game.mjs');
   await build({
     entryPoints: [join(gameDir, 'src/game.ts')],
@@ -71,7 +85,8 @@ export async function writeRunRecord(outDir: string, game: GameSource): Promise<
   const design = join(game.dir, 'design');
   const recordedDesign = join(outDir, 'design');
   await rm(recordedDesign, { force: true, recursive: true });
-  if (existsSync(design)) await cp(design, recordedDesign, { recursive: true });
+  if (!game.manifest.capabilities.includes('external-game') && existsSync(design))
+    await cp(design, recordedDesign, { recursive: true });
   else await mkdir(recordedDesign, { recursive: true });
 }
 

@@ -4,12 +4,14 @@ import type {
   GmTestHooks,
   HostApi,
   PlayerSettings,
+  SceneEntry,
   SceneHead,
   SceneRef,
   Viewport,
 } from '@ogm/contracts';
 import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
-import { SceneRefSchema } from '@ogm/contracts/browser';
+import { externalTextInputSchema, externalUrlRequestSchema } from '@ogm/contracts/external-game';
+import { SceneEntrySchema } from '@ogm/contracts/browser';
 import {
   controlGlyph,
   currentBackScreen,
@@ -21,10 +23,11 @@ import { SeededRng } from './rng.js';
 
 /** The live bridge returns the sent envelope ID for requests which await a reply. */
 export type SendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => unknown;
-type SceneAnswer = { kind: 'list'; scenes: SceneRef[] } | { kind: 'read'; head: SceneHead };
+type SceneAnswer = { kind: 'list'; scenes: SceneEntry[] } | { kind: 'read'; head: SceneHead };
+type SceneQuestion = { kind: 'list'; fields?: true } | { kind: 'read'; ref: SceneRef };
 type SceneRequest = {
   requestId: string;
-  payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef };
+  payload: SceneQuestion;
   resolve: (answer: SceneAnswer) => void;
   reject: (error: unknown) => void;
 };
@@ -61,6 +64,22 @@ export class SdkHostApi implements HostApi {
   >();
   private disposed = false;
   private textEntryRequest: { id: string; finish(value: string | null): void } | undefined;
+  private readonly touchDocument = typeof document === 'undefined' ? undefined : document;
+  private readonly onTouchDown = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') this.reportModality('touch');
+    else if (event.pointerType === 'mouse' || event.pointerType === 'pen') this.reportModality('other');
+  };
+  private readonly onModalityKey = (event: KeyboardEvent) => {
+    if (!event.repeat) this.reportModality('other');
+  };
+
+  private reportModality(kind: 'touch' | 'other'): void {
+    if (
+      this.capabilities.has('host.inputModality') &&
+      !Reflect.get(this.touchDocument?.defaultView ?? {}, '__ogmTouchObserverV1')
+    )
+      this.send('input.modality', { kind });
+  }
 
   constructor(
     private readonly send: SendEnvelope,
@@ -68,6 +87,8 @@ export class SdkHostApi implements HostApi {
     readonly rng: HostApi['rng'] = new SeededRng(),
     private readonly updateInputHold: () => void = () => undefined,
   ) {
+    this.touchDocument?.addEventListener('pointerdown', this.onTouchDown, { capture: true, passive: true });
+    this.touchDocument?.addEventListener('keydown', this.onModalityKey, true);
     if (currentBackScreen()) this.sendBack();
   }
 
@@ -90,6 +111,8 @@ export class SdkHostApi implements HostApi {
 
   dispose(): void {
     this.disposed = true;
+    this.touchDocument?.removeEventListener('pointerdown', this.onTouchDown, true);
+    this.touchDocument?.removeEventListener('keydown', this.onModalityKey, true);
     this.textEntryRequest?.finish(null);
     this.stopBackScreen();
     this.sceneServiceClosed = true;
@@ -103,22 +126,23 @@ export class SdkHostApi implements HostApi {
 
   readonly scenes: NonNullable<HostApi['scenes']> = {
     list: async () => {
-      const answer = await this.requestScenes({ kind: 'list' });
+      const fields = this.capabilities.has('scenes.fields');
+      const answer = await this.requestScenes({ kind: 'list', ...(fields ? { fields } : {}) });
       if (answer.kind !== 'list') throw new Error('Invalid scene response');
       return answer.scenes;
     },
     read: async (ref) => {
-      const parsed = SceneRefSchema.safeParse(ref);
+      const parsed = SceneEntrySchema.safeParse(ref);
       if (!parsed.success) throw new Error('Invalid scene reference');
-      const target = parsed.data;
-      const answer = await this.requestScenes({ kind: 'read', ref: target });
-      if (answer.kind !== 'read' || answer.head.rev !== target.rev || answer.head.doc.scene !== target.scene)
+      const { scene, rev, hash } = parsed.data;
+      const answer = await this.requestScenes({ kind: 'read', ref: { scene, rev, hash } });
+      if (answer.kind !== 'read' || answer.head.rev !== rev || answer.head.doc.scene !== scene)
         throw new Error('Invalid scene response');
       return answer.head;
     },
   };
 
-  private requestScenes(payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef }): Promise<SceneAnswer> {
+  private requestScenes(payload: SceneQuestion): Promise<SceneAnswer> {
     if (this.sceneServiceClosed || !this.capabilities.has('scenes'))
       return Promise.reject(new Error('Scene service unavailable'));
     const requestId = `scene-${++this.nextSceneRequest}`;
@@ -259,6 +283,17 @@ export class SdkHostApi implements HostApi {
     if (this.textEntryActive) return;
     this.send('host.pause', {});
   }
+
+  readonly external: NonNullable<HostApi['external']> = {
+    openURL: (url) => {
+      const request = externalUrlRequestSchema.safeParse({ url });
+      if (!this.disposed && request.success) this.send('host.external.openURL', request.data);
+    },
+    textInput: (value) => {
+      const request = externalTextInputSchema.safeParse(value);
+      if (!this.disposed && request.success) this.send('host.external.textInput', request.data);
+    },
+  };
 
   get textEntry(): HostApi['textEntry'] {
     return this.capabilities.has('host.textEntry') && !this.disposed ? this.textEntryApi : undefined;

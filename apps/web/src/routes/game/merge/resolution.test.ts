@@ -33,7 +33,7 @@ describe('merge resolution rules', () => {
     const current = plan();
     const mine = allMine(current.conflicts);
 
-    expect(mine).toEqual({ first: 'ours', second: 'ours' });
+    expect(mine).toEqual({ first: 'theirs', second: 'theirs' });
     expect(canPreview(current, { first: 'ours' })).toBe(false);
     expect(canPreview(current, mine)).toBe(true);
   });
@@ -47,7 +47,7 @@ describe('merge resolution rules', () => {
   });
 });
 
-// core#2340: a variant's offer plays inside this game, so its side of a card is this game's doc with the offer on it.
+// core#2340: a fork's offer plays inside this game, so its side of a card is this game's doc with the offer on it.
 describe('offered changes', () => {
   it('knows an offer by its source game', () => {
     expect(isOffer(plan(), 'game_one')).toBe(false);

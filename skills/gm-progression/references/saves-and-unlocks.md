@@ -11,7 +11,10 @@ state is safe to keep. Background practice (atomic writes, versioning, migration
 - `GameModule.mount(host, design, save?)` receives the save to resume from. `GameInstance.serialize()` returns
   `{ saveSchemaVersion, data }`; `restore(save)` applies one; `migrate(prev)` upgrades an older one.
 - The SDK fills `saveSchema` and `migratesFrom` in the ready handshake from the mounted instance, so the host can
-  judge a stored slot before it offers Load. A build without `migrate` cannot claim a migration.
+  judge a stored slot before it offers Load. A build without `migrate` or `migrateAsync` cannot claim a migration.
+- Imported games may use `serializeAsync`, `restoreAsync`, and `migrateAsync` for native save files. Flush only
+  declared save/config paths at a safe checkpoint and hydrate them before the native engine reads them. Keep
+  `serialize()` as the last complete safe snapshot. See `packages/sdk/README.md` for the bundle and compatibility contract.
 - The SDK writes automatically on pause, when the tab is hidden and every 30 s, but only when state changed. Emitting
   `host.events.emit('checkpoint', payload)` writes now: emit it at safe boundaries (wave cleared, level done, run
   ended, an unlock earned).
@@ -23,7 +26,7 @@ state is safe to keep. Background practice (atomic writes, versioning, migration
   link, `/g/<game>?build=<build>&snapshot=<id>`, boots that build with the payload restored and the scenario run's
   isolation: no restore from, and no writes to, the player's saves. A payload one schema older goes through `migrate`;
   older ones report that the snapshot cannot open. So `serialize()` must capture any moment a player can reach, not
-  only checkpoints.
+  only checkpoints. Named snapshot links do not support imported binary bundles; player save slots still do.
 - A snapshot of unpublished editor changes requires draft access to the game, which includes QA accounts. A rollback can make a
   player's link unavailable. Snapshots created before design capture cannot reopen safely because those records lack
   the design shown at capture. Capture a new moment with the current app; a cached old app must refresh first.

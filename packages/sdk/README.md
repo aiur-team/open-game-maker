@@ -56,8 +56,47 @@ Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in
 under **Menu → More → Saves**. **Save here** writes the running game's state to the chosen slot. Routine saves continue
 to update Auto save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
-it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
-with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
+it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Automatic
+restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
+restore acknowledgement without a save payload. Loading a slot during play requires an acknowledgement containing the save.
+
+Implement `GameInstance.onStartupRestored(save)` to select a renderer from restored state. The SDK calls it
+synchronously once after the startup save has been migrated and applied, before acknowledging the restore to the host.
+On a fresh launch, choose the default renderer during startup. Use `restore` or `restoreAsync` to apply save data.
+
+Imported games can keep native save files in an OGM bundle using `packImportedSave` and `unpackImportedSave` from
+`@ogm/contracts/browser`. The adapter supplies only its declared save/config files, with relative paths, and declares
+the same `importedSave` compatibility facts in the manifest. Do not include licensed game data, executables, or caches.
+The bundle checks each file and its manifest; paths must be portable, unique, and free of traversal. It is limited to
+256 files and 8 MiB decoded, including the manifest. Uploads are limited to 8 MiB plus 128 KiB compressed. The service
+also limits retained save data to 256 MiB per player/game, 512 MiB per player, and 2 GiB per instance.
+
+For a native asynchronous save, implement `serializeAsync` and, when needed, `restoreAsync` on the game instance.
+`serialize` must still return the last complete safe snapshot and its schema version. Flush the upstream filesystem at
+a completed native checkpoint before resolving `serializeAsync`. Hold the native engine's file-reading/start step until
+`restoreAsync` has installed the files; the host waits for hydration before resuming play. For an upgrade, declare the
+exact previous compatibility facts in `importedSaveMigratesFrom` and implement `migrate` or `migrateAsync` for the
+previous schema. A successful migration retains its source revision for rollback. Different branches or incompatible
+formats cannot silently overwrite one another; a migration must name the revision it replaces.
+
+The player saves to an account-, game-, and branch-scoped local outbox first and retries uploads when it reconnects.
+A branch can hold up to 32 MiB of pending compressed snapshots. When it is full, new writes fail with
+`QuotaExceededError` and existing snapshots remain intact until they synchronize or are explicitly resolved.
+Hosts can suspend background sync with `SaveClient.suspend()` while retaining the live game's revision baseline;
+call `resume()` and reacquire the play lease before resuming synchronization.
+A local legacy JSON save may expand to at most 64 MiB when read; imported bundles use their 8 MiB decoded limit.
+A conflict keeps the cloud head and a local copy. Hosts integrating their own import/export controls can use
+`SaveClient.conflictCopies`, `loadLocal(slot, key)`, `discardConflict`, `retry`, and `lease(true)`; `loadLocal` returns
+the bundle bytes, and `unpackImportedSave` returns its original files. Discard and lease takeover are explicit actions.
+The current slot menu does not yet expose conflict-copy export/import controls.
+`SaveClient.loadRevision(slot, revision)` reads a retained rollback revision without changing the cloud head;
+choosing that revision for play or migration is an explicit host action.
+After `SaveClient.load()` returns and the game has successfully applied the returned state, call
+`adoptRevision(slot, result.revision)` before writing from it. A failed restore must not advance that baseline.
+For a local snapshot, call `confirmLocal(slot, save)` after restoration; merely inspecting `loadLocal()` never adopts it.
+Integrators upgrading from an older SDK can inspect `await (await Outbox.open('ogm-saves')).legacyRecords()` for
+unattributed queued records. Their gzip bodies remain local; export and attribute them explicitly before importing into
+an account. They are never automatically replayed under whichever user happens to sign in.
 
 To let players change keyboard controls, declare the complete code-to-action `controlBindings` mapping in the manifest,
 matching the mapping passed to `runtime.attachInput`. The shared menu sends `keyboardBindings`, and the runtime applies
@@ -151,24 +190,66 @@ Games describe their palette in the manifest: categories have an `id`, `label`, 
 and category ids so the same editor can present a game's items without game-specific controls.
 
 The host stores edits as design transactions and sends the resulting document and patches as `design.apply`. Implement
-`GameInstance.applyDesign` to apply the validated document to the live game. Creator-placed entities use `origin:
-'creator'` and `props.pose.position`; transforms update `props.pose` and removal removes the entity. A game that keeps
-older design data should continue to read it when adding support for these editor poses. Selection and placement
-validation reach the optional `setSelection`, `pick`, and `validatePlacement` hooks; implement those hooks for the
-items the game exposes. The host's selection and camera messages are not themselves persistent design changes.
+`GameInstance.applyDesign` to apply the validated document to the live game. A global control's value arrives at the
+`path` the control declares, in the document and in the patches. Creator-placed entities use `origin: 'creator'` and
+`props.pose.position`; transforms update `props.pose` and removal removes the entity. A game that keeps older design
+data should continue to read it when adding support for these editor poses. Selection and placement validation reach
+the optional `setSelection`, `pick`, and `validatePlacement` hooks; implement those hooks for the items the game
+exposes. The host's selection and camera messages are not themselves persistent design changes.
 
 For a camera-based editable surface, add `editor.project` to manifest capabilities and implement
 `screenToWorld(nx, ny)` on the instance. The host supplies normalized frame coordinates; return a world-space position
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
 
+Implement `worldToScreen(id)` to say where a design entity or an arena placement is, as 0..1 of the frame, or `null` when
+it is out of view. The SDK advertises the hook when the game is ready. While the editor is open it asks about what is
+placed with `editor.track`, and the SDK reports the things that moved with `editor.screen`.
+
 ### Opening saved scenes
 
-Implement `GameInstance.loadScene({ rev, doc })` to open a saved scene from the editor's Scenes strip. The SDK
-advertises the hook when the game is ready. Apply the document to the running game synchronously and validate anything
-the game requires before replacing its current scene. Throw if the document cannot be opened so the editor can report
-the failure. The hook receives the persisted scene revision. The game owns its save and design state.
+Implement `GameInstance.loadScene(head, fields)` to open a saved scene (`head` is `{ rev, doc }`) from the editor's scene
+list. The SDK advertises the hook when the game is ready. Apply the document to the running game synchronously. The game
+owns its save and design state.
 A scene-load request can contain up to 16,777,216 serialized characters, including the scene head and its envelope.
+
+`fields` holds the creator's values for the scene fields the game declares (a `kind: 'scenes'` chip in
+`editorCategories`), by field id: `{ type: 'room', theme: 'crypt', floors: [2, 3], chance: 35 }`. A value nobody set is
+absent, so fall back to the default you declared. Check each one: the declaration may have changed since it was saved.
+
+The hook is also the game's own check of the scene. Return nothing when the scene may play. Return
+`{ refused: 'door not connected' }` for one you can show but not play: it stays a draft, out of the pool, and the creator
+reads those words on it. Throw, before replacing the current scene, only when you can't show it at all.
+
+Implement `GameInstance.tryScene(head, fields)` as well for the editor's Try it button, which only builds with the hook
+get. Start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player in it or
+at its door. It is called in edit mode and play follows, unless you return `refused`. Back in edit mode, show the scene
+last opened again.
+
+`host.scenes.list()` returns the game's pool with each scene's `fields`, and `host.scenes.read(entry)` the listed
+revision. Older hosts leave `fields` out.
+
+### Live play and edit
+
+Games can opt into the live-edit bridge by declaring `live-edit` in their manifest capabilities and implementing both
+`GameInstance.liveEdit.setMode(mode)` and `GameInstance.liveEdit.applyScene(doc)`. The SDK advertises the capability
+only when both hooks are present. The app's play/edit controls must also support the bridge before creators can use it.
+
+The host sends `mode:edit {}` and `mode:play {}`. The SDK replies with
+`mode.changed { mode: 'edit' | 'play', ok, error? }`, using `replyTo` to identify the request. In edit mode, the SDK
+holds its fixed-step clock without calling the lifecycle pause hook; the game keeps rendering and controls its ambient
+animation. `setMode` must also stop any simulation the game runs outside that clock. A separate lifecycle or network
+pause remains in effect when edit mode ends; game-owned simulation must respect those separate pauses too. If a mode
+hook fails or a live hook does not finish, the SDK disposes the game because its state can no longer be confirmed.
+Live edit starts only outside a multiplayer room. Close an active Arena session before returning to Play.
+
+The host sends `scene.apply { doc: SceneDoc }` while the edit hold is active. The SDK validates the scene and replies
+`scene.applied { ok, error? }`. The game should validate its own assets and apply the scene in place, leaving the old
+scene intact if it rejects the change. Both hooks may return a promise. The SDK processes live mode and scene requests,
+design updates, scene loads, editor actions, and arena operations in order; acknowledgements follow the corresponding hook. A scene update has the
+same 16,777,216-character envelope limit as a scene load. Existing `design.apply` transactions carry entity edits.
+Hooks must finish within eight seconds; preload assets before a transition or scene update.
+The host bridge coalesces pending snapshots and waits for the latest confirmed scene before returning to Play.
 
 ## Editor camera
 
@@ -205,11 +286,15 @@ A game declares who simulates in its manifest:
 
 - `'host'` (default, and what a manifest without `net` means) keeps the v1 path: the primary seat's browser runs the
   only simulation, sends a snapshot every third step (20 Hz), and peers draw 100 ms behind and interpolate.
-- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. A seat applies its own input in the
-  tick it is sampled (no round trip), reconstructs the others from tick-stamped redundant inputs (a three-tick window
-  at 30 Hz), publishes `capture({ seat })` at `net.seatStateHz` (10 Hz), and folds `digest()` into a shared checksum
-  at 2 Hz. A disagreement is settled by a recovery snapshot from the primary seat; four hard resyncs inside a minute
-  trip a breaker and report the seat `desynced` instead of looping.
+- `'per-seat'` makes every seat simulate the whole game at the fixed 1/60 s step. Every seat applies every input, its
+  own included, at least `net.inputDelayTicks` (default 3, 2–8) after it is sampled, with no round trip. A tick runs
+  only once every seat's input for it has arrived, and no tick is ever skipped, so a slow link or machine slows the
+  match for everyone instead of splitting it in two. The seats tell each other how early their
+  input arrives, and each lengthens or shortens its own delay to just what the others need (up to 30 ticks,
+  `localResponseMs`); `stalls` counts the waits. The owner's `capture({ seat })`
+  is published at `net.seatStateHz` (10 Hz) and `digest()` is folded into a shared checksum at 2 Hz. If either
+  disagrees, the seat holds, asks for a copy and restores it on the tick it was taken; four inside a minute report the
+  seat `desynced` and stop the repairs until the minute has passed.
 - `'rollback'` is reserved: a manifest that declares it refuses to boot until its engine lands.
 
 `gm.net.mode` is the gate for anything mode-specific; `gm.net.role` keeps its v1 editor-session meaning and is not a
@@ -220,6 +305,13 @@ per-seat authority signal. The per-seat surface is `localSeat`, `primarySeat`, `
 For a connected per-seat room, call `gm.net.setReady(true)` when the local player is ready (or `false` to withdraw
 readiness), then have the primary call `gm.net.requestStart()`. The room checks membership, readiness and primary-seat
 authority before it broadcasts `onStart`; these calls do not create or join a room.
+
+When a match is over, call `gm.net.requestEnd()` on every seat. The room closes the match and keeps the seats, and only
+then accepts the next `requestStart()`. Every seat's readiness starts over, so call `setReady(true)` again. Only the
+primary seat's call counts, repeated calls are harmless, and outside a running room match it does nothing. If the call
+can come late, keep the match's `gm.net.epoch` and pass it, `gm.net.requestEnd(epoch)`: a late call then never ends
+the next match.
+
 Use `gm.net.primarySeat` to identify the room's elected primary: the editor's `role` can belong to a different session.
 Before a match it is `null` when no connected seat is eligible. During a match it retains the room's last elected
 primary until the room elects another; `onSeats` fires when that primary changes.

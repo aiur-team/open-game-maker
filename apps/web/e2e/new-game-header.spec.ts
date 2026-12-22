@@ -1,0 +1,213 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { installNewRoutes } from './fixtures/new-routes';
+
+test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
+
+for (const { step, title } of [
+  { step: 'genre', title: 'Genre' },
+  { step: 'adjust', title: 'Assets' },
+  { step: 'sound', title: 'Sound' },
+  { step: 'logo', title: 'Logo' },
+]) {
+  for (const viewport of [
+    { name: 'portrait', width: 390, height: 844 },
+    { name: 'landscape', width: 844, height: 390 },
+  ]) {
+    test(`${title} has the canvas header in ${viewport.name}`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+      await installNewRoutes(page);
+      await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
+      const header = page.locator('.new-game-screen > header, .new-logo-step > header');
+      const heading = header.getByRole('heading', { name: title, exact: true });
+      const back = header.getByRole('button', { name: 'Back', exact: true });
+      await expect(heading).toBeVisible();
+      await expect(back).toBeVisible();
+      await attachState(page, testInfo, `${step}-${viewport.name}`);
+      await expect(
+        page.locator('.studio-logo:visible, .studio-menu-control:visible, .studio-scroll-edge:visible'),
+      ).toHaveCount(0);
+      const [backBox, headingBox] = await Promise.all([back.boundingBox(), heading.boundingBox()]);
+      expect(backBox!.x).toBeCloseTo(14, 0);
+      expect(backBox!.width).toBe(44);
+      expect(Math.abs(backBox!.y + backBox!.height / 2 - headingBox!.y - headingBox!.height / 2)).toBeLessThan(16);
+      if (step === 'sound' && viewport.name === 'landscape') {
+        expect(backBox!.y).toBeCloseTo(12, 0);
+      }
+      if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
+        await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
+          'background-color',
+          'rgba(40, 36, 52, 0.62)',
+        );
+      }
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await expect(heading).toBeVisible();
+      await expect(back).toBeVisible();
+      await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+    });
+  }
+}
+
+test('Look detail does not show the studio logo or menu', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=family', { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: 'Isometric' }).dispatchEvent('click');
+  await expect(page.locator('.new-style-detail')).toBeVisible();
+  await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await expect(back).toBeVisible();
+  await attachState(page, testInfo, 'look-detail-portrait');
+  await back.click();
+  await expect(page.getByRole('heading', { name: 'Vibe' })).toBeVisible();
+});
+
+test('sound effects, pack filters, and review retain their controls', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const track = {
+    id: 'fixture:chime',
+    title: 'Chime',
+    kind: 'sfx',
+    pack: { id: 'arcade-fx', title: 'Arcade FX' },
+    rights: { uses: ['in-game'] },
+    previews: {},
+  };
+  await page.route('**/api/catalog/packs', (route) =>
+    route.fulfill({ json: { packs: [{ ...track.pack, license: 'CC0', rights: track.rights }] } }),
+  );
+  await page.route('**/api/catalog/browser', (route) => {
+    const { path } = route.request().postDataJSON() as { path: string[] };
+    const category = path.length === 1 ? { id: 'sfx', label: 'Effects' } : { id: 'combat', label: 'Combat' };
+    return route.fulfill({
+      json: {
+        trail: [],
+        categories: path[0] === 'audio' && path.length < 3 ? [{ ...category, count: 1, packs: 1, samples: [] }] : [],
+        packs: { 'arcade-fx': 1 },
+        assets: path.length === 3 ? [track] : [],
+        nextCursor: null,
+      },
+    });
+  });
+  await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+  await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filter by pack' }).click();
+  const pack = page.getByRole('group', { name: 'Packs' }).getByRole('button', { name: 'Arcade FX', exact: true });
+  await pack.click();
+  await expect(pack).toHaveAttribute('aria-pressed', 'true');
+  await attachState(page, testInfo, 'sound-filters-portrait');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(
+    page.getByRole('complementary', { name: 'Sound filters' }).getByRole('checkbox', { name: 'Arcade FX' }),
+  ).toBeChecked();
+  await attachState(page, testInfo, 'sound-filters-landscape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Effects, 1 assets' }).click();
+  await page.getByRole('button', { name: 'Combat, 1 assets' }).click();
+  await expect(page.getByRole('button', { name: 'Select Chime' })).toBeVisible();
+  await page.getByRole('button', { name: 'Review Chime' }).click();
+  const review = page.getByRole('dialog', { name: 'Chime' });
+  await expect(review.getByRole('button', { name: 'Thumbs up' })).toBeVisible();
+  await attachState(page, testInfo, 'sound-review-portrait');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(review.getByRole('button', { name: 'Thumbs up' })).toBeVisible();
+  await attachState(page, testInfo, 'sound-review-landscape');
+});
+
+async function attachState(page: Page, testInfo: TestInfo, name: string) {
+  const screenshot = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path: screenshot, animations: 'disabled' });
+  await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
+}
+
+test('Genre choices remain reachable above the actions on short screens', async ({ page }, testInfo) => {
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  const tabletop = page.getByRole('button', { name: 'Tabletop', exact: true });
+  const actions = page.locator('.new-genre-actions');
+  for (const viewport of [
+    { width: 390, height: 640 },
+    { width: 320, height: 568 },
+    { width: 480, height: 320 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await tabletop.scrollIntoViewIfNeeded();
+    const [tile, footer] = await Promise.all([tabletop.boundingBox(), actions.boundingBox()]);
+    expect(tile!.y + tile!.height).toBeLessThanOrEqual(footer!.y);
+    await tabletop.click();
+    await expect(tabletop).toHaveAttribute('aria-pressed', 'true');
+    if (viewport.width === 390) await attachState(page, testInfo, 'genre-short-portrait');
+    await tabletop.click();
+  }
+});
+
+test('New Game actions remain clickable above the Executor chat', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.route('**/api/v1/me/executor/thread', (route) => route.fulfill({ json: {} }));
+  await page.route('**/api/v1/me/executor/thread/messages?*', (route) =>
+    route.fulfill({ json: { messages: [], queued: [], next_after: 0 } }),
+  );
+  for (const step of ['genre', 'adjust', 'sound', 'logo']) {
+    await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
+    /* NgLogo has its own composer and no Executor bar (#3049). */
+    if (step === 'logo') await expect(page.locator('.executor-chat-bar')).toHaveCount(0);
+    else await expect(page.locator('.executor-chat-bar')).toBeVisible();
+    const controls = page.locator(
+      '.new-genre-actions button, .new-asset-head button, .new-game-foot button, .new-logo-actions button',
+    );
+    await expect(controls).toHaveCount(2);
+    for (const control of await controls.all()) {
+      await expect(control).toBeVisible();
+      await control.click({ trial: true, timeout: 3_000 });
+    }
+    if (step === 'sound') await attachState(page, testInfo, 'sound-with-executor-chat');
+  }
+});
+
+test('Skip retains the light theme button fill', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
+  const skip = page.getByRole('button', { name: 'Skip', exact: true });
+  await expect(skip).toHaveCSS('background-color', 'rgba(40, 36, 52, 0.62)');
+  for (const theme of ['light', 'prism']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.ogmTheme = value;
+    }, theme);
+    await expect(skip).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.6)');
+    await attachState(page, testInfo, `sound-${theme}`);
+  }
+});
+
+test('Assets detail remains full width and returns to the browser', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
+  await page.getByRole('button', { name: /^Characters,/ }).click();
+  await page.getByRole('button', { name: 'Details for Knight' }).click();
+  const detail = page.locator('.ogm-catalogue-detail');
+  await expect(detail).toBeVisible();
+  const [detailBox, backBox] = await Promise.all([
+    detail.boundingBox(),
+    detail.locator('header button').first().boundingBox(),
+  ]);
+  expect(detailBox!.x).toBe(0);
+  expect(detailBox!.width).toBe(390);
+  expect(backBox!.x).toBe(14);
+  await attachState(page, testInfo, 'assets-detail-portrait');
+  await detail.locator('header button').first().click();
+  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible();
+});

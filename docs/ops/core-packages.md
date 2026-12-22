@@ -37,6 +37,26 @@ Each release version is `<the package's manifest version>-core.<first 12 charact
 new versions, and an old version stays installable. A version that already exists is never overwritten: a re-run skips a
 package whose published bytes match and stops on one whose bytes differ.
 
+## Open Games typecheck in core CI
+
+Changes to game-facing packages, including the SDK, contracts and host controller layer, and changes to publish
+privacy checks trigger the Open Games typecheck job. It vendors the tested core commit using the same scripts as a core
+bump, checks committed files with the CLI and hosted publish gates for every active game, and runs each game's typecheck
+with the candidate packages. Dusk Helm is on hold and is excluded from the publish checks. The `ci / required` check
+fails if either check fails. Public logs show all publish finding codes with file paths and source text redacted.
+
+Everyone who can push core branches must also be allowed to read the private games repository. To provision or rotate
+access, register a dedicated read-only SSH deploy key on `its-everdred/open-games` and store its private half in the core
+repository's `OPEN_GAMES_READ_KEY` Actions secret. The checkout discards the key after fetching. For an affected fork PR,
+a maintainer reviews the change and opens it from a core-repository branch to run the check.
+
+For local reproduction, use a fresh core checkout of the commit under test and a disposable Open Games checkout.
+The check builds packages in the core checkout and updates manifests and lockfiles in the games checkout.
+
+```sh
+bash .github/scripts/game-typecheck.sh /path/to/fresh-core /path/to/disposable-open-games
+```
+
 ## The destination and the scope
 
 | Field | Value | Why |

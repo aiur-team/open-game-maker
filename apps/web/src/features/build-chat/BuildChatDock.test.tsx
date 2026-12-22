@@ -27,14 +27,15 @@ vi.mock('./jobs', async (importOriginal) => ({
   useBudgetUnitLabel: () => 'coins',
   useMyJobs: () => ({ jobs: jobState.jobs }),
 }));
-
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  api: (path: string, ...args: unknown[]) => (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
+  // The composer probes live voice on mount; that request stays out of the `api` call counts.
+  api: (path: string, ...args: unknown[]) =>
+    path === '/voice/token'
+      ? Promise.reject(new Error('no voice'))
+      : (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
 }));
-
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
-
 vi.mock('./stream', async (importOriginal) => {
   const original = await importOriginal<typeof import('./stream')>();
   return {
@@ -47,7 +48,6 @@ vi.mock('./stream', async (importOriginal) => {
     ),
   };
 });
-
 beforeEach(() => {
   useDock.getState().reset();
   resetChatAssetDrafts();
@@ -62,6 +62,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('BuildChatDock', () => {
@@ -91,7 +92,7 @@ describe('BuildChatDock', () => {
     act(() => useDock.getState().openChat(second.id, [first, second]));
 
     expect(screen.queryByText('Old job message')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Main version · Second build' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Second build · Main version' })).toBeInTheDocument();
   });
 
   it('uses the aiur composer in the dock', () => {
@@ -139,7 +140,6 @@ describe('BuildChatDock', () => {
     expect(screen.getByText('Hello from dock')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith(`/jobs/${job.id}/chat`, {
       method: 'POST',
-      reauthenticate: true,
       json: { text: 'Hello from dock' },
     });
     await act(async () => {
@@ -161,7 +161,7 @@ describe('BuildChatDock', () => {
     expect(api).toHaveBeenCalledTimes(1);
     expect(api).toHaveBeenCalledWith('/jobs', {
       method: 'POST',
-      reauthenticate: true,
+      reauthenticate: false,
       json: expect.objectContaining({ gameId: 'g_1', branchId: 'v2', kind: 'feature', start: 'now' }),
     });
     // Admission creates the job; subsequent chat messages use its chat endpoint.
@@ -172,7 +172,6 @@ describe('BuildChatDock', () => {
     await waitFor(() =>
       expect(api).toHaveBeenLastCalledWith('/jobs/j_new/chat', {
         method: 'POST',
-        reauthenticate: true,
         json: { text: 'And make it creak' },
       }),
     );
@@ -194,7 +193,7 @@ describe('BuildChatDock', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    expect(screen.getByRole('heading', { name: 'Main version · Goblin Cellar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Goblin Cellar · Main version' })).toBeInTheDocument();
     expect(document.querySelector('aiur-composer')).toBe(composer);
     expect(composer.value).toBe('Make the door glow');
     await send(composer.value);
@@ -608,16 +607,21 @@ describe('BuildChatDock', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(running.plan.title) }));
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    expect(screen.getByRole('heading', { name: `Main version · ${running.plan.title}` })).toBeVisible();
+    expect(screen.getByRole('heading', { name: `${running.plan.title} · Main version` })).toBeVisible();
     await send('Hi');
     expect(api).toHaveBeenCalledWith(`/jobs/${running.id}/chat`, expect.objectContaining({ json: { text: 'Hi' } }));
     expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('identifies the main version when a finished build chat can start another edit from a copy', async () => {
+  it('keeps a finished task chat on its main version when the creator opens a copy', async () => {
+    vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
     const finished = buildChatJob({ id: 'j_old', gameId: 'g_1', branchId: 'main', state: 'done' });
     jobState.jobs = [finished];
-    api.mockResolvedValue({ jobId: 'j_new', state: 'queued' });
+    const taskPath = '/games/g_1/conversation/messages?branch=main&job=j_old';
+    api.mockImplementation(async (path: string) => {
+      if (path === taskPath) throw new Error('offline');
+      return { messages: [], nextAfter: 0 };
+    });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter initialEntries={['/g/g_1?mode=edit']}>
@@ -631,37 +635,26 @@ describe('BuildChatDock', () => {
     fireEvent.click(screen.getByRole('button', { name: new RegExp(finished.plan.title) }));
     fireEvent.click(screen.getByRole('link', { name: 'Open copy' }));
 
-    const title = `Main version · ${finished.plan.title}`;
+    const title = `${finished.plan.title} · Main version`;
     expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
-    await send('Add a second door');
-
-    await waitFor(() => expect(chatListeners.has('j_new')).toBe(true));
-    expect(api).toHaveBeenCalledWith(
-      '/jobs',
-      expect.objectContaining({
-        json: expect.objectContaining({ gameId: finished.gameId, branchId: 'main', kind: 'feature' }),
-      }),
-    );
+    await send('What happened to the first build?');
+    expect(await screen.findByRole('button', { name: 'Retry message' })).toBeVisible();
+    expect(api).toHaveBeenCalledWith(taskPath, expect.objectContaining({ method: 'POST' }));
+    expect(api).not.toHaveBeenCalledWith('/jobs', expect.anything());
   });
 
-  it('keeps the finished build settings ahead of the over-balance pills in the dock header', async () => {
+  it('keeps finished build settings without a direct-admission quote in the dock header', async () => {
     const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
     jobState.jobs = [finished];
-    estimateApi.mockResolvedValue(editEstimate([8, 12], 8, true));
     const { container } = renderDock();
 
     act(() => useDock.getState().openChat(finished.id, [finished]));
     const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     enterDraft(composer, draftText);
 
-    const cost = await waitFor(() => {
-      const pill = allowanceChip(composer, '12%');
-      expect(pill).toBeInTheDocument();
-      return pill!;
-    });
-    const settings = screen.getByRole('button', { name: 'Model and effort settings' });
-    expect(settings.compareDocumentPosition(cost)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
+    expect(estimateApi).not.toHaveBeenCalled();
   });
 
   it('offers the scope chat over-budget actions and an admin retry for the edit slot', async () => {
@@ -930,7 +923,7 @@ describe('BuildChatDock', () => {
     expect(element).not.toBeNull();
     expect(element).toHaveProperty('scope.conversation', `/api/v1/jobs/${job.id}/chat/messages`);
     expect(element).toHaveProperty('scope.tickets', ['57']);
-    expect(element).toHaveProperty('title', `Main version · ${job.plan.title}`);
+    expect(element).toHaveProperty('title', `${job.plan.title} · Main version`);
     expect(document.querySelector('.build-chat-landscape-list')).not.toBeNull();
   });
 

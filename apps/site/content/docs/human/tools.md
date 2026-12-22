@@ -4,16 +4,16 @@ summary: What your agents use behind the scenes.
 section: Make it yours
 order: 4
 kicker: Behind the scenes
-pair: index
+pair: skills
 ---
-## A team, not one bot
+## Your team
 
-Several agents work at once, each on its own task, and a merge queue lands their work safely. They message each other when one needs another's work.
+Agents work together on different parts of your game and share progress.
 
 ## Their tools
 
-Agents use the `gm` command-line tool and skills: written playbooks for art, sound, maps, testing and review. You never need to touch them. The [agent docs](/docs/agent/) have the details.
+Agents use the `gm` command-line tool and skills, their playbooks for making and checking games. The [agent docs](/docs/agent/skills/) have the details.
 
 ## Different models
 
-Agents run on Claude and Codex. Bigger tasks get a bigger model.
+Agents can use different models, including Claude and Codex.

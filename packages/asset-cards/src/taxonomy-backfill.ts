@@ -50,6 +50,13 @@ const temporary = `${output}.${randomUUID()}.tmp`;
 closeSync(openSync(temporary, 'wx', 0o600));
 
 try {
+  // The first reader of a WAL atlas creates its -wal and -shm files, so read it before the first fingerprint.
+  const atlasPath = atlasDatabasePath(root);
+  if (existsSync(atlasPath)) {
+    const reader = new DatabaseSync(atlasPath, { readOnly: true });
+    reader.prepare('SELECT 1 FROM sqlite_schema').get();
+    reader.close();
+  }
   // A fresh, read-only build includes recent cards without rewriting the shared card index.
   console.error('taxonomy backfill: checking library inputs');
   const stamps = await captureStamps(root);
@@ -109,16 +116,19 @@ try {
     const report = { built: new Date().toISOString(), cardErrors, ...tree };
     console.error('taxonomy backfill: verifying library inputs');
     const catalogAfter = statSync(`${root}/catalog.json`);
+    const changed: string[] = [];
     if (
       catalogBefore.ino !== catalogAfter.ino ||
       catalogBefore.size !== catalogAfter.size ||
       catalogBefore.mtimeMs !== catalogAfter.mtimeMs ||
-      catalogBefore.ctimeMs !== catalogAfter.ctimeMs ||
-      cardsBefore !== (await cardFingerprint(root)) ||
-      filesBefore !== (await libraryFileFingerprint(root)) ||
-      (await changedPacks(root, stamps)).length
+      catalogBefore.ctimeMs !== catalogAfter.ctimeMs
     )
-      throw new Error('Library changed during backfill; retry with a fresh output path');
+      changed.push('catalog.json');
+    if (cardsBefore !== (await cardFingerprint(root))) changed.push('card files');
+    if (filesBefore !== (await libraryFileFingerprint(root))) changed.push('pack files or atlas database');
+    changed.push(...(await changedPacks(root, stamps)));
+    if (changed.length)
+      throw new Error(`Library changed during backfill (${changed.join(', ')}); retry with a fresh output path`);
     db.prepare('INSERT INTO metadata (key, value) VALUES (?, ?)').run('coverage', JSON.stringify(report));
     db.exec('COMMIT');
     db.close();

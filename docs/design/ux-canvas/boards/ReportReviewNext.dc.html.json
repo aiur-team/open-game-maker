@@ -1,0 +1,14 @@
+{
+  "id": "ReportReviewNext.dc.html",
+  "order": 338944,
+  "board": {
+    "x": 1410,
+    "y": 17938,
+    "w": 390,
+    "h": 844,
+    "title": "Bug report: next decision",
+    "page": "archive",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

@@ -1,3 +1,4 @@
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -16,11 +17,13 @@ import { and, eq, inArray, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
+import type { AppDeps } from '../app/types.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
 import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { hasPendingOperatorRelease } from './publish.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -51,7 +54,8 @@ function validateCheckout(target: Plan['target']): Plan['target'] {
     throw new HttpError(422, 'rebind_checkout_mismatch');
   }
   if (validateRegistrationDescription(root, repo.path) === 'unchecked') throw new HttpError(422, 'manifest_invalid');
-  const manifest = join(root, repo.path, 'gm.manifest.json');
+  const metadata = repo.path === '' ? (overlayDirectory(root) ?? root) : join(root, repo.path);
+  const manifest = join(metadata, 'gm.manifest.json');
   if (existsSync(manifest)) {
     try {
       if (statSync(manifest).size > 1024 * 1024) throw new Error('Manifest too large');
@@ -97,7 +101,8 @@ function requireQuiescent(db: Db, gameId: string): void {
     .from(schema.builds)
     .where(and(eq(schema.builds.gameId, gameId), eq(schema.builds.status, 'building')))
     .get();
-  if (activeJob || draft || build) throw new HttpError(409, 'rebind_game_busy');
+  if (activeJob || draft || build || hasPendingOperatorRelease(db, eq(schema.games.id, gameId)))
+    throw new HttpError(409, 'rebind_game_busy');
 }
 
 function targetDaemon(db: Db, slug: string, target: Plan['target']) {
@@ -156,7 +161,7 @@ function targetDaemon(db: Db, slug: string, target: Plan['target']) {
   };
 }
 
-export function rebindOperatorGame(db: Db, slug: string, request: Request) {
+export function rebindOperatorGame({ db, config }: AppDeps, slug: string, request: Request) {
   const { apply, expectedTarget, target: requestedTarget, ...source } = request;
   const { gameId, expected } = source;
   registrationSlug(requestedTarget.repo.path, slug);
@@ -205,7 +210,7 @@ export function rebindOperatorGame(db: Db, slug: string, request: Request) {
       )
         throw new HttpError(409, 'rebind_target_changed');
       if (game.visibility === 'listed') {
-        assertGameListable(tx, { ...game, githubPath: target.repo.path }, daemon.checkoutPath);
+        assertGameListable({ db: tx, config }, { ...game, githubPath: target.repo.path }, daemon.checkoutPath);
       }
 
       if (apply) {

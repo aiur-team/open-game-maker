@@ -182,6 +182,10 @@ export const ChatCommand = z.object({
 export const MAX_CHAT_ATTACHMENTS = 8;
 export const MAX_TEXT_ATTACHMENT_BYTES = 64 * 1024;
 export const MAX_IMAGE_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** Image types a New Game logo request takes as the creator's reference; the API re-encodes each as a PNG. */
+export const LOGO_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+/** Logo images in each generated round: one per chat message (Kevin, 2026-12-20). */
+export const LOGO_OPTION_COUNT = 1;
 export const TEXT_ATTACHMENT_TYPES = ['text/plain', 'text/markdown', 'application/json'] as const;
 export const ChatAttachmentKind = z.enum(['image', 'text']);
 export const ChatAttachment = z

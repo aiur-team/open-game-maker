@@ -27,7 +27,9 @@ unchecked unless they were actually checked.
 - A change to a gate or tool (`gm look check`, `gm check`, the SDK, capture) is run against a real published game's dist and
   degrades gracefully when its input is missing.
 - Merged is not shipped: a creator-facing change is done when it runs on prod and its flow passes a scripted prod check
-  or the creator's phone (Kevin, 2026-11-28; the real path is gm-qa's).
+  or the creator's phone (Kevin, 2026-11-28; the real path is gm-qa's). The scripted "prod" check runs on the tailnet
+  preview (web.env `OGM_WEB_PREVIEW_ORIGIN`, pre-prod staging), every other check on a local build; never on
+  weaver.makeopen.games, makeopen.games or *.netlify.app (Kevin 2026-12-14; `qaAppOrigin` refuses them).
 
 ## Shell input
 
@@ -60,4 +62,5 @@ Use phone-safe H.264 for MP4s: `-profile:v main -level:v 4.1 -r <fps>`.
 For a black, flat or incorrect model, read `vendor/gamedev/threejs-materials-lighting/SKILL.md`.
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § QA and capture](../gm-core/references/external-resources.md#qa-and-capture).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check`, `gm look check`, `gm look profile`, `gm review`, `gm shot`, `gm test`.

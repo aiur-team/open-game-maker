@@ -45,6 +45,111 @@ test('Assets preserves a selection from phone to desktop and Summary', async ({ 
   await expect(selection).toContainText('1 selected');
 });
 
+async function installSummaryChoices(page: Page) {
+  const asset = (id: string, title: string, kind: 'sprite' | 'music') => ({
+    id: `e2e:${id}`,
+    title,
+    kind,
+    pack: { id: `e2e-${kind}`, title: kind === 'sprite' ? 'Characters' : 'Sounds' },
+    license: 'CC0',
+    rights: { uses: ['in-game', 'vision-input'], attribution: null },
+    aiGenerated: false,
+    previews: { thumb: `/api/catalog/assets/${encodeURIComponent(`e2e:${id}`)}/media/thumb` },
+    usedIn: [],
+  });
+  const visual = [asset('knight', 'Knight', 'sprite'), asset('wizard', 'Wizard', 'sprite')];
+  const sounds = [asset('rain', 'Rain', 'music'), asset('wind', 'Wind', 'music')];
+  await page.route('**/api/catalog/browser', (route) => {
+    const { path } = route.request().postDataJSON() as { path: string[] };
+    const location = path.join('/');
+    const next =
+      location === 'visual/pixel'
+        ? { id: 'smallscaleint', label: 'SSI (SmallScaleInt)' }
+        : location === 'visual/pixel/smallscaleint'
+          ? { id: 'characters', label: 'Characters' }
+          : undefined;
+    const assets = location === 'visual/pixel/smallscaleint/characters' ? visual : location === 'audio' ? sounds : [];
+    return route.fulfill({
+      json: {
+        trail: [],
+        categories: next ? [{ ...next, count: visual.length, packs: 1, samples: visual }] : [],
+        packs: assets.length ? { [assets[0]!.pack.id]: assets.length } : {},
+        assets,
+        nextCursor: null,
+      },
+    });
+  });
+  for (const item of [...visual, ...sounds]) {
+    await page.route(`**/api/catalog/assets/${encodeURIComponent(item.id)}`, (route) => route.fulfill({ json: item }));
+  }
+  await page.route('**/api/catalog/assets/*/media/thumb', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44"><rect width="44" height="44" fill="#458588"/></svg>',
+    }),
+  );
+}
+
+test('Summary groups wanted and unwanted choices on the dark canvas', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await installSummaryChoices(page);
+  await page.goto('/new?step=adjust');
+  // The edge shows only until the Assets header mounts; that header replaces it (#3137, #3388).
+  await expect(page.getByRole('heading', { name: 'Assets', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
+  await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
+  await page.getByRole('button', { name: /^Characters,/ }).click();
+  await page.getByRole('button', { name: 'Knight', exact: true }).click();
+  await page.getByRole('button', { name: 'Wizard', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  for (const name of ['Rain', 'Wind']) {
+    await page.getByRole('button', { name: `Review ${name}`, exact: true }).click();
+    await page.getByRole('button', { name: 'Thumbs down', exact: true }).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+  }
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toBeVisible();
+  await expect(page.locator('.studio-scroll-edge')).toBeHidden();
+
+  for (const name of ['Wanted', 'Not wanted']) {
+    const rows = page.getByRole('region', { name, exact: true }).locator('.ogm-summary-row');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toHaveCSS('background-color', 'rgba(14, 13, 20, 0.3)');
+    const surfaces = await rows.evaluateAll((elements) =>
+      elements.map((element) => {
+        const style = getComputedStyle(element);
+        return {
+          rim: getComputedStyle(element, '::after').content,
+          top: element.getBoundingClientRect().top,
+          bottom: element.getBoundingClientRect().bottom,
+          topLeft: style.borderTopLeftRadius,
+          topRight: style.borderTopRightRadius,
+          bottomLeft: style.borderBottomLeftRadius,
+          bottomRight: style.borderBottomRightRadius,
+        };
+      }),
+    );
+    expect(surfaces.map(({ rim }) => rim)).toEqual(['none', 'none']);
+    expect(surfaces[1]!.top).toBeCloseTo(surfaces[0]!.bottom, 1);
+    expect([surfaces[0]!.bottomLeft, surfaces[0]!.bottomRight]).toEqual(['0px', '0px']);
+    expect([surfaces[1]!.topLeft, surfaces[1]!.topRight]).toEqual(['0px', '0px']);
+    expect([surfaces[0]!.topLeft, surfaces[1]!.bottomRight]).toEqual(['16px', '16px']);
+    await page.keyboard.press('Tab');
+    await rows.first().focus();
+    await expect(rows.first()).toHaveCSS('outline-style', 'solid');
+    await expect(rows.first()).toHaveCSS('z-index', '1');
+    await expect(rows.first()).toHaveCSS('outline-offset', '-3px');
+  }
+  await testInfo.attach('Summary: wanted and not wanted', { body: await page.screenshot(), contentType: 'image/png' });
+});
+
 async function openFonts(page: Page) {
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
@@ -119,7 +224,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(preview).toHaveCSS('width', '330px');
   await expect(title.getByRole('button', { name: 'Alder' })).toBeInViewport({ ratio: 0.98 });
   const columns = await title
-    .locator('.new-font-grid')
+    .locator('.tiles')
     .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(4);
 
@@ -137,7 +242,7 @@ test('landscape font panes retain independent state and expand side by side on d
   await expect(gameText.getByRole('textbox', { name: 'Search game text fonts' })).toHaveValue('Tilia');
   await expect(gameText.getByRole('button', { name: 'Tilia' })).toHaveAttribute('aria-pressed', 'true');
   await expect(preview).toHaveCSS('height', '260px');
-  await expect(preview.locator('.new-font-preview-title')).toHaveCSS('font-size', '72px');
+  await expect(preview.locator('.ttl')).toHaveCSS('font-size', '72px');
   const [desktopTitle, desktopText] = await Promise.all([title.boundingBox(), gameText.boundingBox()]);
   expect(desktopTitle!.y).toBeCloseTo(desktopText!.y, 0);
   expect(desktopTitle!.x + desktopTitle!.width).toBeLessThan(desktopText!.x);

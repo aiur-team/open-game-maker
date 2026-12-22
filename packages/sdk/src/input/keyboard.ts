@@ -29,9 +29,12 @@ export class KeyboardInput {
     private readonly onActions: (actions: Record<string, ActionValue>) => void,
     private readonly onRawKey: (key: RawKey) => void,
     hotkeys: Iterable<string> = ['Escape'],
+    escapeAsAction = false,
+    private readonly keyboardAlias?: (code: string) => string | undefined,
   ) {
     this.hotkeys = new Set(hotkeys);
-    this.hotkeys.add('Escape');
+    if (escapeAsAction) this.hotkeys.delete('Escape');
+    else this.hotkeys.add('Escape');
     if (canvas.tabIndex < 0) canvas.tabIndex = 0;
     canvas.addEventListener('keydown', this.onKeyDown);
     canvas.addEventListener('keyup', this.onKeyUp);
@@ -58,12 +61,13 @@ export class KeyboardInput {
       !this.hotkeys.has(event.code)
     )
       return;
-    if (preventDefaultCodes.has(event.code) || this.mapping[event.code]) event.preventDefault();
+    const action = this.actionFor(event.code);
+    if (preventDefaultCodes.has(event.code) || action) event.preventDefault();
     if (this.hotkeys.has(event.code)) {
       this.onRawKey({ code: event.code, down: true });
       return;
     }
-    if (!this.mapping[event.code]) return;
+    if (!action) return;
     if (!this.pressed.has(event.code)) {
       // Focus can return to the canvas while a key from an overlay is still down.
       if (event.repeat) return;
@@ -74,14 +78,14 @@ export class KeyboardInput {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent) => {
-    if (preventDefaultCodes.has(event.code) || this.mapping[event.code]) event.preventDefault();
+    const action = this.actionFor(event.code);
+    if (preventDefaultCodes.has(event.code) || action) event.preventDefault();
     if (this.hotkeys.has(event.code)) {
       this.onRawKey({ code: event.code, down: false });
       return;
     }
-    if (!this.mapping[event.code]) return;
-    if (this.sinceSample.has(event.code) && /\.(up|down|left|right)$/.test(this.mapping[event.code]!))
-      this.taps.add(event.code);
+    if (!action) return;
+    if (this.sinceSample.has(event.code) && /\.(up|down|left|right)$/.test(action)) this.taps.add(event.code);
     this.pressed.delete(event.code);
     this.emit();
   };
@@ -107,11 +111,11 @@ export class KeyboardInput {
     const codes = new Set(this.pressed);
     const opposite: Record<string, string> = { up: 'down', down: 'up', left: 'right', right: 'left' };
     for (const code of this.taps) {
-      const action = this.mapping[code];
+      const action = this.actionFor(code);
       const match = action && /^(.*)\.(up|down|left|right)$/.exec(action);
       if (!match) continue;
       const inverse = `${match[1]}.${opposite[match[2]!]}`;
-      if (![...this.pressed].some((held) => this.mapping[held] === inverse)) codes.add(code);
+      if (![...this.pressed].some((held) => this.actionFor(held) === inverse)) codes.add(code);
     }
     const hasTaps = codes.size !== this.pressed.size;
     this.clearPending();
@@ -122,17 +126,26 @@ export class KeyboardInput {
     this.onActions(this.actionsFor(this.pressed));
   }
 
+  private actionFor(code: string): string | undefined {
+    if (this.mapping[code] !== undefined) return this.mapping[code];
+    const alias = this.keyboardAlias?.(code);
+    return alias ? this.mapping[alias] : undefined;
+  }
+
   private actionsFor(codes: Set<string>): Record<string, ActionValue> {
     const actions: Record<string, ActionValue> = {};
     const vectors = new Map<string, { x: number; y: number }>();
+    const directions = new Set<string>();
     for (const code of codes) {
-      const action = this.mapping[code];
+      const action = this.actionFor(code);
       if (!action) continue;
       const directional = /^(.*)\.(up|down|left|right)$/.exec(action);
       if (!directional) {
         actions[action] = true;
         continue;
       }
+      if (directions.has(action)) continue;
+      directions.add(action);
       const name = directional[1]!;
       const vector = vectors.get(name) ?? { x: 0, y: 0 };
       /* Screen space, like the touch stick, d-pad and gamepad: up is -y (see actionValueSchema). */

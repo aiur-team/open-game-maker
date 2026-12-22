@@ -1,4 +1,3 @@
-import { signIn } from '../auth-helpers.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 import sharp from 'sharp';
@@ -31,14 +30,12 @@ async function qaApp() {
       headers: { 'content-type': 'application/json', 'x-ogm-internal': INTERNAL_TOKEN, ...init.headers },
     });
   const session = (await (
-    await internal('/internal/qa/session', { method: 'POST', body: JSON.stringify({ email: 'qa@example.test' }) })
+    await internal('/internal/qa/session', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'qa-health-maker@app.example.test' }),
+    })
   ).json()) as { userId: string; gameId: string; cookie: { name: string; value: string } };
-  const fresh = await signIn(
-    app,
-    () => deps.sqlite.prepare('SELECT text FROM mail_outbox ORDER BY created_at').all() as { text: string }[],
-    'qa@example.test',
-  );
-  const cookie = fresh.session;
+  const cookie = `${session.cookie.name}=${session.cookie.value}`;
   const user = (path: string, init: RequestInit = {}) =>
     app.request(path.startsWith('/api/') ? path : `/api/v1/games/${session.gameId}${path}`, {
       ...init,
@@ -79,10 +76,10 @@ describe('QA ticket chat (#1417)', () => {
       messages: { text: string; pending?: boolean; images?: { id: `sha256:${string}` }[] }[];
     };
     expect(thread.messages).toEqual([
-      {
+      expect.objectContaining({
         text: 'Make the sky this blue',
         images: [expect.objectContaining({ name: 'sky.png', id: expect.any(String) })],
-      },
+      }),
     ]);
     const shownHash = thread.messages[0]!.images![0]!.id;
     const shown = deps.blobStore.open(shownHash);

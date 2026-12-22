@@ -35,7 +35,7 @@ so all three reach every mechanic and every screen's way forward:
 - Phone: declare `inputs.controls` named sets. Each set chooses `stick`, `two-stick`, `dpad`, or `tap`, the stick action(s), and up to five buttons in display order. Each button names its action, shared icon, spoken label, and `tap` or `hold` intent. The host draws and styles every control; games must not draw a controller.
 - The first stick floats by default: a touch anywhere in the lower-left zone (half by half the screen, mirrored for left hands) re-centres it under the thumb, and at rest it is barely visible. Set `stickMode: 'fixed'` on a set whose screen needs that corner for its own taps, or narrow the zone with `stickZone: { width, height }` (fractions of the screen: width 0.2–0.5, height 0.2–1). Menu layouts keep the stick fixed.
 - A `two-stick` set can float its second stick too: `secondStickMode: 'floating'` (zone `secondStickZone`, default lower-right half by half) anchors it under the right thumb, and `secondStickTap: '<button action>'` fires that action on a quick tap while a drag aims (an aimed sword: `aim` stick, tap `attack`). Opt-in only; a pad binds the tap action to a face button. That stick shows the tap action's icon, aims only once a drag passes a tap's travel, holds the tap action down while a still press outlasts a tap (a held attack charges), and after a release stays put for 1.5 s so the next tap lands on it.
-- A button can declare `position: 'bottom-center'` (pinned at the bottom middle), `'mid-left'` or `'mid-right'` (about halfway up that edge, inside the safe insets and clear above the floating stick zones, mirrored for left hands); one button per position per set. It can also declare `dragStick: '<stick action>'` (a drag while it is held steers that stick: turn while blocking). Keep an unavailable button visible with `host.controls?.set({ layout: 'gameplay', badges: { healthPotion: 2, firePotion: 0 }, disabled: { healthPotion: true } })`. Each call replaces both maps. A zero count or `disabled: true` for that action greys the touch button and blocks its presses. The game still checks availability for keyboard and pad input.
+- A button can declare `position: 'bottom-center'` (pinned at the bottom middle), `'mid-left'` or `'mid-right'` (about halfway up that edge, inside the safe insets and clear above the floating stick zones, mirrored for left hands); one button per position per set. It can also declare `dragStick: '<stick action>'` (a drag while it is held steers that stick: turn while blocking). Keep an unavailable button visible with `host.controls?.set({ layout: 'gameplay', badges: { healthPotion: 2, firePotion: 0 }, disabled: { healthPotion: true } })`. Each call replaces both maps. A zero count or `disabled: true` for that action greys the touch button and blocks its presses. The game still checks availability for keyboard and pad input. Button arrangement (preference `default-button-diamond`): a game with no control set gets the host's standard diamond (its button actions fill top, left, right, bottom in order). A declared set keeps today's cluster unless it says `buttonLayout: 'diamond'`; there up to four buttons without a `position` fill the free slots in declared order, any may claim `slot: 'top' | 'left' | 'right' | 'bottom'`, and one may be `primary: true` (drawn bigger). `slot` and `primary` outside a diamond, a shared slot, two primaries or a fifth diamond button fail `gm check controls`.
 - Switch sets with `host.controls?.set({ layout: 'gameplay' })` or another declared set name; use `none` on title and loading screens. Switch sets for contextual actions, such as attack and talk. Button values remain held state; derive tap edges in the game.
 - Use `stick` or `button` for anything a player must reach: `axis` actions get no touch or gamepad default.
 - Keyboard: the default map binds WASD and arrows to `move`, Space to `jump`, and E or Enter to `use`. Give every
@@ -67,14 +67,14 @@ the full access list are in [prompts and access](references/prompts-and-access.m
 Menus are not gameplay. Build each menu (title, class select, dialogs, won and lost) as DOM buttons, open it with
 `createMenu({ root, onBack })` from `@gm/sdk/menu` (`rootScreen: true` on the title, so it shows no host Back), and dispose the menu on close. The on-screen stick, a keyboard
 (arrows, Enter or Space, Escape), a gamepad (D-pad or left stick and the device's confirm and back buttons) and touch move focus and press. Declare
-a menu control set with the actions that navigate that menu. Mark the main action
-`data-gm-primary` so Enter or the gamepad's confirm button starts the game from the title, and style `[data-gm-focus]` in the game's UI kit.
+a menu control set whose `left`, `right`, `back` and `confirm` icon buttons sit in the gameplay set's slots, side and size (preference `menu-controls-match-gameplay`). Mark the main action
+`data-gm-primary` so Enter or the gamepad's confirm button starts the game from the title, and style `[data-gm-focus]` in the game's UI kit. A choice screen (character select) passes `choice: { onConfirm }`: ← and → cycle every item, each move is a tap on it (so a tap only previews; keep Back and Start outside `root`), ✓ calls `onConfirm`, ✗ `onBack`.
 Newer menus take input until disposed; none react while the host's pause dialog is open. Never hand-roll menu key or pad
 handling. Check menu confirm with a gm-qa journey step on a `'menu'` screen. Choose each screen's on-screen controls with
 `host.controls?.set({ layout })`: `'none'` on the title (players tap Play), cutscenes and self-advancing dialogue,
 a declared menu set on other menus, and `'gameplay'` (the default) when play starts. Set the title's while mounting.
 An external game keeps its own start menu, but START opens the OGM pause first; closing it passes START to the game
-(Kevin, 2026-12-01).
+(Kevin, 2026-12-01). Follow the [external adapter guide](references/external-game-adapter.md) for its integration and checks.
 
 ## Verify
 
@@ -93,8 +93,8 @@ Report only the devices those journeys passed on, and distinguish the injected g
 Open `vendor/gamedev/input-systems` for buffering and accessibility, and `vendor/phaser/input-keyboard-mouse-touch`
 only for engine integration details. The host contract wins when a vendor reference suggests reading devices inside
 game code. Feel windows (buffer, coyote, acceleration) are gm-game-feel's; for platformers also open
-`gm-genre-platformer/references/cards/jump-buffer-coyote.md` and `run-accel-turn.md` (movement feel). Attack and dodge
-presses buffer on the rising edge and are consumed once: gm-combat's `attack-phases` card (`gm docs pattern attack-phases`).
+`gm-genre-platformer/references/cards/jump-buffer-coyote.md` and `run-accel-turn.md` for movement. Buffer attack and dodge on the rising edge and consume each press once (`gm docs pattern attack-phases`).
 
 ## Other skills and tools
+This skill's tools, preferred first: [external-resources.md § In-game UI and HUD skins](../gm-core/references/external-resources.md#in-game-ui-and-hud-skins).
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm check controls`, `gm docs pattern`, `gm run`.

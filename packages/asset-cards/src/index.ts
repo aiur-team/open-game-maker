@@ -1,5 +1,6 @@
 export type { CardIndex, IndexError, ResolvedCard, Rights, SearchQuery } from './types.js';
 export { catalogAudioSourceHash, catalogTaxonomy } from './catalog-taxonomy.js';
+export { catalogStyleFamily } from './catalog-state.js';
 export { cardTaxonomy } from './taxonomy-card.js';
 export { generateIntakeWaveform, generateWaveform, isWaveformPeaks, WAVEFORM_BUCKETS } from './waveform.js';
 export { catalogTaxonomyTree, type CatalogTaxonomyOptions } from './catalog-taxonomy-tree.js';
@@ -65,6 +66,8 @@ export {
   StyleFamiliesSchema,
   StyleFamilySchema,
   computeCoverage,
+  curatedStyleFamily,
+  matchesStyleFamily,
   familyFor,
   inFamily,
   isCreationChoice,
@@ -83,6 +86,7 @@ export {
   type StyleSetTraits,
   type StyleShowcase,
   styleFamiliesRevision,
+  styleSetForFamily,
 } from './families.js';
 export { coverageTable, recompute } from './families-coverage.js';
 export { LICENSES, licenseFor, type LicenseRow } from './licenses.js';
@@ -121,6 +125,7 @@ export {
   loadMapIndex,
   writeMapLayouts,
   writeMapIndex,
+  writeMapProjection,
   type LayoutRow,
   type LayoutSpecRow,
   type MapFeature,
@@ -150,3 +155,55 @@ export {
 export { openPublishedCatalog, type CatalogSource, type PublishedCatalog } from './catalog-snapshot.js';
 export { catalogScopeDetails } from './catalog-scope.js';
 export { warmAtlasCounts } from './atlas-counts.js';
+export { isVerifiedAssetSources, verifiedAssetSources } from './verified-sources.js';
+export { verifiedProvenanceSources, type PinnedSource } from './provenance-sources.js';
+export {
+  CATALOGUE_PROVENANCE_SCHEMA,
+  CATALOGUE_RECORD_FILE,
+  catalogueFindings,
+  catalogueProvenanceSchema,
+  catalogueReuseRefusal,
+  promotedEntries,
+  promotedEntryRefusal,
+  rightsExceed,
+  type CatalogueProvenance,
+} from './catalogue-reuse.js';
+export {
+  PROVENANCE_GRANTS_DIR,
+  provenanceGrantsPath,
+  readProvenanceGrants,
+  type ProvenanceGrant,
+  type ProvenanceOperation,
+} from './provenance-grants.js';
+export {
+  BROKER_PRODUCER,
+  provenanceEntries,
+  provenanceRecordDigest,
+  provenanceSourceIds,
+  verifyProvenance,
+  type ProvenanceAudience,
+  type ProvenanceCheck,
+  type ProvenanceFinding,
+} from './provenance-verify.js';
+export { inventoryHasPrivateData } from './inventory-snapshot-privacy.js';
+export {
+  LIBRARY_INVENTORY_FILE,
+  MAX_LIBRARY_INVENTORY_BYTES,
+  createLibraryInventory,
+  parseLibraryInventory,
+  verifyLibraryInventory,
+  isInventoryHostVerification,
+  inventoryMatches,
+  inventorySources,
+  verifyInventoryHashes,
+  type LibraryInventory,
+  type InventoryHostVerification,
+} from './inventory-snapshot.js';
+export {
+  freeLibraryHashes,
+  libraryHashStatus,
+  libraryMatches,
+  verifyLibraryHashes,
+  type LibraryVerification,
+} from './vendored-inventory.js';
+export { loadPackCatalog } from './catalog-load.js';

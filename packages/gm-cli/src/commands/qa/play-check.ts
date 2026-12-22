@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } 
 import { availableParallelism, homedir, loadavg } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { EXIT, qaAppOriginOrEmpty, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { parseReplay } from '@gm/host';
 import type { ReplayRunnerResult } from '@gm/host';
@@ -31,10 +31,12 @@ import {
 } from '../../qa-play-check.js';
 import { loadFactor, type BuildJsonResult } from '../../qa-play-fetch.js';
 import { niceCapture } from '../run/index.js';
+import { playContext } from '../../qa-phone-context.js';
+import { watchTransfer, type QaTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 import { ACCESS_RETRY_MS, AccessUnavailableError, operatorArtifactRead } from '../../qa-artifact-access.js';
 import { tapGameStep } from '../../qa-tap-path.js';
-import { forgetAway, keepPageError, menuHasLeaveGame, walkBackScreens } from '../../qa-play-screens.js';
+import { forgetAway, menuHasLeaveGame, reloadFaults, walkBackScreens } from '../../qa-play-screens.js';
 import { backScreens } from '@ogm/contracts/game';
 import { boundedResume, BrowserStoppedError } from '../../qa-resume-check.js';
 import {
@@ -225,7 +227,7 @@ async function runViewport(
   const webDist = typeof flags['web-dist'] === 'string' ? resolve(ctx.cwd, flags['web-dist']) : undefined;
   const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
   const api = readEnvFile(join(envDir, 'api.env'));
-  const app = api.OGM_APP_ORIGIN?.replace(/\/$/u, '');
+  const app = qaAppOriginOrEmpty({ ...ctx.env, OGM_ENV_DIR: envDir }, (m) => ctx.err(`qa play-check: ${m}`));
   const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
   if (!app || !games || !URL.canParse(app) || !URL.canParse(games)) {
     ctx.err(`qa play-check: OGM_APP_ORIGIN and OGM_GAMES_ORIGIN must be set in ${envDir}/api.env`);
@@ -240,7 +242,6 @@ async function runViewport(
     ctx.err('qa play-check: the QA session expired; run ops/bin/ogm-qa-session');
     return EXIT.host;
   }
-
   if (!api.OGM_INTERNAL_TOKEN || !api.OGM_API_PORT) {
     ctx.err('qa play-check: operator artifact access is not configured');
     return EXIT.host;
@@ -297,6 +298,8 @@ async function runViewport(
   let replayPath: string | undefined;
   let replayVerification: ReplayRunnerResult | { skipped: string } | undefined;
   let renderer: string | null = null;
+  let transfer: QaTransfer | undefined;
+  let readTransfer: (() => Promise<QaTransfer>) | undefined;
   let observedHostProblem: string | undefined;
   let missingArtifact: string | undefined;
   const report = (observation: PlayObservation, errors: string[], frameCount?: number, frameCheckFailed = false) => {
@@ -367,6 +370,7 @@ async function runViewport(
           viewport: viewport.name,
           ...(replayPath ? { replay: relative(out, replayPath) } : {}),
           ...(replayVerification ? { replayVerification } : {}),
+          transfer,
           ...record,
           ...verdict,
           observation: safeObservation,
@@ -442,7 +446,6 @@ async function runViewport(
     observation.stopped = 'the candidate manifest names no play tap path';
     return report(observation, []);
   }
-
   const verify = await import('@ogm/gm-verify');
   niceCapture();
   ctx.err('play-check: waiting for capture slot (up to 90 s)');
@@ -492,20 +495,12 @@ async function runViewport(
   let stopWatchingNetwork: (() => void) | undefined;
   let frameCount: number | undefined;
   let frameCheckFailed = false;
-  /* While the Back walk reloads the page, WebKit fails the old page's in-flight API calls "due to access control
-     checks" (#2213): the check's own navigation, never the game, so only those are dropped. */
-  let reloading = false;
-  const keepFault = (message: string) => navigationStarted && keepPageError(reloading, message);
+  /* The Back walk's reloads make the page being left fail its own fetches: the check's doing, never the game's. */
+  let faults: ReturnType<typeof reloadFaults> | undefined;
+  const keepFault = (message: string) => navigationStarted && faults!.keep(message);
   try {
-    const context = await browser.newContext({
-      viewport: { width: viewport.width, height: viewport.height },
-      deviceScaleFactor: 1,
-      isMobile: true,
-      hasTouch: true,
-      userAgent: verify.REVIEW_PHONE_USER_AGENT,
-      // The route below must see the shell's API calls; a service worker would answer some of them itself.
-      serviceWorkers: 'block',
-    });
+    const context = await browser.newContext(playContext(viewport, verify.REVIEW_PHONE_USER_AGENT));
+    readTransfer = watchTransfer(context);
     await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
     await context.addInitScript(installPlayTrace, stall * 1000);
     await context.addInitScript(disableBackdropFilter);
@@ -524,6 +519,7 @@ async function runViewport(
     }
     const page = await context.newPage();
     measuredPage = page;
+    faults = reloadFaults(page);
     if (candidate)
       stopWatchingNetwork = watchScopedPlayNetwork(page, candidate, (kind, problem) => {
         if (kind === 'artifact') missingArtifact ??= problem;
@@ -812,9 +808,8 @@ async function runViewport(
       const walked = await walkBackScreens(page, screens, {
         deadline: deadline - SCREEN_MS,
         timeoutMs: 15_000,
-        reload: async () => {
-          reloading = true;
-          try {
+        reload: () =>
+          faults!.reload(async () => {
             await page.goto(`${opening}&fresh=1`, { timeout: left(30_000) });
             await page.waitForFunction(
               () => {
@@ -831,10 +826,7 @@ async function runViewport(
               { timeout: left(SCREEN_MS) },
             );
             await page.waitForTimeout(1_200);
-          } finally {
-            reloading = false;
-          }
-        },
+          }),
       });
       if (viewport.name === 'phone') observation.screens = walked;
     }
@@ -870,6 +862,7 @@ async function runViewport(
         frameCheckFailed = true;
       }
     }
+    transfer = await readTransfer?.();
     try {
       await boundedResume(browser.close(), 8_000);
     } catch (error) {

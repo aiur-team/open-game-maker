@@ -1,0 +1,13 @@
+{
+  "id": "CatHome.dc.html",
+  "order": 50176,
+  "board": {
+    "x": 0,
+    "y": 1524,
+    "w": 390,
+    "h": 844,
+    "title": "Catalogue",
+    "page": "archive",
+    "radius": 38
+  }
+}

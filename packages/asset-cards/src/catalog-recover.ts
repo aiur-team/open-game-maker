@@ -9,6 +9,8 @@ import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { catalogMediaRefs, isPreviewKey, type CatalogMediaRole } from './catalog-media.js';
 import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
+import { isRecoveryTool, recoveredProvenance } from './catalog-recover-fields.js';
+import { smallscaleintCardContent } from './smallscaleint-content.js';
 import { taxonomyCardContext, taxonomyCardView } from './taxonomy-card.js';
 import { addCatalogCounts, registerRecoveredSearch, type CatalogAsset, type CatalogIndex } from './catalog.js';
 import { POV_IDS, STYLE_FAMILY_IDS } from './families.js';
@@ -54,7 +56,7 @@ const cameras = z
   .catch(undefined);
 const describe = z
   .object({
-    style_family: z.enum([...STYLE_FAMILY_IDS, 'photoreal', 'any']).optional(),
+    style_family: z.enum([...STYLE_FAMILY_IDS, 'simple-low-poly', 'any']).optional(),
     set: z
       .string()
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
@@ -96,14 +98,7 @@ const cardSchema = z.object({
   describe,
   style_family: z.string().max(80).optional().catch(undefined),
   cameras,
-  provenance: z
-    .object({
-      '*': z.object({ tool: z.string().max(120).optional() }).optional(),
-      sprite: z.object({ by: z.string().optional(), locked: z.boolean().optional() }).optional(),
-      'sprite.drawn_view': z.object({ by: z.string().optional(), locked: z.boolean().optional() }).optional(),
-    })
-    .optional()
-    .catch(undefined),
+  provenance: recoveredProvenance,
   rights: z.unknown().optional(),
   license: z.string().optional(),
   previews: z.unknown().optional(),
@@ -128,7 +123,7 @@ const cardSchema = z.object({
       capabilities: z.array(z.string()).optional().catch(undefined),
       // Absent styles are allowed. Malformed styles leave compatibility unknown.
       styles: z
-        .array(z.enum([...STYLE_FAMILY_IDS, 'any']))
+        .array(z.enum([...STYLE_FAMILY_IDS, 'simple-low-poly', 'any']))
         .nullable()
         .default([])
         .catch(null),
@@ -271,15 +266,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         readInside(root, join('packs', pack.id, 'collection.card.json')),
       ]);
       const raw: unknown = JSON.parse(input);
-      if (
-        raw &&
-        typeof raw === 'object' &&
-        'kind' in raw &&
-        typeof raw.kind === 'string' &&
-        catalogKind(raw.kind) === 'tool'
-      ) {
-        catalogue.toolRecoveryInputs.push(error.path);
-      }
+      if (isRecoveryTool(raw)) catalogue.toolRecoveryInputs.push(error.path);
       const parsed = cardSchema.safeParse(raw);
       const parent = collectionSchema.safeParse(JSON.parse(parentInput));
       if (!parsed.success || !parent.success) continue;
@@ -310,6 +297,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
       const previews = parsedPreviews.data ?? {};
       const clipPreviews = clipMedia(card.id, pack.id, card.anim?.clips ?? [], rights.uses, sourcePath);
       const sourceResources = sourceMedia(card.id, sourcePath, card.source?.files ?? [], rights.uses);
+      const sheetContent = smallscaleintCardContent(pack.id, card);
       const asset: CatalogAsset = {
         id: card.id,
         title: card.title,
@@ -363,7 +351,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         asset,
         {
           kind: card.kind,
-          subkind: card.subkind,
+          subkind: sheetContent ?? card.subkind,
           styleFamily: context.styleFamily,
           set: card.describe?.set ?? parent.data.describe?.set,
           pixelArt: card.image?.pixel_art,

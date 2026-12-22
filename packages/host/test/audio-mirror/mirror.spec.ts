@@ -22,7 +22,8 @@ test('a game frame held suspended plays through the app context after one tap on
       'chromium imported-media',
       'chromium imported-worklet',
     ]);
-    for (const entry of results) expect(entry, JSON.stringify(entry.result)).toMatchObject({ pass: true });
+    for (const entry of results)
+      expect(entry, `${entry.name}: ${JSON.stringify(entry.result)}`).toMatchObject({ pass: true });
   } finally {
     if (ownsPort) occupied.close();
   }

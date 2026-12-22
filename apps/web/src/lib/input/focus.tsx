@@ -2,6 +2,7 @@ import { FocusContext, init, setFocus, setKeyMap, useFocusable } from '@noriginm
 import { useEffect, type KeyboardEvent, type ReactNode } from 'react';
 
 import { ZONE_EVENT } from './gamepad';
+import { installControllerFocus } from './controller-focus';
 
 // Spatial focus for the menus (Norigin, MIT, 491 stars: Kevin's approved exception to the 1k rule). Arrow keys, real or
 // synthesised by the gamepad poller, move focus between focusables; LB/RB jump between zones in page order.
@@ -10,15 +11,16 @@ export function initFocus(): void {
   if (started) return;
   started = true;
   document.documentElement.dataset.focusInput = 'pointer';
-  window.addEventListener('keydown', () => setFocusInput('keyboard'), true);
+  window.addEventListener('keydown', (event) => setFocusInput(event.isTrusted ? 'keyboard' : 'gamepad'), true);
   window.addEventListener('pointerdown', () => setFocusInput('pointer'), true);
+  installControllerFocus();
   init({ shouldFocusDOMNode: true });
   // Spatial navigation moves focus. Native controls and the gamepad bridge handle Enter.
   setKeyMap({ enter: [] });
   window.addEventListener(ZONE_EVENT, (e) => cycleZone((e as CustomEvent<'prev' | 'next'>).detail));
 }
 
-function setFocusInput(input: 'keyboard' | 'pointer'): void {
+function setFocusInput(input: 'keyboard' | 'gamepad' | 'pointer'): void {
   document.documentElement.dataset.focusInput = input;
 }
 
@@ -66,8 +68,10 @@ export function useInitialFocus(id: string): void {
 function cycleZone(dir: 'prev' | 'next'): void {
   const active = document.activeElement;
   const scope = active?.closest('[aria-modal="true"]') ?? document;
+  const here = active?.closest('[data-focus-zone]');
   const zones = [...scope.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
-    (zone) => !zone.closest('[hidden], [inert]'),
+    // A zone around the current one would hand the focus straight back to it.
+    (zone) => !zone.closest('[hidden], [inert]') && (zone === here || !zone.contains(active)),
   );
   if (zones.length === 0) return;
   const current = zones.findIndex((z) => z.contains(active));

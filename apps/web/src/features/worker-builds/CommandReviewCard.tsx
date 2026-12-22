@@ -1,89 +1,45 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
-import type { VoiceTarget } from '@ogm/contracts';
 import { useQuery } from '@tanstack/react-query';
-import type { CommandAdvance, CommandOption, FidelityPhase } from '@ogm/contracts';
+import type { CommandAdvance, FidelityPhase } from '@ogm/contracts';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
 import { api, ApiError } from '../../lib/api/client';
+import { apiMediaProps } from '../../lib/api/origin';
 import { queryClient } from '../../app/query';
 import { creatorCommandsQueryKey, gameCommandsQueryKey } from '../commands-inbox/commands';
-import { letterOf, mediaKindOf, withoutLinks } from '../commands-inbox/review';
-import { PlayableCard } from '../commands-inbox/playable';
-import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented } from '../../components/glass';
+import { letterOf, withoutLinks } from '../commands-inbox/review';
+import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
-import { MediaMeta } from './MediaMeta';
+import { ReviewOptionMedia } from './ReviewOptionMedia';
+import { choiceLabel, commandChoice } from './decision-choice';
+import { isOriginal, matrixRows } from './review-matrix-rows';
+import { ReviewImageZoom } from './ReviewImageZoom';
+import { ReviewPhases, RUNG_LABEL } from './ReviewPhases';
+import type { SentReview } from './useAnsweredReviews';
 import { ReviewMatrix } from './ReviewMatrix';
 import { TicketScenes } from './TicketScenes';
+import { useReviewDictationTarget } from './useReviewDictationTarget';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import './command-review-card.css';
 import './review-sheet.css';
 
-type Option = CommandOption;
-const PIPELINE = ['original', '3d', '2d'] as const;
-const isOriginal = (option: Option) => option.layout?.stage === 'original';
 // Mirrors `nextRung` in the contracts, which the web bundle does not import at runtime.
 const nextRung = (phase: FidelityPhase): CommandAdvance =>
   phase === 'mock' ? 'prototype' : phase === 'prototype' ? 'build' : 'ship';
-const RUNG_LABEL = { mock: 'Mock', prototype: 'Prototype', build: 'Build', polish: 'Polish', ship: 'Ship' } as const;
-
-// Options laid out in rows become a matrix. A row whose stages are all original, 3D and 2D is a pipeline row and reads
-// in that order; in any other row the original leads. A deck whose options lack a still or clip keeps the paged card,
-// which can play or sound them.
-function matrixRows(options: readonly Option[]) {
-  if (!options.some((option) => option.layout?.row)) return undefined;
-  if (
-    options.some(
-      (option) =>
-        !option.media ||
-        option.playable ||
-        option.audio ||
-        option.audioClips?.length ||
-        mediaKindOf(option.media) === 'audio',
-    )
-  )
-    return undefined;
-  const rows = new Map<string, Option[]>();
-  for (const option of options) {
-    const row = option.layout?.row ?? option.label;
-    rows.set(row, [...(rows.get(row) ?? []), option]);
-  }
-  return [...rows].map(([row, cells]) => {
-    const stage = (option: Option) => PIPELINE.indexOf(option.layout?.stage as (typeof PIPELINE)[number]);
-    const pipeline = cells.every((option) => stage(option) >= 0);
-    return {
-      id: row,
-      label: row,
-      cells: [...cells]
-        .sort((left, right) =>
-          pipeline ? stage(left) - stage(right) : Number(isOriginal(right)) - Number(isOriginal(left)),
-        )
-        .map((option) => ({
-          optionId: option.id,
-          label: option.label,
-          media: { url: option.media!.url, kind: mediaKindOf(option.media!), poster: option.media!.poster },
-          original: isOriginal(option),
-          meta: option.meta,
-        })),
-    };
-  });
-}
 
 export function CommandReviewCard({
   command,
   onAnswered,
+  onLedgerPending,
   ticketState,
   onSendingChange,
   readOnly = false,
   creatorId,
 }: {
   command: ReviewCommand;
-  onAnswered(review: {
-    likes: string[];
-    dislikes: { option_id: string; reason?: string }[];
-    notes?: string;
-    advance?: CommandAdvance;
-  }): void;
+  onAnswered(review: SentReview): void;
+  onLedgerPending?(review: SentReview): void;
   ticketState?: string;
   onSendingChange?(sending: boolean): void;
   readOnly?: boolean;
@@ -91,35 +47,39 @@ export function CommandReviewCard({
 }) {
   const [note, setNote] = useState('');
   const draftRef = useRef<ComposerElement | null>(null);
-  const [dictationSession] = useState(() => crypto.randomUUID());
-  const dictationGame = 'source' in command ? 'core' : command.game_id;
-  const dictationTarget = useMemo<VoiceTarget | undefined>(
-    () =>
-      creatorId && dictationGame
-        ? { kind: 'edit', game_id: dictationGame, creator_id: creatorId, session_id: dictationSession }
-        : undefined,
-    [creatorId, dictationGame, dictationSession],
-  );
+  const dictationTarget = useReviewDictationTarget(command, creatorId);
   const [reReview, setReReview] = useState(false);
   const [votes, setVotes] = useState<Record<string, 'like' | 'dislike'>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [selectedOption, setSelectedOption] = useState(command.options[0]?.id ?? '');
   const [sending, setSending] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedChoice, setSavedChoice] = useState<string>();
+  const mounted = useRef(true);
+  const currentVersion = useRef(command.version);
+  currentVersion.current = command.version;
   const [error, setError] = useState<string>();
   const [advanceFailed, setAdvanceFailed] = useState(false);
   const [zoom, setZoom] = useState<{ url: string; label: string }>();
   const [picking, setPicking] = useState<{ id: string; label: string; version: number }>();
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined);
   const suppressImageClick = useRef(false);
   useEffect(() => {
     setSaved(false);
+    setSavedChoice(undefined);
     setReReview(false);
     setSelectedOption(command.options[0]?.id ?? '');
     setVotes({});
     setReasons({});
     setPicking(undefined);
     setError(undefined);
+    setAdvanceFailed(false);
   }, [command.version]);
   const selected = command.options.find((option) => option.id === selectedOption) ?? command.options[0];
   useEffect(() => {
@@ -132,7 +92,7 @@ export function CommandReviewCard({
     queryKey: ['core-review-state', commandSource(command), command.ticket],
     enabled: saved && statePath !== undefined,
     queryFn: () => api<{ state: string }>(statePath!),
-    refetchInterval: 5000,
+    refetchInterval: 30_000,
     retry: false,
   });
   const send = async (
@@ -146,15 +106,25 @@ export function CommandReviewCard({
     },
     advance?: CommandAdvance,
     throwOnError = false,
+    explicitChoice?: string,
   ) => {
+    const submittedVersion = command.version;
     setSending(true);
     setError(undefined);
+    const choice = [
+      commandChoice(command, review.likes, optionId),
+      explicitChoice,
+      advance ? `Approved → ${RUNG_LABEL[advance]}` : undefined,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     try {
       const result = await api<{ advanced?: boolean }>(
         commandPath(command, `/${encodeURIComponent(command.decision_id)}/answer`),
         {
           method: 'POST',
           reauthenticate: true,
+          ...(creatorId ? { expectedUserId: creatorId } : {}),
           json: {
             option_id: optionId,
             version: command.version,
@@ -164,15 +134,20 @@ export function CommandReviewCard({
           },
         },
       );
-      setAdvanceFailed(result?.advanced === false);
+      if (!mounted.current || currentVersion.current !== submittedVersion) return;
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: creatorCommandsQueryKey }),
+        queryClient.invalidateQueries({ queryKey: ['tasks'] }),
         queryClient.invalidateQueries({ queryKey: gameCommandsQueryKey(commandSource(command)) }),
       ]);
+      if (!mounted.current || currentVersion.current !== submittedVersion) return;
+      setAdvanceFailed(result?.advanced === false);
       setSaved(true);
+      setSavedChoice(choice || undefined);
       setPicking(undefined);
-      onAnswered(advance ? { ...review, advance } : review);
+      onAnswered({ ...review, optionId, ...(advance ? { advance } : {}), ...(choice ? { choice } : {}) });
     } catch (error) {
+      if (!mounted.current || currentVersion.current !== submittedVersion) return;
       const body = error instanceof ApiError ? error.body : null;
       const held =
         body &&
@@ -184,10 +159,17 @@ export function CommandReviewCard({
             'code' in body.error &&
             body.error.code === 'review_ticket_held'));
       const ledgerPending =
-        body && typeof body === 'object' && 'error' in body && body.error === 'review_ledger_pending';
+        error instanceof ApiError &&
+        error.status === 503 &&
+        body &&
+        typeof body === 'object' &&
+        'error' in body &&
+        body.error === 'review_ledger_pending';
       if (ledgerPending) {
         setSaved(true);
+        setSavedChoice(choice || undefined);
         setPicking(undefined);
+        onLedgerPending?.({ ...review, optionId, ...(advance ? { advance } : {}), ...(choice ? { choice } : {}) });
       }
       setError(
         held
@@ -231,7 +213,7 @@ export function CommandReviewCard({
         ? { reReview }
         : {}),
     };
-    void send(optionId, review, approve);
+    void send(optionId, review, approve, false, none ? 'None of these' : undefined);
   };
   const startPaging = (event: PointerEvent<HTMLDivElement>) => {
     if (event.isPrimary === false) {
@@ -274,19 +256,14 @@ export function CommandReviewCard({
     if (next) setSelectedOption(next.id);
   };
   return (
-    <section className="review-deck" aria-label={command.summary ?? command.title}>
-      {command.phase && (
-        <ol className="worker-review-phases" aria-label="Phase">
-          {(['mock', 'prototype', 'build', ...(command.phase === 'polish' ? (['polish'] as const) : [])] as const).map(
-            (rung) => (
-              <li key={rung} aria-current={rung === command.phase ? 'step' : undefined}>
-                {RUNG_LABEL[rung]}
-              </li>
-            ),
-          )}
-        </ol>
-      )}
+    <section
+      className="review-deck"
+      aria-label={command.summary ?? command.title}
+      data-decision-pending={!saved && !readOnly ? '' : undefined}
+    >
+      {command.phase && <ReviewPhases phase={command.phase} />}
       <p>{withoutLinks(command.question)}</p>
+      {command.ticket && <p>Ticket {command.ticket}</p>}
       {!('source' in command) && command.ticket && <TicketScenes gameId={command.game_id} ticket={command.ticket} />}
       {command.recommend ? (
         <p className="worker-review-recommendation">
@@ -347,50 +324,25 @@ export function CommandReviewCard({
               .sort((left, right) => Number(right.id === selected?.id) - Number(left.id === selected?.id))
               .map((option) => (
                 <GlassPane className="worker-review-option" key={option.id} hidden={option.id !== selected?.id}>
-                  {option.playable ? (
-                    <PlayableCard gameId={commandSource(command)} card={option} options={command.options} />
-                  ) : option.media && mediaKindOf(option.media) === 'audio' ? (
-                    <audio controls src={option.media.url} aria-label={option.label} />
-                  ) : option.media && mediaKindOf(option.media) === 'video' ? (
-                    <>
-                      <video
-                        controls
-                        playsInline
-                        autoPlay
-                        muted
-                        loop
-                        src={option.media.url}
-                        className="review-deck-media"
-                      />
-                      {option.meta && <MediaMeta meta={option.meta} />}
-                    </>
-                  ) : option.media ? (
-                    <>
-                      <button
-                        type="button"
-                        className="worker-review-image"
-                        onClick={() => {
-                          if (suppressImageClick.current) {
-                            suppressImageClick.current = false;
-                            return;
-                          }
-                          setZoom({ url: option.media!.url, label: option.label });
-                        }}
-                      >
-                        <img src={option.media.url} alt={option.label} className="review-deck-media" />
-                      </button>
-                      {option.meta && <MediaMeta meta={option.meta} />}
-                    </>
-                  ) : null}
-                  {option.audio && <audio controls src={option.audio.url} aria-label={`${option.label} audio`} />}
-                  {option.audioClips?.map((clip, index) => (
-                    <audio
-                      key={`${clip.url}:${index}`}
-                      controls
-                      src={clip.url}
-                      aria-label={`${option.label} audio ${index + 2}`}
-                    />
-                  ))}
+                  <ReviewOptionMedia
+                    option={option}
+                    options={command.options}
+                    gameId={commandSource(command)}
+                    image={
+                      option.media && (
+                        <button
+                          type="button"
+                          className="worker-review-image"
+                          onClick={() => {
+                            if (suppressImageClick.current) suppressImageClick.current = false;
+                            else if (option.media) setZoom({ url: option.media.url, label: option.label });
+                          }}
+                        >
+                          <img {...apiMediaProps(option.media.url)} alt={option.label} className="review-deck-media" />
+                        </button>
+                      )
+                    }
+                  />
                   {isOriginal(option) || readOnly ? null : (
                     <>
                       <div
@@ -489,8 +441,8 @@ export function CommandReviewCard({
       )}
       {saved && (
         <p role="status">
-          Saved · sent to agent · Ticket state:{' '}
-          {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
+          {savedChoice && <GlassStatus tone="done">{choiceLabel(savedChoice)}</GlassStatus>} Saved · sent to agent ·
+          Ticket state: {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -554,20 +506,7 @@ export function CommandReviewCard({
           </GlassDialog>
         </div>
       )}
-      {zoom && (
-        <div
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') event.stopPropagation();
-          }}
-        >
-          <GlassDialog title="Review image" onClose={() => setZoom(undefined)}>
-            <div className="worker-review-sheet worker-review-zoom">
-              <img src={zoom.url} alt={zoom.label} />
-              <GlassButton onClick={() => setZoom(undefined)}>Close</GlassButton>
-            </div>
-          </GlassDialog>
-        </div>
-      )}
+      {zoom && <ReviewImageZoom image={zoom} onClose={() => setZoom(undefined)} />}
     </section>
   );
 }

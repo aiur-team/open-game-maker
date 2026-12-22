@@ -1,0 +1,16 @@
+{
+  "id": "test-games-hidden",
+  "date": "2026-12-20",
+  "quote": "no new repo, let test games live in real repo, just hide from non-admin users.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3546",
+  "scope": "all",
+  "topic": "test-game-visibility",
+  "value": "instance-repo-admin-and-qa-only",
+  "owner_ticket": 3546,
+  "check": {
+    "kind": "review-only",
+    "reason": "API tests cover provisioning, visibility and cleanup; review that every QA game is created by the fixed QA account in the instance repository."
+  },
+  "status": "active",
+  "supersedes": ["test-games-hidden-2026-12-14"]
+}

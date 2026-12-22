@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 
+import { queryClient } from '../../app/query';
 import { api, sse } from '../api/client';
+import { whileVisible } from '../awake';
 import { ASSET_UPDATES_READ, pushToast, pushUpdate, setUpdateOwner } from './slice';
 
 // One SSE connection for the whole app, shared by every screen that shows the feed. EventSource reconnects by itself
@@ -18,6 +20,19 @@ const EVENTS = [
 type NotificationKind = Exclude<(typeof EVENTS)[number], 'asset.update'>;
 type NotificationListener = (kind: NotificationKind, event: MessageEvent<string>) => void;
 const MAX_FAILED_OPENS = 5;
+/* The polled lists a notification announces. Nothing that loads once, such as a running game's design or grant. */
+const ANNOUNCED = new Set<unknown>([
+  'creator-commands',
+  'game-commands',
+  'game-review-rounds',
+  'game-previews',
+  'editor-previews',
+  'game-workers',
+  'completed-tickets',
+  'ticket-detail',
+  'activity-ticket-detail',
+  'jobs',
+]);
 
 let users = 0;
 let source: EventSource | null = null;
@@ -28,6 +43,8 @@ const seenReminders = new Set<string>();
 const seenAssets = new Set<string>();
 const seenPlayableBuilds = new Set<string>();
 let noticeOwner: string | undefined;
+let lastEventId = '';
+let stopStream: (() => void) | undefined;
 
 // Inbox notices shown once per id and marked read: review reminders, ready rounds, Remind me at a reset (#2255).
 function showReview(message: MessageEvent<string>, kind: 'review.reminder' | 'review.ready' | 'energy.reminder'): void {
@@ -67,33 +84,54 @@ export function useNotificationFeed(owner?: string): void {
       if (noticeOwner !== owner) {
         seenAssets.clear();
         seenPlayableBuilds.clear();
+        lastEventId = '';
         noticeOwner = owner;
       }
       seenReminders.clear();
       window.addEventListener(ASSET_UPDATES_READ, refreshAssetUpdates);
-      open();
+      /* A hidden tab holds no connection: the proxy cuts a stream often and each reconnect is a billed request. */
+      stopStream = whileVisible(() => {
+        open();
+        return close;
+      });
     }
     return () => {
       if (--users === 0) {
         window.removeEventListener(ASSET_UPDATES_READ, refreshAssetUpdates);
-        close();
+        stopStream?.();
       }
     };
   }, [owner]);
 }
 
 function open(): void {
-  const es = (source = sse('/notifications/stream'));
+  const resume = lastEventId ? `?lastEventId=${encodeURIComponent(lastEventId)}` : '';
+  const es = (source = sse(`/notifications/stream${resume}`));
+  let loaded = false;
   es.onopen = () => {
     failedOpens = 0;
+    /* A reconnect replays what it missed from the last event id, so the unread lists are read once. */
+    if (loaded) return;
+    loaded = true;
     for (const kind of ['review.reminder', 'review.ready', 'energy.reminder', 'asset.update'] as const) {
       loadUnread(kind, es);
     }
   };
+  es.addEventListener('cursor', (event) => {
+    if (source === es) lastEventId = (event as MessageEvent<string>).data;
+  });
   for (const name of EVENTS) {
     es.addEventListener(name, (event) => {
       if (source !== es) return;
       const message = event as MessageEvent<string>;
+      if (message.lastEventId) lastEventId = message.lastEventId;
+      /* Builds and reviews are announced here, so screens update at once instead of at their next poll. */
+      if (name !== 'asset.update' && name !== 'energy.reminder')
+        /* A burst of replayed events shares the reads already in flight. */
+        void queryClient.invalidateQueries(
+          { predicate: ({ queryKey }) => ANNOUNCED.has(queryKey[0]) },
+          { cancelRefetch: false },
+        );
       if (name === 'asset.update') {
         showAsset(message);
         return;

@@ -1,9 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html data-proto="Activity" lang="en">
 <head>
 <meta charset="utf-8">
 <title>Activity</title>
 <script src="./support.js"></script>
+<script src="./proto.js"></script>
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="workcard.css">
 <link rel="stylesheet" href="chat.css">
@@ -183,7 +184,7 @@
 </helmet>
 <div class="{{rootCls}}" style="{{rootStyle}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<div class="top">
+<div class="top pinned-nav">
 <a class="orb" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
 <h1 class="h1" style="font-size:26px;line-height:48px;flex:1">Activity</h1>
 <sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><button class="scope" type="button" aria-label="Game: Dusk Helm" aria-haspopup="listbox"><img src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt="">Dusk Helm<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><div style="flex:1"></div></sc-if>

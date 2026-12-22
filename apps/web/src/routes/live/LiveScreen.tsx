@@ -11,7 +11,7 @@ import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { MenuRing } from '../../components/MenuCircle';
 import { bugContext, sendReport, setBugContext } from '../../features/bug-report';
-import { fileBug } from '../../features/game-menu/file-bug';
+import { boundedReportText, fileBug } from '../../features/game-menu/file-bug';
 import { admitJob } from '../../features/scope-chat/admit';
 import { JobConversationModal } from '../../features/build-chat/JobConversationModal';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
@@ -199,7 +199,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
               return result;
             }
             await sendReport({
-              text: `${text}\n\n${log}`.slice(0, 2000),
+              text: boundedReportText(text, log),
               requestKey: `bug-${attempt}`,
               skipRepair: true,
               liveTicket: ticket,

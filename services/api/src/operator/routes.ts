@@ -1,5 +1,7 @@
+import { changelogBackfillRoutes } from './changelog-routes.js';
+import { facts } from './game-facts.js';
 import { createHash } from 'node:crypto';
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { and, eq, sql } from 'drizzle-orm';
 
@@ -7,24 +9,20 @@ import { RepositoryRebindRequestSchema, ReviewSubmission, reviewPath } from '@og
 import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { hasInternalCredential } from '../app/internal-auth.js';
+import { PUBLISH_ACTOR, requireOperator } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
+import { operatorGameImportRoutes } from './game-imports.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
 import { rebindOperatorGame } from './rebind-game.js';
-import { daemonRowForGame } from '../jobs/daemons.js';
-import { PUBLISH_ACTOR, publishArchive } from './publish.js';
+import { publishArchive } from './publish.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
-import { reconcileStale } from '../review-rounds/heartbeat.js';
-import { reviewAllowsClose, reviewApprovalsSettled } from '../review-rounds/close-gate.js';
-import { phaseOwner } from '../review-rounds/owners.js';
-import { listTracks, reviewCheckout } from '../review-rounds/tracks.js';
-import { reviewDaemonForGame } from '../review-rounds/daemon.js';
-import { ensureCommit } from './ensure-commit.js';
+import { reviewReconcileStale } from '../review-rounds/heartbeat.js';
+import { operatorReviewCloseRoutes } from './review-close.js';
 import { latestPublishedPrototypeRound } from '../review-rounds/store.js';
 import {
   heldRound,
@@ -67,10 +65,6 @@ const releaseCheckBody = z.union([
   z.object({ result: z.literal('failed'), releaseId: z.string().min(1).max(200) }).strict(),
 ]);
 
-function requireOperator(c: Context<ApiBindings>): void {
-  if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
-}
-
 function gameFor(deps: AppDeps, ref: string) {
   const game = findGameBySlugOrId(deps.db, ref);
   if (!game) throw new HttpError(404, 'game_not_found');
@@ -89,77 +83,10 @@ function releaseOutcome(deps: AppDeps, buildId: string) {
     : { publishResult: outcome };
 }
 
-// What the host script needs to build the game at a SHA and to say what it is replacing: the game's folder in the
-// instance repository, the checkout the daemon row registered and the build the main branch serves now.
-function facts(deps: AppDeps, game: ReturnType<typeof gameFor>) {
-  const daemon = daemonRowForGame(deps.db, game.id);
-  const branch = deps.db
-    .select({ id: schema.branches.id, latestBuildId: schema.branches.latestBuildId })
-    .from(schema.branches)
-    .where(and(eq(schema.branches.gameId, game.id), eq(schema.branches.name, 'main')))
-    .get();
-  const build = branch?.latestBuildId
-    ? deps.db
-        .select({
-          id: schema.builds.id,
-          gitSha: schema.builds.gitSha,
-          status: schema.builds.status,
-          createdAt: schema.builds.createdAt,
-        })
-        .from(schema.builds)
-        .where(eq(schema.builds.id, branch.latestBuildId))
-        .get()
-    : undefined;
-  const latestPrototypeReview = deps.db
-    .select({ id: schema.reviewRounds.id, sha: schema.reviewRounds.sha, postedAt: schema.reviewRounds.postedAt })
-    .from(schema.reviewRounds)
-    .where(and(eq(schema.reviewRounds.gameId, game.id), eq(schema.reviewRounds.track, 'prototype-publish')))
-    .orderBy(sql`julianday(${schema.reviewRounds.postedAt}) DESC`, sql`rowid DESC`)
-    .get();
-  const baseline = deps.db
-    .select()
-    .from(schema.appMeta)
-    .where(eq(schema.appMeta.key, `review:publish-baseline:${game.id}`))
-    .get();
-  let lastReviewed = latestPrototypeReview;
-  try {
-    const saved = baseline ? (JSON.parse(baseline.value) as { sha?: unknown; at?: unknown }) : null;
-    if (
-      saved &&
-      typeof saved.sha === 'string' &&
-      SHA.test(saved.sha) &&
-      typeof saved.at === 'string' &&
-      (!lastReviewed || saved.at > lastReviewed.postedAt)
-    )
-      lastReviewed = { id: '', sha: saved.sha, postedAt: saved.at };
-  } catch {
-    /* Invalid baseline cannot replace a review. */
-  }
-  return {
-    game: {
-      id: game.id,
-      slug: game.slug,
-      title: game.title,
-      repo: { owner: game.githubOwner, name: game.githubRepo, path: game.githubPath },
-      repoVisibility: game.repoVisibility,
-    },
-    visibility: game.visibility,
-    daemon: daemon
-      ? {
-          port: daemon.port,
-          checkoutPath: daemon.checkoutPath,
-          unit: daemon.unit,
-          envFile: daemon.envFile,
-          status: daemon.status,
-        }
-      : null,
-    branch: branch ? { id: branch.id, name: 'main', latestBuildId: branch.latestBuildId } : null,
-    build: build ?? null,
-    latestPrototypeReview: lastReviewed ?? null,
-  };
-}
-
 const routes = new Hono<ApiBindings>()
+  .route('/game-imports', operatorGameImportRoutes)
+  .route('/', changelogBackfillRoutes)
+  .route('/', operatorReviewCloseRoutes)
   .get('/games/:ref/review-change/:pr', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
@@ -232,79 +159,10 @@ const routes = new Hono<ApiBindings>()
     }
     return c.json(matches.length === 1 ? { changedPerNotes: true, ...matches[0] } : { changedPerNotes: false });
   })
-  .get('/games/:ref/review-close/:ticket', async (c) => {
-    requireOperator(c);
-    const deps = c.get('deps');
-    const game = gameFor(deps, c.req.param('ref'));
-    const daemon = reviewDaemonForGame(deps.db, game.id);
-    if (!daemon || game.githubPath == null) throw new HttpError(503, 'review_tracks_unavailable');
-    const ticket = c.req.param('ticket');
-    if (!/^[1-9][0-9]*$/u.test(ticket)) throw new HttpError(400, 'invalid_ticket');
-    const sha = c.req.query('sha');
-    if (!sha || !SHA.test(sha)) throw new HttpError(400, 'invalid_sha');
-    const checkout = await reviewCheckout(daemon.checkoutPath, ticket, daemon.repo);
-    await ensureCommit(checkout, sha);
-    // Seed first-phase owners from the committed definitions before deciding that a ticket is untracked.
-    const reviewedTracks = await listTracks(checkout, game.githubPath, sha);
-    const currentTracks = await listTracks(checkout, game.githubPath);
-    for (const track of [...reviewedTracks, ...currentTracks]) {
-      const first = track.phases[0];
-      if (first) phaseOwner(deps.db, game.id, track, first.id);
-    }
-    const owners = deps.db
-      .select()
-      .from(schema.reviewPhaseOwners)
-      .where(eq(schema.reviewPhaseOwners.gameId, game.id))
-      .all();
-    const rounds = deps.db.select().from(schema.reviewRounds).where(eq(schema.reviewRounds.gameId, game.id)).all();
-    const intents = deps.db
-      .select()
-      .from(schema.reviewDispatchIntents)
-      .where(eq(schema.reviewDispatchIntents.ticket, ticket))
-      .all();
-    const integratedChanges = new Set<string>();
-    for (const round of rounds) {
-      if (round.ticket !== ticket || !round.changedPerNotesSha) continue;
-      const verified = deps.db
-        .select()
-        .from(schema.appMeta)
-        .where(eq(schema.appMeta.key, `review:changed-advance:${round.id}`))
-        .get();
-      if (verified?.value === round.changedPerNotesSha) integratedChanges.add(round.changedPerNotesSha);
-    }
-    const completedChangesHaveSuccessors = rounds.every((round) => {
-      if (round.ticket !== ticket || !round.changedPerNotesSha || !integratedChanges.has(round.changedPerNotesSha))
-        return true;
-      const latest = rounds
-        .filter(
-          (candidate) =>
-            candidate.ticket === ticket && candidate.track === round.track && candidate.phase === round.phase,
-        )
-        .sort((a, b) => b.round - a.round)[0];
-      if (latest?.id !== round.id) return true;
-      const track = reviewedTracks.find((candidate) => candidate.id === round.track);
-      const index = track?.phases.findIndex((phase) => phase.id === round.phase) ?? -1;
-      if (!track || index < 0) return false;
-      const next = track.phases[index + 1];
-      return !next || owners.some((owner) => owner.track === round.track && owner.phase === next.id);
-    });
-    return c.json({
-      allowed:
-        completedChangesHaveSuccessors &&
-        reviewApprovalsSettled(ticket, rounds, intents) &&
-        reviewAllowsClose(
-          ticket,
-          game.id,
-          owners.map((owner) => ({ ...owner, status: '' })),
-          rounds,
-          integratedChanges,
-        ),
-    });
-  })
   .get('/review-health', (c) => {
     requireOperator(c);
     const deps = c.get('deps');
-    return c.json({ stale: reconcileStale(deps.db, Date.now(), deps.config.commandPollMs ?? 5000) });
+    return c.json({ stale: reviewReconcileStale(deps, Date.now(), deps.config.commandPollMs ?? 5000) });
   })
   .get('/review-stalls', (c) => {
     requireOperator(c);
@@ -314,14 +172,14 @@ const routes = new Hono<ApiBindings>()
     requireOperator(c);
     const result = registerOperatorGame(c.get('deps'), await parseBody(c, OperatorRegisterBody));
     return c.json(
-      { ...gameResponse(result.game), descriptionCheck: result.descriptionCheck },
+      { ...gameResponse(result.game, c.get('deps').db), descriptionCheck: result.descriptionCheck },
       result.created ? 201 : 200,
     );
   })
   .post('/games/:slug/rebind', async (c) => {
     requireOperator(c);
     const body = await parseBody(c, RepositoryRebindRequestSchema);
-    return c.json(rebindOperatorGame(c.get('deps').db, c.req.param('slug'), body));
+    return c.json(rebindOperatorGame(c.get('deps'), c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',
@@ -613,8 +471,7 @@ const routes = new Hono<ApiBindings>()
         : {}),
     });
   })
-  // The operator's host script builds the game and posts the same archive the daemon's hook uploads, so the publisher
-  // reads one artifact shape. A second run with a newer SHA stages and publishes the next build.
+  // The host posts the same archive as the daemon's hook; a newer SHA produces the next build.
   .post(
     '/games/:ref/builds',
     async (c, next) => {
@@ -638,7 +495,8 @@ const routes = new Hono<ApiBindings>()
       const requestId = c.req.header('x-gm-request-id');
       if (requestId && !/^j_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(requestId))
         return c.json({ error: { code: 'invalid_request_id' } }, 400);
-      const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId);
+      const binding = c.req.header('x-gm-expected-binding');
+      const result = await publishArchive(deps, game, gitSha, archive, requestId, checkId, binding);
       if (result.state === 'refused') {
         deps.log({ event: 'build_upload_refused', jobId: result.jobId, gameId: game.id, reason: result.reason });
         return c.json({ error: { code: result.reason } }, 422);

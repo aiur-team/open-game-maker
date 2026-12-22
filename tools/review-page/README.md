@@ -5,6 +5,10 @@ tickets and optional JSONL feeds. It stages local media, prepares an Artifact
 publish bundle, relays picks and records the published file inventory. Node 24,
 `gh`, `ffmpeg`, access to each Aiur instance and the Executor's `decide.sh` are required.
 
+This builder emits a complete standalone `index.html`. The current Build Queue artifact embeds review in its Review
+tab, so do not publish this page over the Build Queue's index. A host integration that updates only the Review tab's
+files and confirms the publication is still needed before this builder can replace the live updater.
+
 Create a private configuration file outside the repository. Paths must be
 absolute; the `message` executable receives one JSON pick as its sole argument
 and must deliver it to the Executor, returning a nonzero exit on failure.
@@ -58,9 +62,27 @@ to the current main build. For an unlabeled core round or a link straight to a s
 `feeds.rounds` entry to an HTTPS URL on that same origin. Include the ticket number and attach any photo or clip for
 the round. The review page preserves the link's path and query, and game Play links keep their existing verification.
 
-`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin. For normal game links, its `storageState` must be a private Playwright session for an operator-provisioned account with the read-only `qa` platform role; the checker verifies that role before and after the run. Do not use the health-player or a regular player session. Live links use `liveStorageState` when provided, otherwise `storageState`; this must be an account already authorized to inspect those previews, since the current live API does not permit the QA role. Do not grant new access or change a game's visibility for the gate. Both session files must be kept private. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, missing session, failed result, or unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session, access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The build reports
+`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a
+configured origin. Create its `storageState` with `ops/bin/ogm-qa-signin --role qa --out <qa-storage-state>`.
+The checker verifies the read-only platform QA role before and after the run. If the saved session has expired on
+the configured QA origin, it refreshes the dedicated storage file and retries once. For `/live/` links, configure
+`liveStorageState` with a session already authorized for the editor-only live build. The previous fallback to
+`storageState` still requires that session to have live access. Keep both files private. Only an exact URL with a
+passing 60-second iPhone WebKit result gets a Play button. An unavailable checker, missing session, failed result, or
+unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session,
+access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation.
+The app refuses the link if that generation changes. The build reports
 and omits media-free cards without a review or play link; Executor-only and
 explicit non-product Commands are omitted from the creator-facing page.
+
+For a game round, include its PR number as `prNumber` (or `pr`) and use `preview_url` for the workspace build. Once
+the PR is merged and its change is published, set `play` or the private `playLinks` entry to the current release route
+`https://<app-host>/g/<gameId>/play?scenario=<name>`. Supply that URL only after confirming the reviewed scenario is in
+the published release. The builder checks the round’s PR state and sends only the canonical scenario URL to WebKit for
+a merged PR. It withholds Play while the round still supplies a preview or build pin without a matching release URL.
+The ticket fallback does not yet establish that a merged PR is in the current release; supply a separately verified
+release URL through `playLinks` until that provenance lookup is implemented.
+
 It fails the build and identifies a Command with unavailable media, incomplete audio picks,
 or new distinct media picks with fewer than eight options. The previous published page remains available.
 Incomplete historical audio Commands are quarantined: the build records their IDs, versions and repair reasons in the
@@ -124,5 +146,87 @@ outcome may be unknown: reconcile that pick before retrying. The state directory
 is private operational data. A `pipeline.lock` left by an interrupted process
 must be removed only after confirming that process has stopped.
 
+The builder writes `uncarded-reviews.json` under `state`: `count` and `tickets` describe human-review ticket fallback
+cards absent from the last confirmed page, and each missing ticket is appended once to `attention` until a confirmed publication
+contains its card. `checkedAt` records the most recent audit; `zeroSince` resets after a missing card or a gap of more
+than ten minutes between audits. Set `OGM_REVIEW_PAGE_STATE` to the same state directory for `ops/bin/ogm-status` to
+report the count and flag a stale audit. This audit does not yet track newly opened Commands on an already-carded ticket,
+so it is not a complete count of uncarded review rounds.
+
 Run focused checks with `pnpm --filter @ogm/review-page test` and
 `pnpm --filter @ogm/review-page typecheck`.
+
+## Host review discovery for OGM
+
+`ogm-review-cards.timer` runs `ogm-host.ts` every minute, independently of the review-page session. The host setup
+installs the timer alongside the existing publish and held-review timers. The service starts when
+`~/.config/ogm/review-cards.json` exists. It uses GitHub's `agent:human-review` labels, trusted recent PR evidence and
+existing relay folders. It refreshes labels every tick and reuses successful details for unchanged issues for up to four minutes. It writes a complete `card.json` plus its media into the configured cards directory in one
+rename. A repeated scan preserves the card's content ID, including after an answer. A new review-label entry is a
+new round. QA-only and Executor rounds are excluded.
+
+Create the private config with mode `0600`. Use absolute host paths and the same `cardsDir` as `OGM_REVIEW_CARDS_DIR`
+in `api.env` once the OGM relay card source is deployed (#3441). The signed-in GitHub CLI must be able to read all
+configured repositories. Example:
+
+```json
+{
+  "sources": [
+    {
+      "key": "games",
+      "repository": "<owner>/<games-repo>",
+      "checkout": "<absolute-games-checkout>",
+      "trustedAuthors": ["<trusted-worker-login>"]
+    },
+    {
+      "key": "core",
+      "repository": "<owner>/<core-repo>",
+      "checkout": "<absolute-core-checkout>",
+      "trustedAuthors": ["<trusted-worker-login>"]
+    }
+  ],
+  "cardsDir": "<assets-local>/review/pr-looks",
+  "mediaRoots": ["<assets-local>/review"],
+  "attention": "<absolute-attention-log>",
+  "playGate": {
+    "command": "<absolute-gm-path>",
+    "origins": ["https://<app-host>"],
+    "storageState": "<private-qa-storage-state>",
+    "liveStorageState": "<private-authorized-live-storage-state>"
+  },
+  "playLinks": {
+    "ticket-games-123": { "round": "456", "url": "https://<app-host>/g/<gameId>/play?scenario=<name>" }
+  },
+  "publication": {
+    "origin": "https://<app-api-host>",
+    "sessionFile": "<private-owner-storage-state>",
+    "database": "<absolute-OGM-database-file>"
+  }
+}
+```
+
+The fallback uses the latest trusted PR's prototype review text when present and its images when available. Existing
+worker cards are preserved. Live Play checks use the configured phone gate, with two bounded workers and a per-tick
+budget, and pin the reviewed generation. A Play link for a merged PR requires a current-release/scenario receipt, supplied in `playLinks` with the
+GitHub review-label event ID (`gh api repos/<owner>/<repo>/issues/<ticket>/events`). Update the map after confirming
+that the PR's change and scenario are in the current release and the exact URL passes the iPhone check. A missing
+proof keeps gameplay rounds pending; a visual round with available media can be reviewed. An absent or unreadable
+card keeps its round in the audit and the next scan retries discovery.
+
+Until #3472 and #3247 are deployed, omit `publication` to stage cards without claiming app publication. Once deployed,
+provide an authorized instance owner's private Playwright storage state (mode `0600`) and the API database path.
+The audit uses the same authenticated GET as the app's Reviews list, verifies expected fallback media and Play links, and reads the durable answer keys from the
+local database in read-only mode. It reports unavailable if that listing is incomplete or the session expires.
+The app's recent-card cap and expiry apply to actual visibility, so an eligible round hidden by them counts as missing.
+
+By default the service writes `~/.local/state/ogm/review-cards/ogm-uncarded-reviews.json`. Set `state` to override
+this directory. `ogm-status --check` reports app-visible uncarded rounds, or an unavailable/stale audit. A count of
+zero has a `zeroSince` timestamp which resets after a missing round, a failed observation or a gap over ten minutes.
+
+On the review host after deployment, run `ops/bin/ogm-host-setup.sh`, then check
+`systemctl --user status ogm-review-cards.timer ogm-qa-publish-review.timer ogm-qa-held-review.timer` and
+`journalctl --user -u ogm-review-cards.service`. A one-shot manual check is `systemctl --user start ogm-review-cards.service`.
+Confirm a new eligible ticket lacking a worker card appears in the owner's Reviews and ticket conversation within ten
+minutes, test the Play link and media, and verify the same card stays handled after answering. After at least 24 hours
+of uninterrupted zero missing rounds, post the current audit timestamp, count and `zeroSince` on #2880. If the audit
+reports unavailable, repair the session or app configuration before starting the evidence window again.

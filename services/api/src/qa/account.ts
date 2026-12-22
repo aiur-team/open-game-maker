@@ -1,80 +1,66 @@
-import { createHmac } from 'node:crypto';
-
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
+import { gameFolder } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
-import { normalizeEmail } from '../auth/access.js';
-import type { Auth } from '../auth/auth.js';
-import { createGameRow } from '../games/games.js';
+import type { AppDeps } from '../app/types.js';
+import { isCreationRunning, provisionWithRetry } from '../game-creation/resume.js';
+import { createGameRow, findGame } from '../games/games.js';
+import { ensureFixedQaAccount } from './fixed-accounts.js';
 import { readQaState, writeQaState, type QaState } from './state.js';
 
-// The QA account is created here and nowhere else, so it can never be a person's account: an address that already
-// signs in (or a maintainer's) is refused, and only one QA account exists. It is a maker that owns one private game,
-// so its session reaches that game and nothing of anyone else's.
-export async function ensureQaAccount(
-  db: Db,
-  auth: Auth,
-  input: { email: string; maintainers: ReadonlySet<string> },
-): Promise<QaState> {
-  const email = normalizeEmail(input.email);
+// The QA maker account (#859) owns one private game, so its session reaches that game and nothing of anyone else's.
+export function ensureQaAccount(db: Db, input: Omit<Parameters<typeof ensureFixedQaAccount>[1], 'role'>): QaState {
+  const { userId, email } = ensureFixedQaAccount(db, { ...input, role: 'maker' });
   const existing = readQaState(db);
-  if (existing) {
-    if (existing.email !== email) throw new HttpError(409, 'qa_account_exists');
+  // State saved for a retired QA address is replaced: its account can no longer sign in.
+  if (existing?.email === email) {
     const game = db
-      .select({ id: schema.games.id })
+      .select({ ownerId: schema.games.ownerId, test: schema.games.test })
       .from(schema.games)
       .where(eq(schema.games.id, existing.gameId))
       .get();
     if (!game) throw new HttpError(409, 'qa_game_missing');
+    if (existing.userId !== userId || game.ownerId !== userId || !game.test)
+      throw new HttpError(409, 'qa_game_mismatch');
     return existing;
   }
-  if (input.maintainers.has(email)) throw new HttpError(409, 'qa_email_in_use');
-  const taken =
-    db
-      .select({ email: schema.allowedUsers.email })
-      .from(schema.allowedUsers)
-      .where(eq(schema.allowedUsers.email, email))
-      .get() ?? db.select({ id: schema.user.id }).from(schema.user).where(eq(schema.user.email, email)).get();
-  if (taken) throw new HttpError(409, 'qa_email_in_use');
-
-  db.insert(schema.allowedUsers)
-    .values({ email, role: 'maker', addedBy: 'qa', addedAt: new Date().toISOString() })
-    .run();
-  // A step that fails takes the earlier ones with it, so the next run starts clean instead of finding the address
-  // taken. Deleting the user removes its sessions.
-  let userId: string | undefined;
-  try {
-    const ctx = await auth.$context;
-    userId = (await ctx.internalAdapter.createUser({ email, name: 'QA', emailVerified: true }, { method: 'admin' })).id;
-    const game = createGameRow(db, { ownerId: userId, title: 'QA Review', repoVisibility: 'private' });
-    const state: QaState = { userId, email, gameId: game.id, decisions: [], received: [] };
-    writeQaState(db, state);
-    return state;
-  } catch (error) {
-    db.transaction((tx) => {
-      if (userId) {
-        tx.delete(schema.games).where(eq(schema.games.ownerId, userId)).run();
-        tx.delete(schema.user).where(eq(schema.user.id, userId)).run();
-      }
-      tx.delete(schema.allowedUsers).where(eq(schema.allowedUsers.email, email)).run();
-    });
-    throw error;
-  }
+  const game = createGameRow(db, { ownerId: userId, title: 'QA Review', repoVisibility: 'private' });
+  const state: QaState = { userId, email, gameId: game.id, decisions: [], received: [] };
+  writeQaState(db, state);
+  return state;
 }
 
-// A Better Auth session for the QA user and its cookie, signed the way Better Auth signs it, so a headless browser can
-// carry it as storage state. The token itself is the secret: callers store it and never print it.
-export async function mintQaSession(auth: Auth, userId: string) {
-  const ctx = await auth.$context;
-  const session = await ctx.internalAdapter.createSession(userId);
-  if (!session) throw new HttpError(500, 'qa_session_failed');
-  const signature = createHmac('sha256', ctx.secret).update(session.token).digest('base64');
-  return {
-    cookie: {
-      name: ctx.authCookies.sessionToken.name,
-      value: encodeURIComponent(`${session.token}.${signature}`),
-    },
-    expiresAt: new Date(session.expiresAt).toISOString(),
-  };
+/** The host editor session ensures its existing QA Review game has the same source as any newly created game. */
+export async function provisionQaReviewGame(deps: AppDeps, state: QaState): Promise<void> {
+  const game = findGame(deps.db, state.gameId);
+  const slug = game.slug;
+  if (
+    !game.test ||
+    game.ownerId !== state.userId ||
+    slug === null ||
+    slug.length > 48 ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(slug)
+  )
+    throw new HttpError(409, 'qa_game_mismatch');
+  const folder = gameFolder(slug);
+  if (game.githubPath !== null && game.githubPath !== folder) throw new HttpError(409, 'qa_game_mismatch');
+  const registered = deps.db
+    .select({ id: schema.games.id })
+    .from(schema.games)
+    .where(and(ne(schema.games.id, game.id), eq(schema.games.githubPath, folder)))
+    .get();
+  if (registered) throw new HttpError(409, 'qa_game_mismatch');
+  if (game.repoUrl !== null) {
+    const repo = `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`.toLowerCase();
+    if (
+      game.githubPath !== folder ||
+      `${game.githubOwner}/${game.githubRepo}`.toLowerCase() !== repo ||
+      game.repoUrl.toLowerCase() !== `https://github.com/${repo}`
+    )
+      throw new HttpError(409, 'qa_game_mismatch');
+    return;
+  }
+  if (isCreationRunning(game.id)) throw new HttpError(409, 'qa_game_provisioning_active');
+  await provisionWithRetry(deps, game);
 }

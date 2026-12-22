@@ -7,7 +7,8 @@ import { SCENARIO_NAME, type ViewId } from '@ogm/contracts';
 import type { InputScript, VerifyReport } from '@ogm/gm-verify';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
-import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
+import { captureFolders } from '../../capture-folders.js';
+import { EXIT, qaAppOrigin, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import {
   captureOutputPaths,
@@ -15,8 +16,7 @@ import {
   prepareVerifiedSource,
   recordRunProvenance,
 } from '../../look/run-provenance.js';
-import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
-import { readEnvFile } from '../publish/index.js';
+import { gameMetadataDir, rethrowAmbiguousGame, workspaceRoot } from '../../outbox.js';
 
 const VIEWPORTS = [
   'touch',
@@ -136,9 +136,8 @@ function loadInputs(
 /** A string field of the game's gm.manifest.json, when there is one. */
 function manifestField(ctx: GmContext, field: 'id' | 'title'): string | undefined {
   try {
-    const value = (
-      JSON.parse(readFileSync(join(gameDir(ctx.cwd), 'gm.manifest.json'), 'utf8')) as Record<string, unknown>
-    )[field];
+    const file = join(gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd)), 'gm.manifest.json');
+    const value = (JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>)[field];
     return typeof value === 'string' && value !== '' ? value : undefined;
   } catch (error) {
     rethrowAmbiguousGame(error);
@@ -156,15 +155,15 @@ function hasViteBuild(cwd: string): boolean {
 }
 
 /**
- * The signed-in app shell to capture in: `--app`, else `/play/<manifest id>` on OGM_APP_ORIGIN (the environment, then
- * the host's api.env), with the QA account's storage state (`--storage`, OGM_QA_STORAGE, ~/.config/ogm/qa/storage.json).
+ * The signed-in app shell to capture in: `--app`, else `/play/<manifest id>` on the QA app origin (qa-origin.ts: the tailnet
+ * preview, never the public app), with the QA account's storage state (`--storage`, OGM_QA_STORAGE, ~/.config/ogm/qa/storage.json).
  */
 export function appFrame(ctx: GmContext, flags: Record<string, unknown>): { url: string; storageState: string } {
   const home = ctx.home ?? homedir();
   let url = typeof flags.app === 'string' ? flags.app : undefined;
   if (url === undefined) {
     const envDir = ctx.env?.OGM_ENV_DIR || join(home, '.config', 'ogm', 'env');
-    const origin = ctx.env?.OGM_APP_ORIGIN || readEnvFile(join(envDir, 'api.env')).OGM_APP_ORIGIN;
+    const origin = qaAppOrigin({ ...ctx.env, OGM_ENV_DIR: envDir }, ctx.env?.OGM_APP_ORIGIN);
     if (!origin)
       throw new UsageError('no app origin to capture the app shell from', 'gm run --app https://<app>/play/<slug>');
     const id = manifestField(ctx, 'id');
@@ -292,16 +291,17 @@ export const command: GmCommand = {
     let source: string | undefined;
     let buildDir: string | undefined;
     let retainBuild = false;
-    const viteBuild = hasViteBuild(ctx.cwd);
+    const { folder, workspace, out } = captureFolders(ctx.cwd, flags.out as string, 'shots');
+    const viteBuild = hasViteBuild(folder);
     const buildTest = () => {
       if (!viteBuild) {
-        execFileSync('pnpm', ['run', 'build'], { cwd: ctx.cwd, stdio: 'ignore' });
+        execFileSync('pnpm', ['run', 'build'], { cwd: folder, stdio: 'ignore' });
         return;
       }
-      const parent = join(ctx.cwd, '.gm', 'run-builds');
+      const parent = join(folder, '.gm', 'run-builds');
       mkdirSync(parent, { recursive: true });
       buildDir = mkdtempSync(join(parent, 'capture-'));
-      execFileSync('pnpm', ['run', 'build', '--mode', 'test', '--outDir', buildDir], { cwd: ctx.cwd, stdio: 'ignore' });
+      execFileSync('pnpm', ['run', 'build', '--mode', 'test', '--outDir', buildDir], { cwd: folder, stdio: 'ignore' });
     };
     try {
       if (flags['verify-source']) {
@@ -310,8 +310,7 @@ export const command: GmCommand = {
             'source verification requires the local game build',
             'omit --url and use --frame host or bare',
           );
-        const out = resolve(ctx.cwd, flags.out as string);
-        const game = gameDir(ctx.cwd);
+        const game = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
         const outputPath = relative(game, out).split('\\').join('/');
         if (
           !outputPath ||
@@ -349,13 +348,13 @@ export const command: GmCommand = {
         if (url) throw new UsageError('queue mode serves ./dist and does not accept --url', 'omit --url');
         if (frame === 'app') throw new UsageError('queue mode cannot sign in to the app', 'gm run --frame host');
         const runId = verify.newRunId();
-        const dir = verify.submitRequest(ctx.cwd, {
+        const dir = verify.submitRequest(workspace, {
           v: 1,
           runId,
           ...(ctx.config.jobId ? { jobId: ctx.config.jobId } : {}),
           ...(ctx.config.aiurIssue !== undefined ? { aiurIssue: ctx.config.aiurIssue } : {}),
           ...(ctx.config.aiurRunId ? { aiurRunId: ctx.config.aiurRunId } : {}),
-          serveDir: buildDir ? relative(ctx.cwd, buildDir) : 'dist',
+          serveDir: relative(workspace, buildDir ?? join(folder, 'dist')),
           args: {
             viewport,
             frame,
@@ -395,7 +394,7 @@ export const command: GmCommand = {
       let target = url;
       if (!target) {
         try {
-          server = await verify.serveStatic(buildDir ?? resolve(ctx.cwd, 'dist'), { game: true });
+          server = await verify.serveStatic(buildDir ?? join(folder, 'dist'), { game: true });
           target = server.url;
         } catch {
           throw new UsageError('no built game in ./dist', 'build the game or pass --url http://127.0.0.1:PORT/');
@@ -404,7 +403,7 @@ export const command: GmCommand = {
       try {
         const result = await verify.runVerify({
           url: target,
-          outDir: resolve(ctx.cwd, flags.out as string),
+          outDir: out,
           viewport,
           frame,
           ...(app ? { app } : {}),

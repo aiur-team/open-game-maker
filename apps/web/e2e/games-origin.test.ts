@@ -9,10 +9,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import {
-  readApiOrigin,
   readAppAliasOrigins,
   readGamesOrigin,
   readInstanceAllAssets,
+  readPrivateGameConversation,
+  readProxyOrigins,
   readPublicAppOrigin,
 } from '../tools/games-origin.mjs';
 
@@ -128,82 +129,93 @@ describe('instance asset mode', () => {
   });
 });
 
-// The /api and /auth proxies are written at deploy time so the repo never names the host (#317).
-describe('deploy API origin', () => {
-  const games = 'VITE_GAMES_ORIGIN=https://games.example:10000\nOGM_PUBLIC_APP_ORIGIN=https://makeopen.games\n';
+// #3305: the 12-17 deploy failed this preflight because it still assumed a public API host. The public app now proxies
+// /api and /auth through Netlify and reads asset bytes from a separate origin that is never the app or Netlify.
+describe('deploy proxy and asset origins', () => {
+  const games = 'VITE_GAMES_ORIGIN=https://games.example.test:10000\nOGM_PUBLIC_APP_ORIGIN=https://app.example.test\n';
+  const web = `${games}OGM_API_PROXY_ORIGIN=https://api.example.test:8443\nVITE_ASSET_ORIGIN=https://api.example.test:8443\n`;
+  const api = 'OGM_APP_ORIGIN=https://app.example.test\n';
+  const redirects =
+    'https://ogm2000.netlify.app/*  https://app.example.test/:splat  301!\n' +
+    '/api/v1/artifacts/bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/live-bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/preview-bytes/*  /404  404!\n' +
+    '/api/v1/artifacts/media/*  /404  404!\n' +
+    '/api/v1/artifacts/blob/*  /404  404!\n' +
+    '/blobs/*  /404  404!\n' +
+    '/api/*  https://api.example.test:8443/api/:splat  200\n' +
+    '/auth/*  https://api.example.test:8443/auth/:splat  200\n' +
+    '/*  /index.html  200\n';
 
-  it('refuses a missing, http or pathed VITE_API_ORIGIN, which would ship an app that cannot sign in', async () => {
+  it('refuses an asset origin on the app host, an alias or Netlify, and a direct API origin', async () => {
     for (const [contents, error] of [
-      [games, /VITE_API_ORIGIN is not set/],
-      [`${games}VITE_API_ORIGIN=http://api.example:8443\n`, /https origin/],
-      [`${games}VITE_API_ORIGIN=https://api.example:8443/api\n`, /https origin/],
+      [games, /OGM_API_PROXY_ORIGIN is not set/],
+      [`${games}OGM_API_PROXY_ORIGIN=https://api.example.test:8443\n`, /VITE_ASSET_ORIGIN is not set/],
+      [`${web}VITE_API_ORIGIN=https://api.example.test:8443\n`, /VITE_API_ORIGIN must be empty/],
+      [`${web}VITE_ASSET_ORIGIN=http://api.example.test:8443\n`, /https origin/],
+      [`${web}VITE_ASSET_ORIGIN=https://app.example.test:8443\n`, /separate non-Netlify host/],
+      [`${web}VITE_ASSET_ORIGIN=https://ogm.netlify.app\n`, /separate non-Netlify host/],
+      [
+        `${web}OGM_APP_ALIAS_ORIGINS=https://bare.example.test\nVITE_ASSET_ORIGIN=https://bare.example.test\n`,
+        /separate non-Netlify host/,
+      ],
+      [`${web}OGM_API_PROXY_ORIGIN=https://app.example.test\n`, /must name the API host/],
     ] as const) {
       const dir = await envDir(contents);
-      expect(() => readApiOrigin(dir)).toThrow(error);
+      expect(() => readProxyOrigins(dir)).toThrow(error);
     }
   });
 
-  it('refuses a web.env origin the API does not serve auth on', async () => {
-    const web = `${games}VITE_API_ORIGIN=https://api.example:8443\n`;
-
-    expect(() => readApiOrigin('/nonexistent')).toThrow(/web\.env is missing/);
-    const stale = await envDir(web, undefined, 'OGM_PUBLIC_ORIGIN=https://old.example:8443\n');
-    expect(() => readApiOrigin(stale)).toThrow(/differs from OGM_PUBLIC_ORIGIN/);
-    const same = await envDir(web, undefined, 'OGM_PUBLIC_ORIGIN=https://api.example:8443/\n');
-    expect(readApiOrigin(same)).toBe('https://api.example:8443');
-  });
-
-  it('prints the whole _redirects file from the command line, and fails loudly without an origin', async () => {
-    const ok = runCli(await envDir(`${games}VITE_API_ORIGIN=https://api.example:8443\n`), 'redirects.mjs');
-    expect([ok.status, ok.stderr]).toEqual([0, '']);
-    expect(ok.stdout).toBe(
-      'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!\n/api/*  https://api.example:8443/api/:splat  200\n/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200\n/auth/*  https://api.example:8443/auth/:splat  200\n/proto  /proto/  301\n/proto/*  /proto/:splat  200\n/assets/*  /404  404\n/new  https://api.example:8443/api/v1/web-shell/new  200!\n/new/  https://api.example:8443/api/v1/web-shell/new/  200!\n/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!\n/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!\n/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!\n/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!\n/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!\n/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200\n/:slug  https://api.example:8443/api/v1/web-shell/:slug  200\n/*  /index.html  200\n',
-    );
-
-    const missing = runCli(await envDir(games), 'redirects.mjs');
-    expect([missing.status, missing.stdout]).toEqual([1, '']);
-    expect(missing.stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/);
-  });
-
-  it('stops deploy.sh before the build when the API origin is missing', async () => {
-    const script = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
-    const run = spawnSync('bash', [script, '--dry-run'], {
-      encoding: 'utf8',
-      env: { PATH: `${dirname(process.execPath)}:/usr/bin:/bin`, OGM_ENV_DIR: await envDir(games) },
+  it('requires the API to serve the same asset origin and to leave the direct API origin unset', async () => {
+    expect(() => readProxyOrigins('/nonexistent')).toThrow(/web\.env is missing/);
+    for (const [settings, error] of [
+      [api, /differs from OGM_PUBLIC_ASSET_ORIGIN/],
+      [`${api}OGM_PUBLIC_ASSET_ORIGIN=https://old.example.test:8443\n`, /differs from OGM_PUBLIC_ASSET_ORIGIN/],
+      [
+        `${api}OGM_PUBLIC_ASSET_ORIGIN=https://api.example.test:8443\nOGM_PUBLIC_API_ORIGIN=https://api.example.test:8443\n`,
+        /OGM_PUBLIC_API_ORIGIN in api\.env must be empty/,
+      ],
+    ] as const) {
+      const dir = await envDir(web, undefined, settings);
+      expect(() => readProxyOrigins(dir)).toThrow(error);
+    }
+    const same = await envDir(web, undefined, `${api}OGM_PUBLIC_ASSET_ORIGIN=https://api.example.test:8443/\n`);
+    expect(readProxyOrigins(same)).toEqual({
+      apiProxy: 'https://api.example.test:8443',
+      asset: 'https://api.example.test:8443',
     });
-
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(/^deploy: VITE_API_ORIGIN is not set/m);
+    const cli = runCli(same, 'games-origin.mjs', ['--asset-origin']);
+    expect([cli.status, cli.stdout, cli.stderr]).toEqual([0, 'https://api.example.test:8443\n', '']);
   });
 
-  it('prints the generated redirects before checking host-local build inputs', async () => {
+  it('renders only the /api and /auth proxies behind the byte-route guards', async () => {
+    const run = runCli(await envDir(web), 'redirects.mjs');
+    expect([run.status, run.stdout, run.stderr]).toEqual([0, redirects, '']);
+  });
+
+  it('prints the proxy rules for a public dry run, while preview builds never require the proxy origins', async () => {
     const script = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
     const commands = await mkdtemp(join(tmpdir(), 'ogm-web-commands-'));
     await writeFile(join(commands, 'pnpm'), '#!/usr/bin/env bash\nexit 73\n', { mode: 0o755 });
-    const run = spawnSync('bash', [script, '--dry-run'], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${commands}:${dirname(process.execPath)}:/usr/bin:/bin`,
-        OGM_ENV_DIR: await envDir(`${games}VITE_API_ORIGIN=https://api.example:8443\n`),
-      },
-    });
+    const missing = await envDir(games);
+    const configured = await envDir(web);
+    const run = (args: string[], dir: string) =>
+      spawnSync('bash', [script, ...args], {
+        encoding: 'utf8',
+        env: { PATH: `${commands}:${dirname(process.execPath)}:/usr/bin:/bin`, OGM_ENV_DIR: dir },
+      });
 
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(
-      /^deploy: required host-local directory is missing: .*(?:assets-local|scripts\/audio\/\.venv)$/m,
-    );
-    expect(run.stdout).toBe(
-      'games origin: https://games.example:10000 (OGM_APP_ORIGIN in games.env must list this app for frame-ancestors)\n' +
+    expect(run(['--dry-run'], missing).stderr).toMatch(/^deploy: OGM_API_PROXY_ORIGIN is not set/m);
+    const dryRun = run(['--dry-run'], configured);
+    expect(dryRun.stdout).toBe(
+      'games origin: https://games.example.test:10000 (OGM_APP_ORIGIN in games.env must list this app for frame-ancestors)\n' +
         'instance assets: every host-library asset used by the screens is enabled\n' +
-        'https://ogm2000.netlify.app/*  https://makeopen.games/:splat  301!\n' +
-        '/api/*  https://api.example:8443/api/:splat  200\n' +
-        '/blobs/sha256/*  https://api.example:8443/blobs/sha256/:splat  200\n' +
-        '/auth/*  https://api.example:8443/auth/:splat  200\n' +
-        '/proto  /proto/  301\n' +
-        '/proto/*  /proto/:splat  200\n/assets/*  /404  404\n' +
-        '/new  https://api.example:8443/api/v1/web-shell/new  200!\n/new/  https://api.example:8443/api/v1/web-shell/new/  200!\n/g/*  https://api.example:8443/api/v1/web-shell/g/:splat  200!\n/game/*  https://api.example:8443/api/v1/web-shell/game/:splat  200!\n/:slug/review/*  https://api.example:8443/api/v1/web-shell/:slug/review/:splat  200!\n/:slug/review  https://api.example:8443/api/v1/web-shell/:slug/review  200!\n/:slug/edit  https://api.example:8443/api/v1/web-shell/:slug/edit  200!\n/:slug/*  https://api.example:8443/api/v1/web-shell/:slug/:splat  200\n/:slug  https://api.example:8443/api/v1/web-shell/:slug  200\n' +
-        '/*  /index.html  200\n',
+        redirects,
     );
+    const preview = run(['--stage', join(configured, 'stage')], missing);
+    expect(preview.status).toBe(1);
+    expect(preview.stderr).toMatch(/^deploy: required host-local directory is missing:/m);
+    expect(readFileSync(script, 'utf8')).toContain(`VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN"`);
   });
 });
 
@@ -265,7 +277,7 @@ describe('app domains', () => {
   it('redirects every alias to the public app origin in the generated _redirects', async () => {
     const run = runCli(
       await envDir(
-        `${web}VITE_API_ORIGIN=https://api.example:8443\nOGM_APP_ALIAS_ORIGINS=https://bare.example\n`,
+        `${web}OGM_API_PROXY_ORIGIN=https://api.example:8443\nVITE_ASSET_ORIGIN=https://api.example:8443\nOGM_APP_ALIAS_ORIGINS=https://bare.example\n`,
         undefined,
         undefined,
         'OGM_APP_ORIGIN=https://app.example\n',
@@ -277,5 +289,24 @@ describe('app domains', () => {
       'https://ogm2000.netlify.app/*  https://app.example/:splat  301!',
       'https://bare.example/*  https://app.example/:splat  301!',
     ]);
+  });
+});
+
+describe('private game chat', () => {
+  it('is off unless web.env opts the host in', async () => {
+    expect(readPrivateGameConversation(await envDir())).toBe(false);
+    expect(readPrivateGameConversation(await envDir(''))).toBe(false);
+    expect(readPrivateGameConversation(await envDir('VITE_PRIVATE_GAME_CONVERSATION=0\n'))).toBe(false);
+    expect(readPrivateGameConversation(await envDir('VITE_PRIVATE_GAME_CONVERSATION=1\n'))).toBe(true);
+    const typo = await envDir('VITE_PRIVATE_GAME_CONVERSATION=yes\n');
+    expect(() => readPrivateGameConversation(typo)).toThrow('expected 1 or 0');
+  });
+
+  it('reaches only the preview stage build, so the public site never turns it on', () => {
+    const script = readFileSync(fileURLToPath(new URL('../tools/deploy.sh', import.meta.url)), 'utf8');
+    const stage = script.slice(script.indexOf('PRIVATE_GAME_CONVERSATION=0'), script.indexOf('if timed web-build'));
+    expect(stage).toContain('if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
+    expect(stage).toContain('--private-game-conversation');
+    expect(script).toContain('VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION"');
   });
 });

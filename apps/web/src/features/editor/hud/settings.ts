@@ -48,6 +48,9 @@ function normalizeSettings(value: Record<string, unknown>, fallback: PlayerSetti
     volume: finiteBound(value.volume, 0, 1, fallback.volume),
     musicVolume: finiteBound(value.musicVolume, 0, 1, finiteBound(value.volume, 0, 1, fallback.musicVolume ?? 1)),
     ...(value.touchSide === 'left' || value.touchSide === 'right' ? { touchSide: value.touchSide } : {}),
+    ...(value.onScreenControls === 'auto' || value.onScreenControls === 'show' || value.onScreenControls === 'hide'
+      ? { onScreenControls: value.onScreenControls }
+      : {}),
     haptics: typeof value.haptics === 'boolean' ? value.haptics : true,
     textScale: finiteBound(value.textScale, 0.75, 2, fallback.textScale),
     reduceMotion: typeof value.reduceMotion === 'boolean' ? value.reduceMotion : fallback.reduceMotion,

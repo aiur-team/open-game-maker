@@ -26,11 +26,11 @@
 
 .job-conversation-dialog h2 {
   margin: 0 48px 12px 0;
-  font-size: 24px;
+  font-size: calc(24px * var(--ogm-text-scale, 1));
 }
 
 .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog {
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
 
 .job-conversation-close {
@@ -45,7 +45,7 @@
   border-radius: 50%;
   background: var(--paper-2);
   color: var(--ink);
-  font: 800 18px var(--display);
+  font: 800 calc(18px * var(--ogm-text-scale, 1)) var(--display);
   cursor: pointer;
 }
 
@@ -79,8 +79,18 @@
   overflow: hidden;
 }
 
-.conversation-dialog > h2 {
+.conversation-dialog > h2,
+.conversation-dialog-head > h2 {
+  margin: 0;
   padding: 0 48px 12px 0;
+  color: var(--ogm-ink-ink);
+  font: var(--ogm-component-sheet-title-font);
+}
+
+.conversation-dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .conversation-dialog-close {
@@ -92,4 +102,41 @@
 .conversation-dialog .build-chat-chat {
   min-height: 0;
   overflow: auto;
+}
+
+.ticket-conversation-dialog .build-chat-messages {
+  max-height: none;
+}
+
+.ticket-conversation-dialog .conversation-dialog-head {
+  flex: none;
+  background: var(--ogm-ground-night);
+}
+
+/* Kevin (ticket 2954, round 3): "Working" gets room below the Messages/Ticket switch and above the first message. */
+.conversation-dialog-head > .ogm-glass-chat-step {
+  padding: 10px 4px 12px;
+}
+
+.ogm-glass-sheet.conversation-dialog.job-conversation-models {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.job-conversation-models > .conversation-dialog-head {
+  position: absolute;
+  inset: 16px 16px auto;
+  min-height: 52px;
+}
+
+.job-conversation-models .build-chat-chat {
+  padding-top: 52px;
+  overflow: hidden;
+}
+
+.job-conversation-models .build-chat-messages {
+  max-height: min(58svh, 620px);
+}
+
+.job-conversation-models > aiur-conversation {
+  margin-top: 52px;
 }

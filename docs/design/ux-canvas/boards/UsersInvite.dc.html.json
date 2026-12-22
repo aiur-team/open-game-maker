@@ -1,0 +1,14 @@
+{
+  "id": "UsersInvite.dc.html",
+  "order": 63488,
+  "board": {
+    "x": 1880,
+    "y": 0,
+    "w": 390,
+    "h": 844,
+    "title": "Invite user",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

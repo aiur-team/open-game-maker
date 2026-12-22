@@ -11,15 +11,26 @@ export function createHostInput(send: Send, requestPause: () => void, hostMenu =
     if (pulseTicks) send(0, 3, 0);
     pulseTicks = 0;
   };
+  const acceptFrame = (frame: ActionFrame) => {
+    if (frame.playerIndex !== 0) return;
+    const pressed =
+      frame.actions.start === true || (typeof frame.actions.start === 'number' && frame.actions.start > 0.5);
+    if (hostMenu && pressed && !startHeld) requestPause();
+    startHeld = pressed;
+    keypad.accept(hostMenu ? { ...frame, actions: { ...frame.actions, start: false } } : frame);
+  };
+  const advancePulse = () => {
+    if (pulseTicks && --pulseTicks === 0) send(0, 3, 0);
+  };
   return {
     accept(frame: ActionFrame) {
       if (frame.playerIndex !== 0) return;
-      if (pulseTicks && --pulseTicks === 0) send(0, 3, 0);
-      const pressed =
-        frame.actions.start === true || (typeof frame.actions.start === 'number' && frame.actions.start > 0.5);
-      if (hostMenu && pressed && !startHeld) requestPause();
-      startHeld = pressed;
-      keypad.accept(hostMenu ? { ...frame, actions: { ...frame.actions, start: false } } : frame);
+      advancePulse();
+      acceptFrame(frame);
+    },
+    step(frames: readonly ActionFrame[] = []) {
+      advancePulse();
+      for (const frame of frames) acceptFrame(frame);
     },
     pause() {
       keypad.release();

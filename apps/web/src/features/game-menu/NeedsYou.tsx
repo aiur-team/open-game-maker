@@ -1,87 +1,43 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
-import { GlassButton, GlassMenuItem, GlassOrb, GlassStatus, GlassToast } from '../../components/glass';
+import {
+  GlassMenuItem,
+  GlassPinnedNav,
+  GlassStatus,
+  GlassTaskBack,
+  GlassTaskLoading,
+  GlassTaskMenu,
+  GlassTaskMessage,
+  GlassTaskScope,
+  GlassTaskToast,
+} from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
+import { openTaskDecision, taskCardMatches, taskDecisionMatches } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
-import { commandSource, targetSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
+import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
-import { decisionSub, firstQuestion, reviewCards, type ReviewCard } from './model';
-import { reviewAge } from './review-age';
+import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
-import { ReviewThumbnail } from './ReviewThumbnail';
+import { TaskReviewRow } from './TaskReviewRow';
+import { TaskDecisionRow, TaskSessionRow } from './TaskOtherRows';
 import { groupReviews } from './groupReviews';
+import {
+  groupTasks,
+  taskCardContext,
+  taskCardGame,
+  taskCardTicket,
+  type TaskContext,
+  type TaskScope,
+  type TaskSection,
+} from './taskScopes';
+import { TaskHistoryRow } from './TaskHistoryRow';
+import type { Ticket } from './useTaskImages';
+import { useTaskFocus } from './useTaskFocus';
+import type { TaskImage } from './taskImages';
+import type { TaskHistoryItem } from './taskHistory';
 import './game-menu.css';
-
-function WaitAge({ age }: { age: string | undefined }) {
-  if (!age) return null;
-  return (
-    <span className="studio-review-age">
-      <svg
-        viewBox="0 0 24 24"
-        width="13"
-        height="13"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="8.5" />
-        <path d="M12 7.5v4.8l3 1.8" />
-      </svg>
-      {age}
-    </span>
-  );
-}
-
-function DismissIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      aria-hidden="true"
-    >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  );
-}
-
-function reviewCardAge(card: ReviewCard, now: number): string | undefined {
-  const postedAt =
-    'review' in card
-      ? card.review.kind === 'standalone-preview'
-        ? card.review.preview.createdAt
-        : card.review.round.postedAt
-      : 'command' in card
-        ? card.command.opened_at
-        : undefined;
-  return reviewAge(postedAt, now);
-}
-
-function reviewCardLabel(card: ReviewCard, now: number): string {
-  const ticket =
-    'review' in card
-      ? card.review.kind === 'standalone-preview'
-        ? card.review.preview.ticket
-        : card.review.round.ticket
-      : 'command' in card
-        ? card.command.ticket
-        : card.target.ticket;
-  const age = reviewCardAge(card, now);
-  return [card.title, card.sub, ticket ? `ticket ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
-    .filter(Boolean)
-    .join(', ');
-}
-
 export function NeedsYou({
   workers,
   reviews,
@@ -98,11 +54,27 @@ export function NeedsYou({
   gameTitles,
   gameCovers = new Map(),
   creatorId,
-  executor,
   initialOpen = false,
   initialCard,
   onOpenChange,
   onCardLinked,
+  scopeContext,
+  sections = new Map(),
+  taskImages = new Map(),
+  history = [],
+  historyLoading = false,
+  historyError = false,
+  onRetryHistory,
+  onRetry,
+  onContextChange,
+  onScopeChange,
+  onVisibleTicketsChange,
+  authorizedGames = [],
+  sessionId,
+  canReadLedger = false,
+  entryGameId,
+  menuProgress,
+  menuBadge,
 }: {
   workers: WorkerBuild[];
   reviews: readonly WorkerReview[];
@@ -117,9 +89,7 @@ export function NeedsYou({
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers?: ReadonlyMap<string, string | null | undefined>;
   creatorId?: string;
-  /** The instance owner's Executor chat, folded to one bar under the list (core #2197); absent for everyone else. */
-  executor?: { last?: string; onOpen(): void };
-  onDecision(command: CreatorCommand): void;
+  onDecision(command: CreatorCommand, scopedKeys?: readonly string[]): void;
   onQuestions(session: QuestionSession): void;
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
   initialOpen?: boolean;
@@ -127,16 +97,44 @@ export function NeedsYou({
   onOpenChange?(open: boolean): void;
   /** The linked card was opened, or is not in the list. */
   onCardLinked?(): void;
+  scopeContext?: TaskContext;
+  sections?: ReadonlyMap<string, TaskSection>;
+  taskImages?: ReadonlyMap<string, TaskImage>;
+  history?: readonly TaskHistoryItem[];
+  historyLoading?: boolean;
+  historyError?: boolean;
+  onRetryHistory?(): void;
+  onRetry?(): void;
+  onContextChange?(context: TaskContext): void;
+  onScopeChange?(scope: TaskScope): void;
+  onVisibleTicketsChange?(tickets: Ticket[]): void;
+  authorizedGames?: readonly string[];
+  sessionId?: string;
+  canReadLedger?: boolean;
+  entryGameId?: string;
+  menuProgress?: number;
+  menuBadge?: number;
 }) {
   const [open, setOpenState] = useState(initialOpen);
+  const [scope, setScope] = useState<TaskScope>(() =>
+    scopeContext?.ticket || scopeContext?.jobId ? 'chat' : scopeContext ? 'game' : 'all',
+  );
   const setOpen = (next: boolean) => {
+    if (next) setScope(scopeContext?.ticket || scopeContext?.jobId ? 'chat' : scopeContext ? 'game' : 'all');
     setOpenState(next);
     onOpenChange?.(next);
   };
+  useEffect(() => {
+    if ((scope === 'chat' && !scopeContext?.ticket && !scopeContext?.jobId) || (scope === 'game' && !scopeContext))
+      setScope('all');
+  }, [scope, scopeContext]);
   const [selected, setSelected] = useState<ReviewCard>();
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [swipe, setSwipe] = useState<{ key: string; offset: number }>();
+  useEffect(() => {
+    if (open) onScopeChange?.(scope);
+  }, [open, scope, onScopeChange]);
   const entry = useRef<HTMLButtonElement>(null);
   const back = useRef<HTMLButtonElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -156,10 +154,10 @@ export function NeedsYou({
     if (document.activeElement === undoButton.current) back.current?.focus();
   });
   const cards = reviewCards(reviews, commands, targets).filter((card) => {
+    const command = 'command' in card ? card.command : 'review' in card ? card.review.taskCommand : undefined;
     if (
       dismissal.hidden.has(card.key) ||
-      ('command' in card &&
-        dismissal.hidden.has(`${commandSource(card.command)}:${card.command.decision_id}:${card.command.version}`))
+      (command && dismissal.hidden.has(`${commandSource(command)}:${command.decision_id}:${command.version}`))
     )
       return false;
     if (!('review' in card) || card.review.kind === 'standalone-preview') return true;
@@ -172,23 +170,47 @@ export function NeedsYou({
   const visibleSessions = sessions.filter(
     (session) => !dismissal.hidden.has(`session:${session.game_id}:${session.snapshot}`),
   );
-  const count = cards.length + visibleDecisions.length + visibleSessions.length;
-  const groups = new Map<string, { cards: ReviewCard[]; decisions: CreatorCommand[]; sessions: QuestionSession[] }>();
-  const group = (id: string) => {
-    const key = id === 'core:pc' ? 'core' : id;
-    if (!groups.has(key)) groups.set(key, { cards: [], decisions: [], sessions: [] });
-    return groups.get(key)!;
-  };
-  for (const card of cards)
-    group(
-      'review' in card
-        ? card.review.gameId
-        : 'command' in card
-          ? commandSource(card.command)
-          : targetSource(card.target),
-    ).cards.push(card);
-  for (const command of visibleDecisions) group(commandSource(command)).decisions.push(command);
-  for (const session of visibleSessions) group(session.game_id).sessions.push(session);
+  const totalCount = entryGameId
+    ? cards.filter((card) => taskCardGame(card) === entryGameId).length +
+      visibleDecisions.filter((item) => item.game_id === entryGameId).length +
+      visibleSessions.filter((item) => item.game_id === entryGameId).length
+    : cards.length + visibleDecisions.length + visibleSessions.length;
+  const groups = groupTasks(scope, scopeContext, cards, visibleDecisions, visibleSessions, sections);
+  const scopedCards = groups.flatMap((group) => group.cards);
+  const scopedKeys = [
+    ...scopedCards.flatMap((card) =>
+      'command' in card && !('source' in card.command) ? [`${card.command.game_id}:${card.command.decision_id}`] : [],
+    ),
+    ...groups.flatMap((group) => group.decisions.map((item) => `${item.game_id}:${item.decision_id}`)),
+  ];
+  const ticketRefs = [
+    ...scopedCards.flatMap((card) => {
+      const gameId = taskCardGame(card);
+      const ticket = taskCardTicket(card);
+      return ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
+    }),
+    ...groups.flatMap((group) =>
+      group.decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
+    ),
+    ...(scope === 'chat' && scopeContext?.ticket ? [{ gameId: scopeContext.gameId, ticket: scopeContext.ticket }] : []),
+  ];
+  const ticketsKey = JSON.stringify(open ? ticketRefs : []);
+  useEffect(() => {
+    onVisibleTicketsChange?.(JSON.parse(ticketsKey) as Ticket[]);
+  }, [ticketsKey, onVisibleTicketsChange]);
+  const groupsKey = groups
+    .map(
+      (group) =>
+        `${group.title}:${group.cards.map((card) => card.key).join(',')}:${group.decisions.map((item) => item.decision_id).join(',')}`,
+    )
+    .join('|');
+  const onFocusCapture = useTaskFocus(page, back, open, Boolean(selected), groupsKey);
+  const count = groups.reduce(
+    (total, group) => total + group.cards.length + group.decisions.length + group.sessions.length,
+    0,
+  );
+  const earlier = scope === 'chat' ? history : [];
+  const gameName = scopeContext ? gameTitles.get(scopeContext.gameId) || 'This game' : 'This game';
   const dismissCommand = (command: ReviewCommand, key: string, title: string) => {
     if (selected?.key === key) setSelected(undefined);
     const hiddenKey = `${commandSource(command)}:${command.decision_id}:${command.version}`;
@@ -218,6 +240,8 @@ export function NeedsYou({
     }
   };
   const openCard = (card: ReviewCard, opener?: HTMLButtonElement) => {
+    const context = taskCardContext(card, scopeContext);
+    if (context) onContextChange?.(context);
     const reviewCommand = 'command' in card ? card.command : undefined;
     const direct =
       reviewCommand && !('source' in reviewCommand)
@@ -236,12 +260,14 @@ export function NeedsYou({
     const hasMedia = eligible?.options.some(
       (option) => option.media || option.playable || option.audio || option.audioClips?.length,
     );
-    if (eligible && !hasMedia) onDecision(eligible);
+    if (eligible && !hasMedia) onDecision(eligible, scopedKeys);
     else {
       selectedOpener.current = opener ?? null;
       setSelected(card);
     }
   };
+  const openDecision = (command: CreatorCommand) =>
+    openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
   // A link followed while the list is already mounted opens it too.
   useEffect(() => {
     if (initialOpen) setOpenState(true);
@@ -253,12 +279,11 @@ export function NeedsYou({
   useEffect(() => {
     if (!open || !initialCard || incomplete || cardLinked.current) return;
     cardLinked.current = true;
-    const named = (key: string) => key === initialCard || key.endsWith(`:${initialCard}`);
-    const card = cards.find((item) => named(item.key));
-    const decision = card ? undefined : visibleDecisions.find((item) => named(`${item.game_id}:${item.decision_id}`));
+    const card = cards.find((item) => taskCardMatches(item, initialCard));
+    const decision = card ? undefined : visibleDecisions.find((item) => taskDecisionMatches(item, initialCard));
     onCardLinked?.();
     if (card) openCard(card);
-    else if (decision) onDecision(decision);
+    else if (decision) openDecision(decision);
   });
   const inboxSwipe = (key: string, dismiss: () => void) => ({
     onTouchStart: (event: TouchEvent) => {
@@ -291,32 +316,83 @@ export function NeedsYou({
       }
     },
   });
+  const dismissCard = (card: ReviewCard) => {
+    if (selected?.key === card.key) setSelected(undefined);
+    back.current?.focus();
+    if ('review' in card && card.review.taskCommand) dismissCommand(card.review.taskCommand, card.key, card.title);
+    else if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
+    else if ('command' in card) dismissCommand(card.command, card.key, card.title);
+  };
+  const dismissDecision = (command: CreatorCommand) => {
+    back.current?.focus();
+    dismissCommand(
+      command,
+      `${command.game_id}:${command.decision_id}`,
+      firstQuestion(command.question, 'Review this question'),
+    );
+  };
+  const dismissSession = (session: QuestionSession) => {
+    back.current?.focus();
+    const game = encodeURIComponent(session.game_id);
+    dismissal.dismissInbox(
+      `session:${session.game_id}:${session.snapshot}`,
+      'Quick voice chat',
+      `/games/${game}/question-session/dismiss`,
+      `/games/${game}/inbox-dismissals`,
+      session.game_id,
+      '',
+      undefined,
+      session.snapshot,
+    );
+  };
+  const rowShared = {
+    scope,
+    multipleGames:
+      open &&
+      scope === 'all' &&
+      new Set([
+        ...cards.map(taskCardGame),
+        ...visibleDecisions.map((item) => item.game_id),
+        ...visibleSessions.map((item) => item.game_id),
+      ]).size > 1,
+    gameTitles,
+    gameCovers,
+    taskImages,
+    now,
+    busy,
+    pending: dismissal.pending,
+    hasToast: Boolean(dismissal.toast),
+    readOnlyReviewGames,
+    swipe,
+    inboxSwipe,
+  };
   return (
     <section className="game-menu-sec studio-needs-you" aria-label="Tasks">
       <GlassMenuItem
         ref={entry}
         className="studio-reviews-entry"
-        aria-label={`Tasks, ${count} open`}
+        aria-label={`Tasks, ${totalCount} open`}
         onClick={() => setOpen(true)}
       >
         <span className="studio-reviews-entry-icon">
           <Icon name="reviews" />
         </span>
         <strong>Tasks</strong>
-        <GlassStatus tone="you">{count}</GlassStatus>
+        <GlassStatus tone="you">{totalCount}</GlassStatus>
         <Icon name="caretRight" />
       </GlassMenuItem>
       {open &&
         createPortal(
           <div
             ref={page}
-            className="studio-reviews-page"
+            className="studio-reviews-page g task-screen"
             role="dialog"
             aria-modal="true"
             aria-label="Tasks"
-            data-executor={executor ? '' : undefined}
+            data-task-scope={scope}
             data-studio-menu-boundary
             data-gm-overlay-allowed
+            onFocusCapture={onFocusCapture}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -341,9 +417,14 @@ export function NeedsYou({
               }
             }}
           >
-            <GlowBackdrop />
-            <header>
-              <GlassOrb
+            <div className="glows" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <GlassPinnedNav className="top ogm-pinned-nav-column">
+              <GlassTaskBack
                 ref={back}
                 aria-label="Back to menu"
                 disabled={busy}
@@ -352,360 +433,178 @@ export function NeedsYou({
                   setOpen(false);
                   entry.current?.focus();
                 }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="20"
-                  height="20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M15 5l-7 7 7 7" />
-                </svg>
-              </GlassOrb>
-              <h2>Tasks</h2>
-              <span>{count}</span>
-            </header>
-            {error ? <p role="alert">Could not load all tasks.</p> : incomplete ? <p>Loading tasks…</p> : null}
-            {[...groups].map(([id, items]) => (
-              <section
-                key={id}
-                aria-label={
-                  gameTitles.get(id) ||
-                  items.sessions[0]?.game_title ||
-                  items.decisions[0]?.game_title ||
-                  (id === 'core' ? 'Open Game Maker' : id)
-                }
-              >
-                <h3>
-                  {gameTitles.get(id) ||
-                    items.sessions[0]?.game_title ||
-                    items.decisions[0]?.game_title ||
-                    (id === 'core' ? 'Open Game Maker' : id)}{' '}
-                  <span>{items.cards.length + items.decisions.length + items.sessions.length}</span>
-                </h3>
-
-                {groupReviews(items.cards).map(({ card, position }) => (
-                  <div
-                    className="studio-review-row"
-                    key={card.key}
-                    data-stack={position}
-                    data-swipe={swipe?.key === card.key || undefined}
-                    onTouchStart={(event) => {
-                      const touch = event.touches[0];
-                      if (
-                        touch &&
-                        (('review' in card && !readOnlyReviewGames.includes(card.review.gameId)) ||
-                          ('command' in card &&
-                            !card.command.decision_id.startsWith('report:') &&
-                            (!('game_id' in card.command) || !readOnlyReviewGames.includes(card.command.game_id))))
-                      )
-                        swipeStart.current = { key: card.key, x: touch.clientX, y: touch.clientY };
-                    }}
-                    onTouchMove={(event) => {
-                      const start = swipeStart.current;
-                      const touch = event.touches[0];
-                      if (!start || start.key !== card.key || !touch) return;
-                      const dx = touch.clientX - start.x;
-                      const dy = touch.clientY - start.y;
-                      if (dx < 0 && Math.abs(dx) > Math.abs(dy))
-                        setSwipe({ key: card.key, offset: Math.max(dx, -120) });
-                    }}
-                    onTouchCancel={() => {
-                      swipeStart.current = undefined;
-                      setSwipe(undefined);
-                    }}
-                    onTouchEnd={(event) => {
-                      const start = swipeStart.current;
-                      swipeStart.current = undefined;
-                      setSwipe(undefined);
-                      const touch = event.changedTouches[0];
-                      if (
-                        !start ||
-                        start.key !== card.key ||
-                        !touch ||
-                        busy ||
-                        dismissal.pending ||
-                        dismissal.toast ||
-                        (!('review' in card) && !('command' in card)) ||
-                        ('review' in card && readOnlyReviewGames.includes(card.review.gameId)) ||
-                        ('command' in card &&
-                          'game_id' in card.command &&
-                          readOnlyReviewGames.includes(card.command.game_id))
-                      )
-                        return;
-                      const dx = touch.clientX - start.x;
-                      const dy = touch.clientY - start.y;
-                      if (dx > -80 || Math.abs(dx) <= Math.abs(dy)) return;
-                      event.preventDefault();
-                      if (selected?.key === card.key) setSelected(undefined);
-                      if (page.current?.contains(document.activeElement)) back.current?.focus();
-                      if ('review' in card) dismissal.dismiss(card.key, card.title, card.image, card.review);
-                      else if ('command' in card) dismissCommand(card.command, card.key, card.title);
-                    }}
-                  >
-                    <button
-                      key={card.key}
-                      type="button"
-                      className="game-menu-rev"
-                      style={swipe?.key === card.key ? { transform: `translateX(${swipe.offset}px)` } : undefined}
-                      disabled={busy}
-                      aria-label={reviewCardLabel(card, now)}
-                      data-selected={selected?.key === card.key || undefined}
-                      onClick={(event) => openCard(card, event.currentTarget)}
-                    >
-                      <ReviewThumbnail card={card} cover={gameCovers.get(id)} />
-                      <span className="game-menu-rev-text">
-                        <span className="game-menu-rev-title">{card.title}</span>
-                        <span className="game-menu-rev-sub">
-                          <WaitAge age={reviewCardAge(card, now)} />
-                          {card.sub}
+              />
+              <div className="sp task-head">
+                <h1 className="h2">Tasks</h1>
+                {!error && !incomplete ? (
+                  <span className="cnt" aria-label={`${count} open`}>
+                    {count}
+                  </span>
+                ) : null}
+              </div>
+              <GlassTaskMenu
+                aria-label="Menu"
+                badge={menuBadge || undefined}
+                percent={menuProgress}
+                disabled={busy}
+                onClick={() => {
+                  setSelected(undefined);
+                  setOpen(false);
+                  entry.current?.focus();
+                }}
+              />
+            </GlassPinnedNav>
+            <main className="task-content">
+              <GlassTaskScope
+                label="Tasks scope"
+                value={scope}
+                options={[
+                  { value: 'chat', label: 'This chat', disabled: !scopeContext?.ticket && !scopeContext?.jobId },
+                  { value: 'game', label: gameName, disabled: !scopeContext },
+                  { value: 'all', label: 'All games' },
+                ]}
+                onValueChange={(value) => setScope(value)}
+              />
+              <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
+                {error ? (
+                  <GlassTaskMessage
+                    alert
+                    title="Could not load tasks"
+                    detail="Check your connection and try again."
+                    onRetry={onRetry}
+                  />
+                ) : incomplete ? (
+                  <GlassTaskLoading label="Loading tasks…" />
+                ) : null}
+                {groups.map((items) => (
+                  <section key={items.title} className="task-section" aria-label={items.title}>
+                    <h2 className="cap">
+                      {items.title}{' '}
+                      {scope === 'chat' ? null : (
+                        <span className="cnt">
+                          {items.cards.length + items.decisions.length + items.sessions.length}
                         </span>
-                      </span>
-                    </button>
-                    {'review' in card && !readOnlyReviewGames.includes(card.review.gameId) && (
-                      <GlassOrb
-                        className="studio-review-dismiss"
-                        style={swipe?.key === card.key ? { transform: `translateX(${swipe.offset}px)` } : undefined}
-                        disabled={busy || dismissal.pending || Boolean(dismissal.toast)}
-                        aria-label={`Dismiss: ${card.title}`}
-                        onClick={() => {
-                          if (selected?.key === card.key) setSelected(undefined);
-                          back.current?.focus();
-                          dismissal.dismiss(card.key, card.title, card.image, card.review);
-                        }}
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="18"
-                          height="18"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M6 6l12 12M18 6 6 18" />
-                        </svg>
-                      </GlassOrb>
-                    )}
-                    {'command' in card &&
-                      !card.command.decision_id.startsWith('report:') &&
-                      (!('game_id' in card.command) || !readOnlyReviewGames.includes(card.command.game_id)) && (
-                        <GlassOrb
-                          className="studio-review-dismiss"
-                          disabled={busy || dismissal.pending || Boolean(dismissal.toast)}
-                          aria-label={`Dismiss: ${card.title}`}
-                          onClick={() => {
-                            back.current?.focus();
-                            dismissCommand(card.command, card.key, card.title);
-                          }}
-                        >
-                          <DismissIcon />
-                        </GlassOrb>
                       )}
-                  </div>
-                ))}
-                {items.decisions.map((command) => (
-                  <div
-                    key={`${command.game_id}:${command.decision_id}`}
-                    className="studio-review-row"
-                    data-swipe={swipe?.key === `${command.game_id}:${command.decision_id}` || undefined}
-                    {...(command.decision_id.startsWith('report:') || readOnlyReviewGames.includes(command.game_id)
-                      ? {}
-                      : inboxSwipe(`${command.game_id}:${command.decision_id}`, () =>
-                          dismissCommand(
-                            command,
-                            `${command.game_id}:${command.decision_id}`,
-                            firstQuestion(command.question, 'Review this question'),
-                          ),
-                        ))}
-                  >
-                    <button
-                      type="button"
-                      className="game-menu-rev"
-                      style={
-                        swipe?.key === `${command.game_id}:${command.decision_id}`
-                          ? { transform: `translateX(${swipe.offset}px)` }
-                          : undefined
-                      }
-                      disabled={busy}
-                      aria-label={`${firstQuestion(command.question, 'Review this question')}, ${command.title}${command.ticket ? `, ticket ${command.ticket}` : ''}`}
-                      onClick={() => onDecision(command)}
-                    >
-                      <ReviewThumbnail
-                        card={{ key: command.decision_id, title: command.question, sub: decisionSub(command), command }}
-                        cover={gameCovers.get(id)}
+                    </h2>
+                    {groupReviews(items.cards).map(({ card, position }) => (
+                      <TaskReviewRow
+                        key={card.key}
+                        {...rowShared}
+                        card={card}
+                        position={position}
+                        selected={selected?.key === card.key}
+                        onOpen={openCard}
+                        onDismiss={dismissCard}
                       />
-                      <span className="game-menu-rev-text">
-                        <span className="game-menu-rev-title">
-                          {firstQuestion(command.question, 'Review this question')}
-                        </span>
-                        <span className="game-menu-rev-sub">
-                          <WaitAge age={reviewAge(command.opened_at, now)} />
-                          {decisionSub(command)}
-                        </span>
-                      </span>
-                    </button>
-                    {!command.decision_id.startsWith('report:') && !readOnlyReviewGames.includes(command.game_id) && (
-                      <GlassOrb
-                        className="studio-review-dismiss"
-                        disabled={busy || dismissal.pending || Boolean(dismissal.toast)}
-                        aria-label={`Dismiss: ${firstQuestion(command.question, 'Review this question')}`}
-                        onClick={() => {
-                          back.current?.focus();
-                          dismissCommand(
-                            command,
-                            `${command.game_id}:${command.decision_id}`,
-                            firstQuestion(command.question, 'Review this question'),
-                          );
-                        }}
-                      >
-                        <DismissIcon />
-                      </GlassOrb>
-                    )}
-                  </div>
+                    ))}
+                    {items.decisions.map((command) => (
+                      <TaskDecisionRow
+                        key={`${command.game_id}:${command.decision_id}`}
+                        {...rowShared}
+                        command={command}
+                        onOpen={openDecision}
+                        onDismiss={dismissDecision}
+                      />
+                    ))}
+                    {items.sessions.map((session) => (
+                      <TaskSessionRow
+                        key={session.game_id}
+                        {...rowShared}
+                        session={session}
+                        onOpen={onQuestions}
+                        onDismiss={dismissSession}
+                      />
+                    ))}
+                  </section>
                 ))}
-                {items.sessions.map((session) => (
-                  <div
-                    key={session.game_id}
-                    className="studio-review-row"
-                    data-swipe={swipe?.key === `session:${session.game_id}` || undefined}
-                    {...(!session.snapshot || readOnlyReviewGames.includes(session.game_id)
-                      ? {}
-                      : inboxSwipe(`session:${session.game_id}`, () => {
-                          const game = encodeURIComponent(session.game_id);
-                          dismissal.dismissInbox(
-                            `session:${session.game_id}:${session.snapshot}`,
-                            'Quick voice chat',
-                            `/games/${game}/question-session/dismiss`,
-                            `/games/${game}/inbox-dismissals`,
-                            session.game_id,
-                            '',
-                            undefined,
-                            session.snapshot,
-                          );
-                        }))}
-                  >
-                    <button
-                      type="button"
-                      className="game-menu-rev"
-                      style={
-                        swipe?.key === `session:${session.game_id}`
-                          ? { transform: `translateX(${swipe.offset}px)` }
-                          : undefined
+                {scope === 'chat' && historyLoading && (
+                  <p className="sub" role="status">
+                    Loading earlier rounds…
+                  </p>
+                )}
+                {scope === 'chat' && historyError && (
+                  <GlassTaskMessage
+                    alert
+                    title="Could not load earlier rounds"
+                    detail="Check your connection and try again."
+                    onRetry={onRetryHistory}
+                  />
+                )}
+                {earlier.length > 0 && (
+                  <section className="task-section" aria-label="Earlier rounds">
+                    <h2 className="cap">
+                      Earlier rounds <span className="cnt">{earlier.length}</span>
+                    </h2>
+                    {earlier.map((item) => (
+                      <TaskHistoryRow key={item.id} item={item} now={now} />
+                    ))}
+                  </section>
+                )}
+                {!error &&
+                  !incomplete &&
+                  count === 0 &&
+                  earlier.length === 0 &&
+                  (scope !== 'chat' || !historyLoading) && (
+                    <GlassTaskMessage
+                      title={
+                        scope === 'chat'
+                          ? 'No tasks in this chat'
+                          : scope === 'game'
+                            ? `No tasks for ${gameName}`
+                            : 'No tasks across your games'
                       }
-                      disabled={busy}
-                      onClick={() => onQuestions(session)}
-                    >
-                      <span className="studio-review-thumb">
-                        <span className="studio-review-thumb-fallback">
-                          {gameCovers.get(id) && <img src={gameCovers.get(id) ?? undefined} alt="" />}
-                          <Icon name="mic" />
-                        </span>
-                      </span>
-                      <span className="game-menu-rev-text">
-                        <span className="game-menu-rev-title">Quick voice chat</span>
-                        <span className="game-menu-rev-sub">
-                          <WaitAge age={reviewAge(session.opened_at, now)} />
-                          {session.count} questions
-                        </span>
-                      </span>
-                    </button>
-                    {session.snapshot && !readOnlyReviewGames.includes(session.game_id) && (
-                      <GlassOrb
-                        className="studio-review-dismiss"
-                        disabled={busy || dismissal.pending || Boolean(dismissal.toast)}
-                        aria-label="Dismiss: Quick voice chat"
-                        onClick={() => {
-                          back.current?.focus();
-                          const game = encodeURIComponent(session.game_id);
-                          dismissal.dismissInbox(
-                            `session:${session.game_id}:${session.snapshot}`,
-                            'Quick voice chat',
-                            `/games/${game}/question-session/dismiss`,
-                            `/games/${game}/inbox-dismissals`,
-                            session.game_id,
-                            '',
-                            undefined,
-                            session.snapshot,
-                          );
-                        }}
-                      >
-                        <DismissIcon />
-                      </GlassOrb>
-                    )}
-                  </div>
-                ))}
-              </section>
-            ))}
-            {dismissal.error && (
-              <p role="alert">
-                {dismissal.error === 'undo'
-                  ? 'Could not undo dismissal.'
-                  : 'Could not dismiss review. Please try again.'}
-              </p>
-            )}
-            {executor && !selected ? (
-              <button
-                type="button"
-                className="ogm-glass-pane ogm-strong studio-tasks-executor"
-                aria-label="Open the Executor chat"
-                onClick={executor.onOpen}
-              >
-                <span className="studio-tasks-executor-orb">
-                  <Icon name="chat" />
-                </span>
-                <span className="studio-tasks-executor-text">
-                  <strong>Executor</strong>
-                  {executor.last ? <span>{executor.last}</span> : null}
-                </span>
-                <Icon name="caretUp" />
-              </button>
-            ) : null}
-            {dismissal.toast && (
-              <GlassToast className="studio-review-toast">
-                <span className="studio-review-toast-thumb">
-                  {dismissal.toast.image ? (
-                    dismissal.toast.clip ? (
-                      <video src={dismissal.toast.image} muted playsInline preload="metadata" />
-                    ) : (
-                      <img src={dismissal.toast.image} alt="" />
-                    )
-                  ) : (
-                    <Icon name="chat" />
+                      detail={
+                        scope === 'chat'
+                          ? 'Reviews for this conversation will appear here.'
+                          : scope === 'game'
+                            ? 'Reviews for this game will appear here.'
+                            : 'Reviews across your games will appear here.'
+                      }
+                    />
                   )}
-                </span>
-                <span>Dismissed</span>
-                <GlassButton
-                  ref={undoButton}
-                  size="sm"
-                  onClick={() => {
-                    back.current?.focus();
-                    dismissal.undo();
-                  }}
-                >
-                  Undo
-                </GlassButton>
-                <span className="studio-review-toast-progress" aria-hidden="true">
-                  <span style={{ animationDuration: `${dismissal.toast.remaining}ms` }} />
-                </span>
-              </GlassToast>
+                {dismissal.error && (
+                  <p role="alert">
+                    {dismissal.error === 'undo'
+                      ? 'Could not undo dismissal.'
+                      : 'Could not dismiss review. Please try again.'}
+                  </p>
+                )}
+              </div>
+            </main>
+            {dismissal.toast && (
+              <GlassTaskToast
+                ref={undoButton}
+                label="Task dismissed"
+                onUndo={() => {
+                  back.current?.focus();
+                  dismissal.undo();
+                }}
+              />
             )}
             {selected && (
               <ReviewInbox
                 embedded
                 creatorId={creatorId}
+                answerScope={{
+                  scope,
+                  context: scopeContext,
+                  games: authorizedGames,
+                  creatorId,
+                  sessionId,
+                  includeLedger: canReadLedger,
+                }}
                 onBusyChange={setBusy}
+                onCurrentChange={(review, command, target) => {
+                  const card = reviewCards(review ? [review] : [], command ? [command] : [], target ? [target] : [])[0];
+                  if (!card) return;
+                  const context = taskCardContext(card, scopeContext);
+                  if (context) onContextChange?.(context);
+                }}
                 key={selected.key}
                 workers={workers}
-                reviews={reviews}
-                commands={commands}
-                targets={targets}
+                reviews={scopedCards.flatMap((card) => ('review' in card ? [card.review] : []))}
+                commands={scopedCards.flatMap((card) => ('command' in card ? [card.command] : []))}
+                targets={scopedCards.flatMap((card) => ('target' in card ? [card.target] : []))}
                 readOnlyReviewGames={readOnlyReviewGames}
                 error={error}
                 incomplete={incomplete}

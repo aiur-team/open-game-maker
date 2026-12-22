@@ -5,6 +5,13 @@ import {
   type Envelope,
 } from '@ogm/contracts/bridge';
 import { BridgeError } from './errors.js';
+import {
+  binaryReplyMatches,
+  decodeBinarySave,
+  encodeBinarySave,
+  isBinarySaveWire,
+  type WireSave,
+} from './binary-save.js';
 import { TokenBucket } from './limits.js';
 import type { Bridge, BridgeStats, Validator } from './types.js';
 
@@ -14,6 +21,7 @@ export interface PortOptions { validate: Validator; onMessage: (env: Envelope<st
 interface HandshakeOptions extends PortOptions { localWindow: Window; origin: string; source?: MessageEventSource | null; cleanup?: () => void; }
 // prettier-ignore
 type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; type: string; };
+type DeferredSave = { data: WireSave; migration: boolean; settle: (posted: boolean) => void };
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
 const captureLimit = REPORT_CAPTURE_MAX_CHARS + 1024;
@@ -26,7 +34,17 @@ export class PortBridge implements Bridge {
   private readonly state = zeroStats();
   private readonly bucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly largeMessageBucket = new TokenBucket(6, 6);
+  private readonly saveBucket = new TokenBucket(4, 4);
+  private readonly saveRestoreBucket = new TokenBucket(4, 4);
+  private readonly saveReplyBucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
+  private readonly outgoingSaveBucket = new TokenBucket(4, 4);
   private readonly pending = new Map<string, Pending>();
+  private readonly saveStream = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  private saveSequence = 0;
+  private readonly deferredSaves: DeferredSave[] = [];
+  private readonly inboundSaves: WireSave[] = [];
+  private deferredTimer: ReturnType<typeof setTimeout> | undefined;
+  private inboundTimer: ReturnType<typeof setTimeout> | undefined;
   private port: MessagePort | undefined;
   private settled = false;
   private closed = false;
@@ -55,10 +73,35 @@ export class PortBridge implements Bridge {
     this.cleanup();
     this.rejectReady(error);
   }
-  send(env: Envelope<string, unknown>): void {
+  send(env: Envelope<string, unknown>): void | Promise<boolean> {
     if (!this.port) throw new BridgeError(this.closed ? 'closed' : 'not_ready');
+    if (env.t === 'save.restore') this.clearInboundSaves();
+    const binary = encodeBinarySave(env);
+    if (binary) {
+      if (env.t === 'save.write' || env.t === 'save.captured')
+        binary.order = { stream: this.saveStream, sequence: ++this.saveSequence };
+      if (env.t === 'save.write' && this.closed) return Promise.resolve(false);
+      if (env.t === 'save.write' && (this.deferredSaves.length > 0 || !this.outgoingSaveBucket.take(this.now()))) {
+        const migration = typeof env.payload === 'object' && env.payload !== null &&
+          (env.payload as { reason?: unknown }).reason === 'migration';
+        const last = this.deferredSaves.at(-1);
+        const replace = last && !last.migration && !migration;
+        if (!replace && this.deferredSaves.length >= 4) throw new Error('save transfer backlog full');
+        const data = { ...binary, bytes: new Uint8Array(binary.bytes) };
+        return new Promise((settle) => {
+          if (replace) {
+            last.settle(false);
+            this.deferredSaves[this.deferredSaves.length - 1] = { data, migration, settle };
+          } else this.deferredSaves.push({ data, migration, settle });
+          this.scheduleDeferredSave();
+        });
+      }
+      this.port.postMessage(binary);
+      this.state.sent += 1;
+      return;
+    }
     const data = JSON.stringify(env);
-    const limit = env.t === 'editor.scene.load' && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
+    const limit = (env.t === 'editor.scene.load' || env.t === 'scene.apply') && env.replyTo === undefined ? LARGE_SCENE_MAX_CHARS
       : env.t === 'capture.frame' && env.replyTo ? captureLimit : BRIDGE_MAX_BYTES;
     if (data.length > limit) throw new BridgeError('too_large');
     this.port.postMessage(data);
@@ -83,6 +126,8 @@ export class PortBridge implements Bridge {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.clearDeferredSaves();
+    this.clearInboundSaves();
     this.port?.close();
     if (!this.settled) this.fail(new BridgeError('closed'));
     for (const request of this.pending.values()) {
@@ -96,7 +141,7 @@ export class PortBridge implements Bridge {
   }
   private receive(data: unknown): void {
     if (this.closed) return;
-    if (typeof data !== 'string') return this.drop('invalid');
+    if (typeof data !== 'string') return this.receiveBinary(data);
     const large = data.length > BRIDGE_MAX_BYTES;
     const scene = large && this.opts.allowLargeScene === true && data.length <= LARGE_SCENE_MAX_CHARS;
     const capture = large && data.length <= captureLimit && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
@@ -109,7 +154,7 @@ export class PortBridge implements Bridge {
       if (large) {
         if (!raw || typeof raw !== 'object') return this.drop('invalid');
         const { t, replyTo } = raw as Partial<Envelope<string, unknown>>;
-        const isScene = scene && t === 'editor.scene.load' && replyTo === undefined;
+        const isScene = scene && (t === 'editor.scene.load' || t === 'scene.apply') && replyTo === undefined;
         const isCapture = capture && t === 'capture.frame' && typeof replyTo === 'string' && this.pending.get(replyTo)?.type === 'capture.still';
         if (!isScene && !isCapture) return this.drop('tooLarge');
       }
@@ -117,6 +162,75 @@ export class PortBridge implements Bridge {
     } catch { return this.drop('invalid'); }
     if (!env) return this.drop('invalid');
     this.state.received += 1;
+    this.dispatch(env);
+  }
+  private receiveBinary(data: unknown): void {
+    if (!isBinarySaveWire(data)) return this.drop('invalid');
+    if (data.type === 'save.write') {
+      if (this.restoring() && data.reason !== 'migration') return;
+      if (this.inboundSaves.length || !this.saveBucket.take(this.now())) {
+        const last = this.inboundSaves.at(-1);
+        if (last && last.reason !== 'migration' && data.reason !== 'migration') this.inboundSaves[this.inboundSaves.length - 1] = data;
+        else if (this.inboundSaves.length < 4) this.inboundSaves.push(data);
+        else return this.drop('rateLimited');
+        this.scheduleInboundSave();
+        return;
+      }
+    } else {
+      const budget = data.type === 'save.restore' ? this.saveRestoreBucket : this.saveReplyBucket;
+      if (!budget.take(this.now())) return this.drop('rateLimited');
+    }
+    this.dispatchBinary(data);
+  }
+  private dispatchBinary(data: unknown): void {
+    const raw = decodeBinarySave(data);
+    if (!raw || !binaryReplyMatches(raw, raw.replyTo ? this.pending.get(raw.replyTo)?.type : undefined)) return this.drop('invalid');
+    let env: Envelope<string, unknown> | null;
+    try { env = this.opts.validate(raw); } catch { return this.drop('invalid'); }
+    if (!env) return this.drop('invalid');
+    this.state.received += 1;
+    this.dispatch(env);
+  }
+  private restoring(): boolean {
+    return Array.from(this.pending.values()).some((request) => request.type === 'save.restore');
+  }
+  private scheduleInboundSave(): void {
+    if (this.inboundTimer !== undefined || this.closed) return;
+    this.inboundTimer = setTimeout(() => {
+      this.inboundTimer = undefined;
+      if (!this.inboundSaves.length || this.closed) return;
+      if (!this.saveBucket.take(this.now())) return this.scheduleInboundSave();
+      const data = this.inboundSaves.shift()!;
+      if (!this.restoring() || data.reason === 'migration') this.dispatchBinary(data);
+      if (this.inboundSaves.length) this.scheduleInboundSave();
+    }, 300);
+  }
+  private clearInboundSaves(): void {
+    if (this.inboundTimer !== undefined) clearTimeout(this.inboundTimer);
+    this.inboundTimer = undefined;
+    this.inboundSaves.length = 0;
+  }
+  private scheduleDeferredSave(): void {
+    if (this.deferredTimer !== undefined || this.closed) return;
+    this.deferredTimer = setTimeout(() => {
+      this.deferredTimer = undefined;
+      if (!this.deferredSaves.length || this.closed || !this.port) return;
+      if (!this.outgoingSaveBucket.take(this.now())) return this.scheduleDeferredSave();
+      const save = this.deferredSaves.shift()!;
+      this.port.postMessage(save.data);
+      this.state.sent += 1;
+      save.settle(true);
+      if (this.deferredSaves.length) this.scheduleDeferredSave();
+    }, 300);
+  }
+  private clearDeferredSaves(): void {
+    if (this.deferredTimer !== undefined) clearTimeout(this.deferredTimer);
+    this.deferredTimer = undefined;
+    for (const save of this.deferredSaves.splice(0)) save.settle(false);
+  }
+  private dispatch(env: Envelope<string, unknown>): void {
+    // Loading deliberately replaces the pending game state; do not send an older delayed checkpoint afterward.
+    if (env.t === 'save.restore') this.clearDeferredSaves();
     const request = env.replyTo ? this.pending.get(env.replyTo) : undefined;
     if (!request) return this.opts.onMessage(env);
     this.pending.delete(env.replyTo!);

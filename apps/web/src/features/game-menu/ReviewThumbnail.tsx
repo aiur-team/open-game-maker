@@ -1,37 +1,52 @@
-import { Icon } from '../../components/Icon';
 import { useState } from 'react';
+import { GlassTaskKindTile, type GlassTaskKind } from '../../components/glass';
+import { apiMediaProps } from '../../lib/api/origin';
 import type { ReviewCard } from './model';
+import { taskImageForCard, type TaskImage } from './taskImages';
 
-export function ReviewThumbnail({ card, cover }: { card: ReviewCard; cover?: string | null }) {
+export function cardKind(card: ReviewCard, work?: TaskImage): GlassTaskKind {
+  if (taskImageForCard(card, work)?.clip) return 'Video';
+  return 'review' in card && card.review.kind !== 'standalone-preview' && card.review.round.category === 'art'
+    ? 'Image'
+    : 'Question';
+}
+
+export function ReviewThumbnail({ card, cover, work }: { card: ReviewCard; cover?: string | null; work?: TaskImage }) {
+  const image = taskImageForCard(card, work);
+  return <TaskThumbnail image={image?.url} clip={image?.clip} cover={cover} kind={cardKind(card, work)} />;
+}
+
+/** The task preview tile's media: the work's still or clip, else the game cover, else the kind placeholder. */
+export function TaskThumbnail({
+  image: source,
+  clip = false,
+  cover,
+  kind,
+}: {
+  image?: string;
+  clip?: boolean;
+  cover?: string | null;
+  kind: GlassTaskKind;
+}) {
   const [failedUrl, setFailedUrl] = useState<string>();
   const [failedCover, setFailedCover] = useState<string>();
-  const image = card.image === failedUrl ? undefined : card.image;
-  const clip =
-    'review' in card &&
-    card.review.kind !== 'standalone-preview' &&
-    card.review.round.media.find((item) => item.role !== 'target' && (item.kind === 'still' || item.kind === 'clip'))
-      ?.kind === 'clip';
-  return (
-    <span className="studio-review-thumb">
-      {image ? (
-        clip ? (
-          <video src={image} muted playsInline preload="auto" aria-hidden="true" onError={() => setFailedUrl(image)} />
-        ) : (
-          <img src={image} alt="" onError={() => setFailedUrl(image)} />
-        )
-      ) : (
-        <span className="studio-review-thumb-fallback">
-          {cover && cover !== failedCover && <img src={cover} alt="" onError={() => setFailedCover(cover)} />}
-          <Icon name="chat" />
-        </span>
-      )}
-      {image && clip && (
-        <span className="studio-review-play">
-          <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true">
-            <path d="M8 5.5v13l10.5-6.5z" />
-          </svg>
-        </span>
-      )}
-    </span>
-  );
+  const image = source === failedUrl ? undefined : source;
+  const gameCover = cover && cover !== failedCover ? cover : undefined;
+  if (image && clip)
+    return (
+      <video
+        {...apiMediaProps(image)}
+        muted
+        playsInline
+        preload="metadata"
+        onLoadedMetadata={(event) => {
+          if (event.currentTarget.duration > 0.01) event.currentTarget.currentTime = 0.01;
+        }}
+        aria-hidden="true"
+        onError={() => setFailedUrl(image)}
+      />
+    );
+  if (image) return <img {...apiMediaProps(image)} alt="" onError={() => setFailedUrl(image)} />;
+  if (gameCover) return <img {...apiMediaProps(gameCover)} alt="" onError={() => setFailedCover(gameCover)} />;
+  return <GlassTaskKindTile kind={kind} />;
 }

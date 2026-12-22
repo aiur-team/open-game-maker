@@ -12,6 +12,7 @@ import { rejectInvalidInput } from '../fixtures/shims/stage.js';
 import { hostFrameUrl, launch, openGame } from '../src/browser.js';
 import { exposeStandardPad } from '../src/qa/standard-pad.js';
 import { serveStatic } from '../src/server.js';
+import { attemptShimRestore } from './shim-restore-rejection.js';
 import {
   registerShimConformance,
   type ShimConformanceFixture,
@@ -169,13 +170,9 @@ function browserFixture(flavor: Flavor): ShimConformanceFixture {
         save: {
           async restore(saved) {
             const payload = { saveSchemaVersion: saved.format, data: saved.bytes };
-            try {
-              await page.evaluate((save) => window.__ogmConformanceHost.restore(save), payload);
-              return true;
-            } catch (error) {
-              if (!(error instanceof Error) || !error.message.includes('Save restore was not confirmed')) throw error;
-              return false;
-            }
+            return attemptShimRestore(() =>
+              page.evaluate((save) => window.__ogmConformanceHost.restore(save), payload),
+            );
           },
           async capture() {
             const captured = await flush();

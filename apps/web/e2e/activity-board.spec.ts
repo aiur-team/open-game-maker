@@ -29,6 +29,13 @@ test('keeps both Activity board columns in view and pages through the other pair
     route.fulfill({ json: { media: [] } }),
   );
   await page.route('**/api/v1/games/dusk-helm/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
+  // The last feed to land, held so that it cannot land halfway through a measurement (#3617).
+  let releaseBuildOrder!: () => void;
+  const buildOrderHeld = new Promise<void>((resolve) => (releaseBuildOrder = resolve));
+  await page.route('**/api/v1/games/dusk-helm/build-order', async (route) => {
+    await buildOrderHeld;
+    await route.fulfill({ json: { features: [] } });
+  });
 
   await page.goto('/all/activity?game=dusk-helm');
   await expect(page.getByRole('button', { name: /Forest road/ })).toBeVisible();
@@ -47,17 +54,24 @@ test('keeps both Activity board columns in view and pages through the other pair
     expect(first!.y).toBe(second!.y);
     expect(first!.x + first!.width).toBeLessThan(second!.x);
     expect(second!.x + second!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    return first!.y;
   }
 
-  await expectPairInView(['Needs you', 'Working']);
-  const pager = board.getByRole('group', { name: 'Columns' });
-  await pager.getByRole('button', { name: 'Next and Completed' }).press('Enter');
-  await expect(pager.getByRole('button', { name: 'Next and Completed' })).toHaveAttribute('aria-pressed', 'true');
+  // Tickets show before every feed has landed. They stay put when the last one does.
+  const loading = page.getByText('Loading activity…');
+  await expect(loading).toBeVisible();
+  const topWhileLoading = await expectPairInView(['In progress', 'In review']);
+  releaseBuildOrder();
+  await expect(loading).toBeHidden();
+  expect(await expectPairInView(['In progress', 'In review'])).toBe(topWhileLoading);
+  const pager = board.getByRole('group', { name: 'Board columns' });
+  await pager.getByRole('button', { name: 'Backlog and Todo' }).press('Enter');
+  await expect(pager.getByRole('button', { name: 'Backlog and Todo' })).toHaveAttribute('aria-pressed', 'true');
   await expect(columns).toHaveCount(2);
-  await expectPairInView(['Next', 'Completed']);
+  await expectPairInView(['Backlog', 'Todo']);
   await expect(board.getByRole('button', { name: /Cave entrance/ })).toBeVisible();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(pager).toBeHidden();
-  await expect(columns).toHaveCount(4);
+  await expect(columns).toHaveCount(5);
 });

@@ -1,0 +1,14 @@
+{
+  "id": "V2LokiArena.dc.html",
+  "order": 308224,
+  "board": {
+    "x": 0,
+    "y": 4920,
+    "w": 390,
+    "h": 844,
+    "title": "The House of Loki · Arena",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

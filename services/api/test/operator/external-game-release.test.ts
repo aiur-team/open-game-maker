@@ -1,7 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,42 +13,12 @@ import { releaseRuntimeFor, setReleaseRuntime } from '../../src/releases/routes.
 import { createApp as createGamesHost } from '../../../games-host/src/server.js';
 import { X, seededApp } from '../admin-fixture.js';
 import { signIn } from '../auth-helpers.js';
-import { builtFiles, manifest } from '../builds/fixtures.js';
+import { fixtureFork } from './external-game-fixture.js';
 import { asUser, INTERNAL_TOKEN } from '../helpers.js';
 
 const slug = 'colour-clock-fixture';
 const operator = `/internal/operator/games/${slug}`;
 const operatorHeaders = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
-
-function fixtureFork(root: string) {
-  const fork = join(root, 'fork');
-  mkdirSync(fork);
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', fork, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', ...args]);
-  git('init', '-q', '-b', 'main');
-  writeFileSync(join(fork, 'gm.manifest.json'), JSON.stringify({ ...manifest(), id: slug, title: 'Colour Clock' }));
-  writeFileSync(
-    join(fork, 'index.html'),
-    '<!doctype html><meta charset="utf-8"><title>Colour Clock</title><main>Clock colour: <output id="clock"></output></main><script src="./assets/main.js" defer></script>\n',
-  );
-
-  return {
-    fork,
-    revise(colour: string) {
-      writeFileSync(join(fork, 'game.js'), `document.querySelector('#clock').textContent = '${colour}';\n`);
-      git('add', 'game.js', 'gm.manifest.json', 'index.html');
-      git('commit', '-qm', `Clock turns ${colour}`);
-      return git('rev-parse', 'HEAD').toString().trim();
-    },
-    archive(sha: string, credits = true) {
-      const output = builtFiles(join(root, sha), { credits });
-      writeFileSync(join(output, 'index.html'), git('show', `${sha}:index.html`));
-      writeFileSync(join(output, 'manifest.json'), git('show', `${sha}:gm.manifest.json`));
-      writeFileSync(join(output, 'assets', 'main.js'), git('show', `${sha}:game.js`));
-      return execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', output, '.']);
-    },
-  };
-}
 
 it('installs a pinned standalone build, keeps the last good release on failure, and restores an earlier artifact', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ogm-external-release-'));
@@ -89,7 +58,7 @@ it('installs a pinned standalone build, keeps the last good release on failure, 
       await once(host, 'listening');
       const hostOrigin = `http://127.0.0.1:${(host.address() as AddressInfo).port}`;
       deps.config.gamesOrigin = hostOrigin;
-      const game = fixtureFork(root);
+      const game = fixtureFork(root, slug);
       const initialSha = game.revise('copper');
       const register = await app.request('/internal/operator/games', {
         method: 'POST',

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SceneDoc } from '@ogm/contracts/browser';
 
+import { sceneImageUrl } from '../scene-media';
 import { parseCell, tileLayersFrontToBack, type Cell, type TileRef } from './edit';
 import type { MapPack, Point, SceneDrawPiece, Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
 import { createModelPreviewCache } from './model-preview-cache';
-
 /** Map pixel → screen pixel: `screen = map * scale + offset`. */
 type View = { scale: number; x: number; y: number };
 export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef };
@@ -22,7 +22,7 @@ function image(cache: ImageCache, url: string, onLoad: () => void): HTMLImageEle
   if (!found) {
     found = new Image();
     found.decoding = 'async';
-    found.src = url;
+    found.src = sceneImageUrl(found, url);
     cache.images.set(url, found);
   }
   if (found.complete && found.naturalWidth > 0) return found;

@@ -6,13 +6,11 @@ import {
   CATALOG_KINDS,
   CATALOG_RIGHTS,
   CatalogSearchBusyError,
-  familyFor,
   formatCatalogRow,
   formatRow,
   packOf,
   readToolsPack,
   searchCatalogue,
-  setFor,
   TOOLS_PACK,
   withFullCatalogSearchLock,
   type CatalogKind,
@@ -22,7 +20,14 @@ import {
 import { assetScopeMatcher, resolveAssetScope, type ResolvedAssetScope } from '@ogm/contracts';
 
 import { assetScopeLocation, catalogScopePacks, currentAssetScopeLocation, readAssetScope } from '../../asset-scope.js';
-import { CARD_KIND_ALIASES, CATALOG_FILTER_FLAGS, FILTER_FLAGS, catalogTag, toQuery } from '../../assets-query.js';
+import {
+  CARD_KIND_ALIASES,
+  CATALOG_FILTER_FLAGS,
+  FILTER_FLAGS,
+  catalogTag,
+  lockContext,
+  toQuery,
+} from '../../assets-query.js';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 
@@ -37,39 +42,6 @@ async function hasSearchCatalogue(root: string): Promise<boolean> {
   if (!existsSync(file)) return false;
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown } | null;
   return Array.isArray(parsed?.packs) && (parsed.packs.length > 0 || (await readToolsPack(root)) !== undefined);
-}
-
-/** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
-function lockContext(cwd: string): { family: string; sets: string[]; packs: string[] } | undefined {
-  const file = join(cwd, 'assets.lock.json');
-  if (!existsSync(file)) return undefined;
-  let lock: { family?: unknown; assets?: unknown };
-  try {
-    lock = JSON.parse(readFileSync(file, 'utf8')) as { family?: unknown; assets?: unknown };
-  } catch {
-    throw new UsageError('assets.lock.json is not valid JSON', 'git diff assets.lock.json');
-  }
-  if (typeof lock.family !== 'string' || !lock.family) {
-    throw new UsageError(
-      'assets.lock.json has no style family',
-      'set "family" in assets.lock.json (gm help assets search)',
-    );
-  }
-  const sets = new Set<string>();
-  const packs = new Set<string>();
-  if (Array.isArray(lock.assets)) {
-    for (const asset of lock.assets) {
-      const id =
-        typeof asset === 'object' && asset !== null && typeof (asset as { id?: unknown }).id === 'string'
-          ? (asset as { id: string }).id
-          : undefined;
-      const pack = id ? packOf(id) : undefined;
-      if (pack) packs.add(pack);
-      const set = pack && familyFor(pack) === lock.family ? setFor(pack) : undefined;
-      if (set) sets.add(set.id);
-    }
-  }
-  return { family: lock.family, sets: [...sets], packs: [...packs] };
 }
 
 /**
@@ -90,7 +62,7 @@ export function matchSummary(packs: Record<string, number>, offset: number, show
 export const command: GmCommand = {
   name: 'assets search',
   summary: 'find assets and collections by words and filters (in-game rights by default)',
-  usage: '<words...> [filters]',
+  usage: '[<words...>] [filters]',
   example: 'assets search dungeon wall --kind model/kit',
   flags: {
     ...FILTER_FLAGS,
@@ -171,8 +143,8 @@ export const command: GmCommand = {
     }
     if (lock && gameFamily && !leaves) {
       q.gameFamily = gameFamily;
-      if (!q.family && lock.sets.length > 0) {
-        q.gameSets = lock.sets;
+      if (!q.family) {
+        q.gameSets = lock.sets.length > 0 ? lock.sets : undefined;
         q.gamePacks = lock.packs;
       }
     }
@@ -184,8 +156,7 @@ export const command: GmCommand = {
       q.gamePacks = undefined;
     }
     if (leaves) ctx.emit('assets.family_exception', { family: gameFamily, reason, query: args.join(' ') });
-    // The catalogue and CLI share one index and ordering; a game lock is a filter on those results.
-    // Only the specialist card filters keep the card search below.
+    // Ordinary searches share the catalogue index and ordering. Specialist filters search cards directly.
     const catalogQuery =
       !q.family &&
       !q.set &&
@@ -226,11 +197,11 @@ export const command: GmCommand = {
         scope,
         toolScope,
       };
-      // A persisted snapshot: rebuilding the full projection per call took a minute on the real library (#1771).
       const matches: Record<string, number> = {};
-      const hits = (
-        await searchCatalogue(assetsRoot, query, offset + ctx.limit, matches).catch(reportBusySearch)
-      ).slice(offset);
+      const pageEnd = offset + ctx.limit;
+      const lookahead = query.pack !== undefined && ctx.limit > 0 && !worded && !ctx.json ? 1 : 0;
+      const page = await searchCatalogue(assetsRoot, query, pageEnd + lookahead, matches).catch(reportBusySearch);
+      const hits = page.slice(offset, pageEnd);
       for (const hit of hits) {
         if (ctx.json) printJson(ctx, hit.card ?? hit.asset);
         else ctx.out(formatCatalogRow(hit));
@@ -239,6 +210,7 @@ export const command: GmCommand = {
         ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
       const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
       if (line) ctx.err(line);
+      if (lookahead && page.length > pageEnd) ctx.err(`More results in this pack. Next page: --offset ${pageEnd}`);
       // A crowded first page can hide matching tools below same-named pack assets (#1617).
       if (
         worded &&

@@ -1,10 +1,11 @@
 import { schema } from '@ogm/db';
+import type { GameCommand } from '@ogm/contracts';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 
 import { asUser, INTERNAL_TOKEN } from './helpers.js';
-import { BUILD_HASH, crash, ids, reportsApp } from './reports-helpers.js';
+import { BUILD_HASH, crash, flatWebp, holdTimers, ids, reportsApp } from './reports-helpers.js';
 import { webpSize } from '../src/reports/approval.js';
 import { deliverReportCaptures, recoverReportCaptures } from '../src/reports/capture-delivery.js';
 import { chatJob, jobTable, type FakeAiur } from './build-chat/setup.js';
@@ -26,11 +27,7 @@ function webp(): string {
 // "Too slow" is an editor hint: the route the repair worker claims from, so it would reach an agent without the gate.
 const hint = { gameId: ids.game, buildHash: BUILD_HASH, text: 'The jump is too slow', screenshot: webp() };
 
-type Card = {
-  decision_id: string;
-  question: string;
-  options: { id: string; media?: { url: string; width: number } }[];
-};
+type Card = GameCommand;
 
 async function setup(input: Parameters<typeof reportsApp>[0] = {}) {
   const env = await reportsApp(input);
@@ -110,13 +107,13 @@ describe('player report approval', () => {
     const reportId = await fileWithBundle();
     const [card, ...rest] = (await cards()) as Card[];
     expect(rest).toEqual([]);
-    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null });
-    expect(card!.question).toContain('From a Player');
-    expect(card!.question).toContain(BUILD_HASH);
-    expect(card!.question).toContain('The jump is too slow');
-    expect(card!.options.map((option) => option.id)).toEqual(['approve', 'decline', 'needs_info']);
+    expect(card).toMatchObject({ decision_id: `report:${reportId}`, ticket: null, question: 'The jump is too slow' });
+    expect(card!.report).toMatchObject({ reporter: { role: 'player' }, text: 'The jump is too slow' });
+    expect(card!.report!.diagnostics).toContainEqual({ key: 'build', value: BUILD_HASH });
+    expect(card!.options.map((option) => option.id)).toEqual(['approve', 'archive']);
     expect(card!.options[0]!.media).toMatchObject({ width: 640, height: 360 });
-    const screenshot = await app.request(new URL(card!.options[0]!.media!.url).pathname, {
+    expect(card!.report!.screenshot).toMatchObject({ width: 640, height: 360 });
+    const screenshot = await app.request(new URL(card!.report!.screenshot!.url).pathname, {
       headers: asUser(ids.owner),
     });
     expect(screenshot.status).toBe(200);
@@ -124,7 +121,7 @@ describe('player report approval', () => {
       const theirCards = await cards(user);
       expect(Array.isArray(theirCards) ? theirCards : []).toEqual([]);
     }
-    const theirs = await app.request(new URL(card!.options[0]!.media!.url).pathname, { headers: asUser(ids.player) });
+    const theirs = await app.request(new URL(card!.report!.screenshot!.url).pathname, { headers: asUser(ids.player) });
     expect(theirs.status).toBe(403);
   });
 
@@ -161,9 +158,7 @@ describe('player report approval', () => {
 
   it('delivers valid captures even if another image is unreadable', async () => {
     const { fileWithBundle, answer, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const image = `data:image/webp;base64,${bytes.toString('base64')}`;
     const reportId = await fileWithBundle({
       ...hint,
@@ -189,9 +184,7 @@ describe('player report approval', () => {
     const oversize = await sharp({ create: { width: 3073, height: 91, channels: 3, background: '#345678' } })
       .webp()
       .toBuffer();
-    const valid = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const valid = await flatWebp();
     const reportId = await fileWithBundle({
       ...hint,
       captures: [
@@ -213,11 +206,10 @@ describe('player report approval', () => {
 
   it('retries delivery when a daemon client appears without a job event', async () => {
     const { fileWithBundle, answer, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const captures = [{ label: 'Now', image: `data:image/webp;base64,${bytes.toString('base64')}` }];
     const reportId = await fileWithBundle({ ...hint, captures });
+    const retries = holdTimers(30_000);
     const response = await answer(`report:${reportId}`, { option_id: 'approve' });
     const { job_id: jobId } = (await response.json()) as { job_id: string };
     await vi.waitFor(
@@ -228,15 +220,16 @@ describe('player report approval', () => {
     const message = vi.fn().mockResolvedValue({ request_id: 'r1' });
     deps.registry.chatJobs = jobTable(chatJob({ jobId, gameId: ids.game, ownerId: ids.owner })).directory;
     deps.registry.aiurClientFor = () => ({ message, progress: vi.fn() }) as unknown as FakeAiur;
-    await vi.waitFor(() => expect(message).toHaveBeenCalledOnce(), { timeout: 100000, interval: 500 });
+    expect(retries.map(({ delay }) => delay)).toEqual([30_000]);
+    expect(message).not.toHaveBeenCalled();
+    retries[0]!.run();
+    await vi.waitFor(() => expect(message).toHaveBeenCalledOnce(), { timeout: 10_000 });
     expect(message.mock.calls[0]?.[4]).toHaveLength(1);
-  }, 150000);
+  });
 
   it('recovers approved captures when delivery was interrupted before message creation', async () => {
     const { post, deps } = await setup();
-    const bytes = await sharp({ create: { width: 16, height: 16, channels: 3, background: '#345678' } })
-      .webp()
-      .toBuffer();
+    const bytes = await flatWebp();
     const captures = [{ label: 'Now', image: `data:image/webp;base64,${bytes.toString('base64')}` }];
     const { reportId } = (await (await post({ ...hint, captures }, ids.player)).json()) as { reportId: string };
     deps.db
@@ -271,13 +264,12 @@ describe('player report approval', () => {
   });
 
   it.each([
-    ['decline', { option_id: 'decline', review: { likes: ['decline'], dislikes: [] } }, 'declined'],
-    ['needs info', { option_id: 'needs_info', review: { likes: ['needs_info'], dislikes: [] } }, 'needs_info'],
+    ['archive', { option_id: 'archive', review: { likes: ['archive'], dislikes: [] } }, 'archived'],
     // Disliking every card sends the deck's fallback option id ("approve"); it must not count as approval.
     [
       'nothing liked',
-      { option_id: 'approve', review: { likes: [], dislikes: [{ option_id: 'approve' }, { option_id: 'decline' }] } },
-      'needs_info',
+      { option_id: 'approve', review: { likes: [], dislikes: [{ option_id: 'approve' }, { option_id: 'archive' }] } },
+      'archived',
     ],
   ])('keeps the report from every agent on %s', async (_name, body, approval) => {
     const { fileWithBundle, claim, answer, report, jobs } = await setup();

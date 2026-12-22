@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-control';
 import { MemoryRouter } from 'react-router';
-
 import type { AgreedScope, MemberAllowanceExceeded } from '@ogm/contracts';
 
 const mocks = vi.hoisted(() => ({
@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('ScopeChat offers', () => {
-  it('offers a sign-in link when the scope session needs fresh proof', () => {
+  it('offers the sign-in step when the scope session needs fresh proof', () => {
     mocks.scopeSession.mockReturnValue({ status: 'reauthenticate', error: '', turns: [] });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -97,7 +97,7 @@ describe('ScopeChat offers', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/signin?next=%2F&reauth=1');
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
   it('submits the plan only once when activated twice before React rerenders', async () => {
     const retain = vi.fn();
@@ -107,10 +107,10 @@ describe('ScopeChat offers', () => {
       scope,
       turns: [],
       status: 'agreed',
-      error: '',
       send: vi.fn(),
       addMessage: vi.fn(),
       retain,
+      refresh: vi.fn().mockResolvedValue(undefined),
     });
     const onFinish = vi.fn(({ retainDraft }: { retainDraft(): void }) => {
       retainDraft();
@@ -157,10 +157,10 @@ describe('ScopeChat offers', () => {
       scope,
       turns: [],
       status: 'agreed',
-      error: '',
       send: vi.fn(),
       addMessage: vi.fn(),
       retain,
+      refresh: vi.fn().mockResolvedValue(undefined),
     });
     const onFinish = vi.fn().mockRejectedValue(new Error('game provisioning failed'));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -444,7 +444,7 @@ describe('ScopeChat offers', () => {
     expect(mocks.api).toHaveBeenCalledWith('/jobs/draft%3Ad_1/commands/m_2/answer', {
       method: 'POST',
       json: { option_id: 'turn-based', expected_version: 2 },
-      reauthenticate: true,
+      reauthenticate: false,
     });
   });
 
@@ -523,7 +523,7 @@ describe('ScopeChat offers', () => {
     await waitFor(() =>
       expect(composer.shadowRoot?.querySelector<HTMLButtonElement>('[part="mic"]')?.hidden).toBe(false),
     );
-    expect(screen.queryByRole('button', { name: /read replies aloud/i })).toBeNull();
+    expectNoStandingSoundControl();
     // Switching to two-way voice before the builder joins says so instead of hiding the switch.
     const voice = composer.adapters.voice;
     expect(voice).toBeDefined();

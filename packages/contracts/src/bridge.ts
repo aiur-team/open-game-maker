@@ -1,4 +1,7 @@
+import { hostGameInputSchema } from './game-input.js';
 import { z } from 'zod';
+import { envelope, inputFrameSchema, messageId } from './bridge-envelope.js';
+export { envelope, inputFrameSchema, type Envelope, type InputFrame } from './bridge-envelope.js';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
@@ -14,19 +17,17 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
-import { SceneHeadSchema, SceneRefSchema } from './scene.js';
-import {
-  actionFrameSchema,
-  controlsLayoutSchema,
-  hostControlSetSchema,
-  hostTouchIconSchema,
-  insetsSchema,
-  MAX_PLAYERS,
-} from './input.js';
+import { SceneOpeningSchema } from './scene.js';
+import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
+export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
+import { screenReportSchema, screenTrackSchema } from './game-editor.js';
+import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
   netEventPayloadSchema,
   netChecksumPayloadSchema,
+  netClockPayloadSchema,
+  netTimingPayloadSchema,
   netInputsPayloadSchema,
   netRecoveryPayloadSchema,
   netRecoveryRequestPayloadSchema,
@@ -35,6 +36,7 @@ import {
   netStatePayloadSchema,
 } from './net.js';
 import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
+import { externalTextInputSchema, externalUrlRequestSchema } from './external-game.js';
 export { textEntryOptionsSchema } from './portable.js';
 
 /** Wire-protocol major; separate from the npm version. */
@@ -45,25 +47,6 @@ export const BRIDGE_MAX_MSGS_PER_S = 120;
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
 
-export type Envelope<T extends string, P> = { v: 1; id: string; t: T; payload: P; replyTo?: string };
-
-const messageId = z.string().min(1).max(64);
-
-/**
- * One bridge message. The envelope is strict; payload objects are loose so clients ignore
- * unknown fields. `replyTo` names the `id` of an earlier message (`test.*` → `test.result`);
- * that ordering is checked by the bridge runtime, not here.
- */
-export function envelope<T extends string, P extends z.ZodType>(t: T, payload: P) {
-  return z.strictObject({
-    v: z.literal(1),
-    id: messageId,
-    t: z.literal(t),
-    payload,
-    replyTo: messageId.optional(),
-  });
-}
-
 /** T08 §4 patch (Immer / RFC 6902 subset). OGM-040 re-exports this rather than redefining it. */
 export const patchSchema = z.looseObject({
   op: z.enum(['replace', 'add', 'remove']),
@@ -71,19 +54,6 @@ export const patchSchema = z.looseObject({
   value: z.unknown().optional(),
 });
 export type Patch = z.infer<typeof patchSchema>;
-
-/*
- * Copied from T07 §4.1, owned by OGM-050 (`room.ts`). Copy, never import, so engine packages
- * stay free of room code; `test/bridge.test.ts` asserts the emitted shapes stay equal.
- * Strict, so a `text` key fails.
- */
-export const inputFrameSchema = z.strictObject({
-  seq: z.number().int().min(0),
-  tick: z.number().int().min(0),
-  axes: z.array(z.number()).max(8),
-  buttons: z.number().int().min(0),
-});
-export type InputFrame = z.infer<typeof inputFrameSchema>;
 
 export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedForHost', 'ended']);
 export type Phase = z.infer<typeof phaseSchema>;
@@ -110,6 +80,16 @@ const editorOperationResult = z.discriminatedUnion('ok', [
   z.looseObject({ ok: z.literal(false), reason: z.string().max(200) }),
 ]);
 
+/** What the seats of a match send each other: the game sends and receives the same messages. */
+const seatMessages = [
+  envelope('net.state', netStatePayloadSchema),
+  envelope('net.inputs', netInputsPayloadSchema),
+  envelope('net.checksum', netChecksumPayloadSchema),
+  envelope('net.timing', netTimingPayloadSchema),
+  envelope('net.recovery', netRecoveryPayloadSchema),
+  envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
+] as const;
+
 export const hostToGameSchema = z
   .discriminatedUnion('t', [
     envelope(
@@ -132,7 +112,7 @@ export const hostToGameSchema = z
     envelope('navigation.menuResume', empty),
     envelope('lifecycle.pause', empty),
     envelope('lifecycle.resume', empty),
-    envelope('lifecycle.suspend', empty),
+    envelope('lifecycle.suspend', z.looseObject({ closing: z.boolean().optional() })),
     envelope('host.quit', empty),
     envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
@@ -153,21 +133,12 @@ export const hostToGameSchema = z
       }),
     ),
     envelope('mode.set', z.looseObject({ mode: playMode })),
+    envelope('mode:edit', empty),
+    envelope('mode:play', empty),
+    envelope('scene.apply', z.looseObject({ doc: z.unknown() })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
-    envelope(
-      'scenes.result',
-      z.union([
-        z.strictObject({
-          requestId: messageId,
-          ok: z.literal(true),
-          kind: z.literal('list'),
-          scenes: z.array(SceneRefSchema),
-        }),
-        z.strictObject({ requestId: messageId, ok: z.literal(true), kind: z.literal('read'), head: SceneHeadSchema }),
-        z.strictObject({ requestId: messageId, ok: z.literal(false) }),
-      ]),
-    ),
+    envelope('scenes.result', sceneResultSchema),
     /** Host-validated effective design; the host checks the sender's role before forwarding. */
     envelope(
       'design.apply',
@@ -175,7 +146,7 @@ export const hostToGameSchema = z
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
     /** Open the selected revision in an editing session. The game owns how it renders the document. */
-    envelope('editor.scene.load', SceneHeadSchema),
+    envelope('editor.scene.load', SceneOpeningSchema),
     envelope(
       'editor.arena',
       z.looseObject({
@@ -193,6 +164,7 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
+    envelope('editor.track', screenTrackSchema),
     /**
      * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
      * default player when absent); `free` is the editor pan/zoom. Edit mode only; play mode keeps the play rig.
@@ -224,6 +196,7 @@ export const hostToGameSchema = z
         musicVolume: z.number().min(0).max(1).optional(),
         haptics: z.boolean().optional(),
         touchSide: z.enum(['left', 'right']).optional(),
+        onScreenControls: z.enum(['auto', 'show', 'hide']).optional(),
         gameOptions: z
           .record(z.string(), z.union([z.boolean(), z.string().describe('Text option value'), z.number()]))
           .optional(),
@@ -237,7 +210,7 @@ export const hostToGameSchema = z
     ),
     envelope('save.restore', save),
     /** Serialize now. An explicit Auto save also refreshes the game's fallback for unsafe autosaves. */
-    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional() })),
+    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional(), closing: z.boolean().optional() })),
     envelope('report.capture', empty),
     envelope(
       'net.players',
@@ -304,19 +277,12 @@ export const hostToGameSchema = z
       z.looseObject({ epoch: z.string().min(1).max(64), tick: z.number().int().nonnegative() }),
     ),
     envelope('net.tick', z.looseObject({ tick: z.number().int().min(0), serverMs: z.number() })),
-    envelope(
-      'net.clock',
-      z.looseObject({ clientMs: z.number(), serverMs: z.number(), rttMs: z.number().nonnegative() }),
-    ),
+    envelope('net.clock', netClockPayloadSchema),
     envelope('net.pause', empty),
     envelope('net.pause.prepare', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.probe', z.looseObject({ epoch: z.string().min(1) })),
     envelope('net.resume', empty),
-    envelope('net.state', netStatePayloadSchema),
-    envelope('net.inputs', netInputsPayloadSchema),
-    envelope('net.checksum', netChecksumPayloadSchema),
-    envelope('net.recovery', netRecoveryPayloadSchema),
-    envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
+    ...seatMessages,
     envelope('net.seat', netSeatSchema),
     envelope('net.transport', z.looseObject({ transport: z.enum(['ws-relay', 'webrtc-mesh', 'webrtc-star']) })),
     envelope('phase', z.looseObject({ phase: phaseSchema })),
@@ -342,23 +308,14 @@ export const hostToGameSchema = z
   .meta({ id: 'HostToGame' });
 export type HostToGame = z.infer<typeof hostToGameSchema>;
 
-/**
- * A published bundle inlines its manifest, and the cache plan rewrites the build-relative media paths in it to the
- * shared `/a/<sha256>.<ext>` address (#1250), so the handshake accepts either form for the logo and loading images.
- */
+/** Published manifests accept their original or shared-cache media paths in the handshake (#1250). */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
 const readyManifestSchema = builtGameManifestSchema.extend({
   wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
   ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
-  inputs: gameManifestSchema.shape.inputs.extend({
-    touch: z.literal('self').optional(),
-    // A game built on a newer core may declare control keys this web app predates; it plays without them (#2352).
-    controls: z.record(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u), hostControlSetSchema).optional(),
-    // Likewise an icon this app predates draws the neutral `action` icon (#2395).
-    icons: z.record(z.string().min(1).max(32), hostTouchIconSchema).optional(),
-  }),
+  inputs: hostGameInputSchema,
   logo: gameManifestSchema.shape.logo.unwrap().or(sharedMedia('png|webp|svg')).optional(),
   loading: z
     .looseObject({
@@ -368,17 +325,14 @@ const readyManifestSchema = builtGameManifestSchema.extend({
     .optional(),
 });
 
+const roomSize = z.number().int().min(2).max(MAX_PLAYERS);
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
     envelope('host.textEntry.open', textEntryOptionsSchema),
-    envelope(
-      'scenes.request',
-      z.union([
-        z.strictObject({ requestId: messageId, kind: z.literal('list') }),
-        z.strictObject({ requestId: messageId, kind: z.literal('read'), ref: SceneRefSchema }),
-      ]),
-    ),
+    envelope('host.external.openURL', externalUrlRequestSchema),
+    envelope('host.external.textInput', externalTextInputSchema),
+    envelope('scenes.request', sceneRequestSchema),
     envelope(
       'haptics.pulse',
       z.looseObject({
@@ -399,6 +353,12 @@ export const gameToHostSchema = z
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
+        /** `editor.scene.load` may carry a scene's `fields`. */
+        sceneFields: z.boolean().optional(),
+        /** `editor.scene.load` may ask for a run that holds the scene (`try`). */
+        sceneTry: z.boolean().optional(),
+        /** The build answers `editor.track`. */
+        screenTracking: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -432,8 +392,10 @@ export const gameToHostSchema = z
       'design.applied',
       z.looseObject({ rev: z.number().int().min(0), result: z.enum(['live', 'restart-scene']) }),
     ),
+    envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
+    envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
-    envelope('editor.scene.loaded', editorOperationResult),
+    envelope('editor.scene.loaded', sceneLoadedSchema),
     envelope(
       'editor.panels.set',
       z.looseObject({
@@ -452,13 +414,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', editorOperationResult),
-    envelope(
-      'editor.screen',
-      z.union([
-        z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
-        z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
-      ]),
-    ),
+    envelope('editor.screen', screenReportSchema),
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
      * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.
@@ -503,8 +459,8 @@ export const gameToHostSchema = z
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),
     /** Back was pressed and nothing in the game handles it: the host reloads the game at its root screen. */
     envelope('host.root', z.looseObject({})),
-    /** Host hotkeys while the iframe has focus. */
     envelope('input.rawKey', z.looseObject({ code: z.string().max(32), down: z.boolean() })),
+    envelope('input.modality', z.looseObject({ kind: z.enum(['touch', 'other']) })),
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),
@@ -540,19 +496,13 @@ export const gameToHostSchema = z
     envelope('net.snapshot', netSnapshot),
     envelope('net.event', z.union([netEventPayloadSchema, netEvent])),
     /* Netcode v2 (see above). */
-    envelope('net.inputs', netInputsPayloadSchema),
-    envelope('net.state', netStatePayloadSchema),
-    envelope('net.checksum', netChecksumPayloadSchema),
-    envelope('net.recovery.request', netRecoveryRequestPayloadSchema),
-    envelope('net.recovery', netRecoveryPayloadSchema),
+    ...seatMessages,
     envelope('net.ready', z.looseObject({ ready: z.boolean(), seat: z.number().int().min(0).optional() })),
-    envelope(
-      'net.room.create',
-      z.looseObject({ requestId: messageId, maxPlayers: z.number().int().min(2).max(MAX_PLAYERS) }),
-    ),
+    envelope('net.room.create', z.looseObject({ requestId: messageId, maxPlayers: roomSize })),
     envelope('net.room.join', z.looseObject({ requestId: messageId, invite: z.string().min(1).max(2048) })),
     envelope('net.room.leave', z.looseObject({ requestId: messageId })),
     envelope('net.start.request', empty),
+    envelope('net.end.request', z.looseObject({ epoch: z.string().min(1) })),
     envelope('net.pause.ack', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.late', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),
     envelope('net.pause.position', z.looseObject({ epoch: z.string().min(1), tick: z.number().int().nonnegative() })),

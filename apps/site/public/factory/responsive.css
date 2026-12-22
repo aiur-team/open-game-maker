@@ -62,7 +62,7 @@
   }
 }
 @media (max-width: 899px) {
-  nav .links a:not(.go) {
+  nav .links a:not(.go):not([href='/docs/']) {
     display: none;
   }
   .line {

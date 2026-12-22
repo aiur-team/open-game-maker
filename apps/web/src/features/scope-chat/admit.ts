@@ -6,7 +6,9 @@ import type {
   JobPlan,
 } from '@ogm/contracts';
 
+import { queryClient } from '../../app/query';
 import { api, ApiError, type ApiInit } from '../../lib/api/client';
+import { myJobsQueryKey } from '../build-chat/jobs';
 
 export type AdmissionInput = {
   gameId: string;
@@ -54,7 +56,12 @@ export async function admitNewGame(
     },
     deps.request,
   );
-  if (result.kind === 'accepted') deps.navigate(`/games?spotlight=${encodeURIComponent(input.gameId)}`);
+  if (result.kind === 'accepted') {
+    // The spotlight and Activity may still have data from before creation.
+    void queryClient.invalidateQueries({ queryKey: ['games'] });
+    void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
+    deps.navigate(`/games?spotlight=${encodeURIComponent(input.gameId)}`);
+  }
   return result;
 }
 

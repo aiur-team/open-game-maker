@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Read deploy settings from <env dir>/web.env. The CLI prints the games origin by default, or the resolved instance
-// asset mode when passed --instance-all-assets.
+// Read deploy settings from <env dir>/web.env. The CLI prints the games origin by default.
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -30,7 +29,7 @@ function readOrigin(envDir, name, servingUnit) {
   } catch {
     throw new Error(`${name} in ${file} is not a URL`);
   }
-  // The deployed app is served over https, so an http games frame or API proxy would be blocked or downgrade cookies.
+  // The deployed app is served over HTTPS, so games and browser API requests also need HTTPS.
   if (url.protocol !== 'https:' || url.origin !== raw.replace(/\/$/, '')) {
     throw new Error(`${name} in ${file} must be a bare https origin`);
   }
@@ -48,8 +47,39 @@ function readOrigin(envDir, name, servingUnit) {
 // Rooms accepts only draft URLs on its OGM_GAMES_ORIGIN; a stale web.env would ship an app whose drafts it drops.
 export const readGamesOrigin = (envDir) => readOrigin(envDir, 'VITE_GAMES_ORIGIN', ['rooms.env', 'OGM_GAMES_ORIGIN']);
 
-// The API serves auth on OGM_PUBLIC_ORIGIN; proxying anywhere else would break sign-in.
-export const readApiOrigin = (envDir) => readOrigin(envDir, 'VITE_API_ORIGIN', ['api.env', 'OGM_PUBLIC_ORIGIN']);
+const isNetlifyHost = (host) => host === 'netlify.app' || host.endsWith('.netlify.app');
+
+// The public app proxies only /api and /auth through Netlify, same-site, to OGM_API_PROXY_ORIGIN (#3305). Game bytes,
+// media and blobs never cross Netlify: the app reads them from VITE_ASSET_ORIGIN, which the API serves with signed
+// tokens instead of the app's cookie.
+export function readProxyOrigins(envDir) {
+  const webFile = join(envDir, 'web.env');
+  if (existsSync(webFile) && readEnvValue(webFile, 'VITE_API_ORIGIN')) {
+    throw new Error('VITE_API_ORIGIN must be empty: the public app reaches the API through its /api proxy');
+  }
+  const appHost = new URL(readPublicAppOrigin(envDir)).hostname;
+  const aliasHosts = readAppAliasOrigins(envDir).map((origin) => new URL(origin).hostname);
+  const apiProxy = readOrigin(envDir, 'OGM_API_PROXY_ORIGIN');
+  const proxyHost = new URL(apiProxy).hostname;
+  if (proxyHost === appHost || aliasHosts.includes(proxyHost) || isNetlifyHost(proxyHost)) {
+    throw new Error('OGM_API_PROXY_ORIGIN must name the API host, not the app or Netlify');
+  }
+  const asset = readOrigin(envDir, 'VITE_ASSET_ORIGIN');
+  const assetHost = new URL(asset).hostname;
+  if (assetHost === appHost || aliasHosts.includes(assetHost) || isNetlifyHost(assetHost)) {
+    throw new Error('VITE_ASSET_ORIGIN must name a separate non-Netlify host: asset bytes never cross Netlify');
+  }
+  const apiFile = join(envDir, 'api.env');
+  if (existsSync(apiFile)) {
+    if (readEnvValue(apiFile, 'OGM_PUBLIC_API_ORIGIN')) {
+      throw new Error('OGM_PUBLIC_API_ORIGIN in api.env must be empty when the app proxies /api');
+    }
+    if (readEnvValue(apiFile, 'OGM_PUBLIC_ASSET_ORIGIN').replace(/\/$/, '') !== asset) {
+      throw new Error('VITE_ASSET_ORIGIN differs from OGM_PUBLIC_ASSET_ORIGIN in api.env');
+    }
+  }
+  return { apiProxy, asset };
+}
 
 // The custom domain is deployment configuration, so previews and self-hosted deployments do not bake in this host's URL.
 // It is the one app origin the services trust (#1297): the games host's frame-ancestors, the API's auth origin and the
@@ -103,14 +133,31 @@ export function readInstanceAllAssets(envDir) {
   throw new Error(`${name} in ${file} expected true, false, 1, or 0`);
 }
 
+// The private game chat (#2973) is opt-in per host and only for the tailnet preview stage: deploy.sh never reads it for
+// the public site.
+export function readPrivateGameConversation(envDir) {
+  const name = 'VITE_PRIVATE_GAME_CONVERSATION';
+  const file = join(envDir, 'web.env');
+  if (!existsSync(file)) return false;
+  const raw = readEnvValue(file, name);
+  if (raw === '' || raw === '0') return false;
+  if (raw === '1') return true;
+  throw new Error(`${name} in ${file} expected 1 or 0`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config', 'ogm', 'env');
   try {
     const mode = process.argv[2];
-    if (mode && mode !== '--instance-all-assets') {
-      throw new Error(`usage: ${process.argv[1]} [--instance-all-assets]`);
-    }
-    process.stdout.write(`${mode ? Number(readInstanceAllAssets(envDir)) : readGamesOrigin(envDir)}\n`);
+    if (mode === '--instance-all-assets') process.stdout.write(`${Number(readInstanceAllAssets(envDir))}\n`);
+    else if (mode === '--private-game-conversation')
+      process.stdout.write(`${Number(readPrivateGameConversation(envDir))}\n`);
+    else if (mode === '--asset-origin') process.stdout.write(`${readProxyOrigins(envDir).asset}\n`);
+    else if (mode === undefined) process.stdout.write(`${readGamesOrigin(envDir)}\n`);
+    else
+      throw new Error(
+        `usage: ${process.argv[1]} [--asset-origin | --instance-all-assets | --private-game-conversation]`,
+      );
   } catch (error) {
     process.stderr.write(`deploy: ${error.message}\n`);
     process.exit(1);

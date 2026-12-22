@@ -14,6 +14,7 @@ import { jobFor } from './briefing-push.js';
 import { deliverInstruction } from './instruct.js';
 import { voiceActor } from './access.js';
 import { deliverExecutorTurn } from './executor.js';
+import { isSpokenQuestion } from './spoken-question.js';
 
 function stableUuid(value: string): string {
   const digest = createHash('sha256').update(value).digest('hex');
@@ -53,7 +54,10 @@ function questionsJob(deps: AppDeps, target: Extract<VoiceTarget, { kind: 'quest
   return job?.id ?? null;
 }
 
-function targetJob(deps: AppDeps, target: Exclude<VoiceTarget, { kind: 'ticket' | 'executor' }>): string | null {
+function targetJob(
+  deps: AppDeps,
+  target: Exclude<VoiceTarget, { kind: 'ticket' | 'executor' | 'game_conversation' }>,
+): string | null {
   if (target.kind === 'questions') return questionsJob(deps, target);
   if (target.kind === 'edit') return jobFor(deps.db, target)?.id ?? null;
   return target.kind === 'build' ? buildJob(deps, target) : scopeJob(deps, target);
@@ -63,6 +67,7 @@ export async function appendVoiceTranscript(
   deps: AppDeps,
   request: VoiceTranscriptRequest,
 ): Promise<VoiceTranscriptResponse | null> {
+  if (request.target.kind === 'game_conversation') return null;
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId)) return null;
   const identity = JSON.stringify([targetKey(request.target), request.conversation_id, request.actor, request.turn_id]);
   const id = `m_${stableUuid(identity)}`;
@@ -74,6 +79,8 @@ export async function appendVoiceTranscript(
     return { message_id: id, inserted, executor_delivery: receipt };
   }
   if (request.target.kind === 'edit' && request.actor === 'creator' && !jobFor(deps.db, request.target)) {
+    // A question is answered by the edit agent; only a change opens the job.
+    if (isSpokenQuestion(request.text)) return { message_id: id, inserted: false };
     const result = await deliverInstruction(deps, {
       target: request.target,
       text: request.text.slice(0, 4000),

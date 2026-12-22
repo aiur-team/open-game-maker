@@ -59,7 +59,7 @@ def measure(path: Path, *, local_only: bool = False) -> dict:
     stream = probe["streams"][0]
     detect = subprocess.run(
         ["ffmpeg", "-hide_banner", "-nostats", *protocols, "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
-        capture_output=True, text=True, check=True, timeout=timeout).stderr
+        capture_output=True, encoding="utf-8", errors="replace", check=True, timeout=timeout).stderr
     peak = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", detect)
     return {"duration_s": round(float(probe["format"]["duration"]), 3), "sample_rate": int(stream["sample_rate"]),
             "channels": int(stream["channels"]), "peak_dbfs": -120.0 if not peak or peak.group(1) == "-inf" else float(peak.group(1))}

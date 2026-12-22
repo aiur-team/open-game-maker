@@ -5,6 +5,8 @@ jobs.json: {"models": [{"name", "path"}], "anim": glb or null}
 keys: dirs=S,SE  height_px=43 (hero_px)  ref_height=<the pack's; required, pixel_scale.py>  fit=0 (1: ignore
       ref_height and fit the run: its median character height, else its median model height; recorded)
       samples=32 threads=2 margin=3 ss=1 passes=0
+      thumb_px=256 renders one individually framed catalogue still per model, skipping completed PNGs.
+      Each job can supply a `texture` (local colour map) or null (neutral clay when colours are unspecified).
       finish C (#1338): ss=4 renders at 4x with a 0.01 px pixel filter (no anti-aliasing; pixel_finish_c.py
       downsamples by majority vote); passes=1 also writes alb_<name>_<dir>.png (diffuse colour, the material ID
       source) and depth_<name>_<dir>.png (16-bit, camera distance 20..40 units -> 0..1).
@@ -25,11 +27,13 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pixel_scale import UNIT_PX, pack_scale  # noqa: E402
 from sprite_actions import choose_action  # noqa: E402
+from catalogue_preview import complete_png, frame_preview, preview_path  # noqa: E402
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, JOBS = argv[0], json.load(open(argv[1]))
 P = {'dirs': 'S,SE', 'height_px': 43.0, 'ref_height': 0.0, 'fit': 0, 'samples': 32, 'threads': 2, 'margin': 3,
-     'ss': 1, 'passes': 0, 'sun_elev': 55.0, 'sun_az': -60.0, 'sun_energy': 4.0, 'sky': 0.35}
+     'ss': 1, 'passes': 0, 'sun_elev': 55.0, 'sun_az': -60.0, 'sun_energy': 4.0, 'sky': 0.35,
+     'thumb_px': 0}
 for kv in argv[2:]:
     k, v = kv.split('=', 1)
     P[k] = v if k == 'dirs' else float(v)
@@ -232,6 +236,85 @@ def world_points(objs):
     return pts
 
 
+def preview_material(objs, texture):
+    """Show a part's supplied palette, or its shape in neutral clay if the pack leaves it configurable."""
+    material = bpy.data.materials.new('catalogue part')
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Roughness'].default_value = 0.85
+    shader.inputs['Base Color'].default_value = (0.42, 0.42, 0.42, 1)
+    if texture:
+        node = material.node_tree.nodes.new('ShaderNodeTexImage')
+        node.image = bpy.data.images.load(texture, check_existing=True)
+        node.interpolation = 'Closest'
+        material.node_tree.links.new(node.outputs['Color'], shader.inputs['Base Color'])
+    for obj in visible_meshes(objs):
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+
+
+def render_preview(sc, cam, job):
+    path = preview_path(OUT, job['name'])
+    if complete_png(path):
+        return 'reused'
+    objs = load(job['path'])
+    # A modular part shares a full skeleton, but must be shown alone and in its rest pose.
+    for obj in objs:
+        if obj.type == 'ARMATURE':
+            obj.data.pose_position = 'REST'
+    if 'texture' in job:
+        preview_material(objs, job['texture'])
+    else:
+        matte(objs)
+    root = bpy.data.objects.new('root', None)
+    sc.collection.objects.link(root)
+    for obj in objs:
+        if obj.parent is None:
+            obj.parent = root
+    root.rotation_euler = (0, 0, math.radians(YAW[DIRS[0]]))
+    bpy.context.view_layer.update()
+    rotation = cam.rotation_euler.to_matrix()
+    inverse = rotation.inverted()
+    projected = [inverse @ point for point in world_points(objs)]
+    location, scale, far = frame_preview(projected)
+    cam.location = rotation @ Vector(location)
+    cam.data.ortho_scale = scale
+    cam.data.clip_start = max(scale / 1000, 0.000001)
+    cam.data.clip_end = far
+    temporary = path.with_suffix('.tmp.png')
+    render_to(sc, str(temporary))
+    if not complete_png(temporary):
+        raise ValueError('render did not produce a complete PNG')
+    os.replace(temporary, path)
+    return 'rendered'
+
+
+def catalogue_previews():
+    if len(DIRS) != 1 or P['passes'] or JOBS.get('sheet'):
+        raise ValueError('catalogue previews require one direction and no extra passes or animation sheet')
+    if not 16 <= P['thumb_px'] <= 1024 or int(P['thumb_px']) != P['thumb_px']:
+        raise ValueError('thumb_px must be an integer from 16 to 1024')
+    sc, cam = scene()
+    sc.render.resolution_x = sc.render.resolution_y = int(P['thumb_px'])
+    keep = set(bpy.data.objects)
+    os.makedirs(OUT, exist_ok=True)
+    failures = 0
+    with open(os.path.join(OUT, 'models.jsonl'), 'w') as log:
+        for job in JOBS['models']:
+            rec = {'name': job['name']}
+            try:
+                rec['status'] = render_preview(sc, cam, job)
+            except Exception as exc:
+                rec['error'] = str(exc)
+                failures += 1
+            finally:
+                clear(keep)
+            log.write(json.dumps(rec) + '\n')
+            log.flush()
+    if failures:
+        raise RuntimeError(f'{failures} catalogue previews failed; see {OUT}/models.jsonl')
+
+
 def main():
     t0 = time.time()
     sc, cam = scene()
@@ -334,4 +417,7 @@ def main():
               open(os.path.join(OUT, 'render.json'), 'w'), indent=1)
 
 
-main()
+if P['thumb_px']:
+    catalogue_previews()
+else:
+    main()

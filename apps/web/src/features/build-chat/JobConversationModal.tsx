@@ -4,14 +4,15 @@ import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../../routes/admin/api';
 import { useAdminReviewGames } from '../worker-builds/useAdminReviewGames';
-import { GlassDialog, GlassOrb } from '../../components/glass';
+import { GlassDialog, GlassOrb, GlassPinnedNav } from '../../components/glass';
 import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { useAgentModelSettings } from './AgentModelSettings';
 import { Chat } from './Chat';
 import { answerJobCommand } from './commands';
 import { conversationJobQueryKey, useConversation } from './conversation';
 import { buildChatTitle } from './edit';
-import { useMyJobs } from './jobs';
+import { isTerminal, useMyJobs } from './jobs';
+import { needsChatConfirmation } from './useChatConfirmation';
 import './conversation-modal.css';
 import { Icon } from '../../components/Icon';
 
@@ -40,7 +41,7 @@ export function JobConversationModal() {
     own ??
     (mayReadOther &&
     other.isFetchedAfterMount &&
-    !other.isError &&
+    (!other.isError || needsChatConfirmation(other.error)) &&
     other.data &&
     reviewGames.data?.games.some((game) => game.id === other.data?.gameId)
       ? other.data
@@ -66,6 +67,11 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
         className="conversation-dialog job-conversation-models"
         onClose={close}
         inert={settingsOpen}
+        renderHeading={(heading, id) => (
+          <GlassPinnedNav className="conversation-dialog-head">
+            <h2 id={id}>{heading}</h2>
+          </GlassPinnedNav>
+        )}
       >
         <div className="job-conversation-actions">
           {settingsButton}
@@ -74,6 +80,7 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
           </GlassOrb>
         </div>
         <AiurConversation
+          enabled={!isTerminal(job.state)}
           scope={jobScope(job.gameId, job.id, job.aiurIssueNumber === null ? null : String(job.aiurIssueNumber))}
           title={title}
           onAnswer={answer}

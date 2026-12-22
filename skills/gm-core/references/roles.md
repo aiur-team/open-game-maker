@@ -12,19 +12,21 @@ into each game daemon's config, and `gm plan check` refuses a ticket whose roles
 | `role:visual` | screens, HUD, menus, look and layout | gm-core, impeccable, gm-verify, gm-pixel-art, gm-ui-hud, gm-image-mock, gm-dream-loop |
 | `role:3d` | models, rigs, clips, scenes, cameras and 3D assets | gm-core, gm-3d, gm-reference-qa, gm-verify |
 | `role:gameplay` | rules, controls, entities, maps and game feel | gm-core, gm-input, gm-verify, gm-qa, gm-map-inspiration, gm-game-feel, gm-playtest |
+| `role:controls` | input actions, controller and touch controls, remapping, focus and pause | gm-core, gm-input, gamedev-craft-controls, gm-game-feel, gm-verify |
 | `role:combat` | attacks, defence, enemies, damage, difficulty and hit feel | gm-core, gm-combat, gm-game-feel, gm-input, gm-editor-tuning, gm-verify, gm-qa |
 | `role:progression` | waves, drafts, economy, difficulty, onboarding, saves and unlocks | gm-core, gm-progression, gm-editor-tuning, gm-playtest, gm-qa |
 | `role:setting` | maps, levels, ground, paths, lighting and environment dressing | gm-core, gm-map-inspiration, gm-level-design, gm-assets, gm-design-loop, gm-verify, gm-image-mock |
-| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover |
+| `role:audio` | music, sound effects and voice | gm-core, gm-audio, gm-voiceover, gamedev-craft-audio |
 | `role:concept` | image mocks, art direction and concept rounds | gm-core, gm-design-mock, gm-image-mock, gm-assets, gm-verify |
 | `role:sprite` | 2D sprites, sheets, frame timing and pixel finish | gm-core, gm-sprite-animation, gm-pixel-art, gm-asset-variants, gm-verify |
-| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify |
+| `role:ui` | HUD, menus, prompts, on-screen controls and readable text | gm-core, gm-design-loop, impeccable, gm-ui-hud, gm-input, gm-verify, gamedev-craft-feedback, gamedev-craft-onboarding, gamedev-craft-visual-readability |
 | `role:design` | a screen built from an approved design source, matched part for part | gm-core, gm-design-implement, gm-design-loop, impeccable, gm-ui-hud, gm-verify |
-| `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify |
-| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest |
-| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa |
+| `role:vfx` | effects, shaders, post-processing, frame rate and quality tiers | gm-core, gm-vfx, gm-performance, gm-verify, gamedev-craft-frame-pacing, gamedev-craft-loading |
+| `role:qa` | playtests, journeys and verification | gm-core, gm-qa, gm-verify, gm-playtest, gamedev-craft-playtesting, gamedev-craft-audit |
+| `role:multiplayer` | rooms, shared state and netcode | gm-core, gm-multiplayer-ready, gm-qa, gm-qa-multiplayer, gamedev-craft-coop |
 | `role:game-design` | scope, flow, plans and creator options | gm-core, gm-research, gm-new-game, gm-image-mock |
 | `role:assets` | pack adapters, variants and showcases | gm-core, gm-verify, gm-asset-variants, gm-pack-adapter, gm-asset-showcase, gm-dream-loop |
+| `role:import-game` | pinned external game imports and private Play verification | gm-core, gm-import-game |
 
 Every role set starts with gm-core: its [Load when… index](../SKILL.md#load-when) lists every other skill and its
 [Other tools](../SKILL.md#other-tools) every tool (gm CLI, generators, packs and catalogue, vendored skills, host steps).
@@ -110,6 +112,13 @@ ticket touches attacks and enemies, pacing and rewards, or frame rate.
 | `vendor/phaser/cameras/SKILL.md` | shake or camera push in a Phaser game |
 | `vendor/phaser/physics-arcade/SKILL.md` | hitboxes and knockback in a Phaser game |
 
+### role:qa
+
+| Skill | Load when |
+|---|---|
+| `vendor/gamedev-craft/gamedev-craft-shipping/SKILL.md` | checking a build before a release or public demo |
+| `vendor/gamedev-craft/gamedev-craft-vertical-slice/SKILL.md` | judging whether a slice is ready to show |
+
 ### role:progression
 
 | Skill | Load when |
@@ -173,6 +182,7 @@ game audio.
 
 | Skill | Load when |
 |---|---|
+| `vendor/gamedev-craft/gamedev-craft-vertical-slice/SKILL.md` | scoping a first playable or public demo |
 | `vendor/gamedev/prototype-fast/SKILL.md` | a timeboxed slice that answers one question |
 | `vendor/gamedev/level-design/SKILL.md` | blockout, pacing, gating, or encounters |
 | `vendor/phaser/tilemaps/SKILL.md` | a tile-based level in a Phaser game |

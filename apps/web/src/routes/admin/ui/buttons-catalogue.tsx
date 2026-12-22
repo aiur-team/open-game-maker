@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import {
   CatalogueIcon,
+  GlassBoardButton,
+  GlassBoardDots,
+  GlassBoardOption,
   GlassButton,
   GlassChoice,
   GlassOption,
@@ -10,6 +13,7 @@ import {
   GlassPictureChoice,
   GlassPlayButton,
   GlassStatus,
+  LookTile,
 } from '../../../components/glass';
 import type { Collection } from './catalogue';
 import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
@@ -48,19 +52,19 @@ function OptionDemo() {
         label="Solo"
         icon={<Icon name="ng-single" />}
         material="catalogue"
-        catalogueSize="tall"
         accent="info"
         selected={picked === 'solo'}
         onClick={() => setPicked('solo')}
       />
-      <GlassOption
-        label="Other"
-        icon={<Icon name="ng-other" />}
-        material="look"
-        accent="info"
-        selected={picked === 'other'}
-        onClick={() => setPicked('other')}
-      />
+      <div className="cat">
+        <LookTile
+          label="Other"
+          art={<Icon name="ng-other" />}
+          other
+          selected={picked === 'other'}
+          onClick={() => setPicked('other')}
+        />
+      </div>
     </div>
   );
 }
@@ -111,7 +115,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, material="canvas" for the UX canvas’s plain .btn on a screen ported from a canvas board, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
       importLine: "import { GlassButton } from '../components/glass';",
       exports: ['GlassButton'],
       material: 'glass',
@@ -119,6 +123,10 @@ export const BUTTONS_COLLECTION: Collection = {
         <>
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
+            <GlassButton material="catalogue">Skip</GlassButton>
+            <GlassButton material="canvas" size="sm">
+              Decline
+            </GlassButton>
             <GlassButton labelStyle="body">Mark opened</GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
@@ -131,6 +139,9 @@ export const BUTTONS_COLLECTION: Collection = {
             </GlassButton>
             <GlassButton size="sheet">Sheet</GlassButton>
             <GlassButton disabled>Disabled</GlassButton>
+            <GlassButton tone="danger" retainDanger disabled>
+              Disabled danger
+            </GlassButton>
           </div>
           <div className="ui-demo-row">
             <GlassButton tone="glassy" accent="info">
@@ -168,7 +179,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-play-button',
       name: 'GlassPlayButton',
       status: 'preferred',
-      rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+      rule: 'Starts a game or playable build with a filled triangle. A wide pill has room for the word: ▶ Play (or its label, such as Resume); a circle shows the triangle alone with the accessible name Play. A wide fill pill takes the rest of its row and drops the word only when it cannot fit. Use to or href for navigation.',
       importLine: "import { GlassPlayButton } from '../components/glass';",
       exports: ['GlassPlayButton'],
       material: 'glass',
@@ -177,6 +188,7 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassPlayButton />
           <GlassPlayButton size="lg" disabled />
           <GlassPlayButton wide />
+          <GlassPlayButton wide tone="glass" label="Play this fork" />
         </div>
       ),
     },
@@ -184,7 +196,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-orb',
       name: 'GlassOrb',
       status: 'preferred',
-      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use overArtwork for glass game controls. A toggle takes pressed.',
+      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. Use material="solid" over scrolling content, overArtwork for glass game controls, material="canvas" for the UX canvas’s plain .orb on a screen ported from a canvas board, and quiet for a secondary action inside a row. A toggle takes pressed.',
       importLine: "import { GlassOrb } from '../components/glass';",
       exports: ['GlassOrb'],
       material: 'glass',
@@ -192,6 +204,15 @@ export const BUTTONS_COLLECTION: Collection = {
         <div className="ui-demo-row">
           <GlassOrb aria-label="Back" size="sm">
             <Icon name="arrowLeft" />
+          </GlassOrb>
+          <GlassOrb aria-label="Close" size="sm" material="canvas">
+            <Icon name="canvasClose" size={18} />
+          </GlassOrb>
+          <GlassOrb aria-label="Approve" material="canvas" tone="go">
+            <Icon name="canvasApprove" size={22} />
+          </GlassOrb>
+          <GlassOrb aria-label="Scroll to latest message" material="solid" size="sm">
+            <CatalogueIcon name="chevronDown" size={22} />
           </GlassOrb>
           <GlassOrb aria-label="Play menu" overArtwork>
             <CatalogueIcon name="menu" size={22} />
@@ -214,17 +235,59 @@ export const BUTTONS_COLLECTION: Collection = {
           <GlassOrb aria-label="Lighting" pressed>
             <Icon name="sun" />
           </GlassOrb>
+          <GlassOrb tone="quiet" aria-label="Dismiss">
+            <Icon name="close" />
+          </GlassOrb>
         </div>
       ),
     },
     EDIT_PENCIL_ENTRY,
     {
+      id: 'glass-board-button',
+      name: 'GlassBoardButton',
+      status: 'use',
+      rule: 'Only in a screen copied from its Claude Design board, inside its board scope (.ogm-board, or .cat on New Game): a plain button styled by the board classes it carries (orb sm, row, rs-more, gb round). Elsewhere use GlassOrb, GlassButton or GlassMenuItem.',
+      importLine: "import { GlassBoardButton } from '../components/glass';",
+      exports: ['GlassBoardButton'],
+      material: 'glass',
+      demo: () => (
+        <div className="ogm-board ui-demo-row">
+          <GlassBoardButton className="orb sm" aria-label="Back">
+            <Icon name="arrowLeft" />
+          </GlassBoardButton>
+        </div>
+      ),
+    },
+    {
+      id: 'glass-board-dots',
+      name: 'GlassBoardDots',
+      status: 'use',
+      rule: 'The New Game step shell copied from the Ng* boards: .dots, beside GlassBoardButton carrying gb, gb round (Back) or gb acc (Next), and the option tiles (.qt), inside a .cat scope.',
+      importLine: "import { GlassBoardButton, GlassBoardDots, GlassBoardOption } from '../components/glass';",
+      exports: ['GlassBoardDots', 'GlassBoardOption'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-row cat">
+          <GlassBoardButton className="gb round" aria-label="Back">
+            <CatalogueIcon name="back" size={20} />
+          </GlassBoardButton>
+          <GlassBoardDots step={3} total={11} />
+          <GlassBoardButton className="gb">Skip</GlassBoardButton>
+          <GlassBoardButton className="gb acc" aria-label="Next">
+            <CatalogueIcon name="forward" size={24} />
+          </GlassBoardButton>
+          <GlassBoardOption label="Castle" icon="ng-castle" selected />
+          <GlassBoardOption label="Forest" icon="ng-forest" />
+        </div>
+      ),
+    },
+    {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
-      importLine: "import { GlassOption } from '../components/glass';",
-      exports: ['GlassOption'],
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices; New Game Look art tiles use LookTile inside a .cat scope.',
+      importLine: "import { GlassOption, LookTile } from '../components/glass';",
+      exports: ['GlassOption', 'LookTile'],
       material: 'glass',
       demo: () => (
         <div className="ui-demo-stack">

@@ -1,0 +1,14 @@
+{
+  "id": "ProdAdminIntake.dc.html",
+  "order": 146432,
+  "board": {
+    "x": 2350,
+    "y": 1224,
+    "w": 390,
+    "h": 844,
+    "title": "Prod · Admin: intake",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

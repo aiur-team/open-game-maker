@@ -1,0 +1,14 @@
+{
+  "id": "V2LokiTuning.dc.html",
+  "order": 311296,
+  "board": {
+    "x": 2914,
+    "y": 4920,
+    "w": 390,
+    "h": 844,
+    "title": "The House of Loki · Tuning",
+    "page": "editorv2",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

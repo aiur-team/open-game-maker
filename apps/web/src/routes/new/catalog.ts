@@ -1,5 +1,7 @@
+import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
+import { canonicalStyleFamily } from '@ogm/contracts/browser';
 import { blobUrl } from '../../lib/blob-url';
 
 export type CatalogPack = {
@@ -17,6 +19,7 @@ export type CatalogPack = {
 export type CatalogSet = {
   id: string;
   label: string;
+  creationChoice?: boolean;
   pickerFamilies: string[];
   vendors: string[];
   traits: Record<string, string | undefined>;
@@ -33,6 +36,7 @@ export type CatalogFamily = {
   label: string;
   views: string[];
   creationChoice: boolean;
+  thumbnail?: { url: string; aiGenerated: boolean };
   packs: CatalogPack[];
   sets: CatalogSet[];
 };
@@ -41,7 +45,6 @@ export type StyleChoice = {
   id: string;
   label: string;
   familyId: string;
-  familyLabel?: string;
   views: string[];
   packs: CatalogPack[];
   showcase?: CatalogShowcase;
@@ -49,7 +52,20 @@ export type StyleChoice = {
   perspective?: string;
 };
 
-export type PickerFamily = Pick<CatalogFamily, 'id' | 'label'> & { suggested: boolean };
+export type PickerFamily = Pick<CatalogFamily, 'id' | 'label' | 'thumbnail'> & {
+  suggested: boolean;
+  packCount: number;
+};
+
+export function initialVisualPath(familyId?: string): string[] {
+  if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
+  if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
+  if (familyId === 'photoreal') return ['visual', 'hd'];
+  // Stylized 3D spans both existing low-poly and HD browser buckets.
+  if (familyId === 'stylized-3d') return ['visual'];
+  if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
+  return ['visual'];
+}
 
 export function useCatalog() {
   return useQuery({
@@ -60,16 +76,18 @@ export function useCatalog() {
   });
 }
 
+/** The board always shows an asset still: the chosen look's, else the first look that has one. */
+export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
+  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+}
+
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
-  return families.flatMap((family) => {
-    if (!family.creationChoice) return [];
-    return family.sets.length === 0 ? [choiceForFamily(family)] : family.sets.map((set) => choiceFor(family, set));
-  });
+  return families.filter((family) => family.creationChoice).flatMap(lookChoices);
 }
 
 /** Adjust can browse every available set, including families not offered as an initial art choice. */
 export function adjustStyleChoices(families: CatalogFamily[]): StyleChoice[] {
-  const all = styleChoices(families.map((family) => ({ ...family, creationChoice: true })));
+  const all = families.flatMap((family) => choicesFor(family, family.sets));
   for (const family of families) {
     if (!family.sets.length) continue;
     const covered = new Set(family.sets.flatMap((set) => set.packs.map((pack) => pack.id)));
@@ -83,16 +101,36 @@ export function pickerFamilies(families: CatalogFamily[], suggestedTags: readonl
   const suggested = (id: string) => setsForFamily(families, id, suggestedTags).some(isSuggested(suggestedTags));
   return families
     .filter((family) => family.creationChoice && setsForFamily(families, family.id).length > 0)
-    .sort((a, b) => Number(suggested(b.id)) - Number(suggested(a.id)))
     .map((family) => ({
       id: family.id,
       label: familyLabel(family),
+      thumbnail: family.thumbnail,
       suggested: suggested(family.id),
+      packCount: new Set([...family.packs, ...family.sets.flatMap((set) => set.packs)].map((pack) => pack.id)).size,
     }));
 }
 
+/** Resolve an old picker alias against today's set memberships before displaying the selected look. */
+export function pickedLook(families: CatalogFamily[], selected?: string, preferred?: string) {
+  if (!selected) return undefined;
+  const alias =
+    preferred && setsForFamily(families, preferred).some((set) => set.id === selected)
+      ? families.find((family) => family.id === preferred)
+      : undefined;
+  const family =
+    alias ??
+    families.find(
+      (candidate) =>
+        candidate.creationChoice &&
+        (candidate.id === canonicalStyleFamily(selected) || candidate.sets.some((set) => set.id === selected)),
+    );
+  return family && { id: family.id, label: familyLabel(family) };
+}
+
 function familyLabel(family: CatalogFamily): string {
-  return family.id === 'isometric-2d' ? 'Isometric' : family.label;
+  if (family.id === 'isometric-2d') return 'Isometric';
+  if (family.id === 'photoreal') return 'Realistic 3D';
+  return family.label;
 }
 
 export function setsForFamily(
@@ -102,12 +140,25 @@ export function setsForFamily(
 ): StyleChoice[] {
   const family = families.find((candidate) => candidate.id === familyId && candidate.creationChoice);
   if (!family) return [];
-  const direct = family.sets.length > 0 ? family.sets.map((set) => choiceFor(family, set)) : [choiceForFamily(family)];
+  const direct = lookChoices(family);
   const aliased = families.flatMap((owner) =>
-    owner.sets.filter((set) => set.pickerFamilies.includes(familyId)).map((set) => choiceFor(owner, set)),
+    owner.sets
+      .filter((set) => set.creationChoice !== false && set.pickerFamilies.includes(familyId))
+      .map((set) => choiceFor(owner, set)),
   );
   const choices = [...new Map([...direct, ...aliased].map((choice) => [choice.id, choice])).values()];
   return suggestFirst(choices, suggestedTags);
+}
+
+function lookChoices(family: CatalogFamily): StyleChoice[] {
+  return choicesFor(
+    family,
+    family.sets.filter((set) => set.creationChoice !== false),
+  );
+}
+
+function choicesFor(family: CatalogFamily, sets: CatalogSet[]): StyleChoice[] {
+  return sets.length ? sets.map((set) => choiceFor(family, set)) : [choiceForFamily(family)];
 }
 
 const packSuggested = (tags: readonly string[]) => (pack: CatalogPack) =>
@@ -115,7 +166,7 @@ const packSuggested = (tags: readonly string[]) => (pack: CatalogPack) =>
 
 export const isSuggested = (tags: readonly string[]) => (choice: StyleChoice) => choice.packs.some(packSuggested(tags));
 
-/** The picked genre's suggested packs first (#1540): tagged packs lead each style, and styles holding them lead. */
+/** The picked genre's suggested packs first (#1540): tagged packs lead each set, and sets holding them lead. */
 function suggestFirst(choices: StyleChoice[], tags: readonly string[]): StyleChoice[] {
   if (tags.length === 0) return choices;
   const rank =
@@ -132,7 +183,6 @@ function choiceForFamily(family: CatalogFamily): StyleChoice {
     id: family.id,
     label: family.label,
     familyId: family.id,
-    familyLabel: familyLabel(family),
     views: family.views,
     packs: family.packs,
     ...(family.dimension === '3d' ? { perspective: '3d' } : {}),
@@ -144,7 +194,6 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
     id: set.id,
     label: set.label,
     familyId: family.id,
-    familyLabel: familyLabel(family),
     views: family.views,
     packs: set.packs,
     ...(set.showcase
@@ -155,7 +204,7 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
 }
 
 async function fetchStyleFamilies(): Promise<CatalogFamily[]> {
-  const response = await fetch('/api/catalog/style-families', { credentials: 'include' });
+  const response = await fetch(apiUrl('/api/catalog/style-families'), { credentials: 'include' });
   if (!response.ok) throw new Error(`catalog ${response.status}`);
   type ApiPack = Omit<CatalogPack, 'thumbnailUrl'> & { thumbnailId: string | null };
   type ApiFamily = Omit<CatalogFamily, 'packs' | 'sets'> & {

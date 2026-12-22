@@ -16,6 +16,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Github, batchBranch, isSha, type Candidate, type Pull } from './core-batch-github.ts';
+import { queueTickets } from './core-batch-queue.ts';
+import { restackOpen } from './restack-discovery.ts';
 
 type Batch = {
   branch: string;
@@ -37,8 +39,9 @@ const logDir = join(state, 'logs');
 const options = process.argv.slice(2);
 const dryRun = options.includes('--dry-run');
 const includePC = options.includes('--include-pc');
+const maxSize = Number(process.env.CORE_BATCH_MAX_SIZE ?? 4);
 const protectedPath =
-  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/core-batch|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
+  /^(?:\.github\/|\.claude\/|\.codex\/|executor\/|ops\/executor\/(?:core-batch|restack|host-steps\.ts$|ship-on-green\.ts$)|scripts\/[^/]*merge)|(?:^|\/)(?:\.env[^/]*|AGENTS\.md|CLAUDE\.md)$|(?:^|\/)skills\//;
 const scratchGitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 let scratch = '';
 
@@ -53,7 +56,6 @@ function git(repo: string, ...args: string[]) {
 function readState<T>(file: string): T | undefined {
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : undefined;
 }
-
 function writeState(file: string, value: unknown) {
   const tmp = `${file}.${id}`;
   writeFileSync(tmp, JSON.stringify(value), { mode: 0o600, flag: 'wx' });
@@ -63,13 +65,11 @@ function writeState(file: string, value: unknown) {
 function remoteUrl() {
   return remote === 'origin' ? git(root, 'remote', 'get-url', 'origin') : remote;
 }
-
 function remoteMain() {
   const sha = git(root, 'ls-remote', '--refs', remoteUrl(), 'refs/heads/main').split(/\s/)[0];
   if (!isSha(sha)) throw new Error('could not resolve remote main');
   return sha;
 }
-
 function remoteMatches(batch: Batch) {
   const expected = new Map<string, string>([
     ['refs/heads/main', batch.base],
@@ -89,13 +89,11 @@ function remoteMatches(batch: Batch) {
 }
 
 function newScratch() {
-  scratch = mkdtempSync(join(state, 'run-'));
-  const repo = join(scratch, 'git');
-  mkdirSync(repo);
+  scratch ||= mkdtempSync(join(state, 'run-'));
+  const repo = mkdtempSync(join(scratch, 'git-'));
   git(repo, 'init', '--bare', '--template=', '-q');
   return repo;
 }
-
 function isAncestor(repo: string, ancestor: string, descendant: string) {
   const result = spawnSync('git', ['-C', repo, 'merge-base', '--is-ancestor', ancestor, descendant]);
   if (result.status !== 0 && result.status !== 1) throw new Error('could not verify merge ancestry');
@@ -105,8 +103,7 @@ function isAncestor(repo: string, ancestor: string, descendant: string) {
 function embeddedPull(repo: string, base: string, head: string, members: Candidate[], open: Pull[]) {
   return open.find(
     (pr) =>
-      !pr.head.ref.startsWith(batchBranch) &&
-      pr.head.repo?.full_name.toLowerCase() === github.repo.toLowerCase() &&
+      !(pr.head.repo?.full_name.toLowerCase() === github.repo.toLowerCase() && pr.head.ref.startsWith(batchBranch)) &&
       !members.some((member) => member.number === pr.number) &&
       isSha(pr.head.sha) &&
       spawnSync('git', ['-C', repo, 'cat-file', '-e', `${pr.head.sha}^{commit}`]).status === 0 &&
@@ -175,19 +172,28 @@ function hostedRed(batch: Batch, runUrl?: string) {
   }
 }
 
+function finishLanding(batch: Batch, number: number, mergeSha: string | null | undefined) {
+  if (!mergeSha || !isSha(mergeSha)) throw new Error(`Batch PR #${number} has no confirmed merge commit`);
+  const waiting = github.verifyBatchMerge(number, mergeSha, batch.base, batch.head, batch.members);
+  if (waiting.length) {
+    console.log(
+      `Batch PR #${number} waiting for GitHub to record member merges: ${waiting.map((pr) => `#${pr}`).join(' ')}`,
+    );
+    return;
+  }
+  console.log(
+    `Batch PR #${number} landed at ${mergeSha}: ${batch.members.map(({ number }) => `#${number}`).join(' ')}`,
+  );
+  retire(batch);
+}
+
 function handlePending(batch: Batch, open: Pull[]) {
   const found = open.find((pr) => pr.head.ref === batch.branch && pr.head.sha === batch.head);
   const pr = batch.pr ? github.pull(batch.pr) : found;
   if (pr?.merged) {
-    console.log(`Batch PR #${pr.number} already merged`);
-    retire(batch, pr);
-    return;
+    return finishLanding(batch, pr.number, pr.merge_commit_sha);
   }
   const main = remoteMain();
-  if (pr && main === batch.head) {
-    console.log(`Batch PR #${pr.number} landed and is waiting for GitHub to record the merge`);
-    return;
-  }
   if (pr?.state === 'closed' || main !== batch.base) {
     if (pr?.state === 'open') {
       const comparison = github.api<{ merge_base_commit: { sha: string } }>(`compare/${batch.head}...${main}`);
@@ -195,7 +201,12 @@ function handlePending(batch: Batch, open: Pull[]) {
     }
     console.log('Batch retired because main advanced or its PR closed');
     retire(batch, pr);
-    return;
+    return true;
+  }
+  if (batch.members.length > maxSize) {
+    console.log('Batch retired because it exceeds CORE_BATCH_MAX_SIZE');
+    retire(batch, pr);
+    return true;
   }
   if (
     pr &&
@@ -253,46 +264,24 @@ function handlePending(batch: Batch, open: Pull[]) {
   }
   const repo = newScratch();
   git(repo, 'fetch', '-q', '--no-tags', '--', remoteUrl(), `refs/heads/${batch.branch}:refs/heads/batch`);
-  if (git(repo, 'rev-parse', 'refs/heads/batch') !== batch.head || !isAncestor(repo, batch.base, batch.head)) {
+  if (git(repo, 'rev-parse', 'refs/heads/batch') !== batch.head || !isAncestor(repo, batch.base, batch.head))
+    return retire(batch, pr);
+  const currentPulls = github.pulls();
+  if (!github.hostStepsReady(batch.members, currentPulls)) return retire(batch, pr);
+  const embedded = embeddedPull(repo, batch.base, batch.head, batch.members, currentPulls);
+  if (embedded) {
+    console.log(`Batch carries unselected PR #${embedded.number}`);
     retire(batch, pr);
     return;
   }
-  const embedded = embeddedPull(repo, batch.base, batch.head, batch.members, github.pulls());
-  if (embedded || !remoteMatches(batch)) {
-    if (embedded) console.log(`Batch carries unselected PR #${embedded.number}`);
+  // A matched PR head alone does not guard against main moving during the merge request.
+  github.requireFreshMain();
+  if (!remoteMatches(batch)) {
     console.log(`Batch PR #${pr.number} retired because main or a member ref advanced`);
     retire(batch, pr);
-    return;
+    return true;
   }
-  // Push only the checked PR head as a fast-forward. The lease adds a server-side
-  // base comparison that the PR merge endpoint cannot provide.
-  git(repo, 'push', `--force-with-lease=refs/heads/main:${batch.base}`, remoteUrl(), `${batch.head}:refs/heads/main`);
-  console.log(
-    `Batch PR #${pr.number} landed at ${batch.head}: ${batch.members.map(({ number }) => `#${number}`).join(' ')}`,
-  );
-}
-
-function queueTickets(): number[] {
-  const queueFile = process.env.CORE_BATCH_QUEUE_FILE;
-  if (queueFile) return readFileSync(queueFile, 'utf8').split(/\s+/).filter(Boolean).map(Number);
-  try {
-    const snapshot = JSON.parse(
-      execFileSync(process.env.CORE_BATCH_AIUR_CLI ?? 'aiur-main', ['queue', 'show', '--json'], {
-        cwd: process.env.CORE_BATCH_AIUR_ROOT ?? root,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        maxBuffer: 16 * 1024 * 1024,
-        timeout: 60_000,
-      }),
-    ) as { schema_version: number; status: string; queues: { items: { number: number }[] }[] };
-    if (snapshot.schema_version === 1 && ['running', 'writes_paused'].includes(snapshot.status)) {
-      // Aiur emits rank-ordered sets and their members in planner order.
-      return snapshot.queues.flatMap((queue) => queue.items.map((item) => item.number));
-    }
-  } catch {
-    throw new Error('could not read the ranked Aiur queue with `queue show --json`');
-  }
-  throw new Error('ranked Aiur queue is unavailable or has an unsupported format');
+  finishLanding(batch, pr.number, github.mergeBatch(pr.number, batch.head));
 }
 
 function ordered(pulls: Pull[], base: string) {
@@ -300,7 +289,7 @@ function ordered(pulls: Pull[], base: string) {
     .map((pull) => github.candidate(pull, includePC))
     .filter((pr): pr is Candidate => Boolean(pr && !existsSync(redFile(base, pr))));
   if (!candidates.length) return candidates;
-  const queue = queueTickets();
+  const queue = queueTickets(root);
   if (queue.some((ticket) => !Number.isSafeInteger(ticket) || ticket < 1))
     throw new Error('invalid ranked queue ticket number');
   const ranks = new Map([...new Set(queue)].map((ticket, index) => [ticket, index]));
@@ -407,9 +396,8 @@ function runChecks(repo: string, head: string, base: string, members: Candidate[
   }
 }
 
-function build(base: string, candidates: Candidate[], open: Pull[]) {
-  const { repo, eligible } = sourceTree(base, candidates);
-  const approved = eligible.filter((member) => {
+function approvedCandidates(repo: string, base: string, eligible: Candidate[]) {
+  return eligible.filter((member) => {
     const reviews = github.reviews(member.number, member.sha);
     const changed = git(repo, 'diff', '--name-only', '--no-renames', '-z', `${base}...${member.sha}`).split('\0');
     member.needsApproval = changed.some((path) => protectedPath.test(path));
@@ -419,6 +407,11 @@ function build(base: string, candidates: Candidate[], open: Pull[]) {
     }
     return true;
   });
+}
+
+function build(base: string, candidates: Candidate[], open: Pull[]) {
+  const { repo, eligible } = sourceTree(base, candidates);
+  const approved = approvedCandidates(repo, base, eligible);
   const hosted = readState<string[]>(join(state, `hosted-${base}.json`)) ?? [];
   let index = 0;
   let baseGreen: boolean | undefined;
@@ -443,6 +436,7 @@ function build(base: string, candidates: Candidate[], open: Pull[]) {
       if (merged) {
         set.push(member);
         head = merged;
+        if (prefix.length + set.length === maxSize) break;
       } else if (head === base || !merge(repo, base, member)) {
         sendBack(
           base,
@@ -515,14 +509,18 @@ function main() {
   if (options.some((arg) => arg !== '--dry-run' && arg !== '--include-pc')) {
     throw new Error('usage: core-batch.sh [--dry-run] [--include-pc]');
   }
-  const open = github.pulls();
+  if (!Number.isSafeInteger(maxSize) || maxSize < 1) throw new Error('CORE_BATCH_MAX_SIZE must be a positive integer');
+  let open = github.pulls();
   const batch = readState<Batch>(pending);
   if (batch && !dryRun) {
-    handlePending(batch, open);
-    return;
+    if (!handlePending(batch, open)) return;
+    open = github.pulls();
   }
   const base = remoteMain();
-  const candidates = ordered(open, base);
+  const restack = restackOpen(github, open, base, remoteUrl(), state, dryRun);
+  open = restack.open;
+  const eligible = open.filter((pull) => !restack.held.has(pull.number));
+  const candidates = ordered(eligible, base);
   console.log(`Core batch on ${base}: [${candidates.map(({ number }) => number).join(' ')}]`);
   if (candidates.length && !dryRun) build(base, candidates, open);
 }

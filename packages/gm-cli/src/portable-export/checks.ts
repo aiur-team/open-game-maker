@@ -46,7 +46,7 @@ function report<T extends z.ZodType>(schema: T, output: string, name: string): z
 
 export async function checkExportRights(ctx: GmContext, cwd: string) {
   const name = 'check assets';
-  const child = await runExportCheck(ctx, name, { export: 'shareable' }, cwd);
+  const child = await runExportCheck({ ...ctx, inventorySourceRoot: ctx.cwd }, name, { export: 'shareable' }, cwd);
   const verdict = report(BoundaryVerdict, child.output, name);
   if (child.status !== EXIT.ok || !verdict.allowed || verdict.reasons.length !== 0) {
     const details = verdict.reasons.map(({ detail }) => detail);
@@ -69,7 +69,7 @@ export async function checkExportProfile(ctx: GmContext, cwd: string, profile: P
 
 export async function buildExportAssets(ctx: GmContext, cwd: string, tier: string): Promise<void> {
   const child = await runExportCheck(
-    ctx,
+    { ...ctx, inventorySourceRoot: ctx.cwd },
     'build assets',
     { tier, out: 'public/a', 'no-cache': true, strict: true },
     cwd,

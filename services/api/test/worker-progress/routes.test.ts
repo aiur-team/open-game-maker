@@ -8,12 +8,12 @@ import { recordReview } from '../../src/reviews/store.js';
 import { markReviewAnswered, observeReviewState } from '../../src/review-rounds/answer-guard.js';
 import { describe, expect, it, vi } from 'vitest';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
+import { plain } from './plain-conversation.js';
 
 const user = 'u_60000000-0000-4000-8000-000000000001';
 const outsider = 'u_60000000-0000-4000-8000-000000000002';
 const game = 'g_60000000-0000-4000-8000-000000000001';
 const at = '2026-11-01T00:00:00.000Z';
-
 describe('worker progress route', () => {
   it('returns empty progress and commands for a game without a repository', async () => {
     const deps = makeDeps();
@@ -242,7 +242,7 @@ describe('worker progress route', () => {
     const ownConversation = await app.request(`/api/v1/games/${game}/tickets/11/conversation`, {
       headers: asUser(user),
     });
-    expect(await ownConversation.json()).toEqual({
+    expect(plain(await ownConversation.json())).toEqual({
       messages: [{ text: 'A creator message' }, { text: 'Working' }, { text: 'Worker reply' }],
       workerUnavailable: false,
     });
@@ -280,7 +280,7 @@ describe('worker progress route', () => {
     const reviewedConversation = await app.request(`/api/v1/games/${game}/tickets/12/conversation`, {
       headers: asUser(user),
     });
-    expect((await reviewedConversation.json()).messages).toContainEqual({
+    expect(plain(await reviewedConversation.json()).messages).toContainEqual({
       text: 'Liked Option A: Favorite\nMore contrast',
       actor: 'creator',
     });
@@ -295,7 +295,7 @@ describe('worker progress route', () => {
     const previewConversation = await app.request(`/api/v1/games/${game}/tickets/12/conversation`, {
       headers: asUser(user),
     });
-    expect((await previewConversation.json()).messages).toContainEqual({
+    expect(plain(await previewConversation.json()).messages).toContainEqual({
       actor: 'creator',
       text: 'Preview: soften edges',
     });
@@ -320,7 +320,7 @@ describe('worker progress route', () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
     progress.mockRejectedValueOnce(new Error('daemon unavailable'));
     const offline = await app.request(`/api/v1/games/${game}/tickets/12/conversation`, { headers: asUser(user) });
-    expect(await offline.json()).toEqual({
+    expect(plain(await offline.json())).toEqual({
       messages: [
         { text: 'A creator message' },
         { text: 'Hello worker' },
@@ -333,7 +333,7 @@ describe('worker progress route', () => {
     expect(sendMessage).toHaveBeenLastCalledWith('12', 'Hello worker', 'message-2', expect.any(AbortSignal), []);
     deps.db.update(schema.games).set({ githubRepo: 'new-repo' }).where(eq(schema.games.id, game)).run();
     const relinked = await app.request(`/api/v1/games/${game}/tickets/12/conversation`, { headers: asUser(user) });
-    expect((await relinked.json()).messages).not.toContainEqual({ text: 'Hello worker' });
+    expect(plain(await relinked.json()).messages).not.toContainEqual({ text: 'Hello worker' });
     deps.db.update(schema.games).set({ githubRepo: 'shared' }).where(eq(schema.games.id, game)).run();
     const image = await deps.blobStore.put(new Uint8Array([1, 2, 3]), 'image/png');
     const chatKey = `ticket:${game}:owner/shared:12`;
@@ -344,7 +344,7 @@ describe('worker progress route', () => {
       )
       .run('a_legacy', chatKey, user, 'm_legacy', 'image', 'sky.png', 'image/png', image.hash, 3, at);
     const withImage = await app.request(`/api/v1/games/${game}/tickets/12/conversation`, { headers: asUser(user) });
-    expect((await withImage.json()).messages).toContainEqual({
+    expect(plain(await withImage.json()).messages).toContainEqual({
       text: 'Image',
       images: [
         { name: 'sky.png', id: image.hash, url: `https://app.example.test/blobs/sha256/${image.hash.slice(7)}` },

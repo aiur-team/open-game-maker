@@ -3,6 +3,7 @@ import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/co
 
 import { Icon } from '../../../components/Icon';
 import { GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
+import { apiMediaProps } from '../../../lib/api/origin';
 import { pushToast } from '../../../lib/notify/slice';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 import { editorSfx } from '../sfx';
@@ -568,9 +569,8 @@ function MapEditorReady({
 }
 
 function Thumb({ sprites, asset }: { sprites: Sprites; asset: string }) {
-  const model = sprites[asset]?.model;
+  const { model, facings } = sprites[asset] ?? {};
   if (model) return <SceneryThumbnail url={model} />;
-  const facings = sprites[asset]?.facings;
   const url = facings?.E ?? (facings ? Object.values(facings)[0] : undefined);
-  return url ? <img src={url} alt="" loading="lazy" draggable={false} /> : null;
+  return url ? <img {...apiMediaProps(url)} alt="" loading="lazy" draggable={false} /> : null;
 }

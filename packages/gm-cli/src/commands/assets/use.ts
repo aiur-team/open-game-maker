@@ -9,13 +9,13 @@ import {
   type LibrarySourceFile,
 } from '@ogm/asset-cards/lock-entry';
 import { ATLAS_PACK, isAtlasSpriteId, loadIdIndex, packOf, type ResolvedCard } from '@ogm/asset-cards/lookup';
-import { povIdSchema, styleFamilyIdSchema, type AssetsLock, type LockEntry } from '@ogm/contracts/assets';
+import type { AssetsLock, LockEntry } from '@ogm/contracts/assets';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { repoVisibility, requireAssetsRoot, resolveContainedPath } from '../../context.js';
 import { renderGameCredits } from '../../credits.js';
-import { readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
-import { repoPaths } from '../../resolve.js';
+import { newLock, readLock, sha256File, upsertLock, writeGeneratedText, writeLock } from '../../lock.js';
+import { isLibraryVendor, repoPaths } from '../../resolve.js';
 import { refusalsForUse, type Refusal } from '../../rules.js';
 
 type CopySource = { source: string; destination: string; sha256: string };
@@ -126,7 +126,7 @@ async function vendorFiles(cwd: string, copies: CopySource[]): Promise<Array<{ p
 
 export const command: GmCommand = {
   name: 'assets use',
-  summary: 'reference library assets from this game and update the rights lock and credits',
+  summary: 'reference assets and update credits; Pixel Art Atlas rows auto-copy and must not be used',
   usage: '<id...> [-f picks.txt] [--placeholder] [--exception reason] [--refresh] [--vendor [--dest assets]]',
   example: 'assets use t1:kenney-mini-dungeon/character-orc@2.0 --family chunky-low-poly --pov iso',
   flags: {
@@ -134,7 +134,7 @@ export const command: GmCommand = {
     vendor: {
       type: 'boolean',
       default: false,
-      help: 'copy the files into the repo (only assets whose rights allow free redistribution)',
+      help: 'copy files with free redistribution rights; never copy library pack assets',
     },
     dest: { type: 'string', default: 'assets', help: 'relative destination directory for --vendor' },
     placeholder: { type: 'boolean', default: false, help: 'allow placeholder-only rights' },
@@ -148,26 +148,17 @@ export const command: GmCommand = {
     const assetsRoot = requireAssetsRoot(ctx);
     let lock = await readLock(ctx.cwd);
     let ids = await idsFromArgs(ctx.cwd, args, flags.file);
-    if (ids.length === 0 && flags.refresh === true && lock !== null) {
+    if (ids.length === 0 && flags.refresh === true && lock !== null)
       ids = lock.assets.filter((entry) => !entry.id.startsWith('t3:')).map((entry) => entry.id);
-    }
+    const vendor = flags.vendor === true;
     if (ids.length === 0) throw new UsageError('no asset id given', 'gm assets use <id...>');
+    if (vendor && ids.some(isLibraryVendor))
+      throw new UsageError('library assets must be referenced, not vendored', 'gm assets use <id>');
     const index = await loadIdIndex(assetsRoot, [...ids, ...(lock?.assets.map((entry) => entry.id) ?? [])]);
     const byId = new Map(index.cards.map((card) => [card.id, card]));
 
-    if (lock === null) {
-      const family = styleFamilyIdSchema.safeParse(flags.family);
-      const pov = povIdSchema.safeParse(flags.pov);
-      if (!family.success || !pov.success) {
-        throw new UsageError(
-          'a new lock needs valid --family and --pov values',
-          'gm assets use <id> --family <family> --pov <pov>',
-        );
-      }
-      lock = { version: 1, family: family.data, pov: pov.data, assets: [] };
-    }
+    lock ??= newLock(flags.family, flags.pov);
 
-    const vendor = flags.vendor === true;
     const visibility = await repoVisibility(ctx.cwd);
     const exception = typeof flags.exception === 'string' ? flags.exception.trim() : undefined;
     if (exception === '') {
@@ -257,7 +248,7 @@ export const command: GmCommand = {
         });
         continue;
       }
-      if (flags.refresh === true && existing) {
+      if (flags.refresh === true && existing && card.generated?.method !== 'receipt') {
         accepted.push({ card, files: [], existing, familyException, credit: metadata.credit, destinationRoot: null });
         continue;
       }

@@ -1,4 +1,7 @@
 import { readFileSync } from 'node:fs';
+import { contentOf, type Content } from './taxonomy-content.js';
+
+export { isMonsterSubject, MONSTER_SUBJECTS } from './taxonomy-content.js';
 
 /** Navigation vocabulary. Style families and packs are supplied by catalogue metadata. */
 export const TAXONOMY = JSON.parse(readFileSync(new URL('../data/taxonomy.v1.json', import.meta.url), 'utf8')) as {
@@ -13,8 +16,7 @@ export const TAXONOMY = JSON.parse(readFileSync(new URL('../data/taxonomy.v1.jso
 type Label = { id: string; label: string };
 type View = 'iso' | 'topdown' | 'side';
 type Look = 'pixel-art' | 'low-poly' | 'hd' | '2d';
-type Content = 'characters' | 'monsters' | 'environment' | 'items' | 'ui';
-type AudioKind = 'music' | 'sfx' | 'ambience';
+type AudioKind = 'music' | 'sfx' | 'ambience' | 'voice';
 
 /** Facts about one asset, after the card's permitted collection inheritance has been resolved. */
 export type TaxonomyEvidence = {
@@ -70,63 +72,7 @@ const visualKinds = new Set([
 const imageKinds = new Set(['sprite', 'sheet', 'tile', 'map', 'vfx', 'effect', 'ui', 'ui-kit', 'font']);
 const views = new Set<string>(['iso', 'topdown', 'side']);
 const knownViews = new Set<string>(['iso', 'topdown', 'side', 'front', 'three-quarter']);
-export const MONSTER_SUBJECTS = [
-  'monster',
-  'monsters',
-  'orc',
-  'orcs',
-  'goblin',
-  'goblins',
-  'zombie',
-  'zombies',
-  'demon',
-  'demons',
-  'dragon',
-  'dragons',
-  'ogre',
-  'ogres',
-  'troll',
-  'trolls',
-  'skeleton',
-  'skeletons',
-  'ghost',
-  'ghosts',
-  'vampire',
-  'vampires',
-  'werewolf',
-  'werewolves',
-  'ghoul',
-  'ghouls',
-  'slime',
-  'golem',
-  'golems',
-] as const;
-const monsterSubjects = new Set<string>(MONSTER_SUBJECTS);
-export function isMonsterSubject(subject: string): boolean {
-  return monsterSubjects.has(subject.trim().toLowerCase());
-}
 const unique = (values: readonly string[]) => [...new Set(values.filter(Boolean))].sort();
-
-function contentOf(
-  kind: string,
-  subkind: string,
-  roles: readonly string[],
-  subjects: readonly string[],
-): Content | null {
-  if (kind === 'ui' || kind === 'ui-kit' || kind === 'font') return 'ui';
-  if (subkind === 'monster') return 'monsters';
-  if (['character', 'creature', 'humanoid'].includes(subkind) && subjects.some(isMonsterSubject)) return 'monsters';
-  if (['character', 'hero', 'npc'].includes(subkind)) return 'characters';
-  if (
-    ['environment', 'terrain', 'building', 'nature', 'kit', 'background', 'tile', 'map'].includes(subkind) ||
-    kind === 'map' ||
-    kind === 'tile'
-  )
-    return 'environment';
-  if (['item', 'prop', 'weapon', 'food', 'pickup'].includes(subkind)) return 'items';
-  if (roles.includes('hero') || roles.includes('npc')) return 'characters';
-  return null;
-}
 
 /** Classify only supported facts: absence is unknown, not an invented tag. */
 export function classifyTaxonomy(evidence: TaxonomyEvidence): TaxonomyAssignment {
@@ -142,23 +88,25 @@ export function classifyTaxonomy(evidence: TaxonomyEvidence): TaxonomyAssignment
     else if (evidence.pixelArt === true || evidence.styleFamily === 'pixel-art') look = 'pixel-art';
     else if (['chunky-low-poly', 'detailed-low-poly', 'simple-low-poly'].includes(evidence.styleFamily ?? ''))
       look = 'low-poly';
-    else if (evidence.styleFamily === 'photoreal') look = 'hd';
+    else if (evidence.styleFamily === 'photoreal' || evidence.styleFamily === 'stylized-3d') look = 'hd';
     else if (imageKinds.has(kind) || evidence.styleFamily === 'isometric-2d') look = '2d';
   }
   const audioDetail = (kind === 'audio' ? subkind : kind).split('/')[0];
-  const audioKind: AudioKind | null = ['music', 'sfx', 'ambience'].includes(audioDetail)
+  const audioKind: AudioKind | null = ['music', 'sfx', 'ambience', 'voice'].includes(audioDetail)
     ? (audioDetail as AudioKind)
     : null;
   const pov = unique(evidence.pov ?? []);
   const is3d = kind === 'model' || kind === 'anim' || kind === 'animation';
-  // The former family name is itself view evidence only when it does not
-  // conflict with a more specific sprite view or an alternate pack view.
+  // The former family name supplies view evidence only without a conflicting sprite or pack view.
   const legacyView =
     evidence.styleFamily === 'isometric-2d' && pov.every((value) => value === 'iso') ? 'iso' : undefined;
   const drawnView = evidence.drawnView ?? legacyView;
   const family =
     evidence.set ??
     (evidence.styleFamily !== 'isometric-2d' && evidence.styleFamily !== 'any' ? evidence.styleFamily : undefined);
+  const content = visual
+    ? contentOf(kind, subkind, evidence.roles ?? [], evidence.subjects ?? [], evidence.pack)
+    : null;
   return {
     id: evidence.id,
     pack: evidence.pack,
@@ -167,7 +115,7 @@ export function classifyTaxonomy(evidence: TaxonomyEvidence): TaxonomyAssignment
     dimension: visual ? (is3d ? '3d' : '2d') : null,
     look,
     family: visual ? (family ?? null) : null,
-    content: visual ? contentOf(kind, subkind, evidence.roles ?? [], evidence.subjects ?? []) : null,
+    content,
     audioKind: audio ? audioKind : null,
     audioStyles: audio ? unique([...(evidence.genres ?? []), ...(evidence.moods ?? [])]) : [],
     views: visual && !is3d && drawnView && views.has(drawnView) ? [drawnView as View] : [],

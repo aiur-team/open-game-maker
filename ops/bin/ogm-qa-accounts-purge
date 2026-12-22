@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Deletes every QA account except the fixed ones, with their games, sessions and grants, and archives the bug
+// reports any QA account filed (#2953). It backs the database up first. Without --apply it only prints what it would do.
+//
+// usage: ogm-qa-accounts-purge [--apply]
+//
+// Reads OGM_DATA_DIR, OGM_APP_ORIGIN, OGM_QA_EMAILS, OGM_MAINTAINER_EMAILS and OGM_INSTANCE_OWNER_ID from api.env.
+// exit 0 done; 1 failed; 64 bad usage; 65 no database or origin.
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const stop = (message, code) => {
+  console.error(`ogm-qa-accounts-purge: ${message}`);
+  process.exit(code);
+};
+const args = process.argv.slice(2);
+if (args.some((arg) => arg !== '--apply')) stop('usage: ogm-qa-accounts-purge [--apply]', 64);
+const apply = args.includes('--apply');
+
+const envDir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
+let text = '';
+try {
+  text = readFileSync(join(envDir, 'api.env'), 'utf8');
+} catch {}
+const env = Object.fromEntries(
+  text.split(/\r?\n/u).flatMap((line) => {
+    const match = /^([A-Z][A-Z0-9_]*)=(.*)$/u.exec(line);
+    return match ? [[match[1], match[2].replace(/^"(.*)"$/u, '$1')]] : [];
+  }),
+);
+const list = (value) =>
+  new Set(
+    (value ?? '')
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean),
+  );
+const dbPath = join(env.OGM_DATA_DIR ?? '', 'ogm.sqlite3');
+if (!env.OGM_DATA_DIR || !env.OGM_APP_ORIGIN || !existsSync(dbPath))
+  stop(`${envDir}/api.env needs OGM_APP_ORIGIN and an OGM_DATA_DIR holding ogm.sqlite3`, 65);
+const host = new URL(env.OGM_APP_ORIGIN).hostname;
+const fixed = new Set(['admin', 'maker', 'player', 'qa'].map((role) => `qa-health-${role}@${host}`));
+const configured = list(env.OGM_QA_EMAILS);
+const maintainers = list(env.OGM_MAINTAINER_EMAILS);
+
+const repo = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const Database = createRequire(join(repo, 'packages/db/package.json'))('better-sqlite3');
+const db = new Database(dbPath, { fileMustExist: true });
+db.pragma('foreign_keys = ON');
+db.pragma('busy_timeout = 10000');
+
+const users = db.prepare('SELECT id, lower(email) AS email FROM user').all();
+const allowed = db.prepare('SELECT email, added_by AS addedBy FROM allowed_users').all();
+const marked = new Set(
+  db
+    .prepare('SELECT lower(email) AS email FROM qa_users')
+    .all()
+    .map((row) => row.email),
+);
+const added = new Map(allowed.map((row) => [row.email, row.addedBy]));
+const hostAddress = (email) => email.endsWith(`@${host}`) && /^qa(?:[-+._][^@]*)?@/u.test(email);
+const isQa = (email) => {
+  const by = added.get(email);
+  return (
+    marked.has(email) ||
+    by === 'qa' ||
+    by === 'qa-health' ||
+    Boolean(by?.includes(':qa:')) ||
+    configured.has(email) ||
+    hostAddress(email)
+  );
+};
+// A person's account is never a candidate, whatever its address looks like.
+const protectedEmails = new Set(users.filter((u) => u.id === env.OGM_INSTANCE_OWNER_ID).map((u) => u.email));
+for (const email of maintainers) protectedEmails.add(email);
+// An account the operator seeded is deleted only when QA code itself marked it.
+for (const [email, by] of added) if (by === 'env' && !marked.has(email)) protectedEmails.add(email);
+const qa = [...new Set([...users.map((u) => u.email), ...added.keys()])].filter(
+  (email) => isQa(email) && !protectedEmails.has(email),
+);
+const doomed = qa.filter((email) => !fixed.has(email)).sort();
+const ids = (emails) => users.filter((u) => emails.includes(u.email)).map((u) => u.id);
+const marks = (values) => values.map(() => '?').join(',') || 'NULL';
+const run = (sql, values) => db.prepare(sql).run(...values).changes;
+const qaIds = ids(qa);
+const doomedIds = ids(doomed);
+const games = db.prepare(`SELECT id, title FROM games WHERE owner_id IN (${marks(doomedIds)})`).all(...doomedIds);
+const reports = db
+  .prepare(`SELECT count(*) AS n FROM reports WHERE approval = 'pending' AND reporter_id IN (${marks(qaIds)})`)
+  .get(...qaIds).n;
+
+console.log(`keep: ${qa.filter((email) => fixed.has(email)).join(', ') || 'none yet'}`);
+console.log(`delete ${doomed.length} account(s): ${doomed.join(', ') || 'none'}`);
+console.log(`delete ${games.length} game(s): ${games.map((g) => `${g.title} (${g.id})`).join(', ') || 'none'}`);
+console.log(`archive ${reports} pending QA bug report(s)`);
+if (!apply) {
+  console.log('dry run; pass --apply to do it');
+  db.close();
+  process.exit(0);
+}
+
+const backup = `${dbPath}.before-qa-purge-${new Date().toISOString().replace(/[:.]/gu, '-')}`;
+await db.backup(backup);
+console.log(`backup ${backup}`);
+
+db.transaction(() => {
+  run(
+    `UPDATE reports SET approval = 'archived' WHERE approval = 'pending' AND reporter_id IN (${marks(qaIds)})`,
+    qaIds,
+  );
+  // Every QA session ends, the kept accounts' too: the next run mints short ones. Passkeys and devices go with them.
+  for (const table of ['session', 'passkey', 'account', 'devices', 'device_pairings'])
+    run(`DELETE FROM ${table} WHERE user_id IN (${marks(qaIds)})`, qaIds);
+  run(`DELETE FROM games WHERE owner_id IN (${marks(doomedIds)})`, doomedIds);
+  for (const table of ['notifications', 'push_subscriptions', 'game_grants', 'game_early_access'])
+    run(`DELETE FROM ${table} WHERE user_id IN (${marks(doomedIds)})`, doomedIds);
+  run(`DELETE FROM game_access WHERE lower(email) IN (${marks(doomed)})`, doomed);
+  run(`DELETE FROM room_members WHERE user_id IN (${marks(doomedIds)})`, doomedIds);
+  const theirs = `SELECT id FROM invitations WHERE lower(email) IN (${marks(doomed)}) OR inviter_id IN (${marks(doomedIds)})`;
+  run(`UPDATE room_members SET invitation_id = NULL WHERE invitation_id IN (${theirs})`, [...doomed, ...doomedIds]);
+  // An invitation another account's access still rests on stays.
+  run(`DELETE FROM invitations WHERE id IN (${theirs}) AND id NOT IN (SELECT source_invite_id FROM game_grants)`, [
+    ...doomed,
+    ...doomedIds,
+  ]);
+  for (const email of doomed) run('DELETE FROM app_meta WHERE key = ?', [`qa-health-account:${email}`]);
+  const state = db.prepare("SELECT value FROM app_meta WHERE key = 'qa:review'").get();
+  if (state && !fixed.has(JSON.parse(state.value).email)) run("DELETE FROM app_meta WHERE key = 'qa:review'", []);
+  run(`DELETE FROM allowed_users WHERE email IN (${marks(doomed)})`, doomed);
+  run(`DELETE FROM user WHERE id IN (${marks(doomedIds)})`, doomedIds);
+})();
+db.close();
+console.log('done');

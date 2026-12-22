@@ -1,0 +1,15 @@
+{
+  "id": "cellar-entrance-inside-cave",
+  "date": "2026-12-16",
+  "quote": "cellar entrance should always be inside cave opening",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3241#issuecomment-7788894741",
+  "scope": "game:goblin-cellar",
+  "topic": "cellar-entrance-placement",
+  "value": "inside-a-cave-opening",
+  "owner_ticket": 3241,
+  "check": {
+    "kind": "review-only",
+    "reason": "Inspect the entrance from the approach and side views to verify that the hatch or stairs sit past the cave mouth and beneath the rock ceiling."
+  },
+  "status": "active"
+}

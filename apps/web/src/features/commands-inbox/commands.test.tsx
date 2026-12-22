@@ -5,6 +5,10 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useCreatorCommands, useCreatorReviewCommands, useGameCommands } from './commands';
 
+vi.mock('../../lib/api/session', () => ({
+  useSession: () => ({ data: { user: { id: 'u_1' }, session: { id: 's_1' } } }),
+}));
+
 const calls: Array<{ url: string; method: string }> = [];
 
 function ReviewCommandsProbe() {
@@ -29,7 +33,7 @@ it('treats a forbidden menu poll as an empty successful inbox', async () => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result } = renderHook(() => useCreatorCommands('family'), { wrapper });
+  const { result } = renderHook(() => useCreatorCommands('player'), { wrapper });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(result.current).toMatchObject({ commands: [], sessions: [], isError: false });
 });
@@ -41,7 +45,7 @@ it('does not contact a refused inbox again until the session changes', async () 
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const { result, rerender } = renderHook(({ sessionId }) => useCreatorCommands('family', sessionId), {
+  const { result, rerender } = renderHook(({ sessionId }) => useCreatorCommands('player', sessionId), {
     wrapper,
     initialProps: { sessionId: 'refused-session' },
   });
@@ -50,6 +54,31 @@ it('does not contact a refused inbox again until the session changes', async () 
   expect(fetcher).toHaveBeenCalledTimes(1);
   rerender({ sessionId: 'fresh-session' });
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+});
+
+it('hides cached review commands when the creator loses authorization', async () => {
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ commands: [{ decision_id: 'report:private' }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    .mockResolvedValueOnce(new Response('{"error":"forbidden"}', { status: 403 }));
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(() => useCreatorReviewCommands('creator-private', false, 'private-session'), {
+    wrapper,
+  });
+  await waitFor(() => expect(result.current.commands).toHaveLength(1));
+  expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get('x-ogm-expected-user-id')).toBe('creator-private');
+  await client.invalidateQueries({ queryKey: ['creator-commands'] });
+  await waitFor(() => expect(result.current.error).toBe(true));
+  expect(result.current.commands).toEqual([]);
 });
 
 it('requests missing media for hidden incomplete Commands from the creator review feed', async () => {

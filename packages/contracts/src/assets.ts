@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
+import { assetProvenanceRecordSchema } from './asset-provenance.js';
 import { assetCreditSchema } from './credits.js';
 
 export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
@@ -18,8 +19,9 @@ export type Tier = z.infer<typeof tierSchema>;
  * 6: lock and manifest entries may name a lazy asset phase.
  * 7: lock and manifest entries may carry Game Maker provenance.
  * 8: manifest model entries may list coarser `lod` files per tier.
+ * 9: lock entries may carry an asset-provenance record (`provenance`).
  */
-export const ASSETS_SCHEMA_MINOR = 8;
+export const ASSETS_SCHEMA_MINOR = 9;
 const minorSchema = z.number().int().min(0).optional();
 
 export const loadPhaseSchema = z.enum(['boot', 'ready', 'stream']);
@@ -34,8 +36,13 @@ export const assetPhaseSchema = z.string().regex(/^(?:boot|lazy:[a-z0-9]+(?:[._-
  * streamed music and budget it under `assetBudgets.lazy.music` when the game tracks one.
  */
 export const SLOT_MUSIC_PHASE = 'lazy:music-slots';
-/** Stream budget in bytes recorded for {@link SLOT_MUSIC_PHASE} when a game tracks none: half the stream-only ceiling. */
+/**
+ * Largest song in bytes that {@link SLOT_MUSIC_PHASE} takes, recorded when a game tracks no budget for it: half the
+ * stream-only ceiling. It holds for each song, because the game downloads one when it plays, never the whole group.
+ */
 export const SLOT_MUSIC_BUDGET = { mobile: 16 * 1024 * 1024, desktop: 32 * 1024 * 1024 } as const;
+/** Most assets one editor change can add to a game's slots. One commit locks them, so all of them get in or none. */
+export const SLOT_ASSET_LIMIT = 100;
 
 export const cacheEntryKindSchema = z.enum([
   'code',
@@ -233,6 +240,7 @@ export const styleFamilyIdSchema = z.enum([
   'chunky-low-poly',
   'detailed-low-poly',
   'simple-low-poly',
+  'stylized-3d',
   'pixel-art',
   'flat-cartoon',
   'isometric-2d',
@@ -241,6 +249,11 @@ export const styleFamilyIdSchema = z.enum([
   'any',
 ]);
 export type StyleFamilyId = z.infer<typeof styleFamilyIdSchema>;
+
+/** Simple low poly's packs now belong to Detailed low poly; keep existing lockfiles readable. */
+export function canonicalStyleFamily(id: string): string {
+  return id === 'simple-low-poly' ? 'detailed-low-poly' : id;
+}
 
 export const povIdSchema = z.enum(['iso', 'topdown', 'side', 'follow', 'fps', 'orbit', 'fixed']);
 export type PovId = z.infer<typeof povIdSchema>;
@@ -255,6 +268,7 @@ export const useSchema = z.enum([
   'derive-audio',
 ]);
 
+/** Game-owned files use `t3:<game-slug>/<normalized-repo-path>`; `path` retains the actual filename. */
 export const lockAssetIdSchema = z
   .string()
   .regex(
@@ -293,6 +307,8 @@ export const lockEntrySchema = z.looseObject({
   derived_from: z.array(lockAssetIdSchema).optional(),
   /** The curated compatibility set (style-families.json) the entry's pack belongs to, when it has one. */
   set: z.string().min(1).optional(),
+  /** The registered provenance receipt of an agent-made output (`gm assets register --receipt`). */
+  provenance: assetProvenanceRecordSchema.optional(),
   added: z.iso.date(),
 });
 
@@ -310,7 +326,7 @@ export const AssetsLockSchema = z
     family: styleFamilyIdSchema,
     pov: povIdSchema,
     /**
-     * Who may play the game. `private` is a family or invite-only game whose builds are served only behind login; a
+     * Who may play the game. `private` is an invite-only game whose builds are served only behind login; a
      * `public` lock may not hold entries whose rights forbid redistribution. Absent means private.
      */
     audience: z.enum(['private', 'public']).optional(),

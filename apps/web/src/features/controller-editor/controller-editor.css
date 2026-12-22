@@ -1,0 +1,49 @@
+.ogm-controller-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-3);
+}
+
+/* Rows keep a phone column on wide screens instead of stretching under a landscape canvas. */
+.ogm-controller-editor > .ogm-controller-rows,
+.ogm-controller-editor > :last-child {
+  inline-size: min(100%, 28rem);
+  align-self: center;
+}
+
+.ogm-controller-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-1);
+}
+
+.ogm-controller-row > :first-child {
+  flex: none;
+  inline-size: 4.5rem;
+  font-family: var(--ogm-font-display);
+}
+
+.ogm-controller-row > :last-child {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.ogm-controller-icon-row {
+  align-items: flex-start;
+}
+
+.ogm-controller-icon-row > :first-child {
+  padding-block-start: var(--ogm-space-2);
+}
+
+.ogm-controller-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ogm-space-1);
+}
+
+.ogm-controller-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+}

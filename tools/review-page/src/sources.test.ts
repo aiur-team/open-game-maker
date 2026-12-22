@@ -1,6 +1,7 @@
 import { isReviewable } from './build.ts';
 import { expect, it } from 'vitest';
-import { collectCommands, collectReviewTickets, feedCards, type Run, type Source } from './sources.js';
+import { feedCards } from './feeds.ts';
+import { collectCommands, collectReviewTickets, type Run, type Source } from './sources.js';
 import { commandMedia, InvalidAudioError, MediaStager } from './media.js';
 
 const source: Source = { key: 'core', checkout: '.', repository: 'example/repo', aiur: 'aiur', decideRepo: 'core' };

@@ -63,6 +63,33 @@ def collection(pid: str, world: str = "fantasy") -> dict:
 
 
 class Reader(unittest.TestCase):
+    def test_mixed_pack_groups_keep_ids_and_use_only_per_source_content(self):
+        pack = self.root / 'packs' / 'smallscaleint-2d-desert-fantasy-tileset'
+        ext = pack / '1.0' / 'extracted'
+        write(ext / 'Characters/Player/Walk.png', png(256, 1024))
+        for name in ('Ground G4', 'Chest A1', 'Misc B4'):
+            for direction in ('E', 'N', 'S', 'W'):
+                write(ext / f'Environment/Sprites/{name}_{direction}.png', png(256, 256))
+        cards = ssi.build_cards(pack, collection(pack.name))
+        by_title = {card['title']: card for card in cards}
+        self.assertEqual({name: card['subkind'] for name, card in by_title.items()}, {
+            'Player': 'character', 'Ground G4': 'tile', 'Chest A1': 'tile', 'Misc B4': 'tile',
+        })
+        self.assertIn('content-item', by_title['Chest A1']['describe']['keywords'])
+        self.assertIsNone(ssi.content_for(pack.name, by_title['Misc B4']['source']['files'][0]['path']))
+        self.assertEqual(len(cards), len({card['id'] for card in cards}))
+        files = [file['path'] for card in cards for file in card['source']['files']]
+        self.assertEqual(len(files), 13)
+        self.assertEqual(len(files), len(set(files)))
+        paths = []
+        for index, card in enumerate(cards):
+            path = self.root / f'card-{index}.json'
+            path.write_text(json.dumps(card))
+            paths.append(str(path))
+        validator = HERE.parent.parent / 'packages/contracts/bin/validate-cards.mjs'
+        result = subprocess.run(['node', str(validator), '--no-fixtures', *paths], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
@@ -119,10 +146,18 @@ class Reader(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid store media manifest"):
             ssi.decorate_collection(collection(self.pack.name), self.pack.name, self.pack)
 
-    def test_all_27_imported_packs_have_one_of_the_three_worlds(self):
-        self.assertEqual(len(ssi.PACKS), 27)
-        self.assertEqual({ssi.world_for(pack) for pack in ssi.PACKS}, {"fantasy", "modern-zombie", "creatures"})
-        self.assertEqual(sum(ssi.world_for(pack) == "creatures" for pack in ssi.PACKS), 1)
+    def test_supported_packs_have_one_of_the_three_worlds(self):
+        self.assertEqual(len(ssi.PACKS), len(set(ssi.PACKS)))
+        self.assertIn('smallscaleint-character-creator-modern', ssi.PACKS)
+        self.assertEqual(ssi.world_for('smallscaleint-character-creator-modern'), 'modern-zombie')
+        self.assertEqual({ssi.world_for(pack) for pack in ssi.SET_PACKS}, {"fantasy", "modern-zombie", "creatures"})
+
+    def test_new_card_readers_leave_undecided_set_membership_alone(self):
+        for pack in ('smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'):
+            self.assertIn(pack, ssi.PACKS)
+            card = collection(pack)
+            card["describe"] = {}
+            self.assertEqual(ssi.decorate_collection(card, pack)["describe"], {})
 
     def test_character_actions_use_measured_sheet_order_and_merge_shadow_variants(self):
         for action, frames in (("Attack", 2), ("Idle", 1)):

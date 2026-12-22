@@ -13,6 +13,8 @@ export type GamesCacheReport = {
   logo: ResourceSample | null;
   thumbnail: ResourceSample | null;
   gamesListApi: { url: string; status: number | null; duration: number } | null;
+  /** The game itself opened twice; a missing measurement fails the report. */
+  gameLoad: GameLoadReport | null;
   ok: boolean;
 };
 
@@ -23,6 +25,7 @@ export type CacheRun = {
   resources: ResourceSample[];
   firstResources?: ResourceSample[];
   api: GamesCacheReport['gamesListApi'];
+  gameLoad?: GameLoadReport;
 };
 
 export type BuildCacheEntry = { sourcePath: string; url: string; bytes: number; identity?: string };
@@ -55,6 +58,62 @@ export function selectGameImageUrls(images: readonly { className: string; src: s
   return { logo: url('game-logo'), thumbnail: url('game-cover-image') };
 }
 
+// A second load must reuse the image: a no-store file that downloads again is a failure, not an exemption (#3009).
+const keptOrPrivate = (image: ResourceSample): boolean =>
+  image.cache === 'cache (memory/disk unknown)' && image.transferSize === 0;
+
+export type GameLoadSample = { url: string; bytes: number };
+export type GameLoadReport = {
+  firstBytes: number;
+  secondBytes: number;
+  /** Second-load bytes as a share of the first load's. */
+  ratio: number;
+  /** The largest files the second load downloaded again. */
+  repeated: GameLoadSample[];
+  /** App API JSON (games list, game detail) each load fetched; reported, not counted. */
+  appApiBytes: { first: number; second: number };
+  ok: boolean;
+};
+
+/**
+ * The budget counts the game's own files (#3356). App API JSON such as `/api/v1/games` is app state the screen asks
+ * for whatever the game, so it is reported beside the result instead of counted; game bytes stay under
+ * `/api/v1/artifacts/`.
+ */
+const isAppApi = (url: string) => {
+  try {
+    const { pathname } = new URL(url);
+    return pathname.startsWith('/api/') && !pathname.startsWith('/api/v1/artifacts/');
+  } catch {
+    return false;
+  }
+};
+
+/** Load-twice gate: a reload of the same game in the same profile moves at most 5% of the first load's bytes. */
+export function buildGameLoadReport(
+  first: readonly GameLoadSample[],
+  second: readonly GameLoadSample[],
+): GameLoadReport {
+  const total = (samples: readonly GameLoadSample[]) => samples.reduce((sum, sample) => sum + sample.bytes, 0);
+  const counted = (samples: readonly GameLoadSample[]) => samples.filter((sample) => !isAppApi(sample.url));
+  const firstBytes = total(counted(first));
+  const secondBytes = total(counted(second));
+  return {
+    firstBytes,
+    secondBytes,
+    ratio: firstBytes ? secondBytes / firstBytes : 1,
+    appApiBytes: {
+      first: total(first.filter((sample) => isAppApi(sample.url))),
+      second: total(second.filter((sample) => isAppApi(sample.url))),
+    },
+    repeated: counted(second)
+      .filter((sample) => sample.bytes > 0)
+      .sort((a, b) => b.bytes - a.bytes)
+      .slice(0, 10),
+    ok: firstBytes > 0 && secondBytes <= firstBytes * 0.05,
+  };
+}
+
 /** Build the second-load report from captured browser measurements. */
 export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
   const matching = (url: string | undefined) => {
@@ -64,7 +123,7 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
     return second
       ? {
           ...second,
-          url: second.url.replace(/(\/d\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>'),
+          url: second.url.replace(/(\/[dm]\/[^/]+\/[^/]+\/)[^/]+/u, '$1<redacted>'),
           cache:
             second.cache === 'cache (memory/disk unknown)' &&
             second.transferSize === 0 &&
@@ -83,16 +142,15 @@ export function buildGamesCacheReport(run: CacheRun): GamesCacheReport {
     logo,
     thumbnail,
     gamesListApi: run.api,
+    gameLoad: run.gameLoad ?? null,
     ok: Boolean(
       logo &&
       thumbnail &&
       logo.status === 200 &&
       thumbnail.status === 200 &&
-      ((logo.cacheControl?.includes('no-store') && thumbnail.cacheControl?.includes('no-store')) ||
-        (logo.cache === 'cache (memory/disk unknown)' &&
-          thumbnail.cache === 'cache (memory/disk unknown)' &&
-          logo.transferSize === 0 &&
-          thumbnail.transferSize === 0)),
+      keptOrPrivate(logo) &&
+      keptOrPrivate(thumbnail) &&
+      run.gameLoad?.ok,
     ),
   };
 }
@@ -133,15 +191,19 @@ export function buildAfterPublishReport(input: {
       : [],
   );
   const changedFiles = [...addedOrChanged, ...removed];
+  // Entry files are revalidated on every open; everything else is fetched once per hash.
+  const entryFile = (path: string) =>
+    path === 'index.html' || path === 'manifest.json' || path === 'assets/manifest.json';
   const unexpectedTransfers = input.current.flatMap((entry) => {
     const bytes = transferred.get(entry.url) ?? 0;
-    return input.expectCache !== false && previousUrls.has(entry.identity ?? entry.url) && bytes > 0
+    return input.expectCache !== false &&
+      !entryFile(entry.sourcePath) &&
+      previousUrls.has(entry.identity ?? entry.url) &&
+      bytes > 0
       ? [{ path: entry.sourcePath, url: entry.url, bytes }]
       : [];
   });
-  const unexpectedChanges = changedFiles.filter(
-    ({ path }) => path !== 'index.html' && path !== 'manifest.json' && path !== 'assets/manifest.json',
-  );
+  const unexpectedChanges = changedFiles.filter(({ path }) => !entryFile(path));
   return {
     game: input.game,
     buildId: input.buildId,

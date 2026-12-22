@@ -4,7 +4,14 @@ import { Link, useNavigate } from 'react-router';
 
 import type { Release } from '@ogm/contracts/browser';
 
-import { GlassMenuItem, GlassPlayButton, GlassRow, GlassSegmented, GlassStatus } from '../../../components/glass';
+import {
+  GlassMenuItem,
+  GlassPlayButton,
+  GlassRow,
+  GlassSegmented,
+  GlassStatus,
+  GlassUserList,
+} from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
@@ -18,6 +25,10 @@ import '../../../routes/game/versions/versioning.css';
 import { AGENT_EDITS_REQUIRE_MAIN } from '../../build-chat/edit';
 import { getGame } from '../../editor/api';
 import { Fold } from './Fold';
+import { PreviewsFold } from './PreviewsFold';
+import { changelogReleases } from './release-history';
+import { ReleaseChangelog } from './ReleaseChangelog';
+import './versions-tool.css';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -125,9 +136,9 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         </div>
       ) : null}
       {setVisibility.isError ? <p role="alert">Couldn’t change who can play.</p> : null}
-      <div className="mf-rows">
+      <GlassUserList className="mf-versions-list" label="Versions">
         {main ? (
-          <Fold open={open === 'main'} onToggle={toggle('main')} title="Main" sub={`v${main.version}`}>
+          <Fold grouped open={open === 'main'} onToggle={toggle('main')} title="Main">
             {playLink(`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`, 'main', 'Main', 'Newest build')}
             {button(
               () => setPublishing(eligible?.id),
@@ -148,6 +159,7 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         {history.map((release, index) => (
           <Fold
             key={release.id}
+            grouped
             open={open === release.id}
             onToggle={toggle(release.id)}
             title={
@@ -160,14 +172,13 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
                 ) : null}
               </>
             }
-            sub={[day(release.publishedAt), release.changelog?.summary].filter(Boolean).join(' · ')}
+            sub={day(release.publishedAt)}
           >
-            {playLink(
-              `${gamePath}?build=${encodeURIComponent(release.buildId)}`,
-              `release-${release.id}`,
-              `v${release.version}`,
-              'Exactly what players had',
-            )}
+            <div className="mf-version-play">
+              <GlassPlayButton to={`${gamePath}?build=${encodeURIComponent(release.buildId)}`} onClick={onNavigate} />
+              <span>Play</span>
+            </div>
+            <ReleaseChangelog releases={changelogReleases(history, index)} />
             {index > 0
               ? button(
                   () => setRollback(release),
@@ -178,8 +189,14 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
               : null}
           </Fold>
         ))}
-      </div>
+      </GlassUserList>
       <div className="mf-rows">
+        <PreviewsFold
+          gameId={gameId}
+          open={open === 'previews'}
+          onToggle={toggle('previews')}
+          onNavigate={onNavigate}
+        />
         <Fold
           open={open === 'other'}
           onToggle={toggle('other')}

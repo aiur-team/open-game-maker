@@ -1,6 +1,8 @@
+import { dependencyLockPath } from '../overlay.js';
 import { posix } from 'node:path';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
+import { scanText } from './inventory-text.js';
 
 const TEXT_EXTENSIONS = new Set(['json', 'ts', 'tsx', 'js', 'jsx', 'md', 'txt', 'env', 'toml', 'yaml', 'yml']);
 const TOKEN_PATTERNS = [
@@ -17,10 +19,18 @@ const EXAMPLE_VALUE =
   /^(?:[A-Za-z0-9_-]{0,16}|\.\.\.|<(?:[A-Za-z][A-Za-z0-9 _.-]{0,31}|\.\.\.)>|\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\}))$/u;
 const POSIX_PATH_VALUE = /^(?:~\/)?[A-Za-z0-9._/ -]+$/u;
 const ENTROPY_TOKEN = /[A-Za-z0-9+/=_-]{32,}/gu;
+const DIAGNOSTIC_ASSIGNMENT = /(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+\s*=/u;
 // Asset IDs are names, not credentials. Only remove complete, delimited IDs;
 // scan the rest of the line (and explicit token patterns) as usual.
 const ASSET_ID =
   /(?<![A-Za-z0-9_:/@.-])t[12]:[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+(?![A-Za-z0-9_/@.-])/gu;
+// Generated tier 3 IDs are paths without a version or required file extension.
+// Scan each segment for secrets, as with other asset paths.
+const GENERATED_ASSET_PATH =
+  /(?<![A-Za-z0-9+_=:/@.-])t3:[A-Za-z0-9][A-Za-z0-9_-]*\/[a-z0-9][a-z0-9/._-]*(?![A-Za-z0-9+_=:/@.-])/gu;
+// Generated credits link to commit-pinned upstream sources. Keep checking each URL segment and the query.
+const GITHUB_SOURCE_URL =
+  /\bhttps:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:blob|tree)\/[0-9a-f]{40}(?:\/[A-Za-z0-9._-]+)*(?![A-Za-z0-9+_=:/@.-])/gu;
 // File paths (review media in a decision inventory) join many short names with `/` into one long token.
 // Judge each segment on its own: a path ending in a file extension, or under assets-local/, is split apart.
 const FILE_PATH =
@@ -35,6 +45,16 @@ function entropy(value: string): number {
     result -= probability * Math.log2(probability);
   }
   return result;
+}
+
+/** Diagnostics need stricter redaction than source scanning's asset and data-URL exemptions. */
+export function diagnosticHasSecret(text: string): boolean {
+  ENTROPY_TOKEN.lastIndex = 0;
+  return (
+    DIAGNOSTIC_ASSIGNMENT.test(text) ||
+    TOKEN_PATTERNS.some((pattern) => pattern.test(text)) ||
+    [...text.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => entropy(token) > 4.5)
+  );
 }
 
 function knownHash(line: string, token: string, trusted: ReadonlySet<string> | undefined): boolean {
@@ -69,7 +89,9 @@ export const secretRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
-    const lines = file.content.split(/\r?\n/u);
+    // The core inventory is a list of archive hashes, and the host's own build supplied every byte of it.
+    if (input.verifiedCoreFiles?.has(file.path)) continue;
+    const lines = scanText(input, file)!.split(/\r?\n/u);
     lines.forEach((line, index) => {
       let unsafeAssignment = false;
       let startsWithAssignment = false;
@@ -97,13 +119,17 @@ export const secretRule: BoundaryRule = (input) => {
       }
       if (line.includes('data:')) return;
       ENTROPY_TOKEN.lastIndex = 0;
-      const entropyLine = remainder.replace(ASSET_ID, ' ').replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
+      const entropyLine = remainder
+        .replace(ASSET_ID, ' ')
+        .replace(GENERATED_ASSET_PATH, (path) => path.replaceAll('/', ' '))
+        .replace(GITHUB_SOURCE_URL, (url) => url.replaceAll('/', ' '))
+        .replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
       const tokenLike = [...entropyLine.matchAll(ENTROPY_TOKEN)].some(
         ({ 0: token }) =>
           !knownHash(
             line,
             token,
-            file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile === true
+            file.path === dependencyLockPath(input) && input.scopedRootLockfile === true
               ? input.verifiedLockfileIntegrities
               : undefined,
           ) &&

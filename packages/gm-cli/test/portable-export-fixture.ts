@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import sharp from 'sharp';
 
+import { commitInventory, emptyLibrary } from './assets-fixture.js';
 import { tempDir } from './helpers.js';
 
 export const markerId = 't3:portable-signals/image/marker';
@@ -34,7 +35,6 @@ export async function portableFixture(options: { privateAsset?: boolean; rom?: b
   const desktopUrl = `/a/${desktopName}`;
   const assetPath = 'assets/images/marker.png';
   await write('public/media/icon.png', icon);
-
   const manifest = {
     id: 'portable-signals',
     sdk: '^1.0.0',
@@ -95,7 +95,6 @@ export async function portableFixture(options: { privateAsset?: boolean; rom?: b
           },
         ],
   });
-
   const cart = Buffer.alloc(options.rom ? 8 * 1024 * 1024 : 0, 0x21);
   const save = Buffer.alloc(32_768, 0x7b);
   if (options.rom) {
@@ -181,6 +180,7 @@ globalThis.tick = () => {
         exceeded: [],
       },
     ]);
+    await commitInventory(cwd, emptyLibrary());
   }
   return { cwd, manifest, miniName, desktopName, icon, staleMini, cart, save };
 }

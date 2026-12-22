@@ -71,6 +71,7 @@ export function fillGenerated(page: DocPage, generated: Record<string, string>):
 
 export function checkPages(pages: DocPage[]): void {
   for (const page of pages) {
+    if (!page.href && !page.body.trim()) throw new Error(`docs/${page.audience}/${page.slug}.md has no content`);
     if (page.pair && !pages.some((other) => other.audience !== page.audience && other.slug === page.pair))
       throw new Error(`docs/${page.audience}/${page.slug}.md pairs with missing page ${page.pair}`);
     if (page.audience === 'human' && wordCount(page.body) > HUMAN_WORD_BUDGET)
@@ -160,7 +161,7 @@ function shell(title: string, current: DocPage, aside: string, main: string, onp
   <body data-audience="${current.audience}" data-slug="${current.slug}">
     <header>
       <div class="top">
-        <a class="brand" href="/">OPEN GAME<br />MAKER <span>2000 / MAKE SOMETHING</span></a>
+        <a class="brand" href="/">OPEN GAME<br />MAKER</a>
         <nav class="topnav" aria-label="Site"><a href="/">Home</a><a href="/setup">Setup</a><a href="/docs/" aria-current="page">Docs</a></nav>
       </div>
     </header>

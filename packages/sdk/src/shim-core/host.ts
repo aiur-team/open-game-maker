@@ -2,6 +2,7 @@ import type { SaveData } from '@ogm/contracts';
 
 import type { Runtime } from '../core/runtime.js';
 import type { ShimHostV1, ShimLoadReportV1, ShimStartupRestoreV1 } from './contract.js';
+import { shimErrorMessage } from './error.js';
 
 type SdkRuntime = Runtime<unknown, unknown>;
 type ShimRuntimeHost = Pick<SdkRuntime, 'onStep' | 'send'> & {
@@ -12,6 +13,37 @@ type ShimRuntimeHost = Pick<SdkRuntime, 'onStep' | 'send'> & {
 export interface ShimHostOptionsV1<Save> {
   loadReport(): ShimLoadReportV1;
   startupRestore?: { save: SaveData<Save> } | { pending: Promise<SaveData<Save> | undefined>; timeoutMs: number };
+}
+
+function pendingStartupRestore<Save>(
+  restore: { pending: Promise<SaveData<Save> | undefined>; timeoutMs: number },
+  completed: () => void,
+): { restore: ShimStartupRestoreV1<Save>; cancel(): void } {
+  const { timeoutMs } = restore;
+  if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2_147_483_647) {
+    throw new RangeError('Shim startup restore wait must be a finite timer delay');
+  }
+  let timer: ReturnType<typeof setTimeout>;
+  let cancel: (() => void) | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new DOMException('Shim startup restore timed out', 'TimeoutError')), timeoutMs);
+    cancel = () => reject(new DOMException('Shim host disposed during startup restore', 'AbortError'));
+  });
+  const result = Promise.race([restore.pending, deadline])
+    .then((save) => {
+      completed();
+      return save;
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      cancel = undefined;
+    });
+  // The bridge may reject before the adapter awaits restore. Keep the error for that await.
+  void result.catch(() => undefined);
+  return {
+    restore: { kind: 'pending', wait: () => result, releaseHold: completed, late: () => restore.pending },
+    cancel: () => cancel?.(),
+  };
 }
 
 /** Use immediately after the existing headless boot attaches the bridge and before starting the engine. */
@@ -30,28 +62,12 @@ export function createShimHostV1<Save>(
   const restore = options.startupRestore;
   if (restore && 'save' in restore) startupRestore = { kind: 'available', save: restore.save };
   if (restore && 'pending' in restore) {
-    const timeoutMs = restore.timeoutMs;
-    if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2_147_483_647) {
-      throw new RangeError('Shim startup restore wait must be a finite timer delay');
-    }
     restoreCompleted = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const deadline = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new DOMException('Shim startup restore timed out', 'TimeoutError')), timeoutMs);
-      cancelRestore = () => reject(new DOMException('Shim host disposed during startup restore', 'AbortError'));
+    const pending = pendingStartupRestore(restore, () => {
+      if (!disposed) restoreCompleted = true;
     });
-    const result = Promise.race([restore.pending, deadline])
-      .then((save) => {
-        restoreCompleted = true;
-        return save;
-      })
-      .finally(() => {
-        clearTimeout(timer);
-        cancelRestore = undefined;
-      });
-    // The bridge may reject before the adapter awaits restore. Keep the error for that await.
-    void result.catch(() => undefined);
-    startupRestore = { kind: 'pending', wait: () => result };
+    startupRestore = pending.restore;
+    cancelRestore = pending.cancel;
   }
 
   function scoped(register: () => () => void): () => void {
@@ -87,6 +103,10 @@ export function createShimHostV1<Save>(
       ),
     loadProgress(progress) {
       if (!disposed && !frameReported) runtime.send('load.progress', progress);
+    },
+    reportError(kind, code) {
+      if (disposed) return;
+      runtime.send('error', { code: code ?? 'runtime_failed', message: shimErrorMessage(kind, code) });
     },
     ready() {
       if (disposed || frameReported) return;

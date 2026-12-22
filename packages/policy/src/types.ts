@@ -17,6 +17,7 @@ export const ACTIONS = [
   'game.flag_abuse',
   'report.view',
   'admin.gameplay.set',
+  'admin.game_import.manage',
 ] as const;
 
 export type Action = (typeof ACTIONS)[number];
