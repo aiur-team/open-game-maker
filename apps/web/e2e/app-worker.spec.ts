@@ -248,9 +248,7 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(new Set(first).size).toBe(first.length);
       // The app checks each file's hash, so a compressed one arrived whole.
       const scripts = stack.served.filter(({ host, path }) => host === 'games.ogm.test' && path.endsWith('.js'));
-      expect(scripts.map(({ encoding }) => encoding)).toEqual(
-        scripts.map(() => expect.stringMatching(/^(?:br|gzip)$/u)),
-      );
+      expect([...new Set(scripts.map(({ encoding }) => encoding))]).toEqual([expect.stringMatching(/^(?:br|gzip)$/u)]);
       expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
     } finally {
       await context.close();
