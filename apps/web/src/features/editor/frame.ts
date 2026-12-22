@@ -5,7 +5,6 @@ import {
   type GameFrame,
   type GameFrameOptions,
   type GameLoadEvent,
-  type Opening,
   type ReplayRecord,
   replaySession,
   replayInputsThrough,
@@ -81,8 +80,8 @@ export type GameFrameState = FrameScenes & {
   /** Older builds cannot confirm a manual restore, so recovery requires a rebuilt game. */
   startupRecoveryUnavailable?: boolean;
   firstFrame?: boolean;
-  /** How much of the runtime and of the game's code has arrived, until the game reports its own load. */
-  opening?: Opening;
+  /** How much of the runtime and of the game's code is here, from 0 to 1, until the game reports its own load. */
+  opening?: number;
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
@@ -601,7 +600,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         loadStallTimer.refresh();
         firstFrameTimer.refresh();
         if (disposed || loadObserved) return;
-        current = { ...current, opening };
+        // A frame that waited too long loads its own runtime while the app's copy still arrives: never move back.
+        current = { ...current, opening: Math.max(opening, current.opening ?? 0) };
         publish();
       },
       onSceneStartupProgress: () => {

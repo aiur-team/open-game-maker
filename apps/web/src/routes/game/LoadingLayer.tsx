@@ -25,9 +25,8 @@ type LoadingGame = {
 type LayerPhase = 'visible' | 'leaving' | 'removed';
 
 const FADE_MS = 220;
-/** The start of the bar belongs to the app: the runtime that opens the game, then the game's own page and code. */
-const RUNTIME_SHARE = 0.1;
-const CODE_SHARE = 0.15;
+/** The start of the bar belongs to the app: a game can report its own load only once its code is here. */
+const OPENING_SHARE = 0.25;
 
 export function LoadingLayer({
   game,
@@ -141,7 +140,7 @@ export function LoadingLayer({
 
 /** What the app has received moves the bar first; the game's own progress then fills what is left of it. */
 export function loadingPercent(opening: GameFrameState['opening'], load: GameFrameState['load']): number {
-  const opened = opening ? RUNTIME_SHARE * opening.runtime + CODE_SHARE * opening.code : 0;
+  const opened = OPENING_SHARE * (opening ?? 0);
   const loaded = load && load.total > 0 ? Math.min(1, Math.max(0, load.loaded / load.total)) : 0;
   return Math.round((opened + (1 - opened) * loaded) * 100);
 }

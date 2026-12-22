@@ -4,7 +4,6 @@ import { OWNED_DATA_REQUEST } from '@ogm/contracts/owned-data';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import * as assetFrame from './asset-frame.js';
-import type { Opening } from './asset-opening.js';
 import { createGameFrame, type GameFrame, type GameFrameOptions } from './frame.js';
 
 const frames: GameFrame[] = [];
@@ -19,7 +18,7 @@ afterEach(() => {
 
 it('allows the authenticated bootstrap to finish within the host startup deadline', async () => {
   vi.useFakeTimers();
-  let progress: ((opening: Opening) => void) | undefined;
+  let progress: ((opening: number) => void) | undefined;
   vi.spyOn(assetFrame, 'bindAssetFrame').mockImplementation((_iframe, _game, _build, options) => {
     progress = options?.onProgress;
     return {
@@ -59,7 +58,7 @@ it('allows the authenticated bootstrap to finish within the host startup deadlin
   const { challenge } = JSON.parse(match![1]!) as { challenge: string };
   for (let elapsed = 0; elapsed < 140_000; elapsed += 20_000) {
     vi.advanceTimersByTime(20_000);
-    progress?.({ runtime: 1, code: 0 });
+    progress?.(0.4);
   }
   vi.advanceTimersByTime(11_000);
   expect(onFatal).not.toHaveBeenCalled();

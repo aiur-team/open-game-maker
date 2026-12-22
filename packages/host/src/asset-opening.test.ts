@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { serveAssetPort } from './asset-broker.js';
 import { createAssetClient } from './asset-client.js';
 import { createAssetFetch } from './asset-fetch.js';
-import type { Opening, ReportBytes } from './asset-opening.js';
+import type { ReportBytes } from './asset-opening.js';
 import { installAssetXhr } from './asset-xhr.js';
 import { serveFrameRuntime } from './frame-runtime-store.js';
 
@@ -58,7 +58,7 @@ function slowFrame(files: Record<string, { bytes: number; headers?: Record<strin
       return new Response(body, { headers: { 'x-ogm-transformed-integrity': 'identity', ...headers } });
     }),
   );
-  const openings: Opening[] = [];
+  const openings: number[] = [];
   const { app, frame } = channel();
   cleanup.push(serveAssetPort(app, 'game', 'build', { onProgress: (opening) => openings.push(opening) }));
   const client = createAssetClient(frame);
@@ -68,7 +68,7 @@ function slowFrame(files: Record<string, { bytes: number; headers?: Record<strin
   return {
     openings,
     /** The runtime asks for the game's page itself, before there is a game. */
-    open: (page: string) => void client.request(page, {}),
+    open: (page: string) => void client.request(page, { method: 'GET' }),
     get(path: string) {
       const events: [loaded: number, total: number][] = [];
       const xhr = new XMLHttpRequest();
@@ -131,7 +131,7 @@ it('counts the page and code of a game for the app, and only shows signs of life
   frame.finish(page);
   const code = frame.get('assets/game.js');
   await frame.arrive('assets/game.js', 400);
-  expect(frame.openings.at(-1)).toEqual({ runtime: 1, code: 0.5 });
+  expect(frame.openings.at(-1)).toBeCloseTo(0.7);
   await frame.arrive('assets/game.js', 400);
   frame.finish('assets/game.js');
   await vi.waitFor(() => expect(code.xhr.readyState).toBe(4));
@@ -139,7 +139,7 @@ it('counts the page and code of a game for the app, and only shows signs of life
   frame.get('music.ogg');
   await frame.arrive('music.ogg', 5_000);
   expect(frame.openings.length).toBeGreaterThan(reports);
-  expect(frame.openings.at(-1)).toEqual({ runtime: 1, code: 0.9 });
+  expect(frame.openings.at(-1)).toBeCloseTo(0.94);
 });
 
 it('counts the runtime against the size its page names, also when the answer is compressed', async () => {
@@ -149,7 +149,7 @@ it('counts the runtime against the size its page names, also when the answer is 
     'fetch',
     vi.fn(async () => new Response(body, { headers: { 'content-encoding': 'br', 'content-length': '200' } })),
   );
-  const openings: Opening[] = [];
+  const openings: number[] = [];
   const contentWindow = { postMessage: vi.fn() } as unknown as Window;
   const proof = 'c'.repeat(32);
   cleanup.push(
@@ -160,6 +160,5 @@ it('counts the runtime against the size its page names, also when the answer is 
   const data = { type: 'ogm.frame.runtime', path: `/frame-runtime/${hash('runtime')}.js`, proof, bytes: 1_000 };
   window.dispatchEvent(new MessageEvent('message', { data, origin: 'null', source: contentWindow }));
   for (const bytes of [250, 500, 250]) source.enqueue(new Uint8Array(bytes));
-  await vi.waitFor(() => expect(openings.map(({ runtime }) => runtime)).toEqual([0.25, 0.75, 1]));
-  expect(openings.every(({ code }) => code === 0)).toBe(true);
+  await vi.waitFor(() => expect(openings.map((opening) => opening.toFixed(2))).toEqual(['0.10', '0.30', '0.40']));
 });

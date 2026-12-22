@@ -346,7 +346,7 @@ export function installAssetXhr(
           if (!this.active || sequence !== this.sequence) return;
           progressCallbacks?.set(controller.signal, (received, size) => {
             noteProgress();
-            if (received && this.active && sequence === this.sequence) this.fire('progress', received, size);
+            if (received && this.active && sequence === this.sequence) this.fire('progress', Number(received), size);
           });
           const response = await runFetch(this.url, {
             method: this.method,

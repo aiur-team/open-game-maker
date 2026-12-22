@@ -1,7 +1,7 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
 import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
-import { createOpening, type Opening, type ReportBytes } from './asset-opening.js';
+import { createOpening, type ReportBytes } from './asset-opening.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
@@ -100,7 +100,7 @@ export function serveAssetPort(
     maxAssetBytes?: number;
     maxBufferedBytes?: number;
     idleTimeoutMs?: number;
-    onProgress?: (opening: Opening) => void;
+    onProgress?: (opening: number) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;

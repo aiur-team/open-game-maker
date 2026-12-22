@@ -36,11 +36,12 @@ function mount() {
 
 it('shows what the app has received until the game reports its own load', () => {
   const { controller, options } = mount();
-  options.onAssetProgress?.({ runtime: 0.5, code: 0 });
-  expect(controller.state().opening).toEqual({ runtime: 0.5, code: 0 });
-  options.onAssetProgress?.({ runtime: 1, code: 0.4 });
+  options.onAssetProgress?.(0.64);
+  expect(controller.state().opening).toBe(0.64);
+  // The app's copy of the runtime can still arrive after the frame loaded its own.
+  options.onAssetProgress?.(0.3);
   options.onLoad?.(progress(1));
-  options.onAssetProgress?.({ runtime: 1, code: 1 });
-  expect(controller.state().opening).toEqual({ runtime: 1, code: 0.4 });
+  options.onAssetProgress?.(1);
+  expect(controller.state().opening).toBe(0.64);
   controller.dispose();
 });

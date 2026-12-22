@@ -1,5 +1,5 @@
 import { keptFile, keepFile, sha256Hex } from './asset-cas.js';
-import type { Opening } from './asset-opening.js';
+import { RUNTIME_SHARE } from './asset-opening.js';
 
 const TYPE = 'ogm.frame.runtime';
 const PATH = /^\/frame-runtime\/([0-9a-f]{64})\.js$/u;
@@ -46,7 +46,7 @@ export function serveFrameRuntime(
   frame: HTMLIFrameElement,
   gamesOrigin: string,
   proof: string,
-  onProgress?: (opening: Opening) => void,
+  onProgress?: (opening: number) => void,
 ): () => void {
   const controller = new AbortController();
   const stop = () => {
@@ -60,7 +60,7 @@ export function serveFrameRuntime(
     window.removeEventListener('message', answer);
     // The page names the size: the `content-length` of a compressed answer is not that. An older page names none.
     const bytes = Number(data.bytes) || Infinity;
-    const report = (received: number) => onProgress?.({ runtime: Math.min(1, received / bytes), code: 0 });
+    const report = (received: number) => onProgress?.(RUNTIME_SHARE * Math.min(1, received / bytes));
     void readRuntime(gamesOrigin, data.path, controller.signal, report)
       .catch(() => null)
       .then((body) => {
