@@ -10,7 +10,8 @@ export function useBuildChatMessages(
   scopedGameId: string | undefined,
 ) {
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const [awaitedReply, setAwaitedReply] = useState<string>();
+  // The editor's chat can move to another task before the answer comes; that task owes none.
+  const [awaited, setAwaited] = useState<{ job: string; reply: string }>();
   const since = useRef(0);
   useEffect(() => {
     if (streamId === undefined) return;
@@ -24,14 +25,15 @@ export function useBuildChatMessages(
     if (streamId !== undefined) onMessages?.(streamId, messages);
   }, [streamId, messages, onMessages]);
   const addMessage = (message: StreamedChatMessage) => {
-    if (message.answering) setAwaitedReply(message.answering);
+    if (message.answering) setAwaited({ job: message.job_id, reply: message.answering });
     setMessages((current) => reduceMessages(current, message));
   };
   const removeMessage = (messageId: string) => {
     setMessages((current) => current.filter(({ id }) => id !== messageId));
     if (scopedGameId) void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(scopedGameId) });
   };
-  const thinking = awaitedReply !== undefined && !messages.some(({ id }) => id === awaitedReply);
+  const thinking =
+    awaited !== undefined && awaited.job === streamId && !messages.some(({ id }) => id === awaited.reply);
   return { messages, thinking, addMessage, removeMessage };
 }
 

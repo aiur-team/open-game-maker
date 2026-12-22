@@ -2,7 +2,7 @@ import type { AiurComposer } from '@aiur/conversation';
 import type { MemberJob } from '@ogm/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { Chat } from './Chat';
 import type { StreamedChatMessage } from './stream';
@@ -38,14 +38,9 @@ const row = (id: string, actor: 'creator' | 'agent', text: string): StreamedChat
   text,
 });
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+const question = row('m_9', 'creator', 'What is this game called?');
 
-// Message ids are random, so the reply here sorts before its question: an order by id would put it on top.
-it('shows that an answer is coming for an unfinished task, then the answer below its question', async () => {
-  const question = row('m_9', 'creator', 'What is this game called?');
+beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
@@ -54,13 +49,28 @@ it('shows that an answer is coming for an unfinished task, then the answer below
       ),
     ),
   );
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Chat jobId="j_1" job={job} onBack={() => {}} />
-    </QueryClientProvider>,
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function ask() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const chat = (task: MemberJob) => (
+    <QueryClientProvider client={client}>
+      <Chat job={task} onBack={() => {}} />
+    </QueryClientProvider>
   );
+  const { rerender } = render(chat(job));
   const composer = document.querySelector<AiurComposer>('aiur-composer')!;
   await act(async () => composer.onSend!(question.text!, []));
+  return (task: MemberJob) => rerender(chat(task));
+}
+
+// Message ids are random, so the reply here sorts before its question: an order by id would put it on top.
+it('shows that an answer is coming for an unfinished task, then the answer below its question', async () => {
+  await ask();
   expect(screen.getByText('Thinking…')).toBeVisible();
   // The stream delivers the stored question too, and the worker's own news is not the answer.
   act(() => stream.emit(question, 1));
@@ -71,4 +81,15 @@ it('shows that an answer is coming for an unfinished task, then the answer below
   expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
   const reply = screen.getByText('It is called Firefly Night.');
   expect(screen.getByText(question.text!).compareDocumentPosition(reply)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+// The editor follows the game's newest unfinished task, so its chat can move to another one before the answer comes.
+it('waits for the answer only in the task that owes it', async () => {
+  const show = await ask();
+  show({ ...job, id: 'j_2' });
+  expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
+  show(job);
+  expect(screen.getByText('Thinking…')).toBeVisible();
+  act(() => stream.emit(row('m_1', 'agent', 'It is called Firefly Night.'), 1));
+  expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
 });
