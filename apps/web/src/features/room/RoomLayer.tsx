@@ -58,6 +58,21 @@ export function showsMatchLobby(snapshot: RoomSessionSnapshot | undefined, hasLo
   );
 }
 
+/**
+ * Whether a match runs that others play with this player, in a room made for playing. Every page of it waits for every
+ * other one, so the editor would stop it for all of them (#3992). A room opened from the editor is for building and
+ * playing together: there it takes everybody along.
+ */
+export function playsWithOthers(
+  snapshot: RoomSessionSnapshot | undefined,
+  room: { initialPhase?: 'editing' | 'playing' } | null | undefined,
+  game: { net?: { authority?: string } } | undefined,
+): boolean {
+  const lobby = snapshot?.matchLobby;
+  if (room?.initialPhase !== 'playing' || game?.net?.authority !== 'per-seat' || !lobby?.running) return false;
+  return lobby.seats.some(({ userId, forfeited }) => userId !== '' && userId !== snapshot?.you?.userId && !forfeited);
+}
+
 export function RoomLayer({
   camera,
   gameTitle,

@@ -75,7 +75,7 @@ type PlatformHudProps = {
   /** Starts the game over from a fresh frame; absent in room play, where one player cannot restart the match. */
   onRestart?(): void;
   onEdit?(): void;
-  editDisabled?: boolean;
+  editDisabled?: boolean | string;
   playerOnly?: boolean;
   hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */

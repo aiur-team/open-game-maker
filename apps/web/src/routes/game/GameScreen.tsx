@@ -99,7 +99,7 @@ import { ApiError } from '../../lib/api/client';
 import { pushToast } from '../../lib/notify/slice';
 import { MapEditor } from '../../features/editor/map/MapEditor';
 import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
-import { RoomLayer, roomLobby } from '../../features/room/RoomLayer';
+import { playsWithOthers, RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
 import { useMatchWait } from '../../features/room/useMatchWait';
@@ -1577,9 +1577,10 @@ export function GameScreen({
       setSearchParams,
     ],
   );
+  const inMatch = playsWithOthers(room.snapshot, roomGrant, frameState.manifest);
   const { requestMode, requestRoomMode } = useSaveAwareMode({
     mode,
-    canEdit,
+    canEdit: canEdit && !inMatch,
     openingScene,
     role: room.snapshot?.role,
     phase: room.snapshot?.phase,
@@ -1905,7 +1906,7 @@ export function GameScreen({
                       label: 'Edit',
                       icon: 'edit',
                       onPausePanel: true,
-                      disabled: room.snapshot?.role === 'peer' || !canEdit,
+                      disabled: room.snapshot?.role === 'peer' || inMatch,
                       onSelect: (): void => void requestMode('edit'),
                     },
                   ]
@@ -1948,6 +1949,7 @@ export function GameScreen({
       frameState.bridgeState,
       frameState.hostPauseVisible,
       frameState.back?.enabled,
+      inMatch,
       leaveRoom,
       mode,
       openingScene,
@@ -2310,8 +2312,8 @@ export function GameScreen({
             }
             editDisabled={
               room.snapshot?.role === 'peer' ||
-              !canEdit ||
-              (roomId !== undefined && room.snapshot?.status !== 'connected')
+              (roomId !== undefined && room.snapshot?.status !== 'connected') ||
+              (inMatch && 'after the match')
             }
             playerOnly={
               !verified ||
