@@ -1634,8 +1634,8 @@ describe('StudioMenu', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Build the moon gate/ }));
 
-    expect(screen.getByRole('dialog', { name: 'Build the moon gate · Main version' })).toBeVisible();
-    expect(screen.getByText('conversation job-1')).toBeVisible();
+    // The chat's own header names the window; JobConversationModal.test.tsx covers it.
+    expect(screen.getByText('conversation job-1').closest('[role="dialog"]')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
 
