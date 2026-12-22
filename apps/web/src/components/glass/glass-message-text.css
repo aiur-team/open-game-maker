@@ -1,0 +1,122 @@
+/* A message's Markdown inside its one bubble. Colours come from the bubble, so every theme and tone stays
+   readable. A wide table or code line scrolls here, never the chat. */
+.ogm-message-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:where(.ogm-message-text) :where(p, h3, h4, h5, h6, ul, ol, pre, blockquote, hr) {
+  margin: 0;
+}
+
+.ogm-message-text > * + *,
+.ogm-message-text blockquote > * + * {
+  margin-top: 8px;
+}
+
+.ogm-message-text :is(h3, h4, h5, h6) {
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+}
+
+.ogm-message-text h3 {
+  font-size: 1.15em;
+}
+
+.ogm-message-text strong {
+  font-weight: 800;
+}
+
+.ogm-message-text a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ogm-message-text :is(ul, ol) {
+  padding-left: 1.4em;
+}
+
+.ogm-message-text ul {
+  list-style: disc;
+}
+
+.ogm-message-text ol {
+  list-style: decimal;
+}
+
+.ogm-message-text li + li,
+.ogm-message-text li > * + * {
+  margin-top: 4px;
+}
+
+.ogm-message-text blockquote {
+  padding-left: 10px;
+  border-left: 3px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.ogm-message-text hr {
+  border: 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.ogm-message-text code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.ogm-message-text pre {
+  max-width: 100%;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.ogm-message-text pre code {
+  padding: 0;
+  background: none;
+}
+
+.ogm-message-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ogm-message-text table {
+  width: max-content;
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+
+.ogm-message-text :is(th, td) {
+  max-width: 200px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.ogm-message-text th {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-weight: 800;
+}
+
+/* A fixed height: a picture that loads late must not move the line being read. */
+.ogm-glass-message .ogm-message-text img {
+  display: block;
+  width: 100%;
+  height: 170px;
+  margin-top: 8px;
+  border-radius: 12px;
+  object-fit: contain;
+}

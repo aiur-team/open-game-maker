@@ -192,7 +192,7 @@ export async function startBrowserSystem(
         const gameHost = createGamesHost({
           appOrigin: directApi?.previewOrigin ?? appOrigin,
           root: deps!.config.gamesRoot,
-          version: 'test',
+          ...{ version: 'test', ...(gamesOrigin && { gamesOrigin }) },
           workerScript: join(scratch, 'game-cache.js'),
           frameRuntimeSource: readFileSync(
             new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
