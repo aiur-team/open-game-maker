@@ -7,7 +7,8 @@ import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassPlayButton } from '../../components/glass';
 import { getDesignSnapshot } from '../editor/api';
 import { mountGameFrame, type GameFrameState } from '../editor/frame';
-import { nextCompare, playableParams, withoutLinks } from './review';
+import { FrameCover } from '../live-preview/FrameCover';
+import { mediaKindOf, nextCompare, playableParams, withoutLinks } from './review';
 import { useReviewPlayGate } from './review-play-gate';
 
 type Option = GameCommand['options'][number];
@@ -139,18 +140,16 @@ function PlayableSlice({ gameId, option, onEnded }: { gameId: string; option: Op
     };
   }, [gameId, leadIn, scenario, seconds, snapshot, gate.checked]);
 
+  const { media } = option;
   return (
-    <div className="review-deck-playable-frame" ref={container}>
-      {!gate.checked && gate.words && !design.isError ? (
-        <p className="review-deck-playable-state" role="status">
-          {gate.words}
-        </p>
-      ) : null}
-      {design.isError || state === 'error' ? (
-        <p className="review-deck-playable-state" role="status">
-          The game did not load.
-        </p>
-      ) : null}
-    </div>
+    <>
+      <div className="review-deck-playable-frame" ref={container} />
+      <FrameCover
+        gameId={gameId}
+        state={design.isError ? 'error' : state}
+        words={design.isError ? undefined : gate.words}
+        still={media && (mediaKindOf(media) === 'image' ? media.url : media.poster)}
+      />
+    </>
   );
 }

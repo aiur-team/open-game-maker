@@ -5,7 +5,7 @@ import { CommandReviewCard } from './CommandReviewCard';
 import { ReportReview } from '../commands-inbox/ReportReview';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import { commandConversation } from './review-conversation-target';
-import { ReviewInboxAnswers, buildAnswerRows, keyOf, commandKey, sentSummary } from './ReviewInboxAnswers';
+import { ReviewInboxAnswers, buildAnswerRows, commandKey, isReviewOf, keyOf, sentSummary } from './ReviewInboxAnswers';
 import { MissingMediaStatus, useMissingMedia } from './MissingMedia';
 import { commandMediaPath, roundMediaPath } from './task-media-path';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
@@ -211,7 +211,8 @@ export function ReviewInbox({
           ? commands.find((item) => commandSource(item) === commandSource(command) && item.ticket === command.ticket)
           : undefined);
       if (!replacement) {
-        if (!incomplete && !error) show(queue[0]);
+        const loaded = queue.find(({ kind, item }) => kind === 'review' && isReviewOf(item, command));
+        if (loaded || (!incomplete && !error)) show(loaded ?? queue[0]);
       } else if (replacement !== command) {
         if (commandKey(replacement) !== commandKey(command))
           setNewCommandKeys((seen) => new Set(seen).add(commandKey(replacement)));
@@ -232,8 +233,7 @@ export function ReviewInbox({
           entry.item.ticket === target.ticket
         );
       });
-      if (replacement) show(replacement);
-      else if (!incomplete && !error) show(queue[0]);
+      if (replacement || (!incomplete && !error)) show(replacement ?? queue[0]);
     }
   });
   if (conversation) {
