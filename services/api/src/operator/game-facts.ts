@@ -76,6 +76,7 @@ export function facts(deps: AppDeps, game: GameRow) {
     /* Invalid baseline cannot replace a review. */
   }
   return {
+    publishBindingVersion: 1,
     game: {
       id: game.id,
       slug: game.slug,
