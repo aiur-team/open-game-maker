@@ -28,7 +28,7 @@ export function BuildOrder({
   onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
-  // A failed refresh closes the chat opened below, so only Activity, which opens its chat outside this, stays live.
+  // Only Activity follows a plan: elsewhere one that dropped its task would close the chat opened below.
   const live = presentation === 'activity';
   const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
   const { available, feature, document: parsedOrder, loading, error } = build;
