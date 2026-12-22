@@ -314,15 +314,18 @@ test('a published game comes from the games Worker alone, and a second visit dow
         stack.system.setAccountRole('player@example.test', 'player');
       }
       const page = await context.newPage();
-      let visits = 0;
-      const visit = async () => {
+      const frame = page.frameLocator('.game-frame iframe');
+      const open = async () => {
         stack.served.length = 0;
         await page.goto(`${stack.appOrigin}/g/${game!.gameId}`, { waitUntil: 'domcontentloaded' });
-        const frame = page.frameLocator('.game-frame iframe');
-        if (REAL_GAME) {
-          await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
-          await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
-        } else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        if (REAL_GAME) await expect(frame.locator('canvas').first()).toBeVisible({ timeout: 90_000 });
+        else await expect(frame.locator('#canvas')).toHaveText('Bridge fixture', { timeout: 60_000 });
+        // The page is there before the game runs. The app takes its loading picture away once the game has started.
+        await expect(page.locator('.game-loading-layer:not(.is-done)')).toHaveCount(0, { timeout: 90_000 });
+      };
+      let visits = 0;
+      const visit = async () => {
+        await open();
         // The game's own code must not find the player's token in its address.
         expect(await frame.locator('body').evaluate(() => new URLSearchParams(location.search).has('t'))).toBe(false);
         // Until no file has arrived for a second.
@@ -345,10 +348,36 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(new Set(first).size).toBe(first.length);
       // The app checks each file's hash, so a compressed one arrived whole.
       const scripts = stack.served.filter(({ host, path }) => host === 'games.ogm.test' && path.endsWith('.js'));
-      expect(scripts.map(({ encoding }) => encoding)).toEqual(
-        scripts.map(() => expect.stringMatching(/^(?:br|gzip)$/u)),
-      );
-      expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
+      expect([...new Set(scripts.map(({ encoding }) => encoding))]).toEqual([expect.stringMatching(/^(?:br|gzip)$/u)]);
+      const second = await visit();
+      expect(second).toEqual(expect.arrayContaining(['200 index.html', '204 files.json']));
+      // A real game may play another song this time, but what the device already has never comes again.
+      expect(second.filter((line) => line !== '200 index.html' && first.includes(line))).toEqual([]);
+
+      // The Worker stops answering while the game runs: what it asks for now comes from the games host.
+      stack.setGamesWorker(false);
+      const read = () => frame.locator('body').evaluate(async () => (await fetch('./design/design.json')).status);
+      expect(await read()).toBe(200);
+      const bytes = `/api/v1/artifacts/bytes/${game.gameId}/${game.buildId}/design/design.json`;
+      expect(stack.served.filter(({ path, status }) => path === bytes && status === 200)).toHaveLength(1);
+
+      // The connection is gone for a few seconds, as on the way from Wi-Fi to mobile data. A game gets files again
+      // afterwards, whether it started from the Worker or from the games host. The games host comes last: a game from
+      // there keeps the file on the device, and then nobody needs a connection for it.
+      for (const fromWorker of [true, false]) {
+        stack.setGamesWorker(fromWorker);
+        await open();
+        const entry = `200 games.ogm.test /g/${game.gameId}/${game.buildId}/index.html`;
+        expect(stack.served.map(({ status, host, path }) => `${status} ${host} ${path}`).includes(entry)).toBe(
+          fromWorker,
+        );
+        await context.setOffline(true);
+        expect(await read()).toBe(503);
+        await page.waitForTimeout(3_000);
+        await context.setOffline(false);
+        expect(await read()).toBe(200);
+      }
+      stack.setGamesWorker(true);
     } finally {
       await context.close();
     }

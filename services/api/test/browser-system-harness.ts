@@ -18,6 +18,7 @@ import { createApp as createGamesHost } from '../../games-host/src/server.js';
 import { type DirectApiFixture, SESSION_SECRET, setBrowserSystemEnv } from './browser-system-env.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { browserSystemReviews } from './browser-system-reviews.js';
 
 const run = promisify(execFile);
 
@@ -205,7 +206,7 @@ export async function startBrowserSystem(
         const gameHost = createGamesHost({
           appOrigin: directApi?.previewOrigin ?? appOrigin,
           root: deps!.config.gamesRoot,
-          version: 'test',
+          ...{ version: 'test', ...(gamesOrigin && { gamesOrigin }) },
           workerScript: join(scratch, 'game-cache.js'),
           frameRuntimeSource: frameRuntime(),
           artifactProofSecret: deps!.config.artifactProofSecret,
@@ -325,29 +326,12 @@ export async function startBrowserSystem(
         deps!.registry.chatJobs = createChatJobDirectory(deps!.db);
         return jobId;
       },
+      ...browserSystemReviews(deps, editorBuildDirectory, scratch),
       setInstanceOwner() {
         const user = deps!.sqlite.prepare('SELECT id FROM user WHERE email = ?').get('player@example.test') as
           { id: string } | undefined;
         if (!user) throw new Error('sign in before setting the instance owner');
         deps!.config.instanceOwnerId = user.id;
-      },
-      seedReview() {
-        deps!.db
-          .insert(schema.reviewRounds)
-          .values({
-            id: 'round-local',
-            gameId: 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01',
-            track: 'art',
-            phase: 'mock',
-            category: 'art',
-            round: 1,
-            ticket: '42',
-            sha: 'a'.repeat(40),
-            media: '[]',
-            question: 'Is the lantern ready?',
-            postedAt: '2026-11-01T00:00:00.000Z',
-          })
-          .run();
       },
       reviewLog: () => readFileSync(join(scratch, 'review-feed.log'), 'utf8'),
       reviewVerdict: () =>

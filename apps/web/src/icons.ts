@@ -52,7 +52,7 @@ const artwork: Record<string, string> = {
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
-  edit: line('<path d="m48 176-8 40 40-8L200 88l-32-32Z"/><path d="m144 80 32 32"/>'),
+  edit: mock('<path d="M3.5 15.5 15.5 3.5 20.5 8.5 8.5 20.5h-5zM12 7l5 5"/>', 2.5),
   credits: line(
     '<path d="M32 48h72a32 32 0 0 1 32 32v136H64a32 32 0 0 0-32 32Zm192 0h-72a32 32 0 0 0-32 32v136h72a32 32 0 0 1 32 32Z"/>',
   ),
@@ -371,9 +371,9 @@ const artwork: Record<string, string> = {
 const CENTRE: Record<string, [number, number]> = {
   'ng-racing': [-11, 5],
   'ng-platformer': [0, -5],
+  'ng-craft': [4, 1],
   'ng-rhythm': [-5, 0],
   'ng-castle': [0, 16],
-  edit: [-8, 8],
   credits: [0, 20],
   signOut: [-4, 0],
   versions: [0, -4],

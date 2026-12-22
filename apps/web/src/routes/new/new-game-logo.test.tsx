@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { useNewGameLogo } from './new-game-logo';
 
 function batch(id: string, status: 'ready' | 'pending' | 'failed' = 'ready') {
@@ -14,7 +15,10 @@ function batch(id: string, status: 'ready' | 'pending' | 'failed' = 'ready') {
   });
 }
 
-function mount(serve: (path: string, body?: Record<string, unknown>) => Response | Promise<Response>) {
+function mount(
+  serve: (path: string, body?: Record<string, unknown>) => Response | Promise<Response>,
+  memory = wizardMemory('creator', false),
+) {
   const requests: { path: string; body?: Record<string, unknown> }[] = [];
   vi.stubGlobal(
     'fetch',
@@ -27,7 +31,11 @@ function mount(serve: (path: string, body?: Record<string, unknown>) => Response
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const hook = renderHook(({ enabled, title, lookId }) => useNewGameLogo(enabled, title, { lookId }), {
     initialProps: { enabled: true, title: 'Lantern Bay', lookId: 'lantern' },
-    wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    wrapper: ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <WizardMemoryContext.Provider value={memory}>{children}</WizardMemoryContext.Provider>
+      </QueryClientProvider>
+    ),
   });
   return { ...hook, requests };
 }
@@ -36,6 +44,7 @@ afterEach(() => {
   cleanup();
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
+  sessionStorage.clear();
 });
 
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -86,6 +95,58 @@ it('posts nothing on open, then each message edits the logo on screen, with an i
   await waitFor(() => expect(result.current.selected?.url).toBe('/logos/round-3/0.png'));
   expect(result.current.turns).toHaveLength(5);
   expect(requests).toHaveLength(4);
+});
+
+// The tab can reload with the wizard open (#3257). The service has the photo, and one could fill the tab's storage.
+const photo = { mime: 'image/png', data: 'iVBORw0KGgo=' };
+
+it('keeps its messages and pick through a refresh, without storing the photo', async () => {
+  const serve = (_path: string, body?: Record<string, unknown>) =>
+    batch(`round-${body ? (body.messages as string[]).length : 1}`);
+  const { result, requests, unmount } = mount(serve);
+  await act(() => result.current.send('Like this.', photo));
+  await act(() => result.current.send('Bigger letters.'));
+  await waitFor(() => expect(result.current.selected?.url).toBe('/logos/round-2/0.png'));
+  act(() => result.current.select('round-1', 0));
+  expect(JSON.stringify(Object.values(sessionStorage))).not.toContain(photo.data);
+  unmount();
+
+  const refreshed = mount(serve, wizardMemory('creator', true));
+  await waitFor(() => expect(refreshed.result.current.selected?.url).toBe('/logos/round-1/0.png'));
+  expect(refreshed.result.current.turns.map(({ text }) => text)).toEqual([undefined, 'Like this.', 'Bigger letters.']);
+  // With the same keys the service gives back the images it already made. The photo's message is only looked up.
+  const [liked, bigger] = requests.map(({ body }) => String(body?.requestKey));
+  expect(refreshed.requests).toEqual([
+    { path: expect.stringContaining(`/new-game/logos/${liked}`), body: undefined },
+    { path: expect.anything(), body: expect.objectContaining({ requestKey: bigger }) },
+  ]);
+});
+
+// A phone can drop the tab while the photo uploads. Sent again without it, the message would make some other logo.
+it('asks for the photo again when a refresh came before the service had it', async () => {
+  const { result, unmount } = mount(() => new Promise<Response>(() => undefined));
+  await act(() => result.current.send('Like this.', photo));
+  unmount();
+
+  const missing = () => Response.json({ error: 'logo_request_not_found' }, { status: 404 });
+  const refreshed = mount((_path, body) => (body ? batch('words') : missing()), wizardMemory('creator', true));
+  await waitFor(() =>
+    expect(refreshed.result.current.turns.at(-1)).toMatchObject({
+      text: 'Like this.',
+      status: 'failed',
+      reason: 'photo_lost',
+    }),
+  );
+  expect(refreshed.requests.map(({ body }) => body)).toEqual([undefined]);
+
+  // Finish still needs a logo. Made under the photo message's key, it would later show as the answer to the photo.
+  act(() => refreshed.result.current.confirm('skip'));
+  await expect(refreshed.result.current.finishSelection('Lantern Bay')).resolves.toEqual({ requestId: 'words' });
+  const lost = refreshed.requests[0]!.path.split('/').at(-1);
+  const made = refreshed.requests.flatMap(({ body }) => body ?? []);
+  expect(made).toEqual([
+    expect.objectContaining({ messages: ['Like this.'], requestKey: expect.not.stringMatching(lost!) }),
+  ]);
 });
 
 it('clears a prior confirmation and its chat after the title or look changes', async () => {

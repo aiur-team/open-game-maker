@@ -72,8 +72,8 @@ storage estimate and budget alert still run, and the report exits non-zero so th
 
 The app's asset broker reads a planned shared blob (`a/<sha256>.<ext>`, not html, js, mjs, css, json or svg, which the
 games host may rewrite) from `VITE_ASSET_CDN_ROOT` + `<sha256>.<ext>` before asking the NUC. It sends no cookies, checks
-the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal, miss, stall (8 s with no bytes, or
-under 32 KB/s overall) or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
+the size and SHA-256, and keeps the bytes in the device cache (#3009). A refusal, miss, stall (under 4 KB in 8 s)
+or wrong hash falls back to the NUC, and the rest of that frame skips the CDN. Large media
 streamed by range still comes from the NUC.
 
 Leave `VITE_ASSET_CDN_ROOT` unset (every byte from the NUC). The play-token Worker (#3324) serves only build paths, so
@@ -110,13 +110,15 @@ version and that user for ten minutes, after today's game-access check, with `OG
 the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
 read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
 nobody without access gets a new token. What somebody already has open can go on loading files for up to ten minutes
-(Kevin, 2026-12-22).
+(Kevin, 2026-12-22). For two hours after a newer version came out, somebody who still plays the old one gets another token
+for it by sending the last one (`held`).
 
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
 device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
-the API.
-When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not answer, that
-frame plays from the games host, so a game that is missing on Cloudflare still works while the NUC is up.
+the API. When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not
+answer, that frame plays from the games host. When it can't give a file later, a running game gets that file and the
+next ones from there, and once a minute one file tries the Worker again. So a game still works without Cloudflare while
+the NUC is up, and it gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
 ### Upload the live games

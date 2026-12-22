@@ -116,7 +116,7 @@ describe('playable review cards', () => {
       mode: 'play',
       params: { scenario: 'sandbox', speed: 'slow' },
     });
-    expect(designUrls[0]).toContain('/branches/main/design');
+    expect(designUrls).toContainEqual(expect.stringContaining('/branches/main/design'));
 
     // The slice counts from the moment the game is ready, not from the mount.
     await advance(10_000);

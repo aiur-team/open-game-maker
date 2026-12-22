@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { ApiError } from '../../lib/api/client';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { emptyAdjustSelection, toggleAdjustChoice } from './adjust-selection';
 
@@ -303,4 +304,37 @@ it('reasserts a wanted asset on a later finish after another writer removes it',
   await saveAdjustSelection('g', selection, inventory, request, state);
   await saveAdjustSelection('g', selection, inventory, request, state);
   expect(request.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(2);
+});
+
+it('saves every other pick when some have left the catalogue, so Finish is never stuck on them', async () => {
+  const sprite = 't1:angais-pixel-art-atlas/sprites/1@1.4m';
+  const gone = ['asset-7', 'asset-120', sprite];
+  const ids = [...Array.from({ length: 150 }, (_, i) => `asset-${i}`), sprite];
+  const saved: string[] = [];
+  const request = vi.fn(async (_path: string, options?: { json: { ids?: string[]; restore?: string[] } }) => {
+    if (!options) return { assets: [] };
+    const named = options.json.ids ?? options.json.restore ?? [];
+    if (named.some((id) => gone.includes(id))) throw new ApiError(400, { error: 'unknown_asset' });
+    saved.push(...named);
+    return {};
+  });
+  const selection = { ...emptyAdjustSelection(), asset: Object.fromEntries(ids.map((id) => [id, 'want' as const])) };
+  const inventory = ids.map((id) => ({ id, packId: '', setIds: [] }));
+  await saveAdjustSelection('g', selection, inventory, request as never);
+  expect(saved.sort()).toEqual(ids.filter((id) => !gone.includes(id)).sort());
+});
+
+it('never asks to take back a pick it skipped because it left the catalogue', async () => {
+  const request = vi.fn(async (_path: string, options?: { method: string; json: { ids: string[] } }) => {
+    if (!options) return { assets: [] };
+    if (options.json.ids.includes('gone')) throw new ApiError(400, { error: 'unknown_asset' });
+    return {};
+  });
+  const state = emptyAdjustSaveState();
+  const kept = toggleAdjustChoice(emptyAdjustSelection(), 'asset', 'kept', 'want');
+  const both = toggleAdjustChoice(kept, 'asset', 'gone', 'want');
+  const inventory = ['kept', 'gone'].map((id) => ({ id, packId: '', setIds: [] }));
+  await saveAdjustSelection('g', both, inventory, request as never, state);
+  await saveAdjustSelection('g', kept, inventory, request as never, state);
+  expect(request.mock.calls.filter(([, options]) => options?.method === 'DELETE')).toEqual([]);
 });

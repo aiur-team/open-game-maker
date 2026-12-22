@@ -21,14 +21,34 @@ describe('scope contracts', () => {
     expect(ScopeChoices.parse({ ...choices, family: 'stylized-3d' }).family).toBe('stylized-3d');
   });
 
-  it('keeps optional title and game text font choices in the creation plan', () => {
+  it('keeps only the optional game text font in the creation choices', () => {
     const choices = fixture('choices') as Record<string, unknown>;
-    const fonts = {
-      title: { assetId: 't1:fonts/title@1', bold: true, italic: false },
-      gameText: { assetId: 't1:fonts/body@1', bold: false, italic: true },
-    };
-    expect(ScopeChoices.parse({ ...choices, fonts }).fonts).toEqual(fonts);
-    expect(ScopeChoices.safeParse({ ...choices, fonts: { title: { assetId: '' } } }).success).toBe(false);
+    const gameText = { assetId: 't1:fonts/body@1', family: 'Alegreya', bold: false, italic: true };
+    expect(ScopeChoices.parse({ ...choices, fonts: { gameText } }).fonts).toEqual({ gameText });
+    expect(ScopeChoices.parse({ ...choices, fonts: { title: { assetId: 'old' }, gameText } }).fonts).toEqual({
+      gameText,
+    });
+    expect(ScopeChoices.safeParse({ ...choices, fonts: { gameText: { assetId: '' } } }).success).toBe(false);
+  });
+
+  it('passes asset preferences with category paths and individual votes to the planner', () => {
+    const choices = fixture('choices') as Record<string, unknown>;
+    const assetPreferences = [
+      { id: 'category', name: 'Props', review: 'want', categoryPath: ['visual', 'props'] },
+      { id: 'track@1', name: 'March', review: 'avoid' },
+      { id: 'track@2', name: 'Waltz', note: 'Only use in menus' },
+    ];
+    expect(ScopeChoices.parse({ ...choices, assetPreferences }).assetPreferences).toEqual(assetPreferences);
+    expect(ScopeChoices.safeParse({ ...choices, assetPreferences: [{ id: 'asset', name: 'Asset' }] }).success).toBe(
+      false,
+    );
+  });
+
+  it('bounds oversized asset preference requests while allowing a substantial selection', () => {
+    const base = fixture('choices') as Record<string, unknown>;
+    const preference = { id: 'track', name: 'Track', note: 'x'.repeat(2000) };
+    expect(ScopeChoices.safeParse({ ...base, assetPreferences: Array(100).fill(preference) }).success).toBe(true);
+    expect(ScopeChoices.safeParse({ ...base, assetPreferences: Array(500).fill(preference) }).success).toBe(false);
   });
 
   it('accepts the worked choices and agreed scope fixtures', () => {

@@ -34,7 +34,8 @@ export function usePastTickets(games: readonly { id: string }[], creatorId?: str
           )
           .sort((a, b) => b.closedAt.localeCompare(a.closedAt))
       : [],
-    error: queries.some((query) => query.isError || query.data?.stale),
+    // A stale list is the last one the server read: at most the newest tasks are missing from it.
+    error: queries.some((query) => query.isError || (query.data?.stale && query.data.tickets.length === 0)),
     loading: queries.some((query) => query.isLoading),
   };
 }

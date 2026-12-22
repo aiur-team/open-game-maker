@@ -257,6 +257,7 @@ export const pickLabels: Record<EditorPickId, string> = {
   audio: 'Audio',
   chat: 'Chat',
   ui: 'UI',
+  settings: 'Settings',
 };
 
 export function GlassEditorPick({

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
@@ -12,6 +13,7 @@ import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { playCheckWords } from '../../features/commands-inbox/play-check-words';
+import { UnreachableLine } from '../../features/live-preview/FrameCover';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -45,7 +47,13 @@ const key = (gameId: string) => ['game-review-rounds', gameId] as const;
 export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
-    queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -199,6 +207,7 @@ export function RoundCard({
           <GlassPlayButton to={inAppPath(round.playUrl)} onClick={onPlay} />
         </p>
       ) : null}
+      {round.sliceUrl || round.playUrl ? <UnreachableLine published={round.track === 'prototype-publish'} /> : null}
       {round.playUnchecked ? (
         <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>
       ) : (

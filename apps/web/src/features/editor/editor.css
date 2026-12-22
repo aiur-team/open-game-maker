@@ -87,7 +87,6 @@
 .editor-rail,
 .editor-palette,
 .editor-inspector,
-.editor-tools,
 .editor-hint {
   pointer-events: auto;
   -webkit-backdrop-filter: var(--glass);
@@ -120,7 +119,6 @@
 
 .palette-tabs,
 .palette-items,
-.editor-tools,
 .entity-actions,
 .count-control {
   display: flex;
@@ -220,29 +218,6 @@
   text-align: center;
 }
 
-.editor-tools {
-  position: absolute;
-  left: max(8px, var(--safe-l));
-  right: max(8px, var(--safe-r));
-  bottom: max(8px, var(--safe-b));
-  min-height: 64px;
-  overflow-x: auto;
-  padding: 8px;
-  border-radius: 18px;
-}
-
-.snap-toggle,
-.grid-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.grid-size input {
-  width: 72px;
-}
-
 .editor-hint {
   position: absolute;
   left: 50%;
@@ -254,16 +229,10 @@
 }
 
 @media (max-width: 600px) {
-  .editor-palette,
-  .editor-inspector {
+  .editor-palette {
     left: max(8px, var(--safe-l));
     right: max(8px, var(--safe-r));
     width: auto;
-  }
-
-  .editor-inspector {
-    bottom: 156px;
-    max-height: 35vh;
   }
 
   .editor-palette {
@@ -275,20 +244,6 @@
     display: none;
   }
 }
-/* Keep the game's scene clear while the picker uses the Studio dialog's focus scope. */
-[data-editor-asset-overlay-host]:has(> [data-editor-asset-overlay]) {
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-[data-editor-asset-overlay-host]:has(> [data-editor-asset-overlay]) > .mf-panel:not(:focus-within) {
-  opacity: 0;
-}
-[data-editor-asset-overlay-host]:has(> [data-editor-asset-overlay]) > .mf-panel:not(:focus-within),
-[data-editor-asset-overlay-host]:has(> [data-editor-asset-overlay]) > .mf-panel:not(:focus-within) * {
-  pointer-events: none;
-}
-
 .ogm-editor-picker-back {
   position: fixed;
   z-index: 20;
@@ -299,6 +254,12 @@
 /* Leave room for an existing game Back or editor Scenes control. */
 body:has(.studio-back-button, .scene-strip-toggle) .ogm-editor-picker-back {
   left: calc(max(16px, var(--safe-l)) + 60px);
+}
+
+/* In the panel editor it takes the place of the bar's Back while the picker is open. */
+body:has(.editor-play-zone.editor-top) .ogm-editor-picker-back {
+  z-index: 50;
+  left: max(10px, var(--safe-l));
 }
 
 /* The sheet's top edge sits at 360 of 844 on the artboards, so the selected entity stays visible above it. */

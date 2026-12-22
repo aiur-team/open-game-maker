@@ -1,0 +1,16 @@
+{
+  "id": "edit-pencil-weight",
+  "date": "2026-12-20",
+  "quote": "i dislike out skinny pencil generally, but RPG should probably be a sword.  Craft should be a pickaxe icon",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7882820697",
+  "scope": "role:ui",
+  "topic": "edit-pencil",
+  "value": "one-shared-heavier-pencil",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "apps/web/src/icons.test.ts guards the shared heavier pencil and retired glyphs. Review any new drawings for alternate pencils."
+  },
+  "status": "active",
+  "supersedes": ["edit-pencil"]
+}

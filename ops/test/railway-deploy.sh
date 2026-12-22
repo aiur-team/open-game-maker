@@ -128,13 +128,14 @@ printf -- '- pass qa-session: -\n- fail catalogue: broken\n' | report "$sha2"
 run "$sha2"
 assert_eq 3 "$code" 'a failed MVP item is refused'
 assert_grep 'MVP item catalogue: fail' "$scratch/out"
-printf -- '- pass qa-session: -\n- unchecked blobs-play: host busy\n' | report "$sha2"
+printf -- '- pass qa-session: -\n- unchecked chat-delayed-reply: host busy\n' | report "$sha2"
 run "$sha2"
 assert_eq 3 "$code" 'an unchecked automated item is refused'
 [[ ! -e $calls ]] || fail 'a refused deploy called the CLI'
 
 # Staging passed (manual-only items may stay unchecked), but an MVP run holds its lock: wait for it.
-printf -- '- pass qa-session: -\n- pass blobs-play: -\n- unchecked create-edit-play: no automated check\n' | report "$sha2"
+printf -- '- pass qa-session: -\n- pass blobs-play: -\n- unchecked create-edit-play: no automated check\n- unchecked chat-open-task: by hand\n' |
+  report "$sha2"
 flock "$OGM_QA_ROOT/mvp/.lock" "$deploy" "$sha2" > "$scratch/out" 2>&1 && fail 'read a report under a running MVP check'
 assert_grep 'an MVP check is running' "$scratch/out"
 # Dry run: the plan, no CLI call.

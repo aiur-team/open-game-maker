@@ -14,7 +14,7 @@ describe('tracker snapshot', () => {
         ]),
       ),
     );
-    const read = createTrackerReader('token', fetcher);
+    const read = createTrackerReader('token', vi.fn(), fetcher);
     const repo = { owner: 'owner', name: 'shared' };
     const [tickets, second] = await Promise.all([read(repo, 'open'), read(repo, 'open')]);
     expect(second).toEqual(tickets);
@@ -33,7 +33,7 @@ describe('tracker snapshot', () => {
       .mockResolvedValueOnce(new Response('[]'))
       .mockResolvedValueOnce(new Response('', { status: 429 }));
     try {
-      const read = createTrackerReader('token', fetcher);
+      const read = createTrackerReader('token', vi.fn(), fetcher);
       const repo = { owner: 'owner', name: 'shared' };
       expect(await read(repo, 'open')).toEqual({ tickets: [], stale: false });
       now += 60_001;

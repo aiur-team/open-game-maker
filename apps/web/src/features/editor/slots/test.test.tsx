@@ -3,16 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { EditorCategory } from '@ogm/contracts/browser';
 
-import { api } from '../../../lib/api/client';
 import type { ArenaControls } from '../arena';
+import { asset, stubAssets } from '../place/place.testing';
 import { renderEditor } from '../shell/shell.testing';
 import TestPanel from './test';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
-vi.mock('../../../lib/api/client', async (actual) => ({ ...(await actual<object>()), api: vi.fn() }));
 vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  stubAssets();
+});
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
@@ -30,7 +32,7 @@ const duels: EditorCategory = {
       kind: 'test',
       items: [
         { id: 'slime', label: 'Slime' },
-        { id: 'goblin', label: 'Goblin', asset: 'pack/goblin', data: { health: 18, song: 'war' } },
+        { id: 'goblin', label: 'Goblin', asset: 't3:loki/model/goblin', data: { health: 18, song: 'war' } },
       ],
       fields: [
         { id: 'health', label: 'Health', kind: 'slider', min: 1, max: 200, default: 12 },
@@ -137,7 +139,6 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
       previews: { source: `/api/catalog/${id}` },
     },
   });
-  vi.mocked(api).mockResolvedValue({ assets: [sound('slash', 'Slash'), sound('roar', 'Roar')] });
   /* The picker previews what it lists; there is nothing to hear here. */
   vi.stubGlobal(
     'AudioContext',
@@ -145,7 +146,11 @@ it('gives a card its own catalogue pick back when the creator takes theirs away'
       close = async () => {};
     },
   );
-  vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
+  vi.stubGlobal('fetch', async (url: string) =>
+    url.includes('/api/catalog/')
+      ? new Response(null, { status: 404 })
+      : Response.json({ assets: [sound('slash', 'Slash'), sound('roar', 'Roar')] }),
+  );
   const attack = { id: 'slash' };
   const category: EditorCategory = {
     ...duels,
@@ -207,12 +212,14 @@ describe('the running game', () => {
   });
 });
 
-it('draws a card’s catalogue picture, and line art without one', async () => {
-  const goblin = { id: 'pack/goblin', previews: { thumb: '/api/catalog/thumbs/goblin.webp' } };
-  vi.mocked(api).mockResolvedValue({ assets: [{ id: goblin.id, asset: goblin }] });
+it('draws a card’s picture, and line art where there is none or it does not load', async () => {
+  const [mine, original] = ['t3:loki/model/goblin', 't1:pack/goblin@1'];
+  stubAssets({ assets: [asset(original, 'goblin')], originals: { [mine]: [original] } });
   renderPanel();
   const picture = () => button('Goblin').querySelector('img');
-  await waitFor(() => expect(picture()?.src).toContain('/api/catalog/thumbs/goblin.webp'));
+  await waitFor(() => expect(picture()?.src).toContain('/api/catalog/media/goblin.webp'));
   expect(button('Goblin').querySelector('svg')).toBeNull();
   expect(button('Slime').querySelector('svg')).not.toBeNull();
+  fireEvent.error(picture()!);
+  expect(button('Goblin').querySelector('svg')).not.toBeNull();
 });

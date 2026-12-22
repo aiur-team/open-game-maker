@@ -1,0 +1,11 @@
+.game-screen > .screen-error {
+  align-content: center;
+  gap: 16px;
+  padding-inline: 24px;
+  text-align: center;
+  /* This route redefines --ink as brown, so the ink token is named directly. */
+  color: var(--ogm-ink-ink);
+}
+.game-screen > .screen-error > p {
+  margin: 0;
+}

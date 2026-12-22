@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
-import { openModals } from '../../../lib/input';
+import { isTyping, keyTarget, openModals } from '../../../lib/input';
 import { useCanvasView, type PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
 import type { Pinch, Press } from './press';
@@ -138,9 +138,7 @@ export function useHand(surface: RefObject<HTMLElement | null>) {
   };
 }
 
-/** Text fields and sliders use Space themselves; so do buttons, for a creator who came to them by keyboard. */
-const TYPING =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="combobox"]';
+/** Buttons use Space themselves, for a creator who came to them by keyboard. */
 const PRESSED = 'button, a[href], summary, [role="button"], [role="switch"], [role="tab"], [role="checkbox"]';
 
 /** Space held is Hand for as long as it is held. */
@@ -159,9 +157,8 @@ export function useSpaceHand(): void {
       if (event.key === 'Tab' || event.key.startsWith('Arrow')) byKeyboard = true;
       if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (before === undefined) {
-        const target = event.target instanceof Element ? event.target : undefined;
-        if (event.defaultPrevented || event.repeat || target?.closest(TYPING)) return;
-        if (byKeyboard && target?.closest(PRESSED)) return;
+        if (event.defaultPrevented || event.repeat || isTyping(event)) return;
+        if (byKeyboard && keyTarget(event)?.closest(PRESSED)) return;
         if (openModals().length) return;
         before = latest.current;
         setTool('hand');

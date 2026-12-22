@@ -1,4 +1,5 @@
 import { bindAssetFrame } from './asset-frame.js';
+import { serveFrameRuntime } from './frame-runtime-store.js';
 
 /** The games host's bootstrap page for one build. */
 export function bootstrapUrl(options: {
@@ -22,6 +23,8 @@ export function bootstrapUrl(options: {
     origin,
   );
   destination.search = options.params?.toString() ?? '';
+  // The app hands the frame its kept runtime (openBootstrap). A games host that predates this ignores the flag.
+  destination.searchParams.set('appRuntime', '1');
   return destination;
 }
 
@@ -31,8 +34,18 @@ export function nameFrame(frame: HTMLIFrameElement): void {
   frame.name = `ogm_${name.join('')}`;
 }
 
-/** Send a bound, named frame whose blank page has loaded to the bootstrap, with its proof in a POST body. */
-export function openBootstrap(frame: HTMLIFrameElement, binding: { proof: string; arm(): void }, page: URL): void {
+/**
+ * Send a bound, named frame whose blank page has loaded to the bootstrap, with its proof in a POST body. Returns what
+ * ends the wait for the frame to ask for its runtime.
+ */
+export function openBootstrap(
+  frame: HTMLIFrameElement,
+  binding: { proof: string; connected: Promise<boolean>; arm(): void },
+  page: URL,
+  onProgress?: () => void,
+): () => void {
+  const stopRuntime = serveFrameRuntime(frame, page.origin, binding.proof, onProgress);
+  void binding.connected.then((connected) => connected || stopRuntime());
   binding.arm();
   const form = frame.ownerDocument.createElement('form');
   form.hidden = true;
@@ -47,6 +60,7 @@ export function openBootstrap(frame: HTMLIFrameElement, binding: { proof: string
   } finally {
     form.remove();
   }
+  return stopRuntime;
 }
 
 /** Navigate one fresh opaque iframe to the unprivileged games-host bootstrap. */
@@ -77,10 +91,11 @@ export function navigateAssetFrame(
   });
   nameFrame(frame);
   let disposed = false;
+  let stopRuntime: (() => void) | undefined;
   void binding.ready.then((ready) => {
     if (!ready || disposed) return;
     try {
-      openBootstrap(frame, binding, page);
+      stopRuntime = openBootstrap(frame, binding, page, options.onProgress);
     } catch {
       binding.dispose();
     }
@@ -90,6 +105,7 @@ export function navigateAssetFrame(
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopRuntime?.();
       binding.dispose();
     },
   };

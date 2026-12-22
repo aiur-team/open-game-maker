@@ -14,7 +14,7 @@ import { listTicketReviews } from '../reviews/store.js';
 import { pageConversation, type ConversationEntry } from './conversation-page.js';
 import { sentMessages } from './creator-messages.js';
 import type { gameTicketChat } from './routes.js';
-import { ticketReplies } from './ticket-replies.js';
+import { creatorDecision, pickNotes, ticketReplies } from './ticket-replies.js';
 import { workReader, workRef } from './work-view.js';
 
 type Chat = Awaited<ReturnType<typeof gameTicketChat>>;
@@ -49,7 +49,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
         .filter(Boolean)
         .join('\n'),
       at: review.at,
-      actor: 'creator' as const,
+      ...creatorDecision(review.id, pickNotes(review)),
     }))
     .filter((review) => review.text);
   const rounds = deps.db
@@ -78,7 +78,7 @@ function creatorReviews(deps: Deps, gameId: string, ticket: string): Conversatio
         .filter(Boolean)
         .join('\n'),
       at: round.verdictAt!,
-      actor: 'creator' as const,
+      ...creatorDecision(round.id, round.notes ?? ''),
     }));
   const previews = deps.db
     .select()

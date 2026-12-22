@@ -23,7 +23,7 @@ import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import type { CatalogSource } from './cache.js';
 import { parseAssetListQuery } from './asset-list-query.js';
-import { assetResponse, editorTileAsset, tileAsset, tileThumbnail } from './asset-response.js';
+import { assetResponse, audioCover, editorTileAsset, packCover, tileAsset } from './asset-response.js';
 import { browsePlayback } from './browse-media.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
@@ -35,6 +35,7 @@ const browserRequest = z.strictObject({
   packs: z.array(browserId).max(50).optional(),
   results: z.boolean().optional(),
   includeWaveforms: z.literal(false).optional(),
+  limit: z.number().int().min(1).max(500).optional(),
   facetsOnly: z.boolean().optional(),
   kinds: z.array(z.enum(CATALOG_KINDS)).max(CATALOG_KINDS.length).optional(),
   types: z.array(browserId).max(50).optional(),
@@ -104,31 +105,11 @@ export function catalogAssetRoutes(
     }
     return assets.get(id);
   };
-  const packArt = new WeakMap<CatalogIndex, Map<string, string>>();
   const browserTile = async (asset: CatalogAsset, catalog: CatalogSource, includeWaveforms = true) => {
     const audio = audioRole(asset);
     const waveform = includeWaveforms ? (await withWaveform(asset, catalog)).waveform : undefined;
     const tile = tileAsset(asset);
-    let image = tile.previews.thumb;
-    if (!image && audio) {
-      if (catalog.snapshot) {
-        const cover = catalog.snapshot.scope.audioArt.get(asset.pack.id);
-        if (cover) image = tileThumbnail(cover);
-      } else {
-        let artwork = packArt.get(catalog);
-        if (!artwork) {
-          artwork = new Map();
-          for (const candidate of catalog.assets) {
-            if (candidate.cardType !== 'collection' && (!audioRole(candidate) || artwork.has(candidate.pack.id)))
-              continue;
-            const cover = tileAsset(candidate).previews.thumb;
-            if (cover) artwork.set(candidate.pack.id, cover);
-          }
-          packArt.set(catalog, artwork);
-        }
-        image = artwork.get(asset.pack.id);
-      }
-    }
+    const image = audio ? (audioCover(asset) ?? packCover(catalog, asset.pack.id)) : tile.previews.thumb;
     return {
       ...tile,
       style: catalogStyleFamily(asset),
@@ -180,9 +161,12 @@ export function catalogAssetRoutes(
             allowedPacks: body.allowed?.packs,
             excludedIds: body.allowed?.excluded,
           };
+          const { cursor, limit } = body;
+          // Counting reads every match. A caller that sets a limit only wants the first ones.
+          const includeFacets = !cursor && !limit;
           const page = source.snapshot
-            ? await source.snapshot.search(query, 48, body.cursor, !body.cursor)
-            : searchCatalogPage(source, query, 48, body.cursor, !body.cursor);
+            ? await source.snapshot.search(query, limit ?? 48, cursor, includeFacets)
+            : searchCatalogPage(source, query, limit ?? 48, cursor, includeFacets);
           const { assets, nextCursor, facets, browser } = page;
           const categories =
             body.results || body.facetsOnly

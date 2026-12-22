@@ -22,8 +22,8 @@ import type { SnapPrefs } from './SnapPrefs';
 import { useTerrainStroke } from './terrain-stroke';
 import {
   createEntityIntent,
-  createStableId,
   deleteEntityIntent,
+  placedEntity,
   updateEntityPoseIntent,
   updateSceneryTransformIntent,
   type EditorIntent,
@@ -715,13 +715,7 @@ function commitPlacement(
   setGhost: (ghost: Ghost | undefined) => void,
   ghostRef: React.RefObject<Ghost | undefined>,
 ): void {
-  const entity: Entity = {
-    id: createStableId('e_'),
-    prefab: ghost.prefab,
-    level: ghost.prefab.startsWith('scenery:') ? 'main' : manifest.view,
-    origin: 'creator',
-    props: { pose: ghost.pose },
-  };
+  const entity = placedEntity(manifest, ghost.prefab, ghost.pose);
   void session.getState().submit(createEntityIntent(session.getState().doc, entity, `Placed ${ghost.prefab}`));
   ghostRef.current = undefined;
   setGhost(undefined);

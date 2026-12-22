@@ -79,7 +79,9 @@ it.each([
   expect(frame.name).toMatch(/^ogm_/u);
   document.body.append(frame);
   await vi.waitFor(() => expect(posted).toHaveLength(1));
-  expect(posted).toEqual(['post https://games.example.test/frame-bootstrap/game/build/index.html?seed=7 true']);
+  expect(posted).toEqual([
+    'post https://games.example.test/frame-bootstrap/game/build/index.html?seed=7&appRuntime=1 true',
+  ]);
   expect(frame.hasAttribute('src')).toBe(false);
   navigation.dispose();
 });

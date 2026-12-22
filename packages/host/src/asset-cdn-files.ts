@@ -1,11 +1,12 @@
 import {
   blobResponse,
+  claimStore,
+  inflight,
+  keepFile,
+  keptFile,
   readBlob,
-  readNamed,
   sha256Hex,
-  storeBlob,
-  storeNamed,
-  type CachedBlob,
+  waitFor,
   type FrameStore,
 } from './asset-cas.js';
 import { readCdnBlob } from './asset-cdn-read.js';
@@ -14,15 +15,13 @@ import { readCdnBlob } from './asset-cdn-read.js';
 type FileList = Record<string, { key: string; bytes: number; integrity?: string }>;
 
 const LIST_TIMEOUT_MS = 8_000;
-
-/** Files on their way to the device now, by hash, for every frame: a second request gets the first one's bytes. */
-const inflight = new Map<string, Promise<CachedBlob | null>>();
+const REST_MS = 60_000;
 
 /**
  * Every file of one published build from the games Worker (#3324), so that a game needs neither the games host nor the
- * API for bytes; null when the Worker does not hold the build. `root` is the build's folder there. `token` gives the
- * play token, or a new one after a failed read. The device keeps each file by its hash. It keeps the list by `name`,
- * and one small request per frame asks whether that list is still the current one.
+ * API for bytes; null when the Worker does not hold the build, and no answer for a file it can't give. `root` is the
+ * build's folder there. `token` gives the play token, or a new one after a failed read. The device keeps each file by
+ * its hash. It keeps the list by `name`, and one small request per frame asks whether that list is still the current one.
  */
 export async function cdnFrameFiles(
   root: string,
@@ -37,7 +36,7 @@ export async function cdnFrameFiles(
     }
     return null;
   };
-  const kept = await readNamed(name);
+  const kept = await keptFile(name);
   const have = kept && (await sha256Hex(kept));
   const list = await read<FileList>('files.json', async (url) => {
     try {
@@ -50,7 +49,7 @@ export async function cdnFrameFiles(
       const current = response.status === 204 ? kept : response.status === 200 ? await response.arrayBuffer() : null;
       if (!current) return null;
       const { files } = JSON.parse(new TextDecoder().decode(current)) as { files: FileList };
-      if (current !== kept) void storeNamed(name, current);
+      if (current !== kept) void keepFile(name, current);
       return files;
     } catch {
       return null;
@@ -58,29 +57,41 @@ export async function cdnFrameFiles(
   });
   if (!list) return null;
   const refuse = (status: number) => ({ response: new Response(null, { status }) });
+  // After a file the Worker can't give, the next ones come from the games host: they must not cost a wait each. Once a
+  // minute one file tries the Worker again, because it may only have been the connection.
+  let restUntil = 0;
   return async ({ path, range, limit }, _headers, signal, progress = () => undefined) => {
     const file = Object.hasOwn(list, path) ? list[path]! : undefined;
     if (!file) return refuse(404);
     // The frame asks again with a higher limit.
     if (file.bytes > limit) return refuse(413);
     const hash = file.key.slice(0, 64);
-    let blob = (await inflight.get(hash)) ?? (await readBlob(hash));
-    // The other request may stop before its file is complete; then this one asks for itself.
-    const pending = blob ? undefined : inflight.get(hash);
-    if (pending) blob = await pending;
-    if (!blob && !signal.aborted) {
-      const want = { hash, maxBytes: limit, size: file.bytes };
-      const download = read(file.key, async (url) =>
-        signal.aborted ? null : readCdnBlob(url, want, signal, progress),
-      );
-      inflight.set(hash, download);
-      const done = () => void (inflight.get(hash) === download && inflight.delete(hash));
-      blob = await download;
-      // The frame gets its bytes without waiting for the write; a request in between still finds them above.
-      if (blob) void storeBlob(hash, blob.body, blob.type).finally(done);
-      else done();
+    // Looked up before the device answers: a download that ends meanwhile left its file there, and the answer misses it.
+    const before = inflight.get(hash);
+    let blob = await readBlob(hash);
+    const pending = blob ? undefined : (inflight.get(hash) ?? before);
+    if (pending) {
+      await waitFor(pending, progress);
+      blob = await readBlob(hash);
     }
-    if (!blob) return refuse(503);
+    // The other request may have stopped before its file was complete; then this one asks for itself.
+    if (!blob && performance.now() >= restUntil && !signal.aborted) {
+      if (restUntil) restUntil = performance.now() + REST_MS;
+      const claim = claimStore(hash);
+      const want = { hash, maxBytes: limit, size: file.bytes };
+      try {
+        blob = await read(file.key, async (url) => (signal.aborted ? null : readCdnBlob(url, want, signal, progress)));
+        if (blob) claim.save(blob.body, blob.type);
+        if (!signal.aborted) restUntil = blob ? 0 : performance.now() + REST_MS;
+      } finally {
+        claim.release();
+      }
+    }
+    if (!blob) {
+      // The games host gets its full time too.
+      progress();
+      return {};
+    }
     const response = blobResponse(blob, range);
     if (file.integrity) response.headers.set('x-ogm-transformed-integrity', file.integrity);
     return { response };

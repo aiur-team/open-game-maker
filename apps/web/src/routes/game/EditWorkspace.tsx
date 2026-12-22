@@ -129,7 +129,8 @@ export function EditWorkspace({
     if (lastSent && (panelChat || barUntilSent)) setOpen(true);
   }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
-  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && (shell || !chatDisabledReason);
+  const composerOnly =
+    editing && (panelChat || firstMessageBar) && !chatOpen && (shell || firstMessageBar || !chatDisabledReason);
   const pinnedChat = usePinnedChat(shell && composerOnly, () => {
     if (!chatDisabledReason) setOpen(true);
   });
@@ -140,6 +141,7 @@ export function EditWorkspace({
         openChat: () => {
           if (!chatDisabledReason) setOpen(true);
         },
+        chatDisabledReason,
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
@@ -261,6 +263,7 @@ export function GameEditWorkspace({
   );
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
+  const [tasks, setTasks] = useState<readonly string[]>([]);
   const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
@@ -285,9 +288,11 @@ export function GameEditWorkspace({
       editing={editing}
       shell={shell}
       panelChat={shell || panelChat}
-      /* The private conversation never shows a task's header, so it keeps the button that closes it. */
+      /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
       ticketChat={
-        !privateGameConversationEnabled() && (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+        privateGameConversationEnabled()
+          ? tasks.length > 0
+          : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
       }
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
@@ -298,7 +303,7 @@ export function GameEditWorkspace({
       hasSent={hasSent}
       chat={
         chatDisabledReason ? (
-          shell && <ChatUnavailable reason={chatDisabledReason} />
+          (shell || barUntilSent) && <ChatUnavailable reason={chatDisabledReason} />
         ) : (
           <EditConversation
             {...conversation}
@@ -308,6 +313,8 @@ export function GameEditWorkspace({
             onSent={noteSent}
             onHistory={noteHistory}
             historyWhileClosed={barUntilSent}
+            tasks={tasks}
+            onTasks={setTasks}
             suspendEditorPortals={suspendEditorPortals}
           />
         )
@@ -358,6 +365,8 @@ export function EditPlayBar({ disabled, playing, onPlay, onEdit, onRetryArenaClo
           />
         )}
         {onBack && title ? <span className="editor-game-name game-name">{title}</span> : null}
+        {/* The v1 editor's Undo and Redo render here (EditorChrome looks the slot up when it mounts). */}
+        <span id="studio-editor-history" className="editor-history" />
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}

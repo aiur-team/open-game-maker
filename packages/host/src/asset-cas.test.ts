@@ -191,6 +191,16 @@ it('serves a build without a plan from the network after one probe, storing noth
   stop();
 });
 
+it('asks for a plan again when the connection was lost, and keeps the files that follow', async () => {
+  memoryCaches();
+  const fetched = serveBuilds({ v1: { 'a.png': 'a', 'b.png': 'b' } });
+  vi.stubGlobal('fetch', vi.fn(globalThis.fetch).mockRejectedValueOnce(new TypeError('offline')));
+  await load('v1', ['a.png', 'b.png']);
+  fetched.length = 0;
+  expect(await load('v1', ['a.png', 'b.png'])).toEqual({ 'a.png': 'a', 'b.png': 'b' });
+  expect(fetched).toEqual([]);
+});
+
 it('refetches a corrupt entry, never stores transformed bytes, and skips the store for previews', async () => {
   const store = memoryCaches();
   const files = { 'assets/big.bin': 'big', 'scoped.js': 'rewritten' };

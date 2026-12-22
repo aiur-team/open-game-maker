@@ -5,6 +5,7 @@ import { createStore, useStore, type StoreApi } from 'zustand';
 import { api, ApiError } from '../../lib/api/client';
 import { awakeInterval } from '../../lib/awake';
 import { attachmentType } from './attachments';
+import { chatLimitLine } from './composer-errors';
 import { cancelJob, isTerminal } from './jobs';
 import { needsChatConfirmation } from './useChatConfirmation';
 
@@ -27,6 +28,8 @@ export type GameConversationTurn = {
   stopJobId: string | null;
   attachments: ShownAttachment[];
   delivery?: 'sending' | 'failed';
+  /** Why the failed row waits, when a limit refused it. */
+  limit?: string;
   starting?: boolean;
   uploading?: boolean;
 };
@@ -39,6 +42,8 @@ type ThreadState = {
   loading: boolean;
   historyError: boolean;
   accessDenied: boolean;
+  /** The server refused this viewer because someone else owns the game. */
+  ownerOnly?: boolean;
 };
 type PendingSends = Map<string, { message: string; promise: Promise<void> }>;
 const POLL_MS = 30_000;
@@ -108,14 +113,18 @@ export function lostGameConversationAccess(error: unknown): boolean {
   return error instanceof ApiError && [401, 403, 404, 409].includes(error.status);
 }
 
+const refusedWith = (error: unknown, code: string): boolean =>
+  error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === code;
+
 function historyReader(
   store: StoreApi<ThreadState>,
   path: (after: number) => string,
   expectedUserId: string,
   sending: ReadonlyMap<string, unknown>,
 ) {
-  let reading: Promise<void> | undefined;
+  let reading: Promise<ReadonlySet<string> | undefined> | undefined;
 
+  /** Resolves to the turns the agent is still on, or nothing when the history cannot be read. */
   async function read() {
     try {
       let after = store.getState().after;
@@ -139,14 +148,18 @@ function historyReader(
             accessDenied: false,
           };
         });
-        if (page.nextAfter <= after) break;
+        if (caughtUp) {
+          store.setState({ loading: false, historyError: false });
+          return answering;
+        }
         after = page.nextAfter;
       }
-      store.setState({ loading: false, historyError: false });
     } catch (error) {
+      const ownerOnly = refusedWith(error, 'conversation_owner_only');
       store.setState({
         loading: false,
-        historyError: true,
+        historyError: !ownerOnly,
+        ...(ownerOnly ? { ownerOnly } : {}),
         ...(lostGameConversationAccess(error) ? { turns: [], after: 0, accessDenied: true } : {}),
       });
     }
@@ -184,14 +197,6 @@ async function stopIfRunning(jobId: string, viewerId: string) {
     },
   );
   if (job && !isTerminal(job.state)) await cancelJob(jobId, { reauthenticate: false, expectedUserId: viewerId });
-}
-
-function attachmentNotFound(error: unknown): boolean {
-  return (
-    error instanceof ApiError &&
-    error.status === 422 &&
-    (error.body as { error?: unknown } | null)?.error === 'attachment_not_found'
-  );
 }
 
 function refusedUpload(error: unknown): boolean {
@@ -265,18 +270,15 @@ function draftImages(store: StoreApi<ThreadState>, upload: (file: File, type: st
 }
 
 export function firstSendRefused(error: unknown): boolean {
-  return (
-    lostGameConversationAccess(error) &&
-    !(
-      error instanceof ApiError && (error.body as { error?: unknown } | null)?.error === 'conversation_turn_in_progress'
-    )
-  );
+  return lostGameConversationAccess(error) && !refusedWith(error, 'conversation_turn_in_progress');
 }
 
+/** How a new message came in. A Retry has its row already. */
+type FirstSend = 'typed' | 'spoken' | undefined;
 type DeliveryContext = {
   store: StoreApi<ThreadState>;
   pending: PendingSends;
-  reload: () => Promise<void>;
+  reload: ReturnType<typeof historyReader>;
   paths: ReturnType<typeof threadPaths>;
   viewerId: string;
 };
@@ -290,11 +292,12 @@ async function deliverTurn(
   images: ReturnType<typeof draftImages>,
   turn: GameConversationTurn,
   draft: DraftImage[] | undefined,
-  firstSend: boolean,
+  firstSend: FirstSend,
 ) {
   const { store, pending, reload, paths, viewerId } = context;
   const { requestId, message } = turn;
   let uploading = Boolean(draft);
+  let answering: ReadonlySet<string> | undefined;
   try {
     const uploaded = draft ? await images.uploadAll(draft) : turn.attachments.map(({ id }) => id);
     uploading = false;
@@ -319,23 +322,31 @@ async function deliverTurn(
     );
   } catch (error) {
     // A 422 rolls back the server's turn; retry the files with fresh upload IDs.
-    if (!uploading && attachmentNotFound(error)) for (const image of draft ?? []) image.uploaded = undefined;
+    if (!uploading && refusedWith(error, 'attachment_not_found'))
+      for (const image of draft ?? []) image.uploaded = undefined;
+    // At a limit, typed words go back into the box. Spoken ones have only their row.
+    const limit = chatLimitLine(error);
+    const refused = firstSendRefused(error) || (uploading && refusedUpload(error)) || (limit && firstSend === 'typed');
+    // The app's proxy stops waiting before a slow answer ends, so the history says whether the message was lost.
+    if (!refused && !limit && !uploading) answering = await reload();
     const current = store.getState().turns.find((row) => row.requestId === requestId);
-    const refused = firstSendRefused(error) || (uploading && refusedUpload(error));
+    if (!refused && !limit && current && (current.reply || answering?.has(current.id))) return;
     const removeEcho = firstSend && refused && current?.seq === OPTIMISTIC_SEQ;
     if (removeEcho) images.release(requestId, true);
     store.setState(({ turns }) => ({
+      ...(refusedWith(error, 'conversation_owner_only') ? { ownerOnly: true } : {}),
       turns: turns
         .filter((row) => !(removeEcho && row.requestId === requestId))
-        .map((row) =>
-          row.requestId === requestId && !row.reply ? { ...row, delivery: 'failed', uploading: undefined } : row,
-        ),
+        .map((row) => {
+          if (row.requestId !== requestId) return row;
+          return row.reply ? { ...row, limit } : { ...row, limit, delivery: 'failed', uploading: undefined };
+        }),
     }));
     throw error;
   } finally {
     pending.delete(requestId);
     store.setState(({ turns }) => ({
-      turns: turns.map((row) => (row.requestId === requestId ? withDelivery(row, pending) : row)),
+      turns: turns.map((row) => (row.requestId === requestId ? withDelivery(row, pending, answering) : row)),
     }));
     void reload();
   }
@@ -353,13 +364,13 @@ function conversationDelivery(context: DeliveryContext) {
     });
   const images = draftImages(store, upload);
 
-  function startDelivery(turn: GameConversationTurn, firstSend: boolean): Promise<void> {
+  function startDelivery(turn: GameConversationTurn, firstSend: FirstSend): Promise<void> {
     const { requestId, message } = turn;
     const draft = images.drafts.get(requestId);
     // Publish the local row before starting any network work, including the uploads.
     const promise = Promise.resolve().then(() => deliverTurn(context, images, turn, draft, firstSend));
     pending.set(requestId, { message, promise });
-    acceptTurn(context, { ...turn, uploading: draft?.length ? true : undefined });
+    acceptTurn(context, { ...turn, limit: undefined, uploading: draft?.length ? true : undefined });
     return promise;
   }
 
@@ -372,7 +383,7 @@ function conversationDelivery(context: DeliveryContext) {
       return Promise.reject(new ApiError(409, { error: 'conversation_request_conflict' }));
     if (current?.reply && !awaitingWork(current)) return Promise.resolve();
     if (existing) return existing.promise;
-    return startDelivery(current ?? optimisticTurn(requestId, message, []), !current);
+    return startDelivery(current ?? optimisticTurn(requestId, message, []), current ? undefined : 'spoken');
   }
 
   async function sendDraft(message: string, requestId: string, files: readonly File[]) {
@@ -381,7 +392,7 @@ function conversationDelivery(context: DeliveryContext) {
       throw new ApiError(409, { error: 'conversation_request_conflict' });
     const attachments = files.length ? images.prepare(requestId, files) : [];
     try {
-      await startDelivery(optimisticTurn(requestId, message, attachments), true);
+      await startDelivery(optimisticTurn(requestId, message, attachments), 'typed');
     } catch (error) {
       // The composer restores a refused draft. Otherwise the failed row owns its retry.
       if (!store.getState().turns.some((turn) => turn.requestId === requestId)) throw error;
@@ -434,7 +445,7 @@ export function useGameConversation({
     () => gameThread({ gameId, branchId, taskJobId, viewerId }),
     [gameId, branchId, taskJobId, viewerId],
   );
-  const { turns, loading, historyError, accessDenied } = useStore(thread.store);
+  const { turns, loading, historyError, accessDenied, ownerOnly } = useStore(thread.store);
   const answering = turns.some((turn) => (turn.delivery === 'sending' && !turn.uploading) || turn.starting);
   useEffect(() => thread.dispose, [thread]);
   useEffect(() => {
@@ -453,6 +464,7 @@ export function useGameConversation({
     loading,
     historyError,
     accessDenied,
+    ownerOnly,
     reload: thread.reload,
     send: thread.send,
     sendDraft: thread.sendDraft,

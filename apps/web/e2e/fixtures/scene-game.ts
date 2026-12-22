@@ -19,7 +19,7 @@ export type SceneGameState = {
 
 const FLOOR = 1;
 const { module } = createCounterGame();
-/** What the editor sees of the game is the spec's: its categories, controls, palette and dimension. */
+/** What the editor sees of the game is the spec's: its categories, controls, palette, shape and dimension. */
 const declared = (await (await fetch('./manifest.json')).json()) as GameManifest;
 const game: Omit<SceneGameState, 'mode'> = { pool: [] };
 
@@ -31,18 +31,24 @@ function check({ doc }: SceneHead, fields: SceneFields) {
   return undefined;
 }
 
+/** Its hearts stand where Goblin Cellar's do: in the top left corner, under whatever the host says is covered there. */
+const hearts = Object.assign(document.createElement('div'), { id: 'hearts', textContent: '♥♥♥♥♥' });
+hearts.style.cssText = 'position:fixed;left:16px;top:14px;font:28px/1 sans-serif;color:crimson';
+
 const runtime = await boot(
   {
     ...module,
     manifest: {
       ...module.manifest,
       dimension: declared.dimension,
+      presentation: declared.presentation,
       palette: declared.palette,
       editorCategories: declared.editorCategories,
     },
     controls: declared.controls ?? [],
     async mount(host, design, save) {
       const instance = await module.mount(host, design, save);
+      host.viewport.onChange(({ safe }) => (hearts.style.top = `${Math.max(14, safe.top)}px`));
       game.pool = (await host.scenes?.list()) ?? [];
       const here = ({ fields }: SceneEntry) => {
         const [first, last] = (fields?.floors ?? [1, 9]) as [number, number];
@@ -65,6 +71,7 @@ const runtime = await boot(
   { hostOrigin: new URL(document.referrer).origin, build: 'test' },
 );
 document.body.style.background = 'dimgray';
+document.body.append(hearts);
 Object.assign(window, { __sceneGame: (): SceneGameState => ({ ...game, mode: runtime.mode }) });
 /* As in solo-sdk-game.ts: a game that draws nothing reports its own first frame. */
 window.dispatchEvent(new Event('gm-frame-ready'));

@@ -103,7 +103,7 @@ beforeAll(async () => {
       );
     return res.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div data-game-id="g1"><button id="tile">Game</button></div><script>
       ${checkIphoneDpr ? "if (devicePixelRatio !== 1) console.error('unexpected iphone dpr');" : ''}
-      ${playerSession || makerSession ? "fetch('/api/v1/jobs'); fetch('/api/v1/games/g1/commands'); fetch('/api/v1/me/core-commands'); fetch('/api/v1/me/executor/thread'); fetch('/api/v1/games/g1/published');" : ''}
+      ${playerSession || makerSession || agentDenial ? "fetch('/api/v1/jobs'); fetch('/api/v1/games/g1/commands'); fetch('/api/v1/me/core-commands'); fetch('/api/v1/me/executor/thread'); fetch('/api/v1/games/g1/published');" : ''}
       ${qaSession ? "fetch('/api/v1/me/core-commands'); fetch('/api/v1/me/executor/thread');" : ''}
       document.querySelector('#tile').onclick = () => {
         document.body.insertAdjacentHTML('beforeend', '<div class="games-spotlight"><button class="games-play">Play game</button></div>');
@@ -404,24 +404,23 @@ describe('real tile-to-pause check', () => {
     },
     120_000,
   );
-  // A maker health session has no agent proof, so agent routes answer fresh_sign_in_required (core#2272).
-  it('classifies exact maker denial bodies without hiding other 401s', async () => {
-    makerSession = true;
+  // These sessions have no agent proof, so agent routes answer fresh_sign_in_required (core#2272, core#3609).
+  it.each(['maker', 'owner'])('classifies exact %s denials, not other 401s', { timeout: 240_000 }, async (role) => {
+    const report = async (denial: 'expected' | 'unauthenticated', code: number) => {
+      [makerSession, agentDenial] = [role === 'maker', denial];
+      expect(await check('android', `${role}-${denial}`, 'b1', false, role)).toBe(code);
+      return JSON.parse(readFileSync(join(root, `${role}-${denial}`, 'health-check.json'), 'utf8'));
+    };
     try {
-      agentDenial = 'expected';
-      expect(await check('android', 'maker-expected-denials', 'b1', false, 'maker')).toBe(0);
-      const expected = JSON.parse(readFileSync(join(root, 'maker-expected-denials', 'health-check.json'), 'utf8'));
+      const expected = await report('expected', 0);
       expect(expected.httpErrors).toContain(`HTTP 401 ${origin}/api/v1/jobs`);
-      expect(expected.actualRole).toBe('maker');
-      agentDenial = 'unauthenticated';
-      expect(await check('android', 'maker-unexpected-denial', 'b1', false, 'maker')).toBe(1);
-      const unexpected = JSON.parse(readFileSync(join(root, 'maker-unexpected-denial', 'health-check.json'), 'utf8'));
-      expect(unexpected.failures).toContain(`HTTP 401 ${origin}/api/v1/jobs`);
+      expect(expected.actualRole).toBe(role);
+      expect((await report('unauthenticated', 1)).failures).toContain(`HTTP 401 ${origin}/api/v1/jobs`);
     } finally {
       makerSession = false;
       agentDenial = undefined;
     }
-  }, 240_000);
+  });
   it.each([
     ['player', 'iphone'],
     ['player', 'android'],

@@ -1,0 +1,8 @@
+[Unit]
+Description=Start app work when the API queues it
+
+[Path]
+PathExists=%h/.local/state/ogm/codex-driver/app-wake
+
+[Install]
+WantedBy=paths.target

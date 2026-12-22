@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { expect, it, vi } from 'vitest';
 
 import type { FrameStore } from './asset-cas.js';
@@ -77,23 +79,29 @@ it('gives both frame paths of a published build the games Worker as their only s
       {},
       'game',
       'build',
-      { files: expect.any(Function), onProgress: expect.any(Function) },
+      { files: expect.any(Function), frameBinding: true, onProgress: expect.any(Function) },
     ]);
   }
   vi.unstubAllGlobals();
 });
 
-it('gets a new play token before the old one ends, instead of after a refused read', async () => {
+it('gets a new play token before the old one ends, and asks again with the next file when that fails', async () => {
   const [first, second] = ['a', 'c'].map((letter) => `${letter.repeat(20)}.${'b'.repeat(43)}`);
-  const tokens = [first, second];
-  const file = `${'0'.repeat(64)}.png`;
+  const tokens = [first, undefined, second];
+  const files = ['hero', 'song', 'boss'].map((text) => [
+    text,
+    `${createHash('sha256').update(text).digest('hex')}.bin`,
+  ]);
+  const [hero, song, boss] = files.map(([, key]) => key);
+  const listed = Object.fromEntries(files.map(([text, key]) => [text, { key, bytes: 4 }]));
   const asked: string[] = [];
-  vi.stubGlobal('fetch', async (url: string) => {
+  const bodies: unknown[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     asked.push(url.split('/').at(-1)!);
+    if (init?.body) bodies.push(JSON.parse(String(init.body)));
     if (url.endsWith('/play-token')) return new Response(JSON.stringify({ token: tokens.shift() }));
-    if (url.includes('files.json'))
-      return new Response(JSON.stringify({ version: 1, files: { 'hero.png': { key: file, bytes: 4 } } }));
-    return new Response(null, { status: 404 });
+    if (url.includes('files.json')) return new Response(JSON.stringify({ version: 1, files: listed }));
+    return new Response(files.find(([, key]) => url.includes(key!))![0]);
   });
   serve.mockClear();
   const source = new URL('https://games.example.test/g/game/build/index.html');
@@ -109,15 +117,26 @@ it('gets a new play token before the old one ends, instead of after a refused re
   await vi.waitFor(() => expect(asked).toHaveLength(2));
   await new Promise((resolve) => setTimeout(resolve));
   startBroker();
-  const { files } = (serve.mock.calls[0] as unknown as [0, 0, 0, { files: FrameStore }])[3];
-  const read = () => files({ path: 'hero.png', limit: 10 }, new Headers(), new AbortController().signal);
+  const store = (serve.mock.calls[0] as unknown as [0, 0, 0, { files: FrameStore }])[3].files;
+  const read = (path: string) => store({ path, limit: 10 }, new Headers(), new AbortController().signal);
   const now = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 30_000);
-  await read();
+  await read('hero');
   clock.mockReturnValue(now + 9.5 * 60_000);
-  await read();
-  const [early, late] = [`${file}?t=${first}`, `${file}?t=${second}`];
-  expect(asked).toEqual(['play-token', `files.json?t=${first}`, early, early, 'play-token', late, late]);
+  await read('song');
+  await read('boss');
+  expect(asked).toEqual([
+    'play-token',
+    `files.json?t=${first}`,
+    `${hero}?t=${first}`,
+    'play-token',
+    `${song}?t=${first}`,
+    'play-token',
+    `${boss}?t=${second}`,
+  ]);
+  // The old token shows the API that this frame plays the version already.
+  const again = { buildId: 'build', held: first };
+  expect(bodies).toEqual([{ buildId: 'build' }, again, again]);
   clock.mockRestore();
   vi.unstubAllGlobals();
 });

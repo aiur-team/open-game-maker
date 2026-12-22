@@ -13,7 +13,7 @@ it('reports a touchscreen press from an unmodified game to its parent', () => {
       observe() {}
       disconnect() {}
     },
-    document: {},
+    document: { addEventListener: vi.fn() },
     addEventListener: (name: string, listener: (event: { pointerType: string }) => void) =>
       listeners.set(name, listener),
     parent: { postMessage },

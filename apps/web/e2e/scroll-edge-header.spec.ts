@@ -53,7 +53,7 @@ for (const { name, path, header } of [
       await page.route('**/api/catalog/assets?kind=font&*', (route) =>
         route.fulfill({
           json: {
-            assets: Array.from({ length: 30 }, (_, index) => ({
+            assets: Array.from({ length: 120 }, (_, index) => ({
               id: `font-${index}`,
               title: `Font ${index}`,
               pack: { id: 'fixture', title: 'Fonts' },
@@ -68,9 +68,9 @@ for (const { name, path, header } of [
       await page.route('**/api/catalog/assets/*/media/source', (route) => route.fulfill({ status: 404 }));
     }
 
-    for (const viewport of [
-      { width: 390, height: 844 },
-      { width: 1440, height: 900 },
+    for (const { fontsScroll, ...viewport } of [
+      { width: 390, height: 844, fontsScroll: '.ngf-body' },
+      { width: 1440, height: 900, fontsScroll: '.ngf .fonts' }, // Wide screens scroll only the rows.
     ]) {
       await page.setViewportSize(viewport);
       await page.goto(path);
@@ -82,7 +82,7 @@ for (const { name, path, header } of [
       if (name === 'external game') {
         await scrollExternalContent(page);
       } else {
-        const scroll = page.locator(name === 'Fonts' ? '.ngf-body' : '.new-game-body');
+        const scroll = page.locator(name === 'Fonts' ? fontsScroll : '.new-game-body');
         await expect.poll(() => scroll.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
         await scroll.evaluate((el) => (el.scrollTop = 200));
         await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);

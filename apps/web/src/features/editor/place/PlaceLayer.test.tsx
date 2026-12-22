@@ -132,8 +132,9 @@ describe('a card carried by a finger', () => {
 
     finger.move(200, 283);
     // The held thing is in the middle of the finger; its spot is at its top edge, on the 400 by 800 stage at (0, 44).
+    // The mark's diamond is 50 high, and has its middle on the spot.
     expect(held()).toHaveStyle({ left: '200px', top: '283px' });
-    expect(ghost()).toHaveStyle({ left: '200px', top: '200px' });
+    expect(ghost()).toHaveStyle({ left: '200px', top: '225px', width: '100px', height: '100px' });
     await wait(50);
     expect(editor.project).toHaveBeenLastCalledWith(0.5, 0.25, 'scout');
     expect(ghost()).not.toHaveAttribute('data-refused');
@@ -324,13 +325,13 @@ describe('a picked card', () => {
     vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 44, 400, 800));
     const border = vi.spyOn(editor.stage, 'clientLeft', 'get').mockReturnValue(3);
     fireEvent.pointerMove(surface(), { pointerType: 'mouse', clientX: 40, clientY: 84 });
-    expect(ghost()).toHaveStyle({ left: '37px', top: '40px' });
+    expect(ghost()).toHaveStyle({ left: '37px', top: '65px' });
     fireEvent.pointerLeave(surface());
     expect(ghost()).toBeNull();
     border.mockRestore();
     fireEvent.keyDown(surface(), { key: 'ArrowRight' });
     expect(parseFloat(ghost()!.style.left)).toBeCloseTo(220);
-    expect(parseFloat(ghost()!.style.top)).toBeCloseTo(400);
+    expect(parseFloat(ghost()!.style.top)).toBeCloseTo(425);
     fireEvent.keyDown(surface(), { key: 'Enter' });
     await wait(50);
     expect(editor.project).toHaveBeenLastCalledWith(0.55, 0.5, 'scout');
@@ -358,25 +359,40 @@ describe('a picked card', () => {
     expect(editor.project).toHaveBeenLastCalledWith(0.25, 0.25, 'scout');
     expect(editor.arena().layout).toHaveLength(1);
   });
-
-  it('is put down by Escape', () => {
-    const editor = openEditor();
-    fireEvent.click(scout());
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    nothingPlaced(editor);
-  });
 });
 
-describe('what is in hand', () => {
-  const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
-    kind: 'model',
-    rigId: 'rig-1',
-    previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
-  });
+it('puts a picked card down with Escape, but not from the chat, whose message box is in a shadow root', () => {
+  const editor = openEditor();
+  fireEvent.click(scout());
+  const chat = document.body.appendChild(document.createElement('div'));
+  const box = chat.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'));
+  fireEvent.keyDown(box, { key: 'Escape', composed: true });
+  expect(scout()).toHaveAttribute('aria-pressed', 'true');
+  chat.remove();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  nothingPlaced(editor);
+});
 
-  it('is the model without its picture’s ground, in its idle clip', async () => {
-    const answers = { assets: [orc] };
-    stubAssets(answers);
+const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
+  kind: 'model',
+  rigId: 'rig-1',
+  previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
+});
+
+/** The arena whose Scout is declared like this. */
+const withScout = (scout: object) => {
+  const [arena] = arenaCategories;
+  const [monsters, ...chips] = arena!.subcategories;
+  const items = [{ id: 'scout', label: 'Scout', ...scout }];
+  return [{ ...arena!, subcategories: [{ ...monsters!, items } as typeof monsters & object, ...chips] }];
+};
+
+describe('what is in hand', () => {
+  it.each([
+    ['of the catalogue’s own', orc.id],
+    ['of what the game made its own from', 't3:cellar/model/scout'],
+  ])('is the model %s, without its picture’s ground, in its idle clip', async (_whose, id) => {
+    stubAssets({ assets: [orc], originals: { 't3:cellar/model/scout': [orc.id] } });
     const answer = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (input, init) =>
       String(input).includes('kind=animation')
@@ -397,7 +413,7 @@ describe('what is in hand', () => {
           })
         : answer(input, init),
     );
-    openEditor();
+    openEditor({ categories: withScout({ asset: id }) });
     await waitFor(() => expect(scout().querySelector('img')).not.toBeNull());
     const finger = await lift();
     finger.move(200, 283);
@@ -446,6 +462,19 @@ describe('what is in hand', () => {
     await waitFor(() => expect(held()!.querySelector('canvas.px')).not.toBeNull());
     // Frame 5 is the second of the second row: (1 + 18, 1 + 26), three times enlarged.
     expect(drawing.drawImage).toHaveBeenLastCalledWith(expect.anything(), 57, 81, 48, 72, 0, 0, 16, 24);
+  });
+
+  it('is the picture the game gives of it, not the model it was made from', async () => {
+    stubAssets({ assets: [orc], originals: { 't3:cellar/model/scout': [orc.id] } });
+    openEditor({ categories: withScout({ asset: 't3:cellar/model/scout', thumbnail: '/media/scout.webp' }) });
+    await lift();
+    await wait(100);
+    expect(held()!.querySelector('img')).toHaveAttribute('src', '/media/scout.webp');
+    expect(stage.load).not.toHaveBeenCalled();
+    // One that does not load leaves the icon in hand, as on its card.
+    fireEvent.error(held()!.querySelector('img')!);
+    expect(held()!.querySelector('img')).toBeNull();
+    expect(held()!.querySelector('svg')).not.toBeNull();
   });
 
   it('is the chip’s icon for a thing without a picture', async () => {

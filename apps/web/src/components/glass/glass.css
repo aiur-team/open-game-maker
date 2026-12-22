@@ -268,7 +268,7 @@
 }
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
   background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
 }
 .ogm-glass-badge {
@@ -832,11 +832,8 @@ textarea.ogm-glass-input {
   padding: 3px;
 }
 .ogm-glass-segmented > button[aria-pressed='true'] {
-  color: var(--ogm-ink-dark);
+  color: var(--ogm-ground-night);
   background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
-}
-.ogm-glass-segmented[data-tone='info'] > button[aria-pressed='true'] {
-  background: var(--ogm-glass-gloss), var(--ogm-role-working);
 }
 .ogm-glass-segmented > button:disabled {
   opacity: var(--ogm-component-disabled-opacity);

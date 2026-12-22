@@ -29,7 +29,8 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
   };
   // eslint-disable-next-line no-restricted-properties -- test-only auth setup reads its environment at startup.
   const testEnvironment = process.env;
-  const previous = Object.fromEntries(Object.keys(overrides).map((key) => [key, testEnvironment[key]]));
+  // HOME too: a live workspace is found through the home folder, so a test that seeds one moves it.
+  const previous = Object.fromEntries([...Object.keys(overrides), 'HOME'].map((key) => [key, testEnvironment[key]]));
   Object.assign(testEnvironment, overrides);
   return () => {
     for (const [key, value] of Object.entries(previous)) {
