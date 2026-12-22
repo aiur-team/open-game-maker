@@ -57,18 +57,21 @@ export function rebaseThings(entityOps: Things, from: DesignDoc, to: DesignDoc):
     Object.entries(from.entities).filter(([id]) => {
       const operation = entityOps[id];
       const kept = to.entities[id] ?? foldedScenery.get(id);
-      return !kept && operation?.kind !== 'delete' && !operation?.broughtBack;
+      return !kept && operation?.kind !== 'delete' && !operation?.asShown;
     }),
   );
   const removedLevels = new Set([...removed.values()].map((entity) => entity.level));
 
-  for (const [entityId, operation] of Object.entries(entityOps).sort(([left], [right]) => left.localeCompare(right))) {
+  for (const [entityId, { asShown, ...operation }] of Object.entries(entityOps).sort(([left], [right]) =>
+    left.localeCompare(right),
+  )) {
     const folded = foldedScenery.get(entityId);
     const before = from.entities[entityId];
     const now = to.entities[entityId];
     if (operation.kind === 'create') {
       const levelRemoved = !levels.has(operation.parent) && removedLevels.has(operation.parent);
-      if (before && now) rebasedEntityOps[entityId] = followBuild(operation, before, now);
+      if (asShown) rebasedEntityOps[entityId] = structuredClone(operation);
+      else if (before && now) rebasedEntityOps[entityId] = followBuild(operation, before, now);
       else if (removed.has(entityId) || levelRemoved) continue;
       else if (folded === undefined) rebasedEntityOps[entityId] = structuredClone(operation);
       else {

@@ -12,6 +12,7 @@ import type {
 import { applyPatches, enablePatches, type Patch as ImmerPatch } from 'immer';
 
 import { canonical } from './canonical.js';
+import type { Edits } from './fold.js';
 
 enablePatches();
 
@@ -46,9 +47,7 @@ function targets(command: Extract<EditorCommand, { op: 'set' | 'reset' }>): read
   return command.targets === 'global' ? ['global'] : command.targets;
 }
 
-type Edits = {
-  entries: Record<OverrideKey, OverrideEntry>;
-  entityOps: Record<string, EntityOverride>;
+type State = Edits & {
   /** Every control that ever had an entry, to find the entries of one thing. */
   controls: Set<string>;
   /** The edits a thing had when it was removed, for when it comes back. */
@@ -56,7 +55,7 @@ type Edits = {
 };
 
 function recordOverride(
-  { entries, entityOps, controls }: Edits,
+  { entries, entityOps, controls }: State,
   baseDoc: DesignDoc,
   tx: Transaction,
   command: Extract<EditorCommand, { op: 'set' | 'reset' }>,
@@ -96,7 +95,7 @@ function clearRecord(record: Record<string, unknown>): void {
 }
 
 function recordEntityOverride(
-  { entityOps, beforeDelete }: Edits,
+  { entityOps, beforeDelete }: State,
   baseDoc: DesignDoc,
   tx: Transaction,
   command: Extract<EditorCommand, { op: 'invoke' }>,
@@ -164,13 +163,13 @@ function same(left: unknown, right: unknown): boolean {
 }
 
 /** The entries of one thing that are shown, so without those that wait for a choice. */
-const entriesOf = ({ entries, controls }: Edits, target: string): OverrideEntry[] =>
+const entriesOf = ({ entries, controls }: State, target: string): OverrideEntry[] =>
   [...controls]
     .flatMap((control) => entries[`${control}@${target}`] ?? [])
     .filter(({ status }) => status !== 'needs_choice');
 
 /** The value of a control, or the whole thing, as the edits leave it. */
-function shownAt(edits: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
+function shownAt(edits: State, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
   const { entityOps } = edits;
   if (section === 'globals') {
     const entry = entriesOf(edits, 'global').find(({ controlId }) => controlId === id);
@@ -186,7 +185,7 @@ function shownAt(edits: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id:
 }
 
 /** Records what the editor shows for a control. It needs no entry where it has its own value again. */
-function keepValue(edits: Edits, baseDoc: DesignDoc, tx: Transaction, control: string, target: string, value: unknown) {
+function keepValue(edits: State, baseDoc: DesignDoc, tx: Transaction, control: string, target: string, value: unknown) {
   const { entries, entityOps } = edits;
   const own = baseDoc.entities[target];
   const thing = entityOps[target] ?? (own && createOf(target, own, tx));
@@ -206,7 +205,7 @@ function keepValue(edits: Edits, baseDoc: DesignDoc, tx: Transaction, control: s
   }
 }
 
-function keepThing(edits: Edits, baseDoc: DesignDoc, tx: Transaction, id: string, thing: Thing | undefined): void {
+function keepThing(edits: State, baseDoc: DesignDoc, tx: Transaction, id: string, thing: Thing | undefined): void {
   const { entries, entityOps, beforeDelete } = edits;
   const current = shownAt(edits, baseDoc, 'entities', id) as Thing | undefined;
   if (!thing) {
@@ -234,7 +233,7 @@ function keepThing(edits: Edits, baseDoc: DesignDoc, tx: Transaction, id: string
  * The patches are what the editor shows, so that is what a release ships. Commands mostly say the same, but Undo saves
  * none for a thing that was placed, moved or removed (#3864), and a merge only names its plan.
  */
-function followPatches(edits: Edits, baseDoc: DesignDoc, tx: Transaction): void {
+function followPatches(edits: State, baseDoc: DesignDoc, tx: Transaction): void {
   const shown = { globals: new Map<string, unknown>(), entities: new Map<string, unknown>() };
   for (const patch of tx.patches) {
     const [section, id, ...path] = patch.path as ['globals' | 'entities', string, ...Patch['path']];
@@ -263,7 +262,7 @@ export function reduce(input: ReduceInput): WorkingSet {
   const entries = {} as Record<OverrideKey, OverrideEntry>;
   const entityOps: Record<string, EntityOverride> = {};
   const beforeDelete = new Map<string, EntityOverride | undefined>();
-  const edits: Edits = { entries, entityOps, controls: new Set(), beforeDelete };
+  const edits: State = { entries, entityOps, controls: new Set(), beforeDelete };
   const beforeReset = new Map<
     string,
     { token: unknown; entity: EntityOverride | undefined; entries: OverrideEntry[] }

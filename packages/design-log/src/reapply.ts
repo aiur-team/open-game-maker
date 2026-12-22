@@ -13,8 +13,9 @@ import {
   type WorkingSet,
 } from '@ogm/contracts';
 
+import type { Edits } from './fold.js';
 import { rebaseThings } from './reapply-things.js';
-import { keepTakenBack, type Edits } from './taken-back.js';
+import { keepTakenBack } from './taken-back.js';
 import { validateValue } from './validate.js';
 
 export type ReapplyBuild = { buildId: string; baseDoc: DesignDoc; manifest: GameManifest };
@@ -22,7 +23,7 @@ export type ReapplyInput = {
   from: ReapplyBuild;
   to: ReapplyBuild;
   workingSet: WorkingSet;
-  /** The edits the last release wrote into the game's files. */
+  /** The edits that the newest release of `from` wrote into the game's files. */
   released?: Edits;
   targetControls: readonly string[];
 };

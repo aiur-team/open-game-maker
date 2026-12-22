@@ -15,6 +15,8 @@ import {
   updateSceneryTransformIntent,
   type EditorIntent,
 } from '../../../apps/web/src/features/editor/transactions.js';
+import { sceneryFromDesign, sceneryToDesign } from '../../../packages/sdk/src/scenery/design.js';
+import { paintedSceneryControls } from '../../../packages/sdk/src/scenery/painted-controls.js';
 import { switchBranchBuild } from '../src/design/reapply.js';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { resolveBranch } from '../src/design/store.js';
@@ -68,15 +70,32 @@ const manifest = {
   gizmos: {},
   saves: false,
   overrides: { aliases: {}, retired: [] },
-  controls: [gravityControl, speed],
+  controls: [gravityControl, speed, ...paintedSceneryControls],
 } as unknown as GameManifest;
 
+/** What a game's scenery file has of a design. */
+const scenery = ({ globals, ...doc }: DesignDoc) => {
+  const camera = { position: [8, 8, 8], target: [0, 0, 0], zoom: 1 };
+  const settings = { version: 1, terrain: [], lighting: 'warm-forest', camera };
+  const design = { ...doc, globals: { 'scenery.settings': settings, ...globals } };
+  const { items, ...file } = sceneryFromDesign(design, [{ id: 'oak' }, { id: 'tree' }]);
+  return { ...file, items: items.sort((left, right) => left.id.localeCompare(right.id)) };
+};
+/** The build of a game that keeps its scenery in that file, where a thing gets another id. */
+const withSceneryFile = (doc: DesignDoc) => {
+  const rest = <Value>(section: Record<string, Value>, keep: (id: string, value: Value) => boolean) =>
+    Object.fromEntries(Object.entries(section).filter(([id, value]) => keep(id, value)));
+  const globals = rest(doc.globals, (id) => !id.startsWith('scenery.'));
+  const entities = rest(doc.entities, (_id, { prefab }) => !prefab.startsWith('scenery:'));
+  return sceneryToDesign(scenery(doc), { ...doc, globals, entities }, (item) => item.replace('e_0', 'e_7'));
+};
+
 /** The game open in the creator's editor, and what a player gets of its newest release. */
-async function editor() {
+async function editor(built = (doc: DesignDoc) => doc) {
   const { deps, source, operations } = setup();
   deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
   insertBuild(deps, source);
-  source.set(ids.game, ids.build, base, manifest);
+  source.set(ids.game, ids.build, built(base), manifest);
   deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
   installUsers(deps, [
     { kind: 'user', userId: 'u-player', email: 'player@example.test', platformRole: 'none', capability: 'player' },
@@ -106,7 +125,7 @@ async function editor() {
       const written = operations.findLast((operation) => operation.kind === 'fold_design');
       const files = written ? (JSON.parse(written.files[0]!.content) as DesignDoc) : base;
       insertBuild(deps, source, { id: ids.build2 });
-      source.set(ids.game, ids.build2, files, { ...manifest, ...changed });
+      source.set(ids.game, ids.build2, built(files), { ...manifest, ...changed });
       const branch = resolveBranch(deps.sqlite, ids.game, 'main');
       await switchBranchBuild(deps.sqlite, source, branch, ids.build2, { actor: ids.user, token: 0 });
       return (await getDesignSnapshot(ids.game, 'main')).doc;
@@ -125,8 +144,9 @@ async function editor() {
 }
 
 type Change = (doc: DesignDoc) => EditorIntent;
-/** The thing the creator placed. */
-const placed = (doc: DesignDoc) => Object.keys(doc.entities).find((id) => !base.entities[id])!;
+/** The thing the creator placed: nothing else in the game is a tree, and no other goblin is there. */
+const placed = ({ entities }: DesignDoc) =>
+  Object.keys(entities).find((id) => id !== goblin && ['goblin', 'scenery:tree'].includes(entities[id]!.prefab))!;
 const place =
   (prefab: string): Change =>
   (doc) =>
@@ -148,12 +168,13 @@ const set =
   (doc) =>
     createIntent(doc, [{ op: 'set', control, targets: which ? [which(doc)] : 'global', value }], `Set ${control}`);
 const theGoblin = () => goblin;
-const theOak = () => oak;
+const theOak = ({ entities }: DesignDoc) => Object.keys(entities).find((id) => entities[id]!.prefab === 'scenery:oak')!;
 
 const cases: [string, Change[]][] = [
   ['a thing from the catalogue, placed', [place('scenery:tree')]],
   ['a thing from the catalogue, moved', [place('scenery:tree'), move(placed)]],
   ['a thing from the catalogue, made bigger', [place('scenery:tree'), grow(placed)]],
+  ['a thing from the catalogue, set deeper', [place('scenery:tree'), set('scenery.depth', 3, placed)]],
   ['a thing from the catalogue, removed', [place('scenery:tree'), remove(placed)]],
   ['scenery of the game, moved', [move(theOak)]],
   ['scenery of the game, made bigger', [grow(theOak)]],
@@ -222,6 +243,25 @@ it.each(cases)('stays redone in a build made from the release before the redo: %
 
   const next = await nextBuild();
   expect(things(next)).toEqual(things(after));
+  expect(await released(ids.build2)).toEqual(next);
+});
+
+const ofScenery = cases.filter(([name]) => /catalogue|scenery/u.test(name));
+ofScenery.push(
+  ['scenery of the game, set deeper', [set('scenery.depth', 3, theOak)]],
+  ['scenery of the game, with another parallax', [set('scenery.parallax', 0.5, theOak)]],
+);
+
+it.each(ofScenery)('stays as the editor shows it in a game with a scenery file: %s', async (_name, changes) => {
+  const { store, shown, released, nextBuild } = await editor(withSceneryFile);
+  for (const change of changes.slice(0, -1)) await store.getState().submit(change(shown()));
+  const before = shown();
+  await store.getState().submit(changes.at(-1)!(before));
+  expect(scenery(await released())).not.toEqual(scenery(before));
+  await store.getState().undo();
+
+  const next = await nextBuild();
+  expect(scenery(next)).toEqual(scenery(before));
   expect(await released(ids.build2)).toEqual(next);
 });
 
