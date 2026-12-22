@@ -44,14 +44,25 @@ describe('multiplayer QA configuration', () => {
   });
 });
 
-it('counts console errors without collecting their contents', () => {
+it('counts console errors and names only the failed route', () => {
   const handlers = new Map<string, (...args: any[]) => void>();
-  const errors = { count: 0 };
+  const errors = { count: 0, seen: [] as string[] };
   countConsoleErrors(
     { on: (name: string, handler: (...args: any[]) => void) => handlers.set(name, handler) } as unknown as QaPage,
     errors,
   );
   handlers.get('pageerror')?.(new Error('private details'));
-  handlers.get('console')?.({ type: () => 'error' });
-  expect(errors).toEqual({ count: 2 });
+  const failed = (url: string) =>
+    handlers.get('console')?.({
+      type: () => 'error',
+      text: () => 'Failed to load resource: the server responded with a status of 403 ()',
+      location: () => ({ url }),
+    });
+  failed('https://preview.test:8444/api/v1/me/executor/thread?after=secret');
+  failed('https://preview.test:8444/join/Zk3xQm9vTq2LrB7nYw1aUe');
+  failed('https://preview.test:8444/api/v1/rooms/room_01ABC/invites');
+  expect(errors).toEqual({
+    count: 4,
+    seen: ['script error', '403 /api/v1/me/executor/thread', '403 /join/*', '403 /api/v1/rooms/*/invites'],
+  });
 });

@@ -1,6 +1,6 @@
-import type { Pair, QaPage } from './qa-multiplayer-types.js';
+import type { MultiplayerJourney, Pair, QaPage } from './qa-multiplayer-types.js';
 
-type Game = { id: string; title: string };
+export type Game = { id: string; title: string };
 const TIMEOUT = 90_000;
 
 /** Only these fixed messages may be included in a report. */
@@ -54,11 +54,12 @@ export function inviteOnOrigin(raw: unknown, origin: string): string {
   return new URL(source.pathname, origin).href;
 }
 
+function playUrl(origin: string, game: Game) {
+  return new URL(`/g/${encodeURIComponent(game.id)}?mode=play`, origin).href;
+}
+
 async function createRoom(host: QaPage, origin: string, game: Game) {
-  const response = await host.goto(new URL(`/g/${encodeURIComponent(game.id)}?mode=play`, origin).href, {
-    waitUntil: 'domcontentloaded',
-    timeout: TIMEOUT,
-  });
+  const response = await host.goto(playUrl(origin, game), { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
   if (!response?.ok()) throw new RoomFailure('game did not open');
   await host.locator('.game-frame iframe').waitFor();
   await openMore(host);
@@ -79,12 +80,27 @@ async function createRoom(host: QaPage, origin: string, game: Game) {
   return { room, link: inviteOnOrigin(body.url, origin) };
 }
 
+/** Ready both players and press Start once, in whichever lobby they wait in. */
+export async function startMatch(pages: Pair<QaPage>, game: Game, journey: MultiplayerJourney): Promise<void> {
+  if (journey.start) return journey.start(pages);
+  await Promise.all(
+    pages.map(async (page) => {
+      const button = lobby(page, game).getByRole('button', { name: 'Ready', exact: true });
+      await button.click();
+      await button.and(page.locator('[aria-pressed="true"]')).waitFor();
+    }),
+  );
+  await lobby(pages[0], game).getByRole('button', { name: 'Start', exact: true }).click();
+  await Promise.all(pages.map((page) => lobby(page, game).waitFor({ state: 'hidden' })));
+}
+
 export async function joinMultiplayerRoom(
   pages: Pair<QaPage>,
   origin: string,
   slug: string,
   domain: string,
-): Promise<void> {
+  journey: MultiplayerJourney,
+): Promise<Game> {
   const [host, peer] = pages;
   const [maker, player] = await Promise.all([
     identity(host, origin, slug, 'maker', domain),
@@ -92,6 +108,14 @@ export async function joinMultiplayerRoom(
   ]);
   if (maker.user === player.user || maker.game.id !== player.game.id)
     throw new RoomFailure('distinct QA accounts and one game are required');
+  if (journey.enter) {
+    await journey.enter(pages, { url: playUrl(origin, maker.game) });
+    await host.waitForURL((url) => url.searchParams.has('room'));
+    const joined = new URL(host.url()).searchParams.get('room');
+    await peer.waitForURL((url) => url.searchParams.get('room') === joined);
+    await startMatch(pages, maker.game, journey);
+    return maker.game;
+  }
   const { room, link } = await createRoom(host, origin, maker.game);
   const response = await peer.goto(link, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
   if (!response?.ok()) throw new RoomFailure('room invite did not open');
@@ -101,13 +125,6 @@ export async function joinMultiplayerRoom(
     .getByRole('dialog', { name: 'Invite', exact: true })
     .getByRole('button', { name: 'Close', exact: true });
   if (await closeInvite.isVisible()) await closeInvite.click();
-  await Promise.all(
-    pages.map(async (page) => {
-      const button = lobby(page, maker.game).getByRole('button', { name: 'Ready', exact: true });
-      await button.click();
-      await button.and(page.locator('[aria-pressed="true"]')).waitFor();
-    }),
-  );
-  await lobby(host, maker.game).getByRole('button', { name: 'Start', exact: true }).click();
-  await Promise.all(pages.map((page) => lobby(page, maker.game).waitFor({ state: 'hidden' })));
+  await startMatch(pages, maker.game, journey);
+  return maker.game;
 }
