@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { buildRefKey, frameObjects, FsCdnTarget, type BuildRef, type FrameList } from '@ogm/asset-cdn';
+import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
@@ -39,6 +40,10 @@ async function upload(app: ReturnType<typeof world>['app'], body: Buffer) {
   });
 }
 
+/** Only a public game's files are sent, and the fixture game is private. */
+const makePublic = (deps: ReturnType<typeof world>['deps']) =>
+  deps.db.update(schema.games).set({ visibility: 'listed', releaseState: 'released' }).run();
+
 const latestBuildId = (deps: ReturnType<typeof world>['deps']) =>
   deps.sqlite
     .prepare<[string], { latest_build_id: string | null }>('SELECT latest_build_id FROM branches WHERE id = ?')
@@ -52,6 +57,7 @@ describe('publishing to the asset CDN', () => {
     const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    makePublic(deps);
     completeRun(deps);
 
     const response = await upload(app, archiveOf(builtFiles()));
@@ -82,6 +88,7 @@ describe('publishing to the asset CDN', () => {
     deps.log = (entry) => void logged.push(entry);
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    makePublic(deps);
     completeRun(deps);
     // The build's own files arrive; the frame's files after them don't.
     const { runtime } = frameObjects(deps.frameRuntimeSource);
@@ -110,6 +117,7 @@ describe('publishing to the asset CDN', () => {
     const { deps, app } = world();
     vi.stubEnv('OGM_ASSET_CDN_DIR', '');
     vi.stubEnv('OGM_ASSET_CDN_R2_BUCKET', '');
+    makePublic(deps);
     completeRun(deps);
     const first = await upload(app, archiveOf(builtFiles()));
     expect(first.status).toBe(201);
@@ -125,6 +133,36 @@ describe('publishing to the asset CDN', () => {
   });
 });
 
+// A private game's files must not leave this host, whatever the store holds or does.
+describe('publishing a game that not everybody may play', () => {
+  it.each([
+    ['private', { visibility: 'private', releaseState: 'released' }],
+    ['coming soon', { visibility: 'listed', releaseState: 'coming_soon' }],
+    ['a test game', { visibility: 'listed', releaseState: 'released', test: true }],
+    ['delisted', { visibility: 'listed', releaseState: 'released', delistedAt: '2026-12-22T00:00:00.000Z' }],
+  ] as const)('sends nothing while it is %s', async (_state, game) => {
+    const { deps, app } = world();
+    const asked: string[] = [];
+    const refuse = (what: string) => (key: string) => {
+      asked.push(`${what} ${key}`);
+      return Promise.reject(new Error('must not be asked'));
+    };
+    const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    store.put = refuse('put');
+    store.head = refuse('head');
+    deps.assetCdn = store;
+    deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    deps.db.update(schema.games).set(game).run();
+    completeRun(deps);
+
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(201);
+    const { buildId } = (await response.json()) as { buildId: string };
+    expect(latestBuildId(deps)).toBe(buildId);
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('publishing the CDN game frame', () => {
   it('uploads the frame runtime, entry and build ref the games Worker serves the build with (#3324)', async () => {
     const { deps, app } = world();
@@ -132,6 +170,7 @@ describe('publishing the CDN game frame', () => {
     const store = new FsCdnTarget(dir);
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
+    makePublic(deps);
     completeRun(deps);
 
     const response = await upload(app, archiveOf(builtFiles()));
@@ -176,6 +215,7 @@ describe('publishing the CDN game frame', () => {
     const { deps, app } = world();
     deps.assetCdn = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
     deps.frameRuntimeSource = '';
+    makePublic(deps);
     completeRun(deps);
     const response = await upload(app, archiveOf(builtFiles()));
     expect(response.status).toBe(422);

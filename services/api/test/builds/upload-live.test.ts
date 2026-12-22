@@ -16,6 +16,7 @@ const never = 'build_01J9ZZZZZZZZZZZZZZZZZZZZZZ';
 /** Released versions one and two, two live, and a build no player ever got. */
 async function world() {
   const { deps, source } = setup();
+  deps.db.update(schema.games).set({ visibility: 'listed', releaseState: 'released' }).run();
   for (const [index, id] of [ids.build, ids.build2, never].entries()) {
     insertBuild(deps, source, { id, createdAt: `2026-11-0${index + 1}T00:00:00.000Z` });
     const page = `<h1>${id}</h1>`;
@@ -93,6 +94,17 @@ it('leaves out delisted games, test games and versions that failed their check',
   deps.sqlite.prepare('UPDATE games SET delisted_at = ?').run('2026-11-05');
   await upload({ dryRun: true });
   expect(lines).toHaveLength(1);
+});
+
+it.each([
+  ['private', { visibility: 'private' }],
+  ['coming soon', { releaseState: 'coming_soon' }],
+] as const)('sends nothing of a game that is %s', async (_state, game) => {
+  const { deps, store, lines, upload } = await world();
+  deps.db.update(schema.games).set(game).run();
+  expect(await upload()).toEqual({ uploaded: 0, failed: 0 });
+  expect(lines).toEqual(['0 versions uploaded, 0 failed; 0 files, 0.00 GB in all']);
+  for await (const object of store.list()) expect.fail(`${object.key} was sent`);
 });
 
 it('passes over a build from before cache plans, which plays from the games host', async () => {

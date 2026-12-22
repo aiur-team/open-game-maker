@@ -22,6 +22,10 @@ checksum back.
 
 ## Publish
 
+**Only public games are uploaded:** listed, released, not delisted and no test game. A private or coming-soon game plays
+from the games host, and none of its files are sent, by publish, by a step back to an older version or by
+`ogm-games-upload`. When a game becomes public, run `ogm-games-upload` to put its live version there.
+
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
 checks its size and SHA-256. Only then does the branch point at the new build. A HEAD or PUT that ends in a network
@@ -130,7 +134,7 @@ the NUC is up, and it gets files again after a short loss of the connection.
 
 ### Upload the live games
 
-`ops/bin/ogm-games-upload` copies the live version of every game to the store, then the versions its makers can go back to.
+`ops/bin/ogm-games-upload` copies the live version of every public game to the store, then the versions its makers can go back to.
 It sends only what is missing, so it can run again at any time, and it never deletes or downloads anything. `--live` stops
 after the live versions; `--dry-run` only lists them. Run it before games first load from the CDN, and after a deploy that
 changes the frame runtime or the host's scripts. A line that starts with `FAILED` names the version and the reason, and the

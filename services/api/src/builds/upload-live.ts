@@ -12,9 +12,10 @@ import { PublishFailure, uploadBuildObjects } from './publish-failure.js';
 
 /*
  * Puts what players can get on the asset CDN (ops/bin/ogm-games-upload, docs/ops/asset-cdn.md): the live version of
- * every game, then the versions its makers can go back to. It only copies: the games root on this host stays the one
- * true copy, nothing is read back from the CDN and nothing is deleted. Run it again to upload what is missing, or after
- * a deploy that changes the frame runtime or the host's scripts, which a build gets with its upload.
+ * every public game, then the versions its makers can go back to. A private or coming-soon game is never sent. It only
+ * copies: the games root on this host stays the one true copy, nothing is read back from the CDN and nothing is
+ * deleted. Run it again to upload what is missing, or after a deploy that changes the frame runtime or the host's
+ * scripts, which a build gets with its upload.
  */
 
 type Row = { gameId: string; slug: string; buildId: string; artifactPath: string; live: number };
@@ -26,7 +27,7 @@ const PLAYABLE = `
     JOIN branches br ON br.game_id = g.id AND br.name = 'main'
     JOIN builds b ON b.game_id = g.id AND b.status = 'tested' AND b.artifact = 'present'
     LEFT JOIN releases live ON live.id = g.published_release_id
-   WHERE g.delisted_at IS NULL AND g.test = 0
+   WHERE g.visibility = 'listed' AND g.release_state = 'released' AND g.delisted_at IS NULL AND g.test = 0
      AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
      AND (b.id = br.latest_build_id OR EXISTS (SELECT 1 FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id))
    ORDER BY live DESC, b.created_at DESC, b.id`;
