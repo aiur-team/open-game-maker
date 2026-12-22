@@ -49,9 +49,10 @@ function taskStatus(facts: WorkFacts, labels: string[], slugs: ReadonlySet<strin
 }
 
 /**
- * A planned game's tasks and their states in the `aiur.build_order` document the web already reads. The planner files
- * steps that don't depend on each other, so they are one wave with no edges. A task whose read failed is `unknown`,
- * which marks the whole document incomplete instead of hiding the rest.
+ * A planned game's tasks and their states in the `aiur.build_order` document the web already reads. They are one wave
+ * with no edges: a planner's step may not depend on another (`admitPlannerChild`), and the order of a later request's
+ * own tickets is not published. A task whose read failed is `unknown`, which marks the whole document incomplete
+ * instead of hiding the rest.
  */
 export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const issues = plannedIssues(deps.db, game);

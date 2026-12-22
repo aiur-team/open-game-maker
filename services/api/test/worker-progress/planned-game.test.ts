@@ -49,6 +49,9 @@ const STEP: Filed = {
     title: 'First playable: light five fireflies',
     summary: 'For the worker: read docs/decisions.json before starting.',
     scope: { included: ['One forest clearing', 'Five fireflies to light'], excluded: ['A second level'] },
+    // The API stores these beside a planner step's plan (`admitPlannerChild`).
+    _plannerBase: { branch: 'aiur/60', sha: 'a'.repeat(40) },
+    _firstPlayable: true,
     tickets: [ticket('build', ['All five fireflies light up', 'The game says when all are lit'])],
   },
   issues: [['build', 62]],
