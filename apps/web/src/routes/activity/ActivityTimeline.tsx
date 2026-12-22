@@ -5,7 +5,7 @@ import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { ActivityPlay, rowTurns, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityPlay, rowLooks, statusTone, type ActivityEntry } from './ActivityViews';
 import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
 import './activity-timeline.css';
 
@@ -198,7 +198,7 @@ export function ActivityTimeline({
             )}
             {phases.map((phase) => {
               const items = rows.filter((row) => row.phase === phase);
-              const turns = rowTurns(items.map(({ entry }) => entry));
+              const looks = rowLooks(items.map(({ entry }) => entry));
               const label = phase === null ? 'Unscheduled' : `Phase ${phase}`;
               const progress = items.map(({ entry }) => entry.percent).filter((percent) => percent != null);
               const percent =
@@ -245,7 +245,7 @@ export function ActivityTimeline({
                           title={entry.title}
                           image={entry.image}
                           fallbackKey={entry.ticket ?? entry.key}
-                          fallbackTurned={turns[index]}
+                          fallbackLook={looks[index]}
                         />
                         <GlassTimelineSpan
                           start={start}

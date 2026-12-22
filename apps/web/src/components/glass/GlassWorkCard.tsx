@@ -3,7 +3,7 @@ import { Icon } from '../Icon';
 import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
-import { placeholderGradient } from './placeholder-gradient';
+import { placeholderLooks, type PlaceholderLook } from './placeholder-gradient';
 import './glass-work-card.css';
 import './glass-work-card-gradients.css';
 import './glass-work-card-build-order.css';
@@ -14,8 +14,8 @@ type Props = {
   detail?: string;
   image?: string | null;
   fallbackKey?: string;
-  /** From `placeholderTurns`, for a card in a list. */
-  fallbackTurned?: boolean;
+  /** From `placeholderLooks`, for a card in a list. */
+  fallbackLook?: PlaceholderLook;
   metrics?: ReactNode;
   variant?:
     | 'game'
@@ -48,7 +48,7 @@ export function GlassWorkCard({
   detail,
   image,
   fallbackKey,
-  fallbackTurned,
+  fallbackLook,
   metrics,
   variant,
   progress,
@@ -93,8 +93,7 @@ export function GlassWorkCard({
   ) : fallbackKey != null ? (
     <span
       className="ogm-work-card-media"
-      data-fallback={placeholderGradient(fallbackKey)}
-      data-turned={fallbackTurned || undefined}
+      {...(fallbackLook ?? placeholderLooks([fallbackKey])[0])}
       aria-hidden="true"
     />
   ) : null;

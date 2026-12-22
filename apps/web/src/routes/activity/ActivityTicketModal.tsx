@@ -8,7 +8,7 @@ import { TicketWorkflow } from '../../features/worker-builds/TicketWorkflow';
 import { api } from '../../lib/api/client';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityWave, relatedEntries } from './activity-order';
-import { ActivityStatus, rowTurns, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityStatus, rowLooks, statusTone, type ActivityEntry } from './ActivityViews';
 import './activity-ticket-modal.css';
 
 export type { ConversationTarget };
@@ -161,7 +161,7 @@ function ActivityTicketSide({
   workflow: ReactNode;
 }) {
   const related = (label: string, items: ActivityEntry[]) => {
-    const turns = rowTurns(items);
+    const looks = rowLooks(items);
     return (
       items.length > 0 && (
         <section className="activity-group" aria-label={label}>
@@ -173,7 +173,7 @@ function ActivityTicketSide({
               title={item.title}
               image={item.image}
               fallbackKey={item.ticket ?? item.key}
-              fallbackTurned={turns[index]}
+              fallbackLook={looks[index]}
               variant="activity"
               status={<ActivityStatus entry={item} />}
               onSelect={item.open}

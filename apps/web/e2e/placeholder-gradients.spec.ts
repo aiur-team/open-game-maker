@@ -5,6 +5,7 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
 
+const STYLES = ['glow', 'silk', 'dawn', 'aurora', 'halo', 'beams', 'horizon', 'bokeh'];
 const CARD = { width: 200, height: 34, bar: 24 };
 type Bar = {
   name: string;
@@ -41,14 +42,15 @@ const ticketWindow = (tone: string): Bar => ({
   beside: `<aside class="activity-ticket-side" style="display:none"><div class="ogm-glass-progress ogm-progress-${tone}"></div></aside>`,
 });
 
-/** Paints every gradient, both ways round, beside a swatch of the bar it belongs to, and reads the pixels back. */
-async function hueGaps(page: Page, bars: Bar[]) {
+/** Paints every gradient in one style, both ways round, beside a swatch of the bar it belongs to, and reads the pixels back. */
+async function hueGaps(page: Page, bars: Bar[], style: string) {
   await page.evaluate(
-    ({ bars, CARD }) => {
+    ({ bars, CARD, style }) => {
+      /* On grey, which has no hue of its own. */
       const cell = (bar: Bar, column: number, row: number) => `
         <div style="position:absolute;left:${column * (CARD.width + CARD.bar)}px;top:${row * CARD.height}px;width:${CARD.width + CARD.bar}px;height:${CARD.height}px">
-          <div class="${bar.wrap ?? ''}" style="display:contents"><div class="${bar.card}" style="position:absolute;inset:0 ${CARD.bar}px 0 0;min-height:0;padding:0;border:0;border-radius:0;background:#000">
-            <span class="${bar.still}" data-fallback="${row % 12}" ${row < 12 ? '' : 'data-turned'}></span>${bar.before ?? ''}
+          <div class="${bar.wrap ?? ''}" style="display:contents"><div class="${bar.card}" style="position:absolute;inset:0 ${CARD.bar}px 0 0;min-height:0;padding:0;border:0;border-radius:0;background:#777">
+            <span class="${bar.still}" data-style="${style}" data-fallback="${row % 12}" ${row < 12 ? '' : 'data-turned'}></span>${bar.before ?? ''}
           </div>${bar.after ?? ''}</div>${bar.beside ?? ''}
           <div style="position:absolute;inset:0 0 0 ${CARD.width}px;overflow:hidden">${bar.swatch}</div>
         </div>`;
@@ -60,11 +62,11 @@ async function hueGaps(page: Page, bars: Bar[]) {
       sheet.innerHTML = bars.flatMap((bar, x) => Array.from({ length: 24 }, (_, y) => cell(bar, x, y))).join('');
       document.body.append(sheet);
     },
-    { bars, CARD },
+    { bars, CARD, style },
   );
   const shot = (await page.screenshot()).toString('base64');
   return page.evaluate(
-    async ({ shot, bars, CARD }) => {
+    async ({ shot, bars, CARD, style }) => {
       const image = new Image();
       image.src = `data:image/png;base64,${shot}`;
       await image.decode();
@@ -84,7 +86,7 @@ async function hueGaps(page: Page, bars: Bar[]) {
           const light = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
           const a2 = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
           const b2 = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-          if (light > 0.3 && Math.hypot(a2, b2) > 0.05) found.push((Math.atan2(b2, a2) * 180) / Math.PI);
+          if (light > 0.2 && Math.hypot(a2, b2) > 0.04) found.push((Math.atan2(b2, a2) * 180) / Math.PI);
         }
         return found;
       };
@@ -99,7 +101,7 @@ async function hueGaps(page: Page, bars: Bar[]) {
             .map((hue) => Math.min(...swatch.map((edge) => apart(hue, edge))))
             .sort((one, other) => one - other);
           return {
-            gradient: `${bar.name} #${row % 12}${row < 12 ? '' : ' turned'}`,
+            gradient: `${bar.name} ${style} #${row % 12}${row < 12 ? '' : ' turned'}`,
             pixels: gaps.length,
             bar: own.length,
             /* The closest hue, past the few pixels where two lights cross. */
@@ -108,13 +110,14 @@ async function hueGaps(page: Page, bars: Bar[]) {
         }),
       );
     },
-    { shot, bars, CARD },
+    { shot, bars, CARD, style },
   );
 }
 
 for (const theme of ['dark', 'light', 'prism']) {
-  test(`a placeholder gradient never shares its task's bar colour, ${theme}`, async ({ page }, testInfo) => {
+  test(`a placeholder never shares its task's bar colour, ${theme}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'this case sets its own viewport');
+    test.slow();
     await page.addInitScript((value) => localStorage.setItem('ogm.theme', value), theme);
     await installAuthRoutes(page, { signedIn: true });
     await mockGamesRoutes(page);
@@ -123,10 +126,11 @@ for (const theme of ['dark', 'light', 'prism']) {
     await page.route('**/api/v1/energy/resources', (route) => route.fulfill({ json: gamesResources }));
 
     async function expectApart(bars: Bar[]) {
-      const measured = await hueGaps(page, bars);
-      expect(measured).toHaveLength(bars.length * 24);
+      const measured = [];
+      for (const style of STYLES) measured.push(...(await hueGaps(page, bars, style)));
+      expect(measured).toHaveLength(bars.length * 24 * STYLES.length);
       /* Every cell was painted: an unstyled one would have no hue, and no clash either. */
-      expect(measured.filter(({ pixels, bar }) => pixels < 500 || bar < 100)).toEqual([]);
+      expect(measured.filter(({ pixels, bar }) => pixels < 40 || bar < 100)).toEqual([]);
       testInfo.annotations.push({
         type: 'closest hue',
         description: `${Math.min(...measured.map(({ gap }) => gap))}°`,

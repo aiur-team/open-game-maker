@@ -1,4 +1,5 @@
 import { GlassBoardButton } from '../../components/glass';
+import type { PlaceholderLook } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
 import { useResourceContexts } from './api';
@@ -8,7 +9,7 @@ import {
   PreviousWork,
   ResourcesError,
   ResourceValues,
-  rowTurns,
+  rowLooks,
   TaskSections,
   WorkingNow,
 } from './ResourceRows';
@@ -21,7 +22,7 @@ export function ResourceGames({ wide }: { wide: boolean }) {
   if (resources.isPending) return <div className="sub">Loading…</div>;
   if (resources.isError) return <ResourcesError error={resources.error} />;
   const { games } = resources.data;
-  const turns = rowTurns(games);
+  const looks = rowLooks(games);
   if (games.length === 0) return <div className="sub">No games yet</div>;
   // On a phone the list and one game take turns; wide screens show both, with the first game open.
   const selected = games.find(({ id }) => id === picked) ?? (wide ? games[0] : undefined);
@@ -36,7 +37,7 @@ export function ResourceGames({ wide }: { wide: boolean }) {
             <GameRow
               key={game.id}
               game={game}
-              turned={turns[index]}
+              look={looks[index]}
               on={wide && game.id === selected?.id}
               onPick={() => setPicked(game.id)}
             />
@@ -84,23 +85,19 @@ export function ResourceGameWork({ gameId, wide }: { gameId: string; wide: boole
 
 function GameRow({
   game,
-  turned,
+  look,
   on,
   onPick,
 }: {
   game: ResourceGame;
-  turned?: boolean;
+  look?: PlaceholderLook;
   on: boolean;
   onPick: () => void;
 }) {
   const shipped = game.previous.filter((task) => !task.stopped).length;
   return (
     <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
-      {game.imageUrl ? (
-        <img className="wk-img" src={game.imageUrl} alt="" />
-      ) : (
-        <Placeholder id={game.id} turned={turned} />
-      )}
+      {game.imageUrl ? <img className="wk-img" src={game.imageUrl} alt="" /> : <Placeholder look={look} />}
       <div className="grow wk-t">
         <div className="t">{game.title}</div>
         <div className="s">{`${game.active.length} working · ${shipped} shipped`}</div>
