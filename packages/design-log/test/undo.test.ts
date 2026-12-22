@@ -86,8 +86,8 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
   const his = new Map<string, number>();
   /** Values that he once set to what they were. Nobody sees whether that made them his. */
   const either = new Set<string>();
-  /** When the present build came, and when the newest files that he had in any build were written. */
-  let present = { arrived: 0, step: 0 };
+  /** When the present build came, when the newest files that he had in any build were written, and if this has older ones. */
+  let present = { arrived: 0, step: 0, older: false };
   /** What the editor showed when the present build came and at each of its releases, the newest first. */
   let seen = [{ shown: shown(), his: new Map(his) }];
 
@@ -107,20 +107,25 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
     };
     const onThis = (name: string) => changed(name) > present.arrived;
     const newer = from.step >= present.step;
+    // On an older build he may see a thing otherwise than the files have it. If he moved it there and put it back, all of
+    // it is his when he did so by hand, but not when he took it back.
+    for (const [name, when] of present.older ? his : [])
+      if (when > present.arrived && !onThis(name)) either.add(name.replace(/ place$/, ''));
     for (const name of new Set([...before.keys(), ...files.keys(), ...after.keys()])) {
       const thing = name.split(' ')[0]!;
       const [was, inFiles, now] = [before.get(name), files.get(name), after.get(name)];
       const touched = [...his.keys()].filter((other) => other.startsWith(thing));
       const allowed = [was, inFiles];
+      const open = either.has(name) || either.has(thing);
       // The files have it as he left it, or as the chat changed it since. What he moved and put back by hand is his, and
       // where the build does not say what it was made from, so is everything he ever changed.
-      if (!either.has(name) && touched.every((other) => changed(other) <= from.step)) {
+      if (!open && touched.every((other) => changed(other) <= from.step)) {
         const leftAlone = known && touched.every((other) => his.get(other)! <= from.step);
         if (leftAlone || !touched.length || !from.chat.has(thing)) allowed.shift();
       }
       // They do not have his change, so it stays. Files that are older than those of a build he had may take away what
       // that build had already. A thing that they do not have stays if he placed it, or moved it on this build.
-      else if (!either.has(name) && changed(name) > from.step && (newer || onThis(name))) {
+      else if (!open && changed(name) > from.step && (newer || onThis(name))) {
         const placed = newer ? changed(thing) > from.step : onThis(thing) || onThis(`${thing} place`);
         if (files.has(thing) || (placed && (known || !levelGone))) allowed.pop();
       }
@@ -153,7 +158,7 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
     const made = step.kind === 'build' ? world.build() : step.kind === 'arrive' ? world.build(step.n) : undefined;
     if (made) {
       look(after, made);
-      present = { arrived: count, step: Math.max(present.step, made.from.step) };
+      present = { arrived: count, step: Math.max(present.step, made.from.step), older: made.from.step < present.step };
       seen = [{ shown: shown(), his: new Map(his) }];
     }
     expect(world.edit().shipped()).toEqual(world.edit().shown());
@@ -225,6 +230,8 @@ it.each([
   ['a thing moved on a build, and one that is older than the thing', 'start monster release build move:2 arrive build'],
   ['two things brought back, one removed by the chat', 'remove remove undo build chat:33 build'],
   ['a thing moved before the chat took it out', 'move release chat:3 build monster build'],
+  ['a thing put back by hand on an older build', 'start move:1:3 release build arrive move:1:4 move:1:2 build'],
+  ['the same, after he published its depth', 'depth start release build arrive turn:1:2 move:1:2 build'],
 ])('stays right in a rare order: %s', (_name, order) => {
   const all = order.split(' ').map((step, index) => {
     const [kind, n = 0, x = 2 + (index % 5)] = step.split(':');
@@ -346,6 +353,23 @@ describe('things on a new build', () => {
     expect(into(next, { [goblin]: move(5) }, { releases }).entityOps).toEqual({});
     expect(into(next, { [goblin]: move(6) }, { releases }).entityOps[goblin]).toMatchObject({ props: { pose: at(6) } });
     expect(into(next, {}, { releases }).entityOps[goblin]).toMatchObject({ props: { pose: at(1) } });
+  });
+
+  it('a thing put back by hand on an older build stays there, and one he takes back is as the files have it', () => {
+    for (const byHand of [true, false]) {
+      const world = game(false);
+      world.start();
+      world.edit().move(goblin, 5);
+      world.release(1);
+      world.build();
+      world.build(0);
+      world.edit().move(goblin, 6);
+      if (byHand) world.edit().move(goblin, 1);
+      else world.edit().undo();
+      world.build();
+
+      expect(world.edit().shown().entities[goblin]!.props.pose).toEqual(at(byHand ? 1 : 5));
+    }
   });
 
   it('a placed thing that was reset after a release stays away', () => {
