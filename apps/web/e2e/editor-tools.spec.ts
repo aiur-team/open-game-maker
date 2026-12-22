@@ -52,10 +52,11 @@ async function placed(page: Page, hand: { tap(at: Point): Promise<void> }) {
     await card(page, name).click();
     await hand.tap(await cell(page, column, 4));
     await expect.poll(layout).toHaveLength(index + 1);
+    /* What was placed is selected, and on desktop its settings then cover the cards. */
+    await tool(page, 'Select').click();
+    await hand.tap(await cell(page, 4.6, 4));
+    await expect(rings(page)).toHaveCount(0);
   }
-  await tool(page, 'Select').click();
-  await hand.tap(await cell(page, 4.6, 4));
-  await expect(rings(page)).toHaveCount(0);
   const { arena } = await arenaGame(page);
   const [brute, scout] = arena!.map(({ id }) => id);
   return { layout, brute: brute!, scout: scout!, selected: async () => (await arenaGame(page)).selected };
