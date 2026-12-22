@@ -91,7 +91,8 @@ Every seat has a 30 s window, the creator's included.
 | the window expires during a match | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat |
 | the window expires without a match | the seat is emptied and kept for its account |
 | a session leaves with `CloseCode.CONSENTED` | the same immediately, no window; an emptied seat is not kept |
-| every seat is forfeited, or the last player leaves on purpose | `ended { reason: 'abandoned' }` |
+| every window of a match expires | the match ends, and the room is a lobby again for those who come back |
+| the last player leaves on purpose | `ended { reason: 'abandoned' }` |
 
 A seat is offline only when it has no sessions left, so two devices on one seat behave like one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
 

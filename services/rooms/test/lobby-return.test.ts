@@ -227,6 +227,21 @@ describe('a match in between', () => {
     expect(seats(room)).toEqual(['owner', 'guest']);
   });
 
+  it('ends a match that everybody has left, and opens the lobby to them', async () => {
+    const room = await newLobby();
+    const host = await enter(room, 'owner');
+    const guest = await enter(room, 'guest');
+    await startMatch(room, host);
+    await Promise.all([host.leave(false), guest.leave(false)]);
+    await waitFor(() => room.state.epoch === '', 'match over', 2_000);
+    const back = await enter(room, 'guest');
+    await enter(room, 'owner');
+    expect(seats(room)).toEqual(['owner', 'guest', '', '']);
+    expect(room.state.members.get('owner')).toMatchObject({ role: 'owner', connected: true });
+    back.send('net.ready', { ready: true });
+    await waitFor(() => seatOf(room, 'guest')?.ready === true, 'in the lobby');
+  });
+
   it('keeps a match closed to players it started without, and their seats to newcomers', async () => {
     const room = await newLobby({ maxPlayers: 3 });
     const host = await enter(room, 'owner');

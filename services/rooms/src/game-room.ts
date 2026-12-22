@@ -31,6 +31,7 @@ import {
   isFree,
   markOffline,
   markOnline,
+  nobodyPlays,
   releaseForfeited,
   seatOfUser,
   seatsSnapshot,
@@ -612,10 +613,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const lastSession = this.removeSession(grant.sub, client.sessionId, true);
     if (this.clients.length === 0) this.armIdleTimer();
     const seat = seatOfUser(this.state, grant.sub);
-    if (seat === undefined) {
-      this.dropSpectator(grant.sub);
-      return;
-    }
+    if (seat === undefined) return this.dropSpectator(grant.sub);
     if (!lastSession || this.ending) return;
     markOffline(seat);
     syncMembersFromSeats(this.state);
@@ -627,8 +625,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.openRejoinWindow(seat);
     }
     this.broadcastSeats();
-    const nobody = [...this.state.seats].every((row) => row.userId === '' || row.forfeited);
-    if (nobody && !(this.state.epoch === '' && this.kept.expectsSomebody)) void this.end('abandoned');
+    if (nobodyPlays(this.state) && !(this.state.epoch === '' && this.kept.expectsSomebody)) void this.end('abandoned');
   }
 
   private dropSpectator(userId: string): void {
@@ -946,6 +943,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         this.broadcast('net.primary', { epoch: this.state.epoch, seat: next });
       }
     }
+    // Nobody is left to end this match, and it would keep out everybody who comes back.
+    if (why === 'late' && this.state.epoch !== '' && nobodyPlays(this.state)) return this.endEpoch();
     this.broadcastSeats();
     this.requestResumeIfPauserForfeited();
     this.prepareMatchWhenPositionsReady();
@@ -1037,6 +1036,11 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private cancelStart(reason: 'seat-offline' | 'not-ready'): void {
     if (this.state.epoch === '') return;
     this.clearMatchPause();
+    this.backToLobby();
+    this.broadcast('net.start.cancel', { reason });
+  }
+
+  private backToLobby(): void {
     this.state.epoch = '';
     this.state.startAt = 0;
     this.state.pausedAt = 0;
@@ -1044,7 +1048,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.clearTickTimer();
     this.setPhase(this.initialPhase);
     if (this.clients.length === 0) this.armIdleTimer();
-    this.broadcast('net.start.cancel', { reason });
   }
 
   /**
@@ -1055,21 +1058,18 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     const seat = this.seatFor(client);
     if (seat === undefined) return this.drop(client, 'net.end.request', 'SPECTATOR_NOT_SEATED');
     if (seat.seat !== this.state.primarySeat) return this.drop(client, 'net.end.request', 'NOT_PRIMARY');
-    if (this.state.epoch === '' || this.state.epoch !== epoch) {
-      return this.drop(client, 'net.end.request', 'NO_EPOCH');
-    }
+    if (this.state.epoch === '' || this.state.epoch !== epoch) return this.drop(client, 'net.end.request', 'NO_EPOCH');
+    this.endEpoch();
+  }
+
+  private endEpoch(): void {
     const tick = tickAt(this.state, Date.now());
     this.clearMatchPause();
-    this.broadcast('net.epoch.end', { epoch, tick });
-    this.state.epoch = '';
-    this.state.startAt = 0;
-    this.state.pausedAt = 0;
-    this.state.seed = 0;
-    this.clearTickTimer();
+    this.broadcast('net.epoch.end', { epoch: this.state.epoch, tick });
     // An offline seat keeps its window: the next match would otherwise wait for it without end.
     releaseForfeited(this.state, this.teamsPolicy);
     syncMembersFromSeats(this.state);
-    this.setPhase(this.initialPhase);
+    this.backToLobby();
     this.broadcastSeats();
   }
 

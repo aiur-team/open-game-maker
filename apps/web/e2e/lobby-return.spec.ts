@@ -43,6 +43,7 @@ const pin = { gameId: 'game', branchId: 'main', buildId };
 const seated = (room: Room) => [...room.state.seats].map(({ userId, forfeited }) => (forfeited ? '' : userId));
 const lobbyOf = (page: Page) => page.getByRole('region', { name: 'Goblin Cellar room' });
 const playersIn = (page: Page) => lobbyOf(page).getByRole('listitem');
+const menuOf = (page: Page) => page.getByRole('button', { name: 'Menu' });
 
 test('two players who were each away for two minutes start their match from the room panel', async ({
   browser,
@@ -61,7 +62,7 @@ test('two players who were each away for two minutes start their match from the 
     await expect(playersIn(friend.page)).toHaveText([/^friend/]);
     await lobbyOf(friend.page).getByRole('button', { name: 'Ready' }).click();
     await expect(lobbyOf(friend.page).getByRole('button', { name: 'Start' })).toBeEnabled();
-    await comeBack(host);
+    await comeBack(host, room);
     for (const { page } of [host, friend]) await expect(playersIn(page)).toHaveText([/^owner/, /^friend/]);
 
     // The friend opens the invitation once more, and then finds his old page, too.
@@ -71,9 +72,19 @@ test('two players who were each away for two minutes start their match from the 
     const link = await friend.newPage();
     await link.goto('/join/invite-1?test');
     await expect(playersIn(link)).toHaveText([/^owner/, /^friend/], { timeout: 60_000 });
-    await comeBack(friend);
+    await comeBack(friend, room);
     expect(seated(room)).toEqual(['owner', 'friend']);
     await friend.page.close();
+
+    // The host's network fails while he looks on, and his browser loads the page again. He can leave all the time.
+    host.line.cut();
+    await expect(host.page.getByText('Reconnecting…')).toBeVisible();
+    await menuOf(host.page).click({ trial: true });
+    await host.page.reload();
+    await expect(host.page.getByText('Joining Goblin Cellar…')).toBeVisible({ timeout: 60_000 });
+    await menuOf(host.page).click({ trial: true });
+    host.line.restore();
+    await expect(playersIn(host.page)).toHaveText([/^owner/, /^friend/], { timeout: 60_000 });
 
     for (const page of [host.page, link]) await lobbyOf(page).getByRole('button', { name: 'Ready' }).click();
     await lobbyOf(host.page).getByRole('button', { name: 'Start' }).click();
@@ -99,7 +110,7 @@ test('a game with its own lobby gets both players back, by the open page and by 
 
     await lookAway(host, room);
     await expect.poll(() => names(friend.page)).toEqual(['friend']);
-    await comeBack(host);
+    await comeBack(host, room);
     // His game sees the friend arrive again, which is when a game sends its player's choices once more.
     await expect.poll(async () => (await tables(host.page)).slice(-2)).toEqual([['owner'], ['owner', 'friend']]);
     await expect.poll(() => names(friend.page)).toEqual(['owner', 'friend']);
@@ -117,7 +128,7 @@ test('a game with its own lobby gets both players back, by the open page and by 
     await lookAway({ ...friend, page: code }, room);
     await inGame(host.page, ({ net }) => net.requestEnd());
     await expect.poll(() => room.state.epoch).toBe('');
-    await comeBack({ ...friend, page: code });
+    await comeBack({ ...friend, page: code }, room);
     await expect.poll(() => seated(room)).toEqual(['owner', 'friend']);
     await startMatch(room, [host.page, code]);
     const tick = (await inGame(code, ({ clock }) => clock.tick))!;
@@ -220,11 +231,12 @@ async function lookAway({ page, line, userId }: Player, room: Room): Promise<voi
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
 }
 
-async function comeBack({ page, line }: Player): Promise<void> {
+async function comeBack({ page, line }: Player, room: Room): Promise<void> {
   line.restore();
   await setHidden(page, false);
-  // A game that lost its player waits in the pause menu, which only a connected room lets go.
+  // A game that lost its player waits in the pause menu, which only a connected room lets go. Then it counts down.
   await page.getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => room.state.matchPausedBy).toBe('');
 }
 
 async function buildSdkGame(): Promise<Buffer> {
