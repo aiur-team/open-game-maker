@@ -21,6 +21,10 @@ export function requireOperator(c: Context<ApiBindings>): void {
   if (!hasInternalCredential(c)) throw new HttpError(401, 'unauthenticated');
 }
 
+// The operator's publish job carries this creator id. It is shaped like a user id (`Id`) so the job reads like any
+// other in the game's history, and no user row carries it, so it never matches a member filter or an inbox.
+export const PUBLISH_ACTOR = 'u_00000000-0000-4000-8000-000000000000';
+
 // "Bearer <token>" from the Authorization header, or null when the header is absent or not a bearer.
 export function bearerToken(c: Context<ApiBindings>): string | null {
   const match = /^Bearer\s+(\S+)$/i.exec(c.req.header('authorization') ?? '');

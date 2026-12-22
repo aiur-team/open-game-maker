@@ -45,7 +45,11 @@ async function main(): Promise<void> {
   const blocklist = createBlocklistLoader(config.blocklistFile, (message) =>
     log({ event: 'boundary-warning', message }),
   );
-  const evidence = { assetsRoot: config.assetsRoot, corePins: corePinDirectory(homedir()) };
+  const evidence = {
+    assetsRoot: config.assetsRoot,
+    corePins: corePinDirectory(homedir()),
+    grantsHome: homedir(),
+  };
   const checker = new BoundaryChecker({ app: github, api, blocklist, ...evidence });
   const runBoundaryCheck = async (request: Parameters<BoundaryChecker['check']>[0]) => {
     await checker.check(request);

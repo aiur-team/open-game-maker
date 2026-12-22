@@ -136,6 +136,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
       changelog: z.string(),
       // The API derives this from the instance's audience after checking the release artifact.
       privateInstance: z.literal(true).optional(),
+      // The build was published with the host's file grants and its game is still private (#3660).
+      hostFileGrants: z.literal(true).optional(),
     })
     .strict(),
   // Restores one game's folder from an earlier commit and leaves every other folder untouched.
@@ -144,6 +146,7 @@ export const CommitOp = z.discriminatedUnion('kind', [
       kind: z.literal('restore_game'),
       gameId: Identifier,
       sha: Sha,
+      hostFileGrants: z.literal(true).optional(),
     })
     .strict(),
   z

@@ -45,13 +45,6 @@
   z-index: 2;
 }
 
-/* Keep the header and tabs above the log while its messages scroll underneath. */
-.build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages {
-  margin-top: -160px;
-  padding-top: 168px;
-  max-height: calc(min(58svh, 620px) + 160px);
-}
-
 .build-chat-tabs,
 .build-chat-paused {
   position: relative;
@@ -195,10 +188,6 @@
 }
 
 @media (max-width: 600px) {
-  .build-chat-chat:has(> .build-chat-chat-head) .build-chat-messages {
-    max-height: none;
-  }
-
   .app-chrome:has(.build-chat-dock[data-state='chat']) .studio-logo {
     display: none;
   }

@@ -413,7 +413,7 @@
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-segment-fill: rgba(43, 31, 51, 0.1);
-  --ogm-component-slider-shadow: inset 0 0 0 1px var(--ogm-component-state-edge), 0 2px 8px rgba(120, 52, 40, 0.3);
+  --ogm-component-slider-shadow: inset 0 0 0 1px #482c40, 0 2px 8px rgba(120, 52, 40, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.4);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.55);
   --ogm-component-option-catalogue-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);
@@ -592,7 +592,7 @@
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-segment-fill: rgba(43, 31, 51, 0.1);
-  --ogm-component-slider-shadow: inset 0 0 0 1px var(--ogm-component-state-edge), 0 2px 8px rgba(120, 52, 40, 0.3);
+  --ogm-component-slider-shadow: inset 0 0 0 1px #482c40, 0 2px 8px rgba(120, 52, 40, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.4);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.55);
   --ogm-component-option-catalogue-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);

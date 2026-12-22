@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import { gameSourcePrefix, type AssetsLock } from '@ogm/contracts';
 
 import { mapConcurrent } from '../concurrency.js';
@@ -26,6 +27,7 @@ type SnapshotOptions = {
   lockfile: AssetsLock | null;
   verifyChangedModes?: boolean;
   tree?: TreeEntry[] | undefined;
+  fileGrants?: HostFileGrant[] | undefined;
 };
 async function readTree(options: SnapshotOptions): Promise<Map<string, TreeEntry>> {
   const tree = options.tree ?? (await readCommitTree(options.request, options.repository, options.ref));
@@ -72,6 +74,10 @@ export async function inspectPinnedFiles(options: SnapshotOptions): Promise<{
     .filter((entry) => (entry.source ?? 'vendored') === 'vendored')
     .flatMap((entry) => [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])]);
   const paths = new Set(files.map((file) => gameRelative(file.path, undefined)));
+  // A grant covers only bytes read in this check, so an old pin that needs one is read again too.
+  if (options.baseLockfile !== undefined)
+    for (const { path, sha256, allow } of options.fileGrants ?? [])
+      if (allow !== 'street-address') prior.delete(`${path}\0${sha256}`);
   const candidates = new Set(
     files
       .filter((file) => !prior.has(`${gameRelative(file.path, undefined)}\0${file.sha256}`))

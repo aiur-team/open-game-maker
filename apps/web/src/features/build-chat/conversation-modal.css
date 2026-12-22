@@ -134,9 +134,7 @@
 }
 
 .job-conversation-models .build-chat-messages {
-  margin-top: -112px;
-  max-height: calc(min(58svh, 620px) + 112px);
-  padding-top: 120px;
+  max-height: min(58svh, 620px);
 }
 
 .job-conversation-models > aiur-conversation {

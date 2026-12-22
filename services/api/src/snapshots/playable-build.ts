@@ -2,6 +2,7 @@ import { DesignDocSchema } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
+import { closedByFileGrants } from '../games/file-grants.js';
 import {
   failedReleasePrefix,
   releaseCheck,
@@ -87,5 +88,6 @@ export function isPlayableSnapshotBuild(deps: AppDeps, gameId: string, buildId: 
     )
     .get(snapshotId, gameId, buildId);
   if (!row?.playable || (deps.config.artifactReleaseGate && !row.published_release_id)) return false;
+  if (closedByFileGrants(deps.db, buildId)) return false;
   return isSnapshotReleaseAvailable(deps, gameId, buildId, row.playable_release_id, row.created_at);
 }

@@ -4,9 +4,10 @@ import { join } from 'node:path';
 
 export const blobBytes = 'synthetic fixture bytes';
 export const blobHash = createHash('sha256').update(blobBytes).digest('hex');
+export const fileGrants = [{ path: 'maps/example.lua', sha256: blobHash, allow: 'street-address' }];
 
-/** Public synthetic data models the host-owned input and independent grant. */
-export function writeBlobFixture(source, blobs, home, granted) {
+/** Public synthetic data models the host-owned input and independent grant. File grants need a private lock. */
+export function writeBlobFixture(source, blobs, home, granted, files) {
   mkdirSync(join(blobs, 'blobs/sha256'), { recursive: true });
   writeFileSync(join(blobs, 'blobs/sha256', blobHash), blobBytes);
   const rights = { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null };
@@ -28,7 +29,7 @@ export function writeBlobFixture(source, blobs, home, granted) {
   };
   writeFileSync(
     join(source, 'assets.lock.json'),
-    JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [entry] }),
+    JSON.stringify({ version: 1, family: 'any', pov: 'iso', assets: [entry], ...(files && { audience: 'private' }) }),
   );
   if (!granted) return;
   const directory = join(home, '.config/ogm/blob-grants', createHash('sha256').update('example/lantern').digest('hex'));
@@ -41,6 +42,7 @@ export function writeBlobFixture(source, blobs, home, granted) {
       slug: 'lantern',
       repo: 'example/lantern',
       blobs: [{ sha256: blobHash, license: entry.license, rights }],
+      files: files?.map((file) => ({ ...file, basis: 'made-up game' })),
     }),
     { mode: 0o600 },
   );

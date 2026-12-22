@@ -1,3 +1,4 @@
+import { refused } from '../result.js';
 import type { CommitResult } from '../types.js';
 import type { OperationContext } from './context.js';
 import type { ExtractCommitOp } from './operation-types.js';
@@ -12,6 +13,12 @@ export async function setVisibility(
   context: OperationContext,
 ): Promise<CommitResult> {
   const repository = await context.repos.resolve(op.gameId);
+  if (op.visibility === 'public' && repository.hadFileGrants) {
+    return refused(
+      'rights',
+      'the host granted this game files that must stay private, and its history may still hold them. Copy the cleaned files to a new repository and register that as a new game',
+    );
+  }
   const verdict = await context.gate.evaluate({
     kind: op.kind,
     gameId: op.gameId,

@@ -5,11 +5,12 @@ import type { PullSnapshot } from './inputs.js';
 import { BoundaryApiError } from './api-client.js';
 import { GitHubRequestError } from '../github-request.js';
 
+export type BoundaryGame = { gameId: string; path: string; slug?: string; hostFileGrants?: true };
 export type BoundaryCheckRequest = {
   repository: Repository;
   pull: PullSnapshot;
   // Every game that lives in this repository: a pull request is attributed to the one game whose folder it touches.
-  games: { gameId: string; path: string }[];
+  games: BoundaryGame[];
 };
 
 export type BoundaryCheck = (request: BoundaryCheckRequest) => Promise<void>;
@@ -65,15 +66,19 @@ function repositoryOf(active: ActiveRepository): Repository {
   return { owner: active.owner, name: active.name, visibility: active.visibility };
 }
 
+export function boundaryGame({ gameId, path, slug, hostFileGrants }: ActiveRepository): BoundaryGame {
+  return { gameId, path, ...(hostFileGrants === true ? { slug, hostFileGrants } : {}) };
+}
+
 // Games share one repository, so the open pull requests of a repository are checked once against all its games.
 export function groupActiveRepositories(
   active: ActiveRepository[],
-): { repository: Repository; games: { gameId: string; path: string }[] }[] {
-  const groups = new Map<string, { repository: Repository; games: { gameId: string; path: string }[] }>();
+): { repository: Repository; games: BoundaryGame[] }[] {
+  const groups = new Map<string, { repository: Repository; games: BoundaryGame[] }>();
   for (const entry of active) {
     const key = `${entry.owner}/${entry.name}`.toLocaleLowerCase();
     const group = groups.get(key) ?? { repository: repositoryOf(entry), games: [] };
-    group.games.push({ gameId: entry.gameId, path: entry.path });
+    group.games.push(boundaryGame(entry));
     groups.set(key, group);
   }
   return [...groups.values()];

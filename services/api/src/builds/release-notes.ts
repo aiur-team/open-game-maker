@@ -1,10 +1,20 @@
 import { readFile, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ChangeNoteSchema, type ChangeNote } from '@ogm/contracts';
+import type { schema } from '@ogm/db';
 import { z } from 'zod';
+import { PUBLISH_ACTOR } from '../app/internal-auth.js';
+import type { AppDeps } from '../app/types.js';
+import { recordFileGrants } from '../games/file-grants.js';
 import { PublishFailure } from './publish-failure.js';
 
-export type BuildReleaseNotes = { baseReleaseId: string | null; baseSha: string | null; entries: ChangeNote[] };
+export type BuildReleaseNotes = {
+  baseReleaseId: string | null;
+  baseSha: string | null;
+  entries: ChangeNote[];
+  /** Whether `gm publish` built this with host file grants (#3660). Only the host's publisher may say so. */
+  hostFileGrants?: boolean | undefined;
+};
 export const BuildReleaseNotesSchema = z
   .object({
     baseReleaseId: z.string().min(1).max(200).nullable(),
@@ -13,6 +23,7 @@ export const BuildReleaseNotesSchema = z
       .regex(/^[a-f0-9]{40}$/u)
       .nullable(),
     entries: ChangeNoteSchema.strict().array().max(500),
+    hostFileGrants: z.boolean().optional(),
   })
   .strict();
 
@@ -47,9 +58,17 @@ export async function takeReleaseNotes(directory: string, staging: string): Prom
   return result.data;
 }
 
-export async function readStagedRelease(staged: string) {
+export async function readStagedRelease(
+  deps: AppDeps,
+  job: Pick<typeof schema.jobs.$inferSelect, 'gameId' | 'creatorId'>,
+  staged: string,
+) {
   const files = join(staged, 'build');
-  return { staged, files, releaseNotes: await takeReleaseNotes(files, staged) };
+  const releaseNotes = await takeReleaseNotes(files, staged);
+  if (releaseNotes?.hostFileGrants !== undefined && job.creatorId !== PUBLISH_ACTOR)
+    throw new PublishFailure('release_notes_invalid');
+  if (releaseNotes?.hostFileGrants) recordFileGrants(deps.db, job.gameId);
+  return { staged, files, releaseNotes };
 }
 
 /** A freshly created starter or fork has no prior release history to classify. */

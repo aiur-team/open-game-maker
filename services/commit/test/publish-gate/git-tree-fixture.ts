@@ -19,13 +19,13 @@ export function readGit(checkout: string, ...args: string[]): Buffer {
 /** Give the real hosted gate its normal GitHub tree/blob responses from one local commit. */
 export function committedGitTree(checkout: string, ref: string, ...paths: string[]) {
   const sha = readGit(checkout, 'rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).toString().trim();
-  const tree = readGit(checkout, 'ls-tree', '-rz', '--full-tree', sha, '--', ...paths)
+  const tree = readGit(checkout, 'ls-tree', '-rlz', '--full-tree', sha, '--', ...paths)
     .toString('utf8')
     .split('\0')
     .filter(Boolean)
     .map((entry) => {
-      const [, mode, type, sha, path] = /^(\d+) (\w+) ([0-9a-f]+)\t([\s\S]+)$/u.exec(entry)!;
-      return { mode, type, sha, path };
+      const [, mode, type, sha, size, path] = /^(\d+) (\w+) ([0-9a-f]+) +(\d+|-)\t([\s\S]+)$/u.exec(entry)!;
+      return { mode, type, sha, path, ...(size === '-' ? {} : { size: Number(size) }) };
     });
   const { request } = fakeRequest(({ route, parameters }) => {
     if (route.endsWith('/git/commits/{commit_sha}') && parameters.commit_sha === sha) return { tree: { sha } };

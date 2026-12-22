@@ -397,7 +397,7 @@ describe('boundary webhook', () => {
     const secret = 'webhook-secret-for-tests';
     registerBoundaryWebhook(app, {
       secret,
-      resolveRepository: async () => [{ gameId: 'game-1', ...repository }],
+      resolveRepository: async () => [{ gameId: 'game-1', ...repository, hostFileGrants: true }],
       run,
     });
 
@@ -410,6 +410,9 @@ describe('boundary webhook', () => {
       body: payload,
     });
     expect(response.status).toBe(202);
+    const { path, slug } = repository;
+    const games = [{ gameId: 'game-1', path, slug, hostFileGrants: true }];
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ games }));
     finish();
   });
 

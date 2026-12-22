@@ -11,6 +11,7 @@ import type { LockEntry } from '@ogm/contracts';
 import { derivativeSourceIds } from '@ogm/game-repo-template';
 import { leavesAssetFilesAlone } from './asset-free-save.js';
 import type { BoundaryInput } from './types.js';
+import { withFreeLibraryCopies } from './file-grants.js';
 import { libraryCandidates } from './library-candidates.js';
 import { withProvenanceEvidence } from './provenance-input.js';
 import { isVendored } from './rules/vendored.js';
@@ -96,7 +97,8 @@ export async function withVerifiedSources(
   assetsRoot?: string | null,
   options: { requireHost?: boolean } = {},
 ): Promise<BoundaryInput> {
-  input = { ...(await withProvenanceEvidence(input, assetsRoot)), requireLibraryVerification: true };
+  input = await withFreeLibraryCopies(await withProvenanceEvidence(input, assetsRoot), assetsRoot);
+  input = { ...input, requireLibraryVerification: true };
   const hasVendored = (input.lockfile?.assets ?? []).some((entry) => (entry.source ?? 'vendored') === 'vendored');
   if (!hasVendored && input.inventoryText == null) return input;
   if (!input.inventoryText) {

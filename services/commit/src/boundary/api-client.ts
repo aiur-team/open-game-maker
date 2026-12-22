@@ -10,6 +10,8 @@ export type ActiveRepository = {
   // The game's folder in the instance repository, and its current URL slug for release tags.
   path: string;
   slug: string;
+  // The game is unlisted on a private instance, so the host may hold file grants for it.
+  hostFileGrants?: true;
 };
 
 export interface BoundaryApi {

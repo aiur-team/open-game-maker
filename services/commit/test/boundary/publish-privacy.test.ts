@@ -72,6 +72,18 @@ it('accepts contacts in verified upstream license copies only', () => {
   );
 });
 
+it('accepts the contacts in the exact LÖVE license only', () => {
+  const sha256 = 'fd5525d32560955b8e09541de6ddcda9d8bf9e191d2143ead1866c10b4627e95';
+  const license = { ...file('x', 'Example author <author@example.org>\n12 Example Street'), sha256 };
+  const at = (path: string, change = {}) =>
+    piiRule({ ...input({ ...license, path, ...change }), gamePath: '', ogmDir: 'ogm' });
+  for (const folder of ['', 'ogm/']) expect(at(`${folder}public/licenses/love-11.5.txt`)).toEqual([]);
+  expect(piiRule(input({ ...license, path: `${gamePath}/public/licenses/love-11.5.txt` }))).toEqual([]);
+  expect(at('ogm/public/licenses/love-11.5.txt', { sha256: 'a'.repeat(64) })).toHaveLength(2);
+  expect(at('ogm/public/licenses/other.txt')).toHaveLength(2);
+  expect(at('public/licensed/love-11.5.txt')).toHaveLength(2);
+});
+
 it('accepts a shell dimension list and still catches a phone number on the same line', () => {
   const loop = 'for width in 400 800 1200 1752; do';
   expect(piiRule(input(file('display/prepare-art.sh', loop)))).toEqual([]);

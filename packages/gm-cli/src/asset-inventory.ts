@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { access, lstat, readFile, readdir, stat } from 'node:fs/promises';
+import { access, lstat, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -16,9 +16,11 @@ import {
   verifyLibraryInventory,
   type LibraryInventory,
 } from '@ogm/asset-cards';
+import { noFileGrant, type HostFileGrant } from '@ogm/asset-cards/host-grants';
 import type { LockEntry } from '@ogm/contracts';
 import { derivativeFailures, derivativeSourceIds, type DerivativeSource } from '@ogm/game-repo-template';
 
+import { STAGED_FILE_GRANTS, ungrantedFile } from './file-grants.js';
 import { readInventoryText } from './inventory-io.js';
 
 export const STAGED_INVENTORY_MARKER = '.ogm-verified-inventory';
@@ -106,8 +108,20 @@ async function requireCommittedInventory(cwd: string, text: string, staged: bool
   }
 }
 
-async function isStagedLibrary(root: string, stagedRoot: string | undefined, digest: string): Promise<boolean> {
-  if (!stagedRoot || resolve(stagedRoot) !== resolve(root)) return false;
+/** What a sandboxed build has in place of the host library: the digest checked against it, and the usable grants. */
+export async function writeStagedEvidence(
+  staged: string,
+  digest: string | undefined,
+  grants: readonly HostFileGrant[] | undefined,
+): Promise<void> {
+  await mkdir(join(staged, 'packs'), { recursive: true });
+  if (digest) await writeFile(join(staged, STAGED_INVENTORY_MARKER), `${digest}\n`);
+  if (grants) await writeFile(join(staged, STAGED_FILE_GRANTS), JSON.stringify(grants));
+}
+
+/** Whether this is the asset folder publish staging made for a sandboxed build. */
+export async function isStagedRoot(root: string | null, stagedRoot: string | undefined): Promise<boolean> {
+  if (!root || !stagedRoot || resolve(stagedRoot) !== resolve(root)) return false;
   // A complete host catalogue must always be compared, even if a caller supplies the staging environment value.
   try {
     await stat(join(root, 'catalog.json'));
@@ -115,6 +129,11 @@ async function isStagedLibrary(root: string, stagedRoot: string | undefined, dig
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
+  return true;
+}
+
+async function isStagedLibrary(root: string, stagedRoot: string | undefined, digest: string): Promise<boolean> {
+  if (!(await isStagedRoot(root, stagedRoot))) return false;
   return (await readFile(join(root, STAGED_INVENTORY_MARKER), 'utf8').catch(() => '')) === `${digest}\n`;
 }
 
@@ -163,7 +182,8 @@ export function hasGameInventory(cwd: string): Promise<boolean> {
 }
 
 const isVendored = (entry: LockEntry) => (entry.source ?? 'vendored') === 'vendored';
-const lockedHashes = (entry: LockEntry) => [entry.sha256, ...(entry.files ?? []).map((file) => file.sha256)];
+const lockedFiles = (entry: LockEntry) => [{ path: entry.path, sha256: entry.sha256 }, ...(entry.files ?? [])];
+const lockedHashes = (entry: LockEntry) => lockedFiles(entry).map((file) => file.sha256);
 
 /** What a check without a snapshot covered: the game's vendored files and the sources its assets derive from. */
 export function hostCheckDigest(assets: readonly LockEntry[]): string {
@@ -223,6 +243,19 @@ export async function hostGameAssets(
   return hostGameCheck(root, assets, cwd);
 }
 
+/** Library bytes stay out of a game, except for the exact files the host let it keep (#3660). */
+async function requireNoCopies(
+  vendored: readonly LockEntry[],
+  matches: ReadonlySet<string>,
+  filesRoot: string,
+  grants: readonly HostFileGrant[] | undefined,
+): Promise<void> {
+  const copies = vendored.flatMap(lockedFiles).filter((file) => matches.has(file.sha256));
+  const path = await ungrantedFile(grants, 'library-copy', filesRoot, copies);
+  if (path === undefined) return;
+  throw new Error(`vendored file matches a library asset${grants ? `: ${path}${noFileGrant('library-copy')}` : ''}`);
+}
+
 /**
  * Publish checks its pinned snapshot freshly against the real host, even for a previously verified scan. A game
  * without a snapshot is checked against the host directly (hostGameCheck), with its vendored files read from `filesRoot`.
@@ -234,6 +267,7 @@ export async function checkedPublishInventory(
   assets: LockEntry[],
   filesRoot = cwd,
   gameAssets = assets,
+  grants?: readonly HostFileGrant[],
 ) {
   const vendored = assets.filter(isVendored);
   const hasSnapshot = await hasGameInventory(cwd);
@@ -243,13 +277,13 @@ export async function checkedPublishInventory(
     const { sources, matches } = await hostGameCheck(root, assets, filesRoot);
     const failures = derivativeFailures(assets, [], sources);
     if (failures.length) throw new Error(failures[0]!.detail);
-    if (matches.size) throw new Error('vendored file matches a library asset');
+    await requireNoCopies(vendored, matches, filesRoot, grants);
     return hostCheckDigest(gameAssets);
   }
   const { inventory, digest } = await checkedGameInventory(cwd, root, { fresh: true, requireHost: true, pinned: true });
   const failures = derivativeFailures(assets, [], inventorySources(inventory));
   if (failures.length) throw new Error(failures[0]!.detail);
-  const hashes = new Set(vendored.flatMap((entry) => [entry.sha256, ...(entry.files ?? []).map((f) => f.sha256)]));
-  if (inventoryMatches(inventory, hashes, vendored).size) throw new Error('vendored file matches a library asset');
+  const matches = inventoryMatches(inventory, new Set(vendored.flatMap(lockedHashes)), vendored);
+  await requireNoCopies(vendored, new Set(matches), filesRoot, grants);
   return digest;
 }

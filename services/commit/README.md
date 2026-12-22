@@ -31,14 +31,17 @@ read read-only and no migration step. A fork still copies a folder from another 
 monorepo.
 
 `set_visibility` no longer patches a repository: the instance repository's visibility belongs to the operator, so the
-operation only runs the boundary checks and the API records the game's own setting. A game's create opens a pull request as the bot and runs the same boundary rules inline.
+operation only runs the boundary checks and the API records the game's own setting. It refuses `public` for a game the
+host ever [granted private files](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private). A game's create opens a pull request as the bot and runs the same boundary rules inline.
 A template create that updates the shared lockfile fast-forwards `main` to the gated commit, retrying on a changed base;
 this keeps the lockfile and game folder atomic. Other creates use the pull request merge. The create's pull request is
 not itself polled for an `ogm/boundary` check, so the operator's ruleset should exempt the App's game-folder writes.
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
 blocklist rules in `src/boundary/`), and the same checks gate any change to public visibility
-(`src/publish-gate/gate.ts`).
+(`src/publish-gate/gate.ts`). The host's
+[file grants](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private) can let exact files of one
+private standalone game past the rights and street-address rules (`src/boundary/file-grants.ts`).
 
 It runs as `ogm-commit.service`, installed by `ops/bin/ogm-host-setup.sh` and started through `ops/bin/ogm-run commit`.
 Build it with `pnpm build`; until `services/commit/dist/index.js` exists the unit logs `PLACEHOLDER commit`.

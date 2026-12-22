@@ -2,8 +2,9 @@ import { schema, type Db } from '@ogm/db';
 import { and, eq, notInArray, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
+import { PUBLISH_ACTOR } from '../app/internal-auth.js';
 import { invalidateArtifactGrants } from '../artifacts/session-grants.js';
-import { hasPendingOperatorRelease, PUBLISH_ACTOR } from './publish.js';
+import { hasPendingOperatorRelease } from './publish.js';
 
 type Registration = {
   title: string;

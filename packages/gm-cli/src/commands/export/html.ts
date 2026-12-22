@@ -36,10 +36,11 @@ export const command: GmCommand = {
     const stage = await mkdtemp(join(tmpdir(), 'ogm-export-html-'));
     try {
       const { files, buildId: plannedId } = await stageOfflineInputs(source, stage);
-      const rights = await checkAssets.run({ ...ctx, cwd: stage, json: false, out: () => undefined }, [], {
-        artifact: true,
-        export: mode,
-      });
+      const rights = await checkAssets.run(
+        { ...ctx, cwd: stage, inventorySourceRoot: source, json: false, out: () => undefined },
+        [],
+        { artifact: true, export: mode },
+      );
       if (rights !== EXIT.ok) return rights;
 
       const manifest = gameManifestSchema.parse(JSON.parse(await readFile(join(stage, 'manifest.json'), 'utf8')));

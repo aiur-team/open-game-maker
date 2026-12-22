@@ -1,3 +1,4 @@
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import type { AssetsLock } from '@ogm/contracts';
 
 import type { Visibility } from '../types.js';
@@ -29,6 +30,7 @@ export function baseInput(input: {
   gamePath?: string;
   ogmDir?: 'ogm' | undefined;
   promotion?: boolean;
+  fileGrants?: HostFileGrant[] | undefined;
 }): BoundaryInput {
   return {
     actor: input.actor ?? 'agent',

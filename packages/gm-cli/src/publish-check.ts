@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { HostGrantError, hostFileGrants, standaloneBlobGrants } from '@ogm/asset-cards/host-grants';
 import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } from '@ogm/commit/local-boundary';
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
@@ -13,7 +14,6 @@ import { EXIT, UsageError, type GmContext } from './command.js';
 import { printJson } from './context.js';
 import { workspaceRoot } from './outbox.js';
 import { checkCommittedSource, PublishHostUnavailable } from './publish-committed-source.js';
-import { standaloneBlobGrants } from './standalone-blob-grants.js';
 
 class PolicyUnavailable extends Error {}
 
@@ -202,6 +202,13 @@ function localPolicy(
   }
 }
 
+/** Read again for every check, so a revoked grant counts at once (#3660). */
+function policyFileGrants(home: string, { standaloneGame, listed, instanceAudience, visibility }: LocalPolicy) {
+  return standaloneGame
+    ? hostFileGrants(home, { ...standaloneGame, listed, instanceAudience, repoVisibility: visibility })
+    : undefined;
+}
+
 export async function checkPublish(ctx: GmContext, slug: string, flags: Record<string, unknown>): Promise<number> {
   if (flags.api || flags.keep || flags['dry-run'])
     throw new UsageError('--check cannot be combined with --api, --keep or --dry-run', 'gm help publish');
@@ -218,6 +225,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
     };
     const gitEnv = localGitEnvironment(gitSettings);
     const policy = localPolicy(ctx, slug, checkout, visibility, gitEnv);
+    const fileGrants = policyFileGrants(gitSettings.home, policy);
     const ref = typeof flags.sha === 'string' ? flags.sha : 'HEAD';
     const commit = execFileSync(
       'git',
@@ -235,6 +243,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       assetsRoot: policy.commitAssetsRoot,
       corePins: corePinDirectory(gitSettings.home),
       privateInstance: policy.listed && policy.instanceAudience === 'private',
+      fileGrants,
       ref: commit,
     });
     if (blocklistUnavailable) {
@@ -258,6 +267,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       standaloneGrants: policy.standaloneGame
         ? await standaloneBlobGrants(ctx.home ?? homedir(), policy.standaloneGame)
         : undefined,
+      fileGrants,
     });
     const privateFinding =
       verdict.reasons.some(({ code }) => code === 'secret' || code === 'pii') ||
@@ -289,7 +299,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
     return result.allowed ? EXIT.ok : EXIT.failed;
   } catch (error) {
     const reason =
-      error instanceof PolicyUnavailable || error instanceof PublishHostUnavailable
+      error instanceof PolicyUnavailable || error instanceof PublishHostUnavailable || error instanceof HostGrantError
         ? error.message
         : error instanceof Error
           ? error.name

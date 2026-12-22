@@ -109,7 +109,7 @@ describe('JobConversationModal', () => {
   it('opens the job conversation with the aiur composer', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    expect(screen.getByRole('dialog', { name: 'Main version · Moon gate' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Moon gate · Main version' })).toBeVisible();
     expect(document.querySelector('aiur-composer')).not.toBeNull();
   });
 
@@ -119,7 +119,7 @@ describe('JobConversationModal', () => {
     useConversation.getState().open('j_1');
     renderModal();
 
-    const title = 'Main version · Moon gate';
+    const title = 'Moon gate · Main version';
     const dialog = screen.getByRole('dialog', { name: title });
     expect(screen.getByRole('heading', { name: title })).toBeVisible();
     expect(screen.getByRole('region', { name: `${title} build chat` })).toBeInTheDocument();
@@ -218,7 +218,7 @@ describe('JobConversationModal', () => {
   it('draws the conversation as a glass dialog with an orb close and segmented tabs (core 2423)', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    const dialog = screen.getByRole('dialog', { name: 'Main version · Moon gate' });
+    const dialog = screen.getByRole('dialog', { name: 'Moon gate · Main version' });
     expect(dialog).toHaveClass('ogm-glass-sheet', 'conversation-dialog');
     // The studio menu treats this backdrop as inside it, so a press in the conversation never closes the menu.
     expect(dialog.parentElement).toHaveClass('job-conversation-backdrop');
@@ -289,7 +289,7 @@ describe('JobConversationModal', () => {
   it('closes on Escape and on the close button', () => {
     useConversation.getState().open('j_1');
     renderModal();
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Main version · Moon gate' }), { key: 'Escape' });
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate · Main version' }), { key: 'Escape' });
     expect(useConversation.getState().jobId).toBeUndefined();
   });
 

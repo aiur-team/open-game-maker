@@ -1,14 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:net';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { prepareSandbox } from '../executor/standalone-sandbox.mjs';
-import { blobBytes, blobHash, writeBlobFixture } from './standalone-input-fixture.mjs';
+import { prepareSandbox, stageCandidateAssets } from '../executor/standalone-sandbox.mjs';
+import { blobBytes, blobHash, fileGrants, writeBlobFixture } from './standalone-input-fixture.mjs';
 
 async function assertSocketHidden(run, runtime) {
   const socket = join(runtime, 'fixture.sock');
@@ -87,6 +96,27 @@ function assertSandboxProfiles(run, checkout, otherRoots) {
     assert.equal(gate.status, 0, gate.stderr);
   }
 }
+
+test('a private candidate build gets the host file grants, a listed one does not', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'standalone-grants-'));
+  try {
+    const [home, tree, blobs] = ['home', 'game', 'blobs'].map((name) => join(root, name));
+    for (const path of [home, tree]) mkdirSync(path);
+    writeBlobFixture(tree, blobs, home, true, fileGrants);
+    const repo = { owner: 'example', name: 'lantern' };
+    const game = { gameId: 'g_lantern', slug: 'lantern', repo, repoVisibility: 'private', instanceAudience: 'private' };
+    const staged = async (listed) => {
+      const scratch = mkdtempSync(join(root, 'scratch-'));
+      await stageCandidateAssets(tree, tree, scratch, home, { OGM_BLOB_ROOT: blobs }, { ...game, listed });
+      const path = join(scratch, 'assets/.ogm-file-grants.json');
+      return existsSync(path) && JSON.parse(readFileSync(path, 'utf8'));
+    };
+    assert.deepEqual(await staged(false), fileGrants);
+    assert.equal(await staged(true), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('real CI profiles hide host inputs and isolate the dependency store', { timeout: 90_000 }, async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'standalone-sandbox-'));

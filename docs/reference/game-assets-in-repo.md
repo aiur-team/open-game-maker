@@ -9,7 +9,7 @@
 | Heavy game-owned asset | In the host blob store, referenced by hash as `blob` | A large music file created for the game |
 | Private or proprietary data | In the host blob store when permitted for the instance, or in [player-owned storage](owned-game-data.md) | A private game-specific file, or a player's legally acquired game data |
 
-Rights take priority over size: a small private file or a small library asset does not become a repo asset. An upstream asset belongs in the repo only if its rights permit the repository's intended distribution. Derivatives retain their source rights and attribution.
+Rights take priority over size: a small private file or a small library asset does not become a repo asset. An upstream asset belongs in the repo only if its rights permit the repository's intended distribution. The one exception is an imported game that stays private: its host can [let exact files of the original project through](../ops/external-game-release-proof.md#files-that-keep-a-game-private). Derivatives retain their source rights and attribution.
 
 The limits are **25 MiB per file** and **64 MiB of vendored assets per game snapshot**; exceeding either points to the host blob store. The commit boundary enforces both limits along with its other file-type and diff limits.
 
