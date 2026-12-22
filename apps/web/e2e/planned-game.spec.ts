@@ -50,6 +50,7 @@ const answers: Record<string, unknown> = {
   '/games/firefly/workers': { workers: [{ ticket: '62', title: step, state: 'parked', percent: null }] },
   '/games/firefly/tickets/62/workflow': { workflow: null, source: 'off' },
   '/games/firefly/tickets/62/timeline': { timeline: [] },
+  '/games/firefly/tickets/62/stills': { stills: [], pending: 0 },
   '/games/firefly/tickets/62/detail': {
     ticket: '62',
     title: step,
