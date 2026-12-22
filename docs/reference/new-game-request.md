@@ -3,7 +3,11 @@
 When the New Game flow finishes in the scope chat, Open Game Maker files a parent issue and queues a separate planner
 ticket. The parent is the root of the game's Build Order and no worker claims it. Everything raw — the scope
 conversation, voice transcripts as text, pastes, attachments and the agreed spec — stays in the app's private storage
-and reaches an authorised agent through the internal API described below. Nothing raw reaches GitHub.
+and reaches an authorised agent through the internal API described below. None of it reaches the parent issue.
+
+The game's repository does get one thing the creator typed: the note on a thumbs-down asset, saved with that dislike in
+`docs/<slug>/assets.dislikes.json` and `docs/<slug>/assets.decisions.json`. When the repository's privacy check refuses a
+note, the dislike is saved without it.
 
 ## The parent issue
 

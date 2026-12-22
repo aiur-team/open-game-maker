@@ -5,16 +5,11 @@ async function saveDislikeBatch(path: string, ids: string[], note: string, settl
   try {
     await api(path, { method: 'POST', json: { ids, source: 'New Game', ...(note ? { note } : {}) } });
   } catch (error) {
-    if (
-      !(error instanceof ApiError) ||
-      error.status !== 400 ||
-      !error.body ||
-      typeof error.body !== 'object' ||
-      !('error' in error.body) ||
-      error.body.error !== 'unknown_asset'
-    ) {
-      throw error;
-    }
+    if (!(error instanceof ApiError) || !error.body || typeof error.body !== 'object') throw error;
+    // The repository refuses a note that reads like personal details. The planner still gets it from the draft.
+    if (note && error.status === 403 && 'ok' in error.body && error.body.ok === false)
+      return saveDislikeBatch(path, ids, '', settled);
+    if (error.status !== 400 || !('error' in error.body) || error.body.error !== 'unknown_asset') throw error;
     // The API rejects the whole batch before writing. A removed catalogue entry cannot receive a dislike.
     if (ids.length > 1) {
       const middle = Math.floor(ids.length / 2);
