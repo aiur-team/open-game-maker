@@ -43,6 +43,8 @@ export {
   GlassSlider,
 } from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice, LookTile } from './GlassMedia';
+export { GlassTaskContext } from './GlassTaskContext';
+export { GlassTaskRows, GlassTaskSection, type GlassTaskListRow } from './GlassTaskSection';
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
 export { placeholderLooks, type PlaceholderLook } from './placeholder-gradient';
@@ -124,3 +126,24 @@ export {
   GlassTaskToast,
   type GlassTaskKind,
 } from './GlassTasks';
+export { GlassTaskLinks, GlassTicketWindowHeader, type GlassTicketTone } from './GlassTicket';
+
+export {
+  GlassReviewFrame,
+  GlassReviewChoice,
+  GlassReviewOutcome,
+  GlassReviewOrb,
+  GlassReviewPlay,
+  GlassReviewViewer,
+  ReviewGlyph,
+  type ReviewVerdict,
+} from './GlassReviewCard';
+export {
+  GlassReviewDock,
+  GlassReplyButton,
+  GlassReplyDraft,
+  GlassReplyMessage,
+  type GlassReplyQuote,
+} from './GlassReviewThread';
+
+export { GlassReviewDetail } from './GlassReviewDetail';
