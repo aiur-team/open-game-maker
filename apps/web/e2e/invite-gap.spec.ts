@@ -51,3 +51,27 @@ for (const { what, address, request, answer, place } of [
     });
   }
 }
+
+test('a friend who looks at the email again keeps the page and the typed digits', async ({ page }) => {
+  await installAuthRoutes(page);
+  await page.goto('/join/invite-1');
+  await page.getByLabel('Email').fill('kim@example.com', APP_BOOT);
+  await page.getByRole('button', { name: 'Send sign-in link' }).click();
+  const code = page.getByLabel('Enter code');
+  await code.fill('123');
+
+  // Back from the mail app: the page asks who is signed in, and the answer takes a while.
+  let asked = 0;
+  let answer = () => {};
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/auth/get-session*', async (route) => {
+    asked += 1;
+    await slow;
+    await route.fulfill({ json: null });
+  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(() => asked).toBe(1);
+  await expect(code).toHaveValue('123');
+  answer();
+  await expect(code).toHaveValue('123');
+});
