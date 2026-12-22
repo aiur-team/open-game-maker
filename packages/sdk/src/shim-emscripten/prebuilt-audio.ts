@@ -7,9 +7,10 @@ type ConstructorRegistration = { name: string; original: PropertyDescriptor | un
 type CaptureState = {
   audio: ReturnType<typeof createAudioContextController>;
   destinations: Set<() => void>;
-  presses: AbortController;
   disposed: boolean;
 };
+
+const HOSTED_PRESSES = ['keydown', 'keyup', 'touchstart', 'touchend', 'mousedown', 'mouseup'] as const;
 
 function runCleanup(actions: readonly (() => void)[]) {
   let first: unknown;
@@ -103,7 +104,6 @@ export function capturePrebuiltAudio(
   const state: CaptureState = {
     audio: createAudioContextController(page),
     destinations: new Set(),
-    presses: new AbortController(),
     disposed: false,
   };
   const constructors: ConstructorRegistration[] = [];
@@ -137,10 +137,10 @@ export function capturePrebuiltAudio(
   const pressed = (event: Event) => {
     if (!event.isTrusted) hostPress();
   };
-  for (const target of hosted) {
-    for (const type of ['keydown', 'keyup', 'touchstart', 'touchend', 'mousedown', 'mouseup'])
-      target.addEventListener(type, pressed, { signal: state.presses.signal });
-  }
+  const listen = (method: 'addEventListener' | 'removeEventListener') => {
+    for (const target of hosted) for (const type of HOSTED_PRESSES) target[method](type, pressed);
+  };
+  listen('addEventListener');
   return {
     hostPress,
     setPaused: state.audio.setPaused,
@@ -148,7 +148,7 @@ export function capturePrebuiltAudio(
     dispose() {
       if (state.disposed) return;
       state.disposed = true;
-      state.presses.abort();
+      listen('removeEventListener');
       try {
         runCleanup([() => state.audio.dispose(), ...state.destinations, () => restoreConstructors(page, constructors)]);
       } finally {
