@@ -160,7 +160,10 @@ it('forwards the editor save state to the shared picker', async () => {
   expect(await screen.findByRole('button', { name: 'Add' })).toBeDisabled();
 });
 
-it('offers only allowlisted assets of the slot kind', async () => {
+it.each([
+  ['a slot with a track', { id: 't3:game/music' }],
+  ['a silenced slot', null],
+])('offers only allowlisted assets of the slot kind in %s', async (_, value) => {
   const context: ControlContext = {
     control: {
       id: 'scene.music',
@@ -171,7 +174,7 @@ it('offers only allowlisted assets of the slot kind', async () => {
       default: { id: 't3:game/music' },
     },
     targets: 'global',
-    value: { id: 't3:game/music' },
+    value,
     scopeLabel: 'Game',
   };
   render(
