@@ -51,8 +51,10 @@ const exceptions: Record<keyof typeof signs, string[]> = {
     'routes/catalogue-detail/CatalogueDetailScreen.tsx', // The one asset that is open.
     'routes/new/FamilyStep.tsx', // Whole styles, each by its artwork.
   ],
-  // The answers to an agent's options. #2956 brings those to one card.
+  // The answers to an agent's options. #2956 brings those to one card, GlassReviewCard.
   'rates with thumbs': [
+    'components/glass/GlassReviewCard.tsx',
+    'components/glass/GlassTasks.tsx', // Shows the thumb that a past request got.
     'features/worker-builds/CommandReviewCard.tsx',
     'features/worker-builds/ReviewMatrix.tsx',
     'routes/review/ReviewChoice.tsx',

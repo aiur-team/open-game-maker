@@ -71,7 +71,6 @@ variant, or `kevin`. Each `kevin` entry has a still at `assets-local/review/ui-l
   - `AudioPreview` (waveform, A/B, loop and transport)
   - SoundStep's play triangle on its own `<audio>`
   - the NgMusic `.mplay` buttons (canvas)
-  - the EditorPicker transport
   - animation previews: `AnimationPreview.tsx`, and the editor's slider and loop
 - **How they differ:** three audio players with different controls and their own playback state. Two tracks can play at
   once across screens.
