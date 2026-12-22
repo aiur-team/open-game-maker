@@ -238,6 +238,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let stopOwnedData: (() => void) | undefined;
   let navigation: ReturnType<typeof navigateAssetFrame> | undefined;
   let reportAuthenticatedProgress: () => void = () => undefined;
+  const fail = (code: string, message = 'The game could not start.') => {
+    try {
+      options.onError?.({ code, message });
+    } finally {
+      dispose();
+    }
+  };
   if (origins) {
     const source = hostedSource(options, gameOrigin, isPreview, authenticated);
     if (authenticated) {
@@ -251,13 +258,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
           reportAuthenticatedProgress();
           options.onOpening?.(opening);
         },
-        () => {
-          try {
-            options.onError?.({ code: 'owned-data-frame', message: 'The game could not start.' });
-          } finally {
-            dispose();
-          }
-        },
+        () => fail('owned-data-frame'),
       );
     } else if (ownedData) stopOwnedData = configureOwnedDataFrame(iframe, source, origins.appOrigin, ownedData);
     else iframe.src = source.href;
@@ -270,12 +271,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   }
   let authenticatedLoads = 0;
   const onAuthenticatedLoad = () => {
-    if (++authenticatedLoads <= 2) return;
-    try {
-      options.onError?.({ code: 'frame-navigation', message: 'The game navigated away.' });
-    } finally {
-      dispose();
-    }
+    if (++authenticatedLoads > 2) fail('frame-navigation', 'The game navigated away.');
   };
   if (authenticated) iframe.addEventListener('load', onAuthenticatedLoad);
   const audioOutput = options.audioOutput
@@ -308,11 +304,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         audioOutput?.reconnect();
         iframe.contentWindow.postMessage({ type: 'ogm.asset.classics-ack', challenge: event.data.challenge }, '*');
       } catch {
-        try {
-          options.onError?.({ code: 'frame-bootstrap', message: 'The game could not start.' });
-        } finally {
-          dispose();
-        }
+        fail('frame-bootstrap');
       }
       return;
     }
@@ -463,11 +455,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     void navigation.connected.then((connected) => {
       if (disposed) return;
       if (connected) return options.onOpening?.({ runtime: true, loaded: 0, total: 0 });
-      try {
-        options.onError?.({ code: 'frame-bootstrap', message: 'The game could not start.' });
-      } finally {
-        dispose();
-      }
+      fail('frame-bootstrap');
     });
   }
   bridge.onError((failure) => options.onError?.(failure));

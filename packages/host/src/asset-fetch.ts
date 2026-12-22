@@ -3,6 +3,9 @@ import type { ReportBytes } from './asset-opening.js';
 import { withoutCacheWarmup } from './frame-cache-plan.js';
 import { verifyIntegrity } from './module-source.js';
 
+/** Who hears about the bytes of a request, by its abort signal. */
+export type ProgressCallbacks = WeakMap<AbortSignal, ReportBytes>;
+
 type AssetReader = { request(path: string, options: AssetRequestOptions): Promise<AssetResult> };
 
 function supportedRange(value: string): boolean {
@@ -31,7 +34,7 @@ export function createAssetFetch(
   buildId: string,
   client: AssetReader,
   otherFetch: typeof fetch = globalThis.fetch.bind(globalThis),
-  progressCallbacks?: WeakMap<AbortSignal, ReportBytes>,
+  progressCallbacks?: ProgressCallbacks,
 ): typeof fetch {
   const root = new URL(rootUrl);
   if (

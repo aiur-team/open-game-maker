@@ -1,5 +1,5 @@
 /** Experimental async, read-only XHR adapter over a frame's authenticated fetch. */
-import type { ReportBytes } from './asset-opening.js';
+import type { ProgressCallbacks } from './asset-fetch.js';
 const MAX_RESPONSE_BYTES = 128 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 768 * 1024 * 1024;
 const MAX_QUEUE = 256;
@@ -65,7 +65,7 @@ export function installAssetXhr(
   rootUrl: string,
   assetFetch: typeof fetch,
   limits: { maxResponseBytes?: number; maxTotalBytes?: number } = {},
-  progressCallbacks?: WeakMap<AbortSignal, ReportBytes>,
+  progressCallbacks?: ProgressCallbacks,
 ): { dispose(): void } {
   const root = new URL(rootUrl);
   if (

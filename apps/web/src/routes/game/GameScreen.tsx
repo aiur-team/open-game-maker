@@ -628,9 +628,7 @@ export function GameScreen({
     setFrameState(initialFrameState);
     setAudioStartedAttempt(null);
   }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.buildId, frameAttempt]);
-  /*
-   * Retry once if the entry module, assets, or first-frame observer stalled on a busy host.
-   */
+  /* Retry once if the entry module, assets, or first-frame observer stalled on a busy host. */
   const [autoRetried, setAutoRetried] = useState(false);
   const autoRetrying =
     ['ready-timeout', 'first-frame-stalled', 'load-stalled'].includes(frameState.errorCode ?? '') && !autoRetried;

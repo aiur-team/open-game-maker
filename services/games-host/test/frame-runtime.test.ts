@@ -21,6 +21,9 @@ it('names the runtime by hash so a repeat load reuses it instead of downloading 
   expect(html).toContain(
     `<script id="ogm-frame-runtime" src="${games}${path}" integrity="${integrity}" crossorigin="anonymous"></script>`,
   );
+  // The app hears that the page is there before the browser starts on the runtime (#3357).
+  expect(html.indexOf("{type:'ogm.frame.page'}")).toBeGreaterThan(0);
+  expect(html.indexOf("{type:'ogm.frame.page'}")).toBeLessThan(html.indexOf('ogm-frame-runtime'));
   expect(html).not.toContain(Buffer.from(runtimeSource).toString('base64'));
   expect(html).toContain("document.getElementById('ogm-frame-runtime').remove();");
   expect(response.headers.get('cache-control')).toBe('no-store');

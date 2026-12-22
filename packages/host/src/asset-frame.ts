@@ -71,8 +71,7 @@ export function bindAssetFrame(
       resolveReady(true);
       return;
     }
-    if (!armed) return dispose();
-    if (loaded || !sandboxed() || !frame.contentWindow) return dispose();
+    if (!armed || loaded || !sandboxed() || !frame.contentWindow) return dispose();
     loaded = true;
     try {
       channel = createChannel();

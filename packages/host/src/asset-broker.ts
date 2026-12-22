@@ -296,9 +296,7 @@ export function serveAssetPort(
           if (received) opening.report(request.path, received);
           if (Date.now() - lastProgress >= (received ? PROGRESS_MS : 10_000)) {
             lastProgress = Date.now();
-            // A range may be cut from a whole file fetched for it, so its counts would not be the range's.
-            const counts = request.range ? {} : { received, size: opening.size(request.path) || size };
-            send({ type: 'progress', id: request.id, ...counts });
+            send({ type: 'progress', id: request.id, ...opening.counts(request, received, size) });
           }
         };
         let rejectAbort!: (reason: Error) => void;

@@ -27,11 +27,17 @@ export function createOpening(onProgress: ((opening: Opening) => void) | undefin
       index = loaded;
       for (const [path, hash] of loaded.paths) if (CODE.test(path)) sizes.set(hash, loaded.sizes.get(hash) ?? 0);
     },
-    /** A file's full size from the build's plan, or 0: a compressed answer's `content-length` is not that size. */
-    size: (path: string) => index?.sizes.get(hashForPath(index, path) ?? '') ?? 0,
+    /**
+     * What the frame hears of a file on its way. The build's plan has the full size; the `content-length` of a
+     * compressed answer is not that. A range may be cut from a whole file fetched for it: then no counts.
+     */
+    counts({ path, range }: { path: string; range?: string }, bytes: number, size: number) {
+      return range ? {} : { received: bytes, size: index?.sizes.get(hashForPath(index, path) ?? '') || size };
+    },
     /** Tell the app that bytes arrived, at most ten times a second; `path` has `bytes` of its file so far. */
     report(path: string, bytes = 0) {
-      const hash = hashForPath(index ?? null, path);
+      // The frame asks for the page with a query, which names the observer script it wants in it.
+      const hash = hashForPath(index ?? null, path.split('?', 1)[0]!);
       const size = hash && sizes.get(hash);
       if (hash && size) received.set(hash, Math.min(size, Math.max(bytes, received.get(hash) ?? 0)));
       const now = Date.now();

@@ -53,7 +53,8 @@ function slowFrame(files: Record<string, { bytes: number; headers?: Record<strin
       if (path === 'assets/cache-plan.json')
         return planned ? new Response(JSON.stringify(plan)) : new Response(null, { status: 404 });
       const body = new ReadableStream<Uint8Array>({ start: (source) => void (sources[path] = source) });
-      return new Response(body, { headers: { 'x-ogm-transformed-integrity': 'identity', ...files[path]!.headers } });
+      const { headers } = files[path.split('?', 1)[0]!]!;
+      return new Response(body, { headers: { 'x-ogm-transformed-integrity': 'identity', ...headers } });
     }),
   );
   const openings: Opening[] = [];
@@ -121,9 +122,10 @@ it('counts the page and code of a game for the app, and only shows signs of life
     'assets/game.css': { bytes: 100 },
     'music.ogg': { bytes: 9_000 },
   });
-  frame.get('index.html');
-  await frame.arrive('index.html', 100);
-  frame.finish('index.html');
+  const page = 'index.html?frameObserver=2';
+  frame.get(page);
+  await frame.arrive(page, 100);
+  frame.finish(page);
   const code = frame.get('assets/game.js');
   await frame.arrive('assets/game.js', 400);
   expect(frame.openings.at(-1)).toEqual({ runtime: true, loaded: 500, total: 1_000 });
