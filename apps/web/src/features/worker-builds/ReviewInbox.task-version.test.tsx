@@ -67,3 +67,31 @@ it.each([
     expect.objectContaining({ json: expect.objectContaining({ version: next.version, option_id: 'approved' }) }),
   );
 });
+
+it.each([
+  { label: 'another request failed', error: true, before: [] },
+  { label: 'another review comes first', error: false, before: ['first'] },
+])('gives a task opened before its review had loaded its own preview when $label', ({ error, before }) => {
+  const props = { creatorId: 'creator', error, onClose: () => {} };
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <ReviewInbox {...props} reviews={[]} commands={[command]} initialCommand={command} />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('region', { name: 'Round' })).toBeInTheDocument();
+  const others = before.map((id) => ({ kind: 'round' as const, gameId: 'g', round: { ...round, id, ticket: '41' } }));
+  const loaded = {
+    kind: 'preview' as const,
+    gameId: 'g',
+    round: { ...round, buildId: 'build' },
+    preview: { ticket: '42', buildId: 'build', createdAt: '2026-12-16T00:00:00Z' },
+    taskCommand: command,
+  };
+  view.rerender(
+    <QueryClientProvider client={queryClient}>
+      <ReviewInbox {...props} reviews={[...others, loaded]} commands={[]} />
+    </QueryClientProvider>,
+  );
+  const card = screen.getByRole('region', { name: 'Preview for ticket 42' });
+  expect(card.querySelector('.review-deck-playable-frame')).not.toBeNull();
+});

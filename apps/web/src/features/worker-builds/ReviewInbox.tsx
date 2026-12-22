@@ -211,7 +211,16 @@ export function ReviewInbox({
           ? commands.find((item) => commandSource(item) === commandSource(command) && item.ticket === command.ticket)
           : undefined);
       if (!replacement) {
-        if (!incomplete && !error) show(queue[0]);
+        /* A task opened before its review had loaded: only the loaded card can show the game. */
+        const loaded = queue.find(
+          ({ kind, item }) =>
+            kind === 'review' &&
+            item.kind !== 'standalone-preview' &&
+            item.gameId === commandSource(command) &&
+            item.round.id === command.review_round_id,
+        );
+        if (loaded) show(loaded);
+        else if (!incomplete && !error) show(queue[0]);
       } else if (replacement !== command) {
         if (commandKey(replacement) !== commandKey(command))
           setNewCommandKeys((seen) => new Set(seen).add(commandKey(replacement)));
