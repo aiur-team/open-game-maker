@@ -90,6 +90,8 @@ expect 64 'not a full host name'
 echo 'OGM_PUBLIC_APP_ORIGIN=https://app.prod.example' > "$OGM_ENV_DIR/web.env"
 run "$sha1"
 expect 65 'no token'
+# The token file can be a link; who may read the file it leads to is what counts.
+ln -s "$scratch/token-elsewhere" "$OGM_WORKERS_TOKEN_FILE"
 printf 'token-abc\n' > "$OGM_WORKERS_TOKEN_FILE"
 chmod 600 "$OGM_WORKERS_TOKEN_FILE"
 echo 'OGM_CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef' >> "$OGM_ENV_DIR/web.env"

@@ -10,7 +10,7 @@ cloudflare_login() {
   [[ -r $token_file ]] && token=$(tr -d '[:space:]' < "$token_file")
   [[ -n $token ]] || { say "no Cloudflare token in $token_file"; finish 65; }
   # Whoever reads it can replace the app.
-  [[ $(stat -c %a "$token_file") == [0-7]00 ]] || { say "others can read the token: chmod 600 $token_file"; finish 65; }
+  [[ $(stat -L -c %a "$token_file") == [0-7]00 ]] || { say "others can read the token: chmod 600 $token_file"; finish 65; }
   [[ $account =~ ^[0-9a-f]{32}$ ]] || { say "set OGM_CLOUDFLARE_ACCOUNT_ID in $env_dir/web.env"; finish 65; }
 }
 
