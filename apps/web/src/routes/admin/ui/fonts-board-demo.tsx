@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import {
+  FontsBoardList,
   FontsBoardPreview,
+  FontsBoardRow,
   FontsBoardScreen,
   FontsBoardSearch,
   FontsBoardSection,
   FontsBoardStyles,
   FontsBoardTabs,
-  FontsBoardTile,
 } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
-const faces = ['Cinzel', 'Alegreya', 'VT323'];
+const faces = ['Alegreya', 'Spectral', 'VT323'];
 
 /** The ported NgFonts step, held inside the demo box (the transform contains its fixed frame). */
 function FontsBoardDemo() {
@@ -23,27 +24,24 @@ function FontsBoardDemo() {
       <FontsBoardScreen
         title="Fonts"
         step={8}
-        total={11}
+        total={10}
         onBack={() => undefined}
         onSkip={() => undefined}
         onNext={() => undefined}
-        preview={<FontsBoardPreview title="Dusk Helm" subtitle="A rogue-lite, fantasy, isometric game." />}
+        preview={<FontsBoardPreview sample="Quest updated" />}
       >
         <FontsBoardSection
-          slot="title"
-          label="Title"
-          active
-          styles={<FontsBoardStyles label="Title" bold={{ pressed: bold, onClick: () => setBold(!bold) }} />}
+          styles={<FontsBoardStyles label="Game text" bold={{ pressed: bold, onClick: () => setBold(!bold) }} />}
         >
           <FontsBoardSearch
             value={query}
             onChange={setQuery}
-            searchLabel="Search title fonts"
-            dictateLabel="Dictate title font search"
-            clearLabel="Clear title font search"
+            searchLabel="Search game text fonts"
+            dictateLabel="Dictate game text font search"
+            clearLabel="Clear game text font search"
           />
           <FontsBoardTabs
-            label="Filter title fonts"
+            label="Filter game text fonts"
             options={[
               { value: 'serif', label: 'Serif' },
               { value: 'pixel', label: 'Pixel' },
@@ -51,18 +49,18 @@ function FontsBoardDemo() {
             value={category}
             onChange={setCategory}
           />
-          <div className="tiles">
+          <FontsBoardList label="Game text choices">
             {faces.map((name) => (
-              <FontsBoardTile
+              <FontsBoardRow
                 key={name}
                 name={name}
-                sample="Dusk Helm"
-                detail="Display"
+                sample="Quest updated"
+                detail="Serif"
                 selected={name === face}
                 onSelect={() => setFace(name)}
               />
             ))}
-          </div>
+          </FontsBoardList>
         </FontsBoardSection>
       </FontsBoardScreen>
     </div>
@@ -76,14 +74,15 @@ const exports: [string, ...string[]] = [
   'FontsBoardStyles',
   'FontsBoardSearch',
   'FontsBoardTabs',
-  'FontsBoardTile',
+  'FontsBoardList',
+  'FontsBoardRow',
 ];
 
 export const FONTS_BOARD_ENTRY: Entry = {
   id: 'fonts-board',
   name: exports.join(' + '),
   status: 'use',
-  rule: 'The ported NgFonts step: its board markup and classes, used as they are.',
+  rule: 'The NgFonts step adapted to a single game text font, with in-game text samples.',
   importLine: `import { ${exports.join(', ')} } from '../components/glass';`,
   exports,
   material: 'flat',

@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 for (const { step, title } of [
   { step: 'genre', title: 'Genre' },
   { step: 'adjust', title: 'Assets' },
-  { step: 'sound', title: 'Sound' },
+  { step: 'sound', title: 'Music and sound' },
   { step: 'logo', title: 'Logo' },
 ]) {
   for (const viewport of [
@@ -94,13 +94,16 @@ test('sound effects, pack filters, and review retain their controls', async ({ p
     });
   });
   await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Filter by pack' }).click();
-  const pack = page.getByRole('group', { name: 'Packs' }).getByRole('button', { name: 'Arcade FX', exact: true });
-  await pack.click();
-  await expect(pack).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Filter' });
+  const pack = filters.getByRole('checkbox', { name: 'Arcade FX', exact: true });
+  await pack.check();
+  await expect(pack).toBeChecked();
   await attachState(page, testInfo, 'sound-filters-portrait');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(filters).toHaveCount(0);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(
     page.getByRole('complementary', { name: 'Sound filters' }).getByRole('checkbox', { name: 'Arcade FX' }),
@@ -124,6 +127,31 @@ async function attachState(page: Page, testInfo: TestInfo, name: string) {
   await page.screenshot({ path: screenshot, animations: 'disabled' });
   await testInfo.attach(name, { path: screenshot, contentType: 'image/png' });
 }
+
+test('Genre tiles sit on the NgGenre board grid', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the test sets its viewport');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' });
+  const tiles = page.locator('.new-option-grid > button');
+  await expect(tiles).toHaveCount(16);
+  const boxes = await tiles.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return [x, y, width, height].map(Math.round);
+    }),
+  );
+  // NgGenre.dc.html: left 14, top 104, three 114px columns, 92px rows, 10px gaps.
+  expect(boxes).toEqual(boxes.map((_, index) => [14 + (index % 3) * 124, 104 + Math.floor(index / 3) * 102, 114, 92]));
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  const [last, hint] = await Promise.all([
+    tiles.last().boundingBox(),
+    page.locator('.new-genre-capacity').boundingBox(),
+  ]);
+  expect(last!.y + last!.height).toBeLessThanOrEqual(hint!.y);
+});
 
 test('Genre choices remain reachable above the actions on short screens', async ({ page }, testInfo) => {
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
@@ -195,9 +223,11 @@ test('Assets detail remains full width and returns to the browser', async ({ pag
   await installNewRoutes(page);
   await page.goto('/new?test&step=adjust', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Pixel Art,/ }).click();
   await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
   await page.getByRole('button', { name: /^Characters,/ }).click();
-  await page.getByRole('button', { name: 'Details for Knight' }).click();
+  await page.getByRole('button', { name: 'Review Knight' }).click();
+  await page.getByRole('dialog', { name: 'Knight' }).getByRole('button', { name: 'Details' }).click();
   const detail = page.locator('.ogm-catalogue-detail');
   await expect(detail).toBeVisible();
   const [detailBox, backBox] = await Promise.all([

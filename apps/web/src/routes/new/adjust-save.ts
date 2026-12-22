@@ -1,5 +1,5 @@
 import { api } from '../../lib/api/client';
-import { resolveAdjustAssets, type AdjustInventoryAsset } from './adjust-resolve';
+import { resolveAdjustAssets, sendKnownAssets, type AdjustInventoryAsset } from './adjust-resolve';
 import type { AdjustSelection } from './adjust-selection';
 import type { StyleChoice } from './catalog';
 import { ATLAS_PACK, atlasGroupChoice, isAtlasAsset } from './adjust-atlas';
@@ -80,7 +80,7 @@ export async function saveAdjustSelection(
       const atlasIds = batch.filter(isAtlasAsset);
       for (const id of atlasIds) state.managedExclusions.add(id);
       if (atlasIds.length) state.rulesPending = true;
-      await request(path, { method, json: { ids: batch } });
+      const saved = await sendKnownAssets(batch, (known) => request(path, { method, json: { ids: known } }));
       if (atlasIds.length) {
         const excluded = state.currentExcluded ?? new Set<string>();
         for (const id of atlasIds) {
@@ -90,7 +90,7 @@ export async function saveAdjustSelection(
         state.currentExcluded = excluded;
         state.rulesPending = false;
       }
-      for (const id of batch) {
+      for (const id of saved) {
         state.pending.delete(id);
         if (method === 'POST') {
           if (baseline.has(id)) state.removed.delete(id);
@@ -105,7 +105,7 @@ export async function saveAdjustSelection(
   if (atlasChoice) state.packManaged = true;
   const desiredPack = atlasChoice ? atlasChoice === 'want' : (state.baselinePack ?? false);
   const desiredExcluded = new Set(state.currentExcluded);
-  const overrides = Object.entries(selection.asset).filter(([id]) => isAtlasAsset(id));
+  const overrides = Object.entries(selection.asset).filter(([id]) => isAtlasAsset(id) && !state.pending.has(id));
   for (const [id] of overrides) state.managedExclusions.add(id);
   for (const id of state.managedExclusions) {
     const selected = selection.asset[id];
