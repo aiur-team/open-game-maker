@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { DesignDocSchema, type DesignDoc } from '@ogm/contracts/browser';
+import { apply } from '@ogm/design-log/browser';
 import type { DesignSnapshot, TransactionBody, TransactionPostResult } from './api';
 import { createEditorSession } from './session';
 import { createIntent } from './transactions';
@@ -37,6 +38,37 @@ export function assetChoice(source: DesignDoc, id = 't1:music/track@1.0') {
     [{ op: 'set', control: 'floor.music', targets: 'global', value: { id } }],
     'Change music',
   );
+}
+
+/** A session on a server that applies each change and answers with its undo, as the design API does. */
+export function designServer(shipped: DesignDoc) {
+  let saved = shipped;
+  let rev = 4;
+  const overrides = new Map<string, unknown>();
+  const postTransaction = vi.fn(async (body: TransactionBody): Promise<TransactionPostResult> => {
+    const inverseCommands = body.commands.map((command) => {
+      if (command.op === 'invoke') throw new Error('unexpected invoke');
+      const { control, targets } = command;
+      const inverse = overrides.has(control)
+        ? { op: 'set' as const, control, targets, value: overrides.get(control) }
+        : { op: 'reset' as const, control, targets };
+      if (command.op === 'set') overrides.set(control, command.value);
+      else overrides.delete(control);
+      return inverse;
+    });
+    saved = apply(saved, body.patches);
+    return { ok: true, rev: ++rev, inverseCommands };
+  });
+  /** The running game. */
+  const applyDesign = vi.fn();
+  const store = createEditorSession({
+    sessionId: 'session-a',
+    leaseToken: 8,
+    snapshot: { ...snapshot(), doc: shipped },
+    api: { postTransaction, getSnapshot: async () => ({ ...snapshot(rev), doc: saved }) },
+    applyDesign,
+  });
+  return { store, applyDesign, postTransaction, saved: () => saved };
 }
 
 export function setup(results: TransactionPostResult[], authoritative = snapshot()) {

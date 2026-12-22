@@ -1,0 +1,31 @@
+/* The list of map scenes and a scene's settings in Editor v2's panel (ticket 3020), from docs/design/ux-canvas/project/:
+   V2SceneNew, V2ScenePool and V2SceneSettings.dc.html, editor-v2.css (.set .input). The root is
+   glass-editor-board.css. */
+.ev .set > .ogm-glass-input {
+  height: 44px;
+  border-color: var(--rule);
+  box-shadow: none;
+}
+/* Its ring, inside the panel's scrolling body, which would cut it off at the top. */
+.ev .set > .ogm-glass-input:first-child {
+  margin-top: 3px;
+}
+.ev .set > .ogm-glass-input:focus {
+  outline: 3px solid var(--acc);
+  outline-offset: 0;
+}
+.ev .scene-name {
+  padding-bottom: 10px;
+}
+.ev .scene-actions {
+  padding-top: 10px;
+}
+.ev .scene-refused,
+.ev .ab-art .scene-refused {
+  color: var(--orange);
+}
+/* A game's reason is never cut off: it is what the creator has to fix. */
+.ev .ab-tsub:has(> .scene-refused) {
+  line-height: 1.2;
+  white-space: normal;
+}

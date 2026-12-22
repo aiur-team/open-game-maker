@@ -13,6 +13,10 @@ const categories = [
     ],
   },
 ];
+const map = {
+  ...{ id: 'map', label: 'Map', canvas: 'level' },
+  subcategories: [{ id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Pool' } }],
+};
 const manifest = {
   ...{ id: 'game', sdk: '^1', title: 'Game', view: 'main', dimension: '2d', saves: false, tools: [], gizmos: {} },
   presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
@@ -20,7 +24,6 @@ const manifest = {
   palette: { categories: [], items: [] },
   overrides: { aliases: {}, retired: [] },
   capabilities: [],
-  editorCategories: categories,
 };
 
 beforeEach(() => {
@@ -28,8 +31,8 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 0, 400, 800));
 });
 
-/** The editor, open on the arena. Everything it tells the game goes through `sent`, and the game confirms at once. */
-async function openArena() {
+/** The editor at its first category. Everything it tells the game's arena goes through `sent`, and the game confirms at once. */
+async function openEditor(editorCategories: unknown = categories, search = '') {
   let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
   let operation = 0;
   host.controller.onArenaApplied.mockImplementation((callback) => ((applied = callback), vi.fn()));
@@ -38,11 +41,11 @@ async function openArena() {
     if (phase === 'reset' || phase === 'close') queueMicrotask(() => act(() => applied({ phase, operationId })));
     return operationId;
   });
-  renderGame('/g/game?mode=edit');
+  renderGame(`/g/game?mode=edit${search}`);
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
-  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'ready', dropped: 0, manifest }));
+  const state = { bridgeState: 'ready' as const, dropped: 0, manifest: { ...manifest, editorCategories } };
+  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!(state));
   const mode = await screen.findByRole('group', { name: 'Mode' });
-  await waitFor(() => expect(sent()).toEqual(['edit']));
   const press = async (name: 'Play' | 'Edit') => {
     const button = within(mode).getByRole('button', { name });
     await waitFor(() => expect(button).toBeEnabled());
@@ -50,6 +53,11 @@ async function openArena() {
     fireEvent.click(button);
   };
   return { press };
+}
+async function openArena() {
+  const editor = await openEditor();
+  await waitFor(() => expect(sent()).toEqual(['edit']));
+  return editor;
 }
 const sent = () => host.controller.editorArena.mock.calls.map(([{ phase }]) => phase);
 
@@ -91,4 +99,16 @@ it('plays the arena with something in it, and Edit resets it to what was placed'
   expect(host.controller.editorArena.mock.calls).toEqual([[{ phase: 'play', layout }]]);
   await press('Edit');
   expect(host.controller.editorArena.mock.calls).toEqual([[{ phase: 'reset', layout }]]);
+});
+
+it('lies over an open map scene, which is back once the creator leaves the arena', async () => {
+  await openEditor([map, ...categories], '&scene=crypt');
+  const scene = () => screen.queryByRole('textbox', { name: 'Map draft' });
+  await waitFor(() => expect(scene()).toBeInTheDocument());
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  await waitFor(() => expect(sent()).toEqual(['edit']));
+  expect(scene()).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+  await waitFor(() => expect(scene()).toBeInTheDocument());
+  expect(sent()).toEqual(['edit', 'close']);
 });

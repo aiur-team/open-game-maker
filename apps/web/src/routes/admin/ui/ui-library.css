@@ -238,3 +238,9 @@
   width: 112px;
   margin: 12px auto 20px;
 }
+/* The editor's root lies over a running game; here it stands in the page. */
+.ui-demo-editor > .ogm-board.ev {
+  position: relative;
+  z-index: 0;
+  max-width: 366px;
+}
