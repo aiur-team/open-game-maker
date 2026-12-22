@@ -1,8 +1,17 @@
 import { useId, useRef } from 'react';
 import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
+import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
-import { inFlight, logoBatch, logoTurnError, needsFreshSignIn, type LogoBatch, type LogoImage } from './logo-response';
+import {
+  inFlight,
+  logoBatch,
+  logoTurnError,
+  needsFreshSignIn,
+  PhotoLost,
+  type LogoBatch,
+  type LogoImage,
+} from './logo-response';
 import { newDefaultRequest, useLogoThread, type ImageChoice, type Request } from './logo-thread';
 
 export { logoImage, type LogoImage } from './logo-response';
@@ -45,6 +54,18 @@ function postLogoRequest(title: string, look: LogoLook, request: Request, signal
   });
 }
 
+const readLogoRequest = (id: string, signal: AbortSignal) =>
+  logoBatch(`/new-game/logos/${encodeURIComponent(id)}`, { signal });
+
+/** Sent again without its photo, a message would make another image, so only what the service already has counts. */
+async function photoRequest(requestKey: string, signal: AbortSignal) {
+  try {
+    return await readLogoRequest(requestKey, signal);
+  } catch (error) {
+    throw error instanceof ApiError && error.status === 404 ? new PhotoLost() : error;
+  }
+}
+
 async function queueLogoForFinish(
   title: string,
   look: LogoLook,
@@ -78,17 +99,18 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       retry: false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
       queryFn: ({ signal }) =>
-        withDeadline(signal, (requestSignal) => postLogoRequest(title, look, request, requestSignal)),
+        withDeadline(signal, (requestSignal) =>
+          request.photoDropped
+            ? photoRequest(request.requestKey, requestSignal)
+            : postLogoRequest(title, look, request, requestSignal),
+        ),
     })),
   });
   const progress = useQueries<[LogoBatch, Error][]>({
     queries: post.map(({ data: batch }, position): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logo-progress', wizard, key, position, batch?.id],
       enabled: enabled && batch?.status === 'pending',
-      queryFn: ({ signal }) =>
-        withDeadline(signal, (requestSignal) =>
-          logoBatch(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
-        ),
+      queryFn: ({ signal }) => withDeadline(signal, (requestSignal) => readLogoRequest(batch!.id, requestSignal)),
       refetchInterval: (query) =>
         query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),

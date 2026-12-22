@@ -31,11 +31,12 @@ function open(entry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { view, go: (to: string) => act(() => router.navigate(to)) };
+  const address = () => `${router.state.location.pathname}${router.state.location.search}`;
+  return { view, address, go: (to: string) => act(() => router.navigate(to)) };
 }
 
 /** A browser drops the page without running React's clean-up, so put back what that clean-up removes. */
-function refresh({ view }: ReturnType<typeof open>, entry: string) {
+function refresh({ view, address }: ReturnType<typeof open>, entry = address()) {
   const kept = Object.entries(sessionStorage);
   view.unmount();
   for (const [key, value] of kept) sessionStorage.setItem(key, value as string);
@@ -75,11 +76,18 @@ it('comes back to the same Talk conversation and picks after a refresh', async (
   await wizard.go('/new?step=talk');
   await screen.findByText('Find a lantern.');
 
-  refresh(wizard, '/new?step=talk');
+  refresh(wizard);
   expect(await screen.findByText('Find a lantern.')).toBeVisible();
   expect(within(screen.getByRole('group', { name: 'Your picks' })).getByText('Adventure')).toBeVisible();
   // A second draft would be a new conversation, and one without the picks would make a different game.
   expect(scopeTransport.createSession).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the first pick through a refresh on the page a New Game link opens', () => {
+  const wizard = open('/new');
+  fireEvent.click(pick('Adventure'));
+  refresh(wizard);
+  expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('starts empty when New Game is opened again after leaving it', async () => {

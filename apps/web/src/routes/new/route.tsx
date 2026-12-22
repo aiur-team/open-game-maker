@@ -15,10 +15,15 @@ function MakerWizard({
   waiting: boolean;
   canAnswerCommands: boolean;
 }) {
-  const [search] = useSearchParams();
-  // New Game links carry no step, so only a wizard that was under way picks up where it was.
-  const [memory] = useState(() => wizardMemory(userId, search.has('step')));
+  const [search, setSearch] = useSearchParams();
+  // New Game links carry no step, so only a wizard that was under way picks up where it was. Opening one names the
+  // first step, so a refresh there keeps its picks too.
+  const underWay = search.has('step');
+  const [memory] = useState(() => wizardMemory(userId, underWay));
   useEffect(() => memory.forget, [memory]);
+  useEffect(() => {
+    if (!underWay) setSearch((link) => new URLSearchParams([...link, ['step', 'genre']]), { replace: true });
+  }, [underWay, setSearch]);
   const [opened, setOpened] = useState(!waiting);
   if (!waiting && !opened) setOpened(true);
   if (!opened) return null;

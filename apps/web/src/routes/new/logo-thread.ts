@@ -8,6 +8,8 @@ export type Request = {
   messages: string[];
   text?: string;
   image?: LogoImage;
+  /** A refresh dropped this message's photo, so it cannot be sent again. */
+  photoDropped?: boolean;
   /** The image on screen when this message was sent, which it edits, and a background's logo layer. */
   base?: ImageChoice;
   logo?: ImageChoice;
@@ -30,10 +32,10 @@ export function newDefaultRequest(): Request {
   return { id: 0, requestKey: crypto.randomUUID(), messages: [] };
 }
 
-/** The service already has a sent message's image, and one photo could fill the tab's storage. */
+/** One photo could fill the tab's storage, so a kept message only says that it had one. */
 const withoutImages = (thread: Thread): Thread => ({
   ...thread,
-  requests: thread.requests.map((request) => ({ ...request, image: undefined })),
+  requests: thread.requests.map(({ image, ...request }) => (image ? { ...request, photoDropped: true } : request)),
 });
 
 /** One tab's messages, pick and confirmation, kept through a refresh. Another title or look (`key`) starts over. */

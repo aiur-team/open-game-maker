@@ -98,23 +98,46 @@ it('posts nothing on open, then each message edits the logo on screen, with an i
 });
 
 // The tab can reload with the wizard open (#3257). The service has the photo, and one could fill the tab's storage.
+const photo = { mime: 'image/png', data: 'iVBORw0KGgo=' };
+
 it('keeps its messages and pick through a refresh, without storing the photo', async () => {
   const serve = (_path: string, body?: Record<string, unknown>) =>
-    batch(`round-${(body?.messages as string[]).length}`);
+    batch(`round-${body ? (body.messages as string[]).length : 1}`);
   const { result, requests, unmount } = mount(serve);
-  await act(() => result.current.send('Like this.', { mime: 'image/png', data: 'iVBORw0KGgo=' }));
+  await act(() => result.current.send('Like this.', photo));
   await act(() => result.current.send('Bigger letters.'));
   await waitFor(() => expect(result.current.selected?.url).toBe('/logos/round-2/0.png'));
   act(() => result.current.select('round-1', 0));
-  expect(JSON.stringify(Object.values(sessionStorage))).not.toContain('iVBORw0KGgo=');
+  expect(JSON.stringify(Object.values(sessionStorage))).not.toContain(photo.data);
   unmount();
 
   const refreshed = mount(serve, wizardMemory('creator', true));
   await waitFor(() => expect(refreshed.result.current.selected?.url).toBe('/logos/round-1/0.png'));
   expect(refreshed.result.current.turns.map(({ text }) => text)).toEqual([undefined, 'Like this.', 'Bigger letters.']);
-  // With the same keys the service gives back the images it already made.
-  const keys = (sent: typeof requests) => sent.map(({ body }) => body?.requestKey);
-  expect(keys(refreshed.requests)).toEqual(keys(requests));
+  // With the same keys the service gives back the images it already made. The photo's message is only looked up.
+  const [liked, bigger] = requests.map(({ body }) => String(body?.requestKey));
+  expect(refreshed.requests).toEqual([
+    { path: expect.stringContaining(`/new-game/logos/${liked}`), body: undefined },
+    { path: expect.anything(), body: expect.objectContaining({ requestKey: bigger }) },
+  ]);
+});
+
+// A phone can drop the tab while the photo uploads. Sent again without it, the message would make some other logo.
+it('asks for the photo again when a refresh came before the service had it', async () => {
+  const { result, unmount } = mount(() => new Promise<Response>(() => undefined));
+  await act(() => result.current.send('Like this.', photo));
+  unmount();
+
+  const missing = () => Response.json({ error: 'logo_request_not_found' }, { status: 404 });
+  const refreshed = mount((_path, body) => (body ? batch('no-photo') : missing()), wizardMemory('creator', true));
+  await waitFor(() =>
+    expect(refreshed.result.current.turns.at(-1)).toMatchObject({
+      text: 'Like this.',
+      status: 'failed',
+      reason: 'photo_lost',
+    }),
+  );
+  expect(refreshed.requests.map(({ body }) => body)).toEqual([undefined]);
 });
 
 it('clears a prior confirmation and its chat after the title or look changes', async () => {
