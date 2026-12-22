@@ -252,9 +252,7 @@ describe('with aiur off, the menu says how far each task is', () => {
       7: '## Agent Workpad\n- [x] Road\n- [x] Stills',
       41: '## Agent Workpad\n- [x] Road\n- [ ] Trees\n- [ ] Stills',
     };
-    const workpad = vi.fn(
-      async (ticket: string, _repo?: object, _updatedAt?: string | null) => checklists[ticket] ?? '',
-    );
+    const workpad = vi.fn<NonNullable<typeof deps.registry.workerWorkpad>>(async (ticket) => checklists[ticket] ?? '');
     deps.registry.workerWorkpad = workpad;
     expect(progress((await get('/workers?activity=1')).body)).toEqual({
       1: [null, 'unknown'],
