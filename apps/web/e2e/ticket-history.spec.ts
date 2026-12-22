@@ -62,6 +62,9 @@ async function mockTask(page: Page) {
   await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
     route.fulfill({ json: { timeline: [] } }),
   );
+  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
+    route.fulfill({ json: { stills: [], pending: 0 } }),
+  );
 }
 
 async function checkHistory(page: Page, info: TestInfo) {
