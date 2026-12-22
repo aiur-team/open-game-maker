@@ -1,5 +1,7 @@
 import { MAX_TOUCH_CONTACTS, MAX_TOUCH_ID, type TouchContact } from '@ogm/contracts/input';
 
+export type Area = Readonly<{ left: number; top: number; width: number; height: number }>;
+
 export function forwardTouch(
   contact: TouchContact,
   active: Map<number, TouchContact['position']>,
@@ -27,7 +29,10 @@ export function forwardTouch(
 }
 
 /** Reconstruct DOM touch lists on the engine canvas, preserving each host contact's identity. */
-export function createDomTouchSink(target: HTMLElement): (contact: TouchContact) => void {
+export function createDomTouchSink(
+  target: HTMLElement,
+  area: () => Area = () => target.getBoundingClientRect(),
+): (contact: TouchContact) => void {
   const active = new Map<number, TouchInit>();
   return (contact) => {
     const view = target.ownerDocument.defaultView;
@@ -38,7 +43,7 @@ export function createDomTouchSink(target: HTMLElement): (contact: TouchContact)
       contact.kind === 'start' ? active.has(contact.id) || active.size >= MAX_TOUCH_CONTACTS : !active.has(contact.id)
     )
       return;
-    const bounds = target.getBoundingClientRect();
+    const bounds = area();
     const clientX = bounds.left + contact.position.x * bounds.width;
     const clientY = bounds.top + contact.position.y * bounds.height;
     const init = { identifier: contact.id, target, clientX, clientY, pageX: clientX, pageY: clientY };

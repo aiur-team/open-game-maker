@@ -28,6 +28,7 @@ export function Conversation({
 }) {
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
+  const top = useRef(0);
   const [away, setAway] = useState(false);
 
   const last = useRef({ height: 0, first: firstKey });
@@ -38,6 +39,7 @@ export function Conversation({
     if (!list) return;
     if (pinned.current) list.scrollTop = list.scrollHeight;
     else if (firstKey !== last.current.first) list.scrollTop += list.scrollHeight - last.current.height;
+    top.current = list.scrollTop;
     last.current = { height: list.scrollHeight, first: firstKey };
     if (onNearTop && list.scrollHeight <= list.clientHeight) onNearTop();
   });
@@ -46,6 +48,7 @@ export function Conversation({
     if (!list || typeof ResizeObserver === 'undefined') return;
     const resize = new ResizeObserver(() => {
       if (pinned.current) list.scrollTop = list.scrollHeight;
+      top.current = list.scrollTop;
     });
     resize.observe(list);
     return () => resize.disconnect();
@@ -61,7 +64,11 @@ export function Conversation({
         aria-relevant="additions text"
         onScroll={(event) => {
           const list = event.currentTarget;
-          pinned.current = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
+          // A late event for our own scroll can arrive after a phone turned and the view shrank. The reader has not
+          // moved then, however far away the latest message now is (#3637).
+          const atLatest = list.scrollHeight - list.scrollTop - list.clientHeight <= 32;
+          if (atLatest || list.scrollTop !== top.current) pinned.current = atLatest;
+          top.current = list.scrollTop;
           setAway(!pinned.current);
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}

@@ -61,8 +61,10 @@ If the standalone bootstrap uses classic Zod contract validators, set `z.config(
 For a prebuilt runtime, omit `files` and set `runtime.kind` to `prebuilt`. Set `glue` and `wasm` to their paths under
 `stage.sourceDir`, `factoryGlobal` to the classic script's global factory, and `payloads` to the staged input files
 and their absolute MEMFS destinations. `saveRoot` must match `save.memfs.root` when saves are enabled. Declare each
-keyboard action as `{ kind: 'key', code: 'Space', key: ' ', keyCode: 32 }` using the engine's intended key; Escape
-remains reserved. The other common fields, pinning, manifest setup and external boot are the same as above.
+keyboard action as `{ kind: 'key', code: 'Space', key: ' ', keyCode: 32 }` using the engine's intended key, or a stick
+as `{ kind: 'stick', up, down, left, right }` with one such key per direction. An action may press the engine's Escape;
+the physical Escape stays with the host pause. The other common fields, pinning, manifest setup and external boot are
+the same as above.
 Use `EmscriptenPrebuiltConfigV1` for a prebuilt configuration or `EmscriptenRuntimeConfigV1` and
 `emscriptenRuntimeConfigV1Schema` for either profile. The existing `EmscriptenConfigV1` and
 `emscriptenConfigV1Schema` retain their native-bridge contract.
@@ -93,9 +95,11 @@ object passed to `preRun`. Do not set an upstream `setStatus` callback that defe
 check.
 
 The loader maps only declared files, loads the classic script through the frame transport, fetches payloads, and
-attaches restored storage before main. The input target selector is passed as `ogmKeyboardElement`; the preset must
-route the engine's keyboard listener to that private element. Physical gamepad polling and connection events are
-masked while the session runs. New Web Audio contexts use the shared volume and pause controller. Declared save files
+attaches restored storage before main. The input target is passed as `ogmKeyboardTarget` and its selector as
+`ogmKeyboardElement`; the preset must resolve that selector to the target and route the engine's keyboard listener
+there. The target is not in the document, where page listeners would take host keys for a physical keyboard. Physical
+gamepad polling and connection events are masked while the session runs. New Web Audio contexts use the shared volume
+and pause controller. Declared save files
 are checkpointed after writes, closes, renames or deletions and on page hide or backgrounding. Stage patches are
 applied after input pin verification; the stage inventory reports the patched output digest. Missing or repeated
 anchors fail before the output is published.

@@ -27,7 +27,7 @@ function vendorable(entry: LockEntry): boolean {
 }
 
 /** Lock entries written before `source` existed already point at repo-owned bytes. */
-function isVendored(entry: LockEntry): boolean {
+export function isVendored(entry: LockEntry): boolean {
   return (entry.source ?? 'vendored') === 'vendored';
 }
 

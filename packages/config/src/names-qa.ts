@@ -25,4 +25,16 @@ export const OGM_QA_ENV_NAMES: readonly EnvName[] = [
     kind: 'path',
     doc: 'private Playwright storage state for the fixed multiplayer QA player',
   },
+  {
+    name: 'OGM_QA_ADMIN_STORAGE_STATE',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private Playwright storage state for the fixed multiplayer QA admin',
+  },
+  {
+    name: 'OGM_QA_QA_STORAGE_STATE',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private Playwright storage state for the fixed multiplayer QA reviewer (qa)',
+  },
 ];
