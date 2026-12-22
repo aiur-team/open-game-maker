@@ -1,9 +1,19 @@
+/** ChatComposer.dc.html's icons and its chips (`.chips`, `.chip`). */
+const iconsAndChips = `
+    button svg { width: 18px; height: 18px; }
+    :is(.attach, .cancel) svg { stroke-width: 2.2; }
+    :is(.voice, .send) svg { stroke-width: 2.4; }
+    .attachments { padding: 4px 4px 0; }
+    .chip { gap: 6px; padding: 0 4px 0 10px; }
+    .chip button { background: none; color: var(--ogm-ink-muted); }
+`;
+
 /** Layout overrides for the pinned upstream composer's shadow DOM. */
 export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean) {
   return `
     :host { min-width: 0; }
     .card { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: var(--aiur-composer-padding); }
-    /* Upstream's flex-end stays: with several lines the buttons keep the bottom corners and the text grows up (#3791). */
+    /* Upstream's flex-end stays: with several lines the buttons keep the bottom corners and the text grows up. */
     .row { gap: 8px; }
     textarea {
       min-width: 0;
@@ -13,12 +23,7 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       caret-color: var(--aiur-composer-voice-color);
       overflow-wrap: anywhere;
     }
-    button svg { width: 18px; height: 18px; }
-    :is(.attach, .cancel) svg { stroke-width: 2.2; }
-    :is(.voice, .send) svg { stroke-width: 2.4; }
-    .attachments { padding: 4px 4px 0; }
-    .chip { gap: 6px; padding: 0 4px 0 10px; }
-    .chip button { background: none; color: var(--ogm-ink-muted); }
+    ${iconsAndChips}
     ${reading === 'inline' ? '.row { flex-wrap: nowrap; }' : ''}
     [part='voice-caption'] { display: none; }
     :host(:not([data-recording])) .card:has(textarea:placeholder-shown):not(:has(.attachments > *)) .send:disabled {

@@ -63,6 +63,42 @@ test("the Executor's bar leaves the buttons of a task's window alone", async ({ 
   expect(reachable).toEqual(['attach', 'mic', 'send']);
 });
 
+// ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and each `.rim .orb` one blended ring instead of a border.
+test('the box, its buttons and its icons are drawn as on the approved board', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  await page.goto('/all?test');
+  await openBuildChat(page);
+  const composer = page.locator('#chat-dock-slot aiur-composer');
+  await type(composer, 'Make the goblins faster');
+  const look = await composer.evaluate((element) => {
+    const part = (name: string) => element.shadowRoot!.querySelector(`[part="${name}"]`)!;
+    const card = getComputedStyle(part('card'));
+    const rim = getComputedStyle(part('card'), '::before').backgroundImage;
+    const button = (name: string) => ({
+      border: getComputedStyle(part(name)).borderTopColor,
+      ring: getComputedStyle(part(name), '::after').backgroundImage === rim,
+      stroke: getComputedStyle(part(name).querySelector('svg')!).strokeWidth,
+    });
+    return {
+      fill: [card.backgroundColor, card.backgroundImage],
+      rim: rim.startsWith('linear-gradient('),
+      attach: button('attach'),
+      mic: button('mic'),
+      send: button('send'),
+    };
+  });
+  const orb = { border: 'rgba(0, 0, 0, 0)', ring: true };
+  expect(look).toEqual({
+    fill: ['rgba(24, 22, 32, 0.55)', 'none'],
+    rim: true,
+    attach: { ...orb, stroke: '2.2px' },
+    mic: { ...orb, stroke: '2px' },
+    send: { ...orb, stroke: '2.4px' },
+  });
+});
+
 /* Writes the text, then says where the box's parts are and which buttons a tap near their lower edge would reach. */
 async function type(composer: Locator, message: string) {
   await composer.locator('textarea').fill(message);

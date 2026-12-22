@@ -1,11 +1,12 @@
 /* ChatComposer.dc.html, the one message box of every chat: `.rim .cbox.pane` and its `.orb.sm` buttons (glass.css, chat.css). */
 .ogm-glass-composer {
+  --ogm-chat-card-fill-strong: var(--ogm-component-voice-card-fill);
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
   --aiur-composer-bg: var(--ogm-glass-fill);
   --aiur-composer-fg: var(--ogm-ink-ink);
   --aiur-composer-muted: var(--ogm-component-composer-placeholder);
-  --aiur-composer-interim: var(--ogm-component-composer-interim);
+  --aiur-composer-interim: color-mix(in srgb, var(--ogm-ink-ink) 50%, transparent);
   --aiur-composer-line: var(--ogm-component-border-light-tb);
   --aiur-composer-button-bg: var(--ogm-glass-gloss), var(--ogm-component-orb-fill);
   --aiur-composer-accent: var(--ogm-role-chat);
@@ -21,6 +22,12 @@
   --aiur-composer-voice-color: var(--ogm-role-chat);
   --aiur-composer-muted-wave: var(--ogm-component-composer-muted-wave);
   --aiur-composer-glow-rim: var(--ogm-component-composer-glow-rim);
+}
+
+/* The board is dark. Under a light theme its dark fill would hide the icons on it, and its faint words would be too pale. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-glass-composer:not([data-ogm-theme='dark'] *) {
+  --ogm-chat-card-fill-strong: var(--ogm-glass-card-fill-hi);
+  --aiur-composer-interim: var(--ogm-component-composer-placeholder);
 }
 
 .ogm-glass-composer aiur-composer[data-live-call] {
@@ -88,14 +95,12 @@
 
 .ogm-glass-composer aiur-composer[data-mic-muted]::part(mic) {
   color: var(--ogm-role-danger);
-  background: var(--ogm-glass-gloss), var(--ogm-component-composer-card-fill-strong);
+  background: var(--ogm-glass-gloss), var(--ogm-chat-card-fill-strong);
 }
 
 .ogm-glass-composer aiur-composer[data-recording]::part(voice) {
   color: var(--ogm-role-agents);
-  background:
-    var(--ogm-glass-gloss),
-    color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-component-composer-card-fill-strong));
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-agents) 26%, var(--ogm-chat-card-fill-strong));
 }
 
 .ogm-glass-composer aiur-composer[data-live-call]::part(voice) {
@@ -117,8 +122,7 @@
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
   box-shadow: var(--ogm-component-shadow-soft);
-  background:
-    var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-component-composer-card-fill-strong));
+  background: var(--ogm-glass-gloss), color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong));
 }
 
 /* The arrow that sends tagged assets alone is as large as the box's other buttons, so they stand on one line. */
