@@ -104,81 +104,6 @@ describe('the cards', () => {
     expect(card('Orc').querySelector('.more svg')).not.toBeNull();
   });
 
-  describe('of files the game made itself', () => {
-    const picturing = (kind: string, id: string) => asset(`t1:dungeon/${id}@1`, id, { kind });
-    const [moves, lava, axe] = [picturing('animation', 'moves'), picturing('texture', 'lava'), 't1:dungeon/axe@1'];
-    /** The catalogue knows only its own assets: nothing of an id that is only in the game's lock file. */
-    const catalogue = [orc, bat, moves, lava, asset(axe, 'Axe', { previews: {} })];
-    const known = ({ allowed }: Record<string, unknown>) =>
-      catalogue.filter(({ id }) => (allowed as { ids: string[] }).ids.includes(id));
-    const open = (...items: { id: string; asset?: string; thumbnail?: string }[]) => {
-      const [arena] = arenaCategories;
-      const chip = { ...arena!.subcategories[0]!, items: items.map((item) => ({ label: item.id, ...item })) };
-      openEditor({ categories: [{ ...arena!, subcategories: [chip as EditorSubcategory] }] });
-    };
-    const picture = (name: string) => card(name).querySelector('img')?.getAttribute('src');
-    const plain = { id: 'plain', asset: bat.id };
-
-    it('show the first thing they were made from that has a picture', async () => {
-      const requests = stubAssets({
-        assets: known,
-        approved: [orc.id],
-        originals: {
-          't3:cellar/model/brute': [moves.id, lava.id, axe, orc.id, bat.id],
-          't3:cellar/model/pool': [moves.id, lava.id],
-          't3:cellar/model/dance': [moves.id],
-          't3:cellar/model/other': [bat.id],
-        },
-      });
-      const own = ['brute', 'pool', 'dance', 'drawn'].map((id) => ({ id, asset: `t3:cellar/model/${id}` }));
-      open(...own, plain);
-      await waitFor(() => expect(picture('brute')).toMatch(/Orc\.webp$/));
-      expect(picture('plain')).toMatch(/Bat\.webp$/);
-      expect(picture('pool')).toMatch(/lava\.webp$/);
-      // One made only from a clip, or from nothing the catalogue knows, keeps the chip's icon.
-      for (const name of ['dance', 'drawn']) expect(card(name).querySelector('.more svg')).not.toBeNull();
-      // The orc can still be placed as it is, and the catalogue is asked what may be placed as before.
-      expect(names()).toEqual([...own.map(({ id }) => id), 'plain', 'Orc', 'More from the catalogue']);
-      for (const { allowed } of requests.filter(({ use }) => use === 'in-game'))
-        expect(allowed).toEqual({ ids: [orc.id], packs: [], excluded: [] });
-    });
-
-    it('take no other card’s picture away when what they were made from does not load', async () => {
-      stubAssets({ assets: known, failing: ['/editor/originals'] });
-      open({ id: 'brute', asset: 't3:cellar/model/brute' }, plain);
-      await waitFor(() => expect(picture('plain')).toMatch(/Bat\.webp$/));
-      expect(card('brute').querySelector('.more svg')).not.toBeNull();
-    });
-
-    it('are not looked up for a game that has none', async () => {
-      stubAssets({ assets: known, originals: {} });
-      open(plain);
-      await waitFor(() => expect(picture('plain')).toMatch(/Bat\.webp$/));
-      const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
-      expect(asked.filter((url) => url.endsWith('/editor/originals'))).toEqual([]);
-    });
-
-    it('show their own picture where the game gives one', async () => {
-      const requests = stubAssets({
-        assets: known,
-        approved: [orc.id],
-        originals: { 't3:cellar/model/orc': [orc.id] },
-      });
-      const [scout, chief] = ['/media/scout.webp', '/media/chief.webp'];
-      open(
-        { id: 'scout', asset: 't3:cellar/model/orc', thumbnail: scout },
-        { id: 'chief', asset: 't3:cellar/model/orc', thumbnail: chief },
-      );
-      expect([picture('scout'), picture('chief')]).toEqual([scout, chief]);
-      // The catalogue is asked only for what may be placed from it.
-      expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
-      expect(requests.every(({ use }) => use === 'in-game')).toBe(true);
-      fireEvent.error(card('chief').querySelector('img')!);
-      expect(card('chief').querySelector('.more svg')).not.toBeNull();
-      expect(picture('scout')).toBe(scout);
-    });
-  });
-
   it('are three to a row beside the game and four in the drawer', () => {
     stubAssets();
     openEditor({ size: 'desktop' });
@@ -186,6 +111,81 @@ describe('the cards', () => {
     cleanup();
     openEditor({ size: 'portrait' });
     expect(document.querySelector('.tiles')).toHaveClass('tray');
+  });
+});
+
+describe('the cards of files the game made itself', () => {
+  const picturing = (kind: string, id: string) => asset(`t1:dungeon/${id}@1`, id, { kind });
+  const [moves, lava, axe] = [picturing('animation', 'moves'), picturing('texture', 'lava'), 't1:dungeon/axe@1'];
+  /** The catalogue knows only its own assets: nothing of an id that is only in the game's lock file. */
+  const catalogue = [orc, bat, moves, lava, asset(axe, 'Axe', { previews: {} })];
+  const known = ({ allowed }: Record<string, unknown>) =>
+    catalogue.filter(({ id }) => (allowed as { ids: string[] }).ids.includes(id));
+  const open = (...items: { id: string; asset?: string; thumbnail?: string }[]) => {
+    const [arena] = arenaCategories;
+    const chip = { ...arena!.subcategories[0]!, items: items.map((item) => ({ label: item.id, ...item })) };
+    openEditor({ categories: [{ ...arena!, subcategories: [chip as EditorSubcategory] }] });
+  };
+  const picture = (name: string) => card(name).querySelector('img')?.getAttribute('src');
+  const plain = { id: 'plain', asset: bat.id };
+
+  it('show the first thing they were made from that has a picture', async () => {
+    const requests = stubAssets({
+      assets: known,
+      approved: [orc.id],
+      originals: {
+        't3:cellar/model/brute': [moves.id, lava.id, axe, orc.id, bat.id],
+        't3:cellar/model/pool': [moves.id, lava.id],
+        't3:cellar/model/dance': [moves.id],
+        't3:cellar/model/other': [bat.id],
+      },
+    });
+    const own = ['brute', 'pool', 'dance', 'drawn'].map((id) => ({ id, asset: `t3:cellar/model/${id}` }));
+    open(...own, plain);
+    await waitFor(() => expect(picture('brute')).toMatch(/Orc\.webp$/));
+    expect(picture('plain')).toMatch(/Bat\.webp$/);
+    expect(picture('pool')).toMatch(/lava\.webp$/);
+    // One made only from a clip, or from nothing the catalogue knows, keeps the chip's icon.
+    for (const name of ['dance', 'drawn']) expect(card(name).querySelector('.more svg')).not.toBeNull();
+    // The orc can still be placed as it is, and the catalogue is asked what may be placed as before.
+    expect(names()).toEqual([...own.map(({ id }) => id), 'plain', 'Orc', 'More from the catalogue']);
+    for (const { allowed } of requests.filter(({ use }) => use === 'in-game'))
+      expect(allowed).toEqual({ ids: [orc.id], packs: [], excluded: [] });
+  });
+
+  it('take no other card’s picture away when what they were made from does not load', async () => {
+    stubAssets({ assets: known, failing: ['/editor/originals'] });
+    open({ id: 'brute', asset: 't3:cellar/model/brute' }, plain);
+    await waitFor(() => expect(picture('plain')).toMatch(/Bat\.webp$/));
+    expect(card('brute').querySelector('.more svg')).not.toBeNull();
+  });
+
+  it('are not looked up for a game that has none', async () => {
+    stubAssets({ assets: known, originals: {} });
+    open(plain);
+    await waitFor(() => expect(picture('plain')).toMatch(/Bat\.webp$/));
+    const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(asked.filter((url) => url.endsWith('/editor/originals'))).toEqual([]);
+  });
+
+  it('show their own picture where the game gives one', async () => {
+    const requests = stubAssets({
+      assets: known,
+      approved: [orc.id],
+      originals: { 't3:cellar/model/orc': [orc.id] },
+    });
+    const [scout, chief] = ['/media/scout.webp', '/media/chief.webp'];
+    open(
+      { id: 'scout', asset: 't3:cellar/model/orc', thumbnail: scout },
+      { id: 'chief', asset: 't3:cellar/model/orc', thumbnail: chief },
+    );
+    expect([picture('scout'), picture('chief')]).toEqual([scout, chief]);
+    // The catalogue is asked only for what may be placed from it.
+    expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+    expect(requests.every(({ use }) => use === 'in-game')).toBe(true);
+    fireEvent.error(card('chief').querySelector('img')!);
+    expect(card('chief').querySelector('.more svg')).not.toBeNull();
+    expect(picture('scout')).toBe(scout);
   });
 });
 

@@ -373,21 +373,21 @@ it('puts a picked card down with Escape, but not from the chat, whose message bo
   nothingPlaced(editor);
 });
 
+const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
+  kind: 'model',
+  rigId: 'rig-1',
+  previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
+});
+
+/** The arena whose Scout is declared like this. */
+const withScout = (scout: object) => {
+  const [arena] = arenaCategories;
+  const [monsters, ...chips] = arena!.subcategories;
+  const items = [{ id: 'scout', label: 'Scout', ...scout }];
+  return [{ ...arena!, subcategories: [{ ...monsters!, items } as typeof monsters & object, ...chips] }];
+};
+
 describe('what is in hand', () => {
-  const orc = asset('t1:dungeon/scout@1', 'Goblin scout', {
-    kind: 'model',
-    rigId: 'rig-1',
-    previews: { thumb: '/api/catalog/media/scout.webp', source: '/api/catalog/media/scout.glb' },
-  });
-
-  /** The arena whose Scout is declared like this. */
-  const withScout = (scout: object) => {
-    const [arena] = arenaCategories;
-    const [monsters, ...chips] = arena!.subcategories;
-    const items = [{ id: 'scout', label: 'Scout', ...scout }];
-    return [{ ...arena!, subcategories: [{ ...monsters!, items } as typeof monsters & object, ...chips] }];
-  };
-
   it.each([
     ['of the catalogue’s own', orc.id],
     ['of what the game made its own from', 't3:cellar/model/scout'],
