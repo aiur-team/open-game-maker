@@ -159,18 +159,18 @@
   bottom: calc(var(--safe-b) + 20px + var(--edit-chat-height, 52px));
   width: 300px;
 }
+.ev[data-size='desktop'] .rp {
+  right: max(16px, var(--safe-r));
+  top: calc(var(--safe-t) + 84px);
+  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  width: 400px;
+}
 /* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
 .ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
   width: 340px;
 }
 .ev[data-size='landscape'][data-shows='test'] .rp {
   width: 360px;
-}
-.ev[data-size='desktop'] .rp {
-  right: max(16px, var(--safe-r));
-  top: calc(var(--safe-t) + 84px);
-  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
-  width: 400px;
 }
 .ev .rp .sect {
   border-top: 1px solid var(--rule);
