@@ -55,7 +55,7 @@ export function activityTicketModal(
         entry={entry}
         after={relatedEntries(order, entry, entries, 'after')}
         unblocks={relatedEntries(order, entry, entries, 'unblocks')}
-        workflow={<TicketWorkflow gameId={target.gameId} ticket={target.ticket} creatorId={creatorId} activity />}
+        workflow={<TicketWorkflow {...target} creatorId={creatorId} activity />}
       />
     </>
   );

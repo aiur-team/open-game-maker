@@ -28,7 +28,11 @@ function* tileCandidates(root: string, catalogue: CatalogIndex, atlasLimit: numb
 }
 
 /** Precompute every catalogue tile. Atlas rows (1.4M) are opt-in through `atlasLimit`, so a pre-deploy run stays short. */
-export async function prewarmThumbnails(root: string, catalogue: CatalogIndex, options: { atlasLimit?: number } = {}) {
+export async function prewarmThumbnails(
+  root: string,
+  catalogue: CatalogIndex,
+  options: { atlasLimit?: number; skipCacheInventory?: boolean } = {},
+) {
   let processed = 0;
   let failed = 0;
   let skipped = 0;
@@ -67,6 +71,6 @@ export async function prewarmThumbnails(root: string, catalogue: CatalogIndex, o
     skipped,
     failed,
     stopped,
-    cache: await thumbnailCacheInventory(root),
+    cache: options.skipCacheInventory ? undefined : await thumbnailCacheInventory(root),
   };
 }

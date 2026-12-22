@@ -7,6 +7,7 @@ import { apiMediaProps, apiOrigin, apiResourceUrl, apiUrl, assetOrigin } from '.
 import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
 import type { DisplayImage, GameSummary } from '../games/types';
+import { CreationForge } from './CreationForge';
 
 type LoadingGame = {
   title: string;
@@ -43,7 +44,7 @@ export function LoadingLayer({
   metadataReady?: boolean;
   /** The editor view of a game with no editor yet: the coming-soon look, held, with no progress bar. */
   comingSoon?: boolean;
-  /** A game still being created: the hammer and anvil above the badge (Kevin approved the mock, 2026-12-20). */
+  /** A game still being created shows the forge above the badge. */
   forging?: boolean;
 }) {
   const done = load?.done === true && firstFrame === true;
@@ -123,7 +124,7 @@ export function LoadingLayer({
             <p className="game-loading-coming-soon-title">{game.title}</p>
           </div>
         ) : null}
-        {comingSoon && forging ? <span className="game-loading-forge" aria-hidden="true" /> : null}
+        {comingSoon && forging ? <CreationForge /> : null}
         {comingSoon ? (
           <span className="game-new-badge game-loading-coming-soon">Coming soon</span>
         ) : (

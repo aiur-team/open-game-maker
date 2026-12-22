@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 
 import type { ApiBindings } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
+import { readTicketModel, writeTicketModel } from './model.js';
 import { matchesTicket, scopedTicket } from './scope.js';
 import { projectWorkflow } from './project.js';
 import { originalRequest } from './request.js';
@@ -42,4 +43,6 @@ export default new Hono<ApiBindings>()
           : [{ at, kind, label: text(label), quote: text(detail?.quote) }],
       ),
     });
-  });
+  })
+  .get('/games/:gameId/tickets/:ticket/model', async (c) => c.json(await readTicketModel(c)))
+  .put('/games/:gameId/tickets/:ticket/model', async (c) => c.json(await writeTicketModel(c)));

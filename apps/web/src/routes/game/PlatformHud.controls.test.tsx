@@ -1,4 +1,5 @@
 import { profileFor } from '@gm/host';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -131,20 +132,23 @@ it('lists each declared control once and shows glyphs for the current input', as
     'ogm.controls.game',
     JSON.stringify({ KeyW: 'move.up', KeyF: 'attack', KeyP: 'potion', KeyE: 'talk' }),
   );
+  /* The Controls page's Edit row lists the games, as the app's own query client provides. */
   render(
-    <MemoryRouter>
-      <PlatformHud
-        actions={controlsManifest.inputs.actions}
-        build="draft"
-        controlBindings={controlsManifest.controlBindings}
-        frame={frame}
-        gameId="game"
-        paused
-        saveContext={saveContext}
-        saves={false}
-        onResume={vi.fn()}
-      />
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <PlatformHud
+          actions={controlsManifest.inputs.actions}
+          build="draft"
+          controlBindings={controlsManifest.controlBindings}
+          frame={frame}
+          gameId="game"
+          paused
+          saveContext={saveContext}
+          saves={false}
+          onResume={vi.fn()}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   await openSettingsSection('Controls');
   const list = within(screen.getByRole('list', { name: 'Game controls' }));

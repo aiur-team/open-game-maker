@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { openChat } from '../../../packages/gm-cli/src/qa-voice-e2e';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { gameId, installApi } from './support/ticket-detail-fixtures';
+import { installTicketModel, pickTicketModel } from './support/ticket-model-fixtures';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -42,6 +43,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
       },
     }),
   );
+  const picked = await installTicketModel(page);
   // Keep the preview and every fixture local, including redirects and fonts.
   await page.route('**/*', (route) => {
     const host = new URL(route.request().url()).hostname;
@@ -75,6 +77,9 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     await expect(dialog.getByText('Widen the bend')).toBeVisible();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
+    await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText(
+      'Your Settings default is Codex gpt-6.1-terra · medium.',
+    );
     await expect(dialog.getByText('The first forest still is ready.')).toHaveCount(0);
     await dialog.evaluate(async (element) => {
       await Promise.all(element.getAnimations().map((animation) => animation.finished));
@@ -89,6 +94,7 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     const ticket = dialog.getByLabel('Ticket details', { exact: true });
     expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
+    if (size.width === 390) await pickTicketModel(dialog, picked);
     await dialog.getByRole('button', { name: 'Messages' }).click();
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Back', exact: true }).click();

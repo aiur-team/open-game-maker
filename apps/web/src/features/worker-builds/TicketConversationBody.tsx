@@ -194,12 +194,7 @@ export function TicketConversationBody({
               />
             )}
             {tab === 'ticket' && showDetails && (
-              <TicketWorkflow
-                gameId={ticket.gameId}
-                ticket={ticket.ticket}
-                creatorId={creatorId}
-                activity={showArtifacts}
-              />
+              <TicketWorkflow {...ticket} creatorId={creatorId} activity={showArtifacts} />
             )}
             <div ref={layout.setList} />
             {showArtifacts &&
