@@ -13,21 +13,19 @@ import {
   type CoreEvidence,
 } from './core-pin.js';
 import { evaluateDiff } from './evaluate.js';
+import { readFileGrants } from './file-grants.js';
 import { isGameAllowlistPath } from './allowlist-path.js';
 import { BoundaryInputError, buildDiffInput, pullChangedFiles } from './inputs.js';
 import { dependencyLockPath, ogmMetadataPath } from './overlay.js';
 import { scopedLockfile } from './lockfile-scope.js';
 import { verifiedLockfileMetadata } from './lockfile-metadata.js';
 import { withVerifiedSources } from './verified-sources.js';
-import type { BoundaryCheckRequest } from './poller.js';
+import type { BoundaryCheckRequest, BoundaryGame } from './poller.js';
 
 export type PullFile = { filename: string; status: string; sha: string };
 
 // The one game whose folder every changed file sits in. A pull request that spans folders belongs to no game.
-export function gameForChangedFiles(
-  changed: { filename: string }[],
-  games: { gameId: string; path: string }[],
-): { gameId: string; path: string } | null {
+export function gameForChangedFiles(changed: { filename: string }[], games: BoundaryGame[]): BoundaryGame | null {
   // A standalone game owns its whole repository, its root lockfile included; registration keeps it alone there.
   if (games.length === 1 && games[0]!.path === ROOT_GAME_PATH) return changed.length > 0 ? games[0]! : null;
   const gameFiles = changed.filter((file) => file.filename !== 'pnpm-lock.yaml');
@@ -51,6 +49,7 @@ export class BoundaryChecker {
   readonly #poster: BoundaryCheckPoster;
   readonly #core: CoreEvidence;
   readonly #assetsRoot: string | undefined;
+  readonly #grantsHome: string | undefined;
 
   constructor(
     options: {
@@ -59,6 +58,7 @@ export class BoundaryChecker {
       blocklist: BlocklistLoader;
       poster?: BoundaryCheckPoster;
       assetsRoot?: string;
+      grantsHome?: string;
     } & CoreEvidence,
   ) {
     this.#app = options.app;
@@ -67,6 +67,7 @@ export class BoundaryChecker {
     this.#poster = options.poster ?? new BoundaryCheckPoster();
     this.#core = options;
     this.#assetsRoot = options.assetsRoot;
+    this.#grantsHome = options.grantsHome;
   }
 
   async check(request: BoundaryCheckRequest): Promise<void> {
@@ -97,6 +98,7 @@ export class BoundaryChecker {
       blocklist,
       profileNames,
       gamePath: game.path,
+      fileGrants: readFileGrants(this.#grantsHome, request.repository, game),
     }).catch(async (error: unknown) => {
       if (!(error instanceof BoundaryInputError)) throw error;
       await this.#poster.post(github.request, request.repository, request.pull.headSha, {

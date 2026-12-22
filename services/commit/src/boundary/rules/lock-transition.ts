@@ -2,6 +2,7 @@ import { isLibraryVendor } from '@ogm/asset-cards/lookup';
 import type { LockEntry } from '@ogm/contracts';
 import { derivativeFailures, rightsEscalate } from '@ogm/game-repo-template';
 
+import { fileGranted, missingGrant } from '../file-grants.js';
 import { gameRelative } from '../game-relative.js';
 import type { LockTransitionInput } from '../pinned-files.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
@@ -14,10 +15,8 @@ function inRepo(entry: LockEntry): boolean {
   return (entry.source ?? 'vendored') === 'vendored';
 }
 
-function escalates(before: LockEntry, after: LockEntry): boolean {
-  return (
-    (before.source === 'library' && inRepo(after)) || before.license !== after.license || rightsEscalate(before, after)
-  );
+function widens(before: LockEntry, after: LockEntry): boolean {
+  return before.license !== after.license || rightsEscalate(before, after);
 }
 
 function changedFiles(input: Parameters<BoundaryRule>[0]): Map<string, BoundaryFile> {
@@ -86,6 +85,12 @@ export const lockTransitionRule: BoundaryRule = (input) => {
   const nextPaths = new Map<string, Set<string>>();
   const changed = changedFiles(input);
   const unchanged = new Map((transition.unchangedPinnedFiles ?? []).map((file) => [file.path, file.sha256]));
+  /** The bytes this check read at a pinned path; undefined when it read none. */
+  const actualHash = (path: string) => {
+    const change = changed.get(path);
+    if (change === undefined) return unchanged.get(path);
+    return change.status === 'removed' ? undefined : change.sha256;
+  };
   const oldPins = new Set(
     before
       .filter(inRepo)
@@ -104,7 +109,7 @@ export const lockTransitionRule: BoundaryRule = (input) => {
   );
   for (const entry of after) {
     const old = previousById.get(entry.id);
-    if (old && inRepo(entry) && escalates(old, entry)) {
+    if (old && inRepo(entry) && (old.source === 'library' || widens(old, entry))) {
       reasons.push({
         code: 'rights',
         path: entry.path,
@@ -112,25 +117,29 @@ export const lockTransitionRule: BoundaryRule = (input) => {
       });
     }
     if (!inRepo(entry)) continue;
-    if (entry.rights.redistribution !== 'free') {
-      reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: repo files require free redistribution` });
+    const restricted = entry.rights.redistribution === 'free' ? [] : files(entry);
+    const ungranted = restricted.find((file) => {
+      const path = gameRelative(file.path, undefined);
+      return !fileGranted(input, 'private-rights', { path, sha256: actualHash(path) });
+    });
+    if (ungranted) {
+      reasons.push({
+        code: 'rights',
+        path: ungranted.path,
+        detail: `${entry.id}: repo files require free redistribution${missingGrant(input, 'private-rights')}`,
+      });
     }
     if (isLibraryVendor(entry.id) && (!old || !inRepo(old))) {
       reasons.push({ code: 'rights', path: entry.path, detail: `${entry.id}: library assets must be referenced` });
     }
     for (const file of files(entry)) {
       const path = gameRelative(file.path, undefined);
-      if (!oldPins.has(`${path}\0${file.sha256}`)) {
-        const change = changed.get(path);
-        const actual =
-          change === undefined ? unchanged.get(path) : change.status === 'removed' ? undefined : change.sha256;
-        if (actual !== file.sha256) {
-          reasons.push({
-            code: 'rights',
-            path: file.path,
-            detail: `${entry.id}: locked asset is missing or has the wrong sha256`,
-          });
-        }
+      if (!oldPins.has(`${path}\0${file.sha256}`) && actualHash(path) !== file.sha256) {
+        reasons.push({
+          code: 'rights',
+          path: file.path,
+          detail: `${entry.id}: locked asset is missing or has the wrong sha256`,
+        });
       }
       const hashes = nextPaths.get(path) ?? new Set<string>();
       if (hashes.size > 0 && !hashes.has(file.sha256)) {
@@ -138,15 +147,17 @@ export const lockTransitionRule: BoundaryRule = (input) => {
       }
       hashes.add(file.sha256);
       nextPaths.set(path, hashes);
-      if (libraryHashes.has(file.sha256)) {
+      const pin = { path, sha256: file.sha256 };
+      const copy = actualHash(path) === file.sha256 && fileGranted(input, 'library-copy', pin);
+      if (libraryHashes.has(file.sha256) && !copy) {
         reasons.push({
           code: 'rights',
           path: file.path,
-          detail: `${entry.id}: library asset bytes must be referenced`,
+          detail: `${entry.id}: library asset bytes must be referenced${missingGrant(input, 'library-copy')}`,
         });
       } else if (restrictedHashes.has(file.sha256)) {
         reasons.push({ code: 'rights', path: file.path, detail: `${entry.id}: bytes match a restricted blob` });
-      } else if (previousByHash.get(file.sha256)?.some((old) => old.id !== entry.id && escalates(old, entry))) {
+      } else if (previousByHash.get(file.sha256)?.some((old) => old.id !== entry.id && widens(old, entry))) {
         reasons.push({
           code: 'rights',
           path: file.path,

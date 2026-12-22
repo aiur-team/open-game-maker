@@ -8,6 +8,7 @@ import { validateCard, type LockEntry } from '@ogm/contracts';
 
 import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasDatabasePath, isAtlasRenderedPath } from './atlas-identity.js';
 import { loadIndex } from './build.js';
+import { rightsForCard } from './lock-entry.js';
 
 const LINE = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/;
 
@@ -376,6 +377,27 @@ export async function libraryMatches(
     }
   }
   return matches;
+}
+
+/**
+ * Of these hashes, the ones the library's own cards offer for free redistribution (#3660). At least one card names the
+ * file, every card that does is usable and free, and the list of files that may not be redistributed lacks it.
+ */
+export async function freeLibraryHashes(root: string, hashes: ReadonlySet<string>): Promise<Set<string>> {
+  const free = new Set<string>();
+  const refused = new Set<string>();
+  const blocklist = join(root, 'private/blocklist/redistribution-none.txt');
+  await readManifest(blocklist, hashes, refused, { paths: new Map(), cards: new Set() });
+  const { cards, collections } = await loadIndex(root);
+  for (const card of cards) {
+    const collection = card.collection === undefined ? card : collections[card.collection];
+    const usable = [card.status, collection?.status ?? 'rejected'].every(
+      (status) => status !== 'quarantined' && status !== 'rejected',
+    );
+    const offered = usable && rightsForCard(card, collections).redistribution === 'free';
+    for (const file of card.source?.files ?? []) (offered ? free : refused).add(file.sha256.replace(/^sha256:/, ''));
+  }
+  return new Set([...hashes].filter((hash) => free.has(hash) && !refused.has(hash)));
 }
 
 export type LibraryVerification = Readonly<{

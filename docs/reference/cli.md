@@ -153,6 +153,9 @@ publishing. Findings, including legacy asset-rights findings, fail the check; un
 For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
 core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
 [the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
+private.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -452,7 +455,10 @@ copies. Both modes require rights for in-game use and apply the tighter rights f
 available current asset or source cards. Missing rights, unknown licences, and `redistribution: none` block both modes.
 Use `--artifact` in a built release directory with an `assets.lock.json`. A build without assets uses an empty asset
 list. A release folder is named after its build, so pass `--game <folder>` to name the game whose rights grants apply;
-without it no grant does. The release gate passes the registered game folder. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
+without it no grant does. The release gate passes the registered game folder. Use `--json` for a structured verdict. A
+refused check exits with status 1 and identifies blocked assets and packs.
+Both export modes also refuse a private game while the host grants it files or it serves a build that may hold some; see
+[files that keep a game private](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
 
 `gm check images` validates creator-visible image slots against `@ogm/contracts`; `gm check` runs the same check for
 games with a manifest. It checks required viewport variants, display aspect ratios, layered safe areas, and phone text
