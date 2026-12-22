@@ -1,14 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { buildRefKey, frameObjects, FsCdnTarget } from '@ogm/asset-cdn';
-import { schema } from '@ogm/db';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { builtFiles, completeRun, jobState, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
+import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
 
 const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
 
