@@ -16,6 +16,7 @@ export {
   type StandaloneCtx,
   type StandaloneFile,
   type StandaloneTemplate,
+  type StandaloneUpstreamPin,
   type TemplateCtx,
   type TemplateFile,
 } from './repo.js';

@@ -31,6 +31,8 @@ export type BoundaryInput = {
   profileNames: string[];
   // Set for a change inside the instance monorepo: every touched path must sit in this game's folder.
   gamePath?: string;
+  /** A root game may store its tool metadata in ogm/ while retaining repository-relative asset paths. */
+  ogmDir?: 'ogm' | undefined;
   // Only a change the executor approved as a promotion may also touch `packages/`.
   promotion?: boolean;
   /** The checker verified this PR's root lockfile against its base and selected game. */

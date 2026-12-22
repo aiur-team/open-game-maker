@@ -25,6 +25,7 @@ export function baseInput(input: {
   visibility: Visibility;
   mode: 'diff' | 'tree';
   gamePath?: string;
+  ogmDir?: 'ogm' | undefined;
   promotion?: boolean;
 }): BoundaryInput {
   return {

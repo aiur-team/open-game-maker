@@ -137,6 +137,19 @@ it('uses the current QA owner and scopes the audit to the QA game', async () => 
   expect(chatWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), ['example/games'], 'g_qa');
 });
 
+it('passes the private editor voice flag and refuses it on a terminal task', async () => {
+  serveChat(Response.json({ messages: [] }));
+  const { ctx } = setup();
+  expect(await command.run(ctx, ['editor'], { sha, game: 'g_qa', voice: true })).toBe(EXIT.ok);
+  expect(chatE2e).toHaveBeenCalledWith(
+    {},
+    expect.objectContaining({ voice: true, target: { surface: 'editor', gameId: 'g_qa' } }),
+  );
+  await expect(
+    command.run(ctx, ['ticket'], { sha, game: 'g_qa', 'terminal-job': 'j_failed', voice: true }),
+  ).rejects.toThrow('--voice requires the editor surface');
+});
+
 it.each([
   [503, 'conversation_unavailable', EXIT.timeout],
   [503, 'other_error', EXIT.failed],

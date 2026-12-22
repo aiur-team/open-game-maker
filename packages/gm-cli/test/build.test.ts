@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -6,44 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { checkBuildDir } from '../src/commands/build/index.js';
 import { gm, tempDir } from './helpers.js';
 
-const manifest = {
-  id: 'fixture',
-  sdk: '*',
-  title: 'Fixture',
-  inputs: { actions: { jump: 'button' }, icons: { jump: 'jump' } },
-  presentation: { orientation: 'landscape', minLogical: { w: 640, h: 480 }, fit: 'fixed' },
-  view: 'side',
-  dimension: '2d',
-  capabilities: [],
-  palette: { categories: [], items: [] },
-  tools: ['select'],
-  gizmos: {},
-  saves: false,
-  overrides: { aliases: {}, retired: [] },
-};
-const design = { schemaVersion: 1, globals: {}, entities: {} };
-
-/** A game dir whose `pnpm build` writes the given files into dist/ (or exits 1 when `fail`). */
-function game(files: Record<string, unknown>, fail = false, includePublishFiles = true): string {
-  files = includePublishFiles
-    ? { 'index.html': '<script src="./assets/main.js"></script>', 'credits.json': {}, ...files }
-    : files;
-  const cwd = tempDir('gm-build-');
-  writeFileSync(join(cwd, 'package.json'), JSON.stringify({ name: 'fixture', scripts: { build: 'node build.mjs' } }));
-  writeFileSync(
-    join(cwd, 'build.mjs'),
-    [
-      "import { mkdirSync, writeFileSync } from 'node:fs';",
-      "mkdirSync('dist/design', { recursive: true });",
-      ...Object.entries(files).map(
-        ([file, value]) =>
-          `writeFileSync('dist/${file}', ${JSON.stringify(typeof value === 'string' ? value : JSON.stringify(value))});`,
-      ),
-      fail ? "console.error('bundle exploded'); process.exit(1);" : '',
-    ].join('\n'),
-  );
-  return cwd;
-}
+import { manifest, design, game } from './build-fixture.js';
 
 /* The publisher refuses a build dir without a valid manifest and design, so gm build must catch it first. */
 describe('gm build', () => {
@@ -150,3 +114,18 @@ describe('gm build', () => {
     expect(result.err).toHaveLength(3);
   }, 60_000);
 });
+
+it('builds the overlay package from a registered fork root, leaving upstream dist intact', async () => {
+  const root = tempDir('gm-build-overlay-');
+  execFileSync('git', ['init', '-q', root]);
+  const ogm = join(root, 'ogm');
+  renameSync(game({ 'manifest.json': manifest, 'design/design.json': design }), ogm);
+  writeFileSync(join(ogm, 'gm.manifest.json'), '{}');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { build: 'exit 41' } }));
+  mkdirSync(join(root, 'dist'));
+  writeFileSync(join(root, 'dist/manifest.json'), 'upstream');
+  const result = await gm(['build'], { cwd: root });
+  expect(result.code, result.err.join('\n')).toBe(0);
+  expect(readFileSync(join(root, 'dist/manifest.json'), 'utf8')).toBe('upstream');
+  expect(JSON.parse(readFileSync(join(ogm, 'dist/manifest.json'), 'utf8')).id).toBe('fixture');
+}, 60_000);

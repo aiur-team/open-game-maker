@@ -1,6 +1,10 @@
 # Screens, status and tickets
 
 The New Game flow has no camera question; the selected style card’s source pack supplies the camera.
+The Look step uses the eight families approved on 2026-12-20 (#3042), in order: Isometric, Pixel art, Chunky low poly,
+Detailed low poly, Stylized 3D, Realistic 3D, Flat cartoon and Sketch. Each tile shows its approved scene edge to edge
+and the count of packs in that family. Pixel art covers flat 2D packs; angle-specific packs belong to Isometric.
+The Chunky low poly and Detailed low poly scenes have AI-generated provenance in their media metadata.
 
 
 Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that artboard. Status: **existing** (restyle of a shipped screen), **Monday** (new for the 2026-11-30 launch), **future** (designed now, built later). Audit: routes in `apps/web/src/routes/*/route.tsx` at core main ed58582f2, captured at 390×844 and 1280×800 with the mocked API.
