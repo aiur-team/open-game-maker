@@ -1,8 +1,12 @@
 import { createHash } from 'node:crypto';
+import { brotliCompressSync, constants as zlib, gzipSync } from 'node:zlib';
 import type { Hono } from 'hono';
+import { preferredEncoding } from './encoding.js';
 import { isServableId } from './layout.js';
 
 export function frameRoutes(app: Hono, appOrigin: string, runtimeSource = '', gamesOrigin?: string): void {
+  // Compressed now, so that no visitor waits for it.
+  frameRuntimeFile(runtimeSource);
   // The POST body binds one frame channel. It does not authorize game or asset bytes.
   app.post('/frame-bootstrap/:gameId/:buildId/index.html', (context) =>
     frameBootstrap(
@@ -14,42 +18,48 @@ export function frameRoutes(app: Hono, appOrigin: string, runtimeSource = '', ga
       gamesOrigin && new URL(gamesOrigin).origin,
     ),
   );
-  app.get('/frame-runtime/:file', (context) =>
-    frameRuntimeResponse(runtimeSource, new URL(context.req.url).pathname, context.req.header('if-none-match')),
-  );
+  app.get('/frame-runtime/:file', (context) => frameRuntimeResponse(runtimeSource, context.req.raw));
 }
 
-let runtimeFile: { source: string; path: string; integrity: string } | undefined;
+type Compressed = Buffer<ArrayBuffer>;
+let runtimeFile: { source: string; path: string; integrity: string; br: Compressed; gzip: Compressed } | undefined;
 /** The runtime as its own immutable file: a repeat load reuses it from the HTTP cache instead of 1.2 MB inline (#3009). */
-export function frameRuntimeFile(source: string): { path: string; integrity: string } {
+export function frameRuntimeFile(source: string): NonNullable<typeof runtimeFile> {
   if (runtimeFile?.source !== source) {
     const digest = createHash('sha256').update(source).digest();
     runtimeFile = {
       source,
       path: `/frame-runtime/${digest.toString('hex')}.js`,
       integrity: `sha256-${digest.toString('base64')}`,
+      // Quality 11 saves 8 % more, but takes 1.5 s instead of 60 ms.
+      br: brotliCompressSync(source, { params: { [zlib.BROTLI_PARAM_QUALITY]: 9 } }),
+      gzip: gzipSync(source),
     };
   }
   return runtimeFile;
 }
 
 /** Browsers reuse it without asking; the QA checks ask every time, and a 304 saves them the body (#3033). */
-export function frameRuntimeResponse(source: string, path: string, ifNoneMatch?: string): Response {
-  if (!source.trim() || path !== frameRuntimeFile(source).path)
+export function frameRuntimeResponse(source: string, request: Request): Response {
+  const file = frameRuntimeFile(source);
+  if (!source.trim() || new URL(request.url).pathname !== file.path)
     return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-  const etag = `"${path.slice('/frame-runtime/'.length, -'.js'.length)}"`;
-  const unchanged = ifNoneMatch === etag;
-  return new Response(unchanged ? null : source, {
-    status: unchanged ? 304 : 200,
-    headers: {
-      ETag: etag,
-      'Access-Control-Allow-Origin': '*',
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'Content-Type': 'text/javascript; charset=utf-8',
-      'Cross-Origin-Resource-Policy': 'cross-origin',
-      'X-Content-Type-Options': 'nosniff',
-    },
+  const encoding = preferredEncoding(request.headers.get('accept-encoding') ?? undefined);
+  const etag = `"${file.path.slice('/frame-runtime/'.length, -'.js'.length)}${encoding ? `-${encoding}` : ''}"`;
+  const headers = new Headers({
+    ETag: etag,
+    Vary: 'Accept-Encoding',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Content-Type': 'text/javascript; charset=utf-8',
+    'Cross-Origin-Resource-Policy': 'cross-origin',
+    'X-Content-Type-Options': 'nosniff',
   });
+  if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  const body = encoding ? file[encoding] : source;
+  headers.set('Content-Length', String(Buffer.byteLength(body)));
+  if (encoding) headers.set('Content-Encoding', encoding);
+  return new Response(body, { headers });
 }
 
 const MAX_BODY_BYTES = 128;
