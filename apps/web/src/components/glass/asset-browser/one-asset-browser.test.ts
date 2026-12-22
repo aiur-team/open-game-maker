@@ -7,17 +7,20 @@ import { expect, it } from 'vitest';
  * Kevin 2026-12-21: "make sure the new game, catalogue, editor asset selection UI / UX is all shared code and works
  * exactly the same" and, of the thumbs, "don't introduce duplicate UX. this code should be shared in all places".
  *
- * So a component elsewhere fails here once it lists assets, draws one, or rates with thumbs of its own. Use the shared
+ * So a module elsewhere fails here once it lists assets, draws one, or rates with thumbs of its own. Use the shared
  * browser, and give it what it lacks. A file below that no longer needs its exception fails too, so there can only be
  * fewer.
  */
 const shared = /^components\/(?:glass\/)?asset-browser\//;
 
-const listsAssets = /\b(?:browserPage|cataloguePage|useAllowlist)\(|\}\/(?:assets\/allowlist|editor\/library)\b/;
+const listsAssets =
+  /(?<!function )\b(?:browserPage|cataloguePage|useAllowlist)\(|\}\/(?:assets\/allowlist|editor\/library)\b|\/api\/catalog\/(?:assets|browser)\b/;
 const assetPicture = /<(?:CatalogueTile\w*|BrowserImage|BrowserMosaic)\b/;
-const knowsAssets = /\bAssetBrowserItem\b|catalogue\/api'|\/api\/catalog\b|\}\/editor\/library\b/;
+// The hooks are the editor's own way to the same assets.
+const knowsAssets =
+  /\bAssetBrowserItem\b|catalogue\/api'|\/api\/catalog\b|\}\/editor\/library\b|\buse(?:ApprovedAssets|ItemPictures|Tracks)\(/;
 const showsChoices = /<(?:img|video)\b|\baria-(?:pressed|selected)=|\brole="(?:option|radio|checkbox)"/;
-const thumb = /\bname="thumb|[Tt]humbs (?:up|down)|'dislike'/;
+const thumb = /\bname=["'{]*(?:thumb(?!nail)|(?:dis)?like\b)|\b[Tt]humbs (?:up|down)|["'](?:dislike|avoid)["']/;
 
 const signs = {
   'lists assets': (code: string) => listsAssets.test(code),
@@ -30,13 +33,21 @@ const exceptions: Record<keyof typeof signs, string[]> = {
     'features/editor/SlotClips.tsx', // Finds the character that a clip moves.
     'features/editor/fields/AssetField.tsx', // Names what a slot holds.
     'features/editor/library/AssetLibrary.tsx', // The pieces that a creator drags into a scene.
+    'features/editor/place/approved-assets.ts',
+    'features/editor/place/figure.ts', // The clips of a piece that is being placed.
+    'features/editor/slots/sound/tracks.ts', // What a slot plays now.
     'routes/catalogue-detail/CatalogueDetailScreen.tsx', // What an open asset can be compared with.
+    'routes/catalogue-detail/use-animation-rigs.ts', // The characters that an open clip can move.
+    'routes/new/adjust-save.ts', // Saves what a new game wants.
+    'routes/new/font-catalog.ts', // The fonts of New Game's own step.
   ],
   'draws assets': [
     'features/editor/cards/CardPicture.tsx', // The pieces that a creator drags into a scene.
     'features/editor/library/AssetLibrary.tsx',
+    'features/editor/place/AssetCards.tsx', // The last of its cards opens the shared browser.
     'features/editor/place/PlaceLayer.tsx',
     'features/editor/slots/sound/SoundCard.tsx', // What a slot plays now.
+    'features/editor/slots/test.tsx', // The game's own characters, to try out.
     'routes/catalogue-detail/CatalogueDetailScreen.tsx', // The one asset that is open.
     'routes/new/FamilyStep.tsx', // Whole styles, each by its artwork.
   ],
@@ -49,16 +60,16 @@ const exceptions: Record<keyof typeof signs, string[]> = {
 };
 
 const src = resolve(process.cwd(), 'src');
-const components = readdirSync(src, { recursive: true, encoding: 'utf8' })
+const modules = readdirSync(src, { recursive: true, encoding: 'utf8' })
   .map((file) => file.replaceAll('\\', '/'))
-  .filter((file) => file.endsWith('.tsx') && !/\.(?:test|testing|fixture)\./.test(file))
+  .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|testing|fixture)\./.test(file))
   .map((file) => ({
     file,
     code: readFileSync(resolve(src, file), 'utf8').replaceAll(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*/g, ''),
   }));
 
 it.each(Object.keys(signs) as (keyof typeof signs)[])('only the shared asset browser %s', (sign) => {
-  const found = components.filter(({ code }) => signs[sign](code)).map(({ file }) => file);
+  const found = modules.filter(({ code }) => signs[sign](code)).map(({ file }) => file);
   // A sign that no longer matches the shared browser itself would miss a copy of it too.
   expect(found.filter((file) => shared.test(file))).not.toEqual([]);
   expect(found.filter((file) => !shared.test(file)).sort()).toEqual(exceptions[sign].sort());
