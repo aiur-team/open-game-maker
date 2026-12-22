@@ -23,6 +23,7 @@ describe('speak', () => {
     utterances.length = 0;
     synthesis.speak.mockClear();
     synthesis.cancel.mockClear();
+    vi.useFakeTimers();
     Object.assign(globalThis, {
       SpeechSynthesisUtterance: FakeUtterance,
       speechSynthesis: synthesis,
@@ -30,9 +31,15 @@ describe('speak', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     Reflect.deleteProperty(globalThis, 'SpeechSynthesisUtterance');
     Reflect.deleteProperty(globalThis, 'speechSynthesis');
   });
+
+  function finish(index: number) {
+    utterances[index]?.onend?.();
+    vi.runAllTimers();
+  }
 
   it('speaks and highlights sentences sequentially', () => {
     const onSentence = vi.fn();
@@ -41,9 +48,9 @@ describe('speak', () => {
 
     expect(onSentence).toHaveBeenNthCalledWith(1, 0, 'One.');
     expect(utterances[0]).toMatchObject({ text: 'One.', lang: 'en-GB', rate: 1.2 });
-    utterances[0]?.onend?.();
-    utterances[1]?.onend?.();
-    utterances[2]?.onend?.();
+    finish(0);
+    finish(1);
+    finish(2);
 
     expect(onSentence.mock.calls).toEqual([
       [0, 'One.'],
@@ -51,6 +58,15 @@ describe('speak', () => {
       [2, 'Three?'],
     ]);
     expect(onEnd).toHaveBeenCalledOnce();
+  });
+
+  // WebKit on Linux then starts the sentence and never ends it: the reply stops there, and the microphone stays held.
+  it('never starts a sentence inside the end event of the one before', () => {
+    speak('One. Two.');
+    utterances[0]?.onend?.();
+    expect(utterances).toHaveLength(1);
+    vi.runAllTimers();
+    expect(utterances[1]?.text).toBe('Two.');
   });
 
   it('unlocks iOS speech from a gesture without playing audible words', () => {
@@ -64,9 +80,10 @@ describe('speak', () => {
     speak('One. Two.', { onError, onEnd });
 
     utterances[0]?.onerror?.({ error: 'not-allowed' });
+    vi.runAllTimers();
     expect(onError).toHaveBeenCalledExactlyOnceWith('not-allowed');
     expect(utterances[1]?.text).toBe('Two.');
-    utterances[1]?.onend?.();
+    finish(1);
     expect(onEnd).toHaveBeenCalledOnce();
   });
 
@@ -88,6 +105,7 @@ describe('speak', () => {
 
     handle.cancel();
     utterances[0]?.onerror?.({ error: 'canceled' });
+    vi.runAllTimers();
 
     expect(synthesis.cancel).toHaveBeenCalledOnce();
     expect(onSentence).toHaveBeenCalledTimes(1);
