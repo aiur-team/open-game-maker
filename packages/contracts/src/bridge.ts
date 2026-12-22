@@ -173,6 +173,8 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
+    /** The placed things to answer for with `editor.screen`. Each list replaces the last; an empty one stops. */
+    envelope('editor.track', z.looseObject({ ids: z.array(z.string().min(1).max(200)).max(500) })),
     /**
      * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
      * default player when absent); `free` is the editor pan/zoom. Edit mode only; play mode keeps the play rig.
@@ -367,6 +369,8 @@ export const gameToHostSchema = z
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
+        /** The build answers `editor.track`. */
+        screenTracking: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -422,12 +426,17 @@ export const gameToHostSchema = z
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', editorOperationResult),
+    /** Where the tracked things that moved are now, as 0..1 of the frame. One message holds them all (#3015). */
     envelope(
       'editor.screen',
-      z.union([
-        z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
-        z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
-      ]),
+      z.looseObject({
+        things: z.array(
+          z.union([
+            z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
+            z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
+          ]),
+        ),
+      }),
     ),
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`

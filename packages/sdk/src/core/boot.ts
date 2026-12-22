@@ -18,6 +18,7 @@ import { shouldQueueLiveEdit } from './live-edit-queue.js';
 import { SdkHostApi } from './host-api.js';
 import { createBootSender } from './boot-sender.js';
 import { loadEditorScene } from './scene-load.js';
+import { createScreenTracker } from './screen-tracker.js';
 import { restoreGameSave } from './restore-game-save.js';
 import { readyManifest } from './ready-manifest.js';
 import { RuntimeImpl, resolveBuildKind, type BuildKind, type Runtime } from './runtime.js';
@@ -261,6 +262,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     },
     onRestored: invalidateSaveThumbnail,
   });
+  const trackScreen = createScreenTracker(send);
   const liveEdit = createLiveEditSession({
     manifest: module.manifest,
     current: () => runtimeState.current,
@@ -449,6 +451,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       manualAutoSave: true,
       ...(instance.loadScene ? { sceneLoading: true } : {}),
+      ...(instance.worldToScreen ? { screenTracking: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -762,6 +765,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
+        case 'editor.track':
+          return trackScreen(active, envelope.payload.ids);
         case 'input.frame': {
           const frame = envelope.payload as ActionFrame;
           const local = frame.source !== 'network';

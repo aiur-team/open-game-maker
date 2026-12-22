@@ -929,7 +929,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.send('run.options.closed', { play });
     },
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
-    onScreen: (callback) => frame.on('editor.screen', callback),
+    onScreen: (callback) => frame.on('editor.screen', ({ things }) => things.forEach((thing) => callback(thing))),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});

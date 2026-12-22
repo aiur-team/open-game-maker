@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { lockAssetIdSchema } from './assets.js';
 import { manifestLabelSchema as label } from './game-manifest-fields.js';
 
 const help = z.string().max(200);
@@ -110,6 +111,8 @@ export const arenaEnemySchema = z.looseObject({
 export const arenaPlacementSchema = z.looseObject({
   id: z.string().min(1).max(64),
   enemy: z.string().min(1).max(64),
+  /** The approved asset to show when the card came from the catalogue; `enemy` is then the subcategory it came from. */
+  asset: lockAssetIdSchema.optional(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
   data: z.unknown().optional(),
 });
