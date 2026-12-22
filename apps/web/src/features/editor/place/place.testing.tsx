@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render } from '@testing-library/react';
+import { useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { useStore } from 'zustand';
 
-import type { EditorCategory } from '@ogm/contracts/browser';
+import type { ArenaUpdate, EditorCategory } from '@ogm/contracts/browser';
 
 import { useArena, type ArenaControls } from '../arena';
 import type { GameFrameController } from '../frame';
@@ -115,11 +116,12 @@ export function openEditor({
   document.body.append(stage);
   document.elementFromPoint = (_x, y) => (y < 500 ? stage : document.body);
   let refuse: (failure: Refusal) => void = () => {};
+  let applied: (result: { phase: 'close'; operationId: string }) => void = () => {};
   let sent = 0;
   const frame = {
-    editorArena: vi.fn(() => `arena-${++sent}`),
+    editorArena: vi.fn<(update: ArenaUpdate) => string>(() => `arena-${++sent}`),
     onArenaError: (callback: typeof refuse) => ((refuse = callback), () => {}),
-    onArenaApplied: () => () => {},
+    onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
     setMode: vi.fn(),
     select: vi.fn(),
     project,
@@ -132,11 +134,16 @@ export function openEditor({
   let arena!: ArenaControls;
   function Editor() {
     arena = useArena(controller, 'game', vi.fn());
+    const session = useStore(sessionStore);
+    // The game screen has its arena before the game is ready for an editor.
+    const [ready, setReady] = useState(false);
+    useEffect(() => setReady(true), []);
+    if (!ready) return null;
     return (
       <EditorShell
         {...shell}
         slots={{ assets: AssetCards, layers: [PlaceLayer] }}
-        session={useStore(sessionStore)}
+        session={session}
         arena={arena}
         frame={controller}
         compareRoot={stage}
@@ -157,6 +164,8 @@ export function openEditor({
     frame,
     project,
     arena: () => arena,
+    /** The game has left the arena, as it was last told. */
+    closed: () => act(() => applied({ phase: 'close', operationId: `arena-${sent}` })),
     /** The game's own arena takes the last change back. */
     refuse: () => act(() => refuse({ phase: 'edit', operationId: `arena-${sent}`, message: 'no room there' })),
   };

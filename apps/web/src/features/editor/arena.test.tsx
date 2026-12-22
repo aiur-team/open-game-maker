@@ -1009,8 +1009,8 @@ it('reports a failed final placement update after a pending close', async () => 
   act(() => close());
   await act(async () => resolve([3, 0, 8]));
   const edit = send.mock.results.at(-2)!.value as string;
-  act(() => receive({ phase: 'edit', operationId: edit, message: 'failed' }));
-  expect(toast).toHaveBeenCalledWith('Could not update the arena. Try again.');
+  act(() => receive({ phase: 'edit', operationId: edit, message: 'Error: no room there' }));
+  expect(toast).toHaveBeenCalledWith('no room there');
   toast.mockRestore();
 });
 

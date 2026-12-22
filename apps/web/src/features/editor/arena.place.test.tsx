@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import * as notify from '../../lib/notify/slice';
 import { useArena } from './arena';
@@ -36,10 +36,29 @@ function openArena() {
     send,
     place: () => act(() => result.current.place(point)),
     /** The game's own arena refuses a change it was sent, the last one unless told otherwise. */
-    refuse: (operationId = last()) => act(() => report({ phase: 'edit', operationId, message: 'no room there' })),
+    refuse: (operationId = last()) =>
+      act(() => report({ phase: 'edit', operationId, message: 'Error: no room there' })),
     closed: () => act(() => applied({ phase: 'close', operationId: last() })),
   };
 }
+
+describe('opening', () => {
+  it('shows what is placed, once, with nothing picked', async () => {
+    const { arena, closed, place, send } = openArena();
+    await place();
+    const { layout } = arena();
+    act(() => arena().close());
+    // The game has not left the arena yet.
+    act(() => arena().open());
+    expect(send).toHaveBeenLastCalledWith({ phase: 'close', layout });
+    closed();
+    send.mockClear();
+    act(() => arena().open());
+    act(() => arena().open());
+    expect(send.mock.calls).toEqual([[{ phase: 'edit', layout }]]);
+    expect(arena()).toMatchObject({ active: true, playing: false, selected: undefined, layout });
+  });
+});
 
 describe('placing', () => {
   it('is one change to the layout and gives the new thing’s id', async () => {
@@ -100,13 +119,18 @@ describe('placing', () => {
 });
 
 describe('a change the game refuses after it was made', () => {
-  it('leaves the new thing out again and shows the game the layout before it', async () => {
+  let toast: MockInstance<typeof notify.pushToast>;
+  beforeEach(() => void (toast = vi.spyOn(notify, 'pushToast').mockImplementation(() => undefined)));
+  afterEach(() => toast.mockRestore());
+
+  it('leaves the new thing out again, shows the game the layout before it, and gives the game’s reason', async () => {
     const { arena, last, place, refuse, send } = openArena();
     await place();
     const before = structuredClone(arena().layout);
     await place();
     refuse();
-    expect(arena()).toMatchObject({ layout: before, error: 'Could not update the arena. Try again.' });
+    expect(arena()).toMatchObject({ layout: before, error: undefined });
+    expect(toast.mock.calls).toEqual([['no room there']]);
     expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: before });
     // The game can refuse that layout too: there is nothing left to take back, so nothing more is sent.
     const again = last();
@@ -139,14 +163,12 @@ describe('a change the game refuses after it was made', () => {
   });
 
   it('stays out when the arena opens again, if it was closed meanwhile', async () => {
-    const toast = vi.spyOn(notify, 'pushToast').mockImplementation(() => undefined);
     const { arena, closed, last, place, refuse, send } = openArena();
     await place();
     const edit = last();
     act(() => arena().close());
     refuse(edit);
-    expect(toast).toHaveBeenCalledWith('Could not update the arena. Try again.');
-    toast.mockRestore();
+    expect(toast.mock.calls).toEqual([['no room there']]);
     closed();
     act(() => arena().select(slime));
     expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [] });

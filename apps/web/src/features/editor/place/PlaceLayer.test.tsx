@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useCanvasView } from '../canvas-view';
-import { asset, openEditor, pointer, stubAssets } from './place.testing';
+import { arenaCategories, asset, openEditor, pointer, stubAssets } from './place.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 vi.mock('../../../lib/api/session', () => ({
@@ -59,6 +59,47 @@ const nothingPlaced = ({ arena, sessionStore }: Editor) => {
   expect(scout()).toHaveAttribute('aria-pressed', 'false');
 };
 
+describe('the arena', () => {
+  const mix = { id: 'mix', label: 'Mix', kind: 'controls' as const, controls: [] };
+  const sound = { id: 'sound', label: 'Sound', icon: 'music-note' as const, subcategories: [mix] };
+  const categories = [...arenaCategories, sound];
+  const category = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const sent = ({ frame }: Editor) => frame.editorArena.mock.calls.map(([{ phase }]) => phase);
+
+  it('is on screen while its category is open, and with it again what was placed there', async () => {
+    const editor = openEditor({ categories });
+    expect(sent(editor)).toEqual(['edit']);
+    expect(editor.arena()).toMatchObject({ active: true, selected: undefined, layout: [] });
+    fireEvent.click(scout());
+    fireEvent.click(surface(), { clientX: 100, clientY: 244 });
+    await wait(50);
+    const { layout } = editor.arena();
+    expect(layout).toHaveLength(1);
+    category('Sound');
+    expect(editor.arena().active).toBe(false);
+    category('Arena');
+    expect(sent(editor).at(-1)).toBe('close');
+    editor.closed();
+    expect(editor.frame.editorArena).toHaveBeenLastCalledWith({ phase: 'edit', layout });
+  });
+
+  it.each([
+    ['while the game runs', { bar: { playing: true } }],
+    ['while Play is not available', { bar: { disabled: true } }],
+    ['for someone who can only look', { session: { readOnly: true } }],
+  ])('stays shut %s', (_when, props) => {
+    expect(sent(openEditor({ categories, ...props }))).toEqual([]);
+  });
+
+  it('leaves a linked scene in sight until its category is opened', () => {
+    const editor = openEditor({ categories, editorSearch: 'scene=crypt' });
+    expect(sent(editor)).toEqual([]);
+    category('Sound');
+    category('Arena');
+    expect(sent(editor)).toEqual(['edit']);
+  });
+});
+
 describe('a card carried by a finger', () => {
   it('lifts after a long press, folds the tools, and lands above the finger as the one selected thing', async () => {
     const editor = openEditor();
@@ -108,7 +149,6 @@ describe('a card carried by a finger', () => {
     await wait(500);
     finger.up(60, 690);
     nothingPlaced(editor);
-    expect(editor.arena().active).toBe(false);
   });
 
   it('keeps the cards from scrolling once it is lifted, and the browser’s menu away', async () => {

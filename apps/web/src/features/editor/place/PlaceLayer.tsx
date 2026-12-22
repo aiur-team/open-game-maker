@@ -28,6 +28,7 @@ export function PlaceLayer() {
   const studio = useRef<HTMLCanvasElement>(null);
   const card = target?.ready ? target.card : undefined;
   const figure = useFigure(near ?? card, studio);
+  useOpenArena();
   useSpot(target, card, aim);
   usePutDownKey(target, card !== undefined && !dragging);
   useSelectionInLayout();
@@ -167,6 +168,25 @@ function Moving({ figure }: { figure: Figure }) {
   return (
     <canvas ref={canvas} width={figure.width} height={figure.height} className={figure.pixel ? 'px' : undefined} />
   );
+}
+
+/**
+ * The arena is on screen while its category is open and the game is not running (V2CellarArena). A link to a scene shows
+ * that scene until the creator opens a category.
+ */
+function useOpenArena() {
+  const { category, scene, playing, editor } = useEditorShell();
+  const { arena, bar, session } = editor;
+  const linked = useRef(scene);
+  if (category?.canvas !== 'arena') linked.current = undefined;
+  const free = arena?.available && !arena.recoveryRequired && !bar.disabled && !session.readOnly;
+  const missing =
+    category?.canvas === 'arena' && (scene === undefined || scene !== linked.current) && !playing && !arena?.active;
+  const latest = useRef(arena);
+  latest.current = arena;
+  useEffect(() => {
+    if (free && missing) latest.current?.open();
+  }, [free, missing]);
 }
 
 /** Asks the game about the point under the card: one question at a time, always about the newest. */

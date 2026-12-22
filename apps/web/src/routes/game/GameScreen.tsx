@@ -1610,11 +1610,16 @@ export function GameScreen({
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
-    if (currentArena.active && !currentArena.playing) currentArena.play();
+    // Editor v2 opens the arena by itself, so while nothing is placed in it Play goes on with the creator's own run.
+    const empty = currentArena.layout.length === 0 && usesEditorShell(frameState.manifest);
+    if (currentArena.active && !currentArena.playing && !empty) currentArena.play();
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
       void requestMode('play');
-    else setEditorPlaying(true);
-  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
+    else {
+      currentArena.close();
+      setEditorPlaying(true);
+    }
+  }, [editorPlaying, frameState.manifest, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -2401,7 +2406,7 @@ export function GameScreen({
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
     onPlay: playFromEditor,
     playing: previewPlaying,
-    onEdit: () => [arena.close(), setEditorPlaying(false)],
+    onEdit: () => [editorShell && arena.playing ? arena.reset() : arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
     onBack: panelEditor || editorShell ? () => void navigate('/all') : undefined,
     title: game.data?.title,

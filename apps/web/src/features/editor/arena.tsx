@@ -32,6 +32,8 @@ export type ArenaControls = {
   focusSuspended?: boolean;
   recoveryRequired: boolean;
   error?: string;
+  /** Show the arena, with what is placed in it. */
+  open(): void;
   /** Pick what to place. An approved asset is placed under its subcategory, which `enemy` then names. */
   select(enemy: Enemy, asset?: string): void;
   /** Put the picked card down; the arena stays open. */
@@ -183,7 +185,7 @@ export function useArena(
         if (state.frame !== frame || !failure.operationId) return;
         const before = replaced.current.get(failure.operationId);
         if (before) {
-          takeBack(before);
+          takeBack(before, failure.message);
           return;
         }
         const pendingOperation = pendingOperations.current.get(failure.operationId);
@@ -363,17 +365,16 @@ export function useArena(
         }
       : undefined;
   };
-  /** The game refused a change after it was made: go back to the layout before it, here and in the game. */
-  const takeBack = (before: ArenaPlacement[]) => {
+  /** The game refused a change after it was made: say why, and go back to the layout before it, here and in the game. */
+  const takeBack = (before: ArenaPlacement[], reason: string) => {
     const state = current.current;
     // Changes sent after it were built on it.
     replaced.current.clear();
     state.layout = before;
     setLayout(before);
-    if (state.playing || state.recoveryRequired) return;
-    if (state.active) send('edit', before);
-    else pushToast(UPDATE_FAILED);
-    setError(UPDATE_FAILED);
+    // An error a game throws arrives with its class in front of the words.
+    pushToast(reason.replace(/^\w*Error: /u, '') || UPDATE_FAILED);
+    if (state.active && !state.playing && !state.recoveryRequired) send('edit', before);
   };
   const reportPlacementError = (message: string) => {
     setError(message);
@@ -419,6 +420,19 @@ export function useArena(
     setPlaying(false);
   };
   resetRef.current = resetArena;
+  /** Gets the arena on screen for editing; the change to its layout is the caller's to send. */
+  const enter = () => {
+    const state = current.current;
+    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
+    state.closing = false;
+    if (state.active) return true;
+    state.arenaSession += 1;
+    state.frame.setMode('edit');
+    setPlaying(false);
+    state.active = true;
+    setActive(true);
+    return true;
+  };
   useHoldToReset(playing, menuOpen, resetRef);
   return {
     active,
@@ -430,18 +444,17 @@ export function useArena(
     focusSuspended: menuOpen,
     recoveryRequired,
     error,
+    open() {
+      if (current.current.active || !enter()) return;
+      setError(undefined);
+      send('edit', current.current.layout);
+    },
     select(enemy, asset) {
+      if (!enter()) return;
       const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      if (!state.active) state.arenaSession += 1;
-      state.closing = false;
-      state.frame.setMode('edit');
-      setPlaying(false);
-      state.active = true;
-      setActive(true);
       state.selected = { ...enemy, asset };
       setSelected(state.selected);
-      if (!state.recoveryRequired) setError(undefined);
+      setError(undefined);
       send('edit', state.layout);
     },
     disarm() {
@@ -449,17 +462,7 @@ export function useArena(
       setSelected(undefined);
     },
     remove(id) {
-      const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      state.closing = false;
-      if (!state.active) {
-        state.arenaSession += 1;
-        state.frame.setMode('edit');
-        setPlaying(false);
-        state.active = true;
-        setActive(true);
-      }
-      commit(state.layout.filter((entry) => entry.id !== id));
+      if (enter()) commit(current.current.layout.filter((entry) => entry.id !== id));
     },
     play() {
       if (
