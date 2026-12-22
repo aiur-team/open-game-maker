@@ -17,6 +17,19 @@ const roles = ['player', 'maker', 'admin'] as const;
 const fixed = (role: string) => `qa-health-${role}@app.example.test`;
 const at = '2026-12-22T10:00:00.000Z';
 
+/** Which accounts the check opens each game with, read from a copy of the database as on the host. */
+function checkedRoles(dir: string, database: Uint8Array): Record<string, string[]> {
+  const path = join(dir, 'ogm.sqlite3');
+  writeFileSync(path, database);
+  const script = `import { healthRows } from ${JSON.stringify(inventory)};
+    const { rows } = healthRows(process.argv[1], false);
+    process.stdout.write(JSON.stringify(Object.fromEntries(rows.map(({ id, roles }) => [id, roles]))));`;
+  // eslint-disable-next-line no-restricted-properties -- the host's script inherits the test's PATH and temp root.
+  const env = { ...process.env, OGM_ENV_DIR: dir };
+  const args = ['--input-type=module', '-e', script, path];
+  return JSON.parse(execFileSync(process.execPath, args, { env, encoding: 'utf8' })) as Record<string, string[]>;
+}
+
 async function host() {
   const deps = makeDeps();
   const { app } = await makeApp(deps);
@@ -99,18 +112,7 @@ async function host() {
       .values({ ...choice, id: `a_${gameId}`, actorId: 'u_owner', createdAt: at })
       .run();
   };
-  /** Which accounts the check opens each game with, read from a copy of the database as on the host. */
-  const checked = (): Record<string, string[]> => {
-    const path = join(dir, 'ogm.sqlite3');
-    writeFileSync(path, deps.sqlite.serialize());
-    const script = `import { healthRows } from ${JSON.stringify(inventory)};
-      const { rows } = healthRows(process.argv[1], false);
-      process.stdout.write(JSON.stringify(Object.fromEntries(rows.map(({ id, roles }) => [id, roles]))));`;
-    // eslint-disable-next-line no-restricted-properties -- the host's script inherits the test's PATH and temp root.
-    const env = { ...process.env, OGM_ENV_DIR: dir };
-    const args = ['--input-type=module', '-e', script, path];
-    return JSON.parse(execFileSync(process.execPath, args, { env, encoding: 'utf8' })) as Record<string, string[]>;
-  };
+  const checked = () => checkedRoles(dir, deps.sqlite.serialize());
   /** Which accounts find the game in their list and may open it. */
   const letIn = async (id: string) => {
     const answers = await Promise.all(
