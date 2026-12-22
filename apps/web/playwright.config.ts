@@ -31,6 +31,9 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: shardMatches ?? '**/*.spec.ts',
   fullyParallel: true,
+  // Playwright's default is half the cores. Pages leave CI's four cores mostly idle since #3637, so use one more.
+  // eslint-disable-next-line no-restricted-properties
+  ...(process.env.CI ? { workers: 3 } : {}),
   reporter: [['list'], ['./e2e/support/setup-reporter.ts']],
   // Context setup shares the test timeout and can be slow on CI runners; it must also leave room for slow expects.
   timeout: 120_000,

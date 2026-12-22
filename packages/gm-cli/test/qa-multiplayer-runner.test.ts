@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,7 +21,7 @@ vi.mock('@ogm/gm-verify', () => ({ sideBySide: mocks.sideBySide, rendererString:
 import { withinDeadline } from '../src/qa-multiplayer-record.js';
 import { qaMultiplayer } from '../src/qa-multiplayer.js';
 
-function browserFixture(closeError = false, route = vi.fn()): Pair<QaBrowser> {
+function browserFixture(closeError = false): Pair<QaBrowser> {
   const create = async () => {
     const page = {
       setDefaultTimeout: vi.fn(),
@@ -31,7 +31,6 @@ function browserFixture(closeError = false, route = vi.fn()): Pair<QaBrowser> {
       screencast: { start: mocks.startRecording, stop: mocks.stopRecording },
     };
     return {
-      route,
       newPage: async () => page,
       close: vi.fn(async () => {
         if (closeError) throw new Error('close failed');
@@ -47,7 +46,8 @@ const options = () => ({
   accountDomain: 'example.test',
   proxy: 'http://127.0.0.1:12345',
   slug: 'blobs',
-  states: ['maker.json', 'player.json'] as [string, string],
+  roles: ['maker', 'player'] as const,
+  states: ['maker.json', 'player.json'],
   out: mkdtempSync(join(tmpdir(), 'multiplayer-runner-')),
 });
 const attack = { id: 'epoch:1:1:attack', from: 0, to: 1 };
@@ -75,7 +75,12 @@ it('writes a passing report only after both account, match and capture checks su
   expect(mocks.startRecording).toHaveBeenCalledWith(
     expect.objectContaining({ fps: 60, size: { width: 780, height: 1688 } }),
   );
-  expect(journey.play).toHaveBeenCalledExactlyOnceWith(expect.anything(), { match: 0, reload: false });
+  expect(journey.play).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+    match: 0,
+    reload: false,
+    players: 2,
+    first: 0,
+  });
   expect(result).toMatchObject({ build: 'build_01TEST', renderers: ['Test GPU', 'Test GPU'] });
   expect(result.checks.map((check) => check.name)).toContain('crossed attack and both end screens');
   expect(mocks.joinRoom).toHaveBeenCalledOnce();
@@ -225,24 +230,37 @@ it("reports a journey's own problems and does not start a rematch after one", as
   expect(journey.rematch).not.toHaveBeenCalled();
 });
 
-it("keeps a remote player off this machine's proxy and still refuses public hosts", async () => {
-  const route = vi.fn();
-  const blocked = { count: 0 };
-  const [host] = browserFixture();
-  const [player] = browserFixture(false, route);
+it('shares the code of its room and tells the journey how many players to expect', async () => {
+  const roomFile = join(mkdtempSync(join(tmpdir(), 'multiplayer-room-')), 'room-code');
+  mocks.joinRoom.mockImplementation(async (_pages: unknown, { share }: { share(code: string): void }) =>
+    share('Ab3_-x'),
+  );
   const journey: MultiplayerJourney = {
     install: vi.fn(),
-    play: vi.fn(async () => {
-      const [matches, handle] = route.mock.calls[0]!;
-      expect(matches(new URL('http://127.0.0.1:4317/api'))).toBe(false);
-      expect(matches(new URL('https://weaver.makeopen.games/'))).toBe(true);
-      await handle({ abort: vi.fn() });
-      return { attacks: [attack, attack] as Pair<typeof attack>, ended: [true, true] as Pair<boolean> };
-    }),
+    play: vi.fn(async () => ({ attacks: [attack, attack], ended: [true, true] })),
   };
-  const result = await qaMultiplayer([host, player], { ...options(), journey, blocked, remote: true });
-  expect(vi.mocked(host.newContext).mock.calls[0]![0]).toHaveProperty('proxy');
-  expect(vi.mocked(player.newContext).mock.calls[0]![0]).not.toHaveProperty('proxy');
-  expect(mocks.startRecording.mock.calls[1]![0]).toMatchObject({ size: { width: 390, height: 844 } });
-  expect(result.checks.find((check) => check.name === 'no public app traffic')?.ok).toBe(false);
+  await qaMultiplayer(browserFixture(), { ...options(), journey, players: 4, roomFile });
+  expect(readFileSync(roomFile, 'utf8')).toBe('Ab3_-x\n');
+  expect(statSync(roomFile).mode & 0o777).toBe(0o600);
+  expect(mocks.joinRoom).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ players: 4, first: 0 }));
+  expect(journey.play).toHaveBeenCalledWith(expect.anything(), { match: 0, reload: false, players: 4, first: 0 });
+});
+
+it('joins with the code another machine sends, uses it once, and numbers its players after that machine', async () => {
+  const roomFile = join(mkdtempSync(join(tmpdir(), 'multiplayer-room-')), 'room-code');
+  const journey: MultiplayerJourney = {
+    install: vi.fn(),
+    play: vi.fn(async () => ({ attacks: [attack, attack], ended: [true, true] })),
+  };
+  const run = qaMultiplayer(browserFixture(), { ...options(), journey, players: 4, join: true, roomFile });
+  setTimeout(() => writeFileSync(roomFile, 'Ab3_-x\n'), 50);
+  const result = await run;
+  expect(result.verdict).toBe('pass');
+  expect(existsSync(roomFile)).toBe(false);
+  expect(mocks.joinRoom).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ players: 4, first: 2, code: 'Ab3_-x' }),
+  );
+  expect(readdirSync(result.out).filter((file) => file.endsWith('.webm'))).toEqual(['player-3.webm', 'player-4.webm']);
+  expect(readFileSync(join(result.out, 'report.json'), 'utf8')).not.toContain('Ab3_-x');
 });
