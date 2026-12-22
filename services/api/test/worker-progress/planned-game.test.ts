@@ -156,21 +156,22 @@ async function setup(jobs: Filed[], issues = ISSUES) {
     });
   });
   deps.registry.workRunner = { read } as unknown as WorkRunner;
-  deps.registry.trackerTicket = async () => null;
+  const rows = Object.entries(issues).map(([number, issue]) => ({
+    ticket: number,
+    title: issue.title,
+    labels: issue.labels,
+    closedAt: issue.state ? AT : null,
+    updatedAt: AT,
+    outcome: issue.reason === 'completed' ? 'Completed' : 'Closed',
+    url: `https://github.com/fixture/shared/issues/${number}`,
+  }));
   deps.registry.trackerTickets = async (_repo, state) => ({
     stale: false,
-    tickets: Object.entries(issues)
-      .filter(([, issue]) => (issue.state ?? 'open') === state)
-      .map(([number, issue]) => ({
-        ticket: number,
-        title: issue.title,
-        labels: issue.labels,
-        closedAt: issue.state ? AT : null,
-        updatedAt: AT,
-        outcome: issue.reason === 'completed' ? 'Completed' : 'Closed',
-        url: `https://github.com/fixture/shared/issues/${number}`,
-      })),
+    tickets: rows.filter(({ closedAt }) => (closedAt ? 'closed' : 'open') === state),
   });
+  // Like the real lookup, it answers with a closed ticket only when asked to.
+  deps.registry.trackerTicket = async (_repo, id, options) =>
+    rows.find(({ ticket, closedAt }) => ticket === id && (options?.includeClosed || !closedAt)) ?? null;
   // Off means no request reaches a daemon: a read that asked for a client would fail here.
   deps.aiurClientForGame = vi.fn(async (): Promise<AiurClient> => {
     throw new Error('aiur called');
@@ -183,16 +184,12 @@ async function setup(jobs: Filed[], issues = ISSUES) {
   return { deps, get, read };
 }
 
-/** Runs a read on fake time, letting `ms` pass before it must have answered. */
-async function after<T>(ms: number, read: () => Promise<T>): Promise<T> {
-  vi.useFakeTimers();
-  try {
-    const answer = read();
-    await vi.advanceTimersByTimeAsync(ms);
-    return await answer;
-  } finally {
-    vi.useRealTimers();
-  }
+/** GitHub fails every read of titles and labels, though not the runner's own. */
+function failTracker({ registry }: { registry: Awaited<ReturnType<typeof setup>>['deps']['registry'] }) {
+  const fail = async () => {
+    throw new Error('GitHub 502');
+  };
+  Object.assign(registry, { trackerTickets: fail, trackerTicket: fail });
 }
 
 const PLANNED = [REQUEST, STEP, EDIT];
@@ -226,20 +223,18 @@ describe('the Ticket tab while aiur is off', () => {
   });
 
   it('calls a step queued while only its own request holds it back', async () => {
+    const waiting = { title: 'Waiting', labels: ['game:firefly', 'agent:todo'], blockers: 1 };
+    const { get } = await setup(PLANNED, { ...ISSUES, 62: waiting, 64: waiting });
     // Every step of a real game starts so: queued, and blocked by its request's issue until a build slot is free.
-    const { get } = await setup(PLANNED, {
-      ...ISSUES,
-      62: { title: 'First playable', labels: ['game:firefly', 'agent:todo'], blockers: 1 },
-    });
     expect((await get('/tickets/62/detail')).body.status).toBe('queued');
     expect((await get('/build-order/plan')).body.tickets[0].status).toBe('queued');
+    // An edit has no such gate: what blocks it is another task, which its creator should know.
+    expect((await get('/tickets/64/detail')).body.status).toBe('blocked');
   });
 
   it('shows the scope without guessing a state when the labels cannot be read', async () => {
     const { get, deps } = await setup(PLANNED);
-    deps.registry.trackerTickets = async () => {
-      throw new Error('GitHub 502');
-    };
+    failTracker(deps);
     // Parked, queued and stopped differ only by label.
     expect((await get('/tickets/62/detail')).body).toMatchObject({
       status: 'unknown',
@@ -250,7 +245,14 @@ describe('the Ticket tab while aiur is off', () => {
   it('gives up on a read that never answers, so the tab can offer Retry', async () => {
     const { get, read } = await setup(PLANNED);
     read.mockImplementation(() => new Promise<never>(() => undefined));
-    expect((await after(10_000, () => get('/tickets/62/detail'))).status).toBe(503);
+    vi.useFakeTimers();
+    try {
+      const detail = get('/tickets/62/detail');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect((await detail).status).toBe(503);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads a timeline for the QA game only, which has its own stand-in for aiur', async () => {
@@ -345,6 +347,7 @@ describe('Build order while aiur is off', () => {
     expect(await steps(ids.owner, ids.game)).toEqual([62]);
     expect(await steps(ids.other, ids.dusk)).toEqual([71]);
     for (const path of ['/build-order', '/build-order/plan']) expect((await get(path, ids.other)).status).toBe(404);
+    expect((await get('/build-order/other')).status).toBe(404);
     // A game whose planner filed nothing has no plan, whatever else its repository holds.
     const unplanned = await setup([REQUEST, EDIT, DUSK]);
     expect((await unplanned.get('/build-order')).body).toEqual({ features: [], source: 'off' });
@@ -371,43 +374,25 @@ describe('Build order while aiur is off and GitHub is slow or failing', () => {
     expect(parsed.document.progress).toMatchObject({ total: 2, done: null, open: null, percent: null });
   });
 
-  it('knows a step that has just finished, though neither ticket list has it yet', async () => {
+  it('names a finished step without waiting for the list of everything that ever closed', async () => {
     const { get, deps } = await setup([REQUEST, STEP], {
       62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' },
     });
-    const [finished] = (await deps.registry.trackerTickets!({ owner: '', name: '' }, 'closed')).tickets;
-    // The open list dropped it, and the closed one is up to a minute old.
-    deps.registry.trackerTickets = async () => ({ stale: false, tickets: [] });
-    // Like the real lookup, this answers with a closed ticket only when asked to.
-    deps.registry.trackerTicket = async (_repo, _id, options) => (options?.includeClosed ? finished! : null);
-    expect((await get('/build-order/plan')).body).toMatchObject({
-      progress: { total: 1, done: 1, percent: 100 },
-      tickets: [{ title: 'First playable', status: 'done' }],
-    });
-    // Its labels no longer matter, so losing the lookup too costs the title and not the state.
-    deps.registry.trackerTicket = async () => {
-      throw new Error('GitHub 502');
-    };
-    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'done' }]);
-  });
-
-  it('waits for a slow ticket list instead of losing a step', async () => {
-    const { get, deps } = await setup([REQUEST, STEP]);
     const lists = deps.registry.trackerTickets!;
-    // A cold list pages through the whole repository, which can take longer than any one step's read may.
-    deps.registry.trackerTickets = async (repo, state) => {
-      await new Promise((resolve) => setTimeout(resolve, 12_000));
-      return lists(repo, state);
-    };
-    const { body } = await after(12_000, () => get('/build-order/plan'));
-    expect(body.tickets).toMatchObject([{ title: 'First playable: light five fireflies', status: 'planned' }]);
+    // With 2,000 closed tickets that list takes about 35 s, and the app's proxy gives up on an answer after 26 s.
+    deps.registry.trackerTickets = async (repo, state) =>
+      state === 'closed' ? new Promise<never>(() => undefined) : lists(repo, state);
+    const finished = { title: 'First playable', status: 'done' };
+    expect((await get('/build-order/plan')).body).toMatchObject({ progress: { percent: 100 }, tickets: [finished] });
+    expect((await get('/tickets/62/detail')).body).toMatchObject(finished);
+    // A closed step's state needs no labels, so without its row only the title is lost.
+    failTracker(deps);
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'done' }]);
   });
 
   it('does not call a step planned when its labels could not be read', async () => {
     const { get, deps } = await setup([REQUEST, STEP], { 62: { title: 'First playable', labels: ['agent:error'] } });
-    deps.registry.trackerTickets = async () => {
-      throw new Error('GitHub 502');
-    };
+    failTracker(deps);
     expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ number: 62, status: 'unknown' }]);
   });
 });

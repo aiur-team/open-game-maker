@@ -4,7 +4,7 @@ import { aiurOff } from '../app/aiur-switch.js';
 import type { AppDeps } from '../app/types.js';
 import type { TicketDetailView } from './detail.js';
 import type { ticketScope } from './scope.js';
-import { taskPlan } from './task-plan.js';
+import { plannedStep, taskPlan } from './task-plan.js';
 import type { TrackerTicket } from './tracker.js';
 
 type Repository = { owner: string; name: string };
@@ -164,17 +164,14 @@ const DETAIL_STATUS: Record<string, string> = {
 };
 
 /**
- * Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup, which
- * also finds a ticket that closed too recently to be in either list.
+ * Finds a game-scoped ticket's tracker row for its title, labels and link: in the shared open list, else by itself. The
+ * closed list pages through everything the repository ever finished (about 35 s for 2,000), too long for a screen to wait.
  */
 export async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
-  for (const state of ['open', 'closed'] as const) {
-    const snapshot = await deps.registry.trackerTickets!(repo, state).catch(() => null);
-    const found = snapshot?.tickets.find((item) => item.ticket === ticket);
-    if (found) return found;
-  }
+  const open = await deps.registry.trackerTickets!(repo, 'open').catch(() => null);
+  const found = open?.tickets.find((item) => item.ticket === ticket);
   const lookup = deps.registry.trackerTicket;
-  return lookup ? lookup(repo, ticket, { includeClosed: true }).catch(() => null) : null;
+  return found ?? (lookup ? lookup(repo, ticket, { includeClosed: true }).catch(() => null) : null);
 }
 
 /**
@@ -190,16 +187,16 @@ export async function workDetail(
   scope: Scope,
   ticket: string,
 ): Promise<TicketDetailView> {
-  const [facts, row] = await Promise.all([
-    withTimeout(runner.read(workRef(repo, ticket))),
-    trackerRow(deps, repo, ticket),
-  ]);
+  const job = scope.owned.get(ticket);
+  const [facts, row] = await withTimeout(
+    Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]),
+  );
   // Only its labels say whether a ticket that has not started is queued, parked or stopped, so it is never guessed.
   const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? (row ? 'queued' : 'unknown');
-  // Until a planned step starts, its request's own issue blocks it, so it reads as queued or parked, as in Build order.
-  const blocked = facts.blocked && facts.state === 'in_progress';
-  const held = facts.held && facts.state !== 'closed' && board !== 'parked';
-  const status = blocked ? 'blocked' : held ? 'held' : board;
+  const open = facts.state !== 'closed';
+  // Until a planner's step starts, its own request's issue blocks it. It reads as queued or parked, as in Build order.
+  const blocked = facts.blocked && !(facts.state === 'open' && plannedStep(deps.db, job));
+  const status = open && blocked ? 'blocked' : open && facts.held ? 'held' : board;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
@@ -221,6 +218,6 @@ export async function workDetail(
     media: [],
     mediaPending: 0,
     timeline: [],
-    plan: taskPlan(deps.db, scope.owned.get(ticket), Number(ticket)),
+    plan: taskPlan(deps.db, job, Number(ticket)),
   };
 }
