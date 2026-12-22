@@ -106,7 +106,7 @@ export function LoadingLayer({
       <div className="game-loading-cover">
         <Cover game={game} />
       </div>
-      {artKey !== '' && (
+      {artKey !== '' && artStatus !== 'error' && (
         <>
           {cover ? null : <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} fill />}
           <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} onStatus={setArtStatus} />

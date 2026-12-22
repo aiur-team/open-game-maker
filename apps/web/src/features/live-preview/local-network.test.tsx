@@ -134,11 +134,13 @@ describe('the loading screen', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('shows the way back as soon as somebody chooses Block', async () => {
-    render(<LoadingLayer game={art} />);
+  it('shows the way back as soon as somebody chooses Block, and no sign of the refused picture', async () => {
+    const { container } = render(<LoadingLayer game={art} />);
     await pass(4_100);
     await answer('denied');
+    fireEvent.error(container.querySelector('.game-loading-art img')!);
     expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.denied);
+    expect(container.querySelector('.game-loading-art')).toBeNull();
   });
 
   it.each<[string, PermissionState, string | undefined]>([

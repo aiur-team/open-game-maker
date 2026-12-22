@@ -31,6 +31,7 @@ test.afterEach(() => {
  */
 test('tells a private games host from a public one and from a server that is off', async ({ page, browser }, info) => {
   test.skip(info.project.name !== 'desktop', 'the browser answers the same way at every size');
+  test.skip(process.platform === 'darwin', 'a Mac has no second address of its own');
   const { outputFiles } = await build({
     stdin: {
       contents: `export { localNetworkQuestion } from './src/features/live-preview/local-network';`,
