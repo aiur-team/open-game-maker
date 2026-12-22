@@ -20,7 +20,7 @@
   display: none;
 }
 /* An open task has its own message box in this place: words typed there go to that task's agent. */
-body:has(.ticket-chat aiur-composer) .executor-chat-bar:not(:has(.executor-point-name)) {
+body:has(:is(.ticket-chat, .job-conversation-models) aiur-composer) .executor-chat-bar:not(:has(.executor-point-name)) {
   display: none;
 }
 .executor-chat-bar > .ogm-glass-orb {
