@@ -77,7 +77,9 @@ export function frameEntryHtml(runtimeKey: string, integrity: string): string {
   }
   window.addEventListener('message', initialize);
 })();`;
-  return `<!doctype html><meta charset="utf-8"><script id="ogm-frame-runtime" src="${runtimeKey}" integrity="${integrity}" crossorigin="anonymous"></script><script>${script}</script>`;
+  // Tells the app that this page arrived, before the browser starts on the runtime: that can take over 30 s (#3767).
+  const arrived = `<script>document.currentScript.remove();window.parent.postMessage({type:'ogm.frame.page'},'*');</script>`;
+  return `<!doctype html><meta charset="utf-8">${arrived}<script id="ogm-frame-runtime" src="${runtimeKey}" integrity="${integrity}" crossorigin="anonymous"></script><script>${script}</script>`;
 }
 
 type FrameObject = { key: string; bytes: Buffer };

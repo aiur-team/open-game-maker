@@ -132,6 +132,9 @@ const errorResponse = (status: number) =>
     },
   });
 
+/** Tells the app that this page arrived, before the browser starts on the runtime: that can take over 30 s (#3767). */
+const PAGE_ARRIVED = `<script>document.currentScript.remove();window.parent.postMessage({type:'ogm.frame.page'},'*');</script>`;
+
 /** Public, unprivileged bootstrap: the proof binds a parent-owned port, never an asset request. */
 export async function frameBootstrap(
   request: Request,
@@ -202,7 +205,7 @@ export async function frameBootstrap(
   return new Response(
     `<!doctype html><meta charset="utf-8">${
       external
-        ? `<script id="ogm-frame-runtime" src="${runtimeUrl}" integrity="${external.integrity}" crossorigin="anonymous"></script>`
+        ? `${PAGE_ARRIVED}<script id="ogm-frame-runtime" src="${runtimeUrl}" integrity="${external.integrity}" crossorigin="anonymous"></script>`
         : `<script>${runtimeScript}</script>`
     }<script>${script}</script>`,
     {

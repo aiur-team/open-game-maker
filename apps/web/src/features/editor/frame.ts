@@ -366,12 +366,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       firstFrameTimer.clear();
       loadTerminal = true;
       loadStallTimer.clear();
-      const load = current.load ?? { phase: 'ready' as const, loaded: 0, total: 0, done: false };
-      current = {
-        ...current,
-        firstFrame: current.firstFrame,
-        load: { ...load, done: true },
-      };
+      const load = current.load ?? { phase: 'ready' as const, loaded: 0, total: 0 };
+      current = { ...current, load: { ...load, done: true } };
       // Shader compilation can continue after asset loading; production has taken over 24 seconds to draw.
       armFirstFrameTimer(60_000);
       publish();
@@ -383,15 +379,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     firstFrameTimer.clear();
     lastLoadProgress = event.payload;
     loadStallTimer.arm(stallLoad, 20_000);
-    current = {
-      ...current,
-      load: {
-        phase: event.payload.phase,
-        loaded: event.payload.loaded,
-        total: event.payload.total,
-        done: false,
-      },
-    };
+    const { phase, loaded, total } = event.payload;
+    current = { ...current, load: { phase, loaded, total, done: false } };
     publish();
   };
   const observeOrigin = (event: MessageEvent) => {
@@ -604,6 +593,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
       },
       onLoad: handleLoad,
+      onAssetProgress: () => {
+        // A slow connection is not a stalled one: while bytes arrive, both limits start again.
+        loadStallTimer.refresh();
+        firstFrameTimer.refresh();
+      },
       onSceneStartupProgress: () => {
         if (loadStallTimer.active()) loadStallTimer.arm(stallLoad, 20_000);
       },

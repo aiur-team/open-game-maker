@@ -136,9 +136,9 @@ export class HostBridge {
   }
 
   /** Reset the startup idle timer only for a bounded authenticated asset boot. */
-  noteAuthenticatedBootProgress(): void {
+  noteAuthenticatedBootProgress(timeoutMs?: number): void {
     if (this.closed || this.readyPayload || this.authenticatedBootDeadline === undefined) return;
-    this.armReadyTimer();
+    this.armReadyTimer(timeoutMs);
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
