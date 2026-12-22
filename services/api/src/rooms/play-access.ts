@@ -31,8 +31,9 @@ export function requireJoinAccess(deps: AppDeps, principal: RoomPrincipal, game:
   try {
     requirePlayAccess(deps, principal, game);
   } catch (error) {
-    if (!(error instanceof HttpError) || error.code !== 'private_game') throw error;
-    if (!hasUnopenedInvitation(deps.db, principal.userId, game.id, nowMs)) throw error;
+    // An opened invitation lets them into a private game and into one that is not out yet.
+    const opens = error instanceof HttpError && ['private_game', 'coming_soon'].includes(error.code);
+    if (!opens || !hasUnopenedInvitation(deps.db, principal.userId, game.id, nowMs)) throw error;
     throw new HttpError(403, 'invite_unopened');
   }
 }

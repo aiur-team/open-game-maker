@@ -7,17 +7,20 @@ import { acceptInvitation, createInvitation } from '../src/invites/invites.js';
 import { createRoomInvitation } from '../src/rooms/rooms.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
-const person = (name: string, capability: TestUser['capability'] = 'player'): TestUser => ({
+const person = (name: string, role: Partial<Pick<TestUser, 'capability' | 'platformRole'>> = {}): TestUser => ({
   kind: 'user',
   userId: `u-${name}`,
   email: `${name}@example.com`,
   displayName: name,
   platformRole: 'none',
-  capability,
+  capability: 'player',
+  ...role,
 });
-const host = person('host', 'creator');
+const host = person('host', { capability: 'creator' });
 const friend = person('friend');
 const stranger = person('stranger');
+const editor = person('editor', { capability: 'creator' });
+const admin = person('admin', { platformRole: 'admin' });
 const { allowedUsers, gameAccess, gameGrants, games, invitations, roomMembers, rooms, user } = schema;
 
 /** The room of a private game, and a friend who is signed in but may not play that game yet. */
@@ -25,8 +28,8 @@ async function setup() {
   const deps = makeDeps();
   const now = new Date();
   const createdAt = now.toISOString();
-  installUsers(deps, [host, friend, stranger]);
-  for (const { userId, email, displayName } of [friend, stranger]) {
+  installUsers(deps, [host, friend, stranger, editor, admin]);
+  for (const { userId, email, displayName } of [friend, stranger, editor]) {
     const account = { id: userId, email: email.toUpperCase(), name: displayName, emailVerified: true };
     deps.db
       .insert(user)
@@ -46,6 +49,8 @@ async function setup() {
     .values({ ...room, ownerId: host.userId, createdAt })
     .run();
   const { url, code } = await createRoomInvitation(deps, host, 'room-1', {});
+  /** A link to the room that is for the friend alone, which opens no game. */
+  const inviteToRoom = async () => (await createRoomInvitation(deps, host, 'room-1', { email: friend.email })).url;
   const { app } = await makeApp(deps);
   const join = async (reference: string) => {
     const response = await app.request(`/api/v1/join/${reference}`, { headers: asUser(friend.userId) });
@@ -53,7 +58,8 @@ async function setup() {
   };
   const invite = ({ gameId = 'g-1', email = friend.email, nowMs = Date.now() } = {}) =>
     createInvitation(deps, actorFromPrincipal(host), { kind: 'play', email, gameId }, { nowMs, delivery: 'link' });
-  return { db: deps.db, deps, invite, byLink: () => join(url.split('/').at(-1)!), byCode: () => join(code!) };
+  const byLink = (link = url) => join(link.split('/').at(-1)!);
+  return { db: deps.db, deps, invite, inviteToRoom, byLink, byCode: () => join(code!) };
 }
 type World = Awaited<ReturnType<typeof setup>>;
 
@@ -69,6 +75,22 @@ describe('a room link opened before the invitation in the email (#3963)', () => 
 
     await acceptInvitation(deps, token, friend.userId);
     expect(await byLink()).toMatchObject({ status: 200, body: { roomId: 'room-1' } });
+  });
+
+  it('says so for a game that is not out yet too, which an opened invitation also lets the friend into', async () => {
+    const { db, deps, invite, byLink } = await setup();
+    db.update(games).set({ releaseState: 'coming_soon' }).run();
+    expect(await byLink()).toEqual({ status: 403, body: { error: 'coming_soon' } });
+    const { token } = await invite();
+    expect(await byLink()).toEqual({ status: 403, body: { error: 'invite_unopened' } });
+
+    await acceptInvitation(deps, token, friend.userId);
+    expect(await byLink()).toMatchObject({ status: 200, body: { roomId: 'room-1' } });
+  });
+
+  it('answers as ever when the friend was only invited to the room, by the link itself', async () => {
+    const { inviteToRoom, byLink } = await setup();
+    expect(await byLink(await inviteToRoom())).toEqual({ status: 403, body: { error: 'private_game' } });
   });
 
   it.each<[string, (world: World) => unknown]>([
@@ -110,9 +132,9 @@ describe('a room link opened before the invitation in the email (#3963)', () => 
 
 describe('the people a game was offered to by email, in its access list (#3967)', () => {
   /** The addresses the owner's Access page shows as invited, and how often it lists the friend with a switch. */
-  const access = async ({ deps }: World, reader = host) => {
+  const access = async ({ deps }: World) => {
     const { app } = await makeApp(deps);
-    const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(reader.userId) });
+    const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(host.userId) });
     const body = (await response.json()) as { users?: { email: string }[]; invited?: string[] };
     const listed = body.users?.filter(({ email }) => email === friend.email).length;
     return { status: response.status, invited: body.invited, listed };
@@ -131,6 +153,7 @@ describe('the people a game was offered to by email, in its access list (#3967)'
 
   it.each<[string, (world: World) => unknown]>([
     ['the invitation is for another game', ({ invite }) => invite({ gameId: 'g-2' })],
+    ['it is only for a room of the game', ({ inviteToRoom }) => inviteToRoom()],
     ['it has expired', ({ invite }) => invite({ nowMs: Date.now() - 73 * 60 * 60 * 1000 })],
     [
       'it was withdrawn',
@@ -139,10 +162,17 @@ describe('the people a game was offered to by email, in its access list (#3967)'
         db.update(invitations).set({ revokedAt: new Date().toISOString() }).where(eq(invitations.id, id)).run();
       },
     ],
+    [
+      'it was opened, and an admin has removed the friend since',
+      async ({ db, deps, invite }) => {
+        await acceptInvitation(deps, (await invite()).token, friend.userId);
+        db.delete(allowedUsers).where(eq(allowedUsers.email, friend.email)).run();
+      },
+    ],
   ])('leaves an address out when %s', async (_name, prepare) => {
     const world = await setup();
     await prepare(world);
-    expect(await access(world)).toMatchObject({ invited: [] });
+    expect(await access(world)).toEqual({ status: 200, invited: [], listed: 0 });
   });
 
   it('does not name an address twice that the list already holds', async () => {
@@ -155,11 +185,31 @@ describe('the people a game was offered to by email, in its access list (#3967)'
     expect(await access(world)).toEqual({ status: 200, invited: [], listed: 1 });
   });
 
-  it('tells nobody but the owner', async () => {
+  it('tells nobody but the owner, not even others who may open the game', async () => {
     const world = await setup();
-    await world.invite();
-    const refused = await access(world, stranger);
-    expect(refused.status).not.toBe(200);
-    expect(refused.invited).toBeUndefined();
+    const { token } = await world.invite();
+    await acceptInvitation(world.deps, token, friend.userId);
+    await world.invite({ email: stranger.email });
+    const edits = { gameId: 'g-1', email: editor.email, access: 'edit', updatedBy: host.userId } as const;
+    world.db
+      .insert(gameAccess)
+      .values({ ...edits, updatedAt: new Date().toISOString() })
+      .run();
+    expect(await access(world)).toMatchObject({ status: 200, invited: [stranger.email] });
+
+    const { app } = await makeApp(world.deps);
+    for (const [reader, status, error] of [
+      [friend, 403, 'not_owner'],
+      [editor, 403, 'not_owner'],
+      [admin, 403, 'not_owner'],
+      [stranger, 404, 'game_not_found'],
+    ] as const) {
+      const response = await app.request('/api/v1/games/g-1/access', { headers: asUser(reader.userId) });
+      expect({ reader: reader.displayName, status: response.status, body: await response.json() }).toEqual({
+        reader: reader.displayName,
+        status,
+        body: { error },
+      });
+    }
   });
 });
