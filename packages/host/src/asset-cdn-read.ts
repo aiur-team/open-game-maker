@@ -9,8 +9,11 @@ const CDN_PATH = /^a\/([0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
 const REWRITABLE = /\.(?:html|js|mjs|css|json|svg)$/u;
 /** A CDN that sends nothing for this long is treated as down, so the request still has time to reach the NUC. */
 const CDN_IDLE_MS = 8_000;
-/** A CDN slower than this overall is treated as down too: a trickle must not hold off the NUC forever. */
-const CDN_MIN_BYTES_PER_MS = 32;
+/**
+ * Fewer bytes than this in that time are a dripping connection: they must not hold off the NUC forever. This is no
+ * minimum speed for the file. A slow phone shares its connection between a game's files, so each comes slowly (#3800).
+ */
+const CDN_DRIP_BYTES = 4_096;
 
 /** An https directory URL with no query, fragment or credentials. */
 export function validCdnRoot(value: string): boolean {
@@ -48,11 +51,13 @@ export async function readCdnBlob(
   };
   signal.addEventListener('abort', stop, { once: true });
   let idle = setTimeout(stop, CDN_IDLE_MS);
-  const deadline = setTimeout(stop, CDN_IDLE_MS + limit / CDN_MIN_BYTES_PER_MS);
+  let enough = 0;
   const alive = (received: number) => {
+    progress(received, size);
+    if (received < enough) return;
+    enough = received + CDN_DRIP_BYTES;
     clearTimeout(idle);
     idle = setTimeout(stop, CDN_IDLE_MS);
-    progress(received, size);
   };
   try {
     // Never send the app's cookies to the CDN: a private object is authorised by its own token (#3324), not a session.
@@ -89,7 +94,6 @@ export async function readCdnBlob(
     return null;
   } finally {
     clearTimeout(idle);
-    clearTimeout(deadline);
     signal.removeEventListener('abort', stop);
   }
 }

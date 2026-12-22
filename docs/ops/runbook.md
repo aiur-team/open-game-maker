@@ -1112,6 +1112,24 @@ ticket chat (`apps/web/src/features/worker-builds/`, the composer, the API's `wo
 `commands` routes, or `packages/aiur-client/`), logs to `~/.local/state/ogm/qa/ticket-chat/<sha>.log`, and appends a
 `qa-ticket-chat-creator failed` line to the attention file when it fails.
 
+## Check the whole editor on the preview
+
+Run this on the API host from the repository root, whose approved boards it compares with. `ops/bin/ogm-qa-session` renews
+the QA maker's session in `qa.env`; the game must be one that account may edit, and nobody else may have it open.
+
+```sh
+gm qa editor --game <qa-game-id>
+```
+
+Every change is undone after its step, also when the step fails or the run is stopped with Ctrl+C. `before.json` in the
+output folder holds the design as it was, should a machine crash in between. Three traces stay: the game's history has
+the saves and their undos, the scene that the check made stays deleted, and a catalogue pick and a rating each leave
+commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
+
+The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
+check's to fix. What a game's manifest or the editor is known to lack is "not covered"
+with its ticket: chips that only the board has (its-everdred/open-games#2089) and saved arena layouts (#3717).
+
 ## Check real chat replies on the preview
 
 Run the WebKit text checks against the private shared preview as the fixed QA maker on its own QA Review game.
@@ -1209,6 +1227,8 @@ Deploy the code with both switches unset. Take a database backup and preserve th
    visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
    continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
    build ID on both sides of the switch.
+   A public game already plays its live release with the gate off. For such a game this step also publishes a newer
+   build and the design changes its owner saved but did not publish, so agree those rows with the owner first.
 3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
    exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
    Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
