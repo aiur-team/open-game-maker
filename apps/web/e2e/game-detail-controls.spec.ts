@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { mockGamesRoutes } from './fixtures/games-routes';
+import { taskCommandId } from './support/task-fixtures';
 
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120_000);
@@ -250,4 +251,109 @@ for (const size of [
       ).toBe(true);
     }
   });
+}
+
+const wordy = {
+  title: 'Goblin Cellar and the Endless Lantern Festival of the North',
+  tagline: 'Dig out the cellar, hang up the lanterns and hold the door against every goblin in the north. '.repeat(3),
+  tags: ['Solo', 'Dungeon', 'Roguelike', 'Pixel art', 'Turn-based', 'Story'],
+};
+
+/** The game's open reviews as `GET /games/:id/commands` answers them. */
+const openReviews = (count: number) =>
+  ['Torch style', 'Door colour', 'Goblin hats'].slice(0, count).map((title, index) => ({
+    command_id: taskCommandId(index + 1),
+    decision_id: taskCommandId(index + 1),
+    job_id: null,
+    ticket: String(201 + index),
+    title,
+    summary: title,
+    version: 1,
+    question: `${title}?`,
+    blocking: false,
+    recommend: 'a',
+    opened_at: '2026-12-22T08:00:00.000Z',
+    options: ['a', 'b'].map((id) => ({
+      id,
+      label: id,
+      media: { url: 'https://example.test/cover.png', kind: 'image', width: 320, height: 180 },
+    })),
+  }));
+
+/** Opens an owned game whose reviews wait until the returned function runs. */
+async function openBeforeReviews(page: Page, game: object, reviews: number) {
+  (await openWhileLoading(page))();
+  const owned = {
+    ...fixture.games.find(({ id }) => id === 'g_2')!,
+    creatorName: 'Kim',
+    canPlay: true,
+    canManageAccess: true,
+    tags: ['Solo', 'Dungeon', 'Roguelike'],
+    stats: { version: '143.2.0', plays: 42 },
+    ...game,
+  };
+  let arrive!: () => void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: [owned] } }));
+  await page.route('**/api/v1/games/*/commands', async (route) => {
+    await held;
+    await route.fulfill({ json: { commands: openReviews(reviews) } });
+  });
+  await page.goto('/all?test&spotlight=g_2', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.games-settings')).toBeVisible({ timeout: 90_000 });
+  await page.evaluate(() => document.fonts.ready);
+  return arrive;
+}
+
+const actionBoxes = (page: Page) =>
+  page.locator('.games-play, .games-edit, .games-settings').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { name: button.getAttribute('aria-label'), x, y, width, height };
+    }),
+  );
+
+for (const size of [
+  { width: 844, height: 390 },
+  { width: 1280, height: 720 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+]) {
+  for (const [name, game, reviews] of [
+    ['no reviews', {}, 0],
+    ['one review and no cover', { coverUrl: null }, 1],
+    ['three reviews and long texts', wordy, 3],
+    ['three reviews, long texts and no cover', { ...wordy, coverUrl: null }, 3],
+  ] as const) {
+    test(`late reviews leave Play, Edit and Settings in place at ${size.width}x${size.height}: ${name}`, async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize(size);
+      const arrive = await openBeforeReviews(page, game, reviews);
+      const before = await actionBoxes(page);
+      expect(before).toHaveLength(3);
+      const answered = page.waitForResponse('**/api/v1/games/*/commands');
+      arrive();
+      await answered;
+      const rows = page.locator('.commands-inbox-entry');
+      await expect(rows).toHaveCount(reviews);
+      expect(await actionBoxes(page)).toEqual(before);
+      for (const button of await page.locator('.games-play, .games-edit, .games-settings').all())
+        await expect(button).toBeInViewport({ ratio: 0.99 });
+      // The description shows whole lines: all of it, or two and an ellipsis.
+      const lines = await page.locator('.games-tagline').evaluate((element) => {
+        const line = Number.parseFloat(getComputedStyle(element).lineHeight);
+        return { shown: element.clientHeight / line, needed: element.scrollHeight / line };
+      });
+      expect(lines.shown).toBeCloseTo(Math.min(2, Math.round(lines.needed)), 1);
+      if (reviews === 0) return;
+      // The first review shows under the buttons, and scrolling reaches the last one.
+      await expect(rows.first()).toBeInViewport();
+      await page.locator('.games-title-row').hover();
+      await page.mouse.wheel(0, 2_000);
+      await expect(rows.last()).toBeInViewport({ ratio: 0.99 });
+    });
+  }
 }
