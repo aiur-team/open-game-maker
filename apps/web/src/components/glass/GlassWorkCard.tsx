@@ -8,6 +8,7 @@ import './glass-work-card.css';
 import './glass-work-card-gradients.css';
 import './glass-work-card-build-order.css';
 import './glass-work-table.css';
+import './glass-work-progress.css';
 
 type Props = {
   title: string;

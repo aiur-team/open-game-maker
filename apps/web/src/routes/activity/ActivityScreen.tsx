@@ -18,7 +18,7 @@ import { usePastTickets } from '../../features/worker-builds/usePastTickets';
 import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
-import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
+import { ActivityWorkViews, useActivityDesktop, workerPercent, type ActivityEntry } from './ActivityViews';
 import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -229,8 +229,7 @@ export function ActivityScreen() {
         bucket,
         status: workerStatus(worker.state),
         boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
-        percent: worker.percent,
-        percentUnread: worker.source === 'failed',
+        ...workerPercent(worker),
         image: card?.image,
         issueUrl: card?.issueUrl,
         note: card?.question ?? worker.last,

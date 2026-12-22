@@ -19,6 +19,9 @@ describe('workpad reader', () => {
       'https://api.github.com/repos/owner/games/issues/12/comments?per_page=100&page=1',
     );
   });
+});
+
+describe('workpad reader, told when the ticket last changed', () => {
   it('reads a ticket again as soon as it has changed, and not before', async () => {
     let body = '## Agent Workpad\n- [ ] Next';
     const fetcher = vi
@@ -85,6 +88,9 @@ describe('workpad reader', () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe('workpad and title readers', () => {
   it('does not request a non-numeric ticket', async () => {
     const fetcher = vi.fn<typeof fetch>();
     const read = createWorkpadReader({ owner: 'owner', name: 'games' }, 'secret', fetcher);

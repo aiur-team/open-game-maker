@@ -130,12 +130,6 @@
   border-radius: 2px;
 }
 
-/* Without an edge an empty bar can't be told from a flat dark card (Kevin 2026-12-22, issue 2598: "always show progress
-   bars"). */
-.ogm-work-card.ogm-card-surface .ogm-work-card-progress {
-  box-shadow: inset 0 0 0 1px var(--ogm-component-row-edge);
-}
-
 .ogm-work-card-metrics {
   display: flex;
   flex: none;
@@ -193,10 +187,6 @@
 
 .ogm-work-card-percent[data-tone='done'] {
   color: var(--ogm-role-go);
-}
-
-.ogm-work-card-percent[data-tone='wait'] {
-  color: var(--ogm-ink-muted);
 }
 
 .ogm-work-card-status-line > small {

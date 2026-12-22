@@ -1,0 +1,10 @@
+/* How far a task is, on its card and in its row (Kevin 2026-12-22, issue 2598: "always show progress bars and percent").
+   Without an edge an empty bar can't be told from a flat dark card. */
+.ogm-work-card.ogm-card-surface .ogm-work-card-progress,
+.ogm-work-table-group .ogm-glass-progress {
+  box-shadow: inset 0 0 0 1px var(--ogm-component-row-edge);
+}
+
+.ogm-work-card-percent[data-tone='wait'] {
+  color: var(--ogm-ink-muted);
+}
