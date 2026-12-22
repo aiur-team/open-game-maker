@@ -70,6 +70,17 @@ it('accepts a floating aim stick with a tap action and rejects one the host cann
   ).toMatch(/require two-stick/u);
 });
 
+it('checks that the actions only a controller has are button actions named once', () => {
+  const withPad = (padButtons: string[]) =>
+    game({
+      actions: { ...inputs.actions, yes: 'button' },
+      controls: { gameplay: { ...inputs.controls.gameplay, padButtons } },
+    });
+  expect(checkControls(withPad(['yes']))).toEqual([]);
+  expect(checkControls(withPad(['move'])).join(' ')).toMatch(/move must name a button action/u);
+  expect(checkControls(withPad(['yes', 'yes'])).join(' ')).toMatch(/duplicate button yes/u);
+});
+
 it('checks a bottom-center button and the stick its drag steers', () => {
   const block = { action: 'attack', icon: 'block', label: 'Block', behavior: 'hold', position: 'bottom-center' };
   const withButtons = (buttons: object[]) =>
