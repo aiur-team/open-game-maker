@@ -414,7 +414,7 @@ describe('ScopeChat offers', () => {
     rerender(chat(queryClient, 'new-draft', true));
     expect(log.scrollTop).toBe(500);
 
-    expect(screen.getByText('Fight goblins at night.')).toHaveClass('ogm-message-self');
+    expect(screen.getByText('Fight goblins at night.').closest('.ogm-glass-message')).toHaveClass('ogm-message-self');
     const group = screen.getByRole('group', { name: question });
     const option = screen.getByRole('button', { name: 'Turn-based' });
     expect(group).toContainElement(option);

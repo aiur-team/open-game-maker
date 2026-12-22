@@ -72,7 +72,8 @@ it.each(['', '  Add trees\n  '])('sends staged assets immediately with draft %j'
   tagPine(composer);
   fireEvent.click(draft ? enterComposerText(draft) : screen.getByRole('button', { name: 'Send tagged assets' }));
   expect(composer.value).toBe('');
-  expect(screen.getByText(/Asset IDs:/u).textContent).toBe(message);
+  const sent = [...screen.getByText(/Asset IDs:/u).parentElement!.children].map(({ textContent }) => textContent);
+  expect(sent.join('\n\n')).toBe(message);
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`${messages}?branch=main`, expect.objectContaining({ method: 'POST' })),
   );
