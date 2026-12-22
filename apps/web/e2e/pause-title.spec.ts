@@ -19,7 +19,11 @@ async function pause(page: Page, name: string) {
 
 test('the pause menu shows the whole name of a game', async ({ page }) => {
   const title = (await pause(page, 'The House of Loki')).getByRole('heading');
-  expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  const cut = await title.evaluate((element) => ({
+    right: element.scrollWidth - element.clientWidth,
+    below: element.scrollHeight - element.clientHeight,
+  }));
+  expect(cut).toEqual({ right: 0, below: 0 });
 });
 
 test('the longest name leaves room for the buttons, with the largest text on a phone on its side', async ({ page }) => {

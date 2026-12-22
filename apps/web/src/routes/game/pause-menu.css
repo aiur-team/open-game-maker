@@ -5,11 +5,14 @@ body:has(.platform-pause-dialog) .studio-menu-control .studio-menu-tray {
 
 /*
  * No button stands beside the pause menu's title, so a long name has the whole width before it wraps. The buttons below
- * need their place too, with the largest text on a phone on its side, so three lines are the most.
+ * need their place too, with the largest text on a phone on its side, so three lines are the most. The tails of g and y
+ * reach below the line; the padding keeps them.
  */
 .platform-pause-dialog .mf-head:not(.is-sub) h2 {
   display: -webkit-box;
   grid-column: 1 / -1;
+  margin-block: -0.1em;
+  padding-block: 0.1em;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
