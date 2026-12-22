@@ -1,14 +1,15 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
-import { GlassCheckbox, GlassSegmented } from '../GlassForms';
+import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
 import { BrowserAssetCard, BrowserCategoryCard, BrowserDislikeSheet } from './AssetBrowserCards';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
 import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
+import { AssetBrowserFilterResults, AssetBrowserPackRail, AssetBrowserPackSheet } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
 import { categoryTitle } from './category-title';
 import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
@@ -78,6 +79,8 @@ export function GlassAssetBrowser({
   footer,
 }: GlassAssetBrowserProps) {
   const [showPacks, setShowPacks] = useState(false);
+  const closePacks = useCallback(() => setShowPacks(false), []);
+  const filterRef = useRef<HTMLButtonElement>(null);
   const [disliked, setDisliked] = useState<AssetBrowserItem>();
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
   const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => {
@@ -163,27 +166,7 @@ export function GlassAssetBrowser({
             )}
             {siblings && <FacetRow facet={siblings} categoryLabels />}
             {facet && <FacetRow facet={facet} />}
-            {packs && (
-              <div className="asset-browser-audio-packs" role="group" aria-label={packs.label}>
-                {packs.options.map((option) => (
-                  <GlassCheckbox
-                    key={option.id}
-                    label={
-                      <span className="asset-browser-audio-pack-label">
-                        <span>{option.label}</span>
-                        {option.count !== undefined && (
-                          <span className="asset-browser-album-count" aria-hidden="true">
-                            {option.count}
-                          </span>
-                        )}
-                      </span>
-                    }
-                    checked={option.selected}
-                    onChange={option.onClick}
-                  />
-                ))}
-              </div>
-            )}
+            {packs && <AssetBrowserPackRail filter={packs} />}
           </aside>
         )}
         <div className="asset-browser-column">
@@ -193,12 +176,14 @@ export function GlassAssetBrowser({
               <div className="asset-browser-tools">
                 {packs && (
                   <GlassOrb
+                    ref={filterRef}
                     size="sm"
+                    aria-haspopup="dialog"
                     aria-label={activePacks ? `Filter by pack, ${activePacks} selected` : 'Filter by pack'}
                     aria-expanded={showPacks}
                     aria-pressed={showPacks}
                     disabled={!packs.options.length}
-                    onClick={() => setShowPacks((visible) => !visible)}
+                    onClick={() => setShowPacks(true)}
                   >
                     <CatalogueIcon name="filter" />
                     {activePacks > 0 && <span className="asset-browser-filter-indicator" />}
@@ -222,13 +207,13 @@ export function GlassAssetBrowser({
               </div>
             )}
           </div>
-          {showPacks && Boolean(packs?.options.length) && packs && <FacetRow facet={packs} />}
           {facet && <FacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}
             data-selection={!!(selected.length || reviewQueue?.count || hasReviews)}
           >
+            {packs && <AssetBrowserFilterResults filter={packs} />}
             {status}
             {featured && groupCards(featured)}
             {Boolean(categories?.length) && (
@@ -296,6 +281,7 @@ export function GlassAssetBrowser({
           }
         />
       )}
+      {showPacks && packs && <AssetBrowserPackSheet filter={packs} trigger={filterRef} onClose={closePacks} />}
       {review && (
         <AssetBrowserReviewDialog review={review.details} anchor={review.anchor} onClose={() => setReview(undefined)} />
       )}

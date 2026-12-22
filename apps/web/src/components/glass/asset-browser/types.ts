@@ -90,6 +90,28 @@ export type AssetBrowserFacet = {
   options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
 };
 
+export type AssetBrowserPackOption = {
+  id: string;
+  label: string;
+  /** The name to show in the phone sheet, where the parent style is already in the breadcrumb. */
+  shortLabel?: string;
+  count?: number;
+  selected: boolean;
+  /** Set false for an option that is not a pack, so it keeps its icon. */
+  preview?: boolean;
+};
+export type AssetBrowserPackFilter = {
+  label: string;
+  options: readonly AssetBrowserPackOption[];
+  /** The most options one filter can hold. */
+  max?: number;
+  /** Assets left in this view by the applied filter; undefined while they load. */
+  resultCount?: number;
+  /** Pictures of the pack's own matches in this view. */
+  loadImages?(id: string, signal: AbortSignal): Promise<readonly AssetBrowserImage[]>;
+  onChange(selected: readonly string[]): void;
+};
+
 export type AssetBrowserWaveformLoader = (
   url: string,
   signal: AbortSignal,
@@ -116,7 +138,7 @@ export type GlassAssetBrowserProps = {
   draftReviews?: boolean;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
   onReviewOpen?: () => void;
-  packs?: AssetBrowserFacet;
+  packs?: AssetBrowserPackFilter;
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
   selected: readonly AssetBrowserItem[];

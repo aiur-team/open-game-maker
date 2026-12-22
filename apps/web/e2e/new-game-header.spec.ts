@@ -97,10 +97,13 @@ test('sound effects, pack filters, and review retain their controls', async ({ p
   await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
   await page.getByRole('button', { name: 'Filter by pack' }).click();
-  const pack = page.getByRole('group', { name: 'Packs' }).getByRole('button', { name: 'Arcade FX', exact: true });
-  await pack.click();
-  await expect(pack).toHaveAttribute('aria-pressed', 'true');
+  const filters = page.getByRole('dialog', { name: 'Filter by pack' });
+  const pack = filters.getByRole('checkbox', { name: 'Arcade FX', exact: true });
+  await pack.check();
+  await expect(pack).toBeChecked();
   await attachState(page, testInfo, 'sound-filters-portrait');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(filters).toHaveCount(0);
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(
     page.getByRole('complementary', { name: 'Sound filters' }).getByRole('checkbox', { name: 'Arcade FX' }),

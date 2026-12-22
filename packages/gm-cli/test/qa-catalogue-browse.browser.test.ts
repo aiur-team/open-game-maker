@@ -78,23 +78,21 @@ async function run(
       body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <nav aria-label="Breadcrumbs"><button>Assets</button></nav>
         <button id="filter" aria-label="Filter by pack" hidden>Filter</button>
-        <div role="group" aria-label="Packs" hidden><button aria-pressed="false">${packLabel}</button></div>
+        <div role="dialog" aria-label="Filter by pack" hidden><label><input type="checkbox">${packLabel}</label><button>Apply filters</button></div>
         <div class="asset-browser-body"></div>
         <script>
           const body = document.querySelector('.asset-browser-body');
           const nav = document.querySelector('nav');
-          const filters = document.querySelector('[role=group]');
+          const filters = document.querySelector('[role=dialog]');
           const button = document.querySelector('#filter');
           button.onclick = () => { filters.hidden = false; };
-          filters.firstElementChild.onclick = () => {
-            filters.firstElementChild.setAttribute('aria-pressed', 'true');
-            render(['visual', 'lowpoly'], true);
-          };
+          const list = (body) => fetch('/api/catalog/browser', {
+            method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body),
+          });
+          filters.querySelector('input').onchange = () => list({path: ['visual', 'lowpoly'], packs: ['${packId}'], includeWaveforms: false});
+          filters.querySelector('button').onclick = () => { filters.hidden = true; render(['visual', 'lowpoly'], true); };
           async function render(path, filtered = false, cursor) {
-            const response = await fetch('/api/catalog/browser', {
-              method: 'POST', headers: {'content-type': 'application/json'},
-              body: JSON.stringify({path, packs: filtered ? ['${packId}'] : undefined, cursor}),
-            });
+            const response = await list({path, packs: filtered ? ['${packId}'] : undefined, cursor});
             const {categories, assets, nextCursor} = await response.json();
             if ('${variation}' === 'stale-filter' && filtered) return;
             button.hidden = path.length !== 2;

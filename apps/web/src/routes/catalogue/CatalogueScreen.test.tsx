@@ -188,7 +188,9 @@ it.each([
   const router = renderAt(`/all/catalogue?browse=${category}&browse=lowpoly`, ['/all/catalogue']);
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
-  fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
+  const filters = screen.getByRole('dialog', { name: 'Filter by pack' });
+  fireEvent.click(within(filters).getByRole('checkbox', { name: 'mini-dungeon' }));
+  fireEvent.click(within(filters).getByRole('button', { name: 'Apply filters' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
   expect(await screen.findByRole('button', { name: 'Review Orc' })).toBeVisible();
   const returnTo = async (name: string) => {
