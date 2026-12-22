@@ -36,8 +36,8 @@ export const lovePatches = [
   {
     anchor: 'function findEventTarget(target){target=maybeCStringToJsString(target);',
     replacement:
-      'function findEventTarget(target){target=maybeCStringToJsString(target);if(target==="#canvas")return Module["canvas"];',
-    what: 'LÖVE configured canvas target',
+      'function findEventTarget(target){target=maybeCStringToJsString(target);if(target==="#canvas")return Module["canvas"];if(target===Module["ogmKeyboardElement"])return Module["ogmKeyboardTarget"];',
+    what: 'LÖVE configured canvas and keyboard targets',
   },
   {
     anchor: 'var mouseEventHandlerFunc=function(ev){var e=ev||event;',

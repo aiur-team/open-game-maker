@@ -178,8 +178,34 @@ function mountTextField(page: Window, sink: TextSink) {
   }
 }
 
-/** The game draws its own field; this hidden input only activates the native keyboard. */
-export function createTextInput(page: Window, sink: TextSink, onActiveChange?: (active: boolean) => void) {
+/** A physical keyboard types on the canvas. As on a desktop, the engine takes text until the game turns it off. */
+function listenToKeyboard(page: Window, canvas: Element, sink: TextSink, typing: () => boolean | undefined) {
+  const receive = (event: KeyboardEvent) => {
+    const { key } = event;
+    const asked = typing();
+    if (asked === undefined || event.target !== canvas || event.isComposing) return;
+    if ((event.ctrlKey || event.altKey || event.metaKey) && !event.getModifierState('AltGraph')) return;
+    const edits = asked && (key === 'Enter' || key === 'Backspace');
+    if (!edits && [...key].length !== 1) return;
+    if (asked) {
+      // While the game asks for text, a typed key must not also steer or confirm.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+    if (edits) sink.tapKey(key);
+    else sink.text(key);
+  };
+  page.addEventListener('keydown', receive, true);
+  return () => page.removeEventListener('keydown', receive, true);
+}
+
+/** The game draws its own field; on touch, this hidden input only activates the native keyboard. */
+export function createTextInput(
+  page: Window,
+  sink: TextSink,
+  onActiveChange?: (active: boolean) => void,
+  canvas?: HTMLCanvasElement,
+) {
   const touch = page.matchMedia?.('(pointer: coarse)');
   let requested: ExternalTextInputRequest['rect'] | undefined;
   let paused = false;
@@ -223,6 +249,7 @@ export function createTextInput(page: Window, sink: TextSink, onActiveChange?: (
     }
   };
   touch?.addEventListener?.('change', sync);
+  const stopKeyboard = canvas && listenToKeyboard(page, canvas, sink, () => (paused ? undefined : !!requested));
   return {
     // Keep the input low in the viewport even when the requested game rect is high.
     request(rect: ExternalTextInputRequest['rect']) {
@@ -239,6 +266,7 @@ export function createTextInput(page: Window, sink: TextSink, onActiveChange?: (
     },
     dispose() {
       disposed = true;
+      stopKeyboard?.();
       touch?.removeEventListener?.('change', sync);
       sync();
     },

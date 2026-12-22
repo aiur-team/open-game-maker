@@ -3,12 +3,24 @@ import type { GameManifest, HostApi, TextEntryOptions } from '@ogm/contracts';
 import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.js';
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
 import { createDomTouchSink } from '../../external/touch.js';
+import { fitFrame } from '../../shim-core/web/fit.js';
 import { emscriptenAdapter, createEmscriptenGameAdapter } from '../index.js';
 import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
 import { lovePointerMarker } from './config.js';
 import { trackLoveControls } from './controls.js';
 import { listenLoveRequests } from './messages.js';
+
+/** The part of the frame that host positions refer to. The canvas also stays clear of a phone's safe insets. */
+function hostArea({ fit, minLogical }: GameManifest['presentation']) {
+  const frame = { width: innerWidth, height: innerHeight };
+  const safe = { top: 0, right: 0, bottom: 0, left: 0 };
+  return fitFrame(
+    { w: frame.width, h: frame.height, dpr: 1, orientation: 'landscape', safe },
+    false,
+    fit === 'fixed' ? { width: minLogical.w, height: minLogical.h } : frame,
+  );
+}
 
 /** Boot a staged LÖVE game with the shared external lifecycle and pointer transport. */
 export async function bootLoveGame(options: {
@@ -74,12 +86,13 @@ export async function bootLoveGame(options: {
       ...(options.hostOrigin ? { hostOrigin: options.hostOrigin } : {}),
     });
     if (disposed) throw new Error('LÖVE game stopped during startup');
-    if (hasPointer) {
+    if (hasPointer || hasTouch) {
+      const area = () => hostArea(manifest.presentation);
       stopPointer = connectExternalPointer(runtime, {
         controls: loveControls.pointer,
         disableNativeReaders: () => () => {},
-        receive: createDomPointerSink(canvas, 'mouse'),
-        ...(hasTouch ? { receiveTouch: createDomTouchSink(canvas) } : {}),
+        receive: createDomPointerSink(canvas, 'mouse', area),
+        ...(hasTouch ? { receiveTouch: createDomTouchSink(canvas, area) } : {}),
       });
     }
     return runtime;
