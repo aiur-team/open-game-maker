@@ -148,22 +148,35 @@ function storeComputedReport(sqlite: Sqlite, result: ReapplyResult, now: Date, b
     .immediate();
 }
 
-/** The edits that the newest release of a build wrote into the game's files. A later build has those of older ones. */
-function lastRelease(sqlite: Sqlite, branchId: string, buildId: string): ReapplyInput['released'] {
-  const row = sqlite
-    .prepare<[string, string], { entries_json: string; entity_ops_json: string }>(
-      `SELECT entries_json, entity_ops_json FROM override_snapshots
-       WHERE branch_id = ? AND build_id = ? AND fold_sha IS NOT NULL ORDER BY head_rev DESC, created_at DESC LIMIT 1`,
+type Earlier = NonNullable<ReapplyInput['earlier']>;
+
+/** The edits at each release of a build, the newest first, and which of those another build says it was made from. */
+function releasedEdits(sqlite: Sqlite, branchId: string, buildId: string, toBuildId: string): Earlier {
+  const rows = sqlite
+    .prepare<[string, string, string], { entries_json: string; entity_ops_json: string; source: 0 | 1 | null }>(
+      `SELECT entries_json, entity_ops_json, id = (
+         SELECT r.snapshot_id FROM builds b JOIN releases r ON r.id = json_extract(b.release_notes_json, '$.baseReleaseId')
+         WHERE b.id = ?
+       ) AS source FROM override_snapshots
+       WHERE branch_id = ? AND build_id = ? AND fold_sha IS NOT NULL ORDER BY head_rev DESC, created_at DESC`,
     )
-    .get(branchId, buildId);
-  if (!row) return undefined;
-  const entries = OverrideEntrySchema.array().parse(JSON.parse(row.entries_json));
-  const entityOps = EntityOverrideSchema.array().parse(JSON.parse(row.entity_ops_json));
+    .all(toBuildId, branchId, buildId);
+  const source = rows.findIndex((row) => row.source);
   return {
-    entries: Object.fromEntries(entries.map((entry) => [entry.key, entry])),
-    entityOps: Object.fromEntries(entityOps.map((operation) => [operation.entityId, operation])),
+    edits: rows.map((row) => {
+      const entries = OverrideEntrySchema.array().parse(JSON.parse(row.entries_json));
+      const entityOps = EntityOverrideSchema.array().parse(JSON.parse(row.entity_ops_json));
+      return {
+        entries: Object.fromEntries(entries.map((entry) => [entry.key, entry])),
+        entityOps: Object.fromEntries(entityOps.map((operation) => [operation.entityId, operation])),
+      };
+    }),
+    source: source < 0 ? undefined : source,
   };
 }
+
+const isBuildSwitch = ({ commands }: Transaction) =>
+  commands.some((command) => command.op === 'invoke' && command.command === 'build.switch');
 
 export async function computeReport(
   sqlite: Sqlite,
@@ -203,19 +216,22 @@ export async function computeReport(
     loadManifest(source, branch.gameId, toBuildId),
   ]);
   const transactions = effectiveTransactions(chain);
-  const workingSet = reduce({
-    gameId: branch.gameId,
-    branchId: branch.id,
-    buildId: fromBuildId,
-    baseDoc: fromDoc,
-    baseDocs: { [fromBuildId]: fromDoc, [toBuildId]: toDoc },
-    txs: transactions,
-  });
+  const editsAfter = (txs: Transaction[]) =>
+    reduce({
+      gameId: branch.gameId,
+      branchId: branch.id,
+      buildId: fromBuildId,
+      baseDoc: fromDoc,
+      baseDocs: { [fromBuildId]: fromDoc, [toBuildId]: toDoc },
+      txs,
+    });
+  const arrival = transactions.map(isBuildSwitch).lastIndexOf(true);
+  const released = releasedEdits(sqlite, branch.id, fromBuildId, toBuildId);
   const result = reapply({
     from: { buildId: fromBuildId, baseDoc: fromDoc, manifest: fromManifest },
     to: { buildId: toBuildId, baseDoc: toDoc, manifest: toManifest },
-    workingSet,
-    released: lastRelease(sqlite, branch.id, fromBuildId),
+    workingSet: editsAfter(transactions),
+    earlier: { ...released, edits: [...released.edits, editsAfter(transactions.slice(0, arrival + 1))] },
     targetControls: targetControls(sqlite, toManifest),
   });
   storeComputedReport(sqlite, result, options.now ?? new Date(), branch);

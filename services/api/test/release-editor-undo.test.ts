@@ -1,7 +1,9 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { ControlDecl, DesignDoc, Entity, GameManifest, Release } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The editor's own session, run against this app: it saves an undo of a thing without commands (#3864).
 import { acquireLease, getDesignSnapshot, postTransaction } from '../../../apps/web/src/features/editor/api.js';
@@ -21,7 +23,7 @@ import { switchBranchBuild } from '../src/design/reapply.js';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { resolveBranch } from '../src/design/store.js';
 import { asUser, installUsers, makeApp } from './helpers.js';
-import { designDoc, gravityControl, ids, insertBuild, publish, setup } from './release-fixtures.js';
+import { designDoc, gravityControl, ids, insertBuild, publish, setup, sha } from './release-fixtures.js';
 import { browserFetch } from './saves-web-client.fixture.js';
 
 // Its sounds need a browser.
@@ -92,11 +94,26 @@ const withSceneryFile = (doc: DesignDoc) => {
 
 /** The game open in the creator's editor, and what a player gets of its newest release. */
 async function editor(built = (doc: DesignDoc) => doc) {
-  const { deps, source, operations } = setup();
+  const { deps, source, commit } = setup();
+  /** The game's files on main: a release writes them, a rollback restores them, and a build is made from them. */
+  const files = new Map([[sha, base]]);
+  let main = sha;
+  commit.mockImplementation(async (op) => {
+    if (op.kind !== 'fold_design' && op.kind !== 'restore_game') return { ok: true, sha: main };
+    if (op.kind === 'fold_design' && !isDeepStrictEqual(files.get(op.base), files.get(main))) {
+      const detail = 'game changed since the build';
+      return { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] } };
+    }
+    const doc = op.kind === 'fold_design' ? (JSON.parse(op.files[0]!.content) as DesignDoc) : files.get(op.sha)!;
+    main = files.size.toString(16).padStart(40, '0');
+    files.set(main, doc);
+    return { ok: true, sha: main };
+  });
+
   deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
-  insertBuild(deps, source);
-  source.set(ids.game, ids.build, built(base), manifest);
-  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
+  let build: string = insertBuild(deps, source);
+  source.set(ids.game, build, built(base), manifest);
+  deps.db.update(schema.branches).set({ latestBuildId: build }).where(eq(schema.branches.id, ids.main)).run();
   installUsers(deps, [
     { kind: 'user', userId: 'u-player', email: 'player@example.test', platformRole: 'none', capability: 'player' },
   ]);
@@ -105,47 +122,70 @@ async function editor(built = (doc: DesignDoc) => doc) {
   vi.stubGlobal('fetch', browserFetch(app, ids.user));
   const lease = await acquireLease(ids.game, 'main', 'browser');
   if (!lease.ok) throw new Error('no lease');
+  const leaseToken = lease.lease.token;
   /** The game in the editor. It keeps what it shows when it refuses a design. */
   const game = { shows: built(base), refuses: false };
-  const store = createEditorSession({
-    sessionId: 'browser',
-    leaseToken: lease.lease.token,
-    snapshot: await getDesignSnapshot(ids.game, 'main'),
-    api: {
-      postTransaction: (body, signal) => postTransaction(ids.game, 'main', body, signal),
-      getSnapshot: (signal) => getDesignSnapshot(ids.game, 'main', signal),
-    },
-    applyDesign: (doc, _patches, _rev, refused) => {
-      if (game.refuses) refused?.('This game has no room for it', game.shows);
-      else game.shows = doc;
-    },
-  });
+  const open = async () =>
+    createEditorSession({
+      sessionId: 'browser',
+      leaseToken,
+      snapshot: await getDesignSnapshot(ids.game, 'main'),
+      api: {
+        postTransaction: (body, signal) => postTransaction(ids.game, 'main', body, signal),
+        getSnapshot: (signal) => getDesignSnapshot(ids.game, 'main', signal),
+      },
+      applyDesign: (doc, _patches, _rev, refused) => {
+        if (game.refuses) refused?.('This game has no room for it', game.shows);
+        else game.shows = doc;
+      },
+    });
+  let store = await open();
+  const releases: string[] = [];
+  let builds = 0;
+  /** A build starts from the files as they are, and names the release that is live. */
+  const start = () => {
+    const { live } = deps.db.select({ live: schema.games.publishedReleaseId }).from(schema.games).get()!;
+    return { gitSha: main, doc: files.get(main)!, live };
+  };
   return {
     game,
-    deps,
-    source,
-    operations,
-    store,
-    shown: () => store.getState().doc,
-    /** The build publisher switches the editor to a build made from what the last release wrote into the game's files. */
-    async nextBuild(changed: Partial<GameManifest> = {}) {
-      const written = operations.findLast((operation) => operation.kind === 'fold_design');
-      const files = written ? (JSON.parse(written.files[0]!.content) as DesignDoc) : base;
-      insertBuild(deps, source, { id: ids.build2 });
-      source.set(ids.game, ids.build2, built(files), { ...manifest, ...changed });
-      const branch = resolveBranch(deps.sqlite, ids.game, 'main');
-      await switchBranchBuild(deps.sqlite, source, branch, ids.build2, { actor: ids.user, token: 0 });
-      return (await getDesignSnapshot(ids.game, 'main')).doc;
+    /** The editor's session on the present build. */
+    get store() {
+      return store;
     },
-    async released(buildId: string = ids.build) {
-      const response = await publish(app, buildId);
+    shown: () => store.getState().doc,
+    start,
+    /** The build publisher switches the editor to a build. */
+    async nextBuild(made = start(), changed: Partial<GameManifest> = {}) {
+      build = insertBuild(deps, source, { id: `build_01BX5ZZKBKACTAV9WEVGEMMVR${++builds}` });
+      const releaseNotesJson = JSON.stringify({ baseReleaseId: made.live, baseSha: null, entries: [] });
+      const row = { gitSha: made.gitSha, releaseNotesJson };
+      deps.db.update(schema.builds).set(row).where(eq(schema.builds.id, build)).run();
+      source.set(ids.game, build, built(made.doc), { ...manifest, ...changed });
+      const branch = resolveBranch(deps.sqlite, ids.game, 'main');
+      await switchBranchBuild(deps.sqlite, source, branch, build, { actor: ids.user, token: 0 });
+      store = await open();
+      return store.getState().doc;
+    },
+    async released() {
+      const response = await publish(app, build);
       expect(response.status, await response.clone().text()).toBe(201);
       const { id } = (await response.json()) as Release;
-      const played = await app.request(`/api/v1/games/${ids.game}/builds/${buildId}/design?release=${id}`, {
+      releases.push(id);
+      const played = await app.request(`/api/v1/games/${ids.game}/builds/${build}/design?release=${id}`, {
         headers: asUser('u-player'),
       });
       expect(played.status).toBe(200);
       return ((await played.json()) as { doc: DesignDoc }).doc;
+    },
+    /** Restores a release, the first being 0. */
+    async rollback(release: number) {
+      const response = await app.request(`/api/v1/games/${ids.game}/rollback`, {
+        method: 'POST',
+        headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+        body: JSON.stringify({ releaseId: releases[release] }),
+      });
+      expect(response.status, await response.clone().text()).toBe(201);
     },
   };
 }
@@ -236,7 +276,7 @@ it.each(cases)('stays undone in a build made from the release before the undo: %
 
   const next = await nextBuild();
   expect(things(next)).toEqual(things(before));
-  expect(await released(ids.build2)).toEqual(next);
+  expect(await released()).toEqual(next);
 });
 
 it.each(cases)('stays redone in a build made from the release before the redo: %s', async (_name, changes) => {
@@ -250,7 +290,7 @@ it.each(cases)('stays redone in a build made from the release before the redo: %
 
   const next = await nextBuild();
   expect(things(next)).toEqual(things(after));
-  expect(await released(ids.build2)).toEqual(next);
+  expect(await released()).toEqual(next);
 });
 
 it.each(cases)('ships nothing of a change that the game refuses: %s', async (_name, changes) => {
@@ -283,17 +323,119 @@ it.each(ofScenery)('stays as the editor shows it in a game with a scenery file: 
 
   const next = await nextBuild();
   expect(scenery(next)).toEqual(scenery(before));
-  expect(await released(ids.build2)).toEqual(next);
+  expect(await released()).toEqual(next);
 });
 
 it('ships what the editor shows while a value that a new build no longer allows waits for a choice', async () => {
-  const { store, shown, released, nextBuild } = await editor();
+  const { store, shown, released, start, nextBuild } = await editor();
   await store.getState().submit(set('world.gravity', 9)(shown()));
 
-  const next = await nextBuild({
+  const next = await nextBuild(start(), {
     controls: [{ ...gravityControl, widget: { kind: 'slider', min: 0, max: 5 } }, speed],
   } as Partial<GameManifest>);
 
   expect(next).toEqual(base);
-  expect(await released(ids.build2)).toEqual(next);
+  expect(await released()).toEqual(next);
+});
+
+type World = Awaited<ReturnType<typeof editor>>;
+/** Publishes a change in a game whose builds do not come in turn with its releases. Returns what the editor must show. */
+const outOfTurn: [string, (world: World, change: Change, same: (doc: DesignDoc) => unknown) => Promise<DesignDoc>][] = [
+  [
+    'published while a build was on its way',
+    async (world, change, same) => {
+      const early = world.start();
+      await world.store.getState().submit(change(world.shown()));
+      const after = world.shown();
+      await world.released();
+      expect(same(await world.nextBuild(early))).toEqual(same(after));
+      return after;
+    },
+  ],
+  [
+    'published while a build was on its way, then undone',
+    async (world, change, same) => {
+      const early = world.start();
+      const before = world.shown();
+      await world.store.getState().submit(change(before));
+      await world.released();
+      await world.store.getState().undo();
+      expect(same(await world.nextBuild(early))).toEqual(same(before));
+      return before;
+    },
+  ],
+  [
+    'published, with a rollback to the release before',
+    async (world, change) => {
+      await world.released();
+      await world.store.getState().submit(change(world.shown()));
+      await world.released();
+      await world.rollback(0);
+      return world.shown();
+    },
+  ],
+  [
+    'published and undone, with a rollback to the release that had it',
+    async (world, change) => {
+      await world.store.getState().submit(change(world.shown()));
+      await world.released();
+      await world.store.getState().undo();
+      await world.released();
+      await world.rollback(0);
+      return world.shown();
+    },
+  ],
+  [
+    'published, with a build that was made from an older release and came last',
+    async (world, change) => {
+      const early = world.start();
+      await world.store.getState().submit(change(world.shown()));
+      const after = world.shown();
+      await world.released();
+      await world.nextBuild();
+      await world.nextBuild(early);
+      return after;
+    },
+  ],
+];
+
+describe.each(outOfTurn)('%s', (_name, publishes) => {
+  it.each(cases)('the next build has it as the editor showed it: %s', async (_case, changes) => {
+    const world = await editor();
+    for (const change of changes.slice(0, -1)) await world.store.getState().submit(change(world.shown()));
+    const expected = await publishes(world, changes.at(-1)!, things);
+
+    const next = await world.nextBuild();
+    expect(things(next)).toEqual(things(expected));
+    expect(await world.released()).toEqual(next);
+  });
+
+  it.each(ofScenery)('also in a game with a scenery file: %s', async (_case, changes) => {
+    const world = await editor(withSceneryFile);
+    for (const change of changes.slice(0, -1)) await world.store.getState().submit(change(world.shown()));
+    const expected = await publishes(world, changes.at(-1)!, scenery);
+
+    const next = await world.nextBuild();
+    expect(scenery(next)).toEqual(scenery(expected));
+    expect(await world.released()).toEqual(next);
+  });
+});
+
+it('leaves what he published to the chat, but not what he changed since', async () => {
+  const world = await editor();
+  await world.store.getState().submit(place('goblin')(world.shown()));
+  await world.store.getState().submit(move(theOak)(world.shown()));
+  await world.released();
+  const mine = placed(world.shown());
+  await world.store.getState().submit(move(theGoblin)(world.shown()));
+
+  const made = world.start();
+  const moved = structuredClone(made.doc);
+  for (const id of [mine, goblin, oak]) moved.entities[id]!.props.pose = at(7);
+  const next = await world.nextBuild({ ...made, doc: moved });
+  expect([mine, goblin, oak].map((id) => next.entities[id]!.props.pose)).toEqual([at(7), at(9), at(7)]);
+
+  const without = structuredClone(moved);
+  delete without.entities[mine];
+  expect((await world.nextBuild({ ...made, doc: without })).entities[mine]).toBeUndefined();
 });
