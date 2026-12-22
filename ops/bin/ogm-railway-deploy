@@ -3,6 +3,7 @@
 #
 # usage: ogm-railway-deploy <sha> [--dry-run]
 #        ogm-railway-deploy check
+#        ogm-railway-deploy rollback
 #        ogm-railway-deploy usage
 #
 #   1. refuse unless <sha> is on origin/main and the preview's MVP check (ops/bin/ogm-qa-mvp) passed for it;
@@ -13,7 +14,8 @@
 #   5. the check: both /healthz, a QA session made in the api container, the games list, a room that is created and
 #      joined over the public addresses, and one real game opened and played in the app (apps/web/tools/check-game.mjs);
 #   6. a red check rolls each deployed service back to the deployment noted in step 3.
-# --dry-run runs the read-only checks and prints the rest. `check` runs step 5 alone, on what runs now. `usage` prints
+# --dry-run runs the read-only checks and prints the rest. `check` runs step 5 alone, on what runs now. `rollback` goes
+# back to what ran before the last good deploy; Railway keeps that image for 72 hours on the Hobby plan. `usage` prints
 # this month's Railway usage and the prod SHA.
 #
 # Config, never printed: $OGM_ENV_DIR/railway.env holds
@@ -50,7 +52,7 @@ source "$bin_dir/deploy-checks.sh"
 # shellcheck source=../railway/remote.sh
 source "$bin_dir/../railway/remote.sh"
 usage() {
-  sed -n '4,6p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  sed -n '4,7p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
   finish 64
 }
 
@@ -63,14 +65,8 @@ rw() { RAILWAY_TOKEN=$token "$railway_bin" "$@"; }
 
 # last_success <service>: id of the newest SUCCESS deployment, the rollback target.
 last_success() {
-  # ponytail: assumes `deployment list --json` is an array (or {deployments: [...]}) of {id, status}; the first real
-  # deploy and rollback drill (Executor host step) confirms the shape.
-  rw deployment list --service "$1" --json --limit 20 2> /dev/null | node -e '
-    let text = ""; process.stdin.on("data", (d) => (text += d)).on("end", () => {
-      try { const j = JSON.parse(text); const list = Array.isArray(j) ? j : j.deployments ?? [];
-        const hit = list.find((d) => String(d.status).toUpperCase() === "SUCCESS");
-        if (hit?.id) process.stdout.write(String(hit.id)); } catch {}
-    });'
+  rw deployment list --service "$1" --json --limit 20 2> /dev/null |
+    jq -r 'map(select(.status == "SUCCESS"))[0].id // empty' 2> /dev/null
 }
 
 rollback() {
@@ -192,7 +188,7 @@ sha=$1
 dry_run=0
 [[ $# -eq 2 && $2 == --dry-run ]] && dry_run=1
 [[ $# -eq 1 || $dry_run == 1 ]] || usage
-[[ $sha =~ ^[0-9a-f]{40}$ || "$*" == check ]] || usage
+[[ $sha =~ ^[0-9a-f]{40}$ || "$*" =~ ^(check|rollback)$ ]] || usage
 
 mkdir -p "$state" || finish 65
 exec 9> "$state/.lock"
@@ -212,6 +208,22 @@ api=$(value "$env_dir/railway.env" OGM_RAILWAY_API_SERVICE)
 rooms=$(value "$env_dir/railway.env" OGM_RAILWAY_ROOMS_SERVICE)
 services=("${api:-api}" "${rooms:-rooms}")
 last=$(cat "$state/deployed" 2> /dev/null || true)
+declare -A previous=()
+deployed=()
+if [[ $sha == rollback ]]; then
+  work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-railway-deploy.XXXXXX") || finish 1
+  trap 'rm -rf -- "$work"' EXIT
+  { read -r before && while read -r service id; do previous[$service]=$id deployed+=("$service"); done; } \
+    2> /dev/null < "$state/previous"
+  ((${#deployed[@]})) || { say 'no version before this one is noted here; choose one in the dashboard'; finish 2; }
+  rollback || finish 2
+  # The auto-updater must not bring the version back that somebody just left.
+  printf '%s\n' "$last" >> "$state/failed"
+  printf '%s\n' "$before" > "$state/deployed"
+  rm -f -- "$state/previous"
+  say "back on ${before:0:12}"
+  finish 0
+fi
 if [[ $last == "$sha" ]]; then
   say "${sha:0:12} is already live on Railway"
   finish 0
@@ -248,8 +260,6 @@ if ((dry_run)); then
   finish 0
 fi
 
-declare -A previous=()
-deployed=()
 for service in "${services[@]}"; do
   previous[$service]=$(last_success "$service")
   say "$service: current deployment ${previous[$service]:-none}"
@@ -290,6 +300,9 @@ if ! smoke; then
   rollback && finish 1
   finish 2
 fi
+{ printf '%s\n' "$last"; for service in "${services[@]}"; do printf '%s %s\n' "$service" "${previous[$service]}"; done; } \
+  > "$state/previous"
+[[ -n $last ]] || rm -f -- "$state/previous"
 printf '%s\n' "$sha" > "$state/deployed"
 printf '%s %s\n' "$(date -u +%FT%TZ)" "$sha" >> "$state/history"
 say "${sha:0:12} is live on Railway"

@@ -267,6 +267,26 @@ run "$sha3"
 assert_eq 2 "$code" 'a failed rollback exits 2'
 assert_grep 'FAILED to go back' "$scratch/out"
 
+# rollback by hand: nothing is noted after the first good deploy; after the second one it goes back to the first, and the
+# updater does not bring the second one back.
+sed -i "s/'api mutation'\*) exit 1; /'api mutation'*) /" "$OGM_RAILWAY_BIN"
+rm -f "$scratch/up-fails" "$calls"
+run rollback
+assert_eq 2 "$code" 'no version before the first'
+assert_grep 'no version before this one is noted here' "$scratch/out"
+sed -i "/^$sha3\$/d" "$OGM_RAILWAY_STATE/failed"
+run "$sha3"
+assert_eq 0 "$code" "the second deploy is green: $(cat "$scratch/out")"
+rm "$calls"
+run rollback
+assert_eq 0 "$code" "a rollback exits 0: $(cat "$scratch/out")"
+assert_eq 'api id=dep-api-old
+api id=dep-rooms-old' "$(cat "$calls")"
+assert_grep "back on ${sha2:0:12}" "$scratch/out"
+assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")"
+run "$sha3"
+assert_eq 3 "$code" 'the version somebody left is not deployed again on its own'
+
 # usage: this month's cost and the live SHA.
 run usage
 assert_eq 0 "$code"
