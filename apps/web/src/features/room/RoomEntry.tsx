@@ -7,6 +7,12 @@ import type { RoomSessionSnapshot } from './session';
 
 type RejectionAction = { message: string; label: string; reload: boolean };
 
+const matchRunning: RejectionAction = {
+  message: 'A match is running. You join when it ends.',
+  label: 'Back to games',
+  reload: false,
+};
+
 export function rejectionAction(rejection: JoinRejection): RejectionAction {
   switch (rejection.code) {
     case 'BUILD_MISMATCH':
@@ -28,10 +34,17 @@ export function rejectionAction(rejection: JoinRejection): RejectionAction {
   }
 }
 
+/** What a player reads who is refused or has to wait, with his way out. */
+function entryAction(status: RoomStatus, rejection: JoinRejection | undefined): RejectionAction | undefined {
+  if (status === 'waiting') return matchRunning;
+  return status === 'rejected' && rejection !== undefined ? rejectionAction(rejection) : undefined;
+}
+
 /** What a player reads who is not in the room, or not yet. */
 function entryMessage(status: RoomStatus, rejection: JoinRejection | undefined, gameTitle: string): string | undefined {
   if (status === 'connected' || status === 'ended' || status === 'idle') return undefined;
-  if (status === 'rejected' && rejection !== undefined) return rejectionAction(rejection).message;
+  const action = entryAction(status, rejection);
+  if (action !== undefined) return action.message;
   if (status === 'reconnecting') return 'Reconnecting…';
   return status === 'desynced' ? 'Catching up…' : `Joining ${gameTitle}…`;
 }
@@ -61,8 +74,8 @@ export function RoomEntry({
   const message = entryMessage(status, rejection, gameTitle);
   if (message === undefined) return null;
 
-  if (status === 'rejected' && rejection !== undefined) {
-    const action = rejectionAction(rejection);
+  const action = entryAction(status, rejection);
+  if (action !== undefined) {
     return (
       <div className="room-entry" role="status" aria-live="polite">
         <GlassPane strong className="room-phase-card">

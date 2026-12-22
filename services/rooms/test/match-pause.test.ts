@@ -492,7 +492,7 @@ describe('match pause', () => {
     await waitFor(() => room.state.matchResumeAt > 0, 'countdown with the rejoined seat');
   });
 
-  it('gives a seat joining the resume countdown the clock every other seat resumes on', async () => {
+  it('gives a page joining the resume countdown the clock every other seat resumes on', async () => {
     const room = await newRoom(harness.testServer, { protocol: 2, mode: 'per-seat', maxPlayers: 3, startLeadMs: 500 });
     const owner = await connect(harness.testServer, room, 'owner', 'owner');
     const peer = await connect(harness.testServer, room, 'p1', 'player');
@@ -523,7 +523,7 @@ describe('match pause', () => {
     try {
       owner.send('match.resume.request', {});
       await waitFor(() => room.state.matchResumeAt > Date.now(), 'countdown');
-      const late = await connect(harness.testServer, room, 'p2', 'player');
+      const late = await connect(harness.testServer, room, 'p1', 'player');
       const starts = vi.fn();
       late.onMessage('net.start', starts);
       pendingJoinCallbacks.forEach((callback) => callback());
@@ -615,7 +615,7 @@ describe('match pause', () => {
     await waitFor(() => !room.state.seats[1].connected, 'late player offline');
     expect(
       await rejectionCode(harness.testServer.sdk.joinById(room.roomId, await joinOptions(room, 'p1', 'player'))),
-    ).toBe('SEAT_TAKEN');
+    ).toBe('ROOM_FULL');
     await waitFor(() => room.state.seats[1].forfeited, 'late player forfeited', 2_000);
   });
 

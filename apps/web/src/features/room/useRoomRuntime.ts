@@ -200,11 +200,12 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
       if (
         pending &&
         pending.roomId === session.roomId &&
-        (next.status === 'connected' || next.status === 'rejected' || next.status === 'ended')
+        ['connected', 'waiting', 'rejected', 'ended'].includes(next.status)
       ) {
         pendingActivation.current = undefined;
         pending.cleanup();
-        if (next.status === 'connected') pending.resolve();
+        // The game's own request would time out during a match, and the app's screen says what he waits for.
+        if (next.status === 'connected' || next.status === 'waiting') pending.resolve();
         else {
           latest.current.cancelRoom?.();
           pending.reject(new Error(JSON.stringify(next.rejection)));

@@ -1,3 +1,4 @@
+import { MATCH_RUNNING_STATUS } from '@ogm/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../lib/api/client';
@@ -25,12 +26,12 @@ describe('joinRefusal', () => {
   });
 });
 
+const always = () => true;
+beforeEach(() => vi.useFakeTimers({ now: 0 }));
+afterEach(() => vi.useRealTimers());
+
 describe('untilAnswered', () => {
   const offline = () => Promise.reject(new TypeError('Load failed'));
-  const always = () => true;
-
-  beforeEach(() => vi.useFakeTimers({ now: 0 }));
-  afterEach(() => vi.useRealTimers());
 
   it('tries again for as long as nobody answers, and never more often than every four seconds later on', async () => {
     const tries: number[] = [];
@@ -76,5 +77,58 @@ describe('untilAnswered', () => {
     const join = vi.fn(() => Promise.reject(new Error('{"code":"GRANT_EXPIRED"}')));
     expect(await untilAnswered(join, always)).toEqual({ refused: { code: 'GRANT_EXPIRED' } });
     expect(join.mock.calls).toEqual([[0], [1]]);
+  });
+});
+
+describe('untilAnswered, while a match runs that lets nobody new in', () => {
+  const refusal = (body: string, code?: number) => Object.assign(new Error(body), { code });
+  const running = refusal('{"code":"ROOM_FULL","max":4}', MATCH_RUNNING_STATUS);
+
+  it('asks again every two seconds until it is over, with the grant it has', async () => {
+    const asked: [number, number][] = [];
+    const join = vi.fn((tries: number) => {
+      asked.push([Date.now(), tries]);
+      return asked.length < 4 ? Promise.reject(running) : Promise.resolve('room');
+    });
+    const onMatch = vi.fn();
+    const answer = untilAnswered(join, always, onMatch);
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(await answer).toEqual({ joined: 'room' });
+    expect(asked).toEqual([0, 2_000, 4_000, 6_000].map((at) => [at, 0]));
+    expect(onMatch).toHaveBeenCalledTimes(3);
+  });
+
+  it('replaces a grant that expired in the meantime, and still hears a refusal', async () => {
+    const join = vi
+      .fn<(tries: number) => Promise<string>>()
+      .mockRejectedValueOnce(running)
+      .mockRejectedValueOnce(refusal('{"code":"GRANT_EXPIRED"}', 401))
+      .mockRejectedValueOnce(running)
+      .mockRejectedValueOnce(refusal('{"code":"ROOM_FULL","max":4}', 429));
+    const answer = untilAnswered(join, always);
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(await answer).toEqual({ refused: { code: 'ROOM_FULL', max: 4 } });
+    expect(join.mock.calls).toEqual([[0], [0], [1], [0]]);
+  });
+
+  it('says nothing to a player who has gone, or when only a proxy answered', async () => {
+    const onMatch = vi.fn();
+    let wanted = true;
+    const left = untilAnswered(
+      () => {
+        wanted = false;
+        return Promise.reject(running);
+      },
+      () => wanted,
+      onMatch,
+    );
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await left).toBeUndefined();
+
+    const proxy = vi.fn(() => Promise.reject(refusal('Too Early', MATCH_RUNNING_STATUS)));
+    void untilAnswered(proxy, always, onMatch);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(proxy).toHaveBeenCalledTimes(3);
+    expect(onMatch).not.toHaveBeenCalled();
   });
 });

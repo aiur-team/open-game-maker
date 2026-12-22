@@ -12,7 +12,9 @@ import type {
 } from '@ogm/contracts/browser';
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 
-export type RoomStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'rejected' | 'desynced' | 'ended';
+/** `waiting`: a match runs that lets nobody new in, and the page joins as soon as it is over (#3875). */
+export type RoomStatus =
+  'idle' | 'connecting' | 'waiting' | 'connected' | 'reconnecting' | 'rejected' | 'desynced' | 'ended';
 export type RoomRole = 'host' | 'peer';
 export type RoomIdentity = Extract<ServerMessage, { t: 'welcome' }>['you'];
 /** Protocol 2 adds `abandoned` (every seat forfeited); the editor treats it as an ordinary ending. */
@@ -70,7 +72,11 @@ export function createRoomStore(): RoomStoreApi {
       controller = next;
     },
     connection(status) {
-      set({ status, ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}) });
+      set({
+        status,
+        ...(status === 'connecting' ? { rejection: undefined, ended: undefined } : {}),
+        ...(status === 'waiting' ? { matchPause: undefined } : {}),
+      });
     },
     reject(rejection) {
       set({ status: 'rejected', rejection });

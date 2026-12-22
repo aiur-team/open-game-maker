@@ -96,9 +96,23 @@ Every seat has a window, the creator's included: 60 s in a running match, 30 s i
 
 A seat is offline only when it has no sessions left, so two devices on one seat behave like one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
 
-Before a match and after it, there is nothing to forfeit (#3857). An emptied seat holds up nobody's start, and its account gets it back with an ordinary join: from the same page, by link or by code. A newcomer gets another seat first, then an absent guest's, never the creator's. A match stays closed to the players it started without. A room that everybody has left lives for another 15 minutes (`lobbyIdleSec`), long enough to send an invitation from another app; during a match it is 5 (`idleDisposeSec`).
+Before a match and after it, there is nothing to forfeit (#3857). An emptied seat holds up nobody's start, and its account gets it back with an ordinary join: from the same page, by link or by code. A newcomer gets another seat first, then an absent guest's, never the creator's. A room that everybody has left lives for another 15 minutes (`lobbyIdleSec`), long enough to send an invitation from another app; during a match it is 5 (`idleDisposeSec`).
 
 The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room announces who forfeited and when, every client applies the same policy to the same ordered announcement, and a policy that must end the match reaches the room as the primary's `net.end.request`.
+
+## Joining during a match
+
+In host mode a newcomer drops in during a match. In a per-seat match every page waits for the input of every seat, so a new seat would stop it until its page has loaded, and end it when that page closes (#3875). Such a match takes in only the players who have a seat in it, also while its host is in the editor:
+
+| Who joins during a per-seat match | Answer |
+| --- | --- |
+| a player inside his window, or on a second device | his seat |
+| anybody else who has a seat once it is over: a friend with the link, a player who left or was away too long, one the start did not wait for | `ROOM_FULL` with status 425 (`MATCH_RUNNING_STATUS`): his page asks again every two seconds and is in when the match ends |
+| somebody for whom no seat stays free | `ROOM_FULL` with status 429 |
+| anybody without a seat, where the room takes spectators and no seat is empty now | he watches |
+| a player who was sent out | `SEAT_TAKEN` |
+
+The refusal comes before the join, so the players of the match hear nothing of it. An app from before reads "Room is full".
 
 ## Ruleset pinning
 

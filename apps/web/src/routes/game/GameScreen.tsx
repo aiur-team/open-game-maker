@@ -102,6 +102,7 @@ import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { RoomLayer, roomLobby } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
+import { useMatchWait } from '../../features/room/useMatchWait';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
@@ -379,20 +380,6 @@ export function GameScreen({
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
   const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
-  useEarlyAwayHold(
-    mode === 'play' && !isSlice,
-    !awaySaveIsolated && roomId === undefined ? gameId : '',
-    awayHold,
-    () => {
-      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
-      setMenuOpen(true);
-      if (roomId !== undefined) {
-        requestEarlyRoomPause.current();
-        setCloseLocked(true);
-      }
-    },
-    playerId,
-  );
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
@@ -1089,6 +1076,21 @@ export function GameScreen({
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
+  const waits = useMatchWait({ room, frame: frameController, frameShown, awayHold, setCloseLocked, setMenuOpen });
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice && !waits,
+    !awaySaveIsolated && roomId === undefined ? gameId : '',
+    awayHold,
+    () => {
+      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestEarlyRoomPause.current();
+        setCloseLocked(true);
+      }
+    },
+    playerId,
+  );
   const reportGameLoad = useCallback(
     (measurement: GameLoadMeasurement, result: 'ok' | 'fail') => {
       void postAnalyticsEvent(gameLoadActivity(gameId, measurement, result)).catch(() => undefined);
@@ -1904,9 +1906,7 @@ export function GameScreen({
                       icon: 'edit',
                       onPausePanel: true,
                       disabled: room.snapshot?.role === 'peer' || !canEdit,
-                      onSelect: (): void => {
-                        void requestMode('edit');
-                      },
+                      onSelect: (): void => void requestMode('edit'),
                     },
                   ]
                 : []),
@@ -2000,7 +2000,7 @@ export function GameScreen({
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
   const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
     /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
-    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable ? frameController : undefined,
+    frame: mode === 'play' && !isolatedPlay && !snapshotId && !saveUnavailable && !waits ? frameController : undefined,
     gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     playerId,
     buildId: isolatedPlay || snapshotId ? undefined : runningBuildId,

@@ -205,7 +205,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
    */
   private evaluateV2Join(options: { seat?: number; rulesetHash?: string }, grant: RoomGrant): void {
     const refused = this.kept.joinRefusal(grant.sub, options, this.matchLateUsers, this.spectatorsPolicy === 'on');
-    if (refused) rejection(refused, refused.code === 'ROOM_FULL' ? 429 : 409);
+    if (refused) rejection(refused.why, refused.status);
   }
 
   onCreate(options: GameRoomOptions): void {
@@ -236,7 +236,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         rulesetHash: options.rulesetHash ?? '',
       }),
     );
-    this.kept = new KeptSeats(this.state);
+    this.kept = new KeptSeats(this.state, this.authorityMode === 'per-seat');
     liveRooms.set(this.roomId, this);
     this.armIdleTimer();
     this.registerHandlers();

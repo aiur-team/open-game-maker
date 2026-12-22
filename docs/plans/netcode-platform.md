@@ -613,6 +613,7 @@ game that needs cross-seat order orders by `round` and by the event's own sequen
 | The creator leaves | Same as any seat (this replaces `end('host-left')` for v2 rooms) | `net.seat.offline` — the room no longer ends |
 | Every window of a match expires | Ends the match, and the room is a lobby again (#3857) | `net.epoch.end` |
 | The last player leaves on purpose | `ended { reason: 'abandoned' }` | The room is gone |
+| Somebody without a seat joins during a match | Host mode seats him. A per-seat match refuses him until it is over: every page would wait for his (#3875) | Nothing. His own page waits and asks again |
 
 `pauseOnDisconnect` defaults to `true` for the versus game; a co-op game sets it `false` and keeps simulating with the
 missing seat frozen. Both are room options in v2; the v1 behaviour stays for v1 rooms, including `host-left`.

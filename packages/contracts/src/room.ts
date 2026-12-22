@@ -131,6 +131,12 @@ export const JoinRejectionSchema = z.discriminatedUnion('code', [
 ]);
 export type JoinRejection = z.infer<typeof JoinRejectionSchema>;
 
+/**
+ * The status of a refused join while a match runs that lets nobody new in, when the account has a seat once it is over
+ * (#3875): the page asks again until then. The rejection stays `ROOM_FULL`, which an app from before can read.
+ */
+export const MATCH_RUNNING_STATUS = 425;
+
 export const MembershipSchema = z
   .object({
     userId: id,
