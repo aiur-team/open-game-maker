@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from assemble import timeline  # noqa: E402
+from assemble import frame_plan, timeline  # noqa: E402
 from trailer_music import CutError, check_music, music_plan, music_segments  # noqa: E402
 
 DEFAULTS = {
@@ -78,6 +78,7 @@ def plan_report(plan: dict) -> tuple[dict, list[str]]:
     """Shot statistics and inventory coverage from the cut list alone."""
     targets = {**DEFAULTS, **plan.get("targets", {})}
     times = timeline(plan)
+    frame_plan(plan, times, int(plan.get("fps", 30)))
     lengths = [t["length"] for t in times]
     total = sum(lengths)
     shots = plan["shots"]
@@ -132,26 +133,33 @@ def cuts_seen(planned: list[float], detected: list[float], fps: float) -> float:
 
 def video_report(video: Path, plan: dict) -> tuple[dict, list[str]]:
     targets = {**DEFAULTS, **plan.get("targets", {})}
-    fps = float(plan.get("fps", 30))
-    log = subprocess.run(
+    fps = int(plan.get("fps", 30))
+    frames = frame_plan(plan, timeline(plan), fps)
+    inspection = subprocess.run(
         ["ffmpeg", "-v", "info", "-i", str(video), "-vf",
          f"freezedetect=n=0.002:d={targets['max_frozen']},blackdetect=d=0.2:pix_th=0.06,"
          "select='gt(scene,0.18)',showinfo", "-an", "-f", "null", "-"],
-        capture_output=True, text=True).stderr
+        capture_output=True, text=True)
+    if inspection.returncode:
+        raise CutError(f"video inspection failed: {inspection.stderr[-500:]}")
+    log = inspection.stderr
     frozen = frozen_spans(log)
     black = re.findall(r"black_start:([\d.]+) black_end:([\d.]+)", log)
     detected = [float(x) for x in re.findall(r"pts_time:([\d.]+)", log)]
-    times = timeline(plan)
-    planned = [t["start"] for t in times[1:]]
-    seen = cuts_seen(planned, detected, fps)
-    report = {"frozen": frozen, "black": black, "cuts_seen": round(seen, 2)}
+    # dissolves have no single changed frame, so only hard cuts go to the detector
+    planned = [shot["start"] / fps for shot in frames[1:] if not shot["transition"]]
+    dissolves = [shot["start"] / fps for shot in frames[1:] if shot["transition"]]
+    seen = cuts_seen(planned, detected, fps) if planned else None
+    report = {"frozen": frozen, "black": black, "cuts_seen": round(seen, 2) if seen is not None else None,
+              "dissolves_to_inspect": dissolves}
     failures = [f"frozen {d:.1f} s at {s:.1f} s (dead air)" for s, d in frozen]
     failures += [f"black from {a} s to {b} s" for a, b in black]
-    if seen < targets["min_cuts_seen"]:
+    if seen is not None and seen < targets["min_cuts_seen"]:
         missed = [round(c, 2) for c in planned if not any(abs(c - d) <= 2.0 / fps for d in detected)]
         failures.append(f"only {seen:.0%} of cuts change the picture; shots look alike at {missed}")
     # one still from the middle of every shot, five across
-    mids = [int((t["start"] + t["length"] / 2) * fps) for t in times]
+    # after the dissolve, so no still is a blend
+    mids = [shot["start"] + shot["transition"] + (shot["length"] - shot["transition"]) // 2 for shot in frames]
     pick = "+".join(f"eq(n\\,{m})" for m in mids)
     rows = (len(mids) + 4) // 5
     sheet = video.with_suffix(".contact.png")
@@ -175,7 +183,7 @@ def main(argv: list[str]) -> int:
         duration = round((times[-1]["start"] + times[-1]["length"]) * fps) / fps
         music_failures = check_music(args.video, music_segments(music_plan(plan), duration))
         vreport, vfailures = video_report(args.video, plan)
-    except CutError as error:
+    except (CutError, subprocess.CalledProcessError) as error:
         print(f"FAIL {error}", file=sys.stderr)
         return 1
     report.update(vreport)
@@ -184,8 +192,8 @@ def main(argv: list[str]) -> int:
     for failure in failures:
         print(f"FAIL {failure}", file=sys.stderr)
     if not failures:
-        print(f"PASS {report['shots']} shots, {report['seconds']} s, average {report['average']} s; now look at {report['contact_sheet']}",
-              file=sys.stderr)
+        print(f"PASS automated checks: {report['shots']} shots, {report['seconds']} s, average {report['average']} s; "
+              f"inspect {report['contact_sheet']} and dissolve joins {report['dissolves_to_inspect']}", file=sys.stderr)
     return 1 if failures else 0
 
 
