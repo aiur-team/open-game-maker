@@ -49,4 +49,6 @@ test('the map page keeps the zoom group at the right and the card at the bottom'
   expect(card.x).toBeCloseTo(14, 0);
   expect(card.width).toBeCloseTo(390 - 28, 0);
   expect(card.y + card.height).toBeCloseTo(844 - 24, 0);
+  // The board's inline 72 px header, not the 96 px of its shared `[data-over]` rule.
+  expect((await page.locator('.ogm-catalogue-detail-header').boundingBox())!.height).toBeCloseTo(72, 0);
 });

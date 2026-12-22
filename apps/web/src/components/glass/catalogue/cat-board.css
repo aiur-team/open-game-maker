@@ -28,7 +28,6 @@
 }
 .cat .top[data-over] {
   background: var(--catalogue-art-2);
-  height: 96px;
 }
 .cat .gb {
   position: relative;
