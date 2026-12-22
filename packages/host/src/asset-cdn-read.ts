@@ -1,4 +1,5 @@
 import type { CachedBlob } from './asset-cas.js';
+import type { ReportBytes } from './asset-opening.js';
 
 /**
  * A shared blob `a/<sha256>.<ext>` is stored on the asset CDN under the same name (#3307). Text types are left to the
@@ -35,7 +36,7 @@ export async function readCdnBlob(
   url: string,
   { hash, maxBytes, size }: { hash: string; maxBytes: number; size?: number },
   signal: AbortSignal,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
 ): Promise<CachedBlob | null> {
   const limit = size ?? maxBytes;
   if (signal.aborted || limit > maxBytes) return null;
@@ -48,10 +49,10 @@ export async function readCdnBlob(
   signal.addEventListener('abort', stop, { once: true });
   let idle = setTimeout(stop, CDN_IDLE_MS);
   const deadline = setTimeout(stop, CDN_IDLE_MS + limit / CDN_MIN_BYTES_PER_MS);
-  const alive = () => {
+  const alive = (received: number) => {
     clearTimeout(idle);
     idle = setTimeout(stop, CDN_IDLE_MS);
-    progress(true);
+    progress(received, size);
   };
   try {
     // Never send the app's cookies to the CDN: a private object is authorised by its own token (#3324), not a session.
@@ -76,7 +77,7 @@ export async function readCdnBlob(
         return null;
       }
       chunks.push(next.value);
-      alive();
+      alive(received);
     }
     if (size !== undefined && received !== size) return null;
     const body = new Uint8Array(received);

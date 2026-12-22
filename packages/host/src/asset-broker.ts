@@ -1,12 +1,15 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
 import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
+import { createOpening, type Opening, type ReportBytes } from './asset-opening.js';
 
 const MAX_ACTIVE = 4;
 const MAX_PENDING = 256;
 const MAX_BYTES = 128 * 1024 * 1024;
 const MAX_BUFFERED_BYTES = 256 * 1024 * 1024;
 const IDLE_TIMEOUT_MS = 30_000;
+/** How often the frame hears how much of a file has arrived. */
+const PROGRESS_MS = 100;
 
 type AssetRequest = { id: string; path: string; limit: number; method: 'GET' | 'HEAD'; range?: string };
 class AssetTooLarge extends Error {}
@@ -50,7 +53,7 @@ function requestPath(path: string): string | null {
 async function boundedBody(
   response: Response,
   reserve: (bytes: number) => void,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
   aborted: Promise<never>,
   maxBytes: number,
 ): Promise<ArrayBuffer> {
@@ -60,6 +63,7 @@ async function boundedBody(
     throw new AssetTooLarge();
   }
   if (!response.body) return new ArrayBuffer(0);
+  const whole = response.headers.has('content-encoding') ? 0 : length;
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -67,8 +71,8 @@ async function boundedBody(
     while (true) {
       const { done, value } = await Promise.race([reader.read(), aborted]);
       if (done) break;
-      progress(value.byteLength > 0);
       size += value.byteLength;
+      progress(size, whole);
       if (size > maxBytes) throw new AssetTooLarge();
       reserve(value.byteLength);
       chunks.push(value.slice());
@@ -96,7 +100,7 @@ export function serveAssetPort(
     maxAssetBytes?: number;
     maxBufferedBytes?: number;
     idleTimeoutMs?: number;
-    onProgress?: () => void;
+    onProgress?: (opening: Opening) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;
@@ -253,24 +257,15 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
-  const hashStore = frameHashStore({ ...limits, gameId, buildId, maxBytes: maxAssetBytes }, (path, headers, signal) =>
-    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
+  const opening = createOpening(limits.onProgress);
+  const hashStore = frameHashStore(
+    { ...limits, gameId, buildId, maxBytes: maxAssetBytes, onPlan: opening.plan },
+    (path, headers, signal) => fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
   );
   let active = 0;
   let admitted = 0;
   let buffered = 0;
   let closed = false;
-  let nextProgressReport = 0;
-  const reportProgress = () => {
-    const now = Date.now();
-    if (now < nextProgressReport) return;
-    nextProgressReport = now + 1_000;
-    try {
-      limits.onProgress?.();
-    } catch {
-      // Progress observers must not change asset delivery.
-    }
-  };
   const send = (data: object, transfer: Transferable[] = []) => {
     if (closed) return;
     try {
@@ -295,13 +290,15 @@ export function serveAssetPort(
         controller.signal.addEventListener('abort', stopRequest, { once: true });
         let timer: ReturnType<typeof setTimeout> | undefined;
         let lastProgress = Date.now();
-        const progress = (receivedBytes = false) => {
+        const progress: ReportBytes = (received = 0, size = 0) => {
           clearTimeout(timer);
           timer = setTimeout(stopRequest, idleTimeoutMs);
-          if (receivedBytes) reportProgress();
-          if (Date.now() - lastProgress >= 10_000) {
+          if (received) opening.report(request.path, received);
+          if (Date.now() - lastProgress >= (received ? PROGRESS_MS : 10_000)) {
             lastProgress = Date.now();
-            send({ type: 'progress', id: request.id });
+            // A range may be cut from a whole file fetched for it, so its counts would not be the range's.
+            const counts = request.range ? {} : { received, size: opening.size(request.path) || size };
+            send({ type: 'progress', id: request.id, ...counts });
           }
         };
         let rejectAbort!: (reason: Error) => void;
@@ -343,7 +340,7 @@ export function serveAssetPort(
             responseHeaders['x-ogm-transformed-integrity'] = 'invalid';
           if (!response.ok || request.method === 'HEAD') {
             void response.body?.cancel().catch(() => undefined);
-            if (response.ok) reportProgress();
+            if (response.ok) opening.report(request.path);
             const retryAfter = response.headers.get('retry-after');
             send({
               id: request.id,
@@ -367,7 +364,7 @@ export function serveAssetPort(
           );
           if (response.status === 200 && responseHeaders['x-ogm-transformed-integrity'] === 'identity')
             claim?.save(body, response.headers.get('x-ogm-asset-content-type') ?? '');
-          reportProgress();
+          opening.report(request.path, body.byteLength);
           const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
             byte.toString(16).padStart(2, '0'),
           ).join('');

@@ -1,4 +1,5 @@
 import { bindAssetFrame } from './asset-frame.js';
+import type { Opening } from './asset-opening.js';
 
 /** Navigate one fresh opaque iframe to the unprivileged games-host bootstrap. */
 export function navigateAssetFrame(
@@ -8,7 +9,7 @@ export function navigateAssetFrame(
     gameId: string;
     buildId: string;
     params?: URLSearchParams;
-    onProgress?: () => void;
+    onProgress?: (opening: Opening) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;

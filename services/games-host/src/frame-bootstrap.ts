@@ -199,10 +199,12 @@ export async function frameBootstrap(
   }
   window.addEventListener('message', initialize);
 })();`;
+  // The runtime can take seconds on a slow phone: first tell the app that the frame itself has arrived (#3357).
+  const arrived = `<script>document.currentScript.remove();window.parent.postMessage({type:'ogm.frame.page'},'*');</script>`;
   return new Response(
     `<!doctype html><meta charset="utf-8">${
       external
-        ? `<script id="ogm-frame-runtime" src="${runtimeUrl}" integrity="${external.integrity}" crossorigin="anonymous"></script>`
+        ? `${arrived}<script id="ogm-frame-runtime" src="${runtimeUrl}" integrity="${external.integrity}" crossorigin="anonymous"></script>`
         : `<script>${runtimeScript}</script>`
     }<script>${script}</script>`,
     {

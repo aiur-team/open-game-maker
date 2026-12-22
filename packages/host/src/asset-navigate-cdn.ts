@@ -1,4 +1,5 @@
 import { bindAssetFrame } from './asset-frame.js';
+import type { Opening } from './asset-opening.js';
 
 const TOKEN = /^[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]{43}$/u;
 // Under the frame binding's 10 s handshake timer, which runs until arm().
@@ -40,7 +41,7 @@ export function navigateCdnFrame(
     gameId: string;
     buildId: string;
     params?: URLSearchParams;
-    onProgress?: () => void;
+    onProgress?: (opening: Opening) => void;
     assetApiUrl?: (path: string) => string;
   },
 ): { connected: Promise<boolean>; dispose(): void } {

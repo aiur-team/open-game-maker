@@ -1,6 +1,7 @@
 import { bindAssetFrame } from './asset-frame.js';
 import { navigateAssetFrame } from './asset-navigate.js';
 import { navigateCdnFrame } from './asset-navigate-cdn.js';
+import type { Opening } from './asset-opening.js';
 import type { GameFrameOptions } from './frame.js';
 import { listenForOwnedData, type OwnedDataFrameLaunch } from './owned-data.js';
 
@@ -102,7 +103,7 @@ export function navigateAuthenticatedOwnedData(
     assetBase: string;
     assetApiUrl?: (path: string) => string;
     assetCdnRoot?: string;
-    onProgress(): void;
+    onProgress(opening: Opening): void;
     onFailure(): void;
   },
   launch: OwnedDataFrameLaunch,
@@ -147,7 +148,7 @@ export function navigateFrameAssets(
   source: URL,
   appOrigin: string,
   ownedData: OwnedDataFrameLaunch | undefined,
-  onProgress: () => void,
+  onProgress: (opening: Opening) => void,
   onFailure: () => void,
 ): ReturnType<typeof navigateAssetFrame> {
   if (ownedData) {

@@ -7,6 +7,7 @@ import type { InputProfile } from '@ogm/contracts/input-profile';
 import type { OfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { navigateAssetFrame } from './asset-navigate.js';
+import type { Opening } from './asset-opening.js';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import type { PortablePad } from './binding.js';
 import { createFrameGamepadUpdater, frameCapabilities, frameSystemButton, pointerFrameRect } from './frame-pointer.js';
@@ -88,6 +89,8 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
+  /** The frame's page or runtime arrived, or bytes of the game did: the only signs of life before the game reports. */
+  onOpening?: (opening: Opening) => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
@@ -244,7 +247,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         source,
         origins.appOrigin,
         ownedData,
-        () => reportAuthenticatedProgress(),
+        (opening) => {
+          reportAuthenticatedProgress();
+          options.onOpening?.(opening);
+        },
         () => {
           try {
             options.onError?.({ code: 'owned-data-frame', message: 'The game could not start.' });
@@ -311,6 +317,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       return;
     }
     if (observedInput(event, overlay)) return;
+    if (authenticated && event.data?.type === 'ogm.frame.page') {
+      // The browser fetches the runtime next, where nobody sees its bytes: it gets as long as the navigation has.
+      bridge.noteAuthenticatedBootProgress(120_000);
+      return options.onOpening?.({ runtime: false, loaded: 0, total: 0 });
+    }
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();
@@ -450,7 +461,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   }
   if (navigation) {
     void navigation.connected.then((connected) => {
-      if (connected || disposed) return;
+      if (disposed) return;
+      if (connected) return options.onOpening?.({ runtime: true, loaded: 0, total: 0 });
       try {
         options.onError?.({ code: 'frame-bootstrap', message: 'The game could not start.' });
       } finally {

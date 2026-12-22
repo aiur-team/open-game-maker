@@ -2,6 +2,7 @@ import { createAssetClient } from './asset-client.js';
 import { prepareAssetDocument, type PreparedAssetScript } from './asset-document.js';
 import { documentEntry } from './document-entry.js';
 import { createAssetFetch } from './asset-fetch.js';
+import type { ReportBytes } from './asset-opening.js';
 import { createNativeModuleLoader } from './native-module-loader.js';
 import { createModuleHooks, verifyIntegrity } from './module-source.js';
 import { rewriteCssAssets } from './asset-css.js';
@@ -225,7 +226,7 @@ export async function startFrameRuntime(options: {
       },
     });
     previousFetch = globalThis.fetch;
-    const progressCallbacks = new WeakMap<AbortSignal, () => void>();
+    const progressCallbacks = new WeakMap<AbortSignal, ReportBytes>();
     runtimeFetch = createAssetFetch(
       root.href,
       options.gameId,

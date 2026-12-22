@@ -1,4 +1,5 @@
 import { serveAssetPort } from './asset-broker.js';
+import type { Opening } from './asset-opening.js';
 
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 const NAVIGATION_TIMEOUT_MS = 120_000;
@@ -27,7 +28,7 @@ export function bindAssetFrame(
     createChannel?: () => MessageChannel;
     startBroker?: typeof serveAssetPort;
     timeoutMs?: number;
-    onProgress?: () => void;
+    onProgress?: (opening: Opening) => void;
     previewTicket?: string;
     liveTicket?: string;
     snapshotId?: string;

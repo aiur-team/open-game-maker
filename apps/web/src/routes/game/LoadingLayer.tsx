@@ -25,11 +25,16 @@ type LoadingGame = {
 type LayerPhase = 'visible' | 'leaving' | 'removed';
 
 const FADE_MS = 220;
+/** The start of the bar belongs to the app: the frame's page, the runtime in it, then the game's page and code. */
+const PAGE_SHARE = 0.02;
+const RUNTIME_SHARE = 0.05;
+const CODE_SHARE = 0.2;
 
 export function LoadingLayer({
   game,
   gameId,
   buildId,
+  opening,
   load,
   firstFrame,
   metadataReady = true,
@@ -39,6 +44,7 @@ export function LoadingLayer({
   game: LoadingGame;
   gameId?: string;
   buildId?: string;
+  opening?: GameFrameState['opening'];
   load?: GameFrameState['load'];
   firstFrame?: boolean;
   metadataReady?: boolean;
@@ -92,8 +98,7 @@ export function LoadingLayer({
 
   if (done && phase === 'removed') return null;
 
-  const percent =
-    load === undefined || load.total <= 0 ? 0 : Math.round(Math.min(1, Math.max(0, load.loaded / load.total)) * 100);
+  const percent = loadingPercent(opening, load);
   return (
     <div
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
@@ -133,6 +138,14 @@ export function LoadingLayer({
       </div>
     </div>
   );
+}
+
+/** What the app has received moves the bar first; the game's own progress then fills what is left of it. */
+export function loadingPercent(opening: GameFrameState['opening'], load: GameFrameState['load']): number {
+  const share = (part?: { loaded: number; total: number }) =>
+    part && part.total > 0 ? Math.min(1, Math.max(0, part.loaded / part.total)) : 0;
+  const opened = opening?.runtime ? RUNTIME_SHARE + CODE_SHARE * share(opening) : opening ? PAGE_SHARE : 0;
+  return Math.round((opened + (1 - opened) * share(load)) * 100);
 }
 
 function prefersReducedMotion(): boolean {

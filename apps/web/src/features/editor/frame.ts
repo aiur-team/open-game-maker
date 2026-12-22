@@ -5,6 +5,7 @@ import {
   type GameFrame,
   type GameFrameOptions,
   type GameLoadEvent,
+  type Opening,
   type ReplayRecord,
   replaySession,
   replayInputsThrough,
@@ -81,6 +82,8 @@ export type GameFrameState = {
   /** Older builds cannot confirm a manual restore, so recovery requires a rebuilt game. */
   startupRecoveryUnavailable?: boolean;
   firstFrame?: boolean;
+  /** What has arrived of the frame and of the game's page and code, until the game reports its own load. */
+  opening?: Opening;
   load?: Pick<GameLoadProgress, 'phase' | 'loaded' | 'total'> & { done: boolean };
   /** The game's latest `host.pause.visible`; unset means visible, and a remount starts unset. */
   hostPauseVisible?: boolean;
@@ -605,6 +608,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
       },
       onLoad: handleLoad,
+      onOpening: (opening) => {
+        // Bytes are arriving: a slow connection must not run into the limits for a load that stands still.
+        loadStallTimer.refresh();
+        firstFrameTimer.refresh();
+        if (disposed || loadObserved) return;
+        current = { ...current, opening };
+        publish();
+      },
       onSceneStartupProgress: () => {
         if (loadStallTimer.active()) loadStallTimer.arm(stallLoad, 20_000);
       },

@@ -2244,6 +2244,7 @@ export function GameScreen({
             gameId={gameId}
             buildId={linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId}
             metadataReady={!!(game.data ?? listedGame) || game.isError}
+            opening={frameState.opening}
             load={frameState.load}
             firstFrame={firstFrame}
           />

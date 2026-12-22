@@ -3,6 +3,7 @@
  * and version, so a reload or a new version downloads only hashes the device does not hold yet.
  */
 import { cdnKey, readCdnBlob, validCdnRoot } from './asset-cdn-read.js';
+import type { ReportBytes } from './asset-opening.js';
 
 const CACHE_NAME = 'ogm-cas-v1';
 const KEY_ROOT = 'https://cas.ogm.invalid/';
@@ -60,7 +61,7 @@ async function fetchWhole(
   headers: Headers,
   signal: AbortSignal,
   fetchFile: FetchFile,
-  progress: (receivedBytes?: boolean) => void,
+  progress: ReportBytes,
 ): Promise<CachedBlob | null> {
   const whole = new Headers(headers);
   whole.delete('range');
@@ -84,7 +85,7 @@ async function fetchWhole(
       return null;
     }
     chunks.push(next.value);
-    progress(true);
+    progress(received, size);
   }
   // A short body is not the planned file: the frame gets its range from the network instead.
   if (received !== size) return null;
@@ -109,6 +110,8 @@ export function frameHashStore(
     cdnRoot?: string;
     /** The play token the games Worker asks for on a private build (#3324). */
     cdnToken?: () => string | undefined;
+    /** Told once which files the build has, before the first of them is served. */
+    onPlan?: (index: PlanIndex) => void;
   },
   fetchFile: FetchFile,
 ) {
@@ -122,9 +125,14 @@ export function frameHashStore(
     { path, range, limit }: { path: string; range?: string; limit: number },
     headers: Headers,
     signal: AbortSignal,
-    progress: (receivedBytes?: boolean) => void = () => undefined,
+    progress: ReportBytes = () => undefined,
   ): Promise<{ response?: Response; claim?: StoreClaim }> => {
-    const loaded = await (plan ??= loadPlan(scope, headers, fetchFile).catch(() => null));
+    const loaded = await (plan ??= loadPlan(scope, headers, fetchFile)
+      .then((found) => {
+        if (found?.index) scope.onPlan?.(found.index);
+        return found;
+      })
+      .catch(() => null));
     if (loaded && path === PLAN_PATH && !range)
       return { response: new Response(loaded.body.slice(0), { status: 200, headers: loaded.headers }) };
     const hash = hashForPath(loaded?.index ?? null, path);
