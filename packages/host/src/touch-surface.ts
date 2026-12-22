@@ -50,6 +50,11 @@ export class TouchSurface {
     return this.contacts.take();
   }
 
+  /** A tap on the stick's area that never steered was meant for what the game shows there. */
+  tap(event: PointerEvent): void {
+    if (this.surface.isConnected) this.contacts.tap(event);
+  }
+
   /**
    * Sends a stick's moves at most every 16 ms, the newest last. A 120 Hz screen makes more of them than the bridge
    * lets through, and it drops whole frames: the next one repeats the stick, but never a touch that began or ended.

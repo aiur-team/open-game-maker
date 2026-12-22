@@ -1,4 +1,4 @@
-import type { WorkEventKind, WorkRef } from '@ogm/contracts';
+import type { WorkEventKind, WorkRef, WorkTimelineEntry } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
@@ -11,9 +11,19 @@ export interface WorkEventLog {
   find(ref: WorkRef, kind: WorkEventKind, key: string): WorkEvent | undefined;
   /** Every `kind` event for `ref`, oldest first. */
   list(ref: WorkRef, kind: WorkEventKind): WorkEvent[];
+  /** Shared lifecycle events, without any event detail or private message history. */
+  timeline(ref: WorkRef): WorkTimelineEntry[];
 }
 
 export type WorkEvent = { kind: WorkEventKind; at: string; detail: Record<string, unknown> };
+
+const LIFECYCLE_LABELS: Partial<Record<WorkEventKind, string>> = {
+  'ticket.filed': 'Request filed',
+  'ticket.queued': 'Queued',
+  'ticket.started': 'Started work',
+  'ticket.closed': 'Closed',
+  'ticket.cancel_requested': 'Cancellation requested',
+};
 
 /** The append-only `work_events` table; rows are only ever inserted. */
 export function createWorkEventLog(db: Db, now: () => Date = () => new Date()): WorkEventLog {
@@ -62,6 +72,21 @@ export function createWorkEventLog(db: Db, now: () => Date = () => new Date()): 
           at: row.at,
           detail: JSON.parse(row.detail) as Record<string, unknown>,
         }));
+    },
+    timeline(ref) {
+      return db
+        .select({ kind: schema.workEvents.kind, at: schema.workEvents.at })
+        .from(schema.workEvents)
+        .where(
+          and(
+            eq(schema.workEvents.repo, repoKey(ref)),
+            eq(schema.workEvents.issue, ref.issue),
+            inArray(schema.workEvents.kind, Object.keys(LIFECYCLE_LABELS)),
+          ),
+        )
+        .orderBy(asc(schema.workEvents.at), asc(schema.workEvents.id))
+        .all()
+        .map(({ kind, at }) => ({ kind, at, label: LIFECYCLE_LABELS[kind as WorkEventKind] ?? null, quote: null }));
     },
   };
 }

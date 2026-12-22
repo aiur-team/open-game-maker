@@ -862,22 +862,16 @@ export function GameScreen({
   const editorManifest = useMemo(() => {
     if (!frameState.manifest) return undefined;
     const native = frameState.manifest;
-    const manifest = fallbackActive
-      ? { ...native, palette: fallbackPalette }
-      : native.palette
-        ? { ...native, palette: annotateGeneratedPalette(native.palette, fallback.data?.palette) }
-        : native;
+    let manifest = native.palette
+      ? { ...native, palette: annotateGeneratedPalette(native.palette, fallback.data?.palette) }
+      : native;
     const buildId = activePreview?.buildId ?? runningBuildId;
-    if (mode !== 'edit' || fallbackActive || !buildId || (noBuild && !activePreview)) return manifest;
-    return resolvePaletteThumbnails(
-      manifest,
-      gamesOrigin,
-      gameId,
-      buildId,
-      !!activePreview,
-      undefined,
-      activePreview?.ticket,
-    );
+    if (mode === 'edit' && buildId && (!noBuild || activePreview)) {
+      const ticket = activePreview?.ticket;
+      manifest = resolvePaletteThumbnails(manifest, gamesOrigin, gameId, buildId, !!activePreview, undefined, ticket);
+    }
+    /* These cards come from the app, so their pictures are not in the build. */
+    return fallbackActive ? { ...manifest, palette: fallbackPalette } : manifest;
   }, [
     frameState.manifest,
     fallbackActive,
@@ -1610,11 +1604,11 @@ export function GameScreen({
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
-    if (currentArena.active && !currentArena.playing) currentArena.play();
+    if (currentArena.active && !currentArena.playing) currentArena.play(usesEditorShell(frameState.manifest));
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
       void requestMode('play');
     else setEditorPlaying(true);
-  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
+  }, [editorPlaying, frameState.manifest, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
   const leaveRoom = useLeaveRoom(persistNativeBeforeClose, room.session, frameRef, navigate, finishNativeClose);
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const filesBugAsOwner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
@@ -1861,7 +1855,7 @@ export function GameScreen({
   const preferenceAction = useGamePreferenceActions({ gameId, game: game.data, mode, canEdit, queryClient });
   const snapshotAction = useSnapshotShareAction({
     available: signedIn && roomId === undefined && canCaptureSnapshot,
-    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
+    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive || arena.active,
     title: game.data?.title,
     keepMoment,
   });
@@ -2400,7 +2394,7 @@ export function GameScreen({
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
     onPlay: playFromEditor,
     playing: previewPlaying,
-    onEdit: () => [arena.close(), setEditorPlaying(false)],
+    onEdit: () => [editorShell && arena.playing ? arena.reset() : arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,

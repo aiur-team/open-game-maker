@@ -39,6 +39,7 @@ class AudioContextController {
   private readonly contexts = new Map<AudioContext, Instance>();
   private readonly listeners = new AbortController();
   private unlocked = false;
+  private asked = false;
   private paused = true;
   private volume = 0;
   private muted = true;
@@ -103,6 +104,20 @@ class AudioContextController {
     }
   };
 
+  /**
+   * A press or release the host passed on is no gesture in this frame, but the player made it on the page around it, and
+   * that page lets the frame play sound. Whether that is enough is the browser's decision: ask it to start what the game
+   * already has, and count the sound as unlocked only once it runs.
+   */
+  readonly hostPress = (): void => {
+    if (this.unlocked || this.paused || this.disposed) return;
+    for (const { context, resume } of this.contexts.values()) {
+      if (context.state !== 'suspended') continue;
+      this.asked = true;
+      void resume().catch(() => undefined);
+    }
+  };
+
   private ensureRoom(): void {
     if (this.disposed) throw new Error('JS-loop audio is disposed');
     for (const instance of this.contexts.values()) {
@@ -133,6 +148,7 @@ class AudioContextController {
       if (!instance || this.contexts.get(context) !== instance) return;
       if (context.state === 'closed') this.apply(instance);
       else if (context.state === 'running' && !instance.running) {
+        if (this.asked) this.unlocked = true;
         instance.running = true;
         this.apply(instance);
       }

@@ -65,6 +65,9 @@ The manifest's `controlBindings` give the player's keyboard defaults, naming a s
 `move.down`, `move.left` and `move.right`. The physical Escape always opens the host's pause and never reaches the
 game, so a game whose Back is Escape needs a host button for it, and another key in `controlBindings`.
 
+A control set gives a controller only its own buttons. Name the other keys a controller player needs there in the set's
+`padButtons`, for example a yes key whose button phone players tap in the game itself.
+
 Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
 pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
 position:
@@ -72,7 +75,8 @@ position:
 - A pointer set forwards the whole game area. It also needs the five distinct pointer action IDs and their matching
   action kinds. Mouse and gamepad pointer controls still use the shared DOM pointer sink.
 - Any other set forwards the contacts beside its controls, so one finger can hold the stick while others touch the
-  game. A mouse then reaches the canvas directly, unless the game also has a pointer set: while such a game runs, the
+  game. A short tap on the stick's area that does not steer goes to the game too, because the game's own buttons may
+  lie there. A mouse reaches the canvas directly, unless the game also has a pointer set: while such a game runs, the
   canvas takes its mouse and touches from the host alone.
 
 The host must advertise `host.pointerControls.v1` and `host.pointerTouch.v1`, and `host.touchSurface.v1` for a set
@@ -112,7 +116,10 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
   Owned-data frames do not forward the host requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
-  pause policies. No additional audio implementation is installed by this preset.
+  pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
+  or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too
+  when the browser agrees: the player has tapped the page around the frame, and that page allows it `autoplay`. The
+  press itself can be that tap, and then the sound starts when the finger lifts.
 
 The Lua boot layer makes missing `love.filesystem.read` and `load` calls return `nil` and an error message, uses a
 pure-Lua polygon triangulator that returns an empty list for degenerate or untriangulable input, and substitutes a

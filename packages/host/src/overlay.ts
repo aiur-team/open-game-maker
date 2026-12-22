@@ -544,13 +544,9 @@ export class TouchOverlay {
       /* A flick can land its whole travel on the pointerup with no pointermove before it. */
       if (event.type === 'pointerup')
         travel = Math.max(travel, Math.hypot(event.clientX - startX, event.clientY - startY));
-      if (
-        tap &&
-        !held &&
-        event.type === 'pointerup' &&
-        travel <= style.TAP_TRAVEL &&
-        this.now() - downAt <= style.TAP_MS
-      ) {
+      const tapped = event.type === 'pointerup' && travel <= style.TAP_TRAVEL && this.now() - downAt <= style.TAP_MS;
+      if (tapped && !tap) this.touches.tap(event);
+      if (tapped && tap && !held) {
         if (tapTimer) clearTimeout(tapTimer);
         this.actions[tap] = true;
         tapTimer = setTimeout(() => {
