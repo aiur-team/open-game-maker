@@ -83,7 +83,8 @@ refusals each. Add them as `files` to the same grant file; its `blobs` can be em
   {
     "path": "game/data/example-places.lua",
     "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "allow": "street-address"
+    "allow": "street-address",
+    "basis": "owner-shared game, private play"
   }
 ]
 ```
@@ -97,6 +98,10 @@ refusals each. Add them as `files` to the same grant file; its `blobs` can be em
 `path` starts at the repository root, and `sha256` is the hash of the file's bytes. A changed or moved file needs a new
 entry, and a file that needs two kinds needs two entries. Library ids, blocked hashes, wrong hashes and widened rights
 stay refused with any grant.
+
+`basis` says why the host may allow the file. Give the real reason, for example that the owner shared the game, that it
+stays private or that no licence is stated, and never claim a licence that isn't there. A grant file with an entry
+without a basis can't be used. No check, refusal or build gets to see the basis.
 
 A grant counts only while the instance's `OGM_INSTANCE_AUDIENCE` is `private`, the game is unlisted and alone in a private
 repository, and the game's asset lock says `"audience": "private"`. Otherwise the checks answer as they do without one.

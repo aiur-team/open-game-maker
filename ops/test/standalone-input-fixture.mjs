@@ -42,7 +42,7 @@ export function writeBlobFixture(source, blobs, home, granted, files) {
       slug: 'lantern',
       repo: 'example/lantern',
       blobs: [{ sha256: blobHash, license: entry.license, rights }],
-      files,
+      files: files?.map((file) => ({ ...file, basis: 'made-up game' })),
     }),
     { mode: 0o600 },
   );
