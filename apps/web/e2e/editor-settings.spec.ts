@@ -64,13 +64,10 @@ test('a changed setting reaches the running game without a reload, and Undo take
   await expect(damage(page)).toHaveValue(String(value));
   expect(await game(page)).toMatchObject({ instance: before.instance, damage: value });
 
-  /* In a short phone window the open drawer reaches over Undo, so put it away first. */
-  await button(page, 'Collapse the panel').click();
   await button(page, 'Undo').click();
-  await expect.poll(() => game(page)).toMatchObject({ instance: before.instance, damage: undefined });
-  await page.getByRole('button', { name: /^(Expand|Show) the panel$/u }).click();
   await expect(damage(page)).toHaveValue('1');
   await expect(button(page, 'Reset Damage')).toHaveCount(0);
+  await expect.poll(() => game(page)).toMatchObject({ instance: before.instance, damage: undefined });
 });
 
 test('Revert puts every setting of the category back', async ({ page }) => {
