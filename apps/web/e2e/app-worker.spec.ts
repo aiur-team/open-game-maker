@@ -198,16 +198,22 @@ test('a published game comes from the games Worker alone, and a second visit dow
   const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
   if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
   for (const [engine, args] of engines) {
-    const browser = await engine.launch({ args, proxy: viaEdge() });
+    // On disk: Playwright's WebKit forgets Cache Storage at every reload of a context that lives in memory only.
+    const context = await engine.launchPersistentContext(testInfo.outputPath(engine.name()), {
+      args,
+      proxy: viaEdge(),
+      ignoreHTTPSErrors: true,
+      serviceWorkers: 'block',
+    });
     try {
-      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
       context.setDefaultTimeout(20_000);
       await signInWithLink(await context.newPage(), stack);
       if (!game) {
         game = await stack.publishGame();
         await stack.uploadGame();
+        // Whoever may edit the game gets a second frame as soon as the app knows its release. A player gets one.
+        stack.system.setAccountRole('player@example.test', 'player');
       }
-      // A page without a route: Playwright turns the HTTP cache off for a page that has one.
       const page = await context.newPage();
       let visits = 0;
       const visit = async () => {
@@ -240,7 +246,7 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(new Set(first).size).toBe(first.length);
       expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
     } finally {
-      await browser.close();
+      await context.close();
     }
   }
 });

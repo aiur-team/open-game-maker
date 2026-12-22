@@ -45,8 +45,8 @@ type PublishedBuild = {
 
 /**
  * Bind a frame to a published build on the CDN games origin (#3324). `entry` resolves to the build's entry there, or to
- * undefined when the Worker cannot serve this build: a fork, a version nobody uploaded, an outage. Cloudflare holds a
- * copy only, so such a frame gets its files from the games host through the API, like a draft.
+ * undefined when the Worker cannot serve this build: a draft or a fork nobody uploaded, an outage. Cloudflare holds a
+ * copy only, so such a frame gets its files from the games host through the API, like a preview.
  */
 export function bindPublishedFrame(
   frame: HTMLIFrameElement,

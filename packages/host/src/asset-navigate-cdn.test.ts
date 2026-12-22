@@ -90,7 +90,7 @@ it('refuses a non-https CDN origin', () => {
   );
 });
 
-it('uses the CDN only for a published build; previews keep the NUC bootstrap', async () => {
+it('uses the CDN for every finished build; previews keep the NUC bootstrap', async () => {
   const fetch = servers();
   const source = new URL('https://games.example.test/g/game/build/index.html?build=published');
   const base = {
@@ -117,5 +117,5 @@ it('uses the CDN only for a published build; previews keep the NUC bootstrap', a
     );
   }
   await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
-  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/play-token'))).toHaveLength(1);
+  expect(fetch.mock.calls.filter(([url]) => url.endsWith('/play-token'))).toHaveLength(2);
 });
