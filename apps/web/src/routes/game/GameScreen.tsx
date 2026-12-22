@@ -1612,7 +1612,7 @@ export function GameScreen({
   const playFromEditor = useCallback(() => {
     const currentArena = arenaRef.current;
     if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
-    if (currentArena.active && !currentArena.playing) currentArena.play();
+    if (currentArena.active && !currentArena.playing) currentArena.play(usesShell);
     /* Editor v2 plays an open scene where it is, so Edit goes straight back to it. */
     else if (sceneSelection !== null && usesShell) setEditorPlaying(true);
     else if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed)))
@@ -1865,7 +1865,7 @@ export function GameScreen({
   const preferenceAction = useGamePreferenceActions({ gameId, game: game.data, mode, canEdit, queryClient });
   const snapshotAction = useSnapshotShareAction({
     available: signedIn && roomId === undefined && canCaptureSnapshot,
-    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
+    disabled: frameState.bridgeState !== 'ready' || scenePreviewActive || arena.active,
     title: game.data?.title,
     keepMoment,
   });
@@ -2221,7 +2221,7 @@ export function GameScreen({
           !mapOpen &&
           !externalGame &&
           !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && editorPlaying) ? (
+        {mode === 'edit' && !externalEmptyEditor && openScene && !(editorShell && (editorPlaying || arena.active)) ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
@@ -2400,7 +2400,7 @@ export function GameScreen({
     onRetryArenaClose: arena.recoveryRequired ? () => arena.close(true) : undefined,
     onPlay: playFromEditor,
     playing: previewPlaying,
-    onEdit: () => [arena.close(), setEditorPlaying(false)],
+    onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,

@@ -118,6 +118,8 @@ export const arenaPlacementSchema = z.looseObject({
   /** The approved asset to show when the card came from the catalogue; `enemy` is then the subcategory it came from. */
   asset: lockAssetIdSchema.optional(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+  /** Degrees, as in `Pose`. Only for an `enemy` whose `gizmos` in the manifest have `rotateYaw`. */
+  rotationY: z.number().finite().optional(),
   data: z.unknown().optional(),
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;

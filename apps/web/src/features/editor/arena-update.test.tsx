@@ -35,6 +35,19 @@ it('moves one placed thing and changes its data, and the game takes each change 
   expect(result.current.layout).toEqual([first, moved]);
 });
 
+it('is heard with the layout before it, so that Undo can go back to that', async () => {
+  const { result, first, second } = await placeTwo();
+  const heard = vi.fn();
+  result.current.watch(heard);
+  act(() => result.current.update(second.id, { data: { level: 5 } }));
+  expect(heard.mock.calls).toEqual([
+    [
+      [first, { ...second, data: { level: 5 } }],
+      [first, second],
+    ],
+  ]);
+});
+
 it('changes nothing while the arena is being played', async () => {
   const { result, send, first, second } = await placeTwo();
   act(() => result.current.play());
