@@ -21,7 +21,8 @@ for (const size of [
   }) => {
     await page.setViewportSize(size);
     const { chat, title, line, back, box } = await openChat(page);
-    await box.fill('Make the goblins faster');
+    /* Key by key, because the editor has keys of its own: Space held is the hand tool. */
+    await box.pressSequentially('Make the goblins faster');
     const before = await chat.boundingBox();
     await line.click();
 
@@ -41,7 +42,7 @@ for (const size of [
     await expect(back).toBeFocused();
 
     /* Each chat keeps its half-written message, and Escape leads back as Back does. */
-    await box.fill('Paint it red');
+    await box.pressSequentially('Paint it red');
     const file = { name: 'door.png', mimeType: 'image/png', buffer: Buffer.from('a door') };
     await composer.locator('input[type="file"]').setInputFiles(file);
     const picture = composer.locator('[part="attachment"]');
