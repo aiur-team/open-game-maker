@@ -56,7 +56,6 @@ it.each(['default', 'compare', 'hero'])('uses the decoded stage to fill missing 
     <AnimationPreview
       source="/motion.glb"
       rigSource="/knight.glb"
-      compare={mode === 'compare'}
       poseThumbnails
       clips={[
         { name: 'Idle', duration_s: 1, thumb: '/idle.webp' },
@@ -66,6 +65,7 @@ it.each(['default', 'compare', 'hero'])('uses the decoded stage to fill missing 
     />,
   );
   if (mode === 'hero') fireEvent.click(screen.getByRole('button', { name: 'Game hero rig' }));
+  if (mode === 'compare') fireEvent.click(screen.getByRole('button', { name: 'Compare two' }));
   const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
   await act(async () => target.__frame(0.75));
   const stage = stages.instances[mode === 'hero' ? 1 : 0];
@@ -118,11 +118,13 @@ it('offers the embedded mannequin and an alternate rig without forcing a replace
 
 it('uses the primary stage for poses if the secondary comparison cannot load', async () => {
   window.history.replaceState({}, '', '/?capture');
-  stages.load.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Secondary unavailable'));
+  stages.load
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error('Secondary unavailable'));
   render(
     <AnimationPreview
       source="/motion.glb"
-      compare
       poseThumbnails
       clips={[
         { name: 'Walk', duration_s: 1 },
@@ -130,6 +132,7 @@ it('uses the primary stage for poses if the secondary comparison cannot load', a
       ]}
     />,
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Compare two' }));
   const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
   await act(async () => target.__frame(0.75));
   expect(screen.getByRole('button', { name: /Walk/ }).querySelector('img')).toHaveAttribute(
@@ -222,31 +225,5 @@ it('keeps only play, position and loop in the compact editor layout', () => {
   expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
   expect(screen.getByRole('slider', { name: 'Playback position' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Loop' })).toHaveAttribute('aria-pressed', 'true');
-  view.unmount();
-});
-
-it('lets the parent own the compare toggle', () => {
-  const clips = [
-    { name: 'Attack', duration_s: 1 },
-    { name: 'Roll', duration_s: 1 },
-  ];
-  const view = render(<AnimationPreview compare source="/rig.glb" clips={clips} />);
-  expect(stages.instances).toHaveLength(2);
-  view.unmount();
-});
-
-it('compares the first clip with the one playing when the parent opens compare', () => {
-  const clips = [
-    { name: 'Now', duration_s: 1 },
-    { name: 'Other', duration_s: 1 },
-    { name: 'Picked', duration_s: 1 },
-  ];
-  const view = render(<AnimationPreview compact compare={false} source="/rig.glb" clips={clips} />);
-  fireEvent.click(screen.getByRole('button', { name: /Picked/ }));
-  view.rerender(<AnimationPreview compare source="/rig.glb" clips={clips} />);
-  const pair = stages.instances.slice(-2);
-  expect(pair.map((stage) => stage.load.mock.calls[0]![1])).toEqual(['Now', 'Picked']);
-  view.rerender(<AnimationPreview compact compare={false} source="/rig.glb" clips={clips} />);
-  expect(stages.instances.at(-1)!.load.mock.calls[0]![1]).toBe('Picked');
   view.unmount();
 });

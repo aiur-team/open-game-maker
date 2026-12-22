@@ -2388,27 +2388,7 @@ export function GameScreen({
         onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
-        onCatalogueNavigate={(path) => navigate(path)}
         suspendEditorPortals={!isGameRoute}
-        requestedAssetSlot={
-          searchParams.has('assetPicker')
-            ? {
-                controlId: searchParams.get('assetPicker') ?? '',
-                entityId: searchParams.get('assetPickerTarget') ?? undefined,
-              }
-            : undefined
-        }
-        onAssetSlotRestored={() =>
-          setSearchParams(
-            (current) => {
-              const next = new URLSearchParams(current);
-              next.delete('assetPicker');
-              next.delete('assetPickerTarget');
-              return next;
-            },
-            { replace: true },
-          )
-        }
         sceneryAssets={scenerySource.data?.assets}
         buildPinnedAssets={!!paletteBuildId && !activePreview && !!scenerySource.data}
         session={sessionView}

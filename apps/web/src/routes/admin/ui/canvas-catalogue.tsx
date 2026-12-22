@@ -1,9 +1,6 @@
 import { useState } from 'react';
 
 import {
-  GlassAdjustTile,
-  GlassAdjustPackRow,
-  GlassAssetCount,
   GlassButton,
   GlassChatStep,
   GlassDevAction,
@@ -11,24 +8,20 @@ import {
   GlassDevControlGroup,
   GlassDevPanel,
   GlassDevSwatches,
-  GlassDrillTally,
   GlassEditorPick,
   GlassEditorPicks,
   GlassEmptyState,
   GlassFontPreview,
   GlassFontStyles,
-  GlassFontTile,
   GlassLogoOption,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
   GlassStepDots,
-  GlassSummaryRow,
   GlassSwitch,
   GlassUserList,
   GlassUserRow,
   GlassTimelineSpan,
-  GlassWantButtons,
   GlassWorkCard,
   GlassStatus,
 } from '../../../components/glass';
@@ -36,8 +29,6 @@ import { ImageWorkingDemo, LogoPreviewsDemo } from './logo-demos';
 import type { Collection, Entry } from './catalogue';
 
 const sampleAssets = {
-  landscape: '/proto/art/town.png',
-  pack: '/proto/art/dungeon.png',
   demons: '/proto/art/battle.png',
   village: '/proto/art/goblin-placed.webp',
   cover: '/proto/art/goblin-play.webp',
@@ -49,12 +40,6 @@ export const FONT_SPECIMEN_STYLESHEET =
 
 const title = 'Dusk Helm';
 const titleFont = { fontFamily: 'Cinzel, serif', fontWeight: 600 };
-const fonts = [
-  { name: 'Cinzel', detail: 'Serif', style: { ...titleFont, fontSize: 18 } },
-  { name: 'Pirata One', detail: 'Display', style: { fontFamily: '"Pirata One", serif', fontSize: 22 } },
-  { name: 'Press Start 2P', detail: 'Pixel', style: { fontFamily: '"Press Start 2P", monospace', fontSize: 9 } },
-];
-
 export function BoardPageDemo() {
   const [value, setValue] = useState('0');
   return (
@@ -108,128 +93,6 @@ export const USER_LIST_ENTRY = entry(
   ),
   'preferred',
 );
-
-function WantDemo() {
-  const [neutral, setNeutral] = useState<'want' | 'avoid'>();
-  const [wanted, setWanted] = useState<'want' | 'avoid' | undefined>('want');
-  const [pack, setPack] = useState<'want' | 'avoid' | undefined>('want');
-  const [unwanted, setUnwanted] = useState<'want' | 'avoid' | undefined>('avoid');
-  return (
-    <div className="ui-demo-row">
-      <GlassWantButtons label="Set" value={neutral} onChange={setNeutral} />
-      <GlassWantButtons label="Set" value={wanted} onChange={setWanted} />
-      <GlassWantButtons label="Set" value={unwanted} onChange={setUnwanted} />
-      <GlassWantButtons label="Pack" size="sm" value={pack} onChange={setPack} />
-    </div>
-  );
-}
-
-function AdjustDemo() {
-  const [selections, setSelections] = useState<Record<string, 'want' | 'avoid' | undefined>>({
-    'SmallScaleInt isometric': 'want',
-    'Village path': 'want',
-    'SSI Demons': 'avoid',
-  });
-  const [opened, setOpened] = useState<string>();
-  return (
-    <>
-      <div className="ui-demo-tile-grid ui-demo-adjust">
-        {[
-          {
-            title: 'SmallScaleInt isometric',
-            image: sampleAssets.landscape,
-            pack: 'SmallScaleInt',
-            usedInCount: 2,
-            drillCount: { count: 14, unit: 'pack' as const },
-          },
-          {
-            title: 'SSI Demons',
-            image: sampleAssets.demons,
-            kind: 'sprite',
-            pack: '24 assets',
-            drillCount: { count: 24, unit: 'asset' as const },
-          },
-          { title: 'Village path', image: sampleAssets.village, pack: 'SSI Isometric', usedInCount: 1, selected: true },
-        ].map((asset) => (
-          <GlassAdjustTile
-            key={asset.title}
-            {...asset}
-            licence="In-game"
-            value={selections[asset.title]}
-            onOpen={() => setOpened(asset.title)}
-            onChange={(value) => setSelections({ ...selections, [asset.title]: value })}
-          />
-        ))}
-      </div>
-      {opened && <output>{opened}</output>}
-    </>
-  );
-}
-
-function SummaryDemo() {
-  const [edited, setEdited] = useState<string>();
-  return (
-    <>
-      <div className="ui-demo-summary">
-        <GlassSummaryRow
-          title="SmallScaleInt isometric"
-          detail="13 packs"
-          image={sampleAssets.landscape}
-          usedInCount={2}
-          choice="want"
-          onEdit={() => setEdited('SmallScaleInt isometric')}
-        />
-        <GlassSummaryRow
-          title="Hivemind VFX"
-          detail="5 packs"
-          image={sampleAssets.pack}
-          choice="avoid"
-          onEdit={() => setEdited('Hivemind VFX')}
-        />
-      </div>
-      {edited && <output>{edited}</output>}
-    </>
-  );
-}
-
-function AdjustPackDemo() {
-  const [choice, setChoice] = useState<'want' | 'avoid' | undefined>('want');
-  const [opened, setOpened] = useState(false);
-  return (
-    <div className="ui-demo-summary">
-      <GlassAdjustPackRow
-        title="SSI Isometric"
-        detail="112 assets"
-        image={sampleAssets.landscape}
-        usedInCount={2}
-        value={choice}
-        onOpen={() => setOpened(true)}
-        onChange={(value) => setChoice(choice === value ? undefined : value)}
-      />
-      {opened && <span role="status">Opened SSI Isometric</span>}
-    </div>
-  );
-}
-
-function FontTilesDemo() {
-  const [selected, setSelected] = useState(fonts[0]?.name);
-  return (
-    <div className="ui-demo-tile-grid">
-      {fonts.map(({ name, detail, style }) => (
-        <GlassFontTile
-          key={name}
-          name={name}
-          sample={title}
-          detail={detail}
-          sampleStyle={style}
-          openFontLicense
-          selected={name === selected}
-          onSelect={() => setSelected(name)}
-        />
-      ))}
-    </div>
-  );
-}
 
 function FontStylesDemo() {
   const [bold, setBold] = useState(false);
@@ -471,59 +334,12 @@ export const NEW_GAME_COLLECTION: Collection = {
   title: 'New Game',
   rule: 'Choices, progress and previews for the New Game setup.',
   entries: [
-    entry(
-      'glass-want-buttons',
-      ['GlassWantButtons'],
-      'Capture which set, pack or asset to include or avoid.',
-      'glass',
-      () => <WantDemo />,
-      'preferred',
-    ),
-    entry(
-      'glass-adjust-tile',
-      ['GlassAdjustTile'],
-      'Open a set, pack or asset and record whether it belongs in the game.',
-      'flat',
-      () => <AdjustDemo />,
-    ),
-    entry(
-      'glass-drill-tally',
-      ['GlassDrillTally'],
-      'Count the wanted and unwanted picks while drilling into a collection.',
-      'glass',
-      () => <GlassDrillTally wanted={4} unwanted={2} />,
-    ),
-    entry(
-      'glass-adjust-pack-row',
-      ['GlassAdjustPackRow'],
-      'Open a pack from a desktop detail pane and record a preference for that pack.',
-      'flat',
-      () => <AdjustPackDemo />,
-    ),
-    entry(
-      'glass-asset-count',
-      ['GlassAssetCount'],
-      'Show the total wanted assets of one type on the Summary screen.',
-      'flat',
-      () => (
-        <div role="list" aria-label="Assets by type">
-          <GlassAssetCount label="Sprites" icon="sprite" count={412} />
-        </div>
-      ),
-    ),
     entry('glass-pick-capacity', ['GlassPickCapacity'], 'Show how many choices the reader can pick.', 'flat', () => (
       <GlassPickCapacity count={2} capacity={3} />
     )),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
       <GlassStepDots step={6} total={11} />
     )),
-    entry(
-      'glass-summary-row',
-      ['GlassSummaryRow'],
-      'Summarize one asset choice and reopen it for editing.',
-      'glass',
-      () => <SummaryDemo />,
-    ),
     entry(
       'glass-font-preview',
       ['GlassFontPreview'],
@@ -539,9 +355,6 @@ export const NEW_GAME_COLLECTION: Collection = {
         />
       ),
     ),
-    entry('glass-font-tile', ['GlassFontTile'], 'Compare font samples and choose a face.', 'flat', () => (
-      <FontTilesDemo />
-    )),
     entry('glass-font-styles', ['GlassFontStyles'], 'Toggle bold and italic for a font slot.', 'glass', () => (
       <FontStylesDemo />
     )),

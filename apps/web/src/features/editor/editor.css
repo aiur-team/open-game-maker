@@ -244,32 +244,6 @@
     display: none;
   }
 }
-.ogm-editor-picker-back {
-  position: fixed;
-  z-index: 20;
-  top: calc(var(--safe-t) + 10px);
-  left: calc(var(--safe-l) + 10px);
-}
-
-/* Leave room for an existing game Back or editor Scenes control. */
-body:has(.studio-back-button, .scene-strip-toggle) .ogm-editor-picker-back {
-  left: calc(max(16px, var(--safe-l)) + 60px);
-}
-
-/* In the panel editor it takes the place of the bar's Back while the picker is open. */
-body:has(.editor-play-zone.editor-top) .ogm-editor-picker-back {
-  z-index: 50;
-  left: max(10px, var(--safe-l));
-}
-
-/* The sheet's top edge sits at 360 of 844 on the artboards, so the selected entity stays visible above it. */
-.editor-asset-picker {
-  position: fixed;
-  z-index: 20;
-  inset: 42.65dvh 0 0;
-  pointer-events: auto;
-}
-
 .editor-asset-browser-overlay {
   position: fixed;
   z-index: 51;
@@ -313,19 +287,5 @@ body:has(.editor-play-zone.editor-top) .ogm-editor-picker-back {
 @media (min-width: 700px) {
   .ogm-glass-sheet.editor-asset-browser {
     inset-inline: max(10px, calc((100% - 780px) / 2));
-  }
-}
-@media (max-height: 540px) {
-  .editor-asset-picker {
-    top: calc(var(--safe-t) + 64px);
-  }
-}
-/* Wide screens have no artboard either: a centred 560 px sheet, like the limit-reached sheet. */
-@media (min-width: 700px) {
-  .editor-asset-picker {
-    left: 50%;
-    right: auto;
-    width: 560px;
-    translate: -50% 0;
   }
 }

@@ -7,7 +7,7 @@ import { DevPanelControls } from '../DevPanelControls';
 import type { ControlContext } from '../Inspector';
 import { SearchAssets } from '../SearchAssets';
 import { useEditorControls, useEditorShell, type EditorPanelProps } from '../shell';
-import { SlotBrowser } from './sound/SlotBrowser';
+import { SlotBrowser } from '../SlotBrowser';
 import { SoundCard, type SoundRow } from './sound/SoundCard';
 import { useTracks } from './sound/tracks';
 

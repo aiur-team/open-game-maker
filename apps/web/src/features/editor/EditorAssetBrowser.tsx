@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentProps } from 'react';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { GlassSheet } from '../../components/glass';
-import { EditorAssetPickerOverlay } from './EditorAssetPickerOverlay';
+import { EditorAssetOverlay } from './EditorAssetOverlay';
 import type { EditorGame } from './UiLibraryPanel';
 import './editor.css';
 
@@ -48,7 +48,7 @@ export function EditorAssetBrowser({
 }) {
   useOnlySheet(onClose);
   return (
-    <EditorAssetPickerOverlay browser opener={opener} host={host} onClose={onClose}>
+    <EditorAssetOverlay opener={opener} host={host} onClose={onClose}>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label}>
         {grab ? <div className="editor-asset-browser-grab" aria-hidden="true" /> : null}
         <AssetBrowser
@@ -58,6 +58,6 @@ export function EditorAssetBrowser({
           game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
         />
       </GlassSheet>
-    </EditorAssetPickerOverlay>
+    </EditorAssetOverlay>
   );
 }

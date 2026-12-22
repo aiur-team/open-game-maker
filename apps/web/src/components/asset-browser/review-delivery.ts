@@ -63,7 +63,6 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
       // Part of a batch can be saved even when the rest is not.
       await Promise.all([
         client.invalidateQueries({ queryKey: ['allowlist', gameId] }),
-        client.invalidateQueries({ queryKey: ['editor-picker-allowlist', gameId] }),
         client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', user, gameId, 'allowed'] }),
       ]);
     }

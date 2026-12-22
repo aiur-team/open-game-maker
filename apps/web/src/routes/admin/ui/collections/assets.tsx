@@ -1,8 +1,6 @@
 import { useState } from 'react';
 
 import {
-  AssetTile,
-  AudioAssetTile,
   CatalogueChip,
   CatalogueScopeTile,
   GlassAssetBrowser,
@@ -12,8 +10,8 @@ import {
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
-import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
+import { SlotBrowserDemo } from '../SlotBrowserDemo';
 import { lib, Row, type Collection } from './shared';
 
 type DemoRating = { vote?: AssetBrowserVote; note?: string };
@@ -166,12 +164,22 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => <AssetBrowserDemo />,
     },
     {
-      id: 'asset-tile',
-      name: 'AssetTile, CatalogueChip, LicenceBadge, UsedInBadge',
+      id: 'asset-browser-slot',
+      name: 'GlassAssetBrowser · slot',
       status: 'use',
-      rule: 'A pack or asset in a grid, with its licence and where it is used.',
-      importLine: lib('AssetTile', 'CatalogueChip', 'LicenceBadge', 'UsedInBadge'),
-      exports: ['AssetTile', 'CatalogueChip', 'LicenceBadge', 'UsedInBadge'],
+      rule: 'Fill a slot of the game. The check names the slot, and an animation plays its clips in the review window.',
+      importLine: lib('GlassAssetBrowser'),
+      exports: [],
+      material: 'glass',
+      demo: () => <SlotBrowserDemo />,
+    },
+    {
+      id: 'asset-badges',
+      name: 'CatalogueChip, LicenceBadge, UsedInBadge',
+      status: 'use',
+      rule: 'A filter chip, and the badges for an asset’s licence and where it is used.',
+      importLine: lib('CatalogueChip', 'LicenceBadge', 'UsedInBadge'),
+      exports: ['CatalogueChip', 'LicenceBadge', 'UsedInBadge'],
       material: 'flat',
       demo: () => (
         <Row>
@@ -181,16 +189,6 @@ export const ASSETS_COLLECTION: Collection = {
           </CatalogueChip>
           <LicenceBadge kind="CC0" />
           <UsedInBadge count={2} />
-          <div className="ui-demo-tile">
-            <AssetTile
-              title="Dungeon"
-              pack="Kenney Mini Dungeon"
-              image="/proto/art/dungeon.png"
-              licence="CC0"
-              usedInCount={3}
-              usedInUnit="pack"
-            />
-          </div>
         </Row>
       ),
     },
@@ -205,27 +203,6 @@ export const ASSETS_COLLECTION: Collection = {
       demo: () => <ScopeTileDemo />,
     },
     {
-      id: 'audio-asset-tile',
-      name: 'AudioAssetTile',
-      status: 'use',
-      rule: 'A cached waveform and playback progress in an audio asset grid.',
-      importLine: lib('AudioAssetTile'),
-      exports: ['AudioAssetTile'],
-      material: 'flat',
-      demo: () => (
-        <div className="ui-demo-tile">
-          <AudioAssetTile
-            title="Forest ambience"
-            pack="Sound collection"
-            kind="sfx"
-            licence="In-game"
-            peaks={[0.1, 0.3, 0.7, 0.4, 0.9, 0.5, 0.2, 0.6]}
-            progress={0.4}
-          />
-        </div>
-      ),
-    },
-    {
       id: 'catalogue-tools',
       name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
       status: 'use',
@@ -234,26 +211,6 @@ export const ASSETS_COLLECTION: Collection = {
       exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
       material: 'glass',
       demo: () => <CatalogueSearchDemo />,
-    },
-    {
-      id: 'editor-picker-animation',
-      name: 'EditorPicker · animation',
-      status: 'use',
-      rule: 'Compare and swap compatible clips in an animation slot.',
-      importLine: lib('EditorPicker'),
-      exports: ['EditorPicker'],
-      material: 'glass',
-      demo: () => <EditorPickerDemo kind="animation" />,
-    },
-    {
-      id: 'editor-picker-music',
-      name: 'EditorPicker · music',
-      status: 'use',
-      rule: 'Preview and swap tracks in a music slot.',
-      importLine: lib('EditorPicker'),
-      exports: [],
-      material: 'glass',
-      demo: () => <EditorPickerDemo kind="music" />,
     },
     EDITOR_ALBUM_ENTRY,
     {

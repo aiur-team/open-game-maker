@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SLOT_ASSET_LIMIT } from '@ogm/contracts/browser';
 import { editorAssetCompatible } from '../../features/editor/editor-asset-compatibility';
-import { ApiError, api } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { cataloguePacks, catalogueWaveform, type Asset } from '../../routes/catalogue/api';
 import { useCatalog } from '../../routes/new/catalog';
@@ -21,9 +21,10 @@ import type {
   AssetBrowserSurface,
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
-import { asBrowserItem, browserAllowed, browserPage, isAllowed, type AllowlistResult, type BrowseParams } from './data';
+import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParams } from './data';
 import { shared } from './local-reviews';
 import { artistName, browserCategory, categoryItem, startingAssets } from './browser-categories';
+import { useAllowlist } from './use-allowlist';
 import { useAssetRatings, type SoundRatings } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
@@ -47,12 +48,16 @@ type Props = {
   initialSelection?: readonly AssetBrowserItem[];
   editorKind?: BrowseParams['editorKind'];
   editorRig?: string;
-  editorStyle?: string;
   onPathChange?: (path: readonly string[]) => void;
   onSelectionChange?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
-  /** Fills a slot of the game, or a `single` one, with assets it approved. A returned text says why nothing changed. */
-  pick?: { label: string; single?: boolean; onPick(items: readonly AssetBrowserItem[]): string | void };
+  /** Fills a slot of the game, or a `single` one, with assets it approved. */
+  pick?: {
+    label: string;
+    single?: boolean;
+    /** A returned text says why nothing changed. Missing while the slot still has to learn more about its pick. */
+    onPick?(items: readonly AssetBrowserItem[]): string | void;
+  };
   /** What the review window shows of an asset instead of its picture. `select` checks the asset. */
   preview?: (item: AssetBrowserItem, select: () => void) => ReactNode;
   onOpenAsset?: (asset: Asset, camera?: Camera) => void;
@@ -116,7 +121,6 @@ export function AssetBrowser({
   initialSelection = emptySelection,
   editorKind,
   editorRig,
-  editorStyle,
   onPathChange,
   onSelectionChange,
   onAttach,
@@ -161,14 +165,7 @@ export function AssetBrowser({
   }
   const [notice, setNotice] = useState('');
   const client = useQueryClient();
-  const allowlistPath = game && `/games/${encodeURIComponent(game.id)}/assets/allowlist`;
-  const allowlist = useQuery({
-    queryKey: ['allowlist', game?.id, user],
-    queryFn: ({ signal }) => api<AllowlistResult>(allowlistPath!, { signal }),
-    enabled: !!allowlistPath,
-    staleTime: 30_000,
-    retry: false,
-  });
+  const allowlist = useAllowlist(game?.id);
   const approved = allowlist.data && browserAllowed(allowlist.data);
   const withAudioLayout = audioLayout ?? path[0] === 'audio';
   /* What the game approved for a slot is one list: a tile per genre would split its albums. */
@@ -187,7 +184,6 @@ export function AssetBrowser({
     allowed: scope === 'allowed' ? approved : undefined,
     editorKind,
     editorRig,
-    editorStyle,
     results:
       listed || query.trim() || assetTypes.length || tag || (showAlbums && (path.length >= 3 || packs.length > 0))
         ? true
@@ -473,6 +469,7 @@ export function AssetBrowser({
     !ratings.locked &&
     (selectionVote ? selectionVote === 'avoid' || !!selectionReview?.canAllow : selection.vote === null);
   const canPick = selected.every((item) => isAllowed(approved, item) && ratings.ratingOf(item).vote === 'want');
+  const onPick = canPick ? pick?.onPick : undefined;
   const attach = ratings.attach;
   async function attachPicks(items: readonly AssetBrowserItem[]) {
     if (await attach?.(items)) selection.drop(items);
@@ -483,7 +480,7 @@ export function AssetBrowser({
   };
   // The bar has one check: it applies a thumb that was just chosen, and then does what the screen is for.
   const lastStep: AssetBrowserDone | undefined = pick
-    ? { label: pick.label, onDone: canPick ? () => setNotice(pick.onPick(selected) ?? '') : undefined }
+    ? { label: pick.label, onDone: onPick && (() => setNotice(onPick(selected) ?? '')) }
     : attach && { label: 'Attach to chat', onDone: () => void attachPicks(selected) };
   const done =
     lastStep && selectionVote === selectionReview?.vote && !ratings.unsaved(selected)
