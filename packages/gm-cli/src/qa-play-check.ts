@@ -73,7 +73,8 @@ export type PlayObservation = {
 
 export type PlayVerdict = { failures: string[]; unchecked: string[]; unverifiedInput?: string };
 export type ReplayVerification =
-  { matched: number; checked: number; mismatch?: { tick: number } } | { skipped: string };
+  | { matched: number; checked: number; mismatch?: { tick: number } }
+  | { skipped: string };
 
 /** A frame whose luminance barely varies is a flat loading layer or an empty canvas, not a game. */
 export const BLANK_STDDEV = 4;
@@ -200,7 +201,8 @@ function changedLeaves(a: unknown, b: unknown): string[] {
  */
 export function stateInputChange(idle: readonly StateSample[], after: StateSample): StateInputChange | null {
   const before = idle.at(-1);
-  if (!before || idle.length < 2) return null;
+  // An imported game reports null or its save as one string: no field there follows the player.
+  if (!before || idle.length < 2 || typeof after.state !== 'object' || after.state === null) return null;
   const seen = new Set<string>();
   for (let index = 1; index < idle.length; index += 1)
     for (const path of changedLeaves(idle[index - 1]!.state, idle[index]!.state)) seen.add(path);

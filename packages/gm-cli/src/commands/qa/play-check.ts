@@ -666,19 +666,17 @@ async function runViewport(
       const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
       if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        // The stick moves with the input: measure the game's drawn area only.
-        // Its nub travels up to 22 px past the stick's box (packages/host/src/overlay.ts).
-        const nub = 22;
-        const exclude = stick
-          ? [
-              {
-                left: (stick.x - nub - frame.x) / frame.width,
-                top: (stick.y - nub - frame.y) / frame.height,
-                width: (stick.width + 2 * nub) / frame.width,
-                height: (stick.height + 2 * nub) / frame.height,
-              },
-            ]
-          : [];
+        // The stick moves with the input, and the shell's buttons lie in the bars beside a letterboxed picture: measure
+        // the game's drawn area only. The nub travels up to 22 px past the stick's box (packages/host/src/overlay.ts).
+        const part = (box: { x: number; y: number; width: number; height: number }, margin = 0) => ({
+          left: (box.x - margin - frame.x) / frame.width,
+          top: (box.y - margin - frame.y) / frame.height,
+          width: (box.width + 2 * margin) / frame.width,
+          height: (box.height + 2 * margin) / frame.height,
+        });
+        const buttons = await page.locator('button:visible').all();
+        const boxes = await Promise.all(buttons.map((button) => button.boundingBox({ timeout: left(5_000) })));
+        const exclude = [...(stick ? [part(stick, 22)] : []), ...boxes.flatMap((box) => (box ? [part(box)] : []))];
         /* The game's own state, the shell's newest replay keyframe: what a key changed that idling never does (#2143). */
         const gameState = () =>
           page
