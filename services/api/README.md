@@ -97,6 +97,13 @@ injectable for focused tests. Without an aiur client creator posts stay pending 
 launcher must call `registerWorkspace(sqlite, jobId, workspaceRoot)` before sandbox output is accepted; unregistered
 workspaces and lines naming another job are rejected.
 
+With `OGM_GAME_CONVERSATION=on`, the API itself also answers the game owner's messages in a job's chat from the job's own
+facts, whether or not a worker has started. `POST /api/v1/jobs/:jobId/chat` then returns the reply's message id as
+`answering`, and the reply arrives on the chat stream, in the order the messages were sent. The message still goes to the
+worker. Asking to stop the job stops it, or drops it if it is not filed yet. A message that arrives as the job ends is
+answered too, but never starts new work. A message from the games origin is delivered but not answered, unless paid APIs
+are on during gameplay.
+
 ## Chat attachments
 
 `POST /api/v1/jobs/:jobId/chat/attachments` takes one raw file from the job's creator: `Content-Type` is an `image/*`

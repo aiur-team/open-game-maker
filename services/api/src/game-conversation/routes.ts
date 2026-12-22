@@ -40,10 +40,15 @@ import {
 } from './store.js';
 import { claimUploads, storeUpload, toAttachment, turnUploads, uploadBytes } from './uploads.js';
 import { canonicalBranch, conversationTask, taskFacts } from './task-context.js';
+import { resumeTaskAnswers } from './task-turns.js';
+import { inTurn } from './turn-order.js';
 
 export const prefix = '/api/v1';
 // The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
-export const setup = (deps: AppDeps) => configureGameConversation(deps);
+export const setup = (deps: AppDeps) => {
+  configureGameConversation(deps);
+  resumeTaskAnswers(deps);
+};
 
 const path = '/games/:gameId/conversation/messages';
 const uploadsPath = '/games/:gameId/conversation/uploads';
@@ -71,9 +76,6 @@ const DAY_MS = 24 * 60 * 60_000;
 // Turns this process is answering, held from the model call until the reply is saved: a repeat of the same request
 // waits for that reply instead of asking the model again.
 const answeringByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
-// Each thread's newest turn in this process, held until its answer is saved and its work started: the next turn waits
-// for it, so a quick "stop" sees the work the turn before it just started.
-const tailByApp = new WeakMap<AppDeps, Map<string, Promise<void>>>();
 const rateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 const uploadRateByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
 // Job states in which "stop" still has something to stop.
@@ -355,19 +357,11 @@ export default new Hono<ApiBindings>()
     if (!claimAnswer(deps.db, thread, turn.id, ANSWER_LEASE_MS))
       throw new HttpError(409, 'conversation_turn_in_progress');
     let release!: () => void;
-    const done = new Promise<void>((resolve) => (release = resolve));
-    answering.set(turn.id, done);
-    let tails = tailByApp.get(deps);
-    if (!tails) tailByApp.set(deps, (tails = new Map()));
-    const key = threadKey(thread);
-    const before = tails.get(key);
-    tails.set(key, done);
+    answering.set(turn.id, new Promise<void>((resolve) => (release = resolve)));
     try {
-      await before;
-      return await answerTurn();
+      return await inTurn(deps, threadKey(thread), answerTurn);
     } finally {
       answering.delete(turn.id);
-      if (tails.get(key) === done) tails.delete(key);
       release();
     }
 
