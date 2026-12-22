@@ -74,7 +74,7 @@ function cycleZone(dir: 'prev' | 'next'): void {
     (zone) => !zone.closest('[hidden], [inert]') && (zone === here || !zone.contains(active)),
   );
   if (zones.length === 0) return;
-  const current = zones.findIndex((zone) => zone === here);
+  const current = zones.findIndex((z) => z.contains(active));
   const step = dir === 'next' ? 1 : -1;
   const next = zones[(current + step + zones.length) % zones.length]!;
   setFocus(next.dataset.focusZone!);
