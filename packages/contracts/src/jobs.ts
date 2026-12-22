@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Id, IsoTime, MicroUsd } from './api.js';
+import { SceneIdSchema } from './scene.js';
 
 export const JobKind = z.enum(['new_game', 'feature', 'repair', 'scope']);
 export const JobState = z.enum([
@@ -16,11 +17,25 @@ export const JobState = z.enum([
 export const JobSlot = z.enum(['new_game', 'edit']); // repairs take 'edit'
 export const SizeClass = z.enum(['small', 'medium', 'large', 'huge']);
 export const Confidence = z.enum(['low', 'medium', 'high']);
+/** A thing of the game by where its editor lists it (`map/crypt/gravestone`), or an asset by its catalogue id. */
+export const TargetAssetId = z
+  .string()
+  .max(200)
+  .regex(/^(?:t[1-3]:)?[A-Za-z0-9][A-Za-z0-9_-]*(?:\/[a-z0-9][a-z0-9._-]*)+(?:@[A-Za-z0-9_-]+(?:\.\d[\w-]*)*)?$/u);
+/** A panel of the editor: its category, and what is open in it. */
+export const TargetPanelId = z.string().regex(/^[a-z][a-z0-9_-]{0,63}(?:\/[a-z][a-z0-9_-]{0,63}){0,2}$/u);
 export const JobPlan = z.object({
   title: z.string().min(1).max(120),
   summary: z.string().max(4000),
   scope: z.object({ included: z.array(z.string()), excluded: z.array(z.string()) }),
   targetControls: z.array(z.string().min(1)).optional(),
+  /*
+   * What the creator had attached and open when asking. Ids and nothing else: a task becomes an issue in the game's
+   * repository, which can be public, and what its creator typed is private.
+   */
+  targetAssets: z.array(TargetAssetId).max(50).optional(),
+  targetScene: SceneIdSchema.optional(),
+  targetPanel: TargetPanelId.optional(),
   tickets: z
     .array(
       z.object({

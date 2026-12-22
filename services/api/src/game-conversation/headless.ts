@@ -86,6 +86,7 @@ export function buildPrompt(input: Input, facts: GameFacts): string {
     ? [
         input.view.scene ? `scene "${input.view.scene}"` : null,
         input.view.category ? `the ${input.view.category} panel` : null,
+        input.view.panel ? `the panel "${input.view.panel}"` : null,
       ].filter(Boolean)
     : [];
   return [

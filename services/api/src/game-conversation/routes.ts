@@ -40,6 +40,7 @@ import {
 } from './store.js';
 import { claimUploads, storeUpload, toAttachment, turnUploads, uploadBytes } from './uploads.js';
 import { canonicalBranch, conversationTask, taskFacts } from './task-context.js';
+import { targets } from './targets.js';
 import { resumeTaskAnswers } from './task-turns.js';
 import { inTurn } from './turn-order.js';
 
@@ -174,7 +175,12 @@ function runningWork(deps: AppDeps, thread: ReturnType<typeof threadFor>['thread
  * job per turn: admission is keyed `chat:<turn>`, so a retry, a second process or a late resend finds the same job. A
  * refusal (allowance, rate) stays on the turn and is said in the chat; it is not retried.
  */
-async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>, turn: Turn): Promise<Turn> {
+async function startWork(
+  c: Context<ApiBindings>,
+  ctx: ReturnType<typeof threadFor>,
+  turn: Turn,
+  view?: EditorView,
+): Promise<Turn> {
   const { deps, principal, game, scope, thread } = ctx;
   if (
     !turn.proposalJson ||
@@ -189,7 +195,7 @@ async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadF
     saveAdmissionError(deps.db, thread, turn.id, 'rate_limited');
     return readTurn(deps.db, thread, turn.id)!;
   }
-  const proposal = WorkProposal.parse(JSON.parse(turn.proposalJson));
+  const { plan, ...proposal } = WorkProposal.parse(JSON.parse(turn.proposalJson));
   let jobId: string;
   try {
     ({ jobId } = await admit(
@@ -205,7 +211,14 @@ async function startWork(c: Context<ApiBindings>, ctx: ReturnType<typeof threadF
           resetZone: deps.config.resetZoneDefault,
         },
       },
-      { ...proposal, gameId: thread.gameId, branchId: scope.branch, start: 'now', idempotencyKey: `chat:${turn.id}` },
+      {
+        ...proposal,
+        plan: { ...plan, ...targets(turn.message, view) },
+        gameId: thread.gameId,
+        branchId: scope.branch,
+        start: 'now',
+        idempotencyKey: `chat:${turn.id}`,
+      },
       actorFromPrincipal(principal),
     ));
   } catch (error) {
@@ -267,7 +280,7 @@ async function settle(c: Context<ApiBindings>, ctx: ReturnType<typeof threadFor>
     }
   }
   if (ctx.deps.config.chatFilesEdits) return fileOwnerEdit(c, ctx, turn, view);
-  return startWork(c, ctx, turn);
+  return startWork(c, ctx, turn, view);
 }
 
 async function refreshPrincipal(c: Context<ApiBindings>, userId: string): Promise<void> {

@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import type { JobPlan } from '@ogm/contracts';
+
 import { renderIssue, renderRepairIssue, usdFromMicro } from '../../src/intake/render.js';
 
 const fixture = readFileSync(fileURLToPath(new URL('../fixtures/issue-body.md', import.meta.url)), 'utf8').trimEnd();
@@ -46,6 +48,22 @@ describe('renderIssue', () => {
     expect(first.labels).toEqual(['complexity:3', 'feature:gm-j_01JBQ5X7', 'phase:mock', 'model:low']);
     expect(first.body).not.toContain('not-shipped');
     expect(first.body).not.toContain('@');
+  });
+
+  it('says what the creator had attached and open, and nothing about it when there was nothing', () => {
+    const text = (targets: Partial<JobPlan>) =>
+      renderIssue({
+        jobId: 'j_1',
+        complexity: 1,
+        plan: { ...plan, ...targets },
+        ticket: plan.tickets[0]!,
+        blockedBy: [],
+        shippedSkills: [],
+      }).body;
+    expect(text({ targetAssets: ['map/crypt/gravestone'], targetScene: 'scene-1' })).toContain(
+      '## In the editor\nWhat the creator had attached and open when asking, by id. "This one" and "here" mean these.\n- attached: `map/crypt/gravestone`\n- open scene: `scene-1`\n\n## Acceptance',
+    );
+    expect(text({})).not.toContain('In the editor');
   });
 
   it('rejects email-shaped content before it reaches GitHub', () => {

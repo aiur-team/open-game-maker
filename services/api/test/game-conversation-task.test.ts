@@ -1,3 +1,5 @@
+import { renderIssue } from '@ogm/builder';
+import { JobPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
@@ -257,4 +259,26 @@ it('rechecks game ownership and task scope before settling a model proposal', as
   expect((await pending).status).toBe(403);
   expect(deps.db.select().from(schema.jobs).all()).toHaveLength(2);
   expect(deps.db.select().from(schema.gameConversationTurns).all()).toMatchObject([{ reply: null, jobId: null }]);
+});
+
+it('gives the task what was attached and open, by id, and not a word of the message', async () => {
+  const guessed = { ...proposal, plan: { ...proposal.plan, targetScene: 'scene-9' } };
+  const { deps, app } = await setup(async () => ({ reply: 'On it.', proposal: guessed }));
+  const assets = ['map/crypt/gravestone-cross', 't1:some-pack/gate@5.0', 'maker@example.test', 'Grandma Ilse'];
+  const message = `Asset IDs: ${JSON.stringify(assets)}\nAsset names: ["Gravestone"]\n\nMake this as tall as Grandma Ilse`;
+  const sent = await app.request(editPath, {
+    method: 'POST',
+    headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+    body: JSON.stringify({ requestId: 'attached', message, view: { scene: 'scene-1', panel: 'map/crypt' } }),
+  });
+  expect(sent.status).toBe(200);
+  const { jobId } = (await sent.json()) as { jobId: string };
+  const job = deps.db.select().from(schema.jobs).where(eq(schema.jobs.id, jobId)).get()!;
+  const plan = JobPlan.parse(JSON.parse(job.plan));
+  const ticket = plan.tickets[0]!;
+  const { body } = renderIssue({ jobId, complexity: 1, plan, ticket, blockedBy: [], shippedSkills: [] });
+  expect(body).toContain(
+    '- attached: `map/crypt/gravestone-cross`\n- attached: `t1:some-pack/gate@5.0`\n- open scene: `scene-1`\n- open panel: `map/crypt`',
+  );
+  expect(body + JSON.stringify(job)).not.toMatch(/Grandma|Gravestone|maker@|scene-9/u);
 });

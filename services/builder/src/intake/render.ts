@@ -25,7 +25,12 @@ export function renderIssue(input: RenderIssueInput): {
   labels: string[];
 } {
   validateStructuredFields(input.plan, input.ticket);
-  const sections = [input.plan.summary.trim(), scopeSection(input.plan), acceptanceSection(input.ticket)];
+  const sections = [
+    input.plan.summary.trim(),
+    scopeSection(input.plan),
+    ...targetSection(input.plan),
+    acceptanceSection(input.ticket),
+  ];
   sections.push(
     [
       '## Creator review track',
@@ -106,6 +111,17 @@ function scopeSection(plan: JobPlan): string {
   const excluded =
     plan.scope.excluded.length > 0 ? plan.scope.excluded.map((value) => `- excluded: ${value}`) : ['- excluded: none'];
   return ['## Scope', ...included, ...excluded].join('\n');
+}
+
+function targetSection({ targetAssets = [], targetScene, targetPanel }: JobPlan): string[] {
+  const lines = [
+    ...targetAssets.map((id) => `- attached: \`${id}\``),
+    ...(targetScene ? [`- open scene: \`${targetScene}\``] : []),
+    ...(targetPanel ? [`- open panel: \`${targetPanel}\``] : []),
+  ];
+  if (!lines.length) return [];
+  const intro = 'What the creator had attached and open when asking, by id. "This one" and "here" mean these.';
+  return [['## In the editor', intro, ...lines].join('\n')];
 }
 
 function acceptanceSection(ticket: PlanTicket): string {

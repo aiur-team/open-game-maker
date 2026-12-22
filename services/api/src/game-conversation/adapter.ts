@@ -7,7 +7,8 @@ export const WorkProposal = z
   .object({
     kind: z.enum(['feature', 'repair']),
     complexity: z.number().int().min(1).max(5),
-    plan: JobPlan,
+    /* What the creator pointed at comes from their own request, never from the agent. */
+    plan: JobPlan.omit({ targetAssets: true, targetScene: true, targetPanel: true }),
   })
   .strict();
 

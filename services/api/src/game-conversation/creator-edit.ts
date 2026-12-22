@@ -1,4 +1,5 @@
 import { and, eq } from 'drizzle-orm';
+import { TargetPanelId } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
 import { z } from 'zod';
 
@@ -20,6 +21,7 @@ export const EditorView = z
       .regex(/^[^\r\n<>]{1,120}$/u)
       .optional(),
     category: z.enum(['art', 'gameplay', 'sound']).optional(),
+    panel: TargetPanelId.optional(),
     still: z
       .string()
       .regex(/^sha256:[0-9a-f]{64}$/u)
