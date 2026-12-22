@@ -8,6 +8,8 @@ import {
   GlassWorkingLine,
 } from '../../components/glass';
 import { AiurComposer } from '../../features/build-chat/AiurComposer';
+import { ChatSignIn } from '../../features/build-chat/ChatSignIn';
+import { useChatConfirmation } from '../../features/build-chat/useChatConfirmation';
 import { LOGO_MESSAGE_LIMIT, logoImage, type LogoImage, type useNewGameLogo } from './new-game-logo';
 
 type Thread = Pick<ReturnType<typeof useNewGameLogo>, 'title' | 'turns' | 'selected' | 'retry' | 'select'> & {
@@ -53,6 +55,8 @@ export function ImageChat({
     for (const id of ids ?? []) images.current.delete(id);
     return model.send(text, image);
   };
+  // Only the microphone asks here: a message that needs a sign-in stays in the chat with its own Retry.
+  const confirmation = useChatConfirmation(dictationTarget?.creator_id, kind);
   // Hold Send until the service has taken the last message, so repeated taps cannot spend the hourly limit.
   const queuing = model.turns.at(-1)?.status === 'sending';
   // The unsent default (turn 0) is not part of the conversation.
@@ -82,13 +86,17 @@ export function ImageChat({
           </div>
         </div>
         <div className="new-logo-compose lg-compose" data-part="logo-compose">
-          <GlassComposerChrome className="new-logo-composer">
+          {confirmation.confirming && (
+            <ChatSignIn viewerId={confirmation.viewerId!} sends={confirmation.sends} onFinish={confirmation.finish} />
+          )}
+          <GlassComposerChrome className="new-logo-composer" inert={confirmation.confirming}>
             <AiurComposer
               jobId={`new-game-${kind}`}
               placeholder={`Describe your ${kind}`}
               dictationTarget={dictationTarget}
               uploadAttachment={keepImage}
-              sendDisabled={queuing}
+              confirmation={confirmation}
+              sendDisabled={queuing || confirmation.confirming}
               maxLength={LOGO_MESSAGE_LIMIT}
               postText={(_id, text, ids) => post(text, ids)}
             />
