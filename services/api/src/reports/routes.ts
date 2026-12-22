@@ -54,6 +54,7 @@ import { activeEnergyProbe, isEnergyProbe } from '../qa/energy-probe.js';
 import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
 import { playableReportGame } from './viewer.js';
+import { withWebpPictures } from './webp-pictures.js';
 
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
@@ -199,7 +200,7 @@ const routes = new Hono<ApiBindings>()
       const principal = requirePrincipal(c, ['user']);
       const deps = c.get('deps');
       const actor = actorFromPrincipal(principal);
-      const body = await parseBody(c, CreateReport);
+      const body = await withWebpPictures(await parseBody(c, CreateReport));
       const round =
         body.liveTicket && body.skipRepair === true && !body.error && isReviewAdmin(deps, principal)
           ? latestRoundForTicket(deps.db, body.gameId, body.liveTicket)

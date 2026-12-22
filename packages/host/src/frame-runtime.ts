@@ -15,6 +15,7 @@ import { installAssetReadyState } from './asset-ready-state.js';
 import { installAssetStylesheets } from './asset-stylesheet.js';
 import { installAssetCssValues } from './asset-css-values.js';
 import { restoreMedia, waitForHostAfterClassics } from './asset-host-ready.js';
+import { installCanvasWebp } from './canvas-webp.js';
 
 const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
 const MAX_CLASSIC_BYTES = 16 * 1024 * 1024;
@@ -38,6 +39,7 @@ export async function startFrameRuntime(options: {
   nonce: string;
   appOrigin?: string;
 }): Promise<{ dispose(): void }> {
+  installCanvasWebp();
   const client = createAssetClient(options.port);
   const revokeBlob = URL.revokeObjectURL.bind(URL);
   const blobs: string[] = [];
