@@ -238,12 +238,15 @@ for (const viewport of viewports) {
       'Button 1',
       'Button 2',
     ]);
-    const copied = (await dialog.locator('.ogm-design-canvas [data-design-id]').nth(1).boundingBox())!;
-    const canvas = (await dialog.locator('.ogm-design-canvas').boundingBox())!;
-    const racerFire = {
-      x: (copied.x + copied.width / 2 - canvas.x) / canvas.width,
-      y: (copied.y + copied.height / 2 - canvas.y) / canvas.height,
-    };
+    /* Both boxes in one read: the sheet may still be sliding in, and moves the canvas between two reads (#3720). */
+    const racerFire = await dialog.locator('.ogm-design-canvas').evaluate((element) => {
+      const canvas = element.getBoundingClientRect();
+      const copied = element.querySelectorAll('[data-design-id]')[1]!.getBoundingClientRect();
+      return {
+        x: (copied.x + copied.width / 2 - canvas.x) / canvas.width,
+        y: (copied.y + copied.height / 2 - canvas.y) / canvas.height,
+      };
+    });
     await setAction(dialog, 'Button 1', 'Block');
     await page.screenshot({ path: testInfo.outputPath(`designer-copy-${viewport.name}.png`) });
     await backToGame(page);
