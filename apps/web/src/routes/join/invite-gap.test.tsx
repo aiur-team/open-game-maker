@@ -131,6 +131,18 @@ it('keeps the code field after too many wrong codes, and lets the invite link in
   expect(inTheGame()).toBe(true);
 });
 
+// #3963: their invite waits in the email, so a bare "Not allowed" would leave them without a next step.
+it.each([
+  ['a room link', '/join/token'],
+  ['a room code', '/join/1234'],
+])('sends a friend with an unopened invite from %s to their email', async (_, address) => {
+  request.mockRejectedValue(new ApiError(403, { error: 'invite_unopened' }));
+  open(address);
+  await wait(60_000);
+  expect(screen.getByRole('status')).toHaveTextContent('Open the invite in your email first.');
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
 it('asks again when the person opens an invite once more that never got an answer', async () => {
   request.mockReturnValue(new Promise(() => undefined));
   open('/join/token');
