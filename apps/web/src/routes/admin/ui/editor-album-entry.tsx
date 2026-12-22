@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { GlassBoardButton, GlassEditorAlbum, GlassEditorTrack } from '../../../components/glass';
 import '../../../components/glass/glass-editor-board.css';
 import { EditorIcon } from '../../../features/editor/shell/icons';
-import type { Entry } from './catalogue';
+import type { Entry } from './collections/shared';
 
 const TRACKS = [
   { name: 'Dark Whispers', time: '3:56' },
