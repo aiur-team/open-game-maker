@@ -16,7 +16,11 @@ export function publicResourceRoot(config: AppDeps['config'], request: Request):
 
 /** Preserve the origin of the same-origin preview proxy in absolute media links. */
 export function resourceOrigin(config: AppDeps['config'], request: Request): string {
-  if (isPublicApiRequest(config, request.url)) return config.publicApiOrigin!;
+  return isPublicApiRequest(config, request.url) ? config.publicApiOrigin! : appPageOrigin(config, request);
+}
+
+/** The app a page link leads back to: the preview the request came from, otherwise the public app. */
+export function appPageOrigin(config: AppDeps['config'], request: Request): string {
   const url = new URL(request.url);
   const host = request.headers.get('x-forwarded-host');
   const preview = config.previewOrigins?.find((origin) => {

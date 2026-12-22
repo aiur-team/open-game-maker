@@ -4,9 +4,11 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import type { ScreenRoute } from '../../app/screen';
 import { GlassButton, GlassField, GlassInput, GlassPane } from '../../components/glass';
 import { roomInviteReference } from '../../features/room/invite-reference';
-import { api, ApiError } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { storeRoomGrant, type RoomGrant } from './grant-store';
+import { InviteGap } from './InviteGap';
+import { useInvite } from './useInvite';
 import '../auth.css';
 import '../signin/signin.css';
 
@@ -81,44 +83,40 @@ export function JoinScreen() {
   const { inviteToken } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const [failure, setFailure] = useState<string | null>(null);
+  /* location.key: reopening the same invite link is a new navigation and must retry a stuck or failed join. */
+  const {
+    accepted: joined,
+    refused,
+    failed,
+    again,
+  } = useInvite<JoinResponse>(
+    session && !sessionPending && inviteToken ? `/join/${encodeURIComponent(inviteToken)}` : undefined,
+    undefined,
+    location.key,
+  );
 
   useEffect(() => {
-    const next = `${location.pathname}${location.search}`;
     if (sessionPending) return;
-    setFailure(null);
     if (session === null) {
-      navigate(`/signin?next=${encodeURIComponent(next)}`, { replace: true });
+      navigate(`/signin?next=${encodeURIComponent(`${location.pathname}${location.search}`)}`, { replace: true });
       return;
     }
-    if (!inviteToken) return;
+    if (!joined) return;
+    if ('kind' in joined) {
+      navigate(`/g/${encodeURIComponent(joined.gameId)}`, { replace: true });
+      return;
+    }
+    storeRoomGrant(joined);
+    const query = new URLSearchParams({ v: joined.pin.branchId, room: joined.roomId, mode: 'play' });
+    if (new URLSearchParams(location.search).has('test')) query.set('test', '');
+    navigate(`/g/${encodeURIComponent(joined.pin.gameId)}?${query.toString()}`, {
+      replace: true,
+      state: { joinedRoom: joined.roomId },
+    });
+  }, [joined, location.pathname, location.search, navigate, session, sessionPending]);
 
-    let active = true;
-    void api<JoinResponse>(`/join/${encodeURIComponent(inviteToken)}`)
-      .then((joined) => {
-        if (!active) return;
-        if ('kind' in joined) {
-          navigate(`/g/${encodeURIComponent(joined.gameId)}`, { replace: true });
-          return;
-        }
-        storeRoomGrant(joined);
-        const query = new URLSearchParams({ v: joined.pin.branchId, room: joined.roomId, mode: 'play' });
-        if (new URLSearchParams(location.search).has('test')) query.set('test', '');
-        navigate(`/g/${encodeURIComponent(joined.pin.gameId)}?${query.toString()}`, {
-          replace: true,
-          state: { joinedRoom: joined.roomId },
-        });
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setFailure(joinError(error, inviteToken));
-      });
-    return () => {
-      active = false;
-    };
-    /* location.key: reopening the same invite link is a new navigation and must retry a stuck or failed join. */
-  }, [inviteToken, location.key, location.pathname, location.search, navigate, session, sessionPending]);
-
+  if (failed) return <InviteGap again={again} />;
+  const failure = refused && inviteToken ? joinError(refused, inviteToken) : null;
   if (session && (!inviteToken || (failure && /^[0-9]{4}$/.test(inviteToken)))) {
     return <RoomJoinForm failure={failure} />;
   }

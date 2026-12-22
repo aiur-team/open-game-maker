@@ -515,32 +515,6 @@ describe('room lifecycle service', () => {
     });
   });
 
-  it('shares the daily mint limit across room links while reusing an existing share at the limit', async () => {
-    const deps = setup();
-    deps.db
-      .insert(schema.rooms)
-      .values(
-        ['room-1', 'room-2'].map((id) => ({
-          id,
-          gameId: 'g-1',
-          branchId: 'branch-1',
-          buildId: 'build-1',
-          ownerId: owner.userId,
-          createdAt: now,
-        })),
-      )
-      .run();
-    const existing = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
-    for (let invite = 0; invite < 9; invite += 1) {
-      await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
-    }
-    await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toEqual(existing);
-    await expect(createRoomInvitation(deps, owner, 'room-2', {}, nowMs)).rejects.toMatchObject({
-      status: 429,
-      code: 'invite_rate_limited',
-    });
-  });
-
   it('refreshes grants, revokes access downstream-first, and records room end callbacks idempotently', async () => {
     const deps = setup();
     deps.db

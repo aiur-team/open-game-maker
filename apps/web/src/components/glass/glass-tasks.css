@@ -245,6 +245,13 @@
 .task-screen .pill.done {
   background: var(--green);
 }
+.task-screen .pill.fail {
+  background: var(--ogm-role-danger);
+}
+.task-screen .pill.wait {
+  background: var(--ogm-component-status-wait);
+  color: var(--ink);
+}
 .task-screen .cnt {
   display: inline-grid;
   place-items: center;
@@ -256,6 +263,14 @@
   color: var(--ink);
   font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
   letter-spacing: 0;
+}
+/* The requests a task waits on, beside its title. */
+.task-screen .cnt.ask {
+  margin-left: 4px;
+  background: var(--orange);
+  color: var(--dark);
+  text-shadow: none;
+  vertical-align: 2px;
 }
 
 /* glass.css 123-125 */

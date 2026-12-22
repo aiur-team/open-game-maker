@@ -4,20 +4,23 @@ import { useState } from 'react';
 import { apiMediaProps, frameCdn } from '../../lib/api/origin';
 import { getGame } from '../editor/api';
 import type { GameFrameState } from '../editor/frame';
+import { LOCAL_NETWORK_WORDS } from './local-network';
 import { reachPreviewServers } from './reach';
 import './frame-cover.css';
 
 const UNREACHABLE = 'This only works on the private preview.';
-const useUnreachable = (enabled: boolean): boolean => {
+/** Why this device gets nothing from the servers, in one line. */
+const useServerWords = (enabled: boolean): string | undefined => {
   const servers = useQuery({
     queryKey: ['preview-servers'],
-    queryFn: reachPreviewServers,
+    queryFn: ({ client, queryKey }) => reachPreviewServers(() => void client.invalidateQueries({ queryKey })),
     enabled,
     staleTime: 30_000,
     /* After a restart of the servers, or once the phone is back on the private network, the line goes by itself. */
     refetchInterval: ({ state }) => (state.data === false ? 15_000 : false),
   });
-  return enabled && servers.data === false;
+  if (!enabled || servers.data === undefined || servers.data === true) return undefined;
+  return servers.data === false ? UNREACHABLE : LOCAL_NETWORK_WORDS[servers.data];
 };
 
 /** A game's cover comes from the games' server. The API has the same file, for a device that can't reach that server. */
@@ -48,11 +51,11 @@ export function FrameCover({
     enabled: covered && gameId !== '' && (still === undefined || broken.includes(still)),
     retry: false,
   });
-  const unreachable = useUnreachable(covered && words === undefined);
+  const serverWords = useServerWords(covered && words === undefined);
   if (!covered) return null;
   const cover = game.data?.coverUrl;
   const picture = [still, cover && fromApi(cover), cover].find((url) => url && !broken.includes(url));
-  const line = words ?? (unreachable ? UNREACHABLE : state === 'error' ? 'The game did not load.' : undefined);
+  const line = words ?? serverWords ?? (state === 'error' ? 'The game did not load.' : undefined);
   return (
     <div className="frame-cover">
       {picture ? (
@@ -68,5 +71,6 @@ export function FrameCover({
  * build from there. The card can't tell, so it says nothing rather than something wrong.
  */
 export function UnreachableLine({ published }: { published: boolean }) {
-  return useUnreachable(!(published && frameCdn.gamesCdnOrigin)) ? <p role="status">{UNREACHABLE}</p> : null;
+  const words = useServerWords(!(published && frameCdn.gamesCdnOrigin));
+  return words ? <p role="status">{words}</p> : null;
 }
