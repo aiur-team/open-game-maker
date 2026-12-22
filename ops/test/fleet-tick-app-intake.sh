@@ -23,7 +23,7 @@ def main():
     qlines = [line for line in open(QUEUE).read().splitlines() if line.strip()]
     top, end = [], []
     if (top or end) and not DRY:
-        six = set(open(f"{S}/kevin-six.txt").read().split()) if os.path.exists(f"{S}/kevin-six.txt") else set()  # 12-21 Kevin's six app priorities stay ahead of every requeue
+        six = {" ".join(l.split()[:2]) for l in open(f"{S}/kevin-six.txt") if l.strip()} if os.path.exists(f"{S}/kevin-six.txt") else set()  # 12-21 Kevin's six app priorities stay ahead of every requeue
         cut = max([i + 1 for i, l in enumerate(qlines) if l.split()[:2] and " ".join(l.split()[:2]) in six] or [0])
         open(QUEUE, "w").write("".join(l + "\n" for l in qlines[:cut] + top + qlines[cut:] + end))
 
@@ -55,6 +55,9 @@ def main():
             keep.append(line); log(f"QUEUE keep {kind}-{n}: issue read failed"); continue
         if info["state"] != "OPEN":
             log(f"QUEUE drop {kind}-{n}: closed"); continue
+        own = [l["name"] for l in info["labels"] if l["name"].startswith("own:")]
+        if own and "own:nuc" not in own:  # 12-21: one claim label per ticket across the NUC, the PC and both clouds
+            log(f"QUEUE drop {kind}-{n}: claimed by {own[0]}"); continue
         if any("worker is on this ticket on the PC" in c["body"] and c.get("createdAt", "") > time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 172800)) for c in info["comments"]):  # 12-21: only a claim from the last 2 days counts; old PC claims held 2882 after the PC stopped
             log(f"QUEUE drop {kind}-{n}: PC-owned (Executor comment)"); continue
         if pc_live is None:
@@ -67,7 +70,7 @@ def main():
         if b.stdout.strip():
             keep.append(line); log(f"QUEUE keep {kind}-{n}: blocked by {b.stdout.strip()}"); continue
         labels = {l["name"] for l in info["labels"]}
-        threshold = 56 if kind == "og" and labels & {"priority:1", "priority:2"} else 52
+        threshold = 78 if kind == "og" and labels & {"priority:1", "priority:2"} else 75  # 12-21: was 56/52; workers are capped at 3 cores each and 8 together
         ok, why = gate(threshold)
         if not ok:
             keep += lines[i:]; log(f"HELD {kind}-{n}: {why}"); break
@@ -76,7 +79,7 @@ def main():
             log(f"would launch {kind}-{n}: {' '.join(shlex.quote(x) for x in cmd)} ({why})"); launched += 1; continue
         open(os.path.expanduser("~/.local/state/ogm/codex-driver/claude-next"), "w").write("default\n")  # Use the configured session.
         be = backend_for(kind, n, opts)
-        r = sh(cmd, cwd=E, timeout=600, env=dict(os.environ, OGM_WORKER_BACKEND=be))
+        r = sh(cmd, cwd=E, timeout=600, env=dict(os.environ, OGM_WORKER_BACKEND=be, CLAUDE_USAGE_MAX=os.environ.get("CLAUDE_USAGE_MAX", "96")))
         open(f"{S}/launch-{kind}-{n}.log", "w").write(r.stdout + r.stderr)
         tail = (r.stdout.strip().splitlines() or ["(no output)"])[-1]
         log(f"LAUNCH {kind}-{n} [{be}] {' '.join(opts)}: {tail}")
@@ -189,7 +192,7 @@ def gate(threshold):
 tick.gate = gate
 
 
-def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=58):
+def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80):
     global discover_exit, discover_stdout, memory_ok, load
     queue.write_text("".join(line + "\n" for line in lines))
     discover_stdout = json.dumps({"lines": candidates})
@@ -210,7 +213,7 @@ candidates = ["og 5", "og 8", "og 8", "og 11", "og 13", "og 14", "og 15", "og 17
               "og 31", "og 32", "core 44", "og 0", "og 19 --force", "invalid"]
 remaining = run(original, candidates)
 assert launches == [["--note", "manual note", "og", "5"], ["og", "8"]], launches
-assert thresholds == [60, 60, 52], thresholds
+assert thresholds == [85, 85, 75], thresholds
 # The resume follow-up remains, alongside app work with open blockers or failed dependency reads.
 # The regular gate stops the loop before inspecting the stale line below it.
 assert remaining == ["og 5 --resume", "og 17 --app-intake", "og 18 --app-intake", "core 90",
@@ -246,7 +249,20 @@ for failure in (1, None):
 labels["12"] = ["source:app", "agent:rework"]
 assert run(["og 12 --app-intake", "og 12"], [], load15=50) == ["core 92"]
 assert launches == [["og", "12"]], launches
-assert thresholds == [52], thresholds
+assert thresholds == [75], thresholds
+
+# A ticket another coordinator claimed never launches here, even when the app filed it and it is ready.
+labels["20"], labels["21"] = todo + ["own:pc"], todo + ["own:nuc"]
+assert run([], ["og 20", "og 21"]) == ["core 92"]
+assert launches == [["og", "21"]], launches
+assert any("claimed by own:pc" in msg for msg in logs)
+
+# A New Game stops at its plan. A planner child the app labelled ready is dropped; an operator's row still launches it.
+labels["22"] = todo + ["ogm:planner-child"]
+assert run([], ["og 22"]) == [] and not launches
+assert any("only a manual row launches it" in msg for msg in logs)
+assert run(["og 22"], ["og 22"], load15=50) == ["core 92"]
+assert launches == [["og", "22"]] and thresholds == [75], (launches, thresholds)
 
 # Freeze still prevents a new creator launch.
 (state / "freeze-on").touch()
