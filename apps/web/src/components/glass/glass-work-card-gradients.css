@@ -1,4 +1,5 @@
 @import '../../glass-board-tokens.css';
+@import './glass-work-card-placeholder.css';
 
 /* The approved placeholder gradients for a ticket with no still (docs/design/ux-canvas/project/workcard.css lines 39-50,
    `.wk-ph.g0` to `.g11`). GlassWorkCard picks one from the ticket id. */

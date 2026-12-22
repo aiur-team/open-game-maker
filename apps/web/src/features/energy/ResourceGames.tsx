@@ -2,7 +2,15 @@ import { GlassBoardButton } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
 import { useResourceContexts } from './api';
-import { DrillHeading, PreviousWork, ResourcesError, ResourceValues, TaskSections, WorkingNow } from './ResourceRows';
+import {
+  DrillHeading,
+  Placeholder,
+  PreviousWork,
+  ResourcesError,
+  ResourceValues,
+  TaskSections,
+  WorkingNow,
+} from './ResourceRows';
 
 /** Resources from game select (Resources.dc.html:62-95): every game's share of this period, then one game's tasks. */
 export function ResourceGames({ wide }: { wide: boolean }) {
@@ -75,11 +83,7 @@ function GameRow({ game, on, onPick }: { game: ResourceGame; on: boolean; onPick
   const shipped = game.previous.filter((task) => !task.stopped).length;
   return (
     <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
-      {game.imageUrl ? (
-        <img className="wk-img" src={game.imageUrl} alt="" />
-      ) : (
-        <span className="wk-img wk-ph g0" aria-hidden="true" />
-      )}
+      {game.imageUrl ? <img className="wk-img" src={game.imageUrl} alt="" /> : <Placeholder id={game.id} />}
       <div className="grow wk-t">
         <div className="t">{game.title}</div>
         <div className="s">{`${game.active.length} working · ${shipped} shipped`}</div>

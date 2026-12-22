@@ -1,4 +1,4 @@
-import { GlassBoardButton } from '../../components/glass';
+import { GlassBoardButton, placeholderGradient } from '../../components/glass';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
@@ -63,21 +63,16 @@ export function ResourceValues({
   return stacked ? <div className="rs-vals">{values}</div> : values;
 }
 
-// No still: a gradient from the work card palette, fixed per task (workcard.css .wk-ph g0..g11).
-function placeholder(id: string) {
-  let hash = 0;
-  for (let index = 0; index < id.length; index += 1) hash = (hash * 31 + id.charCodeAt(index)) % 997;
-  return `wk-img wk-ph g${hash % 12}`;
+/** No still: a gradient from the work card palette, fixed per task or game (workcard.css .wk-ph g0..g11). */
+export function Placeholder({ id }: { id: string }) {
+  const gradient = placeholderGradient(id);
+  return <span className={`wk-img wk-ph g${gradient}`} data-fallback={gradient} aria-hidden="true" />;
 }
 
 export function TaskRow({ task }: { task: ResourceTask }) {
   return (
     <div className="row wk pic">
-      {task.imageUrl ? (
-        <img className="wk-img" src={task.imageUrl} alt="" />
-      ) : (
-        <span className={placeholder(task.id)} aria-hidden="true" />
-      )}
+      {task.imageUrl ? <img className="wk-img" src={task.imageUrl} alt="" /> : <Placeholder id={task.id} />}
       <div className="grow wk-t">
         <div className="t">{task.title}</div>
         <div className="s">{task.detail}</div>
