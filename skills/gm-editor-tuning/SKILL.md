@@ -13,8 +13,7 @@ numeric literals. Pick initial values from the agreed scope; do not copy a patte
 Declare each editable value as a `ControlDecl` in `GameModule.controls`; the build emits that list as
 `manifest.controls`. Give it a stable dotted id, plain label, correct scope, design-document path, default, and a
 widget whose kind matches the value. Take slider/count ranges and steps from the pattern card that introduced the
-knob; use `gm docs pattern` to recover that card rather than inventing a wider range. The editor can empty a music or
-SFX slot: accept that value and play nothing (`packages/sdk/README.md`, "Editor asset slots").
+knob; use `gm docs pattern` to recover that card rather than inventing a wider range. The editor can empty a music or SFX slot: accept that value and play nothing (`packages/sdk/README.md`, "Editor asset slots").
 
 Adapters consume those game-owned values and `manifest.controls` as inputs when needed. Adapters never declare
 controls, own ranges, choose defaults, or hide a gameplay constant inside set-specific code.
