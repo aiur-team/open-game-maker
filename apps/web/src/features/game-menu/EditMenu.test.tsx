@@ -256,7 +256,7 @@ describe('edit menu (#1326)', () => {
     cleanup();
     renderMenu({ open: false });
     expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
-    expect(document.getElementById('studio-editor-tools')).not.toBeNull();
+    expect(document.querySelector('.mf-more')).not.toBeNull();
   });
 });
 

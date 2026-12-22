@@ -1,4 +1,4 @@
-import { JobPlan } from '@ogm/contracts';
+import { JobPlan, type WorkLogEntry } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -49,7 +49,7 @@ function failureReasons(job: JobRow): string[] {
 }
 
 /** Bounded, owner-visible facts for answering questions about the actual task, without loading another task's logs. */
-export function taskFacts(deps: AppDeps, job: JobRow): TaskFacts {
+export function taskFacts(deps: AppDeps, job: JobRow, steps: WorkLogEntry[] = []): TaskFacts {
   const plan = JobPlan.parse(JSON.parse(job.plan));
   const projection = deps.db
     .select({ stageText: schema.jobProjections.stageText })
@@ -62,6 +62,7 @@ export function taskFacts(deps: AppDeps, job: JobRow): TaskFacts {
     state: job.state,
     failureReasons: failureReasons(job),
     ...(projection?.stageText ? { status: projection.stageText.slice(0, ROW_LIMIT) } : {}),
+    ...(steps.length ? { latestSteps: steps.slice(-RECENT_ROWS).map(({ text }) => text.slice(0, ROW_LIMIT)) } : {}),
     history: listRecent(deps.sqlite, job.id, RECENT_ROWS).flatMap((row) =>
       row.kind === 'text' && row.actor !== 'system' && row.text && shownInChat(row)
         ? [{ actor: row.actor, text: row.text.slice(0, ROW_LIMIT) }]

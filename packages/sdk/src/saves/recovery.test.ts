@@ -77,6 +77,50 @@ it('honors the cloud choice on reopen and retains the superseded local conflict'
   expect(await reopened.conflictCopies('auto')).toEqual([]);
 });
 
+it('keeps the saves that wait behind a conflict as copies to choose from', async () => {
+  const { client, outbox } = await openClient();
+  // The first one still names the version it knew, the second one names the newest in the cloud.
+  for (const [key, level, revision] of [
+    ['older', 6, 1],
+    ['newest', 7, 2],
+  ] as const)
+    await outbox.enqueue({
+      ...scope,
+      slotId: 'auto',
+      key,
+      createdAt: level,
+      attempts: 0,
+      nextAttemptAt: 0,
+      headers: {
+        'x-save-user': scope.userId,
+        'x-save-branch': scope.branchId,
+        'x-save-schema': '1',
+        'if-match': String(revision),
+      },
+      body: await gzipJson({ saveSchemaVersion: 1, data: { level } }),
+    });
+  await client.keepWaiting('auto');
+  expect(await client.recoveryCopies('auto')).toEqual([]);
+
+  await client.keepRecoveryCopy('auto', intended, { key: 'copy', createdAt: 5 });
+  await outbox.keepLocalCopy({ ...(await outbox.localCopies(scope))[0]!, key: 'refused', kind: undefined });
+  expect((await client.loadLocal('auto'))?.state).toBe('conflict');
+  await client.keepWaiting('auto');
+  expect((await client.recoveryCopies('auto')).map(({ key, conflict }) => [key, conflict])).toEqual(
+    expect.arrayContaining([
+      ['copy', false],
+      ['refused', true],
+      ['older:conflict', true],
+      ['newest:conflict', true],
+    ]),
+  );
+  expect((await client.loadLocal('auto', 'newest:conflict'))?.save.data).toEqual({ level: 7 });
+  await expect(client.acceptRecoveryCloud('auto', { saveSchemaVersion: 1, data: { level: 10 } }, 2)).resolves.toBe(
+    true,
+  );
+  expect((await client.recoveryCopies('auto')).map(({ conflict }) => conflict)).toEqual([false, false, false, false]);
+});
+
 it('rolls back cloud selection if a pending copy cannot be preserved', async () => {
   const { client, outbox } = await openClient();
   const body = await gzipJson(intended);

@@ -403,9 +403,9 @@ export function PlatformHud({
   else if (page === 'credits')
     body = (
       <>
+        <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
         {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
         {creditsFailed ? <p role="alert">Unavailable</p> : null}
-        {credits ? <CreditsList packs={credits.packs} /> : null}
       </>
     );
 

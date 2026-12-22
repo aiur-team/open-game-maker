@@ -78,6 +78,7 @@ const editorApi = vi.hoisted(() => ({
   heartbeatLease: vi.fn(),
   listJobs: vi.fn(),
   openTransactionStream: vi.fn(),
+  parseTransactionEvent: (event: { data: string }) => JSON.parse(event.data) as unknown,
   postTransaction: vi.fn(),
   postAnalyticsEvent: vi.fn(),
   putSave: vi.fn(),

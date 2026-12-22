@@ -19,7 +19,8 @@
   text-transform: uppercase;
   opacity: 0.7;
 }
-.credits-list h4 {
+.credits-list h4,
+.credits-lines p {
   margin: 0;
   font-family: var(--display);
   font-size: calc(1.1rem * var(--ogm-text-scale, 1));

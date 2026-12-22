@@ -38,13 +38,29 @@ it('fills the desktop table as the board does', () => {
   expect(cells(/Old bridge/)).toEqual(['', '', 'Old bridge', 'Status unknown', '', '', '']);
 });
 
-/* workcard.css `.wk-ph` g0 to g11, picked as Activity.dc.html line 320 does. */
+/* The gradient a ticket has had since Activity.dc.html line 320: a new look must not reshuffle them. */
 it.each([
   ['8', '8'],
   ['22', '3'],
   ['44', '7'],
   ['52', '0'],
-])('gives ticket %s without a still the board gradient g%s', (ticket, gradient) => {
+])('gives ticket %s without a still gradient %s', (ticket, gradient) => {
   const { container } = render(<GlassWorkCard title="Ticket" variant="thumbnail" fallbackKey={ticket} />);
   expect(container.querySelector('[data-fallback]')).toHaveAttribute('data-fallback', gradient);
+});
+
+/* Tickets 5 and 8 are led by the same colour: the lower one leads with its second, and keeps its own gradient. */
+it.each([
+  ['list', { board: false, desktop: false }],
+  ['desktop table', { board: false, desktop: true }],
+  ['board', { board: true, desktop: true }],
+])('turns the gradient of a row under one led by the same colour, %s', (_, view) => {
+  const { container } = render(
+    <ActivityWorkViews title="Game" {...view} entries={[entry('5', 'First', {}), entry('8', 'Second', {})]} />,
+  );
+  const stills = [...container.querySelectorAll<HTMLElement>('[data-fallback]')];
+  expect(stills.map(({ dataset }) => [dataset.fallback, dataset.turned])).toEqual([
+    ['5', undefined],
+    ['8', 'true'],
+  ]);
 });

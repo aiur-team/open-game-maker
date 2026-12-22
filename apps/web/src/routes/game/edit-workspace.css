@@ -172,6 +172,34 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   height: 24px;
 }
 
+/* Undo and Redo: beside the pencil, or beside Menu in the panel editor. */
+.editor-history {
+  --beside: calc(var(--edit-fixed-controls, 182px) + 48px);
+  position: fixed;
+  top: calc(var(--safe-t) + 17px);
+  right: var(--beside);
+  display: flex;
+  gap: 6px;
+}
+.editor-top > .editor-history {
+  --beside: calc(max(10px, var(--safe-r)) + 56px);
+  top: calc(var(--safe-t) + 14px);
+}
+/* The narrowest phones have no room left in the row, so there they stand under it. */
+@media (max-width: 374px) {
+  .editor-play-zone:not(.editor-top) > .editor-history {
+    top: calc(var(--safe-t) + 70px);
+    right: auto;
+    left: calc(max(10px, var(--safe-l)) + 62px);
+  }
+}
+/* On a phone the open asset picker puts its Back here, and it has an Undo of its own. */
+@media (max-width: 600px) {
+  body:has(.editor-asset-picker-overlay) .editor-play-zone:not(.editor-top) > .editor-history {
+    visibility: hidden;
+  }
+}
+
 /* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
 .edit-workspace-editor {
   grid-area: game;
@@ -261,8 +289,7 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 }
 
 .edit-workspace-editor .editor-rail,
-.edit-workspace-editor .editor-palette,
-.edit-workspace-editor .editor-inspector-stack {
+.edit-workspace-editor .editor-palette {
   max-width: 100%;
   max-height: 35vh;
   overflow: auto;
