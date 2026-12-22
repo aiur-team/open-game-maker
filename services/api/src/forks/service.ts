@@ -1,11 +1,11 @@
 import { mkdir, realpath, rmdir, symlink, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import { gameFolder, type BoundaryVerdict, type Build, type CommitOp, type CommitResult } from '@ogm/contracts';
+import { gameFolder, type Build, type CommitOp, type CommitResult } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { copyCatalog } from '../achievements/catalog.js';
 import { HttpError } from '../app/errors.js';
@@ -15,23 +15,14 @@ import { ensureMainBranch, stableId } from '../design/store.js';
 import { findVisibleGame, gameCreatorNames, getGameAccess, listGames } from '../games/games.js';
 import { assignSlug } from '../games/slug.js';
 import { CommitUnavailable } from '../releases/commit-client.js';
-import type { RightsReason } from '../releases/rights.js';
 import type { ReleaseRuntime } from '../releases/service.js';
 import { buildResponse } from './build-response.js';
+import { ForkError, requireRelease } from './fork-source.js';
 import { canManageForks } from './permissions.js';
 
 type BuildRow = typeof schema.builds.$inferSelect;
 
-export class ForkError extends Error {
-  constructor(
-    readonly code: string,
-    readonly status: 403 | 404 | 409 | 422 | 502,
-    readonly payload?: { verdict: BoundaryVerdict } | { rights: RightsReason[] },
-  ) {
-    super(code);
-    this.name = 'ForkError';
-  }
-}
+export { ForkError };
 export type ForkResult = {
   game: {
     id: string;
@@ -51,30 +42,6 @@ function requireGame(deps: AppDeps, sourceGameId: string, actor: Actor) {
   if (game.delistedAt !== null && game.ownerId !== actor.userId && actor.platformRole !== 'admin')
     throw new ForkError('game_not_found', 404);
   return game;
-}
-
-function requireRelease(deps: AppDeps, sourceGameId: string, releaseId: string) {
-  const release = deps.db
-    .select()
-    .from(schema.releases)
-    .where(and(eq(schema.releases.id, releaseId), eq(schema.releases.gameId, sourceGameId)))
-    .get();
-  if (!release) throw new ForkError('release_not_found', 404);
-  const build = deps.db
-    .select()
-    .from(schema.builds)
-    .where(and(eq(schema.builds.id, release.buildId), eq(schema.builds.gameId, sourceGameId)))
-    .get();
-  const snapshot = deps.db
-    .select()
-    .from(schema.overrideSnapshots)
-    .where(and(eq(schema.overrideSnapshots.id, release.snapshotId), eq(schema.overrideSnapshots.gameId, sourceGameId)))
-    .get();
-  const foldSha = snapshot?.foldSha;
-  if (!build || build.artifact !== 'present' || !foldSha) {
-    throw new ForkError('release_incomplete', 409);
-  }
-  return { release, build, foldSha };
 }
 
 async function executeFork(runtime: ReleaseRuntime, operation: Extract<CommitOp, { kind: 'create_game' }>) {
@@ -131,7 +98,6 @@ export async function forkGame(
   if (!authorization.ok) throw new ForkError(authorization.reason, 403);
   if (!sourceGame.forkable) throw new ForkError('not_forkable', 403);
   const source = requireRelease(deps, sourceGame.id, input.releaseId);
-
   const rights = await runtime.checkRights(source.build.artifactPath, input.visibility);
   if (rights.length) throw new ForkError('rights', 422, { rights });
 
