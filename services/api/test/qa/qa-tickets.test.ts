@@ -90,6 +90,23 @@ describe('QA ticket fixtures (#873)', () => {
     expect((await user(`/tickets/${closed}/detail`)).status).toBe(404);
   });
 
+  // The task window takes the verdict from here, and the deploy check fails without it.
+  it.each([true, false])('has the verdict on both timelines with aiur enabled: %s', async (aiurEnabled) => {
+    const { deps, internal, user } = await qaApp();
+    deps.config.aiurEnabled = aiurEnabled;
+    const seeded = await internal('/internal/qa/ticket-fixtures', {
+      method: 'POST',
+      body: JSON.stringify({ run: 'run-1', media: MEDIA }),
+    });
+    const { running, closed } = (await seeded.json()) as { running: string; closed: string };
+    for (const ticket of [running, closed]) {
+      const { timeline } = (await (await user(`/tickets/${ticket}/timeline`)).json()) as {
+        timeline: { quote: string | null }[];
+      };
+      expect(timeline.map(({ quote }) => quote)).toContain('QA: make it greener');
+    }
+  });
+
   it('refuses the fixture routes without the internal token', async () => {
     const { deps } = await qaApp();
     const { app } = await makeApp(deps);
