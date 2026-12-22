@@ -103,7 +103,7 @@ function pretendGame(doc: DesignDoc) {
     onArenaApplied: (callback: typeof applied) => ((applied = callback), () => {}),
     setMode: vi.fn(),
     select: vi.fn(),
-    applyDesign: vi.fn((_rev: number, next: DesignDoc) => {
+    applyDesign: vi.fn<GameFrameController['applyDesign']>((_rev, next) => {
       showDesign(next);
       report();
     }),
@@ -171,7 +171,7 @@ function savedSession(doc: DesignDoc, frame: GameFrameController) {
     leaseToken: 1,
     snapshot,
     api: { postTransaction: posted, getSnapshot: async () => snapshot },
-    applyDesign: (next, patches, rev) => frame.applyDesign(rev, next, patches),
+    applyDesign: (next, patches, rev, refused) => frame.applyDesign(rev, next, patches, refused),
   });
   return { sessionStore, posted };
 }
