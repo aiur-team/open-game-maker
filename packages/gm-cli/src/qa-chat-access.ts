@@ -115,7 +115,7 @@ export async function resolveOpenTask(
   if (!response.ok) throw new Error(`QA tasks returned HTTP ${response.status}`);
   const { jobs } = z.object({ jobs: z.array(QaJob) }).parse(await response.json());
   // The API returns the oldest task first.
-  const job = jobs.findLast(({ id, creatorId }) => creatorId === ownerId && (jobId === 'latest' || id === jobId));
+  const job = jobs.filter(({ id, creatorId }) => creatorId === ownerId && (jobId === 'latest' || id === jobId)).at(-1);
   if (job) return { surface: 'ticket', gameId: job.gameId, openJob: { id: job.id, title: job.plan.title } };
   if (jobId === 'latest') throw new CheckUnavailable('unchecked: the QA maker has no unfinished task to ask about');
   throw new Error('the task must be an unfinished job of the QA maker');
