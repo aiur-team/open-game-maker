@@ -930,7 +930,7 @@ it.each([false, true])(
     expect(composerButton(composer, 'attach')).toBeDisabled();
     expect(composerButton(composer, 'send')).toBeDisabled();
     await act(async () => finishProbe());
-    expect(await findByRole('alert')).toHaveTextContent(refreshed ? '(voice: starting)' : '(voice: api_401)');
+    expect(await findByRole('alert')).toHaveTextContent(refreshed ? /^Still starting/u : /^Voice could not start/u);
     expect(input).not.toBeDisabled();
     expect(composer.value).toBe('Adjust the button.');
     expect(fake.start).not.toHaveBeenCalled();
@@ -968,7 +968,7 @@ it('ends a failed pointed Executor call without automatically restoring an attem
   expect(fake.end).toHaveBeenCalledOnce();
   expect(composer.value).toBe('');
   expect(await findByRole('alert')).toHaveTextContent(
-    'The voice message may have arrived. Check the thread before resending. (send: delivery_unknown)',
+    'The voice message may have arrived. Check the thread before resending.',
   );
 });
 
@@ -1000,7 +1000,7 @@ it('reports an Executor socket startup rejection and keeps words that were never
   expect(fake.end).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
   expect(composer.value).toBe('Adjust the button.');
-  expect(await findByRole('alert')).toHaveTextContent('Voice could not start. (voice: internal)');
+  expect(await findByRole('alert')).toHaveTextContent('Voice could not start.');
 });
 
 it.each([false, true])('reports a build voice socket error with an admitted session (%s)', async (ready) => {
@@ -1024,7 +1024,7 @@ it.each([false, true])('reports a build voice socket error with an admitted sess
     fake.listeners.get('voice:error')!({ code: 'internal', message: 'Internal transport error.' });
   });
 
-  expect(screen.getByRole('alert')).toHaveTextContent('(voice: internal)');
+  expect(screen.getByRole('alert')).toHaveTextContent('Voice could not start.');
   expect(fake.end).toHaveBeenCalledTimes(ready ? 0 : 1);
   if (!ready) expect(composer.value).toBe('Make it brighter.');
 });
@@ -1045,7 +1045,7 @@ it('ends Executor voice when a replacement socket rejects the session', async ()
   act(() => fake.listeners.get('voice:error')!({ code: 'internal', message: 'Internal transport error.' }));
 
   expect(fake.end).toHaveBeenCalledOnce();
-  expect(await findByRole('alert')).toHaveTextContent('Voice could not start. (voice: internal)');
+  expect(await findByRole('alert')).toHaveTextContent('Voice could not start.');
 });
 
 it('keeps tagged assets in the draft until the Executor acknowledges the opening voice turn', async () => {
@@ -1464,7 +1464,7 @@ it.each([voiceTarget, executorTarget])('shows a blocked microphone for $kind and
   fireEvent.click(micButton(composer));
   await waitFor(() => expect(fake.listeners.get('error')).toBeDefined());
   fake.listeners.get('error')!({ code: 'mic_denied', message: 'Microphone permission denied.' });
-  expect((await findByRole('alert')).textContent).toMatch(/^Microphone blocked\..*\(dictation: mic_denied\)$/);
+  expect((await findByRole('alert')).textContent).toMatch(/^Microphone blocked\..*Safari, Microphone\.$/);
   await waitFor(() =>
     expect(reports(fetch)).toEqual([
       { action: 'dictation', code: 'mic_denied', message: 'Microphone permission denied.', target_kind: target.kind },
@@ -1488,7 +1488,7 @@ it.each([
     expect(composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' })).rejects.toThrow('unavailable'),
   );
   await switchToLive(composer);
-  expect((await findByRole('alert')).textContent).toBe(`Voice unavailable. (voice: ${code})`);
+  expect((await findByRole('alert')).textContent).toBe('Voice unavailable.');
   await waitFor(() =>
     expect(reports(fetch)).toEqual([
       { action: 'voice', code, message: 'Voice is unavailable', target_kind: target.kind },
@@ -1507,7 +1507,7 @@ it('says a message was not sent when admission fails', async () => {
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
   composer.value = 'Add a bridge';
   await composer.send();
-  expect((await findByRole('alert')).textContent).toBe('Message not sent. (send: not_sent)');
+  expect((await findByRole('alert')).textContent).toBe('Message not sent.');
   await waitFor(() =>
     expect(reports(fetch)).toEqual([{ action: 'send', code: 'not_sent', message: 'Message not sent' }]),
   );
@@ -1525,7 +1525,7 @@ it('reports a failed Executor send with its cause', async () => {
   await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
   composer.value = 'Hello';
   await composer.send();
-  expect((await findByRole('alert')).textContent).toBe('Message not sent. (send: api_503)');
+  expect((await findByRole('alert')).textContent).toBe('Message not sent.');
   await waitFor(() =>
     expect(reports(fetch)).toContainEqual({
       action: 'send',

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { CatalogueScreen } from './CatalogueScreen';
@@ -279,11 +279,12 @@ it('restarts once when a cursor expires and can retry a later failure', async ()
   expect(firstPages).toBe(2);
 });
 
-function browseFromEditorVersion(branch: { id: string; name: string }) {
+function browseFromEditorVersion(branch: { id: string; name: string }, ownerId?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (url === '/api/v1/games/game') return Response.json({ id: 'game', title: 'Test game', canEdit: true });
+      if (url === '/api/v1/games/game')
+        return Response.json({ id: 'game', title: 'Test game', canEdit: true, ownerId });
       if (url.endsWith('/branches')) return Response.json([branch]);
       if (url.endsWith('/allowlist')) return Response.json({ assets: [{ id: 'orc' }] });
       if (url.endsWith('/browser')) return page({ assets: [asset('orc', 'Orc')] });
@@ -301,6 +302,15 @@ it('attaches assets to the main draft when the editor uses the main branch ID', 
   expect(screen.getByText('/g/game?mode=edit&v=b_main')).toBeVisible();
   expect(readChatAssets(editorAssetDraftKey('game', 'main'))).toEqual([expect.objectContaining({ id: 'orc' })]);
   expect(useDock.getState().draft).toMatchObject({ gameId: 'game', branchId: 'main' });
+});
+
+it("offers no way to the private chat of somebody else's game (#3791)", async () => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+  onTestFinished(() => void vi.unstubAllEnvs());
+  browseFromEditorVersion({ id: 'b_main', name: 'main' }, 'someone-else');
+  fireEvent.click(await screen.findByRole('button', { name: 'Orc, Allowed' }));
+  expect(screen.getByRole('button', { name: 'Allow the selection' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
 });
 
 it('keeps manual asset actions and returns to the copy without opening chat', async () => {
