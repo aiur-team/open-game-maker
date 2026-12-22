@@ -14,9 +14,9 @@ and local dry runs use it, and it exercises the same publish, GC and report path
 | R2        | `OGM_ASSET_CDN_R2_ACCOUNT_ID`, `OGM_ASSET_CDN_R2_BUCKET`, `OGM_ASSET_CDN_R2_ACCESS_KEY_ID`, `OGM_ASSET_CDN_R2_SECRET_ACCESS_KEY` |
 | Directory | `OGM_ASSET_CDN_DIR`                                                                                                       |
 
-The R2 token needs Object Read & Write on the bucket only. Keep the bucket private (no r2.dev or custom-domain public
-access) until the play-token Worker (#3324) guards it: private and paid-pack objects are uploaded too, and a hash is not
-authorisation. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
+The R2 token needs Object Read & Write on the bucket only. The bucket itself stays private for good (no r2.dev address, no
+domain of its own): private and paid-pack objects are in it, and a hash is not authorisation. Only the games Worker
+(#3324) reads it for players, and it asks for a play token. A put sends the object's SHA-256 as `x-amz-checksum-sha256`, so R2 refuses bytes that do not match,
 with `Content-Type` from the extension and `Cache-Control: public, max-age=31536000, immutable`. A HEAD reads the
 checksum back.
 
@@ -48,7 +48,9 @@ Without `--target-dir` the command uses the R2 names from its environment.
 
 `ogm-asset-cdn-report.timer` runs hourly and prints stored GB, object count, last-24-hour R2 downloads and operations,
 and the estimated month-to-date storage and egress cost. Above the monthly cap it prints and appends
-`HS_ATTENTION cdn-budget: …` to the attention file.
+`HS_ATTENTION cdn-budget: …` to the attention file. It also prints how many requests the account's Workers got in 24
+hours, and from 70,000 on it appends `HS_ATTENTION workers-limit: …`: at 100,000 in a day nobody can sign in until
+midnight UTC. Both counts need the analytics token below; without it they show `n/a` and nothing warns.
 
 1. Render the units with `ops/bin/ogm-host-setup.sh`.
 2. Create `~/.config/ogm/env/asset-cdn.env` (mode `0600`) with the store names above, `OGM_ASSET_CDN_DIR=` blank for
@@ -81,13 +83,12 @@ published builds read their blobs through `VITE_GAMES_CDN_ORIGIN` instead (below
 
 Publish also uploads what a frame needs besides the build's own objects:
 
-- the frame runtime (`<sha256>.runtime`, the `@gm/host` frame bundle) and the frame's entry page (`<sha256>.html`), which
-  pins the runtime by SRI;
+- the frame runtime (the `@gm/host` frame bundle) and the frame's entry page, which runs only the runtime it names by hash;
 - the cache plan, the files the games host rewrites for a frame, and the host's own scripts
   (`services/games-host/src/frame-files.ts`). Nothing rewrites a file on the CDN, so a build keeps the scripts it was
   uploaded with;
 - the file list (`<sha256>.json`): which object answers which path;
-- last, the build's ref, `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`, which names the list, the entry and the runtime.
+- last, the build's ref, `<sha256("ogm-build-ref\n<game>\n<build>")>.ref`, which names the list and the entry.
 
 The keys go in the build's `.ogm-cdn-frame`, and GC keeps them while the build is kept. A host without the built bundle
 fails the publish with `cdn_frame_runtime_missing`. Publish reads and hashes every object's local file, even when the store
@@ -98,22 +99,25 @@ after a failed check. If that upload fails, the live version stays and the calle
 
 The games Worker (`services/games-cdn`) serves, below its own address:
 
-| Path | What | Token | Cache |
-| --- | --- | --- | --- |
-| `/g/<game>/<build>/index.html` | the frame's entry page | yes | `no-store` |
-| `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | yes | `no-store` |
-| `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | yes | `private`, kept for good |
-| `/frame-runtime/<sha256>.js` | the frame runtime, the same for every game | no | `public`, kept for good |
+| Path | What | Cache |
+| --- | --- | --- |
+| `/g/<game>/<build>/index.html` | the frame's entry page | `no-store` |
+| `/g/<game>/<build>/files.json` | the file list; 204 when `have` is its hash | `no-store` |
+| `/g/<game>/<build>/<sha256>.<ext>` | an object from that list | `private`, kept for good |
 
-The token goes in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that version and that
-user for an hour, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds the same value as
-`PLAY_TOKEN_SECRET`. Whoever has the token can use it until it ends. Without a valid one, every address below `/g/`
-answers 403 before anything is read. That includes listed games: their files hold paid packs.
+All of it needs a play token in `?t=`. `POST /api/v1/games/:id/play-token` (`{ buildId }`) signs one for that game, that
+version and that user for ten minutes, after today's game-access check, with `OGM_PLAY_TOKEN_SECRET`. The Worker holds
+the same value as `PLAY_TOKEN_SECRET`. Without a valid token, every address below `/g/` answers 403 before anything is
+read. That goes for listed games too: their files hold paid packs. From the moment a game is made private or taken down,
+nobody without access gets a new token. What somebody already has open can go on loading files for up to ten minutes
+(Kevin, 2026-12-22).
 
-The app reads published builds there when `VITE_GAMES_CDN_ORIGIN` is set. It keeps every file on the device by its hash,
-asks for a new token when a read fails, and sends no request for bytes to the games host or the API. When the Worker does
-not hold a build (a new fork, an upload that is missing) or does not answer, that frame plays from the games host, so a
-game that is missing on Cloudflare still works while the NUC is up. `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
+When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
+device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
+the API.
+When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not answer, that
+frame plays from the games host, so a game that is missing on Cloudflare still works while the NUC is up.
+`VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
 ### Upload the live games
 
@@ -155,6 +159,6 @@ It runs the app's Worker, the games Worker and the API together, in Chromium and
 
 ## Not built yet
 
-- Previews, snapshots, live builds and drafts still come from the games host, and so do the pictures and trailers on the
-  games page and the loading screen.
+- Previews, snapshots and live builds still come from the games host, and so do the pictures and trailers on the games
+  page and the loading screen.
 - The Worker answers no byte ranges. A file is read whole, once.

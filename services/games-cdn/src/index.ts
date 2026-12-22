@@ -13,11 +13,10 @@ export type Bucket = { get(key: string): Promise<BucketObject | null> };
 export type Env = { BUCKET: Bucket; PLAY_TOKEN_SECRET: string; APP_ORIGINS: string };
 
 /** Written by the publish step (packages/asset-cdn/src/frame.ts). */
-type BuildRef = { gameId: string; buildId: string; files: string; entry: string; runtime: string };
+type BuildRef = { gameId: string; buildId: string; files: string; entry: string };
 
 const BUILD_PATH =
   /^\/g\/([A-Za-z0-9_-]{1,128})\/([A-Za-z0-9_-]{1,128})\/(index\.html|files\.json|[0-9a-f]{64}\.[a-z0-9]{1,12})$/u;
-const RUNTIME_PATH = /^\/frame-runtime\/([0-9a-f]{64})\.js$/u;
 const CACHE_LIMIT = 512;
 // A build uploaded again, with a newer runtime for example, gets a new ref.
 const REF_SECONDS = 60;
@@ -53,7 +52,7 @@ async function loadRef(bucket: Bucket, gameId: string, buildId: string, now: num
     return null;
   }
   // A ref is only trusted for the build it names. One written before #3324 was finished names no file list.
-  if (ref.gameId !== gameId || ref.buildId !== buildId || !ref.files || !ref.entry || !ref.runtime) return null;
+  if (ref.gameId !== gameId || ref.buildId !== buildId || !ref.files || !ref.entry) return null;
   return remember(refs, key, { ref, until: now + REF_SECONDS }).ref;
 }
 
@@ -77,13 +76,13 @@ const refusal = (status: 403 | 404 | 405) =>
     },
   });
 
-/** The entry gets the games host's bootstrap policy (frame-bootstrap.ts), with the runtime named by its full URL. */
-function entryHeaders(runtimeUrl: string, appOrigins: string): Record<string, string> {
+/** The entry gets the games host's bootstrap policy (frame-bootstrap.ts). */
+function entryHeaders(appOrigins: string): Record<string, string> {
   return {
     'Cache-Control': 'no-store',
     'Content-Security-Policy': [
       "default-src 'none'",
-      `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' ${runtimeUrl}`,
+      "script-src 'unsafe-inline' blob: 'wasm-unsafe-eval'",
       "style-src blob: 'unsafe-inline'",
       'img-src blob: data:',
       'media-src blob:',
@@ -137,7 +136,6 @@ async function serve(bucket: Bucket, key: string, head: boolean, headers: Record
  * Below `/g/<game>/<build>/`, `index.html` is the frame's entry, `files.json` says which object answers which path of
  * the build, and `<sha256>.<ext>` is one of those objects. All of it needs `?t=<play token>` for that game and build,
  * a listed game's too: its files hold paid packs, and the games host gives them to nobody without access either.
- * `/frame-runtime/<sha256>.js` is the platform's own script, one download for every game; a script tag has no token.
  */
 export async function handle(
   request: Request,
@@ -147,12 +145,6 @@ export async function handle(
   if (request.method !== 'GET' && request.method !== 'HEAD') return refusal(405);
   const head = request.method === 'HEAD';
   const url = new URL(request.url);
-  const runtime = RUNTIME_PATH.exec(url.pathname);
-  if (runtime)
-    return serve(env.BUCKET, `${runtime[1]}.runtime`, head, {
-      ...fileHeaders('public, max-age=31536000, immutable'),
-      'Content-Type': 'text/javascript; charset=utf-8',
-    });
   const match = BUILD_PATH.exec(url.pathname);
   if (!match) return refusal(404);
   const [, gameId, buildId, name] = match as unknown as [string, string, string, string];
@@ -161,10 +153,7 @@ export async function handle(
   if (!claims || claims.g !== gameId || claims.v !== buildId) return refusal(403);
   const ref = await loadRef(env.BUCKET, gameId, buildId, nowSeconds);
   if (!ref) return refusal(404);
-  if (name === 'index.html') {
-    const runtimeUrl = `${url.origin}/frame-runtime/${ref.runtime.replace(/\.runtime$/u, '.js')}`;
-    return serve(env.BUCKET, ref.entry, head, entryHeaders(runtimeUrl, env.APP_ORIGINS));
-  }
+  if (name === 'index.html') return serve(env.BUCKET, ref.entry, head, entryHeaders(env.APP_ORIGINS));
   if (name === 'files.json') {
     // The app keeps the list it read last, and asks each time whether it is still the one.
     if (`${url.searchParams.get('have')}.json` === ref.files)

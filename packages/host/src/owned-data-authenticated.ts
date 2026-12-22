@@ -9,7 +9,7 @@ const AUTHENTICATED_TIMEOUT_MS = 6 * 60_000;
 export type FrameCdnOptions = {
   /** CDN root for hashed blobs (#3307) */
   assetCdnRoot?: string;
-  /** Prod: a published build's frame and blobs come from this CDN games origin with a play token (#3324). */
+  /** Prod: a finished build's frame and files come from this CDN games origin with a play token (#3324). */
   gamesCdnOrigin?: string;
 };
 
@@ -157,10 +157,11 @@ export function navigateFrameAssets(
   onProgress: () => void,
   onFailure: () => void,
 ): ReturnType<typeof navigateAssetFrame> {
-  // Prod plays a published build from the CDN games origin; previews, live builds and snapshots stay on the NUC.
+  // A finished build never changes, so the CDN games origin has it, an owner's draft too. Previews, live builds and
+  // snapshots stay on the NUC.
   const plain =
     options.previewTicket === undefined && options.liveTicket === undefined && options.snapshotId === undefined;
-  const gamesCdnOrigin = options.build === 'published' && plain ? options.gamesCdnOrigin : undefined;
+  const gamesCdnOrigin = plain ? options.gamesCdnOrigin : undefined;
   if (ownedData) {
     return navigateAuthenticatedOwnedData(
       iframe,

@@ -34,7 +34,14 @@ const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => 
   const build = deps.db
     .select({ id: schema.builds.id })
     .from(schema.builds)
-    .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, game.id), eq(schema.builds.status, 'tested')))
+    .where(
+      and(
+        eq(schema.builds.id, buildId),
+        eq(schema.builds.gameId, game.id),
+        eq(schema.builds.status, 'tested'),
+        eq(schema.builds.artifact, 'present'),
+      ),
+    )
     .get();
   const playable = () =>
     canAccessDraft(deps, game, principal) ||

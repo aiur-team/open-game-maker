@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
 // The games Worker's own check: the token the API signs must verify there.
@@ -53,7 +54,7 @@ describe('POST /api/v1/games/:id/play-token (#3324)', () => {
     });
     // The game's own code can read the token, so it must not name the player's account.
     expect(Buffer.from(token.split('.')[0]!, 'base64url').toString()).not.toContain(ids.user);
-    expect(Date.parse(expiresAt) / 1000 - now).toBeLessThanOrEqual(3600);
+    expect(Date.parse(expiresAt) / 1000 - now).toBeLessThanOrEqual(600);
     expect(await verifyPlayToken(token, SECRET, Date.parse(expiresAt) / 1000)).toBeNull();
     expect(await verifyPlayToken(token, 'some-other-secret-of-at-least-32-bytes', now)).toBeNull();
   });
@@ -69,6 +70,19 @@ describe('POST /api/v1/games/:id/play-token (#3324)', () => {
     expect((await listed.request(player.userId, listed.draft)).status).toBe(404);
     expect((await listed.request(ids.user, listed.draft)).status).toBe(200);
     expect((await listed.request(ids.user, 'build_missing')).status).toBe(404);
+    // The games host has no files for a deleted build either.
+    listed.deps.db.update(schema.builds).set({ artifact: 'gc' }).where(eq(schema.builds.id, listed.draft)).run();
+    expect((await listed.request(ids.user, listed.draft)).status).toBe(404);
+  });
+
+  it('gives strangers no token from the moment a published game is made private or taken down', async () => {
+    const { deps, request, served } = await world({ visibility: 'listed' });
+    expect((await request(player.userId, served)).status).toBe(200);
+    deps.db.update(schema.games).set({ visibility: 'private' }).run();
+    expect((await request(player.userId, served)).status).toBe(404);
+    expect((await request(ids.user, served)).status).toBe(200);
+    deps.db.update(schema.games).set({ visibility: 'listed', delistedAt: '2026-12-22T00:00:00Z' }).run();
+    expect((await request(player.userId, served)).status).toBe(404);
   });
 
   it('renews the token of a running game after a newer version replaced its own', async () => {

@@ -57,21 +57,20 @@ export async function checkWorker({ origin, secret, appOrigin, builds = [], fetc
       throw new Error(`${root}index.html answers ${entry.status}, ${entry.headers.get('cache-control')}`);
     if (!ancestors.includes(appOrigin))
       throw new Error(`${appOrigin} may not show a game; APP_ORIGINS is "${ancestors}"`);
-    const runtime = new URL(/script-src [^;]* (https?:[^\s;]+\/frame-runtime\/[^\s;]+)/u.exec(policy)?.[1] ?? '');
     const list = await get(`${root}files.json`, token);
     if (list.status !== 200) throw new Error(`${root}files.json answers ${list.status}`);
     const listed = (await list.json()).files;
     const page = listed['index.html?frameObserver=2']?.key;
-    if (!page) throw new Error(`${root}files.json names no first page`);
-    for (const [path, hash, cache] of [
-      [runtime.pathname, runtime.pathname.slice(-67, -3), 'public, max-age=31536000, immutable'],
-      [`${root}${page}`, page.slice(0, 64), 'private, max-age=31536000, immutable, no-transform'],
-    ]) {
-      const file = await get(path, path.startsWith(root) ? token : undefined);
-      if (file.status !== 200 || file.headers.get('cache-control') !== cache)
-        throw new Error(`${path} answers ${file.status}, ${file.headers.get('cache-control')}`);
-      if (sha256(Buffer.from(await file.arrayBuffer())) !== hash) throw new Error(`${path} is not the file it names`);
-      if (path === runtime.pathname) scripts = file.headers.get('content-encoding') ?? scripts;
+    const runtime = listed['__ogm_frame_runtime.js']?.key;
+    if (!page || !runtime) throw new Error(`${root}files.json names no first page or no runtime`);
+    for (const key of [page, runtime]) {
+      const file = await get(`${root}${key}`, token);
+      const cache = file.headers.get('cache-control') ?? '';
+      if (file.status !== 200 || !cache.startsWith('private, max-age=31536000, immutable'))
+        throw new Error(`${root}${key} answers ${file.status}, ${cache}`);
+      if (sha256(Buffer.from(await file.arrayBuffer())) !== key.slice(0, 64))
+        throw new Error(`${root}${key} is not the file it names`);
+      if (key === runtime) scripts = file.headers.get('content-encoding') ?? scripts;
     }
     await guarded(root, ['index.html', 'files.json', page]);
     await status(`${root}${sha256(name)}.js`, token, 404, 'a made-up file name');

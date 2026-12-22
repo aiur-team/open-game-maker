@@ -106,7 +106,7 @@ else
     const { migrate, openDb } = await import(process.argv[1]);
     const { sqlite } = openDb(process.argv[2]);
     migrate({ sqlite });
-    sqlite.exec("INSERT INTO app_meta (key, value) VALUES ('compose-test', 'from this host')");
+    sqlite.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?)").run("compose-test", "from this host");
     sqlite.close();' "$root/packages/db/dist/index.js" "$work/data/ogm.sqlite3"
 fi
 "$root/ops/bin/ogm-db" railway-load > "$work/load.log" 2>&1 || { cat "$work/load.log"; docker compose logs api | tail -20; exit 1; }

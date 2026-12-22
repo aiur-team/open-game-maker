@@ -7,7 +7,7 @@ import type { CdnTarget } from './target.js';
 
 /**
  * The prod game frame from the CDN (#3324). The runtime and the entry document are content-addressed objects; a small
- * per-build ref tells the games Worker which file list, entry and runtime a build uses.
+ * per-build ref tells the games Worker which file list and entry a build uses.
  */
 export type BuildRef = {
   version: 1;
@@ -16,7 +16,6 @@ export type BuildRef = {
   manifest: string;
   files: string;
   entry: string;
-  runtime: string;
 };
 
 /** What the store holds for each path a frame may ask for. `integrity` ties a rewritten file to the build's own bytes. */
@@ -38,26 +37,22 @@ export function buildRefKey(gameId: string, buildId: string): string {
   return `${sha256(`ogm-build-ref\n${gameId}\n${buildId}`).toString('hex')}.ref`;
 }
 
+/** The path a frame's entry asks for the runtime by. */
+const RUNTIME = '__ogm_frame_runtime.js';
+
 /**
  * The static entry document. The URL path names the build (`/g/<game>/<build>/index.html`); the fragment carries the
- * parent's proof and origin, so neither reaches a server or a log. The Worker adds the CSP and frame-ancestors.
+ * parent's proof and origin, so neither reaches a server or a log. The Worker adds the CSP and frame-ancestors. The
+ * runtime comes through the app, which keeps it on the device: Chromium keeps no script that a frame without an origin
+ * loads by itself. The entry runs it only when it is the one with the pinned hash.
  */
-export function frameEntryHtml(runtimeSha256: string, integrity: string): string {
+export function frameEntryHtml(runtimeSha256: string): string {
   const script = `(() => {
   document.currentScript.remove();
-  document.getElementById('ogm-frame-runtime').remove();
-  const runtime = globalThis.OGMFrameRuntime;
-  globalThis.OGMFrameRuntime = undefined;
-  if (globalThis.OGMFrameRuntime !== undefined) return;
-  Reflect.deleteProperty(globalThis, 'OGMFrameRuntime');
-  if (!runtime || typeof runtime.startFrameRuntime !== 'function') return;
-  const start = runtime.startFrameRuntime;
   const fragment = new URLSearchParams(location.hash.slice(1));
   const proof = fragment.get('proof');
   const origin = fragment.get('origin');
-  const parts = location.pathname.split('/');
-  const gameId = parts[2];
-  const buildId = parts[3];
+  const [, , gameId, buildId] = location.pathname.split('/');
   if (!/^[0-9a-f]{32}$/.test(proof ?? '') || !origin || !/^[A-Za-z0-9_-]+$/.test(gameId ?? '') ||
       !/^[A-Za-z0-9_-]+$/.test(buildId ?? '')) return;
   const query = new URLSearchParams(location.search);
@@ -70,36 +65,48 @@ export function frameEntryHtml(runtimeSha256: string, integrity: string): string
     initialized = true;
     window.removeEventListener('message', initialize);
     const port = event.ports[0];
-    const closePort = port.close.bind(port);
-    const postMessage = port.postMessage.bind(port);
     let live = true;
-    const close = () => { live = false; closePort(); };
-    try {
-      window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
-      postMessage({ type: 'ogm.asset.ready', proof });
-      queueMicrotask(() => {
-        if (!live) return;
-        try {
-          Promise.resolve(start({ port, gameId, buildId, rootUrl: new URL('.', location.href).href, nonce: 'unused',
-            appOrigin: origin })).catch(close);
-        } catch { close(); }
-      });
-    } catch { close(); }
+    const close = () => { live = false; port.close(); };
+    window.addEventListener('pagehide', (event) => { if (!event.persisted) close(); });
+    port.onmessage = async ({ data }) => {
+      if (data?.type === 'closed') return close();
+      if (data?.id !== 'runtime' || data.type) return;
+      try {
+        if (data.status !== 200) return close();
+        port.postMessage({ ack: 'runtime', nonce: data.nonce });
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', data.body));
+        if (Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('') !== '${runtimeSha256}') return close();
+        const script = document.createElement('script');
+        script.textContent = new TextDecoder('utf-8', { fatal: true }).decode(data.body);
+        document.head.append(script);
+        script.remove();
+        const runtime = globalThis.OGMFrameRuntime;
+        globalThis.OGMFrameRuntime = undefined;
+        if (globalThis.OGMFrameRuntime !== undefined) return close();
+        Reflect.deleteProperty(globalThis, 'OGMFrameRuntime');
+        if (live) await runtime.startFrameRuntime({ port, gameId, buildId, rootUrl: new URL('.', location.href).href,
+          nonce: 'unused', appOrigin: origin });
+      } catch { close(); }
+    };
+    port.postMessage({ type: 'ogm.asset.ready', proof });
+    port.postMessage({ id: 'runtime', path: '${RUNTIME}', limit: 8 * 1024 * 1024, method: 'GET' });
   }
   window.addEventListener('message', initialize);
 })();`;
-  return `<!doctype html><meta charset="utf-8"><script id="ogm-frame-runtime" src="/frame-runtime/${runtimeSha256}.js" integrity="${integrity}" crossorigin="anonymous"></script><script>${script}</script>`;
+  return `<!doctype html><meta charset="utf-8"><script>${script}</script>`;
 }
 
 type FrameObject = { key: string; bytes: Buffer };
 
-/** The runtime `<sha256>.runtime`, one download for every game, and the entry `<sha256>.html` that pins it by hash. */
+/** The runtime `<sha256>.js`, one file for every game, and the entry `<sha256>.html` that pins it by hash. */
 export function frameObjects(runtimeSource: string): { runtime: FrameObject; entry: FrameObject } {
-  const runtimeBytes = Buffer.from(runtimeSource, 'utf8');
-  const digest = sha256(runtimeBytes);
-  const runtime = { key: `${digest.toString('hex')}.runtime`, bytes: runtimeBytes };
-  const entryBytes = Buffer.from(frameEntryHtml(digest.toString('hex'), `sha256-${digest.toString('base64')}`), 'utf8');
-  return { runtime, entry: { key: `${sha256(entryBytes).toString('hex')}.html`, bytes: entryBytes } };
+  const runtime = Buffer.from(runtimeSource, 'utf8');
+  const hash = sha256(runtime).toString('hex');
+  const entry = Buffer.from(frameEntryHtml(hash), 'utf8');
+  return {
+    runtime: { key: `${hash}.js`, bytes: runtime },
+    entry: { key: `${sha256(entry).toString('hex')}.html`, bytes: entry },
+  };
 }
 
 async function putVerified(target: CdnTarget, { key, bytes }: FrameObject): Promise<void> {
@@ -161,10 +168,11 @@ export async function publishFrameObjects(
       texts.set(path, bytes);
     }
   }
-  const frame = frameObjects(build.runtimeSource);
-  const objects = [frame.runtime, frame.entry];
+  const { runtime, entry } = frameObjects(build.runtimeSource);
+  const objects = [entry];
   for (const { path, bytes, integrity } of [
     { path: PLAN, bytes: plan },
+    { path: RUNTIME, bytes: runtime.bytes },
     ...build.frameFiles(build.gameId, build.buildId, texts),
   ] as FrameFile[]) {
     const key = `${sha256(bytes).toString('hex')}${posix.extname(path.split('?')[0]!)}`;
@@ -181,8 +189,7 @@ export async function publishFrameObjects(
     buildId: build.buildId,
     manifest: build.manifest,
     files: list.key,
-    entry: frame.entry.key,
-    runtime: frame.runtime.key,
+    entry: entry.key,
   };
   const key = buildRefKey(build.gameId, build.buildId);
   await putVerified(target, { key, bytes: Buffer.from(`${JSON.stringify(ref)}\n`) });

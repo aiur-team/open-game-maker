@@ -171,8 +171,8 @@ snapshot over api.prod.example@ssh.railway.com
 up api in $sha2
 up rooms in $sha2" "$(cat "$calls")" 'notes deployments and takes a snapshot, then api before rooms, from the SHA'
 assert_grep "/data/snapshots/pre-deploy-${sha2:0:12}.sqlite3" "$scratch/out"
-assert_eq 'room https://api.prod.example https://rooms.prod.example
-game https://app.prod.example blobs --tap Solo > Easy --delivery as ogm.session' "$(cat "$scratch/checks")"
+assert_eq "room https://api.prod.example https://rooms.prod.example
+game https://app.prod.example blobs --tap Solo > Easy --delivery --picture $OGM_RAILWAY_STATE/failed-check.png as ogm.session" "$(cat "$scratch/checks")"
 assert_grep 'smoke: PASS a room, created and joined over the public addresses' "$scratch/out"
 assert_grep 'smoke: PASS a real game' "$scratch/out"
 assert_eq "$sha2" "$(cat "$OGM_RAILWAY_STATE/deployed")" 'records the prod SHA'

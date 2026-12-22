@@ -1,0 +1,17 @@
+{
+  "id": "AdminCostsStop.dc.html",
+  "order": [
+    "135678",
+    "24466162040096879009814152819681617477344509660786028"
+  ],
+  "board": {
+    "x": 1446,
+    "y": 4640,
+    "w": 402,
+    "h": 874,
+    "title": "Admin: costs, confirm stopping Netlify (#3721)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

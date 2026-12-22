@@ -29,7 +29,7 @@ import { openScene } from './scene-opening.js';
 export { canApply } from './bridge-inbound.js';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
-export type HostFailure = { code: string; message: string };
+export type HostFailure = { code: string; message: string; replyTo?: string };
 export type ReadyPayload = Extract<GameToHost, { t: 'ready' }>['payload'];
 
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
@@ -433,7 +433,7 @@ export class HostBridge {
       ) {
         return this.fatal(code, message);
       }
-      const failure = this.failureForHost(parsed.data.payload);
+      const failure = this.failureForHost({ ...parsed.data.payload, replyTo: parsed.data.replyTo });
       this.report(failure);
       payload = failure;
     } else if (parsed.data.t === 'save.write') {

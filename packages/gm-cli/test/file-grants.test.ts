@@ -244,17 +244,39 @@ describe('gm build assets inside gm publish', () => {
   });
 });
 
+const gitListing =
+  (...paths: string[]) =>
+  () => ({ ok: true, out: paths.map((path) => `${path}\0`).join(''), err: '' });
+
 it('does not record a build whose grants changed while the game was building', async () => {
   const home = tempDir('grant-record-');
   const host = { listed: false, instanceAudience: 'private', repoVisibility: 'private' } as const;
   const facts = { ...castle, ...host, repo: { owner: 'Example', name: 'Castle' }, checkout: home };
   const read = () =>
     publishGrants(true, home, facts, { OGM_DATA_DIR: home }, home, () => 'https://github.com/example/castle.git');
-  expect((await read()).record()).toEqual({ hostFileGrants: false });
+  expect((await read()).record(home, gitListing())).toEqual({ hostFileGrants: false });
   writeHostGrants(home, castle, allGrants);
   const before = await read();
-  expect(before.record()).toEqual({ hostFileGrants: true });
+  expect(before.record(home, gitListing())).toEqual({ hostFileGrants: true });
   writeHostGrants(home, castle, [heroGrant]);
-  expect(before.record).toThrow('the host file grants changed while the game was building');
-  expect((await publishGrants(false, home, facts, {}, home, () => '')).record()).toEqual({});
+  expect(() => before.record(home, gitListing())).toThrow('the host file grants changed while the game was building');
+  expect((await publishGrants(false, home, facts, {}, home, () => '')).record(home, gitListing())).toEqual({});
+});
+
+it('never records a build as free of granted files while its source holds a street address', async () => {
+  const home = tempDir('grant-street-');
+  const facts = {
+    ...castle,
+    listed: false,
+    instanceAudience: 'private' as const,
+    repoVisibility: 'private' as const,
+    repo: { owner: 'Example', name: 'Castle' },
+    checkout: home,
+  };
+  const { record } = await publishGrants(true, home, facts, {}, home, () => '');
+  writeFileSync(join(home, 'places.lua'), files['game/places.lua']);
+  writeFileSync(join(home, 'main.lua'), 'return 12\n');
+  writeFileSync(join(home, 'art.bin'), `\0${street}`);
+  expect(record(home, gitListing('main.lua', 'art.bin'))).toEqual({ hostFileGrants: false });
+  expect(record(home, gitListing('main.lua', 'places.lua'))).toEqual({});
 });

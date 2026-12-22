@@ -148,8 +148,8 @@ smoke() {
   OGM_QA_SESSION_COOKIE_NAME=${cookie%%=*} OGM_QA_SESSION_COOKIE=${cookie#*=} \
     node "$bin_dir/../../apps/web/tools/check-game.mjs" "$app_origin" \
     "$(value "$env_dir/railway.env" OGM_RAILWAY_CHECK_GAME)" \
-    --tap "$(value "$env_dir/railway.env" OGM_RAILWAY_CHECK_TAPS)" --delivery ||
-    { say 'smoke: FAIL a real game'; return 1; }
+    --tap "$(value "$env_dir/railway.env" OGM_RAILWAY_CHECK_TAPS)" --delivery --picture "$state/failed-check.png" ||
+    { say "smoke: FAIL a real game; what the page showed is in $state/failed-check.png"; return 1; }
   say 'smoke: PASS a real game'
 }
 

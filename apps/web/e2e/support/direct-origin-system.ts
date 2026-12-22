@@ -72,8 +72,11 @@ async function listen(server: Server): Promise<number> {
   return (server.address() as AddressInfo).port;
 }
 
-/** What the edge served, in order. A path has no query, because tokens ride there. */
-type Served = { host: string; method: string; path: string; status: number; bytes: number };
+/**
+ * What the edge served, in order, with its size on the way. A path has no query, because tokens ride there. The local
+ * Workers runtime compresses the types Cloudflare does.
+ */
+type Served = { host: string; method: string; path: string; status: number; bytes: number; encoding?: string };
 
 function forward(
   input: IncomingMessage,
@@ -88,14 +91,17 @@ function forward(
   // The local Workers runtime speaks TLS with a throwaway certificate.
   const options = { method: input.method, path: input.url, headers, rejectUnauthorized: false };
   const stream = send(target, options, (response) => {
-    output.writeHead(response.statusCode ?? 502, response.headers);
-    served.push({
+    const entry: Served = {
       host: (input.headers.host ?? '').split(':')[0]!,
       method: input.method ?? '',
       path: (input.url ?? '').split('?')[0]!,
       status: response.statusCode ?? 502,
-      bytes: Number(response.headers['content-length'] ?? 0),
-    });
+      bytes: 0,
+      encoding: response.headers['content-encoding'],
+    };
+    served.push(entry);
+    response.on('data', (chunk: Buffer) => (entry.bytes += chunk.length));
+    output.writeHead(entry.status, response.headers);
     response.pipe(output);
   });
   output.on('close', () => stream.destroy());
@@ -116,10 +122,14 @@ async function stop(server: Server): Promise<void> {
 async function buildFixture(directory: string): Promise<string> {
   const path = join(directory, 'bridge-game');
   await cp(fixture, path, { recursive: true });
-  // One answer to a key, for the check that plays a deployed game (tools/check-game.mjs).
+  // One answer to a key, for the check that plays a deployed game (tools/check-game.mjs). It goes into the game's own
+  // module: the frame drops a script beside it.
   const index = await readFile(join(path, 'index.html'), 'utf8');
   const answer = "addEventListener('keydown', () => (document.getElementById('canvas').style.background = '#7a2f1d'));";
-  await writeFile(join(path, 'index.html'), index.replace('</body>', `<script>${answer}</script></body>`));
+  await writeFile(
+    join(path, 'index.html'),
+    index.replace('<script type="module">', `<script type="module">\n${answer}\n`),
+  );
   await mkdir(join(path, 'assets'), { recursive: true });
   await mkdir(join(path, 'media'), { recursive: true });
   await writeFile(join(path, 'media', 'thumbnail.png'), pixelPng);
@@ -212,17 +222,18 @@ type System = Awaited<ReturnType<typeof startBrowserSystem>>;
  * Put the API's production role behind the app, as a switch to Railway would: this checkout's code, or with `images` the
  * Railway images on a copy of the data. Returns the way back.
  */
-async function switchToProduction(
+async function toProduction(
   system: System,
   upstreams: Map<string, string>,
   assets: string,
-  images: { publicAppOrigin: string; gamesCdnOrigin: string } | false,
+  appOrigin: string,
+  images = false,
 ) {
   const api = images
     ? await startRailwayImages(system.saveDatabase, {
         // As in a rehearsal: this app is not the public one, but a test address that the API allows.
-        OGM_PREVIEW_ORIGINS: images.publicAppOrigin,
-        OGM_GAMES_ORIGIN: images.gamesCdnOrigin,
+        OGM_PREVIEW_ORIGINS: appOrigin,
+        OGM_GAMES_ORIGIN: appOrigin.replace(appHost, gamesCdnHost),
         ...system.playerSecrets(),
       })
     : { origin: await system.serveProduction(), close: async () => undefined };
@@ -236,14 +247,6 @@ async function switchToProduction(
   };
 }
 
-async function publishTestGame(system: System, upstreams: Map<string, string>, gamesHost: string) {
-  system.seedChat();
-  const game = await system.seedEditor();
-  system.publishListed();
-  upstreams.set(gamesHost, game.origin);
-  return game;
-}
-
 /** `appWorker`: the public app from its Cloudflare Worker (services/app-worker) in the local Workers runtime, with /api
  * and /auth on its own host and every byte on the asset origin (#3305, #3644), and with a stand-in for Google.
  * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
@@ -255,8 +258,8 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
   let gamesWorker: Awaited<ReturnType<typeof startLocalGamesWorker>> | undefined;
-  let system: System | undefined;
-  let game: ReturnType<typeof publishTestGame> | undefined;
+  let game: Awaited<ReturnType<NonNullable<typeof system>['seedEditor']>> | undefined;
+  let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
   const served: Served[] = [];
@@ -323,17 +326,22 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       /** Where the app itself answers. For the Worker this is its own address, like an uploaded version's. */
       staticOrigin: staticApp.origin,
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
-      switchToProductionApi: (images = false) =>
-        switchToProduction(system!, upstreams, outDir, images && { publicAppOrigin, gamesCdnOrigin }),
+      switchToProductionApi: (images?: boolean) => toProduction(system!, upstreams, outDir, publicAppOrigin, images),
       gamesOrigin,
       system,
-      /** The one test game. A later call returns the same one. */
-      publishGame: () => (game ??= publishTestGame(system!, upstreams, gamesHost)),
+      /** The one game of this system; a second call finds it published. */
+      async publishGame() {
+        if (game) return game;
+        system!.seedChat();
+        game = await system!.seedEditor();
+        system!.publishListed();
+        upstreams.set(gamesHost, game.origin);
+        return game;
+      },
       served,
       /** Until this upload the games Worker's address answers 404. */
       async uploadGame() {
-        await gamesWorker?.close();
-        gamesWorker = await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
+        gamesWorker ??= await startGamesWorker(system!, join(directory, 'asset-cdn'), publicAppOrigin);
         upstreams.set(gamesCdnHost, gamesWorker.origin);
       },
       close,
