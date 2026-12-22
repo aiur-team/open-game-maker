@@ -49,6 +49,20 @@ function hasActivity(actions: Actions | undefined): boolean {
   return actions !== undefined && Object.values(actions).some(active);
 }
 
+/**
+ * The one frame of a client that plays one seat of a room, merged from all its devices. The host numbers touch and
+ * gamepad input from player 0, and menu taps from before the room gave a seat stay behind under that number. A guest's
+ * buttons then played the first seat, on their own client only, and the two games drifted apart (open-games #1528).
+ */
+export function seatFrame(frames: readonly ActionFrame[], seat: number): ActionFrame | undefined {
+  const [first] = frames;
+  if (!first) return undefined;
+  const actions: Actions = {};
+  for (const frame of frames) mergeInto(actions, frame.actions);
+  const { source } = frames.find((frame) => hasActivity(frame.actions)) ?? first;
+  return { ...first, playerIndex: seat, source, actions };
+}
+
 export class InputMerger {
   dropped = 0;
   private readonly held = new Map<number, Map<Source, Actions>>();

@@ -493,6 +493,14 @@
       "size": "m",
       "page": "review",
       "text": "Where this sits: In Edit, open a request’s chat and choose Ticket beside Messages. Reuses the approved WorkflowProgress Ticket tab, TicketChat navigation, Glass segmented controls, select and progress bars. This is a design sample; ticket override persistence and dispatch timing are not yet confirmed."
+    },
+    "admin-costs-3721": {
+      "x": 0,
+      "y": 4400,
+      "text": "Admin costs, limits and emergency stop (#3721) · sample data",
+      "kind": "title1",
+      "maxW": 4258,
+      "page": "settings"
     }
   },
   "designSystems": []

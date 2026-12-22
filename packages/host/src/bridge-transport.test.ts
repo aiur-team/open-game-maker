@@ -81,3 +81,18 @@ it('rejects an acknowledgement for a different suspend request', async () => {
     bridge.close();
   }
 });
+
+it.each([
+  [false, { code: 'apply_failed', message: 'The cellar is full', replyTo: 'design-1' }],
+  [true, { code: 'owned-data-frame', message: 'The game could not communicate with the app.' }],
+])('reports which message the game refused, but not in private play (%s)', async (ownedData, reported) => {
+  const { bridge, inbound } = harness(() => 'owner', { ownedData });
+  const failed = vi.fn();
+  bridge.onError(failed);
+  inbound(ready());
+  await bridge.whenReady;
+  const payload = { code: 'apply_failed', message: 'The cellar is full' };
+  inbound({ v: 1, id: 'refusal', replyTo: 'design-1', t: 'error', payload });
+  expect(failed.mock.calls).toStrictEqual([[reported]]);
+  bridge.close();
+});

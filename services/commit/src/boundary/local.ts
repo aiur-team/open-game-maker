@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { GitHubRequest } from '../types.js';
@@ -66,6 +67,7 @@ export async function checkLocalBoundary(
     gitSettings?: GitSettings;
     assetsRoot?: string | null;
     privateInstance?: boolean;
+    fileGrants?: HostFileGrant[] | undefined;
   } & CoreEvidence,
 ): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean; libraryUnavailable: boolean }> {
   const git = (...args: string[]) =>
@@ -99,7 +101,7 @@ export async function checkLocalBoundary(
   };
   const blocklist = await createBlocklistLoader(options.blocklistFile).load();
   try {
-    const input = await buildTreeInput({
+    const tree = await buildTreeInput({
       request,
       repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
       sha: commit,
@@ -107,7 +109,7 @@ export async function checkLocalBoundary(
       blocklist,
       profileNames: options.profileNames,
     });
-    const evidence = await withCoreEvidence(input, options);
+    const evidence = await withCoreEvidence({ ...tree, fileGrants: options.fileGrants }, options);
     const verified = await withVerifiedSources(evidence, options.assetsRoot, { requireHost: true });
     const verdict = evaluateBoundary({
       ...verified,
@@ -131,3 +133,4 @@ export async function checkLocalBoundary(
 }
 
 export { scopedLockfile } from './lockfile-scope.js';
+export { holdsStreetAddress } from './rules/pii.js';

@@ -1,4 +1,5 @@
 import type { AppDeps } from '../app/types.js';
+import { closedByFileGrants } from '../games/file-grants.js';
 import {
   failedReleasePrefix,
   failedReleaseSnapshotPrefix,
@@ -71,7 +72,7 @@ export const SUPERSEDED_BUILD_GRACE_MS = 2 * 60 * 60_000;
  * unpublish or a rollback away from it still revokes it at once, and no new grant is issued for a replaced build.
  * Follow the live release's predecessors because failed-release recovery can skip releases in sequence order. */
 export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: string, now = Date.now()): boolean {
-  if (releaseCheck(deps, buildId) === 'failed') return false;
+  if (releaseCheck(deps, buildId) === 'failed' || closedByFileGrants(deps.db, buildId)) return false;
   const row = deps.config.artifactReleaseGate
     ? deps.sqlite
         .prepare<[string, string, string, string], { superseded_at: string | null }>(

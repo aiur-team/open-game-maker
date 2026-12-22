@@ -27,26 +27,30 @@ function useOnlySheet(onClose: () => void) {
  * assets. The caller gives its last step: `pick` fills a slot of the game, `onAttach` sends the assets to the chat.
  */
 export function EditorAssetBrowser({
-  label,
+  label = 'Add assets',
   gameId,
   game,
   opener,
   host = document.body,
+  grab = false,
   onClose,
   ...browser
 }: Omit<ComponentProps<typeof AssetBrowser>, 'surface' | 'use' | 'game'> & {
   /** What the assets are for. */
-  label: string;
+  label?: string;
   gameId: string;
   game?: EditorGame;
   opener?: HTMLButtonElement;
   host?: HTMLElement;
+  /** The board's handle, for Editor v2. */
+  grab?: boolean;
   onClose(): void;
 }) {
   useOnlySheet(onClose);
   return (
     <EditorAssetPickerOverlay browser opener={opener} host={host} onClose={onClose}>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label={label}>
+        {grab ? <div className="editor-asset-browser-grab" aria-hidden="true" /> : null}
         <AssetBrowser
           {...browser}
           surface="picks"

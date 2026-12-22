@@ -200,6 +200,7 @@ export {
   type InventoryHostVerification,
 } from './inventory-snapshot.js';
 export {
+  freeLibraryHashes,
   libraryHashStatus,
   libraryMatches,
   verifyLibraryHashes,

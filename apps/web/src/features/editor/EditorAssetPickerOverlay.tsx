@@ -59,9 +59,12 @@ export function EditorAssetPickerOverlay({
     const previous = opener ?? (active instanceof HTMLElement ? active : undefined);
     returnFocus.current = previous;
     backRef.current?.focus({ preventScroll: true });
+    const goBack = () => canReturnFocus(previous) && previous.focus({ preventScroll: true });
     return () => {
-      if (overlay?.contains(document.activeElement) && canReturnFocus(previous))
-        previous.focus({ preventScroll: true });
+      if (!overlay?.contains(document.activeElement)) return;
+      goBack();
+      // On a phone the sheet hides the editor, which can take the focus once the sheet is gone.
+      if (document.activeElement !== previous) queueMicrotask(goBack);
     };
   }, [opener]);
 

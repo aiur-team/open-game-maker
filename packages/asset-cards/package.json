@@ -13,6 +13,7 @@
     "./atlas": "./dist/atlas.js",
     "./id-lookup": "./dist/id-index.js",
     "./catalogue-search": "./dist/catalogue-search.js",
+    "./host-grants": "./dist/host-grants.js",
     "./lock-entry": "./dist/lock-entry.js"
   },
   "scripts": {

@@ -116,6 +116,32 @@ for (const size of [portrait, landscape, desktop]) {
   }
 }
 
+for (const size of [{ width: 1280, height: 720 }, desktop]) {
+  test(`a picked thing’s settings leave the cards in view at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openShell(page, 'Goblin Cellar');
+    const panel = page.locator('[data-editor-nav="right"]');
+    const settings = Array.from({ length: 20 }, (_, index) => `<button class="gb">Setting ${index + 1}</button>`);
+    /* No tool of the frame itself picks a thing, so this adds what PanelNav.tsx draws for one, with more than fits. */
+    await panel.evaluate(
+      (element, set) =>
+        element.insertAdjacentHTML(
+          'beforeend',
+          `<div class="sect"><div class="hd"><span class="h3">Goblin Brute</span></div>
+            <div class="scr"><div class="set">${set}</div></div></div>`,
+        ),
+      settings.join(''),
+    );
+    const [card, title] = [panel.getByRole('button', { name: 'Goblin Scout' }), panel.locator('.sect .h3')];
+    for (const name of ['Setting 20', 'Setting 1']) {
+      const setting = panel.getByRole('button', { name, exact: true });
+      await setting.scrollIntoViewIfNeeded();
+      for (const part of [card, title, setting]) await expect(part).toBeInViewport({ ratio: 1 });
+      await expectClear(page, size);
+    }
+  });
+}
+
 test('the most categories and chips a game can have stay clear of each other on small screens', async ({ page }) => {
   const controls = Array.from({ length: 20 }, (_, index) => ({
     ...{ id: `fixture.c${index}`, label: `Control ${index + 1}`, scope: 'global', path: `/globals/fixture.c${index}` },
@@ -231,14 +257,14 @@ test('a controller’s shoulder buttons step through the navs', async ({ page })
   expect([...seen]).toEqual(expect.arrayContaining(['editor-bar', 'editor-rail', 'editor-palette']));
 });
 
-test('a game whose places are not all filled keeps today’s editor', async ({ page }) => {
+test('a game whose places are all filled has this editor without the preview switch', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');
   /* A player's browser has no preview switch. */
   await page.addInitScript(() => localStorage.removeItem('ogm.editor.shell'));
   await page.reload();
-  await expect(page.locator('summary[aria-label="Game editor"]')).toBeVisible();
-  await expect(page.locator('.ogm-board.ev')).toHaveCount(0);
+  await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  await expect(page.locator('summary[aria-label="Game editor"]')).toHaveCount(0);
 });
 
 const folds = ['Collapse the categories', 'Collapse the tools', 'Collapse the panel'];

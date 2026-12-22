@@ -72,6 +72,77 @@ against the game's lock, and the Executor stages only the verified inputs into d
 entry alone is not a grant. Keep grant files, credentials, and private bytes off the repository and out of fixture CI.
 Standalone preview and daemon hook builds still reject shared blobs without their own authorization path.
 
+### Files that keep a game private
+
+An imported game can ship art without a stated licence, map data with street addresses, or a copy of a free library file.
+The publish checks refuse all three. The host can let exact files of one private standalone game past one of these
+refusals each. Add them as `files` to the same grant file; its `blobs` can be empty:
+
+```json
+"files": [
+  {
+    "path": "game/data/example-places.lua",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "allow": "street-address",
+    "basis": "owner-shared game, private play"
+  }
+]
+```
+
+| `allow` | What it lifts for that file |
+| --- | --- |
+| `private-rights` | The refusal of files whose lock entry forbids redistribution |
+| `street-address` | Street addresses only. Emails, phone numbers and profile names in the file are still refused |
+| `library-copy` | The refusal of library bytes, if every library card that names them offers them for free redistribution |
+
+`path` starts at the repository root, and `sha256` is the hash of the file's bytes. A changed or moved file needs a new
+entry, and a file that needs two kinds needs two entries. Library ids, blocked hashes, wrong hashes and widened rights
+stay refused with any grant.
+
+`basis` says why the host may allow the file. Give the real reason, for example that the owner shared the game, that it
+stays private or that no licence is stated, and never claim a licence that isn't there. A grant file with an entry
+without a basis can't be used. No check, refusal or build gets to see the basis.
+
+A grant counts only while the instance's `OGM_INSTANCE_AUDIENCE` is `private`, the game is unlisted and alone in a private
+repository, and the game's asset lock says `"audience": "private"`. Otherwise the checks answer as they do without one.
+Nothing in the game's repository can grant anything.
+
+The pull request check, `gm publish --check`, `gm publish` and the release gate read the grant file and the file's bytes
+again each time, so a revoked grant counts at once. A refusal names the file and the missing kind of grant. A grant that
+changes while `gm publish` builds stops the publish. `gm build assets` inside the publish sandbox runs the game's own
+pinned version, which refuses granted files if it is older than this feature. Preview and job builds of the game read no
+grants: they still refuse a library copy, and `gm build assets` in them refuses files that forbid redistribution.
+Changes to the asset lock made in the app read none either, so they stay refused while the lock lists such files.
+
+Add the grants before the pull request opens: a posted check, passed or refused, is final for that head.
+
+Granted files must not leave the game, so the host refuses to:
+
+- list the game, or publish, restore or serve a build that may hold granted files while it is listed;
+- export it with `gm export`, `gm export html` or `gm check assets --export`, or add a Mini export in `gm publish`;
+- let the commit service's `set_visibility` operation make it public, even after the files are gone, because the
+  repository's history still holds them. Copy the cleaned files to a new repository and register that as a new game.
+
+Emptying or deleting the grant file doesn't lift this. The API remembers each game that ever had file grants in its
+`app_meta` table, under `host-file-grants:<game-id>`. It writes that when the commit service polls it, and when
+`gm publish` uploads a build made with grants. `gm publish` records with every standalone build whether the host granted
+the game files; only the host's publisher can write that record. For a game with that mark, a build without a readable
+"no" counts as one that may hold granted files. The mark belongs to that game id, so never register the same repository
+again as a new game: it would start without the mark.
+
+To list or export the game, remove the files from the repository and from the grant file. `gm publish --check` then
+names any that are left; with the release gate off, `gm publish` itself does not look for street addresses. Run
+`gm publish`, and list or export the game after that. Such a game keeps publishing with `gm publish`: a listed one
+refuses builds from its own jobs, because they carry no record. A grant file that cannot be read counts as a grant until
+it is repaired.
+
+An export from a folder without a GitHub origin can't be matched to a game, so the host refuses it while it grants files
+to any game.
+
+On another computer, `gm export` can't see this host's grants or its registry. It still refuses every asset whose lock
+entry says `redistribution: none`. It can't tell that a file holds a street address, or that an asset with `in-build`
+rights was granted.
+
 ### Vendored core packages
 
 A rendered standalone game commits core's packages as archives under `vendor/core/`. The game's own hashes prove
