@@ -1,11 +1,12 @@
 import {
   blobResponse,
+  claimStore,
+  inflight,
   keepFile,
+  keptFile,
   readBlob,
-  readKept,
   sha256Hex,
-  storeBlob,
-  type CachedBlob,
+  waitFor,
   type FrameStore,
 } from './asset-cas.js';
 import { readCdnBlob } from './asset-cdn-read.js';
@@ -14,20 +15,6 @@ import { readCdnBlob } from './asset-cdn-read.js';
 type FileList = Record<string, { key: string; bytes: number; integrity?: string }>;
 
 const LIST_TIMEOUT_MS = 8_000;
-const WAIT_PROGRESS_MS = 5_000;
-
-/** Files on their way to the device now, by hash, for every frame: a second request gets the first one's bytes. */
-const inflight = new Map<string, Promise<CachedBlob | null>>();
-
-/** Waiting on another request's download is not silence: that request has the idle timeout. */
-async function waitFor<T>(pending: Promise<T>, progress: () => void): Promise<T> {
-  const timer = setInterval(progress, WAIT_PROGRESS_MS);
-  try {
-    return await pending;
-  } finally {
-    clearInterval(timer);
-  }
-}
 
 /**
  * Every file of one published build from the games Worker (#3324), so that a game needs neither the games host nor the
@@ -48,7 +35,7 @@ export async function cdnFrameFiles(
     }
     return null;
   };
-  const kept = await readKept(name);
+  const kept = await keptFile(name);
   const have = kept && (await sha256Hex(kept));
   const list = await read<FileList>('files.json', async (url) => {
     try {
@@ -77,22 +64,22 @@ export async function cdnFrameFiles(
     // The frame asks again with a higher limit.
     if (file.bytes > limit) return refuse(413);
     const hash = file.key.slice(0, 64);
-    const running = inflight.get(hash);
-    let blob = (running && (await waitFor(running, progress))) ?? (await readBlob(hash));
-    // The other request may stop before its file is complete; then this one asks for itself.
+    let blob = await readBlob(hash);
     const pending = blob ? undefined : inflight.get(hash);
-    if (pending) blob = await waitFor(pending, progress);
+    if (pending) {
+      await waitFor(pending, progress);
+      blob = await readBlob(hash);
+    }
+    // The other request may have stopped before its file was complete; then this one asks for itself.
     if (!blob && !failed && !signal.aborted) {
+      const claim = claimStore(hash);
       const want = { hash, maxBytes: limit, size: file.bytes };
-      const download = read(file.key, async (url) =>
-        signal.aborted ? null : readCdnBlob(url, want, signal, progress),
-      );
-      inflight.set(hash, download);
-      const done = () => void (inflight.get(hash) === download && inflight.delete(hash));
-      blob = await download;
-      // The frame gets its bytes without waiting for the write; a request in between still finds them above.
-      if (blob) void storeBlob(hash, blob.body, blob.type).finally(done);
-      else done();
+      try {
+        blob = await read(file.key, async (url) => (signal.aborted ? null : readCdnBlob(url, want, signal, progress)));
+        if (blob) claim.save(blob.body, blob.type);
+      } finally {
+        claim.release();
+      }
     }
     if (!blob) {
       failed ||= !signal.aborted;

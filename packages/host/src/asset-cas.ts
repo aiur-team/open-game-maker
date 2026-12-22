@@ -26,7 +26,7 @@ export type CachedBlob = { body: ArrayBuffer; type: string };
 export type StoreClaim = { save(body: ArrayBuffer, type: string): void; release(): void };
 
 /** Hashes being fetched now, shared by every frame: a second request waits and reads the stored copy. */
-const inflight = new Map<string, Promise<void>>();
+export const inflight = new Map<string, Promise<void>>();
 
 /** Answers a frame's requests, or leaves one to the caller with a claim to store its bytes. */
 export type FrameStore = (
@@ -113,7 +113,7 @@ function* waitingFiles(index: PlanIndex, waiting: readonly WaitingRequest[] = []
 }
 
 /** Waiting on another request's download is not silence: that request has the idle timeout. */
-async function waitFor(pending: Promise<void>, progress: () => void): Promise<void> {
+export async function waitFor(pending: Promise<void>, progress: () => void): Promise<void> {
   const timer = setInterval(progress, WAIT_PROGRESS_MS);
   try {
     await pending;
@@ -133,7 +133,7 @@ function claimHash(hash: string): () => void {
   };
 }
 
-function claimStore(hash: string): StoreClaim {
+export function claimStore(hash: string): StoreClaim {
   const release = claimHash(hash);
   let saving = false;
   return {
@@ -383,19 +383,14 @@ export async function storeBlob(hash: string, body: ArrayBuffer, type: string): 
   }
 }
 
-/** One file kept under a name instead of its hash, so a new version replaces the old one. The caller checks it. */
-export async function readKept(name: string): Promise<ArrayBuffer | null> {
+/** One file kept under a name instead of its hash, so a new version replaces the old one. No `hash`: the caller checks. */
+export async function keptFile(name: string, hash?: string): Promise<ArrayBuffer | null> {
   try {
-    return (await (await (await open())?.match(`${KEY_ROOT}kept/${name}`))?.arrayBuffer()) ?? null;
+    const body = await (await (await open())?.match(`${KEY_ROOT}kept/${name}`))?.arrayBuffer();
+    return body && (!hash || (await sha256Hex(body)) === hash) ? body : null;
   } catch {
     return null;
   }
-}
-
-/** The same file, when it is still the one with this hash. */
-export async function keptFile(name: string, hash: string): Promise<ArrayBuffer | null> {
-  const body = await readKept(name);
-  return body && (await sha256Hex(body)) === hash ? body : null;
 }
 
 export async function keepFile(name: string, body: ArrayBuffer): Promise<void> {
