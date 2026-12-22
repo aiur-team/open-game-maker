@@ -1,0 +1,108 @@
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { agentDefaults, agentPriority, balances, BOARD_NOW, games, models, players } from './fixtures/resources-board';
+import { artifactShot } from './support/artifact-shot';
+import { boardAsset, openShell } from './support/editor-shell';
+
+// Resources (#2158), fed the samples of its boards in docs/design/ux-canvas/project/: SettingsModels2158Resources,
+// Resources and SettingsModels2158Admin. The stills go through `gm design compare`.
+test.use({ timezoneId: 'America/Los_Angeles', serviceWorkers: 'block' });
+
+/** Answers the page's own reads and notes every path asked for, so a test can say what was never fetched. */
+async function serve(page: Page, energy: object, platformRole: 'admin' | 'none' = 'none') {
+  const asked: string[] = [];
+  const answers: Record<string, unknown> = {
+    '/me': { user: { id: 'u1', email: 'kim@example.com' }, platformRole, capability: 'creator' },
+    '/energy': energy,
+    '/energy/resources': games,
+    '/energy/resources/admin': players,
+    '/energy/agent-defaults': agentDefaults,
+    '/energy/agent-priority': agentPriority,
+  };
+  await page.clock.setFixedTime(new Date(BOARD_NOW));
+  await page.route(/\/api\/v1\/(?:me|energy.*)$/u, (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+    asked.push(path);
+    return path in answers ? route.fulfill({ json: answers[path] }) : route.fulfill({ status: 404, json: {} });
+  });
+  await page.route('**/_blob/*', (route) =>
+    route.fulfill({ body: boardAsset(`..${new URL(route.request().url()).pathname}`) }),
+  );
+  return asked;
+}
+
+/** The boards' own frames: 390x844, or 1440x900 on a desktop. */
+async function frame(page: Page, info: TestInfo) {
+  const phone = info.project.name === 'phone';
+  await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1440, height: 900 });
+  return async (name: string) => {
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'fits the screen').toBe(0);
+    await artifactShot(page, { path: info.outputPath(`${name}.png`) });
+    for (const part of await page.locator('[data-part]').all())
+      if (!process.env.CI)
+        await part.screenshot({ path: info.outputPath(`${name}-${await part.getAttribute('data-part')}.png`) });
+  };
+}
+
+test('Settings gives a maker what is left by model and by game, in percentages only', async ({ page }, info) => {
+  await installAuthRoutes(page, { signedIn: true });
+  const asked = await serve(page, models);
+  const shot = await frame(page, info);
+  await page.goto('/settings/energy');
+
+  // The tightest model sets the Minerals card: a build stops there, whatever the other has left.
+  const card = page.getByRole('region', { name: 'Minerals', exact: true });
+  await expect(card).toContainText('50%');
+  await expect(page.getByRole('region', { name: 'Gas' })).toContainText(/40%.*Resets .*12:00 AM PST.*Monthly/u);
+  const byModel = page.getByRole('region', { name: 'Minerals by model' });
+  await expect(byModel.getByRole('group', { name: 'Claude' })).toContainText(/74%.*Resets .*9:00 AM PST.*Weekly/u);
+  await expect(byModel.getByRole('group', { name: 'Codex' })).toContainText(
+    /50%.*Reset time unknown.*Reading 10 min old/u,
+  );
+  await expect(page.getByRole('button', { name: /Goblin Cellar/ })).toBeVisible();
+  await shot('settings');
+
+  expect(await page.locator('body').innerText()).not.toContain('$');
+  expect(asked.filter((path) => /admin|priority/u.test(path))).toEqual([]);
+});
+
+test("one game's Resources lists what its own work used", async ({ page }, info) => {
+  await openShell(page, 'Goblin Cellar', { routes: async (shell) => void (await serve(shell, balances)) });
+  const shot = await frame(page, info);
+  await page
+    .locator('.ev')
+    .getByRole('link', { name: /^Minerals/u })
+    .click();
+
+  await expect(page.getByText('Goblin Cellar', { exact: true })).toBeVisible();
+  await expect(page.locator('.rs-tot')).toContainText(/This game, this period.*17\.7%.*22%/u);
+  await expect(page.getByRole('region', { name: 'Working now' })).toContainText(/Torch light flicker.*3\.1%/u);
+  await expect(page.getByText('Blobs VS Blocks')).toHaveCount(0);
+  await shot('game');
+  await page.getByRole('button', { name: /^Previous work/u }).click();
+  await expect(page.getByText('Victory screen')).toBeVisible();
+});
+
+test('Admin > Resources lists the order work picks its model in, with what each login has left', async ({
+  page,
+}, info) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await serve(page, models, 'admin');
+  const shot = await frame(page, info);
+  await page.goto('/admin/resources');
+
+  const rows = page.getByRole('region', { name: 'Priority order' }).getByRole('group');
+  await expect(rows).toHaveCount(4);
+  for (const [index, [route, text]] of [
+    ['claude@second', /1.*Second.*\$200 \/ mo.*90%/u],
+    ['codex@gamebuilder', /2.*Gamebuilder.*\$200 \/ mo.*50%/u],
+    ['claude@default', /3.*Default.*\$200 \/ mo.*74%/u],
+    ['openrouter:anthropic/claude-sonnet-5', /4.*OpenRouter.*Pay per use.*\?/u],
+  ].entries() as Iterable<[number, [string, RegExp]]>) {
+    await expect(rows.nth(index)).toHaveAccessibleName(route);
+    await expect(rows.nth(index)).toContainText(text);
+  }
+  await shot('admin');
+});

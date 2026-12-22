@@ -192,6 +192,14 @@ describe('Settings > Resources (#2158)', () => {
   });
 });
 
+it('dates a reading that came with no reset, since nothing else says how far to trust it', async () => {
+  const observedAt = new Date(Date.now() - 10 * 60_000).toISOString();
+  const codex = { ...sources[0]!, id: 'codex:codex', label: 'Codex', usedPercent: 50, resetsAt: null, observedAt };
+  serve('none', { ...baseView, sources: [codex] });
+  const row = await screen.findByRole('group', { name: 'Codex' });
+  expect(row).toHaveTextContent(/50%left.*Reset time unknown.*Reading 1\d min old/);
+});
+
 describe('energy limits and refusals', () => {
   it('treats blank as no limit and refuses anything that is not a dollar amount', () => {
     const blank = { day: '', week: '', month: '', voice: '', images: '' };

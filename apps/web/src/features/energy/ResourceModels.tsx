@@ -50,7 +50,8 @@ function ModelRow({
   const name = NAMES[provider]!;
   const left = remainingPercent(readings);
   const binding = bindingReading(readings);
-  const observed = readings.find(({ stale, observedAt }) => stale && observedAt)?.observedAt;
+  // With no reset to show, the reading's age says how far to trust the figure.
+  const observedAt = binding?.resetsAt ? null : (binding ?? readings.find((reading) => reading.observedAt))?.observedAt;
   return (
     <div className="row sm-mod" role="group" aria-label={name} data-model={provider}>
       <div className="hd">
@@ -81,7 +82,7 @@ function ModelRow({
         ) : (
           <span className="unk">Reset time unknown</span>
         )}
-        <span>{binding ? periodText(binding) : observed ? `Reading ${age(observed)}` : null}</span>
+        <span>{observedAt ? `Reading ${age(observedAt)}` : binding && periodText(binding)}</span>
       </div>
     </div>
   );

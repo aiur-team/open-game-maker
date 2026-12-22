@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { energyView } from './fixtures/energy';
+import { energyView, gamesResources } from './fixtures/energy';
 import { artifactShot } from './support/artifact-shot';
 
 const maker = {
@@ -91,6 +91,7 @@ test('every settings page keeps one pinned header and an edge-to-edge ground', a
   await page.route('**/api/v1/me/devices', (route) => json(route, { devices: [] }));
   await page.route('**/api/v1/github/connection', (route) => json(route, { connected: false }));
   await page.route('**/api/v1/energy', (route) => json(route, energyView));
+  await page.route('**/api/v1/energy/resources', (route) => json(route, gamesResources));
   const sizes = [
     ['390x844', { width: 390, height: 844 }],
     ['844x390', { width: 844, height: 390 }],
