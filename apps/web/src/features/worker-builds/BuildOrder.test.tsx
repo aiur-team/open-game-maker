@@ -3,14 +3,15 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { renderReview } from '../../../vendor/aiur-build-order/src/index.js';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { BuildOrder } from './BuildOrder';
 import { useBuildOrder } from './useBuildOrder';
 
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
 }));
-vi.mock('../../lib/api/client', () => ({
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
   api: vi.fn((path: string) =>
     Promise.resolve(
       path.endsWith('/build-order')
@@ -80,7 +81,7 @@ it('loads a game feature and lets the creator return to activity', async () => {
       .find({ queryKey: ['build-order', 'owner', 'game', 'roads'] })!
       .setState({
         status: 'error',
-        error: new Error('Access revoked'),
+        error: new ApiError(403, null),
       });
   });
   await waitFor(() => expect(screen.queryByRole('link', { name: /Road ticket/ })).toBeNull(), { timeout: 30_000 });
@@ -88,6 +89,40 @@ it('loads a game feature and lets the creator return to activity', async () => {
   expect(screen.getByRole('alert').textContent).toContain('Build order unavailable');
   fireEvent.click(screen.getByRole('button', { name: 'Back to activity' }));
   expect(back).toHaveBeenCalledOnce();
+}, 45_000);
+
+const nothingAnswers = (client: QueryClient) =>
+  act(async () => {
+    for (const query of client.getQueryCache().getAll())
+      query.setState({ status: 'error', error: new TypeError('Failed to fetch') });
+  });
+
+it('keeps the plan and the chat opened from it while a refresh gets no answer', async () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game" creatorId="owner" onBack={() => {}} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('link', { name: /Road ticket/ }, { timeout: 30_000 }));
+  await nothingAnswers(client);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Build order unavailable');
+  expect(screen.getByText('Chat: Road ticket')).toBeVisible();
+  expect(screen.getByRole('link', { name: /Road ticket/ })).toBeVisible();
+}, 45_000);
+
+it('reads both the list and the plan again on Retry when neither got an answer', async () => {
+  const client = new QueryClient();
+  const { result } = renderHook(() => useBuildOrder('game', 'owner', undefined), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.document?.title).toBe('Roads'), { timeout: 30_000 });
+  await nothingAnswers(client);
+  await waitFor(() => expect(result.current).toMatchObject({ error: true, document: { title: 'Roads' } }));
+  act(() => result.current.retry());
+  await waitFor(() => expect(result.current.error).toBe(false));
 }, 45_000);
 
 it('drops a selected feature when it is no longer in the refreshed list', async () => {

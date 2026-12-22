@@ -56,26 +56,35 @@ it('shows the filed ticket title and freshly checked workflow progress above edi
   expect(await screen.findByRole('progressbar', { name: 'Ticket progress' })).toHaveAttribute('aria-valuenow', '50');
 });
 
-it('links the Edit pane header to the ticket’s issue, as the board does', async () => {
+it('links the Edit pane header to the ticket’s issue, as the board does, until the ticket is refused', async () => {
+  let detail = async () => Response.json({ issueUrl: 'https://github.com/example/game/issues/57' });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) =>
-      Response.json(
-        String(url).includes('/detail')
-          ? { issueUrl: 'https://github.com/example/game/issues/57' }
-          : { workflow: null },
-      ),
+      String(url).includes('/detail') ? detail() : Response.json({ workflow: null }),
     ),
   );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <Example heading={false} />
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('link', { name: 'Open the issue' })).toHaveAttribute(
-    'href',
-    'https://github.com/example/game/issues/57',
-  );
+  const link = () => screen.queryByRole('link', { name: 'Open the issue' });
+  await waitFor(() => expect(link()).toHaveAttribute('href', 'https://github.com/example/game/issues/57'));
+  const askAgain = async (answer: typeof detail) => {
+    detail = answer;
+    await act(() => client.refetchQueries({ queryKey: ['ticket-chat-detail'] }));
+    // The screen hears of the answer a moment after the request ends.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+  };
+  const lost = () => Promise.reject(new TypeError('Failed to fetch'));
+  await askAgain(lost);
+  expect(link()).toBeVisible();
+  await askAgain(async () => Response.json({ error: 'forbidden' }, { status: 403 }));
+  expect(link()).toBeNull();
+  await askAgain(lost);
+  expect(link()).toBeNull();
 });
 
 // #3329: the closed panel editor keeps the chat's composer on the page, so the ticket header must not come with it.

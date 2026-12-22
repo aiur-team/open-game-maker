@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { useCheckStands } from '../../routes/admin/last-answer';
 
 export function useAdminReviewGames(creatorId: string | undefined, admin: boolean) {
   const { data: session } = useSession();
+  const queryKey = ['admin-review-games', creatorId, session?.session?.id];
   const query = useQuery({
-    queryKey: ['admin-review-games', creatorId, session?.session?.id],
+    queryKey,
     enabled: Boolean(creatorId && session?.user.id === creatorId) && admin,
     queryFn: async () => {
       try {
@@ -21,11 +23,6 @@ export function useAdminReviewGames(creatorId: string | undefined, admin: boolea
     refetchOnMount: 'always',
     retry: false,
   });
-  return {
-    ...query,
-    data:
-      admin && creatorId && session?.user.id === creatorId && query.isFetchedAfterMount && !query.isError
-        ? query.data
-        : null,
-  };
+  const stands = useCheckStands(JSON.stringify(queryKey), query, query.isSuccess && query.isFetchedAfterMount);
+  return { ...query, data: admin && creatorId && session?.user.id === creatorId && stands ? query.data : null };
 }
