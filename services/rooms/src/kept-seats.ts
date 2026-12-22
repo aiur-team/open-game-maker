@@ -25,11 +25,8 @@ export class KeptSeats {
     private readonly everybodyWaits: boolean,
   ) {}
 
-  /**
-   * A new seat would stop such a match until its page has loaded, and end it when that page closes (#3875). The phase
-   * does not count: a match goes on while its host is in the editor.
-   */
-  private get isClosed(): boolean {
+  /** A new seat would stop such a match until its page has loaded, and end it when that page closes (#3875). */
+  get isClosed(): boolean {
     return this.everybodyWaits && this.state.epoch !== '';
   }
 

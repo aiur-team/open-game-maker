@@ -411,10 +411,10 @@ describe('match pause', () => {
     await sleep(600);
     const probe = peer.waitForMessage('net.pause.probe');
     owner.send('match.pause.request', {});
-    await probe;
+    const { epoch } = await probe;
     const resume = peer.waitForMessage('net.resume');
     owner.send('phase', { to: 'editing' });
-    expect((await resume).epoch).toBe(room.state.epoch);
+    expect((await resume).epoch).toBe(epoch);
     await waitFor(() => room.state.matchPausedBy === '', 'cleared pause');
   });
 
@@ -635,10 +635,10 @@ describe('match pause', () => {
     const prepare = peer.waitForMessage('net.pause.prepare');
     reportPositions(room, owner, peer);
     owner.send('match.pause.request', {});
-    await prepare;
+    const { epoch } = await prepare;
     const cancelled = peer.waitForMessage('net.resume');
     owner.send('phase', { to: 'editing' });
-    expect(await cancelled).toMatchObject({ epoch: room.state.epoch });
+    expect(await cancelled).toMatchObject({ epoch });
     await waitFor(() => room.state.phase === 'editing', 'editing');
     expect(room.state.matchPausedBy).toBe('');
     expect(room.state.pausedAt).toBe(0);

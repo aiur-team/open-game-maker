@@ -421,6 +421,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       }
       case 'phase':
         if (!this.requireEditor(client, message.t)) return;
+        // The editor takes the place of the host's game, and no other page can play on without him.
+        if (message.to === 'editing' && this.kept.isClosed) this.endEpoch();
         this.setPhase(message.to);
         if (message.to === 'playing') this.state.playRev = this.state.lastRev;
         return;
