@@ -27,14 +27,6 @@ img[data-coming-soon-logo],
   filter: saturate(var(--ogm-coming-soon-logo-saturation));
 }
 
-.game-loading-coming-soon-title {
-  color: var(--text);
-}
-
-.game-loading-layer:has(.game-loading-coming-soon-title) .game-cover-placeholder span {
-  visibility: hidden;
-}
-
 /* The editor's coming-soon page: the badge sits in the loading layer's column, not pinned like a library card's. */
 .game-loading-glass .game-loading-coming-soon {
   position: static;

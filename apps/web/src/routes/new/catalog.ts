@@ -80,10 +80,11 @@ export function newGameVisualRoot(look?: StyleChoice): string[] {
   return path.length === 2 && look.id !== look.familyId ? [...path, look.id] : path;
 }
 
-export function useCatalog() {
+export function useCatalog(enabled = true) {
   return useQuery({
     queryKey: ['catalog', 'style-families'],
     queryFn: fetchStyleFamilies,
+    enabled,
     staleTime: 5 * 60_000,
     retry: false,
   });

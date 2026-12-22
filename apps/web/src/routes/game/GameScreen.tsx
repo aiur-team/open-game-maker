@@ -106,7 +106,7 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
+import { gameUncreated, NoEditorStage, untilFirstBuild, useStillGame } from './no-editor';
 import { useAccessChecks } from './access-checks';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
@@ -313,6 +313,7 @@ export function GameScreen({
     if (role === 'player' && (state?.fetchStatus === 'fetching' || state?.status === 'error')) return undefined;
     return queryClient.getQueryData<GameSummary[]>(key)?.find((item) => item.id === gameId);
   }, [queryClient, gameId, verified, me.data?.capability, session?.user?.id]);
+  const stillGame = useStillGame((hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' });
   const designAccessReady =
     !accessPending && (!!game.data || game.isError) && !!me.data && me.attested !== false && !me.isError;
   const designKey = [
@@ -2225,7 +2226,7 @@ export function GameScreen({
         {gameLoads ? (
           <LoadingLayer
             key={`${linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId ?? 'pending'}-${frameAttempt}`}
-            game={(hasPendingLogo ? loadingArt.data : null) ?? game.data ?? listedGame ?? { title: '' }}
+            game={stillGame}
             gameId={gameId}
             buildId={linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId}
             metadataReady={!!(game.data ?? listedGame) || game.isError}
@@ -2579,9 +2580,7 @@ export function GameScreen({
           panelChat={!!editorChrome && panelEditor}
           shell={!!editorChrome && editorShell}
           barUntilSent={noEditor}
-          game={
-            noEditor ? <NoEditorStage game={game.data ?? listedGame ?? { title: '' }} gameId={gameId} /> : gameStage
-          }
+          game={noEditor ? <NoEditorStage game={stillGame} gameId={gameId} /> : gameStage}
           conversation={{
             gameId,
             branchId: jobBranch,
@@ -2597,6 +2596,7 @@ export function GameScreen({
       (isGameRoute || isScopeRoute || accessFailed) &&
       !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <PlayFailure
+          game={stillGame}
           code={frameState.errorCode}
           onRetry={() => {
             if (game.isError) void game.refetch();

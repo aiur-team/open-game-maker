@@ -9,9 +9,10 @@ import { Cover } from '../games/Cover';
 import { DisplayImage as ResponsiveImage } from '../games/DisplayImage';
 import type { DisplayImage, GameSummary } from '../games/types';
 import { CreationForge } from './CreationForge';
+import './game-still.css';
 import './loading-note.css';
 
-type LoadingGame = {
+export type LoadingGame = {
   title: string;
   releaseState?: GameSummary['releaseState'];
   coverUrl?: string | null;
@@ -65,6 +66,9 @@ export function LoadingLayer({
   }
   /* Art with the title painted in is shown whole; a separate logo lets every shape crop the art edge to edge. */
   const cover = !game.logoInArt && fillsBothOrientations(art);
+  /* Without loading art the blurred thumbnail is all there is to see, so the game always says which one it is. */
+  const bare = artKey === '' || artStatus === 'error' || (note !== undefined && artStatus === 'pending');
+  const marked = bare || (!game.logoInArt && (comingSoon || Boolean(game.logoUrl)));
   /* The art waits for the same answer as the game, so the bar and its note then show without it. */
   const neutral = !note && (!metadataReady || (artKey !== '' && (currentArtKey !== artKey || artStatus === 'pending')));
 
@@ -103,9 +107,7 @@ export function LoadingLayer({
       className={`game-loading-layer${cover ? ' is-cover' : ''}${neutral ? ' is-neutral' : ''}${done && phase === 'leaving' ? ' is-done' : ''}`}
       data-coming-soon={comingSoon || game.releaseState === 'coming_soon' || undefined}
     >
-      <div className="game-loading-cover">
-        <Cover game={game} />
-      </div>
+      <BlurredCover game={game} />
       {artKey !== '' && artStatus !== 'error' && (
         <>
           {cover ? null : <ResponsiveLoadingArt art={art} gameId={gameId} buildId={buildId} fill />}
@@ -113,19 +115,9 @@ export function LoadingLayer({
         </>
       )}
       <div className="game-loading-glass">
-        {!game.logoInArt && game.logoUrl ? (
+        {marked ? (
           <div className="game-loading-logo-area">
-            <ResponsiveImage
-              className="game-loading-logo"
-              src={game.logoUrl}
-              image={game.logoImage}
-              sizes="(max-width: 600px) 80vw, 560px"
-              priority
-            />
-          </div>
-        ) : comingSoon && !game.logoInArt ? (
-          <div className="game-loading-logo-area">
-            <p className="game-loading-coming-soon-title">{game.title}</p>
+            <GameMark game={game} />
           </div>
         ) : null}
         {comingSoon && forging ? <CreationForge /> : null}
@@ -139,6 +131,47 @@ export function LoadingLayer({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * What stands in for a game that can't be shown: its logo over its blurred thumbnail (Kevin, #3834: "use logo +
+ * thumbnail bg blurred, never just a title text").
+ */
+export function GameStill({ game }: { game: LoadingGame }) {
+  return (
+    <>
+      <BlurredCover game={game} />
+      <GameMark game={game} />
+    </>
+  );
+}
+
+function BlurredCover({ game }: { game: LoadingGame }) {
+  return (
+    <div className="game-loading-cover">
+      {/* A cover without a picture draws the name itself. Here the name stands in front, not smeared behind. */}
+      <Cover game={{ ...game, logoInArt: true }} />
+    </div>
+  );
+}
+
+/** The game's logo, or its name as covers write it. */
+function GameMark({ game }: { game: LoadingGame }) {
+  if (!game.logoUrl)
+    return game.title ? (
+      <p className="game-loading-title" data-ogm-theme={game.coverUrl ? 'dark' : undefined}>
+        {game.title}
+      </p>
+    ) : null;
+  return (
+    <ResponsiveImage
+      className="game-loading-logo"
+      src={game.logoUrl}
+      image={game.logoImage}
+      sizes="(max-width: 600px) 80vw, 560px"
+      priority
+    />
   );
 }
 

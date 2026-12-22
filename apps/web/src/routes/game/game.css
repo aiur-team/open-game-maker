@@ -343,14 +343,6 @@
   background: var(--surface-raised);
 }
 
-.game-loading-cover .game-cover-placeholder span,
-.game-loading-coming-soon-title {
-  max-width: 12ch;
-  font: 700 calc(clamp(1.3rem, 8vw, 3rem) * var(--ogm-text-scale, 1)) / 1 var(--display);
-  text-align: center;
-  text-wrap: balance;
-}
-
 .game-loading-glass {
   position: absolute;
   inset: 0;

@@ -33,15 +33,15 @@ export function untilFirstBuild(comingSoon: boolean, buildId: string | undefined
   return comingSoon && buildId === NO_BUILD_ID ? 10_000 : false;
 }
 
-/** `creationLook` is the look picked in New Game; the API sends it while the game has no repository. */
+/** `creationLook` is the look picked in New Game. */
 type StageGame = Parameters<typeof LoadingLayer>[0]['game'] & { creationLook?: string } & Pick<
     GameSummary,
     'creationStatus'
   >;
 
 /**
- * Kevin 2026-12-20 (#3499): the coming-soon page shows the logo over the game's blurred thumbnail. A game still being
- * created has no art of its own yet, so its thumbnail is the still of the look picked in New Game, the one the wizard
+ * Kevin 2026-12-20 (#3499): the coming-soon page shows the logo over the game's blurred thumbnail. A game made in New
+ * Game may have no art of its own yet, so its thumbnail is the still of the look picked there, the one the wizard
  * showed behind it. Without a known look it keeps the plain backdrop.
  */
 export function withLookBackdrop<T extends StageGame>(game: T, families: CatalogFamily[] | undefined): T {
@@ -56,22 +56,19 @@ function needsLookBackdrop(game: StageGame): boolean {
   return !game.coverUrl && !game.coverImage && !game.logoInArt && Boolean(game.creationLook);
 }
 
+/** The game as its still shows it, wherever the game itself can't be shown: loading, not started, or no editor yet. */
+export function useStillGame<T extends StageGame>(game: T): T {
+  const catalog = useCatalog(needsLookBackdrop(game));
+  return withLookBackdrop(game, catalog.data);
+}
+
 /** The editor view's stage for a game with no editor yet: its art and logo in the app's coming-soon look. */
 export function NoEditorStage({ game, gameId }: { game: StageGame; gameId: string }) {
   return (
     <div className="game-stage-area" data-edit-frame="">
       <div className="game-stage">
-        {needsLookBackdrop(game) ? <LookLayer game={game} gameId={gameId} /> : <Layer game={game} gameId={gameId} />}
+        <LoadingLayer comingSoon forging={game.creationStatus === 'creating'} game={game} gameId={gameId} />
       </div>
     </div>
   );
-}
-
-function LookLayer({ game, gameId }: { game: StageGame; gameId: string }) {
-  const catalog = useCatalog();
-  return <Layer game={withLookBackdrop(game, catalog.data)} gameId={gameId} />;
-}
-
-function Layer({ game, gameId }: { game: StageGame; gameId: string }) {
-  return <LoadingLayer comingSoon forging={game.creationStatus === 'creating'} game={game} gameId={gameId} />;
 }

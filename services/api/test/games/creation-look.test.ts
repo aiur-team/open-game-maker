@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { creationLook } from '../../src/games/creation-look.js';
 import { makeDeps } from '../helpers.js';
 
-it('names the look picked in New Game until the game has a repository', () => {
+it('names the look picked in New Game, also once the game has a repository', () => {
   const { db } = makeDeps();
   const at = new Date().toISOString();
   db.insert(schema.games)
@@ -36,8 +36,9 @@ it('names the look picked in New Game until the game has a repository', () => {
   draft('d_old', 'pixel-16', '2026-12-19T00:00:00.000Z');
   draft('d_new', 'kaykit-dungeon', '2026-12-20T00:00:00.000Z');
   expect(creationLook(db, game())).toEqual({ creationLook: 'kaykit-dungeon' });
-  draft('d_any', 'any', '2026-12-21T00:00:00.000Z');
-  expect(creationLook(db, game())).toEqual({});
+  /* A game made without a logo has no art of its own when it is built either (#3834). */
   db.update(schema.games).set({ repoUrl: 'https://github.com/o/game' }).where(eq(schema.games.id, 'game')).run();
+  expect(creationLook(db, game())).toEqual({ creationLook: 'kaykit-dungeon' });
+  draft('d_any', 'any', '2026-12-21T00:00:00.000Z');
   expect(creationLook(db, game())).toEqual({});
 });
