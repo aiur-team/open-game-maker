@@ -101,7 +101,12 @@ export const editorActionSchema = z.looseObject({
 });
 export type EditorAction = z.infer<typeof editorActionSchema>;
 
-/** A transient arena layout. `enemy` is a declared item's id; the host never interprets the game's `data`. */
+/** A transient arena layout. `data` belongs to the game and is never interpreted by the host. */
+export const arenaEnemySchema = z.looseObject({
+  id: z.string().min(1).max(64),
+  label,
+  data: z.unknown().optional(),
+});
 export const arenaPlacementSchema = z.looseObject({
   id: z.string().min(1).max(64),
   enemy: z.string().min(1).max(64),
@@ -110,6 +115,24 @@ export const arenaPlacementSchema = z.looseObject({
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
 export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
+
+export const editorPanelSchema = z.looseObject({
+  id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),
+  controls: z.array(z.string().regex(CONTROL_ID_PATTERN)).max(100),
+  arena: z
+    .object({
+      enemies: z
+        .array(arenaEnemySchema)
+        .min(1)
+        .max(100)
+        .refine(
+          (enemies) => new Set(enemies.map((enemy) => enemy.id)).size === enemies.length,
+          'Enemy IDs must be unique',
+        ),
+    })
+    .optional(),
+  actions: z.array(editorActionSchema).max(100).optional(),
+});
 
 export const gamePaletteSchema = z.looseObject({
   categories: z.array(z.looseObject({ id: z.string().min(1), label, kind: z.enum(['items', 'tools', 'panel']) })),
