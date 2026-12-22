@@ -195,11 +195,16 @@ else
 fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
 WEB_PREVIEW=0
-PRIVATE_GAME_CONVERSATION=0
 if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then
   WEB_PREVIEW=1
-  # The private game chat (#2973) is opted in per host in web.env, and only ever on the tailnet preview.
-  PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"
+fi
+# The game chat (#2973) is opted in per host in web.env. The public app and the preview read the same setting: with it
+# off, a question in the chat files a work ticket and gets no answer (#3781).
+PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"
+if [[ "$PRIVATE_GAME_CONVERSATION" == 1 ]]; then
+  printf '%s\n' 'game chat: answers in the chat'
+else
+  printf '%s\n' 'game chat: OFF (VITE_PRIVATE_GAME_CONVERSATION in web.env); every message files a work ticket' >&2
 fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
   VITE_API_ORIGIN='' VITE_ASSET_ORIGIN="$ASSET_ORIGIN" \
