@@ -135,3 +135,32 @@ it('stops taking picks at the limit', () => {
   expect(sheet.getByRole('checkbox', { name: 'Single' })).toBeDisabled();
   expect(sheet.getByRole('checkbox', { name: 'Full Pack' })).toBeEnabled();
 });
+
+it('offers the same neighbouring categories in the sheet as in the rail', () => {
+  const open = vi.fn();
+  render(
+    <GlassAssetBrowser
+      breadcrumbs={[{ id: 'assets', label: 'Assets', onClick: vi.fn() }]}
+      selected={[]}
+      onToggle={vi.fn()}
+      onClear={vi.fn()}
+      siblings={{
+        label: 'music',
+        options: [
+          { id: 'jazz', label: 'jazz', selected: true, onClick: vi.fn() },
+          { id: 'folk', label: 'folk', selected: false, onClick: open },
+        ],
+      }}
+    />,
+  );
+  const names = (place: ReturnType<typeof within>) =>
+    within(place.getByRole('group', { name: 'Music' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+  const sheet = openSheet();
+  expect(names(sheet)).toEqual(['Jazz', 'Folk']);
+  fireEvent.click(sheet.getByRole('button', { name: 'Folk' }));
+  expect(open).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(names(rail())).toEqual(['Jazz', 'Folk']);
+});
