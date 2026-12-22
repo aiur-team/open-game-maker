@@ -166,12 +166,15 @@ const DETAIL_STATUS: Record<string, string> = {
 /**
  * Finds a game-scoped ticket's tracker row for its title, labels and link: in the shared open list, else by itself. The
  * closed list pages through everything the repository ever finished (about 35 s for 2,000), too long for a screen to wait.
+ * Past its own time limit it answers null, so a slow list costs a ticket its title and lane but not its state.
  */
 export async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
-  const open = await deps.registry.trackerTickets!(repo, 'open').catch(() => null);
-  const found = open?.tickets.find((item) => item.ticket === ticket);
-  const lookup = deps.registry.trackerTicket;
-  return found ?? (lookup ? lookup(repo, ticket, { includeClosed: true }).catch(() => null) : null);
+  const read = async () => {
+    const open = await deps.registry.trackerTickets!(repo, 'open').catch(() => null);
+    const found = open?.tickets.find((item) => item.ticket === ticket);
+    return found ?? deps.registry.trackerTicket?.(repo, ticket, { includeClosed: true }) ?? null;
+  };
+  return withTimeout(read()).catch(() => null);
 }
 
 /**
@@ -188,9 +191,10 @@ export async function workDetail(
   ticket: string,
 ): Promise<TicketDetailView> {
   const job = scope.owned.get(ticket);
-  const [facts, row] = await withTimeout(
-    Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]),
-  );
+  const [facts, row] = await Promise.all([
+    withTimeout(runner.read(workRef(repo, ticket))),
+    trackerRow(deps, repo, ticket),
+  ]);
   // Only its labels say whether a ticket that has not started is queued, parked or stopped, so it is never guessed.
   const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? (row ? 'queued' : 'unknown');
   const open = facts.state !== 'closed';

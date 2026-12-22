@@ -64,16 +64,13 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const repo = { owner: game.githubOwner, name: game.githubRepo };
   const repository = `${repo.owner}/${repo.name}`;
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
-  const reads = await settled(issues, async (issue) => {
-    const [row, facts] = await Promise.all([
-      trackerRow(deps, repo, String(issue)),
-      runner.read(workRef(repo, String(issue))).catch(() => null),
-    ]);
-    return { row, status: facts ? stepStatus(facts, row, slugs) : 'unknown' };
-  });
+  const [rows, reads] = await Promise.all([
+    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
+  ]);
   const tickets = issues.map((issue, index) => {
+    const row = rows[index] ?? null;
     const read = reads[index]!;
-    const { row, status } = read.status === 'fulfilled' ? read.value : { row: null, status: 'unknown' };
     return {
       id: String(issue),
       number: issue,
@@ -84,7 +81,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       lane: PLAN_FEATURE,
       phase: 1,
       wave: 1,
-      status,
+      status: read.status === 'fulfilled' ? stepStatus(read.value, row, slugs) : 'unknown',
     };
   });
   const count = (...statuses: string[]) => tickets.filter(({ status }) => statuses.includes(status)).length;

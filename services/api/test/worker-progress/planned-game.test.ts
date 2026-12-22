@@ -192,6 +192,19 @@ function failTracker({ registry }: { registry: Awaited<ReturnType<typeof setup>>
   Object.assign(registry, { trackerTickets: fail, trackerTicket: fail });
 }
 
+/** What both screens answer once GitHub has had the 10 s that each may wait for it. */
+async function afterWaiting(get: Awaited<ReturnType<typeof setup>>['get']) {
+  vi.useFakeTimers();
+  try {
+    const answers = Promise.all([get('/tickets/62/detail'), get('/build-order/plan')]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    return await answers;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const never = () => new Promise<never>(() => undefined);
 const PLANNED = [REQUEST, STEP, EDIT];
 const TAB = ['workflow', 'timeline', 'detail'];
 
@@ -241,19 +254,6 @@ describe('the Ticket tab while aiur is off', () => {
       status: 'unknown',
       plan: { excluded: ['A second level'] },
     });
-  });
-
-  it('gives up on a read that never answers, so the tab can offer Retry', async () => {
-    const { get, read } = await setup(PLANNED);
-    read.mockImplementation(() => new Promise<never>(() => undefined));
-    vi.useFakeTimers();
-    try {
-      const detail = get('/tickets/62/detail');
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect((await detail).status).toBe(503);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('reads a timeline for the QA game only, which has its own stand-in for aiur', async () => {
@@ -356,7 +356,32 @@ describe('Build order while aiur is off', () => {
   });
 });
 
-describe('Build order while aiur is off and GitHub is slow or failing', () => {
+describe('both screens while GitHub is slow or failing', () => {
+  it('gives up on a step that never answers, and keeps the others', async () => {
+    const { get, read } = await setup([...PLANNED, NEXT]);
+    const facts = read.getMockImplementation()!;
+    read.mockImplementation((ref) => (ref.issue === 62 ? never() : facts(ref)));
+    const [detail, plan] = await afterWaiting(get);
+    // The tab offers Retry on this.
+    expect(detail.status).toBe(503);
+    expect(plan.body.tickets).toMatchObject([
+      { title: 'First playable: light five fireflies', status: 'unknown' },
+      { title: 'Add a pond', status: 'running' },
+    ]);
+  });
+
+  it('keeps the scope and the state it read when the ticket list never answers', async () => {
+    const { get, deps } = await setup([REQUEST, STEP], {
+      62: { title: 'First playable', labels: ['game:firefly', 'agent:in-progress'] },
+    });
+    deps.registry.trackerTickets = never;
+    const [detail, plan] = await afterWaiting(get);
+    // That list only has its title and lane.
+    const started = { title: 'Ticket #62', status: 'working', plan: { excluded: ['A second level'] } };
+    expect(detail).toMatchObject({ status: 200, body: started });
+    expect(plan.body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'running' }]);
+  });
+
   it('keeps a step it cannot read, and counts nothing it does not know', async () => {
     const { get, read } = await setup([...PLANNED, NEXT]);
     const facts = read.getMockImplementation()!;
@@ -376,13 +401,13 @@ describe('Build order while aiur is off and GitHub is slow or failing', () => {
   });
 
   it('names a finished step without waiting for the list of everything that ever closed', async () => {
+    // What blocked it may still be open, which no longer matters.
     const { get, deps } = await setup([REQUEST, STEP], {
-      62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' },
+      62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed', blockers: 1 },
     });
     const lists = deps.registry.trackerTickets!;
     // With 2,000 closed tickets that list takes about 35 s, and the app's proxy gives up on an answer after 26 s.
-    deps.registry.trackerTickets = async (repo, state) =>
-      state === 'closed' ? new Promise<never>(() => undefined) : lists(repo, state);
+    deps.registry.trackerTickets = async (repo, state) => (state === 'closed' ? never() : lists(repo, state));
     const finished = { title: 'First playable', status: 'done' };
     expect((await get('/build-order/plan')).body).toMatchObject({ progress: { percent: 100 }, tickets: [finished] });
     expect((await get('/tickets/62/detail')).body).toMatchObject(finished);
