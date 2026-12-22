@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ScopeChoices } from '@ogm/contracts';
-import type { SoundRatings } from '../../components/asset-browser/use-asset-ratings';
+import type { DraftRatings } from '../../components/asset-browser/use-asset-ratings';
 import type { AssetBrowserItem, AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import { useKept } from '../../features/scope-chat/wizard-memory';
 import { emptyAdjustSelection } from './adjust-selection';
@@ -11,9 +11,9 @@ export function useNewGameAssetChoices() {
   // Without its thumb, a selection that was about to be turned down would come back as wanted.
   const [assetVote, setAssetVote] = useKept<AssetBrowserVote | null | undefined>('assetVote', undefined);
   const [soundVote, setSoundVote] = useKept<AssetBrowserVote | null | undefined>('soundVote', undefined);
-  const [assetRatings, setAssetRatings] = useKept<SoundRatings>('assetRatings', {});
-  const [soundRatings, setSoundRatings] = useKept<SoundRatings>('soundRatings', {});
-  const reviewSnapshot = useRef<SoundRatings | null>(null);
+  const [assetRatings, setAssetRatings] = useKept<DraftRatings>('assetRatings', {});
+  const [soundRatings, setSoundRatings] = useKept<DraftRatings>('soundRatings', {});
+  const reviewSnapshot = useRef<DraftRatings | null>(null);
   const [reviewsLocked, setReviewsLocked] = useState(false);
   const ratings = useMemo(() => ({ ...assetRatings, ...soundRatings }), [assetRatings, soundRatings]);
   const preferences = useMemo(
@@ -89,7 +89,7 @@ export function useNewGameAssetChoices() {
 
 export function assetPreferences(
   picks: readonly AssetBrowserItem[],
-  ratings: SoundRatings,
+  ratings: DraftRatings,
 ): NonNullable<ScopeChoices['assetPreferences']> {
   const entries = new Map<string, NonNullable<ScopeChoices['assetPreferences']>[number]>();
   for (const { id, name, categoryPath } of picks) {

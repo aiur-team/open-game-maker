@@ -25,7 +25,7 @@ import { asBrowserItem, browserAllowed, browserPage, isAllowed, type BrowseParam
 import { shared } from './local-reviews';
 import { artistName, browserCategory, categoryItem, startingAssets } from './browser-categories';
 import { useAllowlist } from './use-allowlist';
-import { useAssetRatings, type SoundRatings } from './use-asset-ratings';
+import { useAssetRatings, type RatingsDraft } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
@@ -66,9 +66,7 @@ type Props = {
   readOnly?: boolean;
   footer?: ReactNode;
   audioLayout?: boolean;
-  soundRatings?: SoundRatings;
-  onSoundRate?: (items: readonly AssetBrowserItem[], kind?: AssetBrowserVote | null, note?: string) => void | boolean;
-  soundReviewsLocked?: boolean;
+  draft?: RatingsDraft;
   /** Keeps unsent thumbs and notes across mounts, such as a drawer closing and reopening. */
   reviewDraftKey?: string;
 };
@@ -139,9 +137,7 @@ export function AssetBrowser({
   readOnly,
   footer,
   audioLayout,
-  soundRatings,
-  onSoundRate,
-  soundReviewsLocked,
+  draft,
   reviewDraftKey,
 }: Props) {
   const session = useSession();
@@ -246,7 +242,7 @@ export function AssetBrowser({
     gameId: game?.id,
     user,
     readOnly,
-    draft: onSoundRate && { ratings: soundRatings, onRate: onSoundRate, locked: soundReviewsLocked },
+    draft,
     // What waits for the chat stays apart from what goes straight to the game.
     draftKey: reviewDraftKey ?? `${onAttach ? 'chat' : 'game'}:${game?.id}`,
     limit: reviewLimit,
@@ -255,7 +251,7 @@ export function AssetBrowser({
     dislikes,
     onNotice: setNotice,
   });
-  const limit = pick?.single ? 1 : onSoundRate ? draftLimit : reviewLimit;
+  const limit = pick?.single ? 1 : draft ? draftLimit : reviewLimit;
   const selection = useAssetSelection({
     initial: initialSelection,
     limit,
@@ -294,7 +290,7 @@ export function AssetBrowser({
   function applyToSelection(vote: AssetBrowserVote | null | undefined, note?: string) {
     if (!ratings.apply(selected, vote, note)) return false;
     // What was just allowed for a slot still has to go in it. A new game wants what is checked, so a note unchecks nothing.
-    const stays = pick ? vote !== 'avoid' && vote !== null : !!onSoundRate && vote === undefined;
+    const stays = pick ? vote !== 'avoid' && vote !== null : !!draft && vote === undefined;
     if (!stays) selection.drop(selected);
     selection.setVote(undefined);
     return true;
@@ -303,7 +299,7 @@ export function AssetBrowser({
   const leaving = useRef<() => void>(undefined);
   useEffect(() => {
     const { vote } = selection;
-    leaving.current = onSoundRate && vote !== undefined ? () => void applyToSelection(vote) : undefined;
+    leaving.current = draft && vote !== undefined ? () => void applyToSelection(vote) : undefined;
   });
   useEffect(() => () => leaving.current?.(), []);
   function open(next: readonly string[]) {
@@ -378,7 +374,7 @@ export function AssetBrowser({
   for (const asset of assets.values()) {
     const item = asBrowserItem(asset, approved, dislikes);
     if (item.audio) {
-      const rating = soundRatings?.[item.id]?.kind;
+      const rating = draft?.ratings?.[item.id]?.kind;
       if (rating) item.state = rating === 'want' ? 'allowed' : 'disliked';
       tracks.push(item);
       if (showAlbums) {

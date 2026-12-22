@@ -1,8 +1,8 @@
 import { saveDislikes } from '../../components/asset-browser/save-dislikes';
-import type { SoundRatings } from '../../components/asset-browser/use-asset-ratings';
+import type { DraftRatings } from '../../components/asset-browser/use-asset-ratings';
 
 /** Save explicit negative reviews without rewriting decisions already confirmed on a previous attempt. */
-export async function saveSoundDislikes(gameId: string, ratings: SoundRatings, settled: Set<string>): Promise<void> {
+export async function saveSoundDislikes(gameId: string, ratings: DraftRatings, settled: Set<string>): Promise<void> {
   const byNote = new Map<string, string[]>();
   for (const { id, kind, note = '' } of Object.values(ratings)) {
     if (kind !== 'avoid' || settled.has(id)) continue;

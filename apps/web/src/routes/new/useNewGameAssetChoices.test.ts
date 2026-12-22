@@ -2,7 +2,7 @@ import { ScopeChoices } from '@ogm/contracts/browser';
 import { createElement, type PropsWithChildren } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { SoundReview } from '../../components/asset-browser/use-asset-ratings';
+import type { DraftRating } from '../../components/asset-browser/use-asset-ratings';
 import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { wizardMemory, WizardMemoryContext } from '../../features/scope-chat/wizard-memory';
 import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoices';
@@ -10,7 +10,7 @@ import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoic
 afterEach(() => sessionStorage.clear());
 
 it('includes visual and sound choices, category reviews and note-only preferences in the planning brief', () => {
-  const rated = (item: AssetBrowserItem, review: Pick<SoundReview, 'kind' | 'note'>): SoundReview => ({
+  const rated = (item: AssetBrowserItem, review: Pick<DraftRating, 'kind' | 'note'>): DraftRating => ({
     id: item.id,
     name: item.name,
     categoryPath: item.categoryPath,

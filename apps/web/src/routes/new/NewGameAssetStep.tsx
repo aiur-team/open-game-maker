@@ -51,9 +51,11 @@ export function NewGameAssetStep({
             query={sound ? query : ''}
             kinds={sound ? SOUND_KINDS : selectedLook && NEW_GAME_VISUAL_KINDS}
             audioLayout={sound || undefined}
-            soundRatings={sound ? assets.soundRatings : assets.assetRatings}
-            onSoundRate={(items, vote, note) => assets.rate(sound, items, vote, note)}
-            soundReviewsLocked={assets.reviewsLocked}
+            draft={{
+              ratings: sound ? assets.soundRatings : assets.assetRatings,
+              onRate: (items, vote, note) => assets.rate(sound, items, vote, note),
+              locked: assets.reviewsLocked,
+            }}
             initialSelection={sound ? assets.soundPicks : assets.assetPicks}
             onSelectionChange={sound ? assets.setSoundPicks : assets.setAssetPicks}
             onOpenAsset={(asset) => {

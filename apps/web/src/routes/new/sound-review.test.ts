@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { SoundReview } from '../../components/asset-browser/use-asset-ratings';
+import type { DraftRating } from '../../components/asset-browser/use-asset-ratings';
 import { saveSoundDislikes } from './sound-review';
 
-const dislike = (id: string): SoundReview => ({
+const dislike = (id: string): DraftRating => ({
   id,
   name: id,
   item: { id, name: id },

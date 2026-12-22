@@ -11,14 +11,20 @@ import { isAllowed, type AllowlistResult, type BrowserAllowed } from './data';
 import { countVotes, shared, useLocalReviews, type SavedRating } from './local-reviews';
 import { useReviewDelivery } from './review-delivery';
 
-export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId' | 'categoryPath'> & {
+export type DraftRating = Pick<AssetBrowserItem, 'id' | 'name' | 'image' | 'packId' | 'categoryPath'> & {
   item: AssetBrowserItem;
   kind?: AssetBrowserVote;
   note?: string;
   at: string;
   pending: boolean;
 };
-export type SoundRatings = Readonly<Record<string, SoundReview>>;
+export type DraftRatings = Readonly<Record<string, DraftRating>>;
+/** Ratings that the screen keeps itself, as New Game does until it plans the game. */
+export type RatingsDraft = {
+  ratings?: DraftRatings;
+  onRate(items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string): void | boolean;
+  locked?: boolean;
+};
 
 const previews = (items: readonly AssetBrowserItem[]) =>
   items.some((item) => item.image)
@@ -31,12 +37,7 @@ type Options = {
   gameId?: string;
   user?: string;
   readOnly?: boolean;
-  /** New Game's own ratings. */
-  draft?: {
-    ratings?: SoundRatings;
-    onRate(items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string): void | boolean;
-    locked?: boolean;
-  };
+  draft?: RatingsDraft;
   draftKey: string;
   limit: number;
   onAttach?(items: readonly AssetBrowserItem[]): void;
