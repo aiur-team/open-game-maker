@@ -371,14 +371,14 @@
   "prod_status": "matches",
   "prod_url": "https://<tailnet-host>:8444/all/activity (Build order)",
   "differences": [
-   "Header and view switch match; with aiur off a planned game shows one wave without lines or a path (#3661), so dependency lines and the critical path could not be compared"
+   "Header and view switch match; prod shows 'Build order unavailable.' for the QA account, so waves, path and summary row could not be compared"
   ],
   "covering_tickets": [
    2598,
    1427
   ],
   "uncovered": [],
-  "note": "Data-limited."
+  "note": "Data-limited; 'unavailable' may also be a permission state for non-owners."
  },
  "BuildOrder": {
   "prod_status": "matches",
