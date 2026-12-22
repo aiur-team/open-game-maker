@@ -21,6 +21,9 @@ for (const mode of ['play', 'edit'] as const) {
     const panel = page.locator('.mf-panel:visible');
     const hidden = () =>
       panel.locator('.mf-body').evaluate((body) => Math.max(0, body.scrollHeight - body.clientHeight));
+    /* Only a panel at rest has its real place: the last of its opening moves it by less than a pixel. */
+    const atRest = () =>
+      panel.evaluate((element) => Promise.allSettled(element.getAnimations().map((animation) => animation.finished)));
     for (const [width, height] of [
       [390, 844],
       [844, 390],
@@ -35,8 +38,10 @@ for (const mode of ['play', 'edit'] as const) {
           return Math.abs(top - Math.max(10, (window.innerHeight - tall) / 2));
         });
       await expect.poll(offCentre).toBeLessThanOrEqual(1);
+      await atRest();
       const root = (await panel.boundingBox())!;
       await panel.getByRole('button', { name: 'More' }).click();
+      await atRest();
       const more = (await panel.boundingBox())!;
       await artifactShot(page, { path: testInfo.outputPath(`more-${mode}-${width}x${height}.png`), timeout: 400_000 });
       const bottom = more.y + more.height;
