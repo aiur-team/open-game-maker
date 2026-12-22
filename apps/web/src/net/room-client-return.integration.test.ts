@@ -131,6 +131,29 @@ it('gives the host his own seat again in the same page, and his friend sees him 
   await vi.waitFor(() => expect(seats().map(({ userId }) => userId)).toEqual(['host', 'friend']));
 }, 20_000);
 
+it('knows from its welcome whether the match it left still runs', async () => {
+  const room = await newRoom();
+  const host = await openPage(room, 'host');
+  const friend = await openPage(room, 'friend');
+  const back = async () => {
+    friend.restore();
+    await vi.waitFor(() => expect(friend.store.getState().status).toBe('connected'), 10_000);
+    return friend.store.getState().epochAtWelcome;
+  };
+  expect(friend.store.getState().epochAtWelcome).toBe('');
+
+  host.client.send({ t: 'net.start.request', force: true });
+  await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(room.state.startAt || Infinity), 5_000);
+  await friend.cut();
+  expect(await back()).toBe(room.state.epoch);
+
+  await friend.cut();
+  await vi.waitFor(() => expect(room.state.seats[1].forfeited).toBe(true), 5_000);
+  host.client.send({ t: 'net.end.request', epoch: room.state.epoch });
+  await vi.waitFor(() => expect(room.state.epoch).toBe(''));
+  expect(await back()).toBe('');
+}, 20_000);
+
 it('says that the room ended when it did so while the player was away', async () => {
   const room = await newRoom();
   const host = await openPage(room, 'host');

@@ -26,21 +26,24 @@ type Harness = Awaited<ReturnType<typeof startHarness>>;
 type Room = Awaited<ReturnType<typeof newRoom>>;
 type Player = Awaited<ReturnType<typeof openPlayer>>;
 type SdkGame = {
+  clock: { tick: number };
   net: {
     seats: readonly { seat: number; name: string }[];
     epoch: string;
     joinRoom(invite: string): Promise<void>;
     setReady(ready: boolean): void;
     requestStart(): void;
+    requestEnd(): void;
     onSeats(callback: (seats: SdkGame['net']['seats']) => void): () => void;
   };
 };
 type GameWindow = Window & { __pauseFixture?: SdkGame; tables?: string[][] };
 
 const pin = { gameId: 'game', branchId: 'main', buildId };
-const seated = (room: Room) => [...room.state.seats].map(({ userId }) => userId);
+const seated = (room: Room) => [...room.state.seats].map(({ userId, forfeited }) => (forfeited ? '' : userId));
 const lobbyOf = (page: Page) => page.getByRole('region', { name: 'Goblin Cellar room' });
 const playersIn = (page: Page) => lobbyOf(page).getByRole('listitem');
+const menuOf = (page: Page) => page.getByRole('button', { name: 'Menu' });
 
 test('two players who were each away for two minutes start their match from the room panel', async ({
   browser,
@@ -59,7 +62,7 @@ test('two players who were each away for two minutes start their match from the 
     await expect(playersIn(friend.page)).toHaveText([/^friend/]);
     await lobbyOf(friend.page).getByRole('button', { name: 'Ready' }).click();
     await expect(lobbyOf(friend.page).getByRole('button', { name: 'Start' })).toBeEnabled();
-    await comeBack(host);
+    await comeBack(host, room);
     for (const { page } of [host, friend]) await expect(playersIn(page)).toHaveText([/^owner/, /^friend/]);
 
     // The friend opens the invitation once more, and then finds his old page, too.
@@ -69,9 +72,19 @@ test('two players who were each away for two minutes start their match from the 
     const link = await friend.newPage();
     await link.goto('/join/invite-1?test');
     await expect(playersIn(link)).toHaveText([/^owner/, /^friend/], { timeout: 60_000 });
-    await comeBack(friend);
+    await comeBack(friend, room);
     expect(seated(room)).toEqual(['owner', 'friend']);
     await friend.page.close();
+
+    // The host's network fails while he looks on, and his browser loads the page again. He can leave all the time.
+    host.line.cut();
+    await expect(host.page.getByText('Reconnecting…')).toBeVisible();
+    await menuOf(host.page).click({ trial: true });
+    await host.page.reload();
+    await expect(host.page.getByText('Joining Goblin Cellar…')).toBeVisible({ timeout: 60_000 });
+    await menuOf(host.page).click({ trial: true });
+    host.line.restore();
+    await expect(playersIn(host.page)).toHaveText([/^owner/, /^friend/], { timeout: 60_000 });
 
     for (const page of [host.page, link]) await lobbyOf(page).getByRole('button', { name: 'Ready' }).click();
     await lobbyOf(host.page).getByRole('button', { name: 'Start' }).click();
@@ -97,7 +110,7 @@ test('a game with its own lobby gets both players back, by the open page and by 
 
     await lookAway(host, room);
     await expect.poll(() => names(friend.page)).toEqual(['friend']);
-    await comeBack(host);
+    await comeBack(host, room);
     // His game sees the friend arrive again, which is when a game sends its player's choices once more.
     await expect.poll(async () => (await tables(host.page)).slice(-2)).toEqual([['owner'], ['owner', 'friend']]);
     await expect.poll(() => names(friend.page)).toEqual(['owner', 'friend']);
@@ -109,14 +122,28 @@ test('a game with its own lobby gets both players back, by the open page and by 
     await joinByCode(code);
     await expect.poll(() => names(code)).toEqual(['owner', 'friend']);
 
-    for (const page of [host.page, code]) await inGame(page, ({ net }) => net.setReady(true));
-    await expect.poll(() => [...room.state.seats].every(({ ready }) => ready)).toBe(true);
-    await inGame(host.page, ({ net }) => net.requestStart());
-    await expect.poll(() => room.state.epoch).not.toBe('');
-    for (const page of [host.page, code])
-      await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
+    await startMatch(room, [host.page, code]);
+
+    // The friend looks away once more and misses the end of this match. The next one has to run for him, too.
+    await lookAway({ ...friend, page: code }, room);
+    await inGame(host.page, ({ net }) => net.requestEnd());
+    await expect.poll(() => room.state.epoch).toBe('');
+    await comeBack({ ...friend, page: code }, room);
+    await expect.poll(() => seated(room)).toEqual(['owner', 'friend']);
+    await startMatch(room, [host.page, code]);
+    const tick = (await inGame(code, ({ clock }) => clock.tick))!;
+    await expect.poll(() => inGame(code, ({ clock }) => clock.tick)).toBeGreaterThan(tick + 30);
   });
 });
+
+/** In the game's own lobby: both ready, and the first of them starts. */
+async function startMatch(room: Room, pages: readonly Page[]): Promise<void> {
+  for (const page of pages) await inGame(page, ({ net }) => net.setReady(true));
+  await expect.poll(() => [...room.state.seats].every(({ ready }) => ready)).toBe(true);
+  await inGame(pages[0]!, ({ net }) => net.requestStart());
+  await expect.poll(() => room.state.epoch).not.toBe('');
+  for (const page of pages) await expect.poll(() => inGame(page, ({ net }) => net.epoch)).toBe(room.state.epoch);
+}
 
 async function withRoom(run: (room: Room, harness: Harness) => Promise<void>): Promise<void> {
   // One second stands for the thirty that a seat waits. The pages' own clocks jump over the two minutes.
@@ -197,16 +224,19 @@ async function openPlayer(
 /** Two minutes in another app, with the page asleep. In a page that stays awake all that time every retry fails. */
 async function lookAway({ page, line, userId }: Player, room: Room): Promise<void> {
   await setHidden(page, true);
+  // A match stops for everybody first.
+  if (room.state.epoch !== '') await expect.poll(() => room.state.pausedAt).not.toBe(0);
   line.cut();
   await expect.poll(() => seated(room)).not.toContain(userId);
   for (let passed = 0; passed < 120; passed += 10) await page.clock.fastForward(10_000);
 }
 
-async function comeBack({ page, line }: Player): Promise<void> {
+async function comeBack({ page, line }: Player, room: Room): Promise<void> {
   line.restore();
   await setHidden(page, false);
-  // A game that lost its player waits in the pause menu, which only a connected room lets go.
+  // A game that lost its player waits in the pause menu, which only a connected room lets go. Then it counts down.
   await page.getByRole('button', { name: 'Resume' }).click();
+  await expect.poll(() => room.state.matchPausedBy).toBe('');
 }
 
 async function buildSdkGame(): Promise<Buffer> {
@@ -255,6 +285,6 @@ const tables = async (page: Page) => (await gameFrame(page)?.evaluate(() => (win
 async function inGame<T>(page: Page, use: (game: SdkGame) => T | Promise<T>): Promise<T | undefined> {
   const frame = gameFrame(page);
   const game = await frame?.evaluateHandle(() => (window as GameWindow).__pauseFixture).catch(() => undefined);
-  if (!frame || !(await game?.evaluate(Boolean))) return undefined;
+  if (!frame || !(await game?.evaluate((loaded) => loaded !== undefined))) return undefined;
   return (await frame.evaluate(use as never, game)) as T;
 }

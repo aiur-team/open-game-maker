@@ -115,7 +115,7 @@ it('rejects external invitations and requests while already in a room', async ()
 it.each([
   ['a full room', () => Promise.reject(new Error('{"code":"ROOM_FULL","max":4}')), 'Room is full (4)'],
   ['a room that ended', () => Promise.reject(new ApiError(410, { error: 'room_ended' })), 'Room ended'],
-  ['a wrong code', () => Promise.reject(new ApiError(404, { error: 'not_found' })), undefined],
+  ['a wrong code', () => Promise.reject(new ApiError(410, { error: 'invite_gone' })), undefined],
 ])('says what is wrong with %s, which the game cannot know', async (_case, activate, text) => {
   mockApi.mockResolvedValueOnce(room);
   const send = vi.fn();

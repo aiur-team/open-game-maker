@@ -611,7 +611,8 @@ game that needs cross-seat order orders by `round` and by the event's own sequen
 | Window expires without a match | Empties the seat and keeps it for the same account (#3857) | `net.seats` without that player |
 | The primary's seat is forfeited | Re-elects the lowest connected seat | `net.primary`. Shared-state arbitration moves; no new snapshot is needed |
 | The creator leaves | Same as any seat (this replaces `end('host-left')` for v2 rooms) | `net.seat.offline` — the room no longer ends |
-| Every seat forfeited | `ended { reason: 'abandoned' }` | The room disposes after `idleDisposeSec` |
+| Every window of a match expires | Ends the match, and the room is a lobby again (#3857) | `net.epoch.end` |
+| The last player leaves on purpose | `ended { reason: 'abandoned' }` | The room is gone |
 
 `pauseOnDisconnect` defaults to `true` for the versus game; a co-op game sets it `false` and keeps simulating with the
 missing seat frozen. Both are room options in v2; the v1 behaviour stays for v1 rooms, including `host-left`.
