@@ -44,7 +44,7 @@ type FactoryOptions = {
   onRuntimeInitialized(): void;
 };
 
-async function boot() {
+async function boot(extra: { onInputFrame?(): void } = {}) {
   document.body.innerHTML = '<canvas id="game"></canvas>';
   const view = { w: 320, h: 180, dpr: 1, safe: { top: 0, bottom: 0, left: 0, right: 0 } };
   const host = {
@@ -78,6 +78,7 @@ async function boot() {
     ogmDispose: vi.fn(),
   };
   const runtime = bootEmscripten(config, host, {
+    ...extra,
     loadClassic: async () => {
       Reflect.set(globalThis, 'FixtureFactory', (value: FactoryOptions) => {
         options = value;
@@ -101,6 +102,7 @@ async function boot() {
 afterEach(() => {
   document.body.replaceChildren();
   Reflect.deleteProperty(globalThis, 'FixtureFactory');
+  vi.unstubAllGlobals();
 });
 
 it('presses a stick as four keys, two of them on a diagonal, and lets go in its centre', async () => {
@@ -133,6 +135,30 @@ it('keeps host keys away from the page, whose listeners would read them as a phy
   expect(seen).not.toHaveBeenCalled();
   expect(options.ogmKeyboardElement).toBe(`#${options.ogmKeyboardTarget.id}`);
   listeners.abort();
+  runtime.dispose();
+});
+
+it.each([
+  { how: 'as a key event', extra: {} },
+  { how: 'directly', extra: { onInputFrame: () => undefined } },
+])('asks the browser for held-back sound on a press the engine takes $how', async ({ extra }) => {
+  const resume = vi.fn(async () => undefined);
+  class HeldContext extends EventTarget {
+    readonly state = 'suspended';
+    readonly destination = {};
+    readonly resume = resume;
+    readonly createGain = () => ({ gain: { value: 0 }, connect() {}, disconnect() {} });
+    async close() {}
+  }
+  vi.stubGlobal('AudioContext', HeldContext);
+  const { runtime, hold } = await boot(extra);
+  new AudioContext();
+  hold({ move: { x: 0.2, y: 0 } });
+  expect(resume).not.toHaveBeenCalled();
+  hold({ move: { x: 1, y: 0 } });
+  expect(resume).toHaveBeenCalledTimes(1);
+  hold({ back: true });
+  expect(resume).toHaveBeenCalledTimes(2);
   runtime.dispose();
 });
 

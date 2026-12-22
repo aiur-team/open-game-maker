@@ -34,7 +34,14 @@ const revision = '1234567890abcdef1234567890abcdef12345678';
 const main = `
 local held = '0'
 local function log(...) love.system.openURL('fixture:' .. table.concat({...}, '|')) end
-function love.load() log('ready') end
+function love.load()
+  local tone = love.sound.newSoundData(4410, 44100, 16, 1)
+  for i = 0, 4409 do tone:setSample(i, 0.5 * math.sin(i * math.pi / 25)) end
+  local source = love.audio.newSource(tone)
+  source:setLooping(true)
+  source:play()
+  log('ready')
+end
 function love.keypressed(key)
   log('press', key)
   if key == 'space' then love.keyboard.setTextInput(true, 10, 20, 200, 40) end
@@ -383,5 +390,97 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     expect(await player.host()).toMatchObject({ pauses: 3, rawKeys: [], errors: [] });
   } finally {
     await player.page.close();
+  }
+});
+
+/** Reports the game's log and any sound that leaves it to the console, and gives the host page a controller. */
+function report() {
+  addEventListener('ogm-love-message', (event) => console.log((event as CustomEvent<string>).detail));
+  const connect = AudioNode.prototype.connect as (this: AudioNode, to: AudioNode) => AudioNode;
+  AudioNode.prototype.connect = function (this: AudioNode, to: AudioNode, ...rest: never[]) {
+    if (to instanceof AudioDestinationNode) {
+      const meter = new AnalyserNode(this.context);
+      const wave = new Float32Array(meter.fftSize);
+      connect.call(this, meter);
+      setInterval(() => {
+        meter.getFloatTimeDomainData(wave);
+        if (wave.some((value) => Math.abs(value) > 0.01)) console.log('heard');
+      }, 100);
+    }
+    return connect.call(this, to, ...rest);
+  } as typeof connect;
+  if (window !== top) return;
+  const button = { pressed: false, touched: false, value: 0 };
+  const buttons = Array.from({ length: 17 }, () => ({ ...button }));
+  const pad = { id: 'Pad', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons };
+  Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+  addEventListener('load', () => dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: pad })));
+  Object.assign(window, {
+    pressBack(down: boolean) {
+      buttons[1] = { pressed: down, touched: down, value: Number(down) };
+      pad.timestamp++;
+    },
+  });
+}
+
+/**
+ * Opens the game on another site than the page, as the games host is. Playwright's `evaluate` counts as a gesture in
+ * the frame it runs in, so these runs read the console and reach the page through CDP, which does not.
+ */
+async function listen(tapped: boolean) {
+  await stage('stick');
+  const page = await browser!.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  const lines: string[] = [];
+  page.on('console', (message) => lines.push(message.text().replace('ogm-url:fixture:', '')));
+  await page.addInitScript(report);
+  const cdp = await page.context().newCDPSession(page);
+  const read = async (expression: string) =>
+    (await cdp.send('Runtime.evaluate', { expression, returnByValue: true })).result.value as never;
+  const tap = async (x: number, y: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const games = gameServer!.url.replace('127.0.0.1', 'localhost');
+  await page.goto(`${hostServer!.url}?${new URLSearchParams({ games, fixture: 'stick', ...(tapped && { tap: '' }) })}`);
+  if (tapped) await tap(422, 60);
+  await expect.poll(() => lines, { timeout: 30_000 }).toContain('ready');
+  await page.waitForTimeout(1000);
+  expect(lines).not.toContain('heard');
+  const press = {
+    async button() {
+      const box = await read(
+        `(({ x, y }) => [x + 20, y + 20])(document.querySelector('[data-action="back"]').getBoundingClientRect())`,
+      );
+      await tap(...(box as [number, number]));
+    },
+    touch: () => tap(422, 60),
+    async controller() {
+      await read('pressBack(true)');
+      await page.waitForTimeout(100);
+      await read('pressBack(false)');
+    },
+  };
+  return { page, lines, press };
+}
+
+test.each(['button', 'touch', 'controller'] as const)('starts the sound on a host %s', async (route) => {
+  const { page, lines, press } = await listen(true);
+  try {
+    await press[route]();
+    await expect.poll(() => lines, { timeout: 10_000 }).toContain('heard');
+  } finally {
+    await page.close();
+  }
+});
+
+test('leaves the sound off when the player has never tapped the page, whatever the host passes on', async () => {
+  const { page, lines, press } = await listen(false);
+  try {
+    await press.controller();
+    await expect.poll(() => lines, { timeout: 10_000 }).toContain('release|escape');
+    await page.waitForTimeout(1000);
+    expect(lines).not.toContain('heard');
+  } finally {
+    await page.close();
   }
 });

@@ -7,6 +7,7 @@ type ConstructorRegistration = { name: string; original: PropertyDescriptor | un
 type CaptureState = {
   audio: ReturnType<typeof createAudioContextController>;
   destinations: Set<() => void>;
+  presses: AbortController;
   disposed: boolean;
 };
 
@@ -86,13 +87,25 @@ function restoreConstructors(page: Window, constructors: ConstructorRegistration
   runCleanup(actions);
 }
 
-/** Capture contexts created by classic glue while retaining the shared host audio policy. */
-export function capturePrebuiltAudio(page: Window): {
+/**
+ * Capture contexts created by classic glue while retaining the shared host audio policy. Presses the host passes on
+ * reach the `hosted` targets as synthetic events.
+ */
+export function capturePrebuiltAudio(
+  page: Window,
+  hosted: readonly EventTarget[] = [],
+): {
+  hostPress(): void;
   setPaused(value: boolean): void;
   setVolume(settings: PlayerSettings): void;
   dispose(): void;
 } {
-  const state: CaptureState = { audio: createAudioContextController(page), destinations: new Set(), disposed: false };
+  const state: CaptureState = {
+    audio: createAudioContextController(page),
+    destinations: new Set(),
+    presses: new AbortController(),
+    disposed: false,
+  };
   const constructors: ConstructorRegistration[] = [];
   const wrappers = new Map<AudioConstructor, AudioConstructor>();
   try {
@@ -120,12 +133,22 @@ export function capturePrebuiltAudio(page: Window): {
     }
     throw error;
   }
+  const { hostPress } = state.audio;
+  const pressed = (event: Event) => {
+    if (!event.isTrusted) hostPress();
+  };
+  for (const target of hosted) {
+    for (const type of ['keydown', 'keyup', 'touchstart', 'touchend', 'mousedown', 'mouseup'])
+      target.addEventListener(type, pressed, { signal: state.presses.signal });
+  }
   return {
+    hostPress,
     setPaused: state.audio.setPaused,
     setVolume: state.audio.setVolume,
     dispose() {
       if (state.disposed) return;
       state.disposed = true;
+      state.presses.abort();
       try {
         runCleanup([() => state.audio.dispose(), ...state.destinations, () => restoreConstructors(page, constructors)]);
       } finally {

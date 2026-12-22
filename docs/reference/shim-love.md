@@ -116,7 +116,9 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
   Owned-data frames do not forward the host requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
-  pause policies. No additional audio implementation is installed by this preset.
+  pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
+  or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too
+  when the browser agrees: the player has tapped the page around the frame, and that page allows it `autoplay`.
 
 The Lua boot layer makes missing `love.filesystem.read` and `load` calls return `nil` and an error message, uses a
 pure-Lua polygon triangulator that returns an empty list for degenerate or untriangulable input, and substitutes a

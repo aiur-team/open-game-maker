@@ -1,7 +1,7 @@
 import type { ActionFrame } from '@ogm/contracts';
 
 import type { KeyBinding } from '../shim-core/web/keys.js';
-import { stickDirections } from '../shim-core/web/stick.js';
+import { STICK_DEADZONE, stickDirections } from '../shim-core/web/stick.js';
 import type { EmscriptenPrebuiltConfigV1 } from './config.js';
 
 type Input = EmscriptenPrebuiltConfigV1['input'];
@@ -17,6 +17,13 @@ export function prebuiltKeys(input: Input): (KeyBinding & { keyCode: number })[]
       preserveCode: true,
     }));
   });
+}
+
+/** Whether an action value is a press: a button that is down, or a stick pushed far enough to hold a direction. */
+export function isPress(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return value === true;
+  const { x, y } = value as { x: number; y: number };
+  return Math.hypot(x, y) >= STICK_DEADZONE;
 }
 
 /** Which of those keys the given action values hold or release. */
