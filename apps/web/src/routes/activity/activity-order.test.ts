@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 import type { ActivityEntry } from './ActivityViews';
-import { activityWithPlan } from './activity-order';
+import { activityWithPlan, plannedEntries } from './activity-order';
+import { workerBucket } from './useActivityGames';
 
 it('uses one row per numbered ticket and keeps the live status and action over a stale plan', () => {
   const parsed = parseBuildOrder({
@@ -74,4 +75,32 @@ it('uses one row per numbered ticket and keeps the live status and action over a
   expect(openExisting).toHaveBeenCalledOnce();
   result[2]?.open();
   expect(openTicket).toHaveBeenCalledWith('game', '42', 'Scheduled ticket');
+});
+
+it('puts planned tasks in build order: the queue first, then each game’s tasks as they were filed', () => {
+  const task = (key: string, rest: Partial<ActivityEntry> = {}): ActivityEntry => ({
+    ...{ key, gameId: 'a', title: key, bucket: 'next', status: 'Queued', open() {} },
+    ...rest,
+  });
+  const planned = plannedEntries([
+    task('newest', { ticket: '12' }),
+    task('of another game', { gameId: 'b', ticket: '3' }),
+    task('running', { ticket: '1', bucket: 'work' }),
+    task('oldest', { ticket: '9' }),
+    task('without a number'),
+    task('second in the queue', { ticket: '30', queuePosition: 2 }),
+    task('first in the queue', { ticket: '31', queuePosition: 1 }),
+  ]);
+  expect(planned.map(({ key }) => key)).toEqual([
+    'first in the queue',
+    'second in the queue',
+    'oldest',
+    'newest',
+    'without a number',
+    'of another game',
+  ]);
+});
+
+it.each(['queued', 'todo', 'parked', 'error'])('counts a task that is %s as planned, not as working', (state) => {
+  expect(workerBucket({ state })).toBe('next');
 });

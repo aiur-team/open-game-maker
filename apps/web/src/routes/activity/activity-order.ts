@@ -106,6 +106,21 @@ export function activityWithPlan(
   return merged;
 }
 
+const LAST = Number.MAX_SAFE_INTEGER;
+
+/** The tasks still to come, in build order: a plan's own queue first, then each game's tasks as they were filed. */
+export function plannedEntries(entries: readonly ActivityEntry[]) {
+  const games = entries.map(({ gameId }) => gameId);
+  return entries
+    .filter(({ bucket }) => bucket === 'next')
+    .sort(
+      (left, right) =>
+        (left.queuePosition ?? LAST) - (right.queuePosition ?? LAST) ||
+        games.indexOf(left.gameId) - games.indexOf(right.gameId) ||
+        Number(left.ticket ?? LAST) - Number(right.ticket ?? LAST),
+    );
+}
+
 /* The build-order wave a ticket is scheduled in (Activity.dc.html line 262, "Wave 2"). */
 export function activityWave(order: BuildOrderDocument | undefined, entry: ActivityEntry) {
   if (!order || !entry.ticket) return undefined;

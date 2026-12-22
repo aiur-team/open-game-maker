@@ -75,3 +75,37 @@ test('keeps both Activity board columns in view and pages through the other pair
   await expect(pager).toBeHidden();
   await expect(columns).toHaveCount(5);
 });
+
+test('the build order of a game without a published plan shows its waiting tasks', async ({ page }, testInfo) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  const game = '**/api/v1/games/firefly-night';
+  let workers = [
+    { ticket: '14', title: 'Light the lanterns', state: 'queued' },
+    { ticket: '12', title: 'Build the forest clearing', state: 'parked' },
+  ];
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({ json: { games: [{ id: 'firefly-night', title: 'Firefly Night', ownerId: 'u1' }] } }),
+  );
+  await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.route(`${game}/workers?activity=1`, (route) => route.fulfill({ json: { workers } }));
+  await page.route(`${game}/tickets/completed`, (route) => route.fulfill({ json: { tickets: [] } }));
+  await page.route(`${game}/tickets/*/detail?activity=1`, (route) => route.fulfill({ json: { media: [] } }));
+  await page.route(`${game}/review-rounds?*`, (route) => route.fulfill({ json: { rounds: [] } }));
+  // What the API answers for every game while aiur is off (OGM_AIUR_ENABLED).
+  await page.route(`${game}/build-order`, (route) => route.fulfill({ json: { features: [], source: 'off' } }));
+
+  await page.goto('/all/activity?game=firefly-night&view=build');
+  const planned = page.getByRole('region', { name: 'Planned, in build order' });
+  await expect(planned.getByRole('button')).toHaveText([
+    /Build the forest clearing.*Parked/u,
+    /Light the lanterns.*Queued/u,
+  ]);
+  await expect(page.getByText(/unavailable/u)).toHaveCount(0);
+  await expect(page.getByText('Loading activity…')).toHaveCount(0);
+
+  workers = [];
+  await page.reload();
+  await expect(page.getByText('Nothing scheduled.')).toBeVisible();
+  await expect(page.getByText(/unavailable/u)).toHaveCount(0);
+});

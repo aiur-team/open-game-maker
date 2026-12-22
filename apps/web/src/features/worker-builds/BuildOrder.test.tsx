@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { renderReview } from '../../../vendor/aiur-build-order/src/index.js';
 import { api } from '../../lib/api/client';
@@ -112,13 +112,42 @@ it('drops a selected feature when it is no longer in the refreshed list', async 
   );
 }, 45_000);
 
+it('shows the waiting tasks of a game that has no build order yet, or says that nothing is scheduled', async () => {
+  vi.mocked(api).mockResolvedValueOnce({ features: [] });
+  const open = vi.fn();
+  const planned = [
+    { key: 'game:7', ticket: '7', title: 'Fireflies', status: 'Parked', open },
+    { key: 'game:8', ticket: '8', title: 'Lantern', status: 'Queued' },
+  ];
+  const view = (tasks: typeof planned) => (
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game" creatorId="owner" activity={{ desktop: false }} planned={tasks} />
+    </QueryClientProvider>
+  );
+  const client = new QueryClient();
+  const { rerender } = render(view(planned));
+  const region = await screen.findByRole('region', { name: 'Planned, in build order' });
+  const cards = within(region).getAllByRole('button');
+  expect(cards.map((card) => card.textContent)).toEqual([
+    expect.stringMatching(/Fireflies.*Parked/u),
+    expect.stringMatching(/Lantern.*Queued/u),
+  ]);
+  fireEvent.click(cards[0]!);
+  expect(open).toHaveBeenCalledOnce();
+  fireEvent.click(cards[1]!);
+  expect(screen.getByText('Chat: Lantern')).toBeTruthy();
+  rerender(view([]));
+  expect(screen.getByText('Nothing scheduled.')).toBeInTheDocument();
+  expect(screen.queryByText(/unavailable/u)).toBeNull();
+});
+
 it.each([false, true])(
   'opens Activity wave tickets in visual order without dependency tags on desktop=%s',
   async (desktop) => {
     const client = new QueryClient();
     const { container } = render(
       <QueryClientProvider client={client}>
-        <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityDesktop={desktop} />
+        <BuildOrder gameId="game" creatorId="owner" activity={{ desktop }} />
       </QueryClientProvider>,
     );
     const card = await screen.findByRole('button', { name: /Road ticket/ });

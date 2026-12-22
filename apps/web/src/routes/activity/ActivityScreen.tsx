@@ -19,7 +19,7 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
-import { activityTime, activityWithPlan } from './activity-order';
+import { activityTime, activityWithPlan, plannedEntries } from './activity-order';
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
@@ -374,9 +374,8 @@ export function ActivityScreen() {
                 key={scopedGameId}
                 gameId={scopedGameId}
                 creatorId={creatorId}
-                presentation="activity"
-                activityMedia={cardMedia}
-                activityDesktop={desktop}
+                planned={plannedEntries(entries)}
+                activity={{ media: cardMedia, desktop }}
                 onActivityTicket={(gameId, ticket, title, order) => {
                   setOpenedPlan({ gameId, order });
                   openTicket(gameId, ticket, title);
@@ -385,7 +384,7 @@ export function ActivityScreen() {
             ) : (
               !loading && (
                 <GlassEmptyState
-                  message={scopedGames.length ? 'Choose a game to view its build order' : 'Build order unavailable'}
+                  message={scopedGames.length ? 'Choose a game to view its build order' : 'Nothing scheduled'}
                   icon={<Icon name="activityBuildOrder" />}
                 />
               )
@@ -440,7 +439,7 @@ const workerStatus = (state: string | undefined) =>
         ? 'Stopped'
         : state === 'ci-wait'
           ? 'Waiting for checks'
-          : state === 'todo'
+          : state === 'queued' || state === 'todo'
             ? 'Queued'
             : 'Working';
 

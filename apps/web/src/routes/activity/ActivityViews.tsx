@@ -4,7 +4,7 @@ import { GlassPane, GlassProgress, GlassSegmented, GlassStatus, GlassTag, GlassW
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
-import { activityWorkingCount } from './activity-order';
+import { activityWorkingCount, plannedEntries } from './activity-order';
 
 export type ActivityEntry = {
   key: string;
@@ -285,12 +285,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
     { label: 'Live', rows: entries.filter(({ bucket }) => bucket === 'you' || bucket === 'work') },
     {
       label: 'Planned, in build order',
-      rows: entries
-        .filter(({ bucket }) => bucket === 'next')
-        .sort(
-          (left, right) =>
-            (left.queuePosition ?? Number.MAX_SAFE_INTEGER) - (right.queuePosition ?? Number.MAX_SAFE_INTEGER),
-        ),
+      rows: plannedEntries(entries),
     },
     { label: 'Done', rows: entries.filter(({ bucket }) => bucket === 'closed') },
   ];

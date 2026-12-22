@@ -78,6 +78,7 @@ export function BuildPanel({
         key={`${gameId}:${creatorId}`}
         gameId={gameId}
         creatorId={creatorId}
+        planned={waitingTasks(workers)}
         onBack={() => setShowBuildOrder(false)}
         onClose={onClose}
       />
@@ -237,6 +238,13 @@ function splitTicket(ticket: string): { gameId: string; ticket: string } | undef
   const separator = ticket.lastIndexOf(':');
   return separator < 0 ? undefined : { gameId: ticket.slice(0, separator), ticket: ticket.slice(separator + 1) };
 }
+
+// The tasks of the open game that have not started, in the order they were filed.
+const waitingTasks = (workers: readonly WorkerBuild[]) =>
+  workers
+    .filter(({ state }) => state === 'queued' || state === 'todo')
+    .map(({ ticket: key, title }) => ({ key, ticket: splitTicket(key)?.ticket ?? key, title, status: 'Queued' }))
+    .sort((left, right) => Number(left.ticket) - Number(right.ticket));
 
 function WorkerRow({ worker, expanded, onToggle }: { worker: WorkerBuild; expanded: boolean; onToggle(): void }) {
   return (
