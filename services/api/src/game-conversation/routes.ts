@@ -317,9 +317,11 @@ export default new Hono<ApiBindings>()
       const begun = beginTurn(deps.db, thread, requestId, message);
       if (begun.message !== message) throw new HttpError(409, 'conversation_request_conflict');
       claimUploads(deps.db, thread, begun.id, attachments);
-      // Only a message sent again has a claim already, and it never counts twice.
-      if (begun.answerClaim === null) requireRate(deps, 'burst', principal.userId);
-      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) requireDailyRoom(deps, begun, noLimit);
+      // A message sent again counts only when its answer failed: then the model is asked once more.
+      if (!begun.reply && !answeringByApp.get(deps)?.has(begun.id)) {
+        requireRate(deps, 'burst', principal.userId);
+        requireDailyRoom(deps, begun, noLimit);
+      }
       return begun;
     })();
     if (turn.reply) return c.json(present(deps, await settle(c, ctx, turn, view), origin));

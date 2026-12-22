@@ -96,11 +96,9 @@ it('sets admins no limit either, and everybody else one outside their own games'
   expect(hasNoLimit({ ownerId: maker }, person('none'))).toBe(true);
 });
 
-it('stops a page that sends by itself until the minute is over, but never a message sent again', async () => {
-  const { deps, answer, send, upload } = await setup();
-  answer.mockRejectedValueOnce(new Error('every backend refused'));
-  expect((await send('m0')).status).toBe(502);
-  for (let sent = 1; sent < 10; sent += 1) expect((await send(`m${sent}`)).status).toBe(200);
+it('stops a page that sends by itself until the minute is over', async () => {
+  const { deps, send, upload } = await setup();
+  for (let sent = 0; sent < 10; sent += 1) expect((await send(`m${sent}`)).status).toBe(200);
   // Pictures count too, even if no message ever comes with them.
   for (let sent = 0; sent < 10; sent += 1) expect((await upload()).status).toBe(201);
   at(30);
@@ -112,9 +110,23 @@ it('stops a page that sends by itself until the minute is over, but never a mess
   // The chat gives the refused message back to its sender, so nothing of it is stored.
   expect(deps.db.select().from(schema.gameConversationTurns).all()).toHaveLength(10);
   expect(deps.db.select().from(schema.gameConversationUploads).all()).toHaveLength(10);
-  expect([(await send('m0')).status, (await send('m1')).status]).toEqual([200, 200]);
   at(60);
   expect([(await send('m10')).status, (await upload()).status]).toEqual([200, 201]);
+});
+
+it('counts a message sent again only when the agent is asked again', async () => {
+  const { answer, send } = await setup();
+  for (let sent = 0; sent < 25; sent += 1) expect((await send('answered')).status).toBe(200);
+  expect(answer).toHaveBeenCalledTimes(1);
+  // A page that keeps sending a message whose answer fails.
+  answer.mockRejectedValue(new Error('every backend refused'));
+  for (let sent = 1; sent < 20; sent += 1) expect((await send('failing')).status).toBe(502);
+  expect((await send('failing')).status).toBe(429);
+  expect(answer).toHaveBeenCalledTimes(20);
+  expect((await send('answered')).status).toBe(200);
+  at(60);
+  answer.mockResolvedValue({ reply: 'Yes.' });
+  expect((await send('failing')).status).toBe(200);
 });
 
 it.each([
