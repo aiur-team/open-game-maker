@@ -3,7 +3,7 @@ import config from './playwright.config';
 
 // The staging tunnel proof (#3315) and the previews on separate sites (#3724), in both engines. Each spec starts its own
 // stack, so no shared web servers.
-const testMatch = ['**/tunnel-preview.spec.ts', '**/live-preview-origins.spec.ts'];
+const testMatch = ['**/tunnel-preview.spec.ts', '**/live-preview-origins.spec.ts', '**/zz-webkit.spec.ts'];
 
 export default defineConfig({
   ...config,

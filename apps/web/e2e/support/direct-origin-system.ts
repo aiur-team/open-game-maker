@@ -58,6 +58,9 @@ async function tlsOptions(directory: string) {
   return { key: await readFile(key), cert: await readFile(cert) };
 }
 
+/** Throwaway, for the WebKit measurement of #3812. */
+export const edgeLog: [number, string][] = [];
+
 async function listen(server: Server): Promise<number> {
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject).listen(0, '127.0.0.1', resolve);
@@ -72,6 +75,12 @@ function forward(input: IncomingMessage, output: ServerResponse, upstream: strin
   // The local Workers runtime speaks TLS with a throwaway certificate.
   const options = { method: input.method, path: input.url, headers, rejectUnauthorized: false };
   const stream = send(target, options, (response) => {
+    const { pathname, searchParams } = new URL(input.url ?? '', 'https://edge.test');
+    if (process.env.ZZ_LOG && /^\/blobs\/|\/asset-pass$/u.test(pathname))
+      edgeLog.push([
+        Date.now(),
+        `server ${input.method} ${pathname.slice(-6)} pass=${searchParams.has('ogm_pass')} range=${input.headers.range ?? '-'} mode=${String(input.headers['sec-fetch-mode'] ?? '-')} -> ${response.statusCode} ${String(response.headers['content-range'] ?? '-')} acao=${String(response.headers['access-control-allow-origin'] ?? '-')}`,
+      ]);
     output.writeHead(response.statusCode ?? 502, response.headers);
     response.pipe(output);
   });

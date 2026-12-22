@@ -228,11 +228,10 @@ test('a preview plays under Tasks', async ({ world, device }) => {
   await page.goto(`${world.stack.appOrigin}/all`);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Tasks, .* open$/u }).click();
-  /* A tap that waits for nothing. click() waits for two equal frames, and on a busy machine WebKit took over a minute. */
   await page
     .getByRole('dialog', { name: 'Tasks' })
     .getByRole('button', { name: /ticket 77/u })
-    .dispatchEvent('click');
+    .click();
   await expectGame(page, previewCard(page), world.stack);
 });
 
