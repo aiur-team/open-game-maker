@@ -203,11 +203,11 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
   entry.type('phine', true);
   expect(entry.input.value).toBe('Jos\u00e9phine');
   expect(shown()).toBe('Josep');
-  expect(entry.press('Enter', { isComposing: true }).defaultPrevented).toBe(false);
-  /* Safari ends the word first and then reports the Enter that ended it. */
+  /* The Enter that ends the word. Safari reports it after the end. */
+  expect(entry.press('Enter', { keyCode: 229, isComposing: true }).defaultPrevented).toBe(false);
   expect(entry.press('Enter', { keyCode: 229 }).defaultPrevented).toBe(false);
   /* An Escape that ends the word and is held doesn't cancel the name. */
-  entry.press('Escape', { isComposing: true });
+  entry.press('Escape', { keyCode: 229, isComposing: true });
   entry.press('Escape', { repeat: true });
   expect(entry.result).not.toHaveBeenCalled();
 
@@ -216,6 +216,13 @@ it('leaves a word alone while a phone keyboard composes it, and shows what count
   expect(entry.input.value).toBe('Josep');
   entry.press('Enter');
   expect(entry.result).toHaveBeenCalledExactlyOnceWith('Josep');
+});
+
+it("takes Android's Done before the word is ended", () => {
+  const entry = open(NAME, { input: 'touch' });
+  entry.type('Zo\u00eb', true);
+  expect(entry.press('Enter', { keyCode: 13, isComposing: true }).defaultPrevented).toBe(true);
+  expect(entry.result).toHaveBeenCalledExactlyOnceWith('Zoe');
 });
 
 it("asks for a tap until the phone's keyboard is there, and keeps to the room above it", () => {

@@ -55,8 +55,9 @@ export function createTextEntryHands({ view, model, press, finish, onKeyboard }:
       else use('gamepad');
     },
     onKey(event: KeyboardEvent) {
-      // Safari ends the composition before the Enter that ended it, and marks that key with 229.
-      if (event.isComposing || event.keyCode === 229) return;
+      // A keyboard that uses a key itself, such as the Enter that ends a word, marks it with 229. Android's Done is an
+      // Enter of its own, and can come before the word is ended.
+      if (event.keyCode === 229) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!event.repeat) finish(null);

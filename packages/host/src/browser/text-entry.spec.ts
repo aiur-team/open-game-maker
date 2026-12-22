@@ -178,8 +178,11 @@ test('takes a word that a phone keyboard composes once, and in plain letters', a
   await phone.send('Input.insertText', { text: 'Zo\u00ebbellastar' });
   await expect(field).toHaveValue('Zoebellast');
   await expect(dialog.locator('.ogm-text-entry-echo')).toBeHidden();
-  await dialog.getByRole('button', { name: 'Done' }).tap();
-  await expect(result).toHaveText('Zoebellast');
+  // Android's Done is an Enter that can come before the word is ended.
+  await page.keyboard.press('Control+A');
+  await phone.send('Input.imeSetComposition', { text: 'Zo\u00eb', selectionStart: 3, selectionEnd: 3 });
+  await page.keyboard.press('Enter');
+  await expect(result).toHaveText('Zoe');
 });
 
 /** What a phone does when its keyboard opens: less of the page is left to see. */
