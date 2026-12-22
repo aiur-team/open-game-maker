@@ -85,11 +85,17 @@ function argsOf(argv: string[]): Record<string, string> {
   for (let i = 0; i < argv.length; i += 2) {
     const key = argv[i],
       value = argv[i + 1];
-    if (!key || !['--repo', '--db', '--game', '--build', '--attention'].includes(key) || !value || key in args)
+    if (
+      !key ||
+      !['--repo', '--db', '--game', '--build', '--since', '--attention'].includes(key) ||
+      !value ||
+      key in args
+    )
       throw new Error('invalid arguments');
     args[key] = value;
   }
   if (!args['--repo'] || (args['--build'] && !args['--game'])) throw new Error('invalid arguments');
+  if (args['--since'] && !Number.isFinite(Date.parse(args['--since']))) throw new Error('invalid arguments');
   return args;
 }
 
@@ -121,6 +127,8 @@ async function main(): Promise<number> {
     return 2;
   }
   const repo = args['--repo']!;
+  // A check that something asked for at this time needs a result from after it.
+  const since = args['--since'] ? Date.parse(args['--since']) : 0;
   try {
     let repairPending = !retryPendingRepairs(repo, attention);
     const holds = healthHolds();
@@ -182,7 +190,7 @@ async function main(): Promise<number> {
       for (const role of row.roles)
         for (const device of devices) {
           const key = { game: row.id, build: build!, release: row.releaseId || '', role, device };
-          const cached = state.result(key);
+          const cached = state.result(key, since);
           if (cached) {
             if (cached.status === 'failed') {
               if (!(await state.isCurrent())) return 75;

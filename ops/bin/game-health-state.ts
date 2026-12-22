@@ -187,7 +187,8 @@ export class HealthState {
     renameSync(temporary, path);
   }
 
-  result(key: HealthKey): HealthResult | undefined {
+  /** The saved result, unless the game has to be opened again. A pass from before `since` does not count. */
+  result(key: HealthKey, since = 0): HealthResult | undefined {
     const result = this.read<HealthResult>(this.path('pair', key));
     if (
       !result ||
@@ -200,6 +201,7 @@ export class HealthState {
     if (result.status === 'failed' && typeof result.details !== 'string') return undefined;
     if (result.status !== 'failed' && (Date.now() < result.checkedAt || Date.now() - result.checkedAt >= 86_400_000))
       return undefined;
+    if (result.status !== 'failed' && result.checkedAt < since) return undefined;
     if (result.status !== 'failed' && result.provisioned !== sessionFiles(key.game, key.role)) return undefined;
     return result;
   }

@@ -89,13 +89,15 @@ async function main(): Promise<void> {
       )?.value ?? 0;
     const activations = db
       .prepare(
-        `select e.id as n, e.game_id as gameId, e.game_slug as slug, g.release_state as state, g.delisted_at as delisted
+        `select e.id as n, e.game_id as gameId, e.game_slug as slug, e.created_at as createdAt,
+        g.release_state as state, g.delisted_at as delisted
       from game_health_events e left join games g on g.id = e.game_id where e.id > ? order by e.id`,
       )
       .all(activationCursor) as {
       n: number;
       gameId: string;
       slug: string | null;
+      createdAt: string;
       state: string | null;
       delisted: string | null;
     }[];
@@ -109,7 +111,8 @@ async function main(): Promise<void> {
         )
           throw new Error('could not report unavailable activation');
       } else {
-        check(health, ['--repo', repo, '--game', activation.gameId], lock.fd, api);
+        // Nothing about the game itself changed after a refused publish, so an earlier pass would still count.
+        check(health, ['--repo', repo, '--game', activation.gameId, '--since', activation.createdAt], lock.fd, api);
       }
     });
     if (releaseStatus === 1 || activationStatus === 1) throw new Error('health run did not finish');

@@ -32,6 +32,7 @@ import {
   healthRequestFailure,
   healthRoleMatches,
   healthFrameBuildMatches,
+  hostCouldCause,
   recordCaptureInterval,
   capturesStarved,
   redactHealthText,
@@ -46,6 +47,7 @@ import {
   scopedPlayDocument,
   scopedPlayTarget,
 } from '../../qa-play-route.js';
+import { openGameLink } from '../../qa-game-link.js';
 import { tapGameStep } from '../../qa-tap-path.js';
 import { healthChromiumDns } from '../../qa-health-dns.js';
 import { measureBlankFrameRate, measureRenderedFrameRate } from '../../qa-frame-control.js';
@@ -680,10 +682,10 @@ export const command: GmCommand = {
           await page
             .getByRole('dialog', { name: /^(Paused|Game menu|Menu)$/u })
             .waitFor({ state: 'visible', timeout: 15_000 });
-          const retryVisible = await tryAgainVisible();
-          const finalBridge = await sampleBridge();
-          if (finalBridge === 'error') failures.push('bridge error');
-          if (retryVisible) failures.push('the shell shows Try again');
+          if (await tryAgainVisible()) failures.push('the shell shows Try again');
+          if ((await sampleBridge()) === 'error') failures.push('bridge error');
+          const link = { app, games, gameId, buildId };
+          if (role === 'player') await openGameLink(context, link, !!flags['expect-build'], httpResponses);
         } catch (error) {
           failures.push(clean(error instanceof Error ? error.message.split('\n')[0]! : String(error)));
           // A game can report its error immediately before the shell displays Try again.
@@ -705,9 +707,7 @@ export const command: GmCommand = {
             failures.push('an HTTP resource error had no attributable response');
           if (
             failures.length > 0 &&
-            failures.every((failure) =>
-              /^(?:game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?)$/u.test(failure),
-            ) &&
+            failures.every(hostCouldCause) &&
             httpResponses.every(
               (response) =>
                 response.optional ||

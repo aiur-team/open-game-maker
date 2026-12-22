@@ -214,6 +214,13 @@ export function healthRoleMatches(
   return role === 'admin' && me.platformRole === 'admin';
 }
 
+/** A starved host fails in these ways as well, so its frame rate is measured again before they count for the game. */
+export function hostCouldCause(failure: string): boolean {
+  return /^(?:(?:the link to the )?game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?)$/u.test(
+    failure,
+  );
+}
+
 /** Paths in diagnostics must not expose scoped artifact grants or query-string credentials. */
 export function healthResource(raw: string): string {
   try {

@@ -25,6 +25,7 @@ c.execute("create table builds (id text, game_id text, status text, created_at t
 c.execute('create table branches (game_id text, name text, latest_build_id text)')
 c.execute('create table releases (id text, game_id text, build_id text, snapshot_id text)')
 c.execute('create table override_snapshots (id text, game_id text, build_id text)')
+c.execute('create table app_meta (key text, value text)')
 c.executemany('insert into games (id, slug, delisted_at) values (?, ?, null)',
               [('g_ok', 'ok'), ('g_bad', 'bad'), ('g_qa', 'qa-review'), ('g_new', 'new')])
 c.execute("insert into games (id, slug, delisted_at, visibility) values ('g_fam', 'fam', null, 'private')")
@@ -37,9 +38,9 @@ c.executemany('insert into builds (id, game_id, status, created_at) values (?, ?
   ('build_noslug', 'g_noslug', 'tested', '2026-11-21')])
 c.executemany("insert into branches values (?, 'main', ?)", [
   ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam')])
-c.execute("insert into releases values ('release_old', 'g_ok', 'build_old', 'snapshot_old')")
-c.execute("insert into override_snapshots values ('snapshot_old', 'g_ok', 'build_old')")
-c.execute("update games set published_release_id = 'release_old' where id = 'g_ok'")
+c.execute("insert into releases values ('release_new', 'g_ok', 'build_new', 'snapshot_new')")
+c.execute("insert into override_snapshots values ('snapshot_new', 'g_ok', 'build_new')")
+c.execute("update games set published_release_id = 'release_new' where id = 'g_ok'")
 c.commit()
 PY
 
@@ -283,14 +284,7 @@ rc=$?
 set -e
 assert_eq 64 "$rc" 'an empty build id is refused, never replaced by the latest build'
 
-# The release pointer is authoritative when the artifact release gate is enabled.
-cp "$scratch/env/api.env" "$scratch/original-api.env"
-printf "OGM_ARTIFACT_RELEASE_GATE=false\n  OGM_ARTIFACT_RELEASE_GATE = 'true'  \n" >> "$scratch/env/api.env"
-: > "$scratch/calls"
-"$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
-assert_eq "qa play-check g_ok build_old --out $stack/assets-local/review/app/play-check/build_old" "$(cat "$scratch/calls")" \
-  'the release sweep does not play the editor head or candidate'
-mv "$scratch/original-api.env" "$scratch/env/api.env"
+source "$test_dir/fixtures/qa-game-play-version.sh"
 
 # A release verdict belongs to only that build and ignores unrelated global smoke checks.
 : > "$scratch/calls"

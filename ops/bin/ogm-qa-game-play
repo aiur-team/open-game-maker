@@ -428,12 +428,18 @@ def select_play_builds(conn, args, release_check, release_gate):
         if not rows:
             print('ogm-qa-game-play: the requested candidate build is not available', file=sys.stderr)
         return rows, 0 if rows else HOST_PROBLEM
-    if release_gate:
-        pointer = """select r.build_id from releases r join override_snapshots s on s.id = r.snapshot_id
-                     and s.game_id = g.id and s.build_id = r.build_id
-                     where r.id = g.published_release_id and r.game_id = g.id"""
-    else:
-        pointer = "select br.latest_build_id from branches br where br.game_id = g.id and br.name = 'main'"
+    pointer = """select r.build_id from releases r join override_snapshots s on s.id = r.snapshot_id
+                 and s.game_id = g.id and s.build_id = r.build_id
+                 where r.id = g.published_release_id and r.game_id = g.id"""
+    if not release_gate:
+        # The rule of `playerBuild` in the API: players of a public game get its live release, because main may hold a
+        # version whose release was refused. Any other game plays main's version.
+        pointer = f"""coalesce(({pointer} and g.visibility = 'listed'
+                     and exists (select 1 from builds rb where rb.id = r.build_id and rb.game_id = g.id
+                       and rb.status = 'tested' and rb.artifact = 'present')
+                     and not exists (select 1 from app_meta m where m.key = 'game-failed-release:' || r.id
+                       or (m.key = 'game-release-check:' || r.build_id and m.value = 'failed'))),
+                   (select br.latest_build_id from branches br where br.game_id = g.id and br.name = 'main'))"""
     rows = conn.execute(
         f"""select g.id, g.slug, b.id from games g left join builds b on b.id = ({pointer})
             and b.game_id = g.id and b.status = 'tested' and b.artifact = 'present'

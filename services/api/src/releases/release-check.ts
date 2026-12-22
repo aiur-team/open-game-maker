@@ -30,6 +30,7 @@ import {
   skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact } from './artifact.js';
+import { checkAfterRefusal } from './refused-release.js';
 import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
@@ -158,6 +159,7 @@ function updatePublishResult(
     .set({ publishResult: result })
     .where(and(eq(schema.publishChecks.buildId, buildId), eq(schema.publishChecks.publishResult, 'pending')))
     .run();
+  if (updated.changes > 0 && result === 'failed') checkAfterRefusal(deps, buildId);
   return updated.changes > 0;
 }
 
