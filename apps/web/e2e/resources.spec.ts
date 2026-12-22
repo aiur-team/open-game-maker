@@ -6,8 +6,9 @@ import { artifactShot } from './support/artifact-shot';
 import { boardAsset, openShell } from './support/editor-shell';
 
 // Resources (#2158), fed the samples of its boards in docs/design/ux-canvas/project/: SettingsModels2158Resources,
-// Resources and SettingsModels2158Admin. The stills go through `gm design compare`.
-test.use({ deviceScaleFactor: 1, timezoneId: 'America/Los_Angeles', serviceWorkers: 'block' });
+// Resources and SettingsModels2158Admin. The stills go through `gm design compare`, so both sizes are plain windows as
+// the boards are: Chromium spaces text differently on an emulated phone.
+test.use({ deviceScaleFactor: 1, isMobile: false, timezoneId: 'America/Los_Angeles', serviceWorkers: 'block' });
 
 /** Answers the page's own reads and notes every path asked for, so a test can say what was never fetched. */
 async function serve(page: Page, energy: object, platformRole: 'admin' | 'none' = 'none') {
@@ -98,12 +99,19 @@ test('Admin > Resources lists the order work picks its model in, with what each 
     ['claude@second', /1.*Second.*\$200 \/ mo.*90%/u],
     ['codex@gamebuilder', /2.*Gamebuilder.*\$200 \/ mo.*50%/u],
     ['claude@default', /3.*Default.*\$200 \/ mo.*74%/u],
-    ['openrouter:anthropic/claude-sonnet-5', /4.*OpenRouter.*Pay per use.*\?/u],
+    ['openrouter:anthropic/claude-sonnet-5', /4.*OpenRouter.*sonnet-5.*Pay per use.*\?/u],
   ];
   for (const [index, [route, text]] of wanted.entries()) {
     await expect(rows.nth(index)).toHaveAccessibleName(route);
     await expect(rows.nth(index)).toContainText(text);
   }
+  // A long class name must not squeeze the login out of its row.
+  const cut = await rows
+    .locator('.t > span:first-child')
+    .evaluateAll((names) =>
+      names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
+    );
+  expect(cut).toEqual([]);
   await shot('admin');
   await order.screenshot({ path: info.outputPath('admin-priority.png') });
   await page

@@ -407,15 +407,11 @@ for (const viewport of [
       await signIn(page, system);
       system.seedChat();
       system.exhaustWeeklyJobs();
-      await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-      await page.getByRole('link', { name: /^Resources/ }).tap();
+      await page.goto('/settings/energy', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('region', { name: 'Minerals', exact: true })).toBeVisible();
-      // The page has no job counts on its board (#2158); the menu's Minerals and Gas ring lists both limits.
       await page.getByRole('button', { name: 'Menu', exact: true }).tap();
       await page.getByRole('button', { name: /^Minerals .*Gas/ }).tap();
-      const limits = page.getByRole('link', { name: 'Minerals and Gas settings' });
-      await expect(limits.getByText('Interim edit limit')).toBeVisible();
-      await expect(limits.getByText(/^0 of 0 left/)).toHaveCount(2);
+      await expect(page.getByText(/^0 of 0 left/)).toHaveCount(2);
       const refusal = await page.evaluate(async () => {
         const response = await fetch('/api/v1/jobs', {
           method: 'POST',

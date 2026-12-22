@@ -141,7 +141,7 @@ const priority: AgentPriorityView = {
   routes: [
     { backend: 'claude', account: 'second', model: null, leftPercent: 90, planUsdPerMonth: 200 },
     { backend: 'codex', account: null, model: 'gpt-6.1-terra', leftPercent: null, planUsdPerMonth: null },
-    { backend: 'openrouter', account: null, model: 'claude-sonnet-5', leftPercent: 0, planUsdPerMonth: null },
+    { backend: 'openrouter', account: null, model: 'anthropic/claude-sonnet-5', leftPercent: 0, planUsdPerMonth: null },
   ],
 };
 
@@ -287,12 +287,12 @@ describe('the priority order on Admin > Resources (#2158)', () => {
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
       'claude@second',
       'codex:gpt-6.1-terra',
-      'openrouter:claude-sonnet-5',
+      'openrouter:anthropic/claude-sonnet-5',
     ]);
     expect(rows.map((row) => row.textContent)).toEqual([
       '1Second$200 / mo90%',
       '2gpt-6.1-terra?',
-      '3OpenRouterclaude-sonnet-5Pay per use0%',
+      '3OpenRoutersonnet-5Pay per use0%',
     ]);
     expect(within(rows[0]!).getByRole('img', { name: 'Claude' })).toBeVisible();
     // Nothing left is an empty meter; nothing known is not a meter at all.

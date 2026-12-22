@@ -58,6 +58,11 @@
   overflow-y: auto;
 }
 
+/* A named time zone puts a phone card's reset on two lines: break before the time, not inside it. */
+.ogm-board .rs-reset {
+  text-wrap: balance;
+}
+
 /* Settings > Resources: the body flows on the settings page, whose ground, header and scroll it keeps. Its inks follow
    the theme there, except on game art, which stays dark in both. */
 .ogm-board.rs-settings {

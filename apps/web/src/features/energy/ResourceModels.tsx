@@ -154,6 +154,9 @@ export function ModelPriority() {
   );
 }
 
+// The logo already names the model, so its pill drops that part: "anthropic/claude-sonnet-5" reads "sonnet-5".
+const className = (model: string) => model.replace(/^.*\//u, '').replace(/^(?:claude|codex)-/u, '');
+
 function PriorityRow({ position, route }: { position: number; route: Route }) {
   const { backend, account, model, leftPercent, planUsdPerMonth } = route;
   const name = [backend, account && `@${account}`, model && `:${model}`].filter(Boolean).join('');
@@ -168,7 +171,7 @@ function PriorityRow({ position, route }: { position: number; route: Route }) {
       <div className="grow">
         <div className="t">
           <span>{label}</span>
-          {model && <span className="pill sm-route-class">{model}</span>}
+          {model && <span className="pill sm-route-class">{className(model)}</span>}
           {plan && <small>{plan}</small>}
           <span className="n">{leftPercent === null ? '?' : `${leftPercent}%`}</span>
         </div>
