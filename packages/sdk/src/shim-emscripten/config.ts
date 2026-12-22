@@ -2,6 +2,7 @@
 import { z } from 'zod/mini';
 import type { ImportedSaveCompatibility } from '@ogm/contracts';
 import { isPortableRelativeFile } from '../external/storage/memfs.js';
+import { prebuiltKeys } from './prebuilt-keys.js';
 
 const sha256 = z.string().check(z.regex(/^[a-f0-9]{64}$/u));
 const runtimePath = z.string().check(z.maxLength(256), z.refine(isLocalPath, 'Expected a relative POSIX path'));
@@ -115,17 +116,23 @@ const emscriptenNativeConfigV1Schema = z
     }),
   );
 
+// The physical Escape opens the host menu, so a host button may still press the engine's Escape.
+const engineKey = {
+  code: z.string().check(z.regex(/^[a-zA-Z][a-zA-Z0-9]{0,31}$/u)),
+  key: z.string().check(z.minLength(1), z.maxLength(32)),
+  keyCode: boundedInt(1, 255),
+};
+const stickKey = z.strictObject(engineKey);
+
 const emscriptenPrebuiltConfigV1Schema = z
   .strictObject({
     ...common,
     input: z.record(
       z.string().check(z.regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,31}$/u)),
-      z.strictObject({
-        kind: z.literal('key'),
-        code: z.string().check(z.regex(/^[a-zA-Z][a-zA-Z0-9]{0,31}$/u)),
-        key: z.string().check(z.minLength(1), z.maxLength(32)),
-        keyCode: boundedInt(1, 255),
-      }),
+      z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('key'), ...engineKey }),
+        z.strictObject({ kind: z.literal('stick'), up: stickKey, down: stickKey, left: stickKey, right: stickKey }),
+      ]),
     ),
     runtime: z.strictObject({
       kind: z.literal('prebuilt'),
@@ -190,22 +197,17 @@ const emscriptenPrebuiltConfigV1Schema = z
           message: 'Stage source and output directories must be separate',
         });
       }
-      const bindings = Object.entries(input);
-      if (
-        bindings.length > 31 ||
-        bindings.some(
-          ([action, key]) => action === emscriptenPauseAction || key.code === 'Escape' || key.keyCode === 27,
-        )
-      ) {
+      if (Object.keys(input).length > 31 || Object.hasOwn(input, emscriptenPauseAction)) {
         ctx.addIssue({
           code: 'custom',
           path: ['input'],
           message: 'Host pause is reserved and at most 31 game actions are allowed',
         });
       }
+      const keys = prebuiltKeys(input);
       if (
-        new Set(bindings.map(([, key]) => key.code)).size !== bindings.length ||
-        new Set(bindings.map(([, key]) => key.keyCode)).size !== bindings.length
+        new Set(keys.map(({ code }) => code)).size !== keys.length ||
+        new Set(keys.map(({ keyCode }) => keyCode)).size !== keys.length
       ) {
         ctx.addIssue({ code: 'custom', path: ['input'], message: 'Duplicate key binding' });
       }

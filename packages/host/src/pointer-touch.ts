@@ -45,6 +45,7 @@ export class PointerTouch {
     private readonly begin: () => void,
     private readonly send: (contacts: TouchContact[]) => void,
     signal: AbortSignal,
+    private readonly types: readonly string[] = ['touch'],
   ) {
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       surface.addEventListener(type, (event) => this.accept(event), { capture: true, signal });
@@ -59,9 +60,15 @@ export class PointerTouch {
   }
 
   flush(): void {
+    const contacts = this.take();
+    if (contacts.length) this.send(contacts);
+  }
+
+  /** Hand over the contacts waiting for the next flush. */
+  take(): TouchContact[] {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.pending.length) this.send(this.pending.splice(0));
+    return this.pending.splice(0);
   }
 
   private enqueue(contact: TouchContact): void {
@@ -71,7 +78,7 @@ export class PointerTouch {
   }
 
   private accept(event: PointerEvent): void {
-    if (event.pointerType !== 'touch' || !this.enabled()) return;
+    if (!this.types.includes(event.pointerType) || !this.enabled()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const id = event.pointerId;

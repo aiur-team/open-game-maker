@@ -37,4 +37,15 @@ describe('openDb', () => {
     expect(sqlite.pragma('journal_mode', { simple: true })).toBe('memory');
     sqlite.close();
   });
+
+  it('opens serialized bytes as a private copy', () => {
+    const original = openDb(':memory:').sqlite;
+    original.exec("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('kept')");
+    const bytes = original.serialize();
+    const [first, second] = [openDb(bytes).sqlite, openDb(bytes).sqlite];
+    first.exec("INSERT INTO notes VALUES ('only in the first copy')");
+    const count = (db: typeof first) => db.prepare('SELECT count(*) FROM notes').pluck().get();
+    expect([count(first), count(second), count(original)]).toEqual([2, 1, 1]);
+    expect(second.pragma('foreign_keys', { simple: true })).toBe(1);
+  });
 });

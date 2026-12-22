@@ -1,5 +1,5 @@
 import type { GameManifest } from '@ogm/contracts/game';
-import { POINTER_CONTROLS_CAPABILITY, TOUCH_CONTROLS_CAPABILITY } from '@ogm/contracts/input';
+import { POINTER_CONTROLS_CAPABILITY, TOUCH_CONTROLS_CAPABILITY, TOUCH_SURFACE_CAPABILITY } from '@ogm/contracts/input';
 
 import type { SdkHostApi } from './host-api.js';
 
@@ -17,7 +17,10 @@ export function configureHostCapabilities(
   if (error) throw error;
 }
 
-/** The pointer control set needs host support when a game runs inside an interactive frame. */
+/**
+ * Control sets that need host support when a game runs inside an interactive frame. An older host refuses the manifest
+ * of a set it does not know, and the player would only see the start time out, so the game has to say it first.
+ */
 export function missingPointerControls(
   capabilities: ReadonlySet<string>,
   inputs: GameManifest['inputs'],
@@ -27,5 +30,7 @@ export function missingPointerControls(
     return new Error('This game requires an Open Game Maker host with pointer controls.');
   if (sets.some((set) => set.touchEvents) && !capabilities.has(TOUCH_CONTROLS_CAPABILITY))
     return new Error('This game requires an Open Game Maker host with touch contacts.');
+  if (sets.some((set) => set.touchEvents && !set.pointer) && !capabilities.has(TOUCH_SURFACE_CAPABILITY))
+    return new Error('This game needs a newer version of Open Game Maker. Reload and try again.');
   return undefined;
 }

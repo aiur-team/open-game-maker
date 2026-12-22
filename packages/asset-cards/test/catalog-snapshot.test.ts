@@ -128,10 +128,10 @@ async function searchFresh(root: string, query: CatalogQuery, limit: number) {
   );
 }
 
-async function inMemory(root: string, query: CatalogQuery, limit: number): Promise<string[]> {
-  const index = await loadIndex(root);
-  const catalogue = await loadCatalog(root, index);
-  return searchCatalogPage(catalogue, query, limit, undefined, false).assets.map((asset) => JSON.stringify(asset));
+async function inMemory(root: string): Promise<(query: CatalogQuery, limit: number) => string[]> {
+  const catalogue = await loadCatalog(root, await loadIndex(root)); // Loading per query was most of the test (#3249).
+  return (query, limit) =>
+    searchCatalogPage(catalogue, query, limit, undefined, false).assets.map((asset) => JSON.stringify(asset));
 }
 
 describe('persisted catalogue search snapshot', () => {
@@ -164,14 +164,14 @@ describe('persisted catalogue search snapshot', () => {
 
   it('returns exactly the in-memory catalogue results, with full assets and cards', async () => {
     const root = library();
+    const expected = await inMemory(root);
     for (const query of QUERIES) {
       for (const limit of [2, 10]) {
-        const expected = await inMemory(root, query, limit);
         const hits = await searchCatalogue(root, query, limit);
         expect(
           hits.map((hit) => JSON.stringify(hit.asset)),
           JSON.stringify({ query, limit }),
-        ).toEqual(expected);
+        ).toEqual(expected(query, limit));
       }
     }
     expect(existsSync(join(root, CATALOG_SNAPSHOT_PATH))).toBe(true);
@@ -226,7 +226,7 @@ describe('persisted catalogue search snapshot', () => {
     chmodSync(join(root, 'index'), 0o555);
     const warn = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     const hits = await searchCatalogue(root, { words: 'orc' }, 10);
-    expect(hits.map((hit) => JSON.stringify(hit.asset))).toEqual(await inMemory(root, { words: 'orc' }, 10));
+    expect(hits.map((hit) => JSON.stringify(hit.asset))).toEqual((await inMemory(root))({ words: 'orc' }, 10));
     expect(
       warn.mock.calls.some(
         ([, options]) => (options as { code?: string })?.code === 'OGM_CATALOG_SNAPSHOT_NOT_WRITTEN',

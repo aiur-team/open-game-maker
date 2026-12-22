@@ -24,7 +24,14 @@ export const emscriptenAdapter = {
     const actions = Object.fromEntries(
       Object.entries(config.input).map(
         ([action, binding]) =>
-          [action, binding.kind === 'pad-axis' ? 'axis' : binding.kind === 'pad-stick' ? 'stick' : 'button'] as const,
+          [
+            action,
+            binding.kind === 'pad-axis'
+              ? 'axis'
+              : binding.kind === 'pad-stick' || binding.kind === 'stick'
+                ? 'stick'
+                : 'button',
+          ] as const,
       ),
     );
     return {
