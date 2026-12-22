@@ -1,5 +1,5 @@
 import type { DesignDoc } from '@ogm/contracts';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { currentPublishedBuild, playerBuild } from '../artifacts/published.js';
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { publishedSnapshot } from '../design/published-snapshot.js';
@@ -29,18 +29,22 @@ export async function capturePlayableBuild(
       ...(publicAccess && source.releaseId ? { playableReleaseId: source.releaseId } : {}),
     };
   }
-  if (currentPublishedBuild(deps, gameId) !== buildId) return {};
+  const current = playerBuild(deps, gameId);
+  if (current?.buildId !== buildId) return {};
   const game = () =>
     deps.sqlite
       .prepare<[string], { published_release_id: string | null }>('SELECT published_release_id FROM games WHERE id = ?')
       .get(gameId);
   const releaseId = game()?.published_release_id ?? null;
-  const playableReleaseId = deps.config.artifactReleaseGate ? releaseId : null;
+  const main = resolveBranch(deps.sqlite, gameId, 'main');
+  // While main still has the players' build, an editor shares main's design, unpublished changes included.
+  const sharesMain = canEdit && !deps.config.artifactReleaseGate && main.latestBuildId === buildId;
+  const playableReleaseId = current.released && !sharesMain ? releaseId : null;
   const capturedAt = new Date().toISOString();
   const source = getDesignRuntime(deps).source;
-  const design = deps.config.artifactReleaseGate
+  const design = playableReleaseId
     ? await publishedSnapshot(deps, source, gameId, buildId)
-    : await snapshotAt(deps.sqlite, source, resolveBranch(deps.sqlite, gameId, 'main').id);
+    : await snapshotAt(deps.sqlite, source, main.id);
   if (
     design.buildId !== buildId ||
     currentPublishedBuild(deps, gameId) !== buildId ||

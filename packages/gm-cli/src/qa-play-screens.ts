@@ -2,8 +2,6 @@
  * The Back rule of the play check (#2180): every screen but the title and live play shows the host Back, and the game
  * menu has Leave game.
  */
-import { hostControl } from '@ogm/gm-verify';
-
 import { tapGameStep } from './qa-tap-path.js';
 
 type Page = Parameters<typeof tapGameStep>[0];
@@ -75,8 +73,8 @@ export async function walkBackScreens(
   const results: ScreenResult[] = [];
   const game = page.frameLocator('.game-frame iframe');
   for (const { id, tap } of screens) {
-    /* A path ending on the host's own control opens a host screen, not a game screen. */
-    if (hostControl(page, tap.at(-1)!)) continue;
+    /* A path ending on the host's own Confirm, Back or keyboard opens a host screen, not a game screen. */
+    if (/^(?:host:(?:confirm|cancel)$|type:)/u.test(tap.at(-1)!)) continue;
     if (Date.now() >= options.deadline) {
       results.push({ id, back: null, why: 'out of time' });
       continue;

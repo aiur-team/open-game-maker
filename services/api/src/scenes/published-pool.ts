@@ -7,8 +7,8 @@ import { buildDir, isComplete, resolveFile } from '@ogm/games-host/layout';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
-import { inspectGrant } from '../artifacts/grants.js';
+import { recentlySupersededBuild } from '../artifacts/published.js';
+import { canPlayBuild, inspectGrant } from '../artifacts/grants.js';
 import type { GameRow } from '../games/games.js';
 import { sceneGameSlugs } from './identity.js';
 import { MAX_POOL_BYTES, SCENE_POOL_FILE } from './packaged-pool.js';
@@ -37,16 +37,16 @@ export async function publishedScenePool(
   deps: AppDeps,
   game: GameRow,
   build: string | undefined,
-  userId: string,
+  principal: Parameters<typeof canPlayBuild>[2],
   token?: string,
 ): Promise<Pool> {
   if (!build) throw new HttpError(404, 'build_not_found');
-  if (!servesBuild(deps, game.id, build)) {
+  if (!canPlayBuild(deps, game, principal, build)) {
     const grant = token ? await inspectGrant(deps, token, game.id, build) : undefined;
     if (
       !grant?.allowed ||
       grant.kind !== 'player' ||
-      grant.userId !== userId ||
+      grant.userId !== principal.userId ||
       (!grant.snapshotBound && !recentlySupersededBuild(deps, game.id, build))
     )
       throw new HttpError(404, 'build_not_found');

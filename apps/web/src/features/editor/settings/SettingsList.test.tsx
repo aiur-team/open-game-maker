@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ControlDecl, EditorCategory, EditorCommand } from '@ogm/contracts/browser';
+import type { ControlDecl, EditorCategory, EditorCommand, Patch } from '@ogm/contracts/browser';
 
 import type { ArenaControls } from '../arena';
 import type { GameFrameController } from '../frame';
@@ -119,6 +119,7 @@ describe('the settings of a category', () => {
     fireEvent.pointerUp(slider('Speed'));
     expect(onCommand).not.toHaveBeenCalled();
     expect(applyDesign.mock.lastCall?.[1].globals['game.speed']).toBe(1);
+    expect(applyDesign.mock.lastCall?.[2]).toEqual([{ op: 'replace', path: ['globals', 'game.speed'], value: 1 }]);
   });
 
   it.each([
@@ -155,6 +156,90 @@ describe('the settings of a category', () => {
     update();
     await wait(100);
     expect(slider('Speed').value).toBe('1');
+  });
+});
+
+describe('a setting the running game has another value for than the design', () => {
+  const options = ['Easy', 'Hard'].map((label) => ({ value: label.toLowerCase(), label }));
+  const mode = declare('game.mode', 'Mode', { kind: 'choice', options }, 'easy');
+  const inDesign: Record<string, unknown> = { 'game.speed': 4, 'game.ai': true, 'game.mode': 'hard' };
+  const inGame = { 'game.speed': 1, 'game.ai': false, 'game.mode': 'easy' };
+  const tapSwitch = () => fireEvent.click(screen.getByRole('switch', { name: 'Enemy AI' }));
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const isOn = (role: string, name: string, state: string) =>
+    screen.getByRole(role, { name }).getAttribute(state) === 'true';
+  const shown = () => ({
+    'game.speed': Number(slider('Speed').value),
+    'game.ai': isOn('switch', 'Enemy AI', 'aria-checked'),
+    'game.mode': options.find(({ label }) => isOn('button', label, 'aria-pressed'))?.value,
+  });
+
+  /** A game with settings in its own save: it takes what a change names, and reports what it has. */
+  function openBeside(values: Record<string, unknown>) {
+    const editor = openSettings({
+      declared: [speed, ai, mode],
+      globals: inDesign,
+      panelState: { tuning: { visible: true, values } },
+    });
+    editor.applyDesign.mockImplementation((_rev: number, _doc: unknown, patches: Patch[]) => {
+      for (const { path, value } of patches) values[String(path[1])] = value;
+    });
+    return { ...editor, report: () => editor.update() };
+  }
+
+  it.each([
+    ['number', 'game.speed', () => void move('Speed', 4)],
+    ['switch', 'game.ai', tapSwitch],
+    ['choice', 'game.mode', () => tap('Hard')],
+  ])('brings the game to the %s in the design, with nothing to save', async (_, id, choose) => {
+    const { applyDesign, onCommand, report } = openBeside({ ...inGame });
+    expect(shown()).toEqual(inGame);
+    choose();
+    report();
+    await wait(5_000);
+    const change = { op: 'replace', path: ['globals', id], value: inDesign[id] };
+    expect(applyDesign.mock.calls.map(([, doc, patches]) => [doc.globals, patches])).toEqual([[inDesign, [change]]]);
+    expect(shown()).toEqual({ ...inGame, [id]: inDesign[id] });
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, keyof typeof inGame, (report: () => void) => unknown]>([
+    ['number', 'game.speed', () => [2, 1].map((value) => move('Speed', value))],
+    /* A tap turns a switch over, so what the game has is two taps away. */
+    ['switch', 'game.ai', (report) => [tapSwitch(), report(), tapSwitch()]],
+    ['choice', 'game.mode', () => tap('Easy')],
+  ])('saves the %s of the game once that is chosen', async (_, id, choose) => {
+    const { onCommand, report } = openBeside({ ...inGame });
+    choose(report);
+    await wait(5_000);
+    expect(onCommand.mock.calls).toEqual([[{ op: 'set', control: id, targets: 'global', value: inGame[id] }]]);
+  });
+
+  it('neither saves nor sends a value that both have', async () => {
+    const { applyDesign, onCommand } = openBeside({ ...inDesign });
+    tap('Hard');
+    await wait(5_000);
+    expect(applyDesign).not.toHaveBeenCalled();
+    expect(onCommand).not.toHaveBeenCalled();
+  });
+
+  it('tells it about everything the setting belongs to, also where the design has the value', () => {
+    const own = { scope: 'prefab', prefab: 'goblin' };
+    const health = declare('unit.health', 'Health', { kind: 'slider', min: 0, max: 9 }, 1, own);
+    const goblin = (id: string, props: object) => ({ id, prefab: 'goblin', props });
+    const entities = { a: goblin('a', { 'unit.health': 4 }), b: goblin('b', {}) };
+    const { applyDesign, onCommand } = openSettings({
+      declared: [health],
+      entities,
+      session: { selection: ['a'] },
+    });
+    for (const value of [6, 4]) move('Health', value);
+    expect(applyDesign.mock.lastCall?.[2]).toEqual([
+      { op: 'replace', path: ['entities', 'a', 'props', 'unit.health'], value: 4 },
+      { op: 'add', path: ['entities', 'b', 'props', 'unit.health'], value: 4 },
+    ]);
+    fireEvent.blur(slider('Health'));
+    expect(onCommand.mock.calls).toEqual([[{ op: 'set', control: 'unit.health', targets: ['a', 'b'], value: 4 }]]);
   });
 });
 

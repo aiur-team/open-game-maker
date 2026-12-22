@@ -19,6 +19,8 @@ export function publishSparsePaths(
   return [
     ...sparsePaths(slug),
     'vendor',
+    // Games' tests import the repository's shared helpers, and the build type-checks those tests.
+    'scripts',
     `docs/${slug}`,
     ...gameNames.flatMap((name) => [`games/${name}/src`, `games/${name}/.gm`]),
   ];

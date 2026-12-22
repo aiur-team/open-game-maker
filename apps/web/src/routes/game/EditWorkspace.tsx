@@ -261,6 +261,7 @@ export function GameEditWorkspace({
   );
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
+  const [tasks, setTasks] = useState<readonly string[]>([]);
   const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
@@ -285,9 +286,11 @@ export function GameEditWorkspace({
       editing={editing}
       shell={shell}
       panelChat={shell || panelChat}
-      /* The private conversation never shows a task's header, so it keeps the button that closes it. */
+      /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
       ticketChat={
-        !privateGameConversationEnabled() && (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
+        privateGameConversationEnabled()
+          ? tasks.length > 0
+          : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
       }
       chatDisabledReason={chatDisabledReason}
       onPanelMap={onPanelMap}
@@ -308,6 +311,8 @@ export function GameEditWorkspace({
             onSent={noteSent}
             onHistory={noteHistory}
             historyWhileClosed={barUntilSent}
+            tasks={tasks}
+            onTasks={setTasks}
             suspendEditorPortals={suspendEditorPortals}
           />
         )

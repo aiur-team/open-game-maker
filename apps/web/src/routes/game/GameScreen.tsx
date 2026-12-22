@@ -720,7 +720,7 @@ export function GameScreen({
     const id = playRequest.current?.id ?? takeReloadedPlayId() ?? crypto.randomUUID();
     playRequest.current = { gameId: playGameId, controller, id, untrack: trackPlayDocument(playGameId, id) };
     void recordPlay(playGameId, controller.signal, id)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
+      .then(() => queryClient.invalidateQueries({ queryKey: ['games'], refetchType: 'none' })) // read when next shown
       .catch(() => {});
   }, [playGameId, playDocumentPending, queryClient]);
   const requestOnlySnapshot = useMemo(
