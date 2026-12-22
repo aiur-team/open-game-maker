@@ -15,8 +15,6 @@ const LIVE = ['human-review', 'ci-wait', 'merging', 'rework', 'in-progress'] as 
 // Board states the game menu lists; the activity page also lists a stopped or parked open ticket.
 const MENU = new Set(['queued', ...LIVE]);
 const ACTIVITY = new Set([...MENU, 'error', 'parked']);
-// Tickets read at once after they closed; more than this happens only after a long outage.
-const CLOSED_READS = 50;
 // A runner read that has not answered by then counts as failed, so a hung GitHub call never holds a menu poll.
 const READ_TIMEOUT_MS = 10_000;
 const READ_CONCURRENCY = 8;
@@ -147,13 +145,14 @@ export function closedOutcome({ outcome, labels }: TrackerTicket): string {
   return facts.outcome === 'delivered' ? 'Completed' : 'Cancelled';
 }
 
-/** Reads tickets that just closed through the runner, for what it records when it first sees one closed. */
-export async function readClosed(
+/** Reads tickets through the runner, for what it records about them, and returns the ones it could not read. */
+export async function unreadable(
   runner: Pick<WorkRunner, 'read'>,
   repo: Repository,
-  closed: Pick<TrackerTicket, 'ticket'>[],
-): Promise<void> {
-  await settled(closed.slice(0, CLOSED_READS), ({ ticket }) => runner.read(workRef(repo, ticket)));
+  tickets: string[],
+): Promise<string[]> {
+  const results = await settled(tickets, (ticket) => runner.read(workRef(repo, ticket)));
+  return tickets.filter((_, index) => results[index]!.status === 'rejected');
 }
 
 // The detail panel's status keys (TicketDetail STATUS) for each board state.

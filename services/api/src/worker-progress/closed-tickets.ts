@@ -15,7 +15,7 @@ import {
   type TrackerSnapshot,
   type TrackerTicket,
 } from './tracker.js';
-import { readClosed, workReader } from './work-view.js';
+import { unreadable, workReader } from './work-view.js';
 
 /** How often GitHub is asked what changed. */
 const CHECK_MS = 20_000;
@@ -27,8 +27,9 @@ const OVERLAP_MS = 60_000;
 const READ_ALL_MS = 6 * 3_600_000;
 /** The pause after a failure for which GitHub names no time. */
 const RETRY_MS = 60_000;
-/** How long a request waits for an old copy to catch up, as right after a restart. */
-const CATCH_UP_MS = 500;
+/** How many tickets that just closed are read at once, and how often each at most. */
+const NOTED_AT_ONCE = 50;
+const NOTE_TRIES = 5;
 /** Older than any repository here. GitHub answers a date in 1970 with an empty list. */
 const BEGINNING = '2000-01-01T00:00:00Z';
 
@@ -74,15 +75,10 @@ function withChanges(repo: Repository, base: Copy, rows: IssueRow[]): Copy {
   };
 }
 
-/** The runner notes the time when it first reads a ticket closed, and the task's timeline shows it. */
-function noteClosed(deps: AppDeps, repo: Repository, before: Copy, after: Copy): void {
-  const runner = workReader(deps);
+/** The tickets that closed between two copies. */
+function closedSince(before: Copy, after: Copy): string[] {
   const known = new Map(before.tickets.map((ticket) => [ticket.ticket, ticket.closedAt]));
-  const closed = after.tickets.filter(
-    ({ ticket, closedAt, labels }) =>
-      known.get(ticket) !== closedAt && labels.some((label) => label.startsWith('game:')),
-  );
-  if (runner) void readClosed(runner, repo, closed);
+  return after.tickets.flatMap(({ ticket, closedAt }) => (known.get(ticket) === closedAt ? [] : [ticket]));
 }
 
 /** One repository's copy and the checks that keep it up to date. */
@@ -97,10 +93,12 @@ function repositoryCopy(deps: AppDeps, github: { token: string; fetcher: typeof 
   let asked: { query: string; etag: string | null } = { query: '', etag: null };
   let retryAt = 0;
   let running: Promise<void> | null = null;
+  const unnoted: { ticket: string; tries: number }[] = [];
 
   async function readAll(): Promise<Copy> {
     const base = { since: copy?.since ?? BEGINNING, readAt: Date.now(), tickets: [] };
-    const { rows } = await listIssues(github, repo, 'state=closed&sort=updated&direction=desc');
+    // Open ones too, so that a ticket reopened meanwhile stays listed. If it left, the next page would skip another.
+    const { rows } = await listIssues(github, repo, 'state=all&sort=updated&direction=desc');
     return withChanges(repo, base, rows);
   }
 
@@ -114,7 +112,22 @@ function repositoryCopy(deps: AppDeps, github: { token: string; fetcher: typeof 
     checkedAt = Date.now();
     asked = { query, etag };
     if (JSON.stringify(copy.tickets) !== JSON.stringify(before?.tickets)) store(deps, repo, copy);
-    if (before) noteClosed(deps, repo, before, copy);
+    if (before) unnoted.push(...closedSince(before, copy).map((ticket) => ({ ticket, tries: NOTE_TRIES })));
+    void noteClosed();
+  }
+
+  /** The runner notes when it first reads a ticket closed, for the task's timeline. A failed read is repeated. */
+  async function noteClosed(): Promise<void> {
+    const runner = workReader(deps);
+    const reading = unnoted.splice(0, NOTED_AT_ONCE);
+    if (!runner) return;
+    const failed = await unreadable(
+      runner,
+      repo,
+      reading.map(({ ticket }) => ticket),
+    );
+    for (const { ticket, tries } of reading)
+      if (tries > 1 && failed.includes(ticket)) unnoted.push({ ticket, tries: tries - 1 });
   }
 
   /** Brings the copy up to date: one check at a time, and none while GitHub is given a pause. It never rejects. */
@@ -146,10 +159,9 @@ function repositoryCopy(deps: AppDeps, github: { token: string; fetcher: typeof 
   const stale = () => Date.now() - checkedAt > STALE_MS;
   return {
     check,
-    /** The copy as it is now. Only the first request ever waits until all tickets are read. */
-    async read(): Promise<TrackerSnapshot> {
-      if (!copy) await check();
-      else if (stale()) await Promise.race([check(), new Promise((resolve) => setTimeout(resolve, CATCH_UP_MS))]);
+    /** The copy, checked in the last 2 minutes or, with `lastGood`, as it is. The first ever waits for a full read. */
+    async read({ lastGood = false } = {}): Promise<TrackerSnapshot> {
+      if (!copy || (stale() && !lastGood)) await check();
       if (!copy) throw new Error('Ticket tracker temporarily unavailable');
       const tickets = copy.tickets.map((ticket) => ({
         ...ticket,
@@ -174,7 +186,7 @@ export function createClosedTickets(deps: AppDeps, token: string, fetcher: typeo
     return copy;
   };
   return {
-    read: (repo: Repository) => copyOf(repo).read(),
+    read: (repo: Repository, options?: { lastGood?: boolean }) => copyOf(repo).read(options),
     /** Keeps the copies up to date from now on: every game's repository, and any other that was asked for. */
     start(): () => void {
       const { githubOwner, githubRepo } = schema.games;

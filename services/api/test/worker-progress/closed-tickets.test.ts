@@ -44,7 +44,7 @@ function github(issues: Record<number, Issue>) {
     return unchanged ? new Response(null, { status: 304 }) : new Response(body, { headers: { etag } });
   };
   const fetcher = vi.fn<typeof fetch>(async (input, init) => answer(input, init));
-  const fullReads = () => asked.filter((question) => question.startsWith('closed')).length;
+  const fullReads = () => asked.filter((question) => question === 'all, page 1').length;
   return { issues, asked, answer, fetcher, fullReads };
 }
 
@@ -69,7 +69,7 @@ function setup(issues: Record<number, Issue>) {
         createdAt: NOW,
       })
       .run();
-  const read = vi.fn<WorkRunner['read']>().mockRejectedValue(new Error('no answer'));
+  const read = vi.fn<WorkRunner['read']>().mockResolvedValue({} as Awaited<ReturnType<WorkRunner['read']>>);
   deps.registry.workRunner = { read } as unknown as WorkRunner;
   const hub = github(issues);
   vi.stubGlobal('fetch', hub.fetcher);
@@ -106,7 +106,7 @@ describe('closed tickets follow GitHub', () => {
     const closed = start();
     const answers = await Promise.all([closed.read(repo), closed.read(repo), closed.read({ ...repo, name: 'Shared' })]);
     for (const { tickets, stale } of answers) expect([tickets.length, stale]).toEqual([150, false]);
-    expect(hub.asked).toEqual(['closed, page 1', 'closed, page 2', 'all since 2026-12-22T09:58:00.000Z, page 1']);
+    expect(hub.asked).toEqual(['all, page 1', 'all, page 2', 'all since 2026-12-22T09:58:00.000Z, page 1']);
     await seconds(40);
     expect(hub.asked.slice(3)).toEqual([
       'all since 2026-12-22T09:58:00.000Z, page 1, unchanged',
@@ -134,6 +134,19 @@ describe('closed tickets follow GitHub', () => {
     hub.issues[2] = closedAt('2026-12-22T09:59:59Z');
     await seconds(20);
     expect(await numbers(closed)).toEqual(['1', '2']);
+  });
+
+  it('loses no ticket when another is reopened while all are read', async () => {
+    const issues: Record<number, Issue> = {};
+    for (let number = 1; number <= 150; number += 1) issues[number] = closedAt('2026-12-01T00:00:00Z');
+    const { hub, start } = setup(issues);
+    hub.fetcher.mockImplementationOnce(async (input, init) => {
+      const firstPage = hub.answer(input, init);
+      hub.issues[5] = { updated: '2026-12-22T10:00:01Z' };
+      return firstPage;
+    });
+    const all = Object.keys(issues).filter((number) => number !== '5');
+    expect(await numbers(start())).toEqual(all);
   });
 
   // GitHub's changes never mention these.
@@ -181,15 +194,20 @@ describe('closed tickets while GitHub cannot be read', () => {
     expect(await closed.read(repo)).toMatchObject({ tickets: [{ ticket: '1' }], stale: false });
   });
 
-  it('has the list at once after a restart', async () => {
+  it('has the list at once after a restart, and lets who needs the current one wait for GitHub', async () => {
     const { hub, start } = setup({ 1: closedAt('2026-12-20T00:00:00Z') });
     const before = (await start().read(repo)).tickets;
     stops.pop()!();
-    hub.fetcher.mockImplementation(noAnswer);
-    const answer = vi.fn();
-    void start().read(repo).then(answer);
-    await seconds(0.5);
-    expect(answer).toHaveBeenCalledWith({ tickets: before, stale: true });
+    hub.issues[2] = closedAt('2026-12-22T10:00:01Z');
+    hub.fetcher.mockImplementation(async (input, init) => {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      return hub.answer(input, init);
+    });
+    const closed = start();
+    const current = closed.read(repo);
+    expect(await closed.read(repo, { lastGood: true })).toEqual({ tickets: before, stale: true });
+    await seconds(5);
+    expect(await current).toMatchObject({ tickets: [{ ticket: '1' }, { ticket: '2' }], stale: false });
   });
 });
 
@@ -257,9 +275,7 @@ describe('the tracker in the API', () => {
     stops.push(startTracker(deps, 'token'));
     const { app } = await makeApp(deps);
     const get = (game: string) => app.request(`/api/v1/games/${game}/tickets/completed`, { headers: asUser(owner) });
-    const response = get('g_blobs');
-    await seconds(0.5);
-    const { tickets } = (await (await response).json()) as { tickets: { ticket: string; outcome: string }[] };
+    const { tickets } = (await (await get('g_blobs')).json()) as { tickets: { ticket: string; outcome: string }[] };
     expect(tickets.map(({ ticket, outcome }) => [ticket, outcome])).toEqual([
       ['3', 'Cancelled'],
       ['1', 'Completed'],
@@ -269,15 +285,38 @@ describe('the tracker in the API', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('reads each task of a game that just ended once through the work runner, which notes the time', async () => {
+  it('leaves a task out of an old copy when the newer open list holds it again', async () => {
+    const { deps, hub } = setup({ 1: closedAt('2026-12-20T00:00:00Z'), 2: closedAt('2026-12-21T00:00:00Z') });
+    stops.push(startTracker(deps, 'token'));
+    const list = async (state: 'open' | 'closed') =>
+      (await deps.registry.trackerTickets!(repo, state)).tickets.map(({ ticket }) => ticket);
+    expect(await list('closed')).toEqual(['1', '2']);
+    hub.issues[2] = { updated: '2026-12-22T10:00:01Z' };
+    hub.fetcher.mockImplementation(async (input, init) =>
+      String(input).includes('state=open') ? hub.answer(input, init) : new Response('', { status: 502 }),
+    );
+    await seconds(180);
+    expect(await list('closed')).toEqual(['1', '2']);
+    expect(await list('open')).toEqual(['2']);
+    expect(await list('closed')).toEqual(['1']);
+  });
+
+  it('reads each task that just ended through the work runner, which notes the time, until that worked', async () => {
     const { hub, read, start } = setup({ 1: closedAt('2026-12-20T00:00:00Z') });
     await start().read(repo);
     await seconds(20);
     expect(read).not.toHaveBeenCalled();
     hub.issues[2] = closedAt('2026-12-22T10:00:25Z');
+    // A job's task may have no label.
     hub.issues[3] = { ...closedAt('2026-12-22T10:00:26Z'), labels: [] };
-    await seconds(60);
-    expect(read.mock.calls).toEqual([[{ repo: 'fixture/shared', issue: 2 }]]);
+    read.mockRejectedValueOnce(new Error('502'));
+    await seconds(120);
+    expect(read.mock.calls.map(([{ issue }]) => issue)).toEqual([2, 3, 2]);
+    // A deleted one is not read for ever.
+    read.mockRejectedValue(new Error('404'));
+    hub.issues[4] = closedAt('2026-12-22T10:02:25Z');
+    await seconds(600);
+    expect(read).toHaveBeenCalledTimes(3 + 5);
   });
 
   it('asks GitHub nothing without a token, as in the prod role', async () => {

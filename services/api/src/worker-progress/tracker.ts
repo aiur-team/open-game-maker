@@ -87,21 +87,32 @@ export function trackerTicket(repo: Repository, row: IssueRow): TrackerTicket | 
 
 /**
  * Reads a repository's tickets. Open ones are cached for a minute, one shared snapshot for every game and browser.
- * Closed ones come from `closed`, a stored copy (closed-tickets.ts): there are too many to read in a request.
+ * Closed ones come from `closed`, a stored copy (closed-tickets.ts): there are too many to read in a request. With
+ * `lastGood` that copy is not checked first, however old it is.
  */
 export function createTrackerReader(
   token: string,
-  closed: (repo: Repository) => Promise<TrackerSnapshot>,
+  closed: (repo: Repository, options?: { lastGood?: boolean }) => Promise<TrackerSnapshot>,
   fetcher: typeof fetch = globalThis.fetch,
 ) {
   const cache = new Map<string, { expires: number; tickets: TrackerTicket[]; stale: boolean }>();
   const retryAfter = new Map<string, number>();
   const pending = new Map<string, Promise<TrackerTicket[]>>();
-  return async (repo: Repository, state: 'open' | 'closed'): Promise<TrackerSnapshot> => {
-    if (state === 'closed') return closed(repo);
+  return async (
+    repo: Repository,
+    state: 'open' | 'closed',
+    options?: { lastGood?: boolean },
+  ): Promise<TrackerSnapshot> => {
     const key = `${repo.owner}/${repo.name}`;
     const cached = cache.get(key);
-    if (cached && cached.expires > Date.now()) return { tickets: cached.tickets, stale: cached.stale };
+    const current = cached && cached.expires > Date.now() ? cached : undefined;
+    if (state === 'closed') {
+      const { tickets, stale } = await closed(repo, options);
+      // A ticket that the newer open list holds was reopened after an old copy was read.
+      const open = new Set(stale && current && !current.stale ? current.tickets.map(({ ticket }) => ticket) : []);
+      return { tickets: tickets.filter(({ ticket }) => !open.has(ticket)), stale };
+    }
+    if (current) return { tickets: current.tickets, stale: current.stale };
     if ((retryAfter.get(key) ?? 0) > Date.now()) {
       if (cached) return { tickets: cached.tickets, stale: true };
       throw new Error('Ticket tracker temporarily unavailable');
