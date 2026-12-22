@@ -16,6 +16,7 @@ export function baseInput(input: {
   blocklist: ReadonlySet<string> | null;
   draft: boolean;
   files: BoundaryFile[];
+  exactFiles?: true;
   lockfile: AssetsLock | null;
   inventoryText?: string | null;
   baseLockfile?: AssetsLock | null;

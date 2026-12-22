@@ -21,7 +21,7 @@ import {
   requireRollbackTarget,
 } from './preview.js';
 import { withPublishLock } from './publish-lock.js';
-import type { RightsReason } from './rights.js';
+import type { RightsCheck } from './rights.js';
 import { reserveReleaseVersion } from './tag-reservations.js';
 import {
   canAutomaticallyPublish,
@@ -53,7 +53,7 @@ function releaseTag(input: ReleaseTagInput) {
 export type ReleaseRuntime = {
   source: BaseDocSource;
   commit: CommitClient;
-  checkRights: (artifactPath: string, visibility: 'public' | 'private') => Promise<RightsReason[]>;
+  checkRights: RightsCheck;
   countSavesAboveSchema: (gameId: string, schemaVersion: number) => Promise<number | null>;
   deriveVersion: (counts: VersionCounts) => string;
   onBuildTested: (gameId: string, branchId: string, buildId: string) => Promise<void>;
