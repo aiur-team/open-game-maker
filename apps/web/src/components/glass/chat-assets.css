@@ -9,7 +9,7 @@
   border-radius: var(--ogm-radius-pill);
   background:
     var(--ogm-glass-gloss),
-    color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong, var(--ogm-component-voice-card-fill)));
+    color-mix(in srgb, var(--ogm-role-chat) 18%, var(--ogm-chat-card-fill-strong, var(--ogm-glass-card-fill-hi)));
   box-shadow: var(--ogm-component-shadow-soft);
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
