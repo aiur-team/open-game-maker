@@ -147,7 +147,7 @@ export const ASSETS_COLLECTION: Collection = {
       id: 'asset-browser',
       name: 'GlassAssetBrowser',
       status: 'use',
-      rule: 'Breadcrumbs, filters, visual cards, audio rows and selection actions. New Game adds featured picks, whole-album selection, and saved draft review totals.',
+      rule: 'Breadcrumbs, separate filter and sort, visual cards, audio albums, one select all per album or filtered view, and selection actions. New Game adds featured picks and draft totals that open the list of ratings.',
       importLine: lib('GlassAssetBrowser'),
       exports: ['GlassAssetBrowser'],
       material: 'glass',

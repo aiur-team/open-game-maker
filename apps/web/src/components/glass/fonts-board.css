@@ -281,6 +281,8 @@
 .ngf.cat .fprev > img {
   position: absolute;
   inset: 0;
+  /* The preview is a wide strip; heads and roofs sit above the middle of the look stills. */
+  object-position: 50% 35%;
 }
 .ngf.cat .fprev .tx {
   position: absolute;
