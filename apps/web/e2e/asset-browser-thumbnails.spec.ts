@@ -47,7 +47,7 @@ for (const density of [1, 2]) {
       await expect.poll(() => art.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(256);
       await expect(art).toHaveCSS('object-fit', 'cover');
       expect(await category.boundingBox()).toMatchObject({ width: footprint!.width, height: footprint!.height });
-      const denied = page.getByRole('button', { name: 'Other set, 1 assets' }).locator('img');
+      const denied = page.getByRole('button', { name: 'Other Set, 1 assets' }).locator('img');
       await expect(denied).toHaveAttribute('src', deniedFallback);
       expect(requests).toContain(protectedUrl((density === 1 ? 'c' : 'd').repeat(64)));
       expect(requests).not.toContain(fallback);

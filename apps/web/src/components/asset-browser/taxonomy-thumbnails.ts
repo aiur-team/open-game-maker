@@ -9,16 +9,14 @@ const visualLooks = new Map([
   ['hd', 'hd'],
   ['unknown', 'unknown'],
 ]);
-const audioKinds = new Set(['music', 'sfx', 'ambience', 'voice']);
 
-/** Translate only positions shared by the signed browser and the v1 taxonomy. */
+/**
+ * Translate only positions shared by the signed browser and the v1 taxonomy. Audio is left out: its server thumbnails
+ * are waveforms, and audio shows a real cover or the app's own art (#1693).
+ */
 export function thumbnailTaxonomyPath(path: readonly string[]): readonly string[] | undefined {
   const [type, branch] = path;
-  if (path.length > 4) return undefined;
-  if (type === 'audio' && (branch === undefined || audioKinds.has(branch))) {
-    return branch === 'voice' && path[2] === 'other' ? [...path.slice(0, 2), 'unknown', ...path.slice(3)] : path;
-  }
-  if (type !== 'visual') return undefined;
+  if (path.length > 4 || type !== 'visual') return undefined;
   if (branch === undefined) return path;
   const look = visualLooks.get(branch);
   return look ? [type, look, ...path.slice(2)] : undefined;
@@ -44,26 +42,10 @@ export function categoryTaxonomyThumbnail(
   if (!isRecord(tree) || tree.version !== 1 || tree.scope !== scope) return undefined;
   let siblings = tree.nodes;
   let node: Record<string, unknown> | undefined;
-  let voice: Record<string, unknown> | undefined;
-  for (const [index, id] of path.entries()) {
+  for (const id of path) {
     if (!Array.isArray(siblings)) return undefined;
     node = siblings.find((value: unknown) => isRecord(value) && value.id === id);
-    const knownVoicePack =
-      path.length === 3 ||
-      (path.length === 4 &&
-        Array.isArray(voice?.children) &&
-        voice.children.some(
-          (style: unknown) =>
-            isRecord(style) &&
-            Array.isArray(style.children) &&
-            style.children.some((child: unknown) => isRecord(child) && child.id === path[3]),
-        ));
-    if (!node && voice && path[2] === 'unknown' && index >= 2 && knownVoicePack) {
-      node = voice;
-      break;
-    }
     if (!node) return undefined;
-    if (index === 1 && path[0] === 'audio' && id === 'voice') voice = node;
     siblings = node.children;
   }
   const thumbnail = node?.thumbnail;
