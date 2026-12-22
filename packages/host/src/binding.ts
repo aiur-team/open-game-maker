@@ -73,6 +73,10 @@ export function bindControlSet({
     ({ action }) => declared[action] === 'button',
   );
   if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
+  /* Actions without an on-screen button take what is left, so they never cost the player the second stick. */
+  const shown = [...buttons];
+  for (const action of set.padButtons ?? [])
+    if (declared[action] === 'button' && !buttons.some((button) => button.action === action)) buttons.push({ action });
   for (const action of [first, second]) if (action) actions[action] = 'stick';
   for (const { action } of buttons) actions[action] = 'button';
   const overrides = explicitBindings(actions, explicit, portablePad);
@@ -93,8 +97,8 @@ export function bindControlSet({
     !mapping[second] &&
     !explicitDiamond &&
     !tap &&
-    buttons.length <= 4 &&
-    buttons.filter(({ action }) => !mapping[action]).length <= freeShoulders.length &&
+    shown.length <= 4 &&
+    shown.filter(({ action }) => !mapping[action]).length <= freeShoulders.length &&
     FACE.every((button) => physical.has(button) && !explicitButtons.has(button));
   if (first) mapping[first] ??= 'leftStick';
   if (second) {

@@ -57,7 +57,7 @@ it('puts the game back when a move is given up', async () => {
   finger.move(180, 414);
   await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalled());
   finger.cancel();
-  expect(editor.game.applyDesign).toHaveBeenLastCalledWith(1, editor.session().doc, []);
+  expect(editor.game.applyDesign).toHaveBeenLastCalledWith(1, editor.session().doc, [], expect.any(Function));
   await settle();
   expect(editor.posted).not.toHaveBeenCalled();
 });
@@ -162,6 +162,36 @@ it('goes on with a move the game could not be shown, and saves it', async () => 
   finger.up(...on(0.2, 0.5));
   await saved(editor, 1);
   expect(poses(editor)).toEqual({ one: { position: [2, 0, 10] } });
+});
+
+it('drags on over spots the game refuses, and takes back a drop on one', async () => {
+  const editor = await level({ doc: crates({ one: [0.2, 0.25] }) });
+  const show = editor.game.applyDesign.getMockImplementation()!;
+  let kept = editor.session().doc;
+  let stopped = false;
+  /* The game has no room below the middle, and stops where nobody hears of it. */
+  editor.game.applyDesign.mockImplementation((rev, next, patches, refused) => {
+    const { position } = next.entities.one!.props.pose as { position: number[] };
+    if (position[2]! > 10) return refused ? refused('There is no room', kept) : void (stopped = true);
+    kept = next;
+    show(rev, next, patches);
+  });
+  const finger = pointer(editor.surface());
+  finger.down(...on(0.2, 0.25));
+  finger.move(...on(0.2, 0.75));
+  await vi.waitFor(() => expect(editor.game.applyDesign).toHaveBeenCalledTimes(1));
+  finger.move(...on(0.4, 0.5));
+  finger.up(...on(0.4, 0.5));
+  await saved(editor, 1);
+  expect(poses(editor)).toEqual({ one: { position: [4, 0, 10] } });
+
+  finger.down(...on(0.4, 0.5));
+  finger.move(...on(0.4, 0.75));
+  finger.up(...on(0.4, 0.75));
+  await saved(editor, 3);
+  expect(poses(editor)).toEqual({ one: { position: [4, 0, 10] } });
+  expect(editor.session()).toMatchObject({ error: 'There is no room', canUndo: true, canRedo: false });
+  expect(stopped).toBe(false);
 });
 
 it('leaves the level alone while a test chip has the arena open', async () => {
