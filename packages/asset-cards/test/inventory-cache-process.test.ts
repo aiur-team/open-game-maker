@@ -7,15 +7,15 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   symlinkSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 
 import { createLibraryInventory } from '../src/inventory-snapshot.js';
 import { inventoryCacheDirectory } from '../src/inventory-snapshot-cache-disk.js';
@@ -25,37 +25,38 @@ const moduleUrl = pathToFileURL(fileURLToPath(new URL('../dist/inventory-snapsho
 const childScript = `
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-const [moduleUrl, root, manifest, cacheDir, mode] = process.argv.slice(1);
+const [moduleUrl, checks] = process.argv.slice(1);
 const read = fs.createReadStream;
-const hashed = [];
+let hashed = [];
 fs.createReadStream = (path, ...args) => {
-  if (String(path).startsWith(root + '/')) {
-    hashed.push(String(path));
-    if (mode === 'cached' || mode === 'fresh' || mode === 'refresh') throw new Error('unexpected rehash');
-  }
+  hashed.push(String(path));
   return read(path, ...args);
 };
 syncBuiltinESMExports();
 const { createLibraryInventory, parseLibraryInventory, verifyLibraryInventory } = await import(moduleUrl);
-try {
-  if (mode === 'refresh') await createLibraryInventory(root, [], { cacheDir });
-  else await verifyLibraryInventory(root, parseLibraryInventory(fs.readFileSync(manifest, 'utf8')),
-      { cacheDir, fresh: mode === 'fresh' || mode === 'changed' });
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
+const results = [];
+for (const { mode, root, cacheDir, text } of JSON.parse(checks)) {
+  hashed = [];
+  let error;
+  try {
+    if (mode === 'refresh') await createLibraryInventory(root, [], { cacheDir });
+    else await verifyLibraryInventory(root, parseLibraryInventory(text),
+        { cacheDir, fresh: mode === 'fresh' || mode === 'changed' });
+  } catch (caught) {
+    error = caught.message;
+  }
+  results.push({ hashed: hashed.sort(), error });
 }
-console.log(JSON.stringify(hashed));
+console.log(JSON.stringify(results));
 `;
 
-it('keeps the default cache inside the directory hidden from game builds', () => {
-  const path = relative(join(homedir(), '.cache', 'ogm', 'assets'), inventoryCacheDirectory());
-  expect(path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)).toBe(true);
-});
-
-it('reuses protected file hashes across Node processes and revalidates nested changes for release', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'inventory-process-library-'));
-  const cacheDir = mkdtempSync(join(homedir(), 'inventory-process-cache-'));
+/** A library of its own for one check, with its file hashes already cached on disk by this process. */
+async function cachedLibrary(mode: string) {
+  const root = mkdtempSync(join(tmpdir(), `inventory-process-library-${mode}-`));
+  const cacheDir = mkdtempSync(join(homedir(), `inventory-process-cache-${mode}-`));
+  onTestFinished(() => {
+    for (const path of [root, cacheDir]) rmSync(path, { recursive: true, force: true });
+  });
   const asset = join(root, 'packs/example/1/extracted/file.txt');
   mkdirSync(join(root, 'packs/example/1/extracted'), { recursive: true });
   writeFileSync(
@@ -69,37 +70,66 @@ it('reuses protected file hashes across Node processes and revalidates nested ch
   writeFileSync(asset, 'original');
   writeFileSync(join(root, 'packs/example/1/hash-manifest.txt'), `${digest('original')}  8  file.txt\n`);
   const text = await createLibraryInventory(root, [], { cacheDir });
-  const manifest = join(cacheDir, 'game-inventory.json');
-  writeFileSync(manifest, text, { mode: 0o600 });
-  const run = (mode: string) =>
-    spawnSync(process.execPath, ['--input-type=module', '-e', childScript, moduleUrl, root, manifest, cacheDir, mode], {
+  const cacheFile = join(
+    cacheDir,
+    readdirSync(cacheDir).find((name) => name.endsWith('.cache'))!,
+  );
+  return { mode, root, cacheDir, text, asset, cacheFile };
+}
+
+type Check = Awaited<ReturnType<typeof cachedLibrary>>;
+
+/**
+ * Run the checks in one new Node process and list the files each one hashed. Loading the module is most of a process's
+ * cost, so a process per check took this test past five seconds on a busy machine (#3249). Separate libraries and
+ * caches keep one check from using what an earlier one left in memory.
+ */
+function inNewProcess(checks: Check[]): { hashed: string[]; error?: string }[] {
+  const child = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', childScript, moduleUrl, JSON.stringify(checks)],
+    {
       encoding: 'utf8',
+      // eslint-disable-next-line no-restricted-properties -- the child process inherits this environment
       env: { ...process.env, HOME: homedir() },
-    });
+    },
+  );
+  expect(child.status, child.stderr).toBe(0);
+  return JSON.parse(child.stdout);
+}
 
-  expect(run('cached')).toMatchObject({ status: 0, stdout: '[]\n' });
-  expect(run('fresh')).toMatchObject({ status: 0, stdout: '[]\n' });
-  expect(run('refresh')).toMatchObject({ status: 0, stdout: '[]\n' });
-  const file = readdirSync(cacheDir).find((name) => name.endsWith('.cache'))!;
-  const cacheFile = join(cacheDir, file);
-  const original = readFileSync(cacheFile, 'utf8');
-  const altered = JSON.parse(original);
-  altered.stamps[0].path = '../outside';
-  writeFileSync(cacheFile, JSON.stringify(altered));
-  expect(run('cached').status).toBe(1);
-  writeFileSync(cacheFile, original);
-  renameSync(cacheFile, `${cacheFile}.saved`);
-  symlinkSync(manifest, cacheFile);
-  expect(run('cached').status).toBe(1);
-  unlinkSync(cacheFile);
-  renameSync(`${cacheFile}.saved`, cacheFile);
-  chmodSync(cacheFile, 0o644);
-  expect(run('cached').status).toBe(1);
-  chmodSync(cacheFile, 0o600);
+it('keeps the default cache inside the directory hidden from game builds', () => {
+  const path = relative(join(homedir(), '.cache', 'ogm', 'assets'), inventoryCacheDirectory());
+  expect(path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path)).toBe(true);
+});
 
-  writeFileSync(asset, 'modified');
-  const changed = run('changed');
-  expect(changed.status).toBe(1);
-  expect(changed.stderr).toContain('inventory mismatch');
-  expect(JSON.parse(changed.stdout)).toEqual([asset]);
+it('reuses protected file hashes across Node processes and revalidates nested changes for release', async () => {
+  const trusted = [await cachedLibrary('cached'), await cachedLibrary('fresh'), await cachedLibrary('refresh')];
+  const altered = await cachedLibrary('altered');
+  const linked = await cachedLibrary('linked');
+  const loose = await cachedLibrary('loose');
+  const contents = JSON.parse(readFileSync(altered.cacheFile, 'utf8'));
+  contents.stamps[0].path = '../outside';
+  writeFileSync(altered.cacheFile, JSON.stringify(contents));
+  renameSync(linked.cacheFile, `${linked.cacheFile}.saved`);
+  symlinkSync(`${linked.cacheFile}.saved`, linked.cacheFile);
+  chmodSync(loose.cacheFile, 0o644);
+
+  const everyFile = ({ root, asset }: Check) => [
+    join(root, 'catalog.json'),
+    asset,
+    join(root, 'packs/example/1/hash-manifest.txt'),
+    join(root, 'packs/example/pack.json'),
+  ];
+  expect(inNewProcess([...trusted, altered, linked, loose])).toEqual([
+    ...trusted.map(() => ({ hashed: [] })),
+    { hashed: everyFile(altered) },
+    { hashed: everyFile(linked) },
+    { hashed: everyFile(loose) },
+  ]);
+
+  for (const { asset } of trusted) writeFileSync(asset, 'modified');
+  expect(inNewProcess(trusted.map((library) => ({ ...library, mode: 'changed' })))).toEqual(
+    trusted.map(({ asset }) => ({ hashed: [asset], error: expect.stringContaining('inventory mismatch') })),
+  );
 });
