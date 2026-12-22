@@ -27,13 +27,15 @@ const game = {
   canEdit: true,
   canManageAccess: true,
   coverUrl: '/api/v1/games/game/cover.png',
+  creatorName: 'Kim',
+  stats: { plays: 12 },
   repo: null,
   createdAt: '2026-12-01T00:00:00Z',
 };
-const people = ['ada', 'ben', 'cleo', 'dev', 'eve'].map((name) => ({
+const people = ['kim', 'ben', 'cleo', 'dev', 'eve'].map((name) => ({
   email: `${name}@example.test`,
   name,
-  userId: name === 'ada' ? 'u1' : name,
+  userId: name === 'kim' ? 'u1' : name,
   role: 'maker',
   access: 'edit',
 }));
