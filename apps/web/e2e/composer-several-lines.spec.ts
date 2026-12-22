@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { installNewRoutes } from './fixtures/new-routes';
 import { installBuildRoutes, openBuildChat } from './support/build-chat-fixtures';
 import { openShell } from './support/editor-shell';
 
@@ -48,6 +49,16 @@ test('several lines keep their buttons on a page of 844x200', async ({ page }) =
   const composer = page.locator('#edit-chat aiur-composer');
   await composer.locator('textarea').click();
   expect((await type(composer, several)).reachable).toEqual(['attach', 'mic', 'send']);
+});
+
+test('a long text keeps its buttons on the logo step of a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 553 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await page.goto('/new?test&step=logo');
+  const { card, reachable } = await type(page.locator('[data-part="logo-chat"] aiur-composer'), long);
+  expect(card.bottom).toBeLessThanOrEqual(553);
+  expect(reachable).toEqual(['attach', 'mic', 'send']);
 });
 
 // ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and `.rim .orb` one blended ring instead of a border. The

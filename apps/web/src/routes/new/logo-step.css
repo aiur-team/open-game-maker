@@ -1,6 +1,7 @@
 .new-logo-step {
   --logo-top: max(16px, var(--safe-t));
   --logo-bottom: max(26px, var(--safe-b));
+  --logo-preview: clamp(112px, 26svh, 190px);
   display: grid;
   grid-template-rows: 68px auto minmax(0, 1fr);
   gap: 12px;
@@ -91,7 +92,7 @@
 }
 
 .new-logo-layout {
-  grid-template-rows: clamp(112px, 26svh, 190px) minmax(0, 1fr);
+  grid-template-rows: var(--logo-preview) minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -168,6 +169,18 @@
 
 .new-logo-composer {
   min-width: 0;
+}
+
+/* The step is as high as the page. On a small one the text stops before the box pushes its own buttons off the page:
+   the other rows and the gaps take 252px. */
+@media (orientation: portrait) {
+  .new-logo-composer {
+    --aiur-composer-max-input-height: clamp(
+      40px,
+      100svh - var(--logo-top) - var(--logo-bottom) - var(--logo-preview) - 252px,
+      40vh
+    );
+  }
 }
 
 /* Kevin, 2026-12-20: the standard chat composer: text, attach image, mic and the up-arrow send (no two-way voice). */

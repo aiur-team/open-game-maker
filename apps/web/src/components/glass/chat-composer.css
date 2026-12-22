@@ -120,7 +120,7 @@
 .ogm-glass-composer aiur-composer::part(attachment) {
   position: relative;
   min-height: 32px;
-  border-color: transparent;
+  border: 0;
   color: var(--ogm-ink-ink);
   font: var(--ogm-component-message-system-font);
   box-shadow: var(--ogm-component-shadow-soft);
