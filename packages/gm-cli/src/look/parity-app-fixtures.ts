@@ -1,3 +1,4 @@
+import { openTaskMessages } from '../qa-review-checks.js';
 import { LOGO_FIXTURES } from './parity-app-logo.js';
 
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launchWebkit>>;
@@ -114,7 +115,7 @@ const TICKET_CHAT_MOCKS: Record<string, unknown> = {
   'POST /api/v1/voice/token': { token: 't', url: 'wss://voice.invalid', expires_at: '2099-01-01T00:00:00.000Z' },
 };
 
-/** Menu, Activity, the running ticket, its Details, then Conversation: the path a creator takes. */
+/** Menu, Activity, the running task, its Details, then its messages: the path a creator takes. */
 export async function openTicketChat(page: Page): Promise<void> {
   const timeout = { timeout: 30_000 };
   await page.locator('button[aria-label="Menu"]').click(timeout);
@@ -122,7 +123,7 @@ export async function openTicketChat(page: Page): Promise<void> {
   const row = page.getByRole('region', { name: 'Activity' }).getByRole('button', { name: /^Forest road/u });
   await row.click(timeout);
   await row.locator('..').getByRole('button', { name: 'Details', exact: true }).click(timeout);
-  await page.getByRole('dialog', { name: 'Forest road' }).getByRole('button', { name: 'Conversation' }).click(timeout);
+  await openTaskMessages(page.getByRole('dialog', { name: 'Forest road' }), timeout.timeout);
   await page.getByText(messages[2]!.text).waitFor(timeout);
 }
 

@@ -258,20 +258,18 @@ it.each(Object.entries(playbackFailures))('checks ticket dictation and %s audio'
   const locator = {
     and: () => locator,
     click: async () => {},
+    count: async () => 1,
     dispatchEvent: async () => {},
     getAttribute: async () => 'true',
     getByRole: (_role: string, options: { pressed?: boolean }) =>
-      options.pressed === true
-        ? {
-            or: () => ({ first: () => ({ waitFor: startCall }) }),
-          }
-        : locator,
+      options.pressed === true ? { or: () => ({ first: () => ({ waitFor: startCall }) }) } : locator,
     filter: () => locator,
     first: () => locator,
     innerText: async () => 'Hello, can you hear me?',
     isVisible: async () => true,
     last: () => locator,
     locator: () => locator,
+    or: () => locator,
     page: () => page,
     tap: async () => {},
     waitFor: async () => {},
