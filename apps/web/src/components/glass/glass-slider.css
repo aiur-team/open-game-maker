@@ -50,3 +50,61 @@
 .ogm-glass-orb.ogm-glass-reset::after {
   content: none;
 }
+
+/* Two ends over one track. Only their knobs take a pointer, so each can be reached. */
+.ogm-glass-range {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.ogm-glass-range::before,
+.ogm-glass-range::after {
+  grid-area: 1 / 1;
+  align-self: center;
+  height: var(--ogm-component-slider-track-height);
+  border-radius: var(--ogm-component-bar-radius);
+  background: var(--ogm-component-progress-track);
+  content: '';
+}
+/* The part between the ends. */
+.ogm-glass-range::after {
+  margin-right: calc(100% - var(--ogm-range-high));
+  margin-left: var(--ogm-range-low);
+  background: var(--ogm-slider-accent, var(--ogm-role-go));
+}
+.ogm-glass-range:has(:disabled)::before,
+.ogm-glass-range:has(:disabled)::after {
+  opacity: var(--ogm-component-disabled-opacity);
+}
+.ogm-glass-range > .ogm-glass-slider.ogm-glass-slider {
+  --ogm-component-slider-track: none;
+  position: relative;
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+.ogm-glass-range > .ogm-glass-slider::-webkit-slider-thumb {
+  pointer-events: auto;
+}
+.ogm-glass-range > .ogm-glass-slider::-moz-range-thumb {
+  pointer-events: auto;
+}
+/* A controller moves to the nearest control below, so the second end's middle sits a pixel under the first's. */
+.ogm-glass-range > .ogm-glass-slider:last-child {
+  height: calc(var(--ogm-component-slider-height) + 2px);
+  margin-bottom: -2px;
+  padding-bottom: 2px;
+}
+.ogm-glass-range > .ogm-glass-slider:focus-visible {
+  outline: none;
+}
+.ogm-glass-range > .ogm-glass-slider:focus-visible::-webkit-slider-thumb {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-glass-range > .ogm-glass-slider:focus-visible::-moz-range-thumb {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-glass-range + output {
+  white-space: nowrap;
+}

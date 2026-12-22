@@ -65,9 +65,9 @@ function rightsReasons(entry: LockEntry, lock: AssetsLock, repository: GameRepos
 }
 
 /*
- * A picked music card streams in its own lazy group, and the build fails a lazy group over 1.5 MiB on mobile unless the
- * game tracks a budget for it (#2341). Returns the game manifest with {@link SLOT_MUSIC_BUDGET} recorded for that group
- * when it has none of its own and no `music` budget it falls back to, or null when the game already tracks one.
+ * A picked song streams in its own lazy group, and the build fails a song over 1.5 MiB on mobile unless the game tracks
+ * a budget for that group (#2341). Returns the game manifest with {@link SLOT_MUSIC_BUDGET} recorded for that group when
+ * it has none of its own and no `music` budget it falls back to, or null when the game already tracks one.
  */
 function withSlotMusicBudget(manifest: Record<string, unknown>): Record<string, unknown> | null {
   const group = SLOT_MUSIC_PHASE.slice('lazy:'.length);
@@ -148,7 +148,11 @@ export async function lockSlotAssets(
         { owner: repository.owner, repo: repository.name, commit_sha: base },
       );
       const tree = await createTreeFromFiles(github.request, repository, files, parent.data.tree.sha);
-      const message = `assets: lock ${fresh.map((entry) => entry.id).join(', ')} for ${slug}`;
+      const ids = fresh.map((entry) => entry.id);
+      const message =
+        ids.length === 1
+          ? `assets: lock ${ids[0]} for ${slug}`
+          : `assets: lock ${ids.length} assets for ${slug}\n\n${ids.join('\n')}`;
       const sha = await createCommit(github.request, repository, message, tree, identity, [base]);
       await github.request('PATCH /repos/{owner}/{repo}/git/refs/{ref}', {
         owner: repository.owner,

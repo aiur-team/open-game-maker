@@ -52,7 +52,7 @@ export function sceneUnits(doc: SceneDoc): Units {
   return units;
 }
 
-function fromUnits(head: SceneDoc, units: Units): SceneDoc {
+export function fromUnits(head: SceneDoc, units: Units): SceneDoc {
   const doc: Record<string, unknown> = { schemaVersion: head.schemaVersion, game: head.game, scene: head.scene };
   const layers: Record<string, Record<string, unknown>> = {};
   const tiles: [string, string, unknown][] = [];

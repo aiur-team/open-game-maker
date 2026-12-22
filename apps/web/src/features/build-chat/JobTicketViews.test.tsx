@@ -235,7 +235,7 @@ it('checks Ticket access independently when the header request is still in fligh
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
-      if (!String(url).includes('/workflow')) return Response.json({ timeline: [] });
+      if (!String(url).includes('/workflow')) return Response.json({ timeline: [], stills: [], pending: 0 });
       return ++workflowReads === 1 ? header : Response.json({ error: 'forbidden' }, { status: 403 });
     }),
   );
@@ -269,7 +269,7 @@ it('rechecks the selected Ticket view when the editor chat reopens', async () =>
                 stages: [{ id: 'mock', lane: 'request', kind: 'work', status: 'completed', needs: [], round: 1 }],
               },
             }
-          : { timeline: [] },
+          : { timeline: [], stills: [], pending: 0 },
       );
     }),
   );
@@ -314,7 +314,7 @@ it('shows a filed request’s words with no Reviews control', async () => {
                 ],
               },
             }
-          : { timeline: [] },
+          : { timeline: [], stills: [], pending: 0 },
       ),
     ),
   );

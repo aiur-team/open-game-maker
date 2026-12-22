@@ -59,7 +59,11 @@ export function installControllerFocus(): () => void {
       return;
     }
     const editable = target.closest('input, textarea, select, [contenteditable="true"]');
-    if (editable && event.isTrusted) return;
+    if (editable && event.isTrusted) {
+      /* The spatial navigation on the window would take the key from the caret or the slider. */
+      event.stopPropagation();
+      return;
+    }
     if (target.matches('[role="combobox"], [role="listbox"]') || (sideways && target.matches('[role="slider"]')))
       return;
 

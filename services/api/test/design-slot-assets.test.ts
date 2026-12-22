@@ -5,30 +5,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildIndex, writeIndex } from '@ogm/asset-cards';
-import { SLOT_MUSIC_PHASE, type CommitOp, type CommitResult, type ControlDecl } from '@ogm/contracts';
+import { SLOT_ASSET_LIMIT, SLOT_MUSIC_PHASE, type CommitOp, type CommitResult } from '@ogm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createSlotAssetLocker, slotAssetIds } from '../src/design/slot-assets.js';
+import { createSlotAssetLocker } from '../src/design/slot-assets.js';
 
 const FIXTURE = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 const TRACK = 't1:kenney-music-loops/loops/night-patrol@1.1';
-
-const music = {
-  id: 'floor.music',
-  label: 'Music',
-  scope: 'global',
-  path: '/globals/music',
-  widget: { kind: 'asset', assetKind: 'music' },
-  default: { id: TRACK },
-} as unknown as ControlDecl;
-const gravity = {
-  id: 'world.gravity',
-  label: 'Gravity',
-  scope: 'global',
-  path: '/globals/gravity',
-  widget: { kind: 'slider', min: 0, max: 10 },
-  default: 1,
-} as unknown as ControlDecl;
 
 async function library(publish = true): Promise<{ root: string; sha256: string }> {
   const root = mkdtempSync(join(tmpdir(), 'slot-assets-'));
@@ -44,19 +27,6 @@ function commitClient(result: CommitResult) {
   const execute = vi.fn<(op: CommitOp) => Promise<CommitResult>>(async () => result);
   return { execute };
 }
-
-describe('slot asset ids', () => {
-  it('takes catalogue ids set into asset controls only', () => {
-    expect(
-      slotAssetIds([music, gravity], [
-        { op: 'set', control: 'floor.music', targets: 'global', value: { id: TRACK } },
-        { op: 'set', control: 'floor.music', targets: 'global', value: { id: 't3:game/own-track' } },
-        { op: 'set', control: 'world.gravity', targets: 'global', value: 3 },
-        { op: 'reset', control: 'floor.music', targets: 'global' },
-      ] as never),
-    ).toEqual([TRACK]);
-  });
-});
 
 describe('slot asset locker', () => {
   it('sends the library entry gm assets use would write to the commit service', async () => {
@@ -203,14 +173,44 @@ describe('slot asset locker', () => {
     expect(client.execute).not.toHaveBeenCalled();
   });
 
-  it('refuses batches larger than the commit service limit without accessing the library', async () => {
+  it('refuses more than one change can lock without accessing the library', async () => {
     const client = commitClient({ ok: true, sha: 'commit' });
     const log = vi.fn();
-    const ids = Array.from({ length: 21 }, (_, index) => `t1:music/track-${index}@1.0`);
+    const ids = Array.from({ length: SLOT_ASSET_LIMIT + 1 }, (_, index) => `t1:music/track-${index}@1.0`);
     expect(await createSlotAssetLocker({ assetsRoot: undefined, commit: () => client, log })('g_1', ids)).toBe(
       'refused',
     );
     expect(client.execute).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ event: 'design.slot_assets_refused' }));
+  });
+});
+
+describe('slot asset locker with a whole album', () => {
+  async function album(): Promise<{ root: string; ids: string[] }> {
+    const { root } = await library(false);
+    const cards = join(root, 'packs/kenney-music-loops/cards');
+    const card = JSON.parse(readFileSync(join(cards, 'night-patrol.card.json'), 'utf8')) as object;
+    const ids = Array.from({ length: 40 }, (_, index) => `t1:kenney-music-loops/loops/track-${index}@1.1`);
+    ids.forEach((id, index) => writeFileSync(join(cards, `track-${index}.card.json`), JSON.stringify({ ...card, id })));
+    await writeIndex(root, await buildIndex(root));
+    return { root, ids };
+  }
+
+  it('locks every track in one commit', async () => {
+    const { root, ids } = await album();
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', ids)).toBe('locked');
+    expect(client.execute).toHaveBeenCalledOnce();
+    const { entries } = client.execute.mock.calls[0]![0] as Extract<CommitOp, { kind: 'lock_slot_assets' }>;
+    expect(entries.map(({ id }) => id)).toEqual(ids);
+  });
+
+  it('commits nothing when one track cannot be locked', async () => {
+    const { root, ids } = await album();
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', [...ids, 't1:kenney-music-loops/loops/missing@1.1'])).toBe('refused');
+    expect(client.execute).not.toHaveBeenCalled();
   });
 });
