@@ -14,6 +14,7 @@ import {
   insertManualTransaction,
   now,
   publish,
+  setGravity,
   setup,
   sha,
 } from './release-fixtures.js';
@@ -369,7 +370,7 @@ describe('release routes', () => {
     expect(deps.db.select().from(schema.overrideSnapshots).all()).toHaveLength(1);
   });
 
-  it('assembles and lints changelog notes and main transaction labels', async () => {
+  it('assembles and lints changelog notes and names the changed settings', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source);
     deps.db
@@ -383,37 +384,18 @@ describe('release routes', () => {
           createdAt: '2026-11-01T20:31:00.000Z',
         },
         { id: 'note_2', gameId: ids.game, kind: 'fix', text: 'Fixed jump', createdAt: now },
+        { id: 'note_3', gameId: ids.game, kind: 'fix', text: 'Email kevin@example.com', createdAt: now },
       ])
       .run();
-    for (const [index, tx] of [ids.tx1, ids.tx2, ids.tx3].entries()) {
-      deps.sqlite
-        .prepare(
-          `INSERT INTO design_transactions
-            (id, game_id, branch_id, rev, base_rev, lease_token, actor, kind, label, base_build_id,
-             commands_json, patches_json, inverse_json, created_at)
-           VALUES (?, ?, ?, ?, ?, 1, ?, 'manual', ?, ?, '[]', '[]', '[]', ?)`,
-        )
-        .run(
-          tx,
-          ids.game,
-          ids.main,
-          index + 1,
-          index,
-          ids.user,
-          index === 1 ? 'Email kevin@example.com' : `Label ${index + 1}`,
-          ids.build,
-          now,
-        );
-    }
+    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
     const { app } = await makeApp(deps);
 
-    const response = await publish(app);
-    const release = (await response.json()) as { changelog: { items: { text: string }[] } };
+    const { changelog } = (await (await publish(app)).json()) as {
+      changelog: { summary: string; items: { text: string }[] };
+    };
 
-    expect(release.changelog.items).toHaveLength(5);
-    expect((release as { changelog: { summary: string } }).changelog.summary).toBe('Fixed jump');
-    expect(release.changelog.items.map(({ text }) => text)).toContain('(edited)');
-    expect(JSON.stringify(release.changelog)).not.toContain('kevin@example.com');
+    expect(changelog.summary).toBe('Fixed jump');
+    expect(changelog.items.map(({ text }) => text)).toEqual(['Fixed jump', '(edited)', 'New map', 'Gravity']);
   });
 
   it('lints supplied changelog URLs and handles and consumes pending notes', async () => {
@@ -498,7 +480,7 @@ describe('release routes', () => {
     insertBuild(deps, source, { id: ids.build2, createdAt: '2026-11-01T20:31:00.000Z' });
     const { app } = await makeApp(deps);
     const first = (await (await publish(app, ids.build)).json()) as { id: string };
-    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'Second release note' });
+    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
     await publish(app, ids.build2);
 
     const response = await app.request(`/api/v1/games/${ids.game}/rollback`, {
@@ -520,11 +502,11 @@ describe('release routes', () => {
       { artifact: 'present' },
     ]);
 
-    insertManualTransaction(deps, { id: ids.tx2, rev: 2, label: 'After rollback' });
+    insertManualTransaction(deps, { id: ids.tx2, rev: 2, label: 'world.gravity', ...setGravity(4) });
     const afterRollback = (await (await publish(app, ids.build2)).json()) as {
-      changelog: { items: { text: string }[] };
+      changelog: { items: unknown[] };
     };
-    expect(afterRollback.changelog.items.map(({ text }) => text)).toEqual(['After rollback']);
+    expect(afterRollback.changelog.items).toEqual([{ txId: ids.tx2, kind: 'change', text: 'Gravity' }]);
   });
 
   it('returns the published release with an ETag and honors If-None-Match', async () => {

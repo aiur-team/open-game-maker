@@ -15,7 +15,7 @@ import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
-import { publishBrowserSystemBuild } from './browser-system-publish.js';
+import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 import { browserSystemReviews } from './browser-system-reviews.js';
 
@@ -194,10 +194,7 @@ export async function startBrowserSystem(
           root: deps!.config.gamesRoot,
           ...{ version: 'test', ...(gamesOrigin && { gamesOrigin }) },
           workerScript: join(scratch, 'game-cache.js'),
-          frameRuntimeSource: readFileSync(
-            new URL('../../../packages/host/dist/frame-runtime.bundle.js', import.meta.url),
-            'utf8',
-          ),
+          frameRuntimeSource: frameRuntime(),
           artifactProofSecret: deps!.config.artifactProofSecret,
           requireGameGrants: true,
           authorize: async (request) => {
@@ -220,6 +217,7 @@ export async function startBrowserSystem(
         deps!.config.gamesOrigin = directApi && gamesOrigin ? gamesOrigin : origin;
         return { origin, gameId, buildId, branchId: branch.id };
       },
+      uploadBuild: (store: string, secret: string) => uploadBrowserSystemBuild(deps!, store, secret),
       editorTransactions: () =>
         (
           deps!.sqlite.prepare('SELECT label, commands_json FROM design_transactions ORDER BY rev').all() as {
