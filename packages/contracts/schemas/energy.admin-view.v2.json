@@ -234,6 +234,14 @@
           },
           "stale": {
             "type": "boolean"
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
           }
         },
         "required": [
@@ -668,6 +676,14 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "window": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
             ]
           }
         },
