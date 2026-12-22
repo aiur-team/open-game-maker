@@ -246,6 +246,48 @@ test('the message bar is the conversation itself: its draft stays while the chat
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 
+/* The app asks every 30 seconds whether the account may still edit. */
+test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await page.clock.install();
+  let answerSaves = () => {};
+  const slow = new Promise<void>((resolve) => (answerSaves = resolve));
+  const api = await openShell(page, 'Goblin Cellar', {
+    routes: () =>
+      page.route('**/api/v1/games/game/branches/main/transactions', async (route) => {
+        if (route.request().method() === 'POST') await slow;
+        await route.fallback();
+      }),
+  });
+  const running = await instance(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
+  await page.getByRole('slider', { name: 'Hit-stop' }).fill('100');
+  const field = page.locator('#edit-chat aiur-composer textarea');
+  await field.fill('Make the goblins faster');
+
+  let unanswered = 0;
+  await page.route('**/api/v1/me', (route) => {
+    unanswered += 1;
+    return route.abort('connectionfailed');
+  });
+  /* A check, its second try, and the check after them: by then the app has given up on the first. */
+  for (const request of [1, 2, 3]) {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => unanswered).toBeGreaterThanOrEqual(request);
+  }
+  answerSaves();
+  await expect
+    .poll(() => api.transactions.flatMap(({ commands }) => commands))
+    .toMatchObject([
+      { op: 'set', control: 'combat.damage', value: 1.5 },
+      { op: 'set', control: 'combat.hitstop', value: 100 },
+    ]);
+  await expect(field).toHaveValue('Make the goblins faster');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect(await instance(page), 'the same game kept running').toBe(running);
+});
+
 test('Resources opens for the edited game and goes back to the same running editor', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');

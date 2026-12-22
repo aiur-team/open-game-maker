@@ -118,29 +118,55 @@ export function useApprovedAssets(gameId: string, catalogue: AssetsChip['catalog
   };
 }
 
-/** The catalogue cards that picture the game's own items, by asset id. An item without one shows its chip's icon. */
-export function useItemPictures(items: AssetsChip['items']): Readonly<Record<string, AssetBrowserItem>> {
+/**
+ * The catalogue cards that picture the game's own items, by asset id. The catalogue has none for a file the game made
+ * itself, so what it was made from stands in. An item with neither shows its chip's icon.
+ */
+export function useItemPictures(
+  gameId: string,
+  items: AssetsChip['items'],
+): Readonly<Record<string, AssetBrowserItem>> {
   const user = useSession().data?.user.id;
-  const ids = [...new Set(items?.flatMap(({ asset }) => asset ?? []))].sort();
-  const { data } = useQuery({
-    queryKey: ['editor-item-pictures', user, ids],
+  const ids = [...new Set(items?.flatMap(({ asset, thumbnail }) => (thumbnail ? [] : (asset ?? []))))].sort();
+  /* What each of the game's own files was made from. Only its lock file says so. */
+  const made = useQuery({
+    queryKey: ['editor-originals', user, gameId],
     queryFn: async ({ signal }) => {
-      const found: Record<string, AssetBrowserItem> = {};
+      const path = `/games/${encodeURIComponent(gameId)}/editor/originals`;
+      return (await api<{ originals: Record<string, string[]> }>(path, { signal })).originals;
+    },
+    enabled: ids.some((id) => id.startsWith('t3:')),
+    staleTime: 300_000,
+    retry: false,
+  });
+  const looks = ids.map((id) => [id, ...(made.data?.[id] ?? [])] as const);
+  const { data } = useQuery({
+    queryKey: ['editor-item-pictures', user, looks],
+    queryFn: async ({ signal }) => {
+      const allowed = { ids: [...new Set(looks.flat())], packs: [], excluded: [] };
+      const cards = new Map<string, AssetBrowserItem>();
       let cursor: string | undefined;
       do {
-        const page = await browserPage(
-          { path: [], results: true, includeWaveforms: false, allowed: { ids, packs: [], excluded: [] } },
-          cursor,
-          signal,
-        );
-        for (const asset of page.assets) found[asset.id] = asBrowserItem(asset);
+        const page = await browserPage({ path: [], results: true, includeWaveforms: false, allowed }, cursor, signal);
+        for (const asset of page.assets) cards.set(asset.id, asBrowserItem(asset));
         cursor = page.nextCursor ?? undefined;
       } while (cursor);
+      const found: Record<string, AssetBrowserItem> = {};
+      for (const [id, ...originals] of looks) {
+        const card = cards.get(id) ?? standIn(originals.flatMap((original) => cards.get(original) ?? []));
+        if (card) found[id] = card;
+      }
       return found;
     },
-    enabled: ids.length > 0,
+    enabled: ids.length > 0 && !made.isLoading,
     staleTime: 300_000,
     retry: false,
   });
   return data ?? none;
+}
+
+/** The first of a file's originals that shows a thing, or else a surface. A clip or a sound does not show how it looks. */
+function standIn(originals: readonly AssetBrowserItem[]): AssetBrowserItem | undefined {
+  const first = (...kinds: string[]) => originals.find(({ kind = '', image }) => image && kinds.includes(kind));
+  return first('model', 'sprite', 'sheet', 'tile', 'effect', 'map', 'ui-kit') ?? first('texture', '');
 }

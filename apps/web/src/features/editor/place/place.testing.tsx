@@ -65,6 +65,8 @@ type Assets = {
   /** Requests whose path ends like this fail. */
   failing?: string[];
   nextCursor?: string | null;
+  /** What the game's own files were made from, as its lock file says. */
+  originals?: Record<string, string[]>;
   /** The models of a map scene of 6 by 6 cells, by asset, and what is in it. */
   models?: Record<string, string>;
   drawn?: Partial<SceneDoc>;
@@ -85,6 +87,7 @@ export function stubAssets(answers: Assets = {}) {
         });
       if (pathname.endsWith('/scope'))
         return Response.json({ resolved: { packs: answers.scope ?? ['dungeon'], only: [], excluded: [] } });
+      if (pathname.endsWith('/editor/originals')) return Response.json({ originals: answers.originals ?? {} });
       const [, scene] = /\/editor\/scenes\/([^/]+)$/.exec(pathname) ?? [];
       if (scene)
         return Response.json({
@@ -162,14 +165,15 @@ export function openEditor({
   unmount();
   sessionStore.setState({ setSelection: (ids) => sessionStore.setState({ selection: [...ids] }) });
   let arena!: ArenaControls;
-  function Editor({ playing = shell.bar.playing }: { playing?: boolean }) {
+  type Seen = { playing: boolean; manifest: typeof shell.manifest };
+  function Editor({ playing = shell.bar.playing, manifest = shell.manifest }: Partial<Seen>) {
     arena = useArena(controller, 'game', vi.fn());
     const session = useStore(sessionStore);
     // The game screen has its arena before the game is ready for an editor.
     const [ready, setReady] = useState(false);
     useEffect(() => setReady(true), []);
     const bar = { ...shell.bar, playing };
-    const editor = useSceneSteps({ ...shell, bar, session, arena, frame: controller, compareRoot: stage });
+    const editor = useSceneSteps({ ...shell, manifest, bar, session, arena, frame: controller, compareRoot: stage });
     if (!ready) return null;
     return (
       <>
@@ -179,10 +183,10 @@ export function openEditor({
     );
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const tree = (playing?: boolean) => (
+  const tree = (seen?: Partial<Seen>) => (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <Editor playing={playing} />
+        <Editor {...seen} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -190,7 +194,9 @@ export function openEditor({
   return {
     ...view,
     /** The creator presses Play, or Edit again. */
-    play: (playing: boolean) => view.rerender(tree(playing)),
+    play: (playing: boolean) => view.rerender(tree({ playing })),
+    /** The game's manifest is read again: it says the same, in new objects. */
+    reread: () => view.rerender(tree({ manifest: structuredClone(shell.manifest) })),
     sessionStore,
     stage,
     frame,
