@@ -19,6 +19,10 @@
 .executor-chat-bar[hidden] {
   display: none;
 }
+/* An open task has its own message box in this place: words typed there go to that task's agent. */
+body:has(.ticket-conversation-dialog aiur-composer) .executor-chat-bar:not(:has(.executor-point-name)) {
+  display: none;
+}
 .executor-chat-bar > .ogm-glass-orb {
   width: 44px;
   height: 44px;
