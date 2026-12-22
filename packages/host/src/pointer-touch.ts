@@ -45,6 +45,7 @@ export class PointerTouch {
     private readonly begin: () => void,
     private readonly send: (contacts: TouchContact[]) => void,
     signal: AbortSignal,
+    private readonly types: readonly string[] = ['touch'],
   ) {
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       surface.addEventListener(type, (event) => this.accept(event), { capture: true, signal });
@@ -77,7 +78,7 @@ export class PointerTouch {
   }
 
   private accept(event: PointerEvent): void {
-    if (event.pointerType !== 'touch' || !this.enabled()) return;
+    if (!this.types.includes(event.pointerType) || !this.enabled()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const id = event.pointerId;

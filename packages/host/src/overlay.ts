@@ -464,7 +464,7 @@ export class TouchOverlay {
       }
       this.actions[action] = aiming ? { x: x / style.STICK_TRAVEL, y: y / style.STICK_TRAVEL } : { x: 0, y: 0 };
       nub.style.transform = `translate(${x}px, ${y}px)`;
-      this.emit();
+      this.touches.pace(() => this.emit());
     };
     this.buttonResets.push(() => {
       pointerId = undefined;
@@ -780,7 +780,7 @@ export class TouchOverlay {
           y *= 50 / magnitude;
         }
         this.actions[dragStick] = { x: x / 50, y: y / 50 };
-        this.emit();
+        this.touches.pace(() => this.emit());
       });
     const letGo = (cancelled: boolean) => {
       pointerId = undefined;

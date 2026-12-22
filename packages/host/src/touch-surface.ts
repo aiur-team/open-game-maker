@@ -8,6 +8,8 @@ export class TouchSurface {
   private readonly surface: HTMLElement;
   private readonly contacts: PointerTouch;
   private readonly lifecycle = new AbortController();
+  private pacing = false;
+  private waiting: (() => void) | undefined;
 
   /** `send` gets the contacts that found no other frame to travel on. */
   constructor(
@@ -26,10 +28,11 @@ export class TouchSurface {
       () => undefined,
       send,
       signal,
+      ['touch', 'pen'],
     );
-    /* The game takes a mouse or pen itself, so the surface gives way like the touch controls do. */
+    /* The game takes a mouse itself, so the surface gives way like the touch controls do. */
     const other = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') overlay.noteKeyboardInput();
+      if (event.pointerType === 'mouse') overlay.noteKeyboardInput();
     };
     for (const type of ['pointermove', 'pointerdown'] as const) this.surface.addEventListener(type, other, { signal });
     this.surface.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false, signal });
@@ -42,16 +45,38 @@ export class TouchSurface {
     this.surface.remove();
   }
 
-  /** Contacts for a frame that is about to leave anyway, which keeps a moving stick within the bridge's rate limit. */
+  /** Contacts for a frame that is about to leave anyway. */
   take(): TouchContact[] {
     return this.contacts.take();
   }
 
+  /**
+   * Sends a stick's moves at most every 16 ms, the newest last. A 120 Hz screen makes more of them than the bridge
+   * lets through, and it drops whole frames: the next one repeats the stick, but never a touch that began or ended.
+   */
+  pace(send: () => void): void {
+    if (!this.surface.isConnected) return send();
+    if (this.pacing) {
+      this.waiting = send;
+      return;
+    }
+    send();
+    this.pacing = true;
+    setTimeout(() => {
+      this.pacing = false;
+      const next = this.waiting;
+      this.waiting = undefined;
+      if (next) this.pace(next);
+    }, 16);
+  }
+
   cancel(): void {
+    this.waiting = undefined;
     this.contacts.cancel();
   }
 
   dispose(): void {
+    this.waiting = undefined;
     this.lifecycle.abort();
     this.surface.remove();
   }

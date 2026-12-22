@@ -178,15 +178,22 @@ function mountTextField(page: Window, sink: TextSink) {
   }
 }
 
+/** What a physical key press types: a character, or an edit of the text before it. */
+export function typedKey(event: KeyboardEvent): string | undefined {
+  const { key } = event;
+  if (event.isComposing) return undefined;
+  if ((event.ctrlKey || event.altKey || event.metaKey) && !event.getModifierState('AltGraph')) return undefined;
+  return key === 'Enter' || key === 'Backspace' || [...key].length === 1 ? key : undefined;
+}
+
 /** A physical keyboard types on the canvas. As on a desktop, the engine takes text until the game turns it off. */
 function listenToKeyboard(page: Window, canvas: Element, sink: TextSink, typing: () => boolean | undefined) {
   const receive = (event: KeyboardEvent) => {
-    const { key } = event;
+    const key = event.target === canvas ? typedKey(event) : undefined;
     const asked = typing();
-    if (asked === undefined || event.target !== canvas || event.isComposing) return;
-    if ((event.ctrlKey || event.altKey || event.metaKey) && !event.getModifierState('AltGraph')) return;
-    const edits = asked && (key === 'Enter' || key === 'Backspace');
-    if (!edits && [...key].length !== 1) return;
+    if (key === undefined || asked === undefined) return;
+    const edits = key === 'Enter' || key === 'Backspace';
+    if (edits && !asked) return;
     if (asked) {
       // While the game asks for text, a typed key must not also steer or confirm.
       event.preventDefault();

@@ -101,7 +101,13 @@ const games = {
     },
     manifest: {
       presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'fixed' },
-      controlBindings: { ArrowRight: 'move.right', ArrowUp: 'move.up', Space: 'jump', KeyM: 'back' },
+      controlBindings: {
+        ArrowRight: 'move.right',
+        ArrowUp: 'move.up',
+        Space: 'jump',
+        KeyM: 'back',
+        KeyP: 'hostPause',
+      },
       inputs: {
         actions: {},
         controls: {
@@ -341,7 +347,7 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     await player.sees('release|space');
     expect(presses(await player.log())).toEqual(['press|escape', 'press|space']);
     await player.clear();
-    await keyboard.type('mM 7');
+    await keyboard.type('mM 7p');
     await keyboard.press('Control+KeyM');
     await keyboard.press('Backspace');
     await keyboard.press('Escape');
@@ -350,9 +356,13 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     await keyboard.press('Enter');
     await player.sees('release|return');
     expect(await player.log()).toEqual([
-      ...['text|m', 'text|M', 'text| ', 'text|7'],
+      ...['text|m', 'text|M', 'text| ', 'text|7', 'text|p'],
       ...['press|backspace', 'release|backspace', 'press|return', 'release|return'],
     ]);
+    /* The same letter is the player's pause key again. */
+    await keyboard.press('KeyP');
+    await expect.poll(async () => (await player.host()).pauses).toBe(3);
+    await player.page.evaluate(() => window.loveHost.resume());
 
     /* A key held over the pause is let go, and counts again once it was really released. */
     await player.clear();
@@ -364,7 +374,7 @@ test('types on a physical keyboard without pressing bound keys, and keeps Escape
     await keyboard.up('ArrowRight');
     await keyboard.press('ArrowRight');
     await expect.poll(async () => presses(await player.log())).toEqual(['press|right', 'press|right']);
-    expect(await player.host()).toMatchObject({ pauses: 2, rawKeys: [], errors: [] });
+    expect(await player.host()).toMatchObject({ pauses: 3, rawKeys: [], errors: [] });
   } finally {
     await player.page.close();
   }

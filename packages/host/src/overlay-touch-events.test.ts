@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 
+import { BRIDGE_MAX_MSGS_PER_S } from '@ogm/contracts/bridge';
 import type { ActionFrame } from '@ogm/contracts/input';
 
 import { TouchOverlay } from './overlay.js';
@@ -112,6 +113,57 @@ it('forwards touches on the game beside a held stick, on the stick frames while 
   } finally {
     close();
     vi.useRealTimers();
+  }
+});
+
+it('keeps the moves of a fast screen under the bridge limit, which would drop the frame that ends a touch', () => {
+  vi.useFakeTimers();
+  const { layer, frames, surface, point, close } = stickOverlay();
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 1, 40, 200);
+    frames.length = 0;
+    /* One second at 250 Hz, the last move straight up. */
+    for (let i = 1; i <= 250; i++) {
+      point(zone, 'pointermove', 1, i === 250 ? 40 : 90, i === 250 ? 150 : 200);
+      if (i === 100) point(surface()!, 'pointerdown', 2, 120, 60);
+      if (i === 150) point(surface()!, 'pointerup', 2, 120, 60);
+      vi.advanceTimersByTime(4);
+    }
+    vi.advanceTimersByTime(16);
+    expect(frames.length).toBeLessThan(BRIDGE_MAX_MSGS_PER_S * 0.6);
+    expect(frames.at(-1)?.actions).toMatchObject({ move: { x: 0, y: -1 } });
+    expect(frames.flatMap((frame) => frame.touches ?? []).map(({ kind }) => kind)).toEqual(['start', 'end']);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
+it('takes a pen on the game like a finger', () => {
+  const { frames, overlay, surface, point, close } = stickOverlay();
+  try {
+    point(surface()!, 'pointerdown', 5, 120, 60, 'pen');
+    point(surface()!, 'pointerup', 5, 140, 70, 'pen');
+    overlay.setEnabled(false);
+    expect(frames.flatMap((frame) => frame.touches ?? [])).toEqual([
+      { kind: 'start', id: 5, position: { x: 0.1, y: 0.1 } },
+      { kind: 'end', id: 5, position: { x: 0.2, y: 0.2 } },
+    ]);
+  } finally {
+    close();
+  }
+});
+
+it('keeps passing touches to the game when the player has a controller layout of their own', () => {
+  const { layer, overlay, surface, close } = stickOverlay();
+  try {
+    const set = { layout: 'stick' as const, stick: 'move', stickMode: 'fixed' as const, buttons: [] };
+    overlay.setControllerLayout({ version: 1, set });
+    expect(layer.querySelector('[data-action="back"]')).toBeNull();
+    expect(surface()).not.toBeNull();
+  } finally {
+    close();
   }
 });
 

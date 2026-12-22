@@ -72,7 +72,8 @@ position:
 - A pointer set forwards the whole game area. It also needs the five distinct pointer action IDs and their matching
   action kinds. Mouse and gamepad pointer controls still use the shared DOM pointer sink.
 - Any other set forwards the contacts beside its controls, so one finger can hold the stick while others touch the
-  game. A mouse then reaches the canvas directly.
+  game. A mouse then reaches the canvas directly, unless the game also has a pointer set: while such a game runs, the
+  canvas takes its mouse and touches from the host alone.
 
 The host must advertise `host.pointerControls.v1` and `host.pointerTouch.v1`, and `host.touchSurface.v1` for a set
 without a pointer. An older host fails before gameplay with a message instead of dropping touches.

@@ -4,6 +4,7 @@ import { bootExternalGame, type ExternalGameOptions } from '../../external/boot.
 import { connectExternalPointer, createDomPointerSink } from '../../external/pointer.js';
 import { createDomTouchSink } from '../../external/touch.js';
 import { fitFrame } from '../../shim-core/web/fit.js';
+import { typedKey } from '../../shim-core/web/text-input.js';
 import { emscriptenAdapter, createEmscriptenGameAdapter } from '../index.js';
 import type { EmscriptenPrebuiltConfigV1 } from '../config.js';
 import { bootEmscripten } from '../runtime.js';
@@ -39,13 +40,19 @@ export async function bootLoveGame(options: {
   const hasPointer = Object.values(sets).some((set) => set.pointer);
   const hasTouch = Object.values(sets).some((set) => set.touchEvents);
   let externalHost: HostApi['external'];
+  let typing = false;
   const adapter = createEmscriptenGameAdapter(config, manifest, (raw, host, bootOptions) =>
     bootEmscripten(raw, host, {
       ...bootOptions,
-      listenTextInput: (receive) => listenLoveRequests(window, externalHost, options.textInput, receive),
+      listenTextInput: (receive) =>
+        listenLoveRequests(window, externalHost, options.textInput, (request) => {
+          typing = request.enabled;
+          receive(request);
+        }),
       onTextInputActive: loveControls.setTextInputActive,
     }),
   );
+  adapter.input.types = (event) => typing && typedKey(event) !== undefined;
   const start = adapter.start;
   const dispose = adapter.dispose;
   let stopPointer: (() => void) | undefined;
