@@ -54,7 +54,7 @@ describe('replyAudio', () => {
   it('does not take the next prompt for a reply that never had audio', () => {
     const prompt = audio(6, 'prompt');
     const frames = wire(question, caption('Yes.'), said('...'), prompt, caption('Still there?', true, 'prompt-text'));
-    expect(replyAudio(frames, started(prompt))).toEqual({ received: 0, played: 0 });
+    expect(replyAudio(frames, started(prompt))).toEqual({ received: 0, played: 0, short: true });
   });
 
   // The fake microphone cannot see a silent buffer start, so a pause in the reply must not look like a lost frame.
@@ -125,6 +125,18 @@ describe('waitForReply', () => {
     // The creator's question stops a greeting that is still talking; the reply after it is whole.
     const whole = wire(greeting, question, interruption, caption('Yes.'), reply[0]!);
     expect(replyFailure(replyAudio(whole, started(reply[0]!)))).toBeNull();
+  });
+
+  // The caption arrives whole even when the voice host stops sending its audio, and then nothing on the wire says so.
+  it('fails a reply whose audio stops long before its words do, after waiting for the rest', async () => {
+    const words = caption('Yes, I can hear you loud and clear, and I am ready to help.');
+    const read = async (heard: Audio[]) => replyAudio(wire(question, words, ...heard), started(...heard));
+    const cut = await outcome(() => read(reply.slice(0, 1)));
+    expect(replyFailure(cut)).toBe('the reply was cut off: only 0.5 s of audio arrived for its caption');
+    const after = (seconds: number) => () =>
+      read(Date.now() < start + seconds * 1000 ? reply.slice(0, 1) : [...reply, audio(7)]);
+    const start = Date.now();
+    expect(replyFailure(await outcome(after(10)))).toBeNull();
   });
 
   // WebKit on a busy host can stop for ten seconds mid-reply. The reads stop with it, so that is not the end.

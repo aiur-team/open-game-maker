@@ -1,11 +1,16 @@
-/** Seconds of the agent's reply that crossed the voice socket, and that the app started on the speaker. */
-export type ReplyAudio = { received: number; played: number; interrupted?: true };
+/**
+ * Seconds of the agent's reply that crossed the voice socket, and that the app started on the speaker. `short`: too few
+ * arrived for the words in its caption.
+ */
+export type ReplyAudio = { received: number; played: number; interrupted?: true; short?: true };
 
 const POLL_MS = 250;
 /** Longer than one audio frame, so a late frame is still part of the same reply. */
 const QUIET_MS = 3_000;
 /** The fake microphone counts only audible buffers of 10 ms or more; anything longer than this is a missing frame. */
 const TOLERANCE_SECONDS = 0.1;
+/** No reply is spoken this fast: the fastest saved one ran at 4.7 words a second. */
+const MAX_WORDS_PER_SECOND = 6;
 
 /** Zero for audio the page cannot be seen to play: silence, or a format it has no rate for. */
 function audibleSeconds(format: string, dataB64: string): number {
@@ -20,7 +25,7 @@ function audibleSeconds(format: string, dataB64: string): number {
  */
 export function replyAudio(frames: readonly string[], played: Readonly<Record<string, number>>): ReplyAudio {
   let heardCreator = false;
-  let finalizedReply = false;
+  let caption = '';
   let interrupted = false;
   const earlierTurns = new Set<string>();
   const earlierAudio = new Set<string>();
@@ -36,7 +41,7 @@ export function replyAudio(frames: readonly string[], played: Readonly<Record<st
     if (frame.type === 'transcript' && frame.kind === 'final' && typeof frame.text === 'string') {
       const silent = ['', '…', '...'].includes(frame.text.trim());
       // A finished caption that never got audio ends here too, or the prompt's audio would pass for it.
-      if (reply.size || (finalizedReply && silent)) break;
+      if (reply.size || (caption && silent)) break;
       if (!silent) heardCreator = true;
     }
     // The creator is silent now, so nothing should stop the reply. Once stopped, no more of it arrives.
@@ -53,7 +58,7 @@ export function replyAudio(frames: readonly string[], played: Readonly<Record<st
       typeof frame.text === 'string' &&
       frame.text.trim()
     ) {
-      finalizedReply = true;
+      caption ||= frame.text.trim();
     }
     if (frame.type === 'agent_audio' && typeof frame.format === 'string' && typeof frame.data_b64 === 'string') {
       const key = `${frame.format}:${frame.data_b64}`;
@@ -62,14 +67,16 @@ export function replyAudio(frames: readonly string[], played: Readonly<Record<st
     }
   }
   const audio: ReplyAudio = { received: 0, played: 0 };
-  if (!finalizedReply) return audio;
+  if (!caption) return audio;
   for (const [key, seconds] of reply) {
     // A buffer shared with the greeting cannot establish which turn played.
     if (earlierAudio.has(key)) continue;
     audio.received += seconds;
     audio.played += played[key] ?? 0;
   }
-  return interrupted ? { ...audio, interrupted } : audio;
+  if (interrupted) audio.interrupted = true;
+  if (audio.received < caption.split(/\s+/u).length / MAX_WORDS_PER_SECOND) audio.short = true;
+  return audio;
 }
 
 /**
@@ -82,7 +89,7 @@ export async function waitForReply(read: () => Promise<ReplyAudio>, timeoutMs: n
   let audio = await read();
   let quiet = 0;
   let deadline = Date.now() + timeoutMs;
-  while (audio.played > 0 ? quiet < quietReads : Date.now() <= deadline) {
+  while (audio.played > 0 && !audio.short ? quiet < quietReads : Date.now() <= deadline) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     const next = await read();
     const progressed = next.received !== audio.received || next.played !== audio.played;
@@ -94,10 +101,11 @@ export async function waitForReply(read: () => Promise<ReplyAudio>, timeoutMs: n
 }
 
 /** What is wrong with a reply that has ended, or null when the app played all of it. */
-export function replyFailure({ received, played, interrupted }: ReplyAudio): string | null {
+export function replyFailure({ received, played, interrupted, short }: ReplyAudio): string | null {
   if (played <= 0) return 'no finalized reply with matching audio playback after the prompt';
   if (interrupted) return `the reply was interrupted: the app played ${played.toFixed(1)} s`;
   if (played < received - TOLERANCE_SECONDS)
     return `the reply was cut off: the app played ${played.toFixed(1)} s of ${received.toFixed(1)} s`;
+  if (short) return `the reply was cut off: only ${received.toFixed(1)} s of audio arrived for its caption`;
   return null;
 }

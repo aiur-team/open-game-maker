@@ -1079,8 +1079,9 @@ conversation from Activity. The check replaces the microphone with recorded spee
 2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
 3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
    check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
-   played. It waits for the reply to end and fails if the app played less of it than arrived. It checks both captions in
-   Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the call. Both captions remain in chat.
+   played. It waits for the reply to end. It fails if the app played less of it than arrived, if far too little arrived
+   for its caption, or if the call dropped. It checks both captions in Live voice, mutes and unmutes, returns to chat,
+   reopens Live voice and ends the call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,

@@ -26,7 +26,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
 const greetingAudio = { type: 'agent_audio', turn_id: 'greeting', format: 'pcm_16000', data_b64: 'AAABAA==' };
-const replyAudio = { type: 'agent_audio', turn_id: 'reply', format: 'pcm_16000', data_b64: 'AQAAAA==' };
+/** 1.2 s, as long as the page says it played. */
+const replyAudio = { ...greetingAudio, turn_id: 'reply', data_b64: Buffer.alloc(38_400, 1).toString('base64') };
 /** Two seconds of the same reply that the app never starts. */
 const lostAudio = { ...replyAudio, data_b64: Buffer.alloc(64_000, 1).toString('base64') };
 const playedAudio = (audio: typeof replyAudio) => ({ [`${audio.format}:${audio.data_b64}`]: 1.2 });
@@ -227,7 +228,7 @@ it('fails the two-way check when the end voice control is unavailable', async ()
 // A reply on a reconnected socket has no creator turn before it, so it cannot prove that the reply played.
 const playbackFailures = {
   reply: undefined,
-  'cut-off': 'the reply was cut off: the app played 1.2 s of 2.0 s',
+  'cut-off': 'the reply was cut off: the app played 1.2 s of 3.2 s',
   greeting: 'no finalized reply with matching audio playback after the prompt',
   reconnect: 'no finalized reply with matching audio playback after the prompt',
   dropped: 'the call dropped and reconnected after the question',
