@@ -40,7 +40,7 @@ function Meter({
 
 const HOUR_MS = 3_600_000;
 
-function age(observedAt: string, now: number): string {
+export function age(observedAt: string, now = Date.now()): string {
   const hours = Math.max(0, Math.floor((now - Date.parse(observedAt)) / HOUR_MS));
   return hours < 48 ? `${hours} h old` : `${Math.floor(hours / 24)} d old`;
 }

@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
+  AgentPriorityView,
   EnergyAdminView,
   EnergyView,
   ResourceAdminContexts,
@@ -135,13 +136,28 @@ function LocationProbe() {
 
 type Context = Parameters<typeof ResourcesScreen>[0];
 
-function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>, energy: EnergyView = view) {
+const priority: AgentPriorityView = {
+  source: 'aiur',
+  routes: [
+    { backend: 'claude', account: 'second', model: null, leftPercent: 90, planUsdPerMonth: 200 },
+    { backend: 'codex', account: null, model: 'gpt-6.1-terra', leftPercent: null, planUsdPerMonth: null },
+    { backend: 'openrouter', account: null, model: 'claude-sonnet-5', leftPercent: 0, planUsdPerMonth: null },
+  ],
+};
+
+function open(
+  shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>,
+  energy: EnergyView = view,
+  order: AgentPriorityView = { routes: null, source: 'off' },
+) {
   const props: Context = typeof shown === 'string' ? { context: shown } : shown;
   const replies: Record<string, unknown> = {
     '/energy': energy,
     '/energy/admin': adminView,
     '/energy/resources': games,
     '/energy/resources/admin': admin,
+    '/energy/agent-priority': order,
+    '/energy/agent-defaults': { value: null, options: [{ backend: 'claude', models: ['opus-5-6'], efforts: [] }] },
   };
   vi.stubGlobal(
     'fetch',
@@ -250,5 +266,63 @@ describe('Resources by context (#3050)', () => {
     expect(screen.getByText('62% left')).toBeVisible();
     expect(screen.getByText('40% left')).toBeVisible();
     expect(screen.getByText(/\$3\.00 of \$5\.00/)).toBeVisible();
+  });
+});
+
+// With aiur off the readings name a login, not a window: the cards lost "Weekly" and every game's Minerals read "—".
+it('reads the period of a reading that carries its own window (#2158)', async () => {
+  const reading = { ...view.sources![0]!, id: 'claude:1', label: 'Claude 1', window: 'week' as const };
+  open('games', { ...view, sources: [reading] });
+  expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('Weekly');
+  expect(await screen.findByRole('button', { name: /Goblin Cellar/ })).toHaveTextContent('17.7%');
+});
+
+// Kevin 12-16: "make we show the aiur priority order config settings to admins tho"; "use model logos to remove need for
+// model label names. use pills for class names".
+describe('the priority order on Admin > Resources (#2158)', () => {
+  it('lists each route with its logo, login, class, plan and what is left, unknown kept as unknown', async () => {
+    open('admin', view, priority);
+    const order = await screen.findByRole('region', { name: 'Priority order' });
+    const rows = within(order).getAllByRole('group');
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'claude@second',
+      'codex:gpt-6.1-terra',
+      'openrouter:claude-sonnet-5',
+    ]);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      '1Second$200 / mo90%',
+      '2gpt-6.1-terra?',
+      '3OpenRouterclaude-sonnet-5Pay per use0%',
+    ]);
+    expect(within(rows[0]!).getByRole('img', { name: 'Claude' })).toBeVisible();
+    // Nothing left is an empty meter; nothing known is not a meter at all.
+    expect(within(rows[1]!).queryByRole('meter')).toBeNull();
+    expect(within(rows[2]!).getByRole('meter')).toHaveAttribute('aria-valuenow', '0');
+    expect(order).toHaveTextContent('From agent.priority in aiur config');
+    const claude = within(screen.getByRole('region', { name: 'Minerals by model' })).getByRole('group');
+    expect(within(claude).getByRole('img', { name: 'Claude' })).toBeVisible();
+    expect(await within(claude).findByText('opus-5-6')).toHaveClass('pill');
+  });
+
+  it("names the host's own list when aiur is off, and shows nothing where no list is followed", async () => {
+    open('admin', view, { ...priority, source: 'host' });
+    expect(await screen.findByRole('region', { name: 'Priority order' })).toHaveTextContent('From OGM_AGENT_ROUTES');
+    cleanup();
+    open('admin');
+    expect(await screen.findByRole('button', { name: /Kevin/ })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Priority order' })).toBeNull();
+  });
+
+  it('says so when the order cannot be read', async () => {
+    open('admin', view, { routes: null, source: 'aiur' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unavailable');
+  });
+
+  it("is never asked for outside admin, and a game's page still splits Minerals by model", async () => {
+    open({ context: 'editor', game: { id: 'g_cellar', title: 'Goblin Cellar' }, back: '/g/g_cellar' }, view, priority);
+    expect(await screen.findByRole('region', { name: 'Minerals by model' })).toHaveTextContent('Claude');
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContainEqual(
+      expect.stringContaining('/energy/agent-priority'),
+    );
   });
 });

@@ -5,7 +5,6 @@ import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
@@ -17,6 +16,7 @@ import { MenuActions } from './family/MenuActions';
 import { Switch } from './family/SettingsPages';
 import { SoundBlock } from './family/Sound';
 import type { ReviewCard } from './model';
+import { EditMenuResources } from './EditMenuResources';
 import { EditMenuTaskRows } from './EditMenuTaskRows';
 import './game-menu.css';
 
@@ -341,7 +341,7 @@ export function EditMenu({
                 Admin
               </Link>
             ) : null}
-            {signedIn && open ? <EnergySection onClose={onClose} /> : null}
+            {signedIn && open ? <EditMenuResources gamePath={gamePath} play={play} onClose={onClose} /> : null}
             {signedIn ? (
               <GlassMenuItem disabled={signingOut} onClick={onSignOut}>
                 <Icon name="signOut" />
@@ -372,26 +372,5 @@ export function EditMenu({
         />
       ) : null}
     </MenuShade>
-  );
-}
-// Resource readings use the same data as the resource screen.
-function EnergySection({ onClose }: { onClose(): void }) {
-  const energy = useEnergy();
-  const sources = energy.data?.sources ?? [];
-  const remaining = (match: (id: string) => boolean) => {
-    const values = sources
-      .filter((source) => match(source.id) && !source.stale && source.usedPercent !== null)
-      .map((source) => source.usedPercent as number);
-    return values.length ? `${Math.round(Math.max(0, Math.min(100, 100 - Math.max(...values))))}%` : '–';
-  };
-  const minerals = remaining((id) => /^(claude|codex):/.test(id));
-  const gas = remaining((id) => id === 'fal');
-  return (
-    <Link to="/settings/energy" className={ROW_LINK} aria-label={`Minerals ${minerals}, Gas ${gas}`} onClick={onClose}>
-      <img src="/resources/minerals.svg" alt="" width="20" height="20" />
-      <span>{minerals}</span>
-      <img src="/resources/gas.svg" alt="" width="20" height="20" />
-      <span>{gas}</span>
-    </Link>
   );
 }

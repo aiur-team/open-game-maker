@@ -3,7 +3,7 @@ import type { EnergySource } from '@ogm/contracts/browser';
 import { useEnergy, useEnergyAdmin } from './api';
 import { amount } from './EnergyAdmin';
 import { periodText, resetText } from './resource-format';
-import { remainingPercent, resourceReadings, type Resource } from './resource-readings';
+import { bindingReading, remainingPercent, resourceReadings, type Resource } from './resource-readings';
 import { RESOURCE_ICONS } from './ResourceRows';
 
 /** The two cards every context opens with (Resources.dc.html:27-40): % left, the reset and its period. */
@@ -43,11 +43,7 @@ function Balance({
   const name = resource === 'minerals' ? 'Minerals' : 'Gas';
   const readings = resourceReadings(sources, resource);
   const left = remainingPercent(readings);
-  // The reset and period belong to the reading that sets the figure.
-  const binding = readings.find(
-    ({ usedPercent, stale, basis }) =>
-      left !== null && usedPercent !== null && !stale && basis !== 'unknown' && Math.round(100 - usedPercent) === left,
-  );
+  const binding = bindingReading(readings);
   const period = binding ? periodText(binding) : null;
   return (
     <div role="region" aria-label={name} className={`pane rs-card ${resource === 'minerals' ? 'min' : 'gas'}`}>

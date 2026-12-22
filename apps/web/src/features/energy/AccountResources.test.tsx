@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { EnergyView } from '@ogm/contracts/browser';
+import type { AgentOption, EnergyView, ResourceGame } from '@ogm/contracts/browser';
 
 import { queryClient } from '../../app/query';
+import { AccountResources } from './AccountResources';
 import { energyRefusalText } from './api';
 import { parseLimits } from './EnergyAdmin';
-import { EnergyScreen } from './EnergyScreen';
 
 const baseView: EnergyView = {
   level: 'healthy',
@@ -47,6 +47,22 @@ const sources: EnergyView['sources'] = [
   { id: 'fal', label: 'fal', usedPercent: 20, resetsAt: null, basis: 'estimate', observedAt: null, stale: false },
 ];
 
+const efforts: AgentOption['efforts'] = ['low', 'high'];
+const options: AgentOption[] = [
+  { backend: 'claude', models: ['opus-5-6', 'fable-5-2'], efforts },
+  { backend: 'codex', models: [], efforts },
+];
+const game: ResourceGame = {
+  id: 'g_cellar',
+  slug: 'goblin-cellar',
+  title: 'Goblin Cellar',
+  imageUrl: null,
+  mineralsPercent: 50,
+  gasPercent: 12,
+  active: [{ id: 'j_torch', title: 'Torch light flicker', imageUrl: null, mineralsPercent: 10, gasPercent: null }],
+  previous: [{ id: 'j_potion', title: 'Health potion pickup', imageUrl: null, mineralsPercent: 40, gasPercent: 12 }],
+};
+
 afterEach(() => {
   cleanup();
   queryClient.clear();
@@ -61,20 +77,22 @@ function serve(role: 'admin' | 'none', view: EnergyView = baseView) {
     calls.push({ method: init.method ?? 'GET', path, body });
     if (path === '/me') return Response.json({ platformRole: role });
     if (path === '/energy/preference') return Response.json({ ...view, preference: body.preference });
+    if (path === '/energy/resources') return Response.json({ period: {}, games: [game] });
+    if (path === '/energy/agent-defaults') return Response.json({ value: null, options });
     return Response.json(view);
   });
   vi.stubGlobal('fetch', fetch);
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <EnergyScreen />
+        <AccountResources />
       </MemoryRouter>
     </QueryClientProvider>,
   );
   return calls;
 }
 
-describe('EnergyScreen', () => {
+describe('Settings > Resources (#2158)', () => {
   it('keeps Back available while resources load or fail', async () => {
     vi.stubGlobal(
       'fetch',
@@ -83,7 +101,7 @@ describe('EnergyScreen', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter>
-          <EnergyScreen />
+          <AccountResources />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -103,7 +121,7 @@ describe('EnergyScreen', () => {
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <EnergyScreen />
+          <AccountResources />
         </MemoryRouter>
       </QueryClientProvider>,
     );
@@ -114,14 +132,36 @@ describe('EnergyScreen', () => {
     expect(assign).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
     assign.mockRestore();
   });
-  it('shows balances and services as shares, never dollars, and keeps unknown as unknown', async () => {
+  it('shows each balance and each model as a share with its reset, never dollars, and keeps unknown as unknown', async () => {
     serve('none', { ...baseView, sources });
     const minerals = await screen.findByRole('region', { name: 'Minerals' });
-    // Codex is stale, so Claude's reading sets the figure and its reset.
-    expect(minerals).toHaveTextContent(/47%.*resets Nov 27/);
-    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent(/80%.*estimate/);
-    expect(document.body.textContent).toMatch(/VoiceUnknown/);
+    // Codex is stale, so Claude's reading sets the figure and its reset, in the viewer's own named time zone.
+    expect(minerals).toHaveTextContent(/47%left/);
+    expect(minerals).toHaveTextContent(/Resets .*Nov.*\d:\d\d.*(?:UTC|GMT|[A-Z]{2,4}T)/);
+    expect(minerals).toHaveTextContent('Weekly');
+    expect(screen.getByRole('region', { name: 'Gas' })).toHaveTextContent('80%left');
+
+    const models = screen.getByRole('region', { name: 'Minerals by model' });
+    const claude = within(models).getByRole('group', { name: 'Claude' });
+    expect(claude).toHaveTextContent(/47%left/);
+    expect(await within(claude).findByText('opus-5-6 · fable-5-2')).toBeVisible();
+    expect(within(claude).getByRole('meter', { name: 'Claude left' })).toHaveAttribute('aria-valuenow', '47');
+    const codex = within(models).getByRole('group', { name: 'Codex' });
+    expect(codex).toHaveTextContent(/\?unknown.*Reset time unknown.*Reading \d+ [hd] old/);
+    expect(within(codex).queryByRole('meter')).toBeNull();
     expect(document.body.textContent).not.toContain('$');
+  });
+
+  // The old page had the balances alone; the board splits the use by game, then by each of its tasks.
+  it("opens one game's share of this period, its work now and its previous work", async () => {
+    serve('none', { ...baseView, sources });
+    fireEvent.click(await screen.findByRole('button', { name: /Goblin Cellar/ }));
+    const detail = screen.getByRole('region', { name: 'Goblin Cellar' });
+    // Half of this week's recorded use while 53% of the allowance is used.
+    expect(detail).toHaveTextContent('26.5%');
+    expect(within(detail).getByRole('region', { name: 'Working now' })).toHaveTextContent('Torch light flicker');
+    fireEvent.click(within(detail).getByRole('button', { name: /Previous work/ }));
+    expect(within(detail).getByText('Health potion pickup')).toBeVisible();
   });
 
   it('saves the Save / Balanced / Best preference', async () => {
@@ -135,7 +175,7 @@ describe('EnergyScreen', () => {
   it('treats a stale provider percentage as unknown on the page and the ring', async () => {
     const view = { ...baseView, sources: [{ ...sources[0]!, usedPercent: 90, stale: true }] };
     serve('none', view);
-    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('Unknown');
+    expect(await screen.findByRole('region', { name: 'Minerals' })).toHaveTextContent('—left');
     const { energyLeftPercent } = await import('./api');
     expect(energyLeftPercent(view)).toBeNull();
   });
@@ -146,7 +186,9 @@ describe('EnergyScreen', () => {
     await screen.findByRole('region', { name: 'Minerals' });
     expect(screen.queryByRole('form', { name: 'Resource limits' })).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain('$');
-    expect(calls.map(({ path }) => path)).not.toContain('/energy/admin');
+    // The priority order names host logins and plan costs, so it is asked for only on Admin > Resources.
+    for (const path of ['/energy/admin', '/energy/agent-priority'])
+      expect(calls.map((call) => call.path)).not.toContain(path);
   });
 });
 
@@ -172,18 +214,6 @@ describe('energy limits and refusals', () => {
 });
 
 describe('weekly job Energy', () => {
-  it('counts the new games and edits left this week', async () => {
-    serve('none', {
-      ...baseView,
-      weeklyJobs: {
-        newGames: { limit: 2, remaining: 1 },
-        edits: { limit: 20, remaining: 18 },
-        resetsAt: '2026-11-30T08:00:00.000Z',
-      },
-    });
-    expect(await screen.findByText('1 / 2')).toBeVisible();
-    expect(screen.getByText('18 / 20')).toBeVisible();
-  });
   it('uses the tightest interim job allowance for the launch ring', async () => {
     const { energyLeftPercent } = await import('./api');
     expect(

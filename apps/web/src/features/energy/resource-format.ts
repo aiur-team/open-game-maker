@@ -6,21 +6,23 @@ export function shareText(percent: number | null | undefined): string {
   return `${Math.round(percent * 10) / 10}%`;
 }
 
-// "Thu 17 Dec, 09:00": the reset in the viewer's time zone, written as on the Resources board; a reset at local
-// midnight is the day alone ("Fri 1 Jan").
+// "Thu 17 Dec, 9:00 AM PST": the reset in the viewer's own time zone, which it names (SettingsModels2158 board).
 export function resetText(iso: string): string {
-  const date = new Date(iso);
-  const midnight = date.getHours() === 0 && date.getMinutes() === 0;
-  return date.toLocaleString(undefined, {
+  return new Date(iso).toLocaleString(undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
-    ...(midnight ? {} : { hour: '2-digit', minute: '2-digit' }),
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
   });
 }
 
-// The allowance period a reading belongs to, from its window name; null when the reading does not say.
-export function periodText(source: Pick<EnergySource, 'id' | 'label'>): string | null {
+const PERIODS = { day: 'Daily', week: 'Weekly', month: 'Monthly' } as const;
+
+// The allowance period a reading belongs to: its own window, or the one aiur names in its id; null when neither says.
+export function periodText(source: Pick<EnergySource, 'id' | 'label' | 'window'>): string | null {
+  if (source.window) return PERIODS[source.window];
   const value = `${source.id} ${source.label}`.toLowerCase();
   if (/five[_ -]hours?|5[_ -]?h\b/u.test(value)) return '5-hour';
   if (/seven[_ -]days?|week(?:ly)?|7[_ -]?d\b/u.test(value)) return 'Weekly';

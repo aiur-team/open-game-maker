@@ -75,3 +75,14 @@ it('hides the row while aiur is switched off', async () => {
   await waitFor(() => expect(container).toBeEmptyDOMElement());
   expect(screen.queryByRole('alert')).toBeNull();
 });
+
+// The API host can list the models itself while aiur is off (#2158); aiur's config has no say in those.
+it("offers the host's own list without crediting aiur", async () => {
+  open();
+  expect(await screen.findByText(/aiur config lists/)).toBeVisible();
+  cleanup();
+  stored = { value: null, options, source: 'host' };
+  open();
+  expect(await screen.findByRole('button', { name: 'Codex' })).toBeEnabled();
+  expect(screen.queryByText(/aiur/)).toBeNull();
+});

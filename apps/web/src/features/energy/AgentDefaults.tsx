@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { AgentDefault, AgentDefaultsView } from '@ogm/contracts/browser';
 
@@ -6,9 +6,8 @@ import { GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useCapability } from '../../lib/api/capability';
 import { AgentChoices, summary } from './AgentChoices';
+import { energyKeys, useAgentDefaults } from './api';
 import './agent-defaults.css';
-
-const KEY = ['energy', 'agent-defaults'] as const;
 
 /** Settings > New tickets: the model, class and effort a maker's next ticket runs on (#2158). */
 export function AgentDefaults() {
@@ -18,11 +17,11 @@ export function AgentDefaults() {
 
 function Picker() {
   const queryClient = useQueryClient();
-  const view = useQuery({ queryKey: KEY, queryFn: () => api<AgentDefaultsView>('/energy/agent-defaults') });
+  const view = useAgentDefaults();
   const save = useMutation({
     mutationFn: (value: AgentDefault) =>
       api<AgentDefaultsView>('/energy/agent-defaults', { method: 'PUT', reauthenticate: true, json: value }),
-    onSuccess: (next) => queryClient.setQueryData(KEY, next),
+    onSuccess: (next) => queryClient.setQueryData(energyKeys.agentDefaults(), next),
   });
   const options = view.data?.options ?? null;
   const value = save.isPending ? save.variables : (view.data?.value ?? null);
@@ -51,7 +50,9 @@ function Picker() {
           </>
         )}
       </GlassRow>
-      <p className="agent-defaults-source">Options are what aiur config lists for each model.</p>
+      {!view.data?.source && (
+        <p className="agent-defaults-source">Options are what aiur config lists for each model.</p>
+      )}
     </section>
   );
 }

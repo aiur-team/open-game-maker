@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { GlassBoardButton, GlassPinnedNav } from '../../components/glass';
@@ -7,6 +7,7 @@ import { useEnergy } from './api';
 import { ResourceAdmin } from './ResourceAdmin';
 import { ResourceBalances } from './ResourceBalances';
 import { ResourceGames, ResourceGameWork } from './ResourceGames';
+import { MineralsByModel, ModelPriority } from './ResourceModels';
 import { periodText } from './resource-format';
 import { remainingPercent, resourceReadings } from './resource-readings';
 import { BackIcon, MineralsUsed } from './ResourceRows';
@@ -34,10 +35,6 @@ export function ResourcesScreen(props: ResourcesProps) {
   const { scope, back } = context === 'editor' ? { scope: props.game.title, back: props.back } : CONTEXTS[context];
   const goBack = useCallback(() => navigate(back), [navigate, back]);
   useControllerNavigation(page, false, goBack);
-  const { data } = useEnergy();
-  // Row shares are of this week's recorded use, so scale them by the weekly window only.
-  const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
-  const left = remainingPercent(weekly);
   return (
     <div ref={page} className={wide ? 'ogm-board rs-screen wide rs-desk' : 'ogm-board rs-screen'}>
       <div className="glows" aria-hidden="true">
@@ -61,16 +58,31 @@ export function ResourcesScreen(props: ResourcesProps) {
         </div>
         <div className="sp" />
       </GlassPinnedNav>
-      <MineralsUsed.Provider value={left === null ? null : 100 - left}>
-        <div className="rs-body">
-          <ResourceBalances admin={context === 'admin'} />
-          <div className="rs-main">
-            {context === 'games' ? <ResourceGames wide={wide} /> : null}
-            {context === 'admin' ? <ResourceAdmin wide={wide} /> : null}
-            {context === 'editor' ? <ResourceGameWork gameId={props.game.id} wide={wide} /> : null}
-          </div>
+      <ResourcesBody admin={context === 'admin'}>
+        {context === 'admin' ? <ModelPriority /> : null}
+        <div className="rs-main">
+          <MineralsByModel admin={context === 'admin'} />
+          {context === 'games' ? <ResourceGames wide={wide} /> : null}
+          {context === 'admin' ? <ResourceAdmin wide={wide} /> : null}
+          {context === 'editor' ? <ResourceGameWork gameId={props.game.id} wide={wide} /> : null}
         </div>
-      </MineralsUsed.Provider>
+      </ResourcesBody>
     </div>
+  );
+}
+
+/** What every Resources page holds: the two cards, then its own lists, whose Minerals shares follow the cards. */
+export function ResourcesBody({ admin = false, children }: { admin?: boolean; children: ReactNode }) {
+  const { data } = useEnergy();
+  // Row shares are of this week's recorded use, so scale them by the weekly window only.
+  const weekly = resourceReadings(data?.sources ?? [], 'minerals').filter((source) => periodText(source) === 'Weekly');
+  const left = remainingPercent(weekly);
+  return (
+    <MineralsUsed.Provider value={left === null ? null : 100 - left}>
+      <div className="rs-body">
+        <ResourceBalances admin={admin} />
+        {children}
+      </div>
+    </MineralsUsed.Provider>
   );
 }

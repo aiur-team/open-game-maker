@@ -1,6 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 
 import type {
+  AgentDefaultsView,
+  AgentPriorityView,
   EnergyAdminView,
   EnergyCapsUpdate,
   EnergyLimits,
@@ -18,6 +20,8 @@ export const energyKeys = {
   view: () => ['energy'] as const,
   admin: () => ['energy', 'admin'] as const,
   resources: (context: 'games' | 'admin') => ['energy', 'resources', context] as const,
+  agentDefaults: () => ['energy', 'agent-defaults'] as const,
+  agentPriority: () => ['energy', 'agent-priority'] as const,
 };
 
 const REFRESH_MS = 60_000;
@@ -52,6 +56,23 @@ export function useResourceAdminContexts() {
   return useQuery({
     queryKey: energyKeys.resources('admin'),
     queryFn: () => api<ResourceAdminContexts>('/energy/resources/admin'),
+    refetchInterval: REFRESH_MS,
+    retry: false,
+  });
+}
+
+// The account's model for new tickets, and the classes each model offers (#2158).
+export function useAgentDefaults() {
+  return useQuery({
+    queryKey: energyKeys.agentDefaults(),
+    queryFn: () => api<AgentDefaultsView>('/energy/agent-defaults'),
+  });
+}
+
+export function useAgentPriority() {
+  return useQuery({
+    queryKey: energyKeys.agentPriority(),
+    queryFn: () => api<AgentPriorityView>('/energy/agent-priority'),
     refetchInterval: REFRESH_MS,
     retry: false,
   });

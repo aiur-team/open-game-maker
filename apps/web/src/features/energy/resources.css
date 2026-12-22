@@ -35,3 +35,67 @@
   --studio-orb-top: calc(var(--safe-t) + 24px);
   --studio-orb-right: max(40px, var(--safe-r));
 }
+
+/* Ticket 2158: Minerals by model leads the lists; the priority order and Build quality sit under the cards on a desktop. */
+.ogm-board.rs-desk .rs-body {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ogm-board.rs-desk .rs-main {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.ogm-board.rs-desk .rs-main:has(> [data-part='models']) {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.ogm-board.rs-desk .rs-main > [data-part='models'] {
+  grid-column: 1 / -1;
+}
+.ogm-board.rs-desk .rs-aside {
+  grid-row: 2;
+  grid-column: 1;
+  align-self: start;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* Settings > Resources: the body flows on the settings page, whose ground, header and scroll it keeps. Its inks follow
+   the theme there, except on game art, which stays dark in both. */
+.ogm-board.rs-settings {
+  --ink: var(--ogm-ink-ink);
+  --ink-2: var(--ogm-ink-ink-2);
+  --muted: var(--ogm-ink-muted);
+  --faint: var(--ogm-ink-muted);
+  --rule: var(--ogm-ink-rule);
+  --glass-fill: var(--ogm-glass-fill);
+  overflow: visible;
+  background: none;
+}
+.ogm-board.rs-settings .wk {
+  --ink: var(--access-art-9);
+  --ink-2: var(--access-art-10);
+}
+.ogm-board.rs-settings .rs-body {
+  position: static;
+  overflow: visible;
+}
+.ogm-board.rs-settings :is(.rs-col, .rs-aside) {
+  max-height: none;
+  overflow: visible;
+}
+.ogm-board .rs-quality {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ogm-board .rs-quality > .t {
+  font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--display);
+}
+@media (max-height: 540px) and (orientation: landscape), (min-width: 900px) {
+  .settings-glass-content:has(> .rs-settings) {
+    display: flex;
+    max-width: 560px;
+    align-items: stretch;
+  }
+  .settings-glass-content:has(> .rs-settings.rs-desk) {
+    max-width: 1360px;
+  }
+}
