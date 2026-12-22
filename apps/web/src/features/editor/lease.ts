@@ -1,3 +1,4 @@
+import { withDeadline } from '../../lib/api/deadline';
 import { awakeInterval, onAwakeChange } from '../../lib/awake';
 import type { Lease, LeaseResult } from './api';
 
@@ -6,7 +7,7 @@ const INITIAL_ACQUIRE_RETRY_MS = 250;
 
 type LeaseApi = {
   acquire(): Promise<LeaseResult>;
-  heartbeat(token: number): Promise<LeaseResult>;
+  heartbeat(token: number, signal: AbortSignal): Promise<LeaseResult>;
   release(token: number): Promise<LeaseResult>;
 };
 
@@ -96,7 +97,7 @@ export class LeaseController {
   private async heartbeat(): Promise<LeaseResult | undefined> {
     const token = this.lease?.token;
     if (this.stopped || token === undefined) return;
-    const result = await this.options.api.heartbeat(token);
+    const result = await this.beat(token);
     if (result.ok) {
       this.lease = result.lease;
       this.options.onRecovered?.();
@@ -109,6 +110,17 @@ export class LeaseController {
       this.clearHeartbeats();
     }
     return result;
+  }
+
+  /** On a connection that died without a word, a request can hang for minutes, and the lease would run out. */
+  private async beat(token: number): Promise<LeaseResult> {
+    try {
+      const result = await withDeadline(undefined, (signal) => this.options.api.heartbeat(token, signal));
+      if (result.ok && result.lease?.token !== token) throw new Error('Not an answer of the lease API');
+      return result;
+    } catch (error) {
+      return { ok: false, kind: 'retryable', message: error instanceof Error ? error.message : 'network error' };
+    }
   }
 
   private report(result: Exclude<LeaseResult, { ok: true }>): void {

@@ -44,6 +44,8 @@ export type EditorSessionState = {
   rewind?(state: unknown): Promise<void>;
   receive(transaction: Transaction): void;
   loseLease(holder?: string): Promise<void>;
+  /** The editor closes. */
+  leave(): void;
   setSelection(ids: readonly string[]): void;
   setTool(tool: string): void;
 };
@@ -78,6 +80,7 @@ type HistoryMode = { kind: 'normal' } | { kind: 'undo'; entry: HistoryEntry } | 
 
 const REFUSED = 'Could not apply this change. Please try again.';
 const ASSET_NOT_SAVED = 'Could not save this asset. Reload and try again.';
+const ASSET_POST_MS = 120_000;
 
 export function createEditorSession(options: EditorSessionOptions): StoreApi<EditorSessionState> {
   let history: HistoryEntry[] = [];
@@ -142,9 +145,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
                 history.filter((entry): entry is EditorIntent => !isLocal(entry)),
                 before.buildId,
               ),
-              {
-                kind: 'normal',
-              },
+              { kind: 'normal' },
             );
           } catch (error) {
             set({ saved: 'not-saved', error: error instanceof Error ? error.message : 'Could not revert instances.' });
@@ -182,14 +183,16 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
             return;
           }
           try {
-            const snapshot = await options.api.getSnapshot();
+            const snapshot = await withDeadline(undefined, (signal) => options.api.getSnapshot(signal));
             forgetSteps();
             showSnapshot(snapshot, {
               saved: 'saved',
               error: error instanceof Error ? error.message : 'Could not revert instances.',
             });
           } catch {
-            set({ saved: 'not-saved', error: 'Could not refresh the design after reverting instances.' });
+            // Nothing has changed here. If only the answer got lost, the stream brings the change.
+            set({ saved: 'saved', error: REFUSED });
+            pushToast(REFUSED);
           }
         }
       }),
@@ -263,6 +266,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       options.applyDesign?.(doc, transaction.patches, transaction.rev);
     },
     loseLease: async (holder) => becomeReadOnly(holder),
+    leave: () => unsent.drop(),
     setSelection: (ids) => set({ selection: [...ids] }),
     setTool: (tool) => set({ tool }),
   }));
@@ -311,9 +315,9 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   }
 
   /** These changes no longer fit the design. */
-  function refuse(intents: readonly EditorIntent[]): void {
+  function refuse(intents: readonly EditorIntent[], fences = !unsent.waiting): void {
     if (
-      !unsent.waiting &&
+      fences &&
       intents.some((intent) => selectsCatalogueAsset(intent.commands, intent.patches, intent.beforeDoc, intent.doc))
     ) {
       fenceAsset(ASSET_NOT_SAVED);
@@ -333,14 +337,11 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     return next;
   }
 
-  function post(intent: EditorIntent): Promise<TransactionPostResult> {
-    return answerOf(options.api.postTransaction(bodyOf(intent)));
-  }
-
-  function bodyOf(intent: EditorIntent): TransactionBody {
+  function post(intent: EditorIntent, picksAsset = false): Promise<TransactionPostResult> {
     const { headRev, buildId } = store.getState();
-    const { leaseToken, sessionId } = options;
-    return toTransactionBody(intent, { baseRev: headRev, leaseToken, baseBuildId: buildId, sessionId });
+    const { leaseToken, sessionId, api } = options;
+    const body = toTransactionBody(intent, { baseRev: headRev, leaseToken, baseBuildId: buildId, sessionId });
+    return answerOf(picksAsset ? postAsset(api, body) : api.postTransaction(body));
   }
 
   /** The edit waits for the server. Undo and Redo go on as if it were saved. `saved` is the design it was made on. */
@@ -362,9 +363,14 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     if (!isActive() || store.getState().readOnly) return;
     let intent = initialIntent;
     let beforeDoc = store.getState().doc;
+    const picksAsset = () => selectsCatalogueAsset(intent.commands, intent.patches, beforeDoc, intent.doc);
+    if (unsent.waiting && picksAsset()) {
+      // Only the server can tell whether an asset can be used, so nothing in line may wait for one.
+      const isSettled = await unsent.settled();
+      if (!isActive() || store.getState().readOnly) return;
+      if (!isSettled || store.getState().doc !== beforeDoc) return refuse([intent], false);
+    }
     if (unsent.waiting) {
-      // Only the server can tell whether an asset can be used, so nothing else may wait for one.
-      if (selectsCatalogueAsset(intent.commands, intent.patches, beforeDoc, intent.doc)) return refuse([intent]);
       wait(intent, mode, beforeDoc);
       applyOptimistic(intent, 'retrying');
       return;
@@ -376,8 +382,8 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     for (;;) {
       if (!isActive() || store.getState().readOnly) return;
       const { headRev: baseRev, buildId } = store.getState();
-      const selectsAsset = selectsCatalogueAsset(intent.commands, intent.patches, beforeDoc, intent.doc);
-      const answer = selectsAsset ? postAssetTransaction(options.api, bodyOf(intent)) : post(intent);
+      const selectsAsset = picksAsset();
+      const answer = post(intent, selectsAsset);
       const waitWithAnswer = () => {
         const logged = pending?.logged;
         const changedMeanwhile = logged === undefined && store.getState().headRev !== baseRev;
@@ -401,8 +407,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         } else {
           recordSuccess(intent, mode);
         }
-        store.setState({ headRev: result.rev, saved: options.ephemeral ? 'not-saved' : 'saved', error: undefined });
-        options.applyDesign?.(store.getState().doc, [], result.rev, takeBack(intent, true));
+        // The stream may have brought this change and newer ones already.
+        const headRev = Math.max(store.getState().headRev, result.rev);
+        store.setState({ headRev, saved: options.ephemeral ? 'not-saved' : 'saved', error: undefined });
+        options.applyDesign?.(store.getState().doc, [], headRev, takeBack(intent, true));
         return;
       }
       if (result.kind === 'conflict' && !conflictRetried) {
@@ -576,22 +584,6 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   return store;
 }
 
-async function postAssetTransaction(api: SessionApi, body: TransactionBody): Promise<TransactionPostResult> {
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      api.postTransaction(body, controller.signal),
-      new Promise<TransactionPostResult>((resolve) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          resolve({ ok: false, kind: 'retryable', message: 'Request timed out' });
-        }, 120_000);
-      }),
-    ]);
-  } catch (error) {
-    return { ok: false, kind: 'retryable', message: error instanceof Error ? error.message : 'network error' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** The server copies a picked asset into the game before it saves the edit. */
+const postAsset = (api: SessionApi, body: TransactionBody) =>
+  withDeadline(undefined, (signal) => api.postTransaction(body, signal), ASSET_POST_MS);

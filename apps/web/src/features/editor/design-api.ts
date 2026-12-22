@@ -18,6 +18,7 @@ export function designApi(gameId: string, branch: string, lease: LeaseController
     getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
     getTransactions: (after, signal) => api(`${log}&after=${after}`, { signal }),
     renewLease: () => lease.renew(),
-    resetInstances: (body) => resetInstanceCount(gameId, branch, body),
+    resetInstances: (body) =>
+      withDeadline(undefined, (signal) => resetInstanceCount(gameId, branch, body, signal), POST_MS),
   };
 }

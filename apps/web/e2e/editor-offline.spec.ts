@@ -36,7 +36,7 @@ for (const editor of ['today’s', 'the new'])
   test(`says so on none of the controls of ${editor} editor`, async ({ page, isMobile }) => {
     test.skip(isMobile, 'sets its own viewports');
     await page.setViewportSize({ width: 390, height: 844 });
-    if (editor === 'the new') await openShell(page, 'The House of Loki');
+    if (editor === 'the new') await openShell(page, 'Goblin Cellar');
     else {
       await installAuthRoutes(page, { signedIn: true });
       await installGameApi(page);
@@ -45,7 +45,8 @@ for (const editor of ['today’s', 'the new'])
     await expect.poll(() => bridgeState(page)).toBe('ready');
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await goOffline(page);
-    await page.getByRole('switch').first().click();
+    if (editor === 'the new') await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
+    else await page.getByRole('switch', { name: 'Dark' }).click();
     const words = page.locator('.notify-stays');
     await expect(words).toHaveText('Not saved yet');
     for (const [width, height] of [

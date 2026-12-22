@@ -171,6 +171,18 @@ describe('the settings of a category', () => {
     update();
     expect(slider('Speed').value).toBe('1');
   });
+
+  it('goes back when the change is refused while others wait for the server', async () => {
+    const { sessionStore, update } = openSettings();
+    act(() => sessionStore.setState({ saved: 'retrying' }));
+    update();
+    move('Speed', 3);
+    fireEvent.blur(slider('Speed'));
+    act(() => sessionStore.setState({ error: 'Could not apply this change. Please try again.' }));
+    update();
+    await wait(100);
+    expect(slider('Speed').value).toBe('1');
+  });
 });
 
 describe('a setting the running game has another value for than the design', () => {

@@ -92,7 +92,7 @@ export function useEditorSession({
     const lease = new LeaseController({
       api: {
         acquire: () => acquireLease(gameId, branch, sessionId),
-        heartbeat: (token) => heartbeatLease(gameId, branch, sessionId, token),
+        heartbeat: (token, signal) => heartbeatLease(gameId, branch, sessionId, token, signal),
         release: (token) => releaseLease(gameId, branch, sessionId, token),
       },
       onLost: (holder) => {
@@ -103,8 +103,7 @@ export function useEditorSession({
         }
       },
       onError: () => {
-        if (!active) return;
-        setEditStartup(editor === undefined ? 'not-saved' : 'retrying');
+        if (active) setEditStartup(editor === undefined ? 'not-saved' : 'retrying');
       },
       onRecovered: () => {
         if (active && editor !== undefined) setEditStartup(undefined);
@@ -162,6 +161,7 @@ export function useEditorSession({
     return () => {
       active = false;
       stream?.close();
+      editor?.getState().leave();
       void lease.stop();
       setSessionStore(undefined);
     };

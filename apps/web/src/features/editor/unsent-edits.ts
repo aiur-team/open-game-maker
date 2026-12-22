@@ -18,6 +18,8 @@ const FIRST_PAUSE_MS = 500;
 const LONGEST_PAUSE_MS = 5_000;
 /** A server that fails on the same edit this often refuses it. The edits behind it must not wait for ever. */
 const ERRORS_TO_REFUSE = 8;
+/** Signed out, not allowed any more, or the game or the branch is gone. */
+const ALL_OVER = [401, 403, 404];
 
 /** An edit that the screen shows and the server has not confirmed. */
 export type UnsentEdit = {
@@ -61,13 +63,23 @@ export class UnsentEdits {
   /** Somebody else has changed the saved design. */
   private behind = false;
   private sending = false;
+  /** Tries without an answer since the last one. */
+  private misses = 0;
+  private listeners: ((isSettled: boolean) => void)[] = [];
   private wake: () => void = () => undefined;
+  private letGo: () => void = () => undefined;
 
   constructor(private readonly session: Session) {}
 
   /** A new edit goes in line behind the others. */
   get waiting(): boolean {
     return this.sending;
+  }
+
+  /** True once nothing waits any more, false as soon as the server gives no answer. */
+  settled(): Promise<boolean> {
+    if (!this.sending || this.misses > 0) return Promise.resolve(!this.sending);
+    return new Promise((resolve) => this.listeners.push(resolve));
   }
 
   add(edit: UnsentEdit, saved: DesignDoc, behind = false): void {
@@ -78,19 +90,26 @@ export class UnsentEdits {
     if (!this.sending) void this.send();
   }
 
-  /** Editing has ended, and the edits in line are lost with it. */
+  /** Editing has ended, and the edits in line are lost with it. A game that starts now must not show them. */
   drop(): void {
-    if (this.line.length > 0) pushToast('Not saved');
-    this.line = [];
+    if (this.line.length > 0) {
+      this.line = [];
+      this.session.store.setState({ doc: this.saved!, saved: 'saved' });
+      this.session.show(undefined, true);
+      pushToast('Not saved');
+    }
     this.behind = false;
     this.wake();
+    this.letGo();
   }
 
   /** Takes a change of the saved design, unless nothing waits. */
   receive(transaction: Transaction): boolean {
     if (!this.sending) return false;
-    if (this.isFirst(transaction)) this.line[0]!.logged = transaction.rev;
-    else this.behind = true;
+    const isFirst = this.isFirst(transaction);
+    if (isFirst) this.line[0]!.logged = transaction.rev;
+    // The server's answer to a second try, that it has a newer design, was about this edit itself.
+    this.behind = !isFirst;
     this.wake();
     return true;
   }
@@ -101,22 +120,30 @@ export class UnsentEdits {
 
   private async send(): Promise<void> {
     this.sending = true;
-    const letGo = holdToast('Not saved yet');
-    let misses = 0;
+    this.letGo = sayNotSavedYet();
+    this.misses = 0;
     while (this.open && (this.line.length > 0 || this.behind)) {
       const isSaved = this.line[0]?.logged !== undefined;
       const answered = await (this.behind && !isSaved ? this.catchUp() : this.sendFirst()).catch(() => false);
-      misses = answered ? 0 : misses + 1;
-      if (misses > 0 && this.open) await this.pause(misses);
+      this.misses = answered ? 0 : this.misses + 1;
+      if (this.misses > 0 && this.open) {
+        this.tell(false);
+        await this.pause();
+      }
     }
     this.sending = false;
-    letGo();
+    this.letGo();
     if (this.open) this.session.store.setState({ saved: 'saved' });
     else this.drop();
+    this.tell(this.open);
   }
 
-  private pause(misses: number): Promise<void> {
-    const wait = Math.min(FIRST_PAUSE_MS * 2 ** (misses - 1), LONGEST_PAUSE_MS);
+  private tell(isSettled: boolean): void {
+    for (const listener of this.listeners.splice(0)) listener(isSettled);
+  }
+
+  private pause(): Promise<void> {
+    const wait = Math.min(FIRST_PAUSE_MS * 2 ** (this.misses - 1), LONGEST_PAUSE_MS);
     const woken = new Promise<void>((resolve) => (this.wake = resolve));
     return Promise.race([this.session.sleep(this.session.options.retryDelayMs ?? wait), woken]);
   }
@@ -133,17 +160,26 @@ export class UnsentEdits {
     if (isUnanswered(result)) {
       first.renewed = false;
       first.errors = (first.errors ?? 0) + (result.kind === 'failure' && result.status === 500 ? 1 : 0);
-      return first.errors >= ERRORS_TO_REFUSE && this.refuse(1);
+      return first.errors >= ERRORS_TO_REFUSE && this.failed(first);
     }
     if (result.kind === 'lease-lost') return this.renewLease(first, result.holder);
     if (result.kind === 'conflict' && result.headRev > this.session.store.getState().headRev) {
       this.behind = true;
       return false;
     }
-    // Nothing more can be saved: signed out, not allowed any more, or the branch is closed.
-    const allOver =
-      result.kind === 'conflict' || (result.kind === 'failure' && [401, 403, 404].includes(result.status));
+    // A conflict with nothing newer means that the branch is closed.
+    const allOver = result.kind === 'conflict' || (result.kind === 'failure' && ALL_OVER.includes(result.status));
     return this.refuse(allOver ? this.line.length : 1);
+  }
+
+  /** The edit is refused, unless the server cannot write anything or read the design either, as with a full disk. */
+  private async failed(first: UnsentEdit): Promise<boolean> {
+    first.errors = 0;
+    const { renewLease, getSnapshot } = this.session.options.api;
+    const lease = await renewLease?.();
+    await withDeadline(undefined, (signal) => getSnapshot(signal));
+    if (this.line[0] !== first) return true;
+    return (!lease || lease.ok) && this.refuse(1);
   }
 
   private async renewLease(first: UnsentEdit, holder: string): Promise<boolean> {
@@ -173,7 +209,7 @@ export class UnsentEdits {
       this.remake(snapshot.doc, [], snapshot.buildId === buildId ? 'changed' : 'rebuilt');
       return true;
     } catch (error) {
-      if (error instanceof ApiError && !isAway(error.status)) return this.refuse(this.line.length);
+      if (error instanceof ApiError && ALL_OVER.includes(error.status)) return this.refuse(this.line.length);
       this.behind = true;
       return false;
     }
@@ -234,6 +270,17 @@ export class UnsentEdits {
     if (lost.length > 0) this.session.refused(lost);
     this.session.show(kept.at(-1)?.intent, !since);
   }
+}
+
+/** Says so until the result is called. Before the page goes away, the browser asks in its own words. */
+function sayNotSavedYet(): () => void {
+  const letGo = holdToast('Not saved yet');
+  const ask = (event: BeforeUnloadEvent) => event.preventDefault();
+  window.addEventListener('beforeunload', ask);
+  return () => {
+    letGo();
+    window.removeEventListener('beforeunload', ask);
+  };
 }
 
 /** The server knows how to undo a step once it has saved it, so an Undo made in the gap learns it late. */
