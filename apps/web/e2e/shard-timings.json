@@ -5,7 +5,7 @@
   "e2e/api-readiness.spec.ts": 0,
   "e2e/app-switch-chat.spec.ts": 14,
   "e2e/app-switch-pause.spec.ts": 19,
-  "e2e/app-worker.spec.ts": 41,
+  "e2e/app-worker.spec.ts": 105,
   "e2e/asset-browser-card-blur.spec.ts": 5,
   "e2e/asset-browser-thumbnails.spec.ts": 6,
   "e2e/asset-review-drawer.spec.ts": 26,
