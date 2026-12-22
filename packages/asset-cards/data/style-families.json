@@ -1,365 +1,384 @@
 [
   {
-    "id": "chunky-low-poly",
-    "label": "Chunky low poly",
-    "dimension": "3d",
-    "fidelity": "low-poly, flat colours, shared colormap",
+    "id": "isometric-2d",
+    "label": "Isometric",
+    "dimension": "2d",
+    "fidelity": "pre-rendered isometric sprites and tiles",
     "packs": {
       "primary": [],
       "extras": []
     },
     "sets": [
       {
-        "id": "kaykit",
-        "label": "KayKit Complete",
-        "vendors": ["kaykit"],
+        "id": "smallscaleint",
+        "label": "SmallScaleInt",
+        "showcase_pack": "smallscaleint-fantasy-tileset-2d-isometric",
+        "vendors": ["smallscaleint"],
         "traits": {
-          "polycount_band": "mobile-friendly low-poly, measured per model",
-          "texture_style": "flat palette atlases with clean colour blocks",
-          "scale": "shared KayKit Complete v7 model scale",
-          "perspective": "3d",
-          "judgment": "Curated as one mixable KayKit world; analogous packs carry advisory cross-set candidates for the asset-host visual pass."
+          "pixel_size": "64/128/256 px and HD",
+          "tile_grid": "64/128/256 px",
+          "palette": "pack-defined pixel palettes",
+          "outline_style": "outlined and shadowless variants",
+          "perspective": "isometric 2:1",
+          "judgment": "Kevin identified the imported packs as one seamless set; cross-vendor visual review remains a post-deploy check."
+        },
+        "previews": {
+          "specimen": "sets/smallscaleint/specimen.png",
+          "trailer": "sets/smallscaleint/trailer.mp4",
+          "diorama": {
+            "fantasy": "sets/smallscaleint/diorama.fantasy.256.png",
+            "modern-zombie": "sets/smallscaleint/diorama.modern-zombie.256.png",
+            "creatures": "sets/smallscaleint/diorama.creatures.256.png"
+          },
+          "loop": {
+            "fantasy": "sets/smallscaleint/diorama.fantasy.256.gif",
+            "modern-zombie": "sets/smallscaleint/diorama.modern-zombie.256.gif",
+            "creatures": "sets/smallscaleint/diorama.creatures.256.gif"
+          }
         },
         "packs": [
           {
-            "id": "kaykit-adventurers",
-            "compatible_with": ["kenney-animated-characters-bundle", "synty-polygon-viking-realm"]
+            "id": "smallscaleint-2d-animals-mega-pack-1"
           },
           {
-            "id": "kaykit-block-bits"
+            "id": "smallscaleint-2d-character-knight"
           },
           {
-            "id": "kaykit-board-game-bits"
+            "id": "smallscaleint-2d-character-pack-1"
           },
           {
-            "id": "kaykit-character-animations"
+            "id": "smallscaleint-2d-character-pack-2"
           },
           {
-            "id": "kaykit-city-builder-bits"
+            "id": "smallscaleint-2d-demons-topdown-assetpack"
           },
           {
-            "id": "kaykit-dungeon-pack"
+            "id": "smallscaleint-2d-desert-fantasy-tileset"
           },
           {
-            "id": "kaykit-fantasy-weapons-bits"
+            "id": "smallscaleint-2d-dungeon-tileset"
           },
           {
-            "id": "kaykit-forest-nature-pack"
+            "id": "smallscaleint-2d-hd-barbarian-pack-1"
           },
           {
-            "id": "kaykit-furniture-bits"
+            "id": "smallscaleint-2d-hd-character-knight"
           },
           {
-            "id": "kaykit-halloween-bits"
+            "id": "smallscaleint-2d-hd-character-pack-1"
           },
           {
-            "id": "kaykit-holiday-bits"
+            "id": "smallscaleint-2d-hd-enemy-pack-1"
           },
           {
-            "id": "kaykit-medieval-hexagon-pack"
+            "id": "smallscaleint-2d-hd-undead-pack-1"
           },
           {
-            "id": "kaykit-mixed-bag"
+            "id": "smallscaleint-2d-hd-zombie-individual-sprites"
           },
           {
-            "id": "kaykit-mystery-monthly-series-4"
+            "id": "smallscaleint-2d-hd-zombie-interior-tiles"
           },
           {
-            "id": "kaykit-mystery-monthly-series-5"
+            "id": "smallscaleint-2d-hd-zombie-pack-1"
           },
           {
-            "id": "kaykit-mystery-monthly-series-6"
+            "id": "smallscaleint-2d-hd-zombie-rural-tileset"
           },
           {
-            "id": "kaykit-platformer-pack"
+            "id": "smallscaleint-2d-orcs-and-goblins-topdown"
           },
           {
-            "id": "kaykit-prototype-bits",
-            "compatible_with": ["kenney-prototype-kit", "synty-polygon-prototype"]
+            "id": "smallscaleint-2d-projectiles-character-pack-1"
           },
           {
-            "id": "kaykit-resource-bits"
+            "id": "smallscaleint-2d-projectiles-character-pack-2"
           },
           {
-            "id": "kaykit-restaurant-bits"
+            "id": "smallscaleint-2d-topdown-archer-character"
           },
           {
-            "id": "kaykit-rpg-tools-bits"
+            "id": "smallscaleint-2d-zombie-pack-2-top-down"
           },
           {
-            "id": "kaykit-skeletons",
-            "compatible_with": ["quaternius-ultimate-monsters"]
+            "id": "smallscaleint-fantasy-tileset-2d-isometric"
           },
           {
-            "id": "kaykit-space-base-bits"
+            "id": "smallscaleint-free-character-16-bit-thug-outlined"
           },
           {
-            "id": "kaykit-mixed-bag-2"
+            "id": "smallscaleint-free-character-hd-survivor-w-bike"
+          },
+          {
+            "id": "smallscaleint-knight-demo-character"
+          },
+          {
+            "id": "smallscaleint-projectiles-2d-hd-character-pack-1"
+          },
+          {
+            "id": "smallscaleint-projectiles-barbarian-pack-hd"
+          },
+          {
+            "id": "smallscaleint-2d-dinosaurs-pack-1"
+          },
+          {
+            "id": "smallscaleint-2d-hd-zombie-city-tileset"
           }
-        ]
+        ],
+        "legacy_families": ["pixel-art"]
       },
       {
-        "id": "kenney-colormap",
-        "label": "Kenney 3D kits",
+        "id": "kenney-isometric-miniature",
+        "label": "Kenney Isometric Miniature",
         "vendors": ["kenney"],
         "traits": {
-          "polycount_band": "low-poly, flat shaded",
-          "texture_style": "one small colormap.png palette atlas per pack (measured: every pack in the set ships it)",
-          "scale": "Kenney kit grid, pack-defined",
-          "perspective": "3d",
-          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): one line of flat colour blocks on a shared muted palette. Kevin 2026-12-10: Kenney low-poly 3D packs that match Kenney Mini Dungeon are one style set."
+          "pixel_size": "256x512 px source frames",
+          "tile_grid": "256x128 px isometric map cell",
+          "palette": "muted stone, wood and earth tones with orange blockout pieces",
+          "outline_style": "textured prerenders with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "Six Tiled example maps confirm the same grid. The source scenes match the bases, dungeon, farm, library and overworld set; the prototype pieces use that grid for blockouts."
         },
         "packs": [
           {
-            "id": "kenney-mini-dungeon"
+            "id": "kenney-isometric-miniature-dungeon"
           },
           {
-            "id": "kenney-mini-characters"
+            "id": "kenney-isometric-miniature-farm"
           },
           {
-            "id": "kenney-mini-forest"
+            "id": "kenney-isometric-miniature-overworld"
           },
           {
-            "id": "kenney-castle-kit"
+            "id": "kenney-isometric-miniature-library"
           },
           {
-            "id": "kenney-fantasy-town-kit"
+            "id": "kenney-isometric-miniature-bases"
           },
           {
-            "id": "kenney-graveyard-kit"
-          },
-          {
-            "id": "kenney-pirate-kit"
-          },
-          {
-            "id": "kenney-survival-kit"
-          },
-          {
-            "id": "kenney-food-kit"
-          },
-          {
-            "id": "kenney-blaster-kit"
-          },
-          {
-            "id": "kenney-brick-kit"
-          },
-          {
-            "id": "kenney-building-kit"
-          },
-          {
-            "id": "kenney-car-kit"
-          },
-          {
-            "id": "kenney-city-kit-commercial"
-          },
-          {
-            "id": "kenney-city-kit-industrial"
-          },
-          {
-            "id": "kenney-city-kit-roads"
-          },
-          {
-            "id": "kenney-city-kit-suburban"
-          },
-          {
-            "id": "kenney-coaster-kit"
-          },
-          {
-            "id": "kenney-cube-pets"
-          },
-          {
-            "id": "kenney-factory-kit"
-          },
-          {
-            "id": "kenney-hexagon-kit"
-          },
-          {
-            "id": "kenney-holiday-kit"
-          },
-          {
-            "id": "kenney-marble-kit"
-          },
-          {
-            "id": "kenney-mini-arcade"
-          },
-          {
-            "id": "kenney-mini-arena"
-          },
-          {
-            "id": "kenney-mini-market"
-          },
-          {
-            "id": "kenney-mini-skate"
-          },
-          {
-            "id": "kenney-minigolf-kit"
-          },
-          {
-            "id": "kenney-modular-buildings"
-          },
-          {
-            "id": "kenney-modular-cave-kit"
-          },
-          {
-            "id": "kenney-modular-dungeon-kit"
-          },
-          {
-            "id": "kenney-modular-space-kit"
-          },
-          {
-            "id": "kenney-platformer-kit"
-          },
-          {
-            "id": "kenney-prototype-kit"
-          },
-          {
-            "id": "kenney-road-block-kit"
-          },
-          {
-            "id": "kenney-space-station-kit"
-          },
-          {
-            "id": "kenney-tower-defense-kit"
-          },
-          {
-            "id": "kenney-toy-car-kit"
-          },
-          {
-            "id": "kenney-train-kit"
-          },
-          {
-            "id": "kenney-watercraft-pack"
+            "id": "kenney-isometric-miniature-prototype"
           }
         ]
       },
       {
-        "id": "kenney-3d-classic",
-        "label": "Kenney classic 3D kits",
+        "id": "kenney-isometric-tiles",
+        "label": "Kenney Isometric Tiles",
         "vendors": ["kenney"],
         "traits": {
-          "polycount_band": "low-poly, flat shaded",
-          "texture_style": "material colours, no colormap atlas (measured)",
-          "perspective": "3d",
-          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): Kenney's earlier kits, more saturated and without the shared atlas; kept apart from the colormap line until a test scene mixes them."
+          "pixel_size": "132–133 px terrain canvases; trimmed vehicles and buildings",
+          "tile_grid": "approximately 132x66 px ground diamond",
+          "palette": "grass green, water blue, asphalt gray and stone beige",
+          "outline_style": "unoutlined with shaded faces",
+          "perspective": "isometric",
+          "judgment": "The rendered terrain, city and buildings have matching slopes and shaded bases. The Buildings and Vehicles samples show closely matched town scenes and vehicle scale."
         },
         "packs": [
           {
-            "id": "kenney-nature-kit"
+            "id": "kenney-isometric-tiles-base"
           },
           {
-            "id": "kenney-furniture-kit"
+            "id": "kenney-isometric-tiles-buildings"
           },
           {
-            "id": "kenney-nature-kit-classic"
+            "id": "kenney-isometric-tiles-city"
           },
           {
-            "id": "kenney-tower-defense-classic"
-          },
-          {
-            "id": "kenney-space-kit"
-          },
-          {
-            "id": "kenney-weapon-pack"
-          },
-          {
-            "id": "kenney-racing-kit"
+            "id": "kenney-isometric-tiles-vehicles"
           }
         ]
       },
       {
-        "id": "kenney-retro-3d",
-        "label": "Kenney retro 3D kits",
+        "id": "kenney-isometric-medieval-town",
+        "label": "Kenney Isometric Medieval Town",
         "vendors": ["kenney"],
         "traits": {
-          "polycount_band": "low-poly",
-          "texture_style": "pixel-art textures on simple geometry (measured: texture PNGs, no colormap)",
-          "perspective": "3d",
-          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the two retro kits share a pixel-textured look unlike the flat-colour kits."
+          "pixel_size": "210x244 px source frames",
+          "tile_grid": "approximately 180x104 px ground diamond",
+          "palette": "cream plaster, timber and warm roofs",
+          "outline_style": "rendered faces with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "The source road plate establishes the ground module. The medieval wall and roof kit has a distinct material palette."
         },
         "packs": [
           {
-            "id": "kenney-retro-fantasy-kit"
-          },
-          {
-            "id": "kenney-retro-urban-kit"
+            "id": "kenney-isometric-medieval-town"
           }
         ]
       },
       {
-        "id": "kenney-animated-characters",
-        "label": "Kenney animated characters",
+        "id": "kenney-axonometric-blocks",
+        "label": "Kenney Axonometric Blocks",
         "vendors": ["kenney"],
         "traits": {
-          "polycount_band": "low-poly rigged humanoids",
-          "texture_style": "skin textures on one shared rig (measured: FBX only)",
-          "perspective": "3d",
-          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the bundle and its three themed packs are one character line."
+          "pixel_size": "92x80 px source cells with a 2x atlas",
+          "tile_grid": "92x80 px block cells",
+          "palette": "bright grassy voxels and candy-colored platform tiles",
+          "outline_style": "unoutlined sprites with patterned faces",
+          "perspective": "oblique axonometric",
+          "judgment": "The block tops run along a horizontal edge and one sloped edge, as seen in the source tile sheet. The Isometric Blocks projection has two sloped edges."
         },
         "packs": [
           {
-            "id": "kenney-animated-characters-bundle"
-          },
-          {
-            "id": "kenney-animated-characters-protagonists"
-          },
-          {
-            "id": "kenney-animated-characters-retro"
-          },
-          {
-            "id": "kenney-animated-characters-survivors"
+            "id": "kenney-axonometric-blocks"
           }
         ]
       },
       {
-        "id": "kenney-blocky-characters",
-        "label": "Kenney blocky characters",
+        "id": "kenney-isometric-blocks",
+        "label": "Kenney Isometric Blocks",
         "vendors": ["kenney"],
         "traits": {
-          "polycount_band": "cube characters",
-          "texture_style": "per-character skin textures (measured: 54 PNGs, no colormap)",
-          "perspective": "3d",
-          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): cube-built characters that fit no other Kenney line, kept as their own set."
+          "pixel_size": "111x128 px source cells with a 2x atlas",
+          "tile_grid": "approximately 111x64 px top face",
+          "palette": "bright grass and tan dirt with geometric surface motifs",
+          "outline_style": "unoutlined sprites with patterned faces",
+          "perspective": "isometric",
+          "judgment": "The native voxel frames are 111 px wide, with a symmetric projected top face. Keep these pieces on their own grid."
         },
         "packs": [
           {
-            "id": "kenney-blocky-characters"
+            "id": "kenney-isometric-blocks"
           }
         ]
       },
       {
-        "id": "quaternius-ultimate-monsters",
-        "label": "Quaternius Ultimate Monsters",
-        "vendors": ["quaternius"],
+        "id": "kenney-isometric-minigolf",
+        "label": "Kenney Isometric Minigolf",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "180x256 px source frames",
+          "tile_grid": "approximately 180x104 px course module",
+          "palette": "bright green turf and red bumpers",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric",
+          "judgment": "The flat source block provides the course footprint; the palette and asset forms are designed for mini golf."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-minigolf"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-modular-world",
+        "label": "Kenney Isometric Modular World",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "224x206 px building, 180x184 px road, and 220x379 px nature canvases",
+          "tile_grid": "approximately 180x104 px ground diamond",
+          "palette": "pale building materials, gray roads and subdued greens",
+          "outline_style": "clean rendered faces with no ink outlines",
+          "perspective": "isometric",
+          "judgment": "Representative building bases, road tiles and nature plates have the same silhouette width and projected slope. Their unoutlined shading matches at native scale."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-modular-buildings"
+          },
+          {
+            "id": "kenney-isometric-modular-roads"
+          },
+          {
+            "id": "kenney-isometric-nature"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-space-interior",
+        "label": "Kenney Isometric Space Interior",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "240x192 px source frames",
+          "palette": "off-white panels with charcoal and magenta accents",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric",
+          "judgment": "The sample sheet shows thin rails, machinery and small floor plates with a distinct spacecraft palette."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-space-interior"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-tower-defense",
+        "label": "Kenney Isometric Tower Defense",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "124x123 px source frames",
+          "tile_grid": "120 px wide full ground module",
+          "palette": "green and ochre terrain with cream-gray walls and crystals",
+          "outline_style": "unoutlined shaded faces",
+          "perspective": "isometric",
+          "judgment": "The castle kit uses smaller terrain footprints than Modular World; the full-width terrain ramp spans 120 px inside its source canvas."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-tower-defense"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-vector-town",
+        "label": "Kenney Isometric Vector Town",
+        "vendors": ["kenney"],
+        "traits": {
+          "pixel_size": "100 px wide road tiles and 50 px wide building blocks",
+          "tile_grid": "100x50 px road diamond; 50x25 px building module",
+          "palette": "flat greens, asphalt gray, muted walls and red roofs",
+          "outline_style": "unoutlined flat vector faces",
+          "perspective": "isometric",
+          "judgment": "Roads Base and Water have aligned road pieces. Building bases use the same 2:1 projected edges at half the road module width."
+        },
+        "packs": [
+          {
+            "id": "kenney-isometric-vector-buildings"
+          },
+          {
+            "id": "kenney-isometric-vector-roads-base"
+          },
+          {
+            "id": "kenney-isometric-vector-roads-water"
+          }
+        ]
+      },
+      {
+        "id": "kenney-isometric-watercraft",
+        "label": "Kenney Isometric Watercraft",
+        "vendors": ["kenney"],
         "creation_choice": false,
         "traits": {
-          "perspective": "3d",
-          "texture_style": "saturated flat colors on faceted, rounded silhouettes",
-          "judgment": "The rendered animals and evolved variants share exaggerated proportions and solid-color surfaces, distinct from the Quaternius rigged fantasy cast."
+          "pixel_size": "512x512 px source frames",
+          "palette": "colorful painted vessels",
+          "outline_style": "unoutlined rendered faces",
+          "perspective": "isometric and directional",
+          "judgment": "The source vessels are centered in transparent directional frames and do not define a ground grid."
         },
         "packs": [
           {
-            "id": "quaternius-ultimate-monsters"
+            "id": "kenney-isometric-watercraft"
           }
         ]
       },
       {
-        "id": "monogon-essential-animations",
-        "label": "Monogon Essential Animations",
+        "id": "monogon-isometric-dungeon",
+        "label": "Monogon Isometric Dungeon",
         "vendors": ["maxparata"],
         "creation_choice": false,
         "traits": {
-          "scale": "Monogon voxel character rig",
-          "judgment": "Five vendor FBX motions use the Monogon humanoid armature. The source lineup shows the skeleton and motion poses."
+          "perspective": "isometric 2:1",
+          "outline_style": "voxel silhouettes with baked shading",
+          "judgment": "The source example assembles the sampled dungeon parts into a coherent shaded voxel environment."
         },
         "packs": [
           {
-            "id": "maxparata-monogon-essential-animations"
+            "id": "maxparata-monogon-isometric-dungeon-sample"
           }
         ]
       }
     ],
-    "views": ["iso", "topdown", "follow", "orbit"],
-    "license_note": "CC0",
+    "views": ["iso"],
+    "license_note": "CC0 and private vendor licences; see collection cards",
     "coverage": {
       "characters": true,
       "environment": true,
@@ -369,327 +388,6 @@
       "music": true
     },
     "creation_choice": true
-  },
-  {
-    "id": "detailed-low-poly",
-    "label": "Detailed low poly",
-    "dimension": "3d",
-    "fidelity": "low-poly, textured atlas, more facets",
-    "packs": {
-      "primary": ["synty-sidekick-goblin-fighters", "synty-animation-goblin-locomotion"],
-      "extras": ["synty-interface-apocalypse-hud"]
-    },
-    "sets": [
-      {
-        "id": "synty-polygon",
-        "label": "Synty POLYGON",
-        "vendors": ["synty"],
-        "traits": {
-          "polycount_band": "detailed low-poly",
-          "texture_style": "shared textured-atlas look",
-          "scale": "Synty POLYGON scale",
-          "perspective": "3d",
-          "judgment": "Looked at as one mixable POLYGON world."
-        },
-        "packs": [
-          {
-            "id": "synty-polygon-generic"
-          },
-          {
-            "id": "synty-polygon-viking-realm"
-          },
-          {
-            "id": "synty-polygon-goblin-war-camp"
-          },
-          {
-            "id": "synty-polygon-nature-biomes-alpine-mountain"
-          },
-          {
-            "id": "synty-polygon-shops"
-          },
-          {
-            "id": "synty-polygon-shopping-plaza-map"
-          },
-          {
-            "id": "synty-polygon-prototype"
-          },
-          {
-            "id": "synty-polygon-particle-fx"
-          }
-        ]
-      },
-      {
-        "id": "quaternius-fantasy-props",
-        "label": "Quaternius Fantasy Props",
-        "vendors": ["quaternius"],
-        "creation_choice": false,
-        "traits": {
-          "perspective": "3d",
-          "texture_style": "4 shared trim textures",
-          "judgment": "Market furniture and small props use the same painted trim surfaces."
-        },
-        "packs": [
-          {
-            "id": "quaternius-fantasy-props-megakit"
-          }
-        ]
-      },
-      {
-        "id": "quaternius-ual-fantasy",
-        "label": "Quaternius Fantasy Characters",
-        "vendors": ["quaternius"],
-        "creation_choice": false,
-        "traits": {
-          "perspective": "3d",
-          "texture_style": "flat block colors with painted clothing and skin details",
-          "judgment": "The paired base bodies, monsters and clothed figures share stylized humanoid anatomy. The animation libraries are included for the documented UAL rig linkage."
-        },
-        "packs": [
-          {
-            "id": "quaternius-universal-base-characters"
-          },
-          {
-            "id": "quaternius-characters-fantasy-races"
-          },
-          {
-            "id": "quaternius-bestiary-dungeon-monsters"
-          },
-          {
-            "id": "quaternius-outfits-fantasy"
-          },
-          {
-            "id": "quaternius-universal-animation-library-2"
-          },
-          {
-            "id": "quaternius-universal-animation-library"
-          }
-        ]
-      }
-    ],
-    "views": ["follow", "orbit", "fps", "iso"],
-    "license_note": "Synty personal licence: this instance and private repos only; FBX only until Blender conversion exists",
-    "coverage": {
-      "characters": true,
-      "environment": true,
-      "props": true,
-      "ui": true,
-      "sfx": true,
-      "music": true
-    },
-    "creation_choice": false
-  },
-  {
-    "id": "simple-low-poly",
-    "label": "Simple low poly",
-    "dimension": "3d",
-    "fidelity": "minimal low-poly, flat gradients",
-    "packs": {
-      "primary": [],
-      "extras": []
-    },
-    "sets": [
-      {
-        "id": "synty-simple",
-        "label": "Synty Simple",
-        "vendors": ["synty"],
-        "traits": {
-          "polycount_band": "minimal low-poly",
-          "texture_style": "flat gradients",
-          "scale": "Synty Simple scale",
-          "perspective": "3d",
-          "judgment": "Looked at as one mixable Simple world."
-        },
-        "packs": [
-          {
-            "id": "synty-simple-buildings"
-          },
-          {
-            "id": "synty-simple-props-items-icons"
-          }
-        ]
-      }
-    ],
-    "views": ["iso", "orbit", "follow", "topdown"],
-    "license_note": "Synty personal licence: this instance and private repos only; FBX only until Blender conversion exists",
-    "coverage": {
-      "characters": false,
-      "environment": true,
-      "props": true,
-      "ui": true,
-      "sfx": true,
-      "music": true
-    },
-    "creation_choice": false
-  },
-  {
-    "id": "photoreal",
-    "label": "Photoreal",
-    "dimension": "3d",
-    "fidelity": "textured 3D environments and props",
-    "packs": {
-      "primary": [],
-      "extras": []
-    },
-    "sets": [
-      {
-        "id": "realistic-3d-fantasy",
-        "label": "Realistic 3D fantasy",
-        "vendors": ["hivemind", "leartes"],
-        "traits": {
-          "polycount_band": "measured per model",
-          "texture_style": "detailed textured materials, realistic to stylized",
-          "scale": "pack-defined",
-          "perspective": "3d",
-          "judgment": "Kevin grouped the rendered packs as one visual set (2026-11-28); lighting, palette and era still vary by pack, so a game can take a subset."
-        },
-        "packs": [
-          {
-            "id": "hivemind-castle-dungeon"
-          },
-          {
-            "id": "hivemind-dark-fantasy-graveyard"
-          },
-          {
-            "id": "hivemind-destroyed-buildings"
-          },
-          {
-            "id": "hivemind-glimvale"
-          },
-          {
-            "id": "hivemind-hearthvale"
-          },
-          {
-            "id": "hivemind-medieval-kingdom"
-          },
-          {
-            "id": "hivemind-modular-cave"
-          },
-          {
-            "id": "hivemind-modular-dungeon"
-          },
-          {
-            "id": "hivemind-temple-of-cthulhu"
-          },
-          {
-            "id": "leartes-abandoned-village"
-          },
-          {
-            "id": "leartes-colonial-convent-church"
-          },
-          {
-            "id": "leartes-dwarven-dungeons"
-          },
-          {
-            "id": "leartes-gothic-cathedral"
-          },
-          {
-            "id": "leartes-medieval-castle-interior"
-          },
-          {
-            "id": "leartes-medieval-russian-village"
-          },
-          {
-            "id": "leartes-merlins-cave"
-          },
-          {
-            "id": "leartes-stylized-ancient-athens"
-          },
-          {
-            "id": "leartes-vintage-room"
-          }
-        ]
-      },
-      {
-        "id": "stylized-nature",
-        "label": "Stylized nature",
-        "vendors": ["leartes"],
-        "traits": {
-          "polycount_band": "measured per model",
-          "texture_style": "stylized textured foliage",
-          "scale": "pack-defined",
-          "perspective": "3d",
-          "judgment": "Kevin kept Sourwood Trees in a style set of its own (2026-11-28)."
-        },
-        "packs": [
-          {
-            "id": "leartes-sourwood-trees"
-          }
-        ]
-      },
-      {
-        "id": "leartes-cosmos",
-        "label": "Leartes Cosmos",
-        "vendors": ["leartes"],
-        "traits": {
-          "polycount_band": "measured per model",
-          "texture_style": "textured materials",
-          "scale": "pack-defined",
-          "perspective": "3d",
-          "judgment": "Pack membership does not imply cross-pack compatibility."
-        },
-        "packs": [
-          {
-            "id": "leartes-abandoned-hospital"
-          },
-          {
-            "id": "leartes-ancient-greek-pottery-pack"
-          },
-          {
-            "id": "leartes-crystals-and-crafting"
-          },
-          {
-            "id": "leartes-cyberpunk-apartment"
-          },
-          {
-            "id": "leartes-favela"
-          },
-          {
-            "id": "leartes-forgotten-echoes"
-          },
-          {
-            "id": "leartes-grand-ossuary"
-          },
-          {
-            "id": "leartes-medieval-tavern"
-          },
-          {
-            "id": "leartes-minipoly-modern-island-city"
-          },
-          {
-            "id": "leartes-roman-statues-pack-vol2"
-          },
-          {
-            "id": "leartes-sorcerers-hut"
-          },
-          {
-            "id": "leartes-spanish-cottage"
-          },
-          {
-            "id": "leartes-stylized-ancient-ruins"
-          },
-          {
-            "id": "leartes-stylized-eastern-province"
-          },
-          {
-            "id": "leartes-stylized-lost-civilization"
-          },
-          {
-            "id": "leartes-stylized-village"
-          }
-        ]
-      }
-    ],
-    "views": ["follow", "orbit", "fps"],
-    "license_note": "See individual collection cards for rights.",
-    "coverage": {
-      "characters": false,
-      "environment": true,
-      "props": true,
-      "ui": false,
-      "sfx": false,
-      "music": false
-    },
-    "creation_choice": false
   },
   {
     "id": "pixel-art",
@@ -1413,6 +1111,745 @@
       "ui": true,
       "sfx": true,
       "music": true
+    },
+    "creation_choice": true
+  },
+  {
+    "id": "chunky-low-poly",
+    "label": "Chunky low poly",
+    "dimension": "3d",
+    "fidelity": "low-poly, flat colours, shared colormap",
+    "packs": {
+      "primary": [],
+      "extras": []
+    },
+    "sets": [
+      {
+        "id": "kaykit",
+        "label": "KayKit Complete",
+        "vendors": ["kaykit"],
+        "traits": {
+          "polycount_band": "mobile-friendly low-poly, measured per model",
+          "texture_style": "flat palette atlases with clean colour blocks",
+          "scale": "shared KayKit Complete v7 model scale",
+          "perspective": "3d",
+          "judgment": "Curated as one mixable KayKit world; analogous packs carry advisory cross-set candidates for the asset-host visual pass."
+        },
+        "packs": [
+          {
+            "id": "kaykit-adventurers",
+            "compatible_with": ["kenney-animated-characters-bundle", "synty-polygon-viking-realm"]
+          },
+          {
+            "id": "kaykit-block-bits"
+          },
+          {
+            "id": "kaykit-board-game-bits"
+          },
+          {
+            "id": "kaykit-character-animations"
+          },
+          {
+            "id": "kaykit-city-builder-bits"
+          },
+          {
+            "id": "kaykit-dungeon-pack"
+          },
+          {
+            "id": "kaykit-fantasy-weapons-bits"
+          },
+          {
+            "id": "kaykit-forest-nature-pack"
+          },
+          {
+            "id": "kaykit-furniture-bits"
+          },
+          {
+            "id": "kaykit-halloween-bits"
+          },
+          {
+            "id": "kaykit-holiday-bits"
+          },
+          {
+            "id": "kaykit-medieval-hexagon-pack"
+          },
+          {
+            "id": "kaykit-mixed-bag"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-4"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-5"
+          },
+          {
+            "id": "kaykit-mystery-monthly-series-6"
+          },
+          {
+            "id": "kaykit-platformer-pack"
+          },
+          {
+            "id": "kaykit-prototype-bits",
+            "compatible_with": ["kenney-prototype-kit", "synty-polygon-prototype"]
+          },
+          {
+            "id": "kaykit-resource-bits"
+          },
+          {
+            "id": "kaykit-restaurant-bits"
+          },
+          {
+            "id": "kaykit-rpg-tools-bits"
+          },
+          {
+            "id": "kaykit-skeletons",
+            "compatible_with": ["quaternius-ultimate-monsters"]
+          },
+          {
+            "id": "kaykit-space-base-bits"
+          },
+          {
+            "id": "kaykit-mixed-bag-2"
+          }
+        ]
+      },
+      {
+        "id": "kenney-colormap",
+        "label": "Kenney 3D kits",
+        "vendors": ["kenney"],
+        "traits": {
+          "polycount_band": "low-poly, flat shaded",
+          "texture_style": "one small colormap.png palette atlas per pack (measured: every pack in the set ships it)",
+          "scale": "Kenney kit grid, pack-defined",
+          "perspective": "3d",
+          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): one line of flat colour blocks on a shared muted palette. Kevin 2026-12-10: Kenney low-poly 3D packs that match Kenney Mini Dungeon are one style set."
+        },
+        "packs": [
+          {
+            "id": "kenney-mini-dungeon"
+          },
+          {
+            "id": "kenney-mini-characters"
+          },
+          {
+            "id": "kenney-mini-forest"
+          },
+          {
+            "id": "kenney-castle-kit"
+          },
+          {
+            "id": "kenney-fantasy-town-kit"
+          },
+          {
+            "id": "kenney-graveyard-kit"
+          },
+          {
+            "id": "kenney-pirate-kit"
+          },
+          {
+            "id": "kenney-survival-kit"
+          },
+          {
+            "id": "kenney-food-kit"
+          },
+          {
+            "id": "kenney-blaster-kit"
+          },
+          {
+            "id": "kenney-brick-kit"
+          },
+          {
+            "id": "kenney-building-kit"
+          },
+          {
+            "id": "kenney-car-kit"
+          },
+          {
+            "id": "kenney-city-kit-commercial"
+          },
+          {
+            "id": "kenney-city-kit-industrial"
+          },
+          {
+            "id": "kenney-city-kit-roads"
+          },
+          {
+            "id": "kenney-city-kit-suburban"
+          },
+          {
+            "id": "kenney-coaster-kit"
+          },
+          {
+            "id": "kenney-cube-pets"
+          },
+          {
+            "id": "kenney-factory-kit"
+          },
+          {
+            "id": "kenney-hexagon-kit"
+          },
+          {
+            "id": "kenney-holiday-kit"
+          },
+          {
+            "id": "kenney-marble-kit"
+          },
+          {
+            "id": "kenney-mini-arcade"
+          },
+          {
+            "id": "kenney-mini-arena"
+          },
+          {
+            "id": "kenney-mini-market"
+          },
+          {
+            "id": "kenney-mini-skate"
+          },
+          {
+            "id": "kenney-minigolf-kit"
+          },
+          {
+            "id": "kenney-modular-buildings"
+          },
+          {
+            "id": "kenney-modular-cave-kit"
+          },
+          {
+            "id": "kenney-modular-dungeon-kit"
+          },
+          {
+            "id": "kenney-modular-space-kit"
+          },
+          {
+            "id": "kenney-platformer-kit"
+          },
+          {
+            "id": "kenney-prototype-kit"
+          },
+          {
+            "id": "kenney-road-block-kit"
+          },
+          {
+            "id": "kenney-space-station-kit"
+          },
+          {
+            "id": "kenney-tower-defense-kit"
+          },
+          {
+            "id": "kenney-toy-car-kit"
+          },
+          {
+            "id": "kenney-train-kit"
+          },
+          {
+            "id": "kenney-watercraft-pack"
+          }
+        ]
+      },
+      {
+        "id": "kenney-3d-classic",
+        "label": "Kenney classic 3D kits",
+        "vendors": ["kenney"],
+        "traits": {
+          "polycount_band": "low-poly, flat shaded",
+          "texture_style": "material colours, no colormap atlas (measured)",
+          "perspective": "3d",
+          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): Kenney's earlier kits, more saturated and without the shared atlas; kept apart from the colormap line until a test scene mixes them."
+        },
+        "packs": [
+          {
+            "id": "kenney-nature-kit"
+          },
+          {
+            "id": "kenney-furniture-kit"
+          },
+          {
+            "id": "kenney-nature-kit-classic"
+          },
+          {
+            "id": "kenney-tower-defense-classic"
+          },
+          {
+            "id": "kenney-space-kit"
+          },
+          {
+            "id": "kenney-weapon-pack"
+          },
+          {
+            "id": "kenney-racing-kit"
+          }
+        ]
+      },
+      {
+        "id": "kenney-retro-3d",
+        "label": "Kenney retro 3D kits",
+        "vendors": ["kenney"],
+        "traits": {
+          "polycount_band": "low-poly",
+          "texture_style": "pixel-art textures on simple geometry (measured: texture PNGs, no colormap)",
+          "perspective": "3d",
+          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the two retro kits share a pixel-textured look unlike the flat-colour kits."
+        },
+        "packs": [
+          {
+            "id": "kenney-retro-fantasy-kit"
+          },
+          {
+            "id": "kenney-retro-urban-kit"
+          }
+        ]
+      },
+      {
+        "id": "kenney-animated-characters",
+        "label": "Kenney animated characters",
+        "vendors": ["kenney"],
+        "traits": {
+          "polycount_band": "low-poly rigged humanoids",
+          "texture_style": "skin textures on one shared rig (measured: FBX only)",
+          "perspective": "3d",
+          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): the bundle and its three themed packs are one character line."
+        },
+        "packs": [
+          {
+            "id": "kenney-animated-characters-bundle"
+          },
+          {
+            "id": "kenney-animated-characters-protagonists"
+          },
+          {
+            "id": "kenney-animated-characters-retro"
+          },
+          {
+            "id": "kenney-animated-characters-survivors"
+          }
+        ]
+      },
+      {
+        "id": "kenney-blocky-characters",
+        "label": "Kenney blocky characters",
+        "vendors": ["kenney"],
+        "traits": {
+          "polycount_band": "cube characters",
+          "texture_style": "per-character skin textures (measured: 54 PNGs, no colormap)",
+          "perspective": "3d",
+          "judgment": "Looked at side by side from each pack's Kenney preview (2026-12-11, core #2393): cube-built characters that fit no other Kenney line, kept as their own set."
+        },
+        "packs": [
+          {
+            "id": "kenney-blocky-characters"
+          }
+        ]
+      },
+      {
+        "id": "quaternius-ultimate-monsters",
+        "label": "Quaternius Ultimate Monsters",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "saturated flat colors on faceted, rounded silhouettes",
+          "judgment": "The rendered animals and evolved variants share exaggerated proportions and solid-color surfaces, distinct from the Quaternius rigged fantasy cast."
+        },
+        "packs": [
+          {
+            "id": "quaternius-ultimate-monsters"
+          }
+        ]
+      },
+      {
+        "id": "monogon-essential-animations",
+        "label": "Monogon Essential Animations",
+        "vendors": ["maxparata"],
+        "creation_choice": false,
+        "traits": {
+          "scale": "Monogon voxel character rig",
+          "judgment": "Five vendor FBX motions use the Monogon humanoid armature. The source lineup shows the skeleton and motion poses."
+        },
+        "packs": [
+          {
+            "id": "maxparata-monogon-essential-animations"
+          }
+        ]
+      }
+    ],
+    "views": ["iso", "topdown", "follow", "orbit"],
+    "license_note": "CC0",
+    "coverage": {
+      "characters": true,
+      "environment": true,
+      "props": true,
+      "ui": false,
+      "sfx": true,
+      "music": true
+    },
+    "creation_choice": true
+  },
+  {
+    "id": "detailed-low-poly",
+    "label": "Detailed low poly",
+    "dimension": "3d",
+    "fidelity": "low-poly, textured atlas, more facets",
+    "packs": {
+      "primary": ["synty-sidekick-goblin-fighters", "synty-animation-goblin-locomotion"],
+      "extras": ["synty-interface-apocalypse-hud"]
+    },
+    "sets": [
+      {
+        "id": "synty-polygon",
+        "label": "Synty POLYGON",
+        "vendors": ["synty"],
+        "traits": {
+          "polycount_band": "detailed low-poly",
+          "texture_style": "shared textured-atlas look",
+          "scale": "Synty POLYGON scale",
+          "perspective": "3d",
+          "judgment": "Looked at as one mixable POLYGON world."
+        },
+        "packs": [
+          {
+            "id": "synty-polygon-generic"
+          },
+          {
+            "id": "synty-polygon-viking-realm"
+          },
+          {
+            "id": "synty-polygon-goblin-war-camp"
+          },
+          {
+            "id": "synty-polygon-nature-biomes-alpine-mountain"
+          },
+          {
+            "id": "synty-polygon-shops"
+          },
+          {
+            "id": "synty-polygon-shopping-plaza-map"
+          },
+          {
+            "id": "synty-polygon-prototype"
+          },
+          {
+            "id": "synty-polygon-particle-fx"
+          }
+        ]
+      },
+      {
+        "id": "synty-simple",
+        "label": "Synty Simple",
+        "vendors": ["synty"],
+        "traits": {
+          "polycount_band": "minimal low-poly",
+          "texture_style": "flat gradients",
+          "scale": "Synty Simple scale",
+          "perspective": "3d",
+          "judgment": "Looked at as one mixable Simple world."
+        },
+        "packs": [
+          {
+            "id": "synty-simple-buildings"
+          },
+          {
+            "id": "synty-simple-props-items-icons"
+          }
+        ]
+      },
+      {
+        "id": "leartes-minipoly-modern-island-city",
+        "label": "Leartes Minipoly Modern Island City",
+        "vendors": ["leartes"],
+        "traits": {
+          "polycount_band": "detailed low-poly",
+          "texture_style": "stylized materials",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Pack membership does not imply cross-pack compatibility."
+        },
+        "packs": [
+          {
+            "id": "leartes-minipoly-modern-island-city"
+          }
+        ],
+        "legacy_families": ["photoreal"]
+      }
+    ],
+    "views": ["follow", "orbit", "fps", "iso"],
+    "license_note": "Synty personal licence: this instance and private repos only; FBX only until Blender conversion exists",
+    "coverage": {
+      "characters": true,
+      "environment": true,
+      "props": true,
+      "ui": true,
+      "sfx": true,
+      "music": true
+    },
+    "creation_choice": true
+  },
+  {
+    "id": "stylized-3d",
+    "label": "Stylized 3D",
+    "dimension": "3d",
+    "fidelity": "stylized textured 3D environments and characters",
+    "packs": {
+      "primary": [],
+      "extras": []
+    },
+    "sets": [
+      {
+        "id": "quaternius-fantasy-props",
+        "label": "Quaternius Fantasy Props",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "4 shared trim textures",
+          "judgment": "Market furniture and small props use the same painted trim surfaces."
+        },
+        "packs": [
+          {
+            "id": "quaternius-fantasy-props-megakit"
+          }
+        ],
+        "legacy_families": ["detailed-low-poly"]
+      },
+      {
+        "id": "quaternius-ual-fantasy",
+        "label": "Quaternius Fantasy Characters",
+        "vendors": ["quaternius"],
+        "creation_choice": false,
+        "traits": {
+          "perspective": "3d",
+          "texture_style": "flat block colors with painted clothing and skin details",
+          "judgment": "The paired base bodies, monsters and clothed figures share stylized humanoid anatomy. The animation libraries are included for the documented UAL rig linkage."
+        },
+        "packs": [
+          {
+            "id": "quaternius-universal-base-characters"
+          },
+          {
+            "id": "quaternius-characters-fantasy-races"
+          },
+          {
+            "id": "quaternius-bestiary-dungeon-monsters"
+          },
+          {
+            "id": "quaternius-outfits-fantasy"
+          },
+          {
+            "id": "quaternius-universal-animation-library-2"
+          },
+          {
+            "id": "quaternius-universal-animation-library"
+          }
+        ],
+        "legacy_families": ["detailed-low-poly"]
+      },
+      {
+        "id": "stylized-3d-fantasy",
+        "label": "Stylized 3D fantasy",
+        "vendors": ["hivemind", "leartes"],
+        "traits": {
+          "polycount_band": "measured per model",
+          "texture_style": "stylized textured materials",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Stylized scenery grouped by the approved 2026-12-20 look curation."
+        },
+        "packs": [
+          {
+            "id": "hivemind-glimvale"
+          },
+          {
+            "id": "leartes-stylized-ancient-athens"
+          }
+        ],
+        "legacy_families": ["photoreal"]
+      },
+      {
+        "id": "leartes-stylized",
+        "label": "Leartes Stylized",
+        "vendors": ["leartes"],
+        "traits": {
+          "polycount_band": "measured per model",
+          "texture_style": "stylized textured materials",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Pack membership does not imply cross-pack compatibility."
+        },
+        "packs": [
+          {
+            "id": "leartes-stylized-ancient-ruins"
+          },
+          {
+            "id": "leartes-stylized-eastern-province"
+          },
+          {
+            "id": "leartes-stylized-lost-civilization"
+          },
+          {
+            "id": "leartes-stylized-village"
+          }
+        ],
+        "legacy_families": ["photoreal"]
+      }
+    ],
+    "views": ["follow", "orbit", "fps"],
+    "license_note": "See individual collection cards for rights.",
+    "coverage": {
+      "characters": true,
+      "environment": true,
+      "props": true,
+      "ui": false,
+      "sfx": false,
+      "music": false
+    },
+    "creation_choice": true
+  },
+  {
+    "id": "photoreal",
+    "label": "Realistic 3D",
+    "dimension": "3d",
+    "fidelity": "textured 3D environments and props",
+    "packs": {
+      "primary": [],
+      "extras": []
+    },
+    "sets": [
+      {
+        "id": "realistic-3d-fantasy",
+        "label": "Realistic 3D fantasy",
+        "vendors": ["hivemind", "leartes"],
+        "traits": {
+          "polycount_band": "measured per model",
+          "texture_style": "detailed textured materials, realistic to stylized",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Kevin grouped the rendered packs as one visual set (2026-11-28); lighting, palette and era still vary by pack, so a game can take a subset."
+        },
+        "packs": [
+          {
+            "id": "hivemind-castle-dungeon"
+          },
+          {
+            "id": "hivemind-dark-fantasy-graveyard"
+          },
+          {
+            "id": "hivemind-destroyed-buildings"
+          },
+          {
+            "id": "hivemind-hearthvale"
+          },
+          {
+            "id": "hivemind-medieval-kingdom"
+          },
+          {
+            "id": "hivemind-modular-cave"
+          },
+          {
+            "id": "hivemind-modular-dungeon"
+          },
+          {
+            "id": "hivemind-temple-of-cthulhu"
+          },
+          {
+            "id": "leartes-abandoned-village"
+          },
+          {
+            "id": "leartes-colonial-convent-church"
+          },
+          {
+            "id": "leartes-dwarven-dungeons"
+          },
+          {
+            "id": "leartes-gothic-cathedral"
+          },
+          {
+            "id": "leartes-medieval-castle-interior"
+          },
+          {
+            "id": "leartes-medieval-russian-village"
+          },
+          {
+            "id": "leartes-merlins-cave"
+          },
+          {
+            "id": "leartes-vintage-room"
+          }
+        ]
+      },
+      {
+        "id": "stylized-nature",
+        "label": "Stylized nature",
+        "vendors": ["leartes"],
+        "traits": {
+          "polycount_band": "measured per model",
+          "texture_style": "stylized textured foliage",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Kevin kept Sourwood Trees in a style set of its own (2026-11-28)."
+        },
+        "packs": [
+          {
+            "id": "leartes-sourwood-trees"
+          }
+        ]
+      },
+      {
+        "id": "leartes-cosmos",
+        "label": "Leartes Cosmos",
+        "vendors": ["leartes"],
+        "traits": {
+          "polycount_band": "measured per model",
+          "texture_style": "textured materials",
+          "scale": "pack-defined",
+          "perspective": "3d",
+          "judgment": "Pack membership does not imply cross-pack compatibility."
+        },
+        "packs": [
+          {
+            "id": "leartes-abandoned-hospital"
+          },
+          {
+            "id": "leartes-ancient-greek-pottery-pack"
+          },
+          {
+            "id": "leartes-crystals-and-crafting"
+          },
+          {
+            "id": "leartes-cyberpunk-apartment"
+          },
+          {
+            "id": "leartes-favela"
+          },
+          {
+            "id": "leartes-forgotten-echoes"
+          },
+          {
+            "id": "leartes-grand-ossuary"
+          },
+          {
+            "id": "leartes-medieval-tavern"
+          },
+          {
+            "id": "leartes-roman-statues-pack-vol2"
+          },
+          {
+            "id": "leartes-sorcerers-hut"
+          },
+          {
+            "id": "leartes-spanish-cottage"
+          }
+        ]
+      }
+    ],
+    "views": ["follow", "orbit", "fps"],
+    "license_note": "See individual collection cards for rights.",
+    "coverage": {
+      "characters": false,
+      "environment": true,
+      "props": true,
+      "ui": false,
+      "sfx": false,
+      "music": false
     },
     "creation_choice": true
   },
@@ -2568,396 +3005,6 @@
       "environment": true,
       "props": true,
       "ui": true,
-      "sfx": true,
-      "music": true
-    },
-    "creation_choice": true
-  },
-  {
-    "id": "isometric-2d",
-    "label": "Isometric 2D",
-    "dimension": "2d",
-    "fidelity": "pre-rendered isometric sprites and tiles",
-    "packs": {
-      "primary": [],
-      "extras": []
-    },
-    "sets": [
-      {
-        "id": "smallscaleint",
-        "label": "SmallScaleInt",
-        "showcase_pack": "smallscaleint-fantasy-tileset-2d-isometric",
-        "picker_families": ["pixel-art"],
-        "vendors": ["smallscaleint"],
-        "traits": {
-          "pixel_size": "64/128/256 px and HD",
-          "tile_grid": "64/128/256 px",
-          "palette": "pack-defined pixel palettes",
-          "outline_style": "outlined and shadowless variants",
-          "perspective": "isometric 2:1",
-          "judgment": "Kevin identified the imported packs as one seamless set; cross-vendor visual review remains a post-deploy check."
-        },
-        "previews": {
-          "specimen": "sets/smallscaleint/specimen.png",
-          "trailer": "sets/smallscaleint/trailer.mp4",
-          "diorama": {
-            "fantasy": "sets/smallscaleint/diorama.fantasy.256.png",
-            "modern-zombie": "sets/smallscaleint/diorama.modern-zombie.256.png",
-            "creatures": "sets/smallscaleint/diorama.creatures.256.png"
-          },
-          "loop": {
-            "fantasy": "sets/smallscaleint/diorama.fantasy.256.gif",
-            "modern-zombie": "sets/smallscaleint/diorama.modern-zombie.256.gif",
-            "creatures": "sets/smallscaleint/diorama.creatures.256.gif"
-          }
-        },
-        "packs": [
-          {
-            "id": "smallscaleint-2d-animals-mega-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-character-knight"
-          },
-          {
-            "id": "smallscaleint-2d-character-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-character-pack-2"
-          },
-          {
-            "id": "smallscaleint-2d-demons-topdown-assetpack"
-          },
-          {
-            "id": "smallscaleint-2d-desert-fantasy-tileset"
-          },
-          {
-            "id": "smallscaleint-2d-dungeon-tileset"
-          },
-          {
-            "id": "smallscaleint-2d-hd-barbarian-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-character-knight"
-          },
-          {
-            "id": "smallscaleint-2d-hd-character-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-enemy-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-undead-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-zombie-individual-sprites"
-          },
-          {
-            "id": "smallscaleint-2d-hd-zombie-interior-tiles"
-          },
-          {
-            "id": "smallscaleint-2d-hd-zombie-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-zombie-rural-tileset"
-          },
-          {
-            "id": "smallscaleint-2d-orcs-and-goblins-topdown"
-          },
-          {
-            "id": "smallscaleint-2d-projectiles-character-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-projectiles-character-pack-2"
-          },
-          {
-            "id": "smallscaleint-2d-topdown-archer-character"
-          },
-          {
-            "id": "smallscaleint-2d-zombie-pack-2-top-down"
-          },
-          {
-            "id": "smallscaleint-fantasy-tileset-2d-isometric"
-          },
-          {
-            "id": "smallscaleint-free-character-16-bit-thug-outlined"
-          },
-          {
-            "id": "smallscaleint-free-character-hd-survivor-w-bike"
-          },
-          {
-            "id": "smallscaleint-knight-demo-character"
-          },
-          {
-            "id": "smallscaleint-projectiles-2d-hd-character-pack-1"
-          },
-          {
-            "id": "smallscaleint-projectiles-barbarian-pack-hd"
-          },
-          {
-            "id": "smallscaleint-2d-dinosaurs-pack-1"
-          },
-          {
-            "id": "smallscaleint-2d-hd-zombie-city-tileset"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-miniature",
-        "label": "Kenney Isometric Miniature",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "256x512 px source frames",
-          "tile_grid": "256x128 px isometric map cell",
-          "palette": "muted stone, wood and earth tones with orange blockout pieces",
-          "outline_style": "textured prerenders with no ink outlines",
-          "perspective": "isometric",
-          "judgment": "Six Tiled example maps confirm the same grid. The source scenes match the bases, dungeon, farm, library and overworld set; the prototype pieces use that grid for blockouts."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-miniature-dungeon"
-          },
-          {
-            "id": "kenney-isometric-miniature-farm"
-          },
-          {
-            "id": "kenney-isometric-miniature-overworld"
-          },
-          {
-            "id": "kenney-isometric-miniature-library"
-          },
-          {
-            "id": "kenney-isometric-miniature-bases"
-          },
-          {
-            "id": "kenney-isometric-miniature-prototype"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-tiles",
-        "label": "Kenney Isometric Tiles",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "132–133 px terrain canvases; trimmed vehicles and buildings",
-          "tile_grid": "approximately 132x66 px ground diamond",
-          "palette": "grass green, water blue, asphalt gray and stone beige",
-          "outline_style": "unoutlined with shaded faces",
-          "perspective": "isometric",
-          "judgment": "The rendered terrain, city and buildings have matching slopes and shaded bases. The Buildings and Vehicles samples show closely matched town scenes and vehicle scale."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-tiles-base"
-          },
-          {
-            "id": "kenney-isometric-tiles-buildings"
-          },
-          {
-            "id": "kenney-isometric-tiles-city"
-          },
-          {
-            "id": "kenney-isometric-tiles-vehicles"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-medieval-town",
-        "label": "Kenney Isometric Medieval Town",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "210x244 px source frames",
-          "tile_grid": "approximately 180x104 px ground diamond",
-          "palette": "cream plaster, timber and warm roofs",
-          "outline_style": "rendered faces with no ink outlines",
-          "perspective": "isometric",
-          "judgment": "The source road plate establishes the ground module. The medieval wall and roof kit has a distinct material palette."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-medieval-town"
-          }
-        ]
-      },
-      {
-        "id": "kenney-axonometric-blocks",
-        "label": "Kenney Axonometric Blocks",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "92x80 px source cells with a 2x atlas",
-          "tile_grid": "92x80 px block cells",
-          "palette": "bright grassy voxels and candy-colored platform tiles",
-          "outline_style": "unoutlined sprites with patterned faces",
-          "perspective": "oblique axonometric",
-          "judgment": "The block tops run along a horizontal edge and one sloped edge, as seen in the source tile sheet. The Isometric Blocks projection has two sloped edges."
-        },
-        "packs": [
-          {
-            "id": "kenney-axonometric-blocks"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-blocks",
-        "label": "Kenney Isometric Blocks",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "111x128 px source cells with a 2x atlas",
-          "tile_grid": "approximately 111x64 px top face",
-          "palette": "bright grass and tan dirt with geometric surface motifs",
-          "outline_style": "unoutlined sprites with patterned faces",
-          "perspective": "isometric",
-          "judgment": "The native voxel frames are 111 px wide, with a symmetric projected top face. Keep these pieces on their own grid."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-blocks"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-minigolf",
-        "label": "Kenney Isometric Minigolf",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "180x256 px source frames",
-          "tile_grid": "approximately 180x104 px course module",
-          "palette": "bright green turf and red bumpers",
-          "outline_style": "unoutlined rendered faces",
-          "perspective": "isometric",
-          "judgment": "The flat source block provides the course footprint; the palette and asset forms are designed for mini golf."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-minigolf"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-modular-world",
-        "label": "Kenney Isometric Modular World",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "224x206 px building, 180x184 px road, and 220x379 px nature canvases",
-          "tile_grid": "approximately 180x104 px ground diamond",
-          "palette": "pale building materials, gray roads and subdued greens",
-          "outline_style": "clean rendered faces with no ink outlines",
-          "perspective": "isometric",
-          "judgment": "Representative building bases, road tiles and nature plates have the same silhouette width and projected slope. Their unoutlined shading matches at native scale."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-modular-buildings"
-          },
-          {
-            "id": "kenney-isometric-modular-roads"
-          },
-          {
-            "id": "kenney-isometric-nature"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-space-interior",
-        "label": "Kenney Isometric Space Interior",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "240x192 px source frames",
-          "palette": "off-white panels with charcoal and magenta accents",
-          "outline_style": "unoutlined rendered faces",
-          "perspective": "isometric",
-          "judgment": "The sample sheet shows thin rails, machinery and small floor plates with a distinct spacecraft palette."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-space-interior"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-tower-defense",
-        "label": "Kenney Isometric Tower Defense",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "124x123 px source frames",
-          "tile_grid": "120 px wide full ground module",
-          "palette": "green and ochre terrain with cream-gray walls and crystals",
-          "outline_style": "unoutlined shaded faces",
-          "perspective": "isometric",
-          "judgment": "The castle kit uses smaller terrain footprints than Modular World; the full-width terrain ramp spans 120 px inside its source canvas."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-tower-defense"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-vector-town",
-        "label": "Kenney Isometric Vector Town",
-        "vendors": ["kenney"],
-        "traits": {
-          "pixel_size": "100 px wide road tiles and 50 px wide building blocks",
-          "tile_grid": "100x50 px road diamond; 50x25 px building module",
-          "palette": "flat greens, asphalt gray, muted walls and red roofs",
-          "outline_style": "unoutlined flat vector faces",
-          "perspective": "isometric",
-          "judgment": "Roads Base and Water have aligned road pieces. Building bases use the same 2:1 projected edges at half the road module width."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-vector-buildings"
-          },
-          {
-            "id": "kenney-isometric-vector-roads-base"
-          },
-          {
-            "id": "kenney-isometric-vector-roads-water"
-          }
-        ]
-      },
-      {
-        "id": "kenney-isometric-watercraft",
-        "label": "Kenney Isometric Watercraft",
-        "vendors": ["kenney"],
-        "creation_choice": false,
-        "traits": {
-          "pixel_size": "512x512 px source frames",
-          "palette": "colorful painted vessels",
-          "outline_style": "unoutlined rendered faces",
-          "perspective": "isometric and directional",
-          "judgment": "The source vessels are centered in transparent directional frames and do not define a ground grid."
-        },
-        "packs": [
-          {
-            "id": "kenney-isometric-watercraft"
-          }
-        ]
-      },
-      {
-        "id": "monogon-isometric-dungeon",
-        "label": "Monogon Isometric Dungeon",
-        "vendors": ["maxparata"],
-        "creation_choice": false,
-        "traits": {
-          "perspective": "isometric 2:1",
-          "outline_style": "voxel silhouettes with baked shading",
-          "judgment": "The source example assembles the sampled dungeon parts into a coherent shaded voxel environment."
-        },
-        "packs": [
-          {
-            "id": "maxparata-monogon-isometric-dungeon-sample"
-          }
-        ]
-      }
-    ],
-    "views": ["iso"],
-    "license_note": "CC0 and private vendor licences; see collection cards",
-    "coverage": {
-      "characters": true,
-      "environment": true,
-      "props": true,
-      "ui": false,
       "sfx": true,
       "music": true
     },

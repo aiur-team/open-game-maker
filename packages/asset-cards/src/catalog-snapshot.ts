@@ -20,6 +20,7 @@ import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { decodeCatalogCursor } from './catalog-cursor.js';
 import {
   browserPathsMeta,
+  CLASSIFICATION_PROJECTION_VERSION,
   restrictRows,
   smallAllowedQuery,
   currentBrowserPaths,
@@ -68,7 +69,6 @@ const REBUILD_LOCK = '.catalog-search.lock';
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
 const TOOL_PROJECTION_VERSION = '4';
-const CLASSIFICATION_PROJECTION_VERSION = '1';
 const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -412,7 +412,7 @@ function openCatalogPublication(root: string) {
     const extra = db.prepare('SELECT rest FROM assets WHERE position = ?');
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
     const { previews, subpackAssets, audioArt } = JSON.parse(meta.scope!) as SavedScope;
-    const paths = meta.browserPaths ? (JSON.parse(meta.browserPaths) as SavedBrowserPaths) : undefined;
+    const paths = currentBrowserPaths(meta) ? (JSON.parse(meta.browserPaths!) as SavedBrowserPaths) : undefined;
     const browse: SavedBrowse = { ...(JSON.parse(meta.browse!) as SavedBrowse), paths };
     const source = catalogShell(root, meta);
     const connection = db;
@@ -494,7 +494,7 @@ async function searchPublishedCatalog(
   const defaultBrowse =
     (query.use === undefined || query.use === 'in-game') &&
     Object.entries(query).every(([field, value]) => field === 'use' || value === undefined);
-  const stats = defaultBrowse ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
+  const stats = defaultBrowse && browse.paths ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
   const parameters: string[] = [];
   const conditions: string[] = [];
   const whereIn = (column: string, values: string[]) => {

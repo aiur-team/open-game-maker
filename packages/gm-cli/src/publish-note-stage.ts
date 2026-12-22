@@ -12,7 +12,10 @@ export function stageReleaseNotes(
     publishedBuildSha: string | null;
     publishedTag: string | null;
     repoPath: string;
+    metadataPath?: string;
     repoVisibility: 'public' | 'private';
+    /** Kept with the build, so the API still knows it after the grants are gone (#3660). */
+    hostFileGrants?: boolean;
   },
 ) {
   const baseSha = resolveReleaseSource(git, facts.publishedReleaseId, facts.publishedBuildSha, facts.publishedTag);
@@ -21,12 +24,13 @@ export function stageReleaseNotes(
     base: baseSha,
     head,
     repoPath: facts.repoPath,
+    metadataPath: facts.metadataPath,
     publicRepo: facts.repoVisibility === 'public',
     requireClassified: true,
   });
   writeFileSync(
     join(stage, '.ogm-release-notes.json'),
-    JSON.stringify({ baseReleaseId: facts.publishedReleaseId, baseSha, entries }),
+    JSON.stringify({ baseReleaseId: facts.publishedReleaseId, baseSha, entries, hostFileGrants: facts.hostFileGrants }),
     { flag: 'wx' },
   );
 }

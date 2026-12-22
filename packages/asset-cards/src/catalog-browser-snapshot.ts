@@ -25,13 +25,15 @@ export type SavedBrowserPaths = { all: Record<string, SavedPath>; game: Record<s
 /** Saved summaries cover category navigation through the set (`visual/pixel/smallscaleint`). */
 export const BROWSER_PATH_DEPTH = '3';
 const BROWSER_SAMPLE_VERSION = '1';
+export const CLASSIFICATION_PROJECTION_VERSION = '2';
 
 /** Older snapshots stay readable, but the host index check rebuilds them so set pages stop scanning. */
 export function currentBrowserPaths(meta: Record<string, string | undefined>): boolean {
   return (
     Boolean(meta.browserPaths) &&
     meta.browserPathDepth === BROWSER_PATH_DEPTH &&
-    meta.browserSampleVersion === BROWSER_SAMPLE_VERSION
+    meta.browserSampleVersion === BROWSER_SAMPLE_VERSION &&
+    meta.classificationProjection === CLASSIFICATION_PROJECTION_VERSION
   );
 }
 

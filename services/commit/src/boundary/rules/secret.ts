@@ -1,3 +1,4 @@
+import { dependencyLockPath } from '../overlay.js';
 import { posix } from 'node:path';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
@@ -88,6 +89,8 @@ export const secretRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
+    // The core inventory is a list of archive hashes, and the host's own build supplied every byte of it.
+    if (input.verifiedCoreFiles?.has(file.path)) continue;
     const lines = scanText(input, file)!.split(/\r?\n/u);
     lines.forEach((line, index) => {
       let unsafeAssignment = false;
@@ -126,7 +129,7 @@ export const secretRule: BoundaryRule = (input) => {
           !knownHash(
             line,
             token,
-            file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile === true
+            file.path === dependencyLockPath(input) && input.scopedRootLockfile === true
               ? input.verifiedLockfileIntegrities
               : undefined,
           ) &&

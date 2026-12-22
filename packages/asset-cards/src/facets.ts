@@ -1,4 +1,5 @@
 import { kindsOf, passes, score } from './search.js';
+import { cardStyleFamily, loadFamilies } from './families.js';
 import type { CardIndex, ResolvedCard, SearchQuery } from './types.js';
 
 type Counts = Record<string, Record<string, number>>;
@@ -28,7 +29,7 @@ function count(counts: Counts, card: ResolvedCard, proposed: boolean): void {
   add(counts, 'game_fit', Object.keys(describe.game_fit ?? {}));
   add(counts, 'materials', describe.materials ?? []);
   add(counts, 'condition', [describe.condition]);
-  add(counts, 'style_family', [card.resolved.style_family]);
+  add(counts, 'style_family', [cardStyleFamily(card)]);
   add(counts, 'pov_fit', card.resolved.pov_fit ?? []);
   add(counts, 'uses', card.resolved.rights.uses);
   add(counts, 'status', [card.status]);
@@ -36,6 +37,7 @@ function count(counts: Counts, card: ResolvedCard, proposed: boolean): void {
 
 /** Value counts per facet over the cards that pass the query's filters; `proposed` counts `proposed_tags` instead. */
 export function facets(index: CardIndex, q: Omit<SearchQuery, 'limit'>, opts: { proposed?: boolean } = {}): Counts {
+  loadFamilies();
   const counts: Counts = {};
   const words = q.words ?? [];
   for (const card of index.cards) {

@@ -1,0 +1,111 @@
+/* The Timeline (BuildOrder.dc.html: Activity.dc.html lines 66-86 and 222-236): one glass card holds the summary, the axis
+   and the phases. */
+.activity-timeline {
+  --activity-name-width: 118px;
+  --activity-name-gap: 10px;
+  --activity-track-inset: calc(var(--activity-name-width) + var(--activity-name-gap));
+  --activity-chart-pad: 12px;
+  --activity-now-start: 28px;
+  --activity-now-end: 10px;
+  gap: 12px;
+}
+.activity-timeline-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-timeline-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 4px 4px;
+  border-radius: 24px;
+}
+.activity-timeline-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px 12px 6px;
+  text-align: center;
+}
+.activity-timeline-summary > div {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 6px;
+}
+.activity-timeline-chart {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px var(--activity-chart-pad) 12px;
+}
+.activity-timeline-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-inline-start: var(--activity-track-inset);
+  padding: 2px 0 6px;
+  color: var(--ogm-ink-muted);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+.activity-timeline-phase {
+  gap: 4px;
+}
+.activity-timeline-phase-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px 2px;
+}
+.activity-timeline-phase-heading > .ogm-glass-progress {
+  flex: 1;
+  height: 6px;
+}
+.activity-timeline-phase-heading > .activity-detail-text {
+  min-width: 34px;
+  font: 600 calc(12px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  text-align: end;
+}
+.activity-timeline-row,
+.activity-timeline-row.ogm-glass-button {
+  display: grid;
+  grid-template-columns: var(--activity-name-width) minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  column-gap: var(--activity-name-gap);
+  align-items: center;
+  padding: 0;
+  text-align: start;
+}
+.activity-timeline-playable {
+  display: grid;
+  gap: 4px;
+}
+.activity-timeline-now {
+  position: absolute;
+  inset: var(--activity-now-start) var(--activity-chart-pad) var(--activity-now-end)
+    calc(var(--activity-chart-pad) + var(--activity-track-inset));
+  pointer-events: none;
+}
+.activity-timeline-now > i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--activity-now);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--ogm-role-needs-you);
+}
+@media (min-width: 1000px) {
+  .activity-timeline {
+    --activity-name-width: 220px;
+    --activity-chart-pad: 18px;
+    --activity-now-start: 34px;
+    --activity-now-end: 14px;
+  }
+  .activity-timeline-chart {
+    padding-block-end: 16px;
+  }
+}

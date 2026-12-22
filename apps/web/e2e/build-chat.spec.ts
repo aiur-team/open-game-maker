@@ -58,7 +58,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
     }),
   ).toBe(true);
   const title = page.locator('.build-chat-chat-head h3');
-  await expect(title).toHaveText('Main version · Add the moonlit door');
+  await expect(title).toHaveText('Add the moonlit door · Main version');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   const titleBox = await title.boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();
@@ -400,7 +400,7 @@ test('asking for a change with no build running starts an edit job and streams i
   const settingsTrigger = page.locator('#chat-dock-slot').getByRole('button', { name: 'Model and effort settings' });
   await expect(settingsTrigger).toHaveCount(0);
   await composer.locator('textarea').fill('Make the door glow');
-  await composer.getByRole('button', { name: 'Send' }).click({ force: true });
+  await composer.getByRole('button', { name: 'Send' }).click();
 
   await expect.poll(() => created.length).toBe(1);
   expect(created[0]).toMatchObject({ gameId: 'game', branchId: 'main', kind: 'feature', start: 'now' });

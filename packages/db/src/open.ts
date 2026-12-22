@@ -10,8 +10,9 @@ export type Sqlite = Database.Database;
 export type Db = BetterSQLite3Database<typeof schema>;
 
 // Only @ogm/api opens the database; every other process reaches data through the API (D-DB).
-export function openDb(path: string): { sqlite: Sqlite; db: Db } {
-  if (path !== ':memory:') {
+// A Buffer is a serialized database (`sqlite.serialize()`), opened as a private in-memory copy.
+export function openDb(path: string | Buffer): { sqlite: Sqlite; db: Db } {
+  if (typeof path === 'string' && path !== ':memory:') {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     closeSync(openSync(path, 'a', 0o600));
   }

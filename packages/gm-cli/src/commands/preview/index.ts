@@ -17,7 +17,7 @@ import { UI_LIBRARY_LOCK_FILE, UI_LIBRARY_PREVIEW_LOCK_FILE, uiLibraryPathSchema
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
 import { readLock } from '../../lock.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameDir } from '../../outbox.js';
 import { scanReferences, unlisted } from '../../references.js';
 import {
   assertForkBuildOutput,
@@ -29,7 +29,7 @@ import {
   hasForkMetadataFile,
   readGamePackage,
 } from '../../fork-build.js';
-import { previewGame } from '../../preview-game.js';
+import { previewGame, previewWorkspaceRoot } from '../../preview-game.js';
 import { sandboxPath, trustedExecutable } from '../../publish-sandbox.js';
 import { stageGameManifest } from '../../stage-game-manifest.js';
 
@@ -44,7 +44,7 @@ export const command: GmCommand = {
   },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('gm preview takes no positional arguments', 'gm help preview');
-    const root = workspaceRoot(ctx.cwd, ctx.env ?? {});
+    const root = previewWorkspaceRoot(ctx.cwd, ctx.env ?? {});
     const path = sandboxPath([root], ctx.env?.PATH ?? '/usr/bin:/bin');
     const hostGit = trustedExecutable('git', [root], path);
     const hostTar = trustedExecutable('tar', [root], path);
