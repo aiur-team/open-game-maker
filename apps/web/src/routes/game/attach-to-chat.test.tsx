@@ -76,11 +76,11 @@ function openEditor(answer: (sent: Sent) => Promise<GameConversationTurn>, histo
   };
 }
 
-it('sends what was attached in the editor once, by name and id, with the scene that is open', async () => {
+it('sends what was attached in the editor once, by name and id, with the id of the open scene', async () => {
   let answer!: () => void;
   const answered = new Promise<void>((resolve) => (answer = resolve));
   const { sent, open, attached, send } = openEditor((message) => answered.then(() => reply(message)));
-  open('Crypt hall (hall)');
+  open('scene-1');
   attach('g_1');
   expect(attached()).toBe('Gravestone');
 
@@ -89,7 +89,7 @@ it('sends what was attached in the editor once, by name and id, with the scene t
   expect(sent[0]).toEqual({
     requestId: expect.any(String),
     message: `${reference}\n\nMake this one twice as tall`,
-    view: { scene: 'Crypt hall (hall)' },
+    view: { scene: 'scene-1' },
   });
   /* It is part of the message now, by the name the creator knows, and not in the box while the agent thinks. */
   expect(attached()).toBeUndefined();
@@ -138,17 +138,17 @@ it('sends a lost message again as it was, whatever is open and attached by then'
     if (!online) throw new ApiError(504, {});
     return reply(message);
   });
-  open('Crypt hall (hall)');
+  open('scene-1');
   attach('g_1');
   await send('Make this one twice as tall');
   const retry = await screen.findByRole('button', { name: 'Retry message' });
-  open('Armoury (armoury)');
+  open('scene-2');
   attach('g_1');
   online = true;
   fireEvent.click(retry);
   expect(await screen.findByText('On it.')).toBeVisible();
   expect(sent).toEqual([sent[0], sent[0]]);
-  expect(sent[0]).toMatchObject({ message: expect.stringContaining(reference), view: { scene: 'Crypt hall (hall)' } });
+  expect(sent[0]).toMatchObject({ message: expect.stringContaining(reference), view: { scene: 'scene-1' } });
   expect(attached()).toBe('Gravestone');
 });
 

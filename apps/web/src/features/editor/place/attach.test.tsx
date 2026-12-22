@@ -90,21 +90,10 @@ it('goes there as its approved asset, and not at all while the chat cannot chang
   expect(message()).toBeNull();
 });
 
-it.each([
-  ['hall', 'The "dark" <hall>', 'The  dark   hall  (hall)'],
-  ['a'.repeat(64), 'b'.repeat(60), `${'b'.repeat(53)} (${'a'.repeat(64)})`],
-])('tells the chat which scene is open for as long as it is: %s', async (scene, name, told) => {
+it('tells the chat which scene is open for as long as it is, by its id alone', async () => {
   stubMap();
-  const others = fetch;
-  const list = (url: string, init?: RequestInit) =>
-    url.endsWith('/editor/scenes')
-      ? Promise.resolve(Response.json({ scenes: [{ id: scene, name }] }))
-      : others(url, init);
-  vi.stubGlobal('fetch', list);
-  const editor = await openScene({ scene });
-  await waitFor(() => expect(navigation.inView.current).toEqual({ scene: told }));
-  // What the API takes.
-  expect(told).toMatch(/^[^\r\n<>]{1,120}$/u);
+  const editor = await openScene({ scene: 'scene-1' });
+  expect(navigation.inView.current).toEqual({ scene: 'scene-1' });
   editor.unmount();
   expect(navigation.inView.current).toBeUndefined();
 });

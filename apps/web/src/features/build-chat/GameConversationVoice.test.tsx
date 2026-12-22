@@ -191,7 +191,7 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
 describe('what is attached and open in the editor', () => {
   const draftKey = editorAssetDraftKey('g_1', 'main');
   const attach = () => act(() => stageChatAssets(draftKey, [{ id: 'map/crypt/gravestone', name: 'Gravestone' }]));
-  const view = { scene: 'Crypt hall (hall)' };
+  const view = { scene: 'scene-1' };
   function openChat(answer: Parameters<typeof prepareReply>[0]) {
     prepareReply(answer);
     const editor = { chat() {}, closeChat() {}, map() {}, closeMap() {}, chatOpen: true, inView: { current: view } };

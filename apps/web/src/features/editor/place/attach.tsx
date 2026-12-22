@@ -8,7 +8,6 @@ import { CatalogueIcon, GlassBoardButton, type AssetBrowserItem } from '../../..
 import { catalogueAsset } from '../../../routes/catalogue/api';
 import { useThingBox } from '../canvas-view';
 import { usePanelNavigation } from '../panel-navigation';
-import { sceneList, sceneName } from '../scenes/scene-api';
 import { useEditorShell, type EditorShell } from '../shell';
 import { usePlacedThings } from '../tools/placed-things';
 import { useItemPictures } from './approved-assets';
@@ -25,20 +24,15 @@ export function useAttach() {
   };
 }
 
-/** Lets a message sent beside the editor say which map scene is open, by its name and id. */
+/** Lets a message sent beside the editor say which map scene is open. Only by its id: what the creator named it is private. */
 export function useSceneInChat(onMap: boolean) {
-  const { gameId, scene: open } = useEditorShell();
+  const { scene } = useEditorShell();
   const { inView } = usePanelNavigation();
-  const id = onMap ? open : undefined;
-  const listed = useQuery({ ...sceneList(gameId), enabled: Boolean(inView && id), staleTime: Infinity }).data;
-  const name = id && sceneName(listed?.find((scene) => scene.id === id) ?? { id });
   useEffect(() => {
-    if (!inView || !id || !name) return;
-    /* The API takes one line of 120 characters without markup. */
-    const words = name.replace(/["<>\r\n]/gu, ' ').slice(0, 117 - id.length);
-    inView.current = { scene: `${words} (${id})` };
+    if (!inView || !onMap || !scene) return;
+    inView.current = { scene };
     return () => void (inView.current = undefined);
-  }, [inView, id, name]);
+  }, [inView, onMap, scene]);
 }
 
 /** The game's own thing that is the one looked for, and where it is declared first. */
