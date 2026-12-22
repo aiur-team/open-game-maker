@@ -34,6 +34,7 @@ type GameConversationProps = {
   composerVisible?: boolean;
   onBack?(): void;
   composerReading?: 'inline' | 'stacked';
+  placeholder?: string;
   composerDraftRef?: RefObject<ComposerElement | null>;
   initialDraft?: string;
   dictationTarget?: VoiceTarget;
@@ -56,6 +57,7 @@ export function GameConversation({
   composerVisible = true,
   onBack,
   composerReading,
+  placeholder = 'Message the agent',
   composerDraftRef,
   initialDraft,
   dictationTarget,
@@ -153,7 +155,7 @@ export function GameConversation({
       composerLocked={confirming}
       composer={{
         jobId: conversationId,
-        placeholder: 'Message the agent',
+        placeholder,
         reading: composerReading,
         initialDraft,
         dictationTarget,

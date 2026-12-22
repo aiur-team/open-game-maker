@@ -620,7 +620,7 @@ uploads use (`ops/bin/ogm-publish` is a thin wrapper that runs it with the
 same arguments):
 
 ```
-gm publish [<game-slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--json]
+gm publish [<game-slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--json] [--expected-binding <receipt>]
 ```
 
 Run from a game folder, the slug defaults to that game (the folder of the nearest `gm.manifest.json`). It reads the
@@ -634,6 +634,11 @@ relative base (`--base=./`, so the build works under `/g/<gameId>/<buildId>/`) a
 `dist/` with the repository's `manifest.json`, `design/design.json` and `achievements.json` and posts it to the API's
 internal route. The build lands as the next tested build on the game's `main` branch;
 the command prints the build id and the game's play link.
+
+The [standalone release workflow](external-game-release-proof.md#executor-host-verification) supplies
+`--expected-binding` to check the verified registration again at build upload. A bound pnpm publish uses a private
+copy of the same repository and slug cache as local CI. It refuses an already serving commit or a commit that
+precedes the latest tested or serving build in the repository's history.
 
 It needs the host's `~/.config/ogm/env/api.env`, so run it on the host as the API's user:
 

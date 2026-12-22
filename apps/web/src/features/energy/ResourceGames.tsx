@@ -2,7 +2,7 @@ import { GlassBoardButton } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
 import { useResourceContexts } from './api';
-import { DrillHeading, ResourcesError, ResourceValues, TaskSections } from './ResourceRows';
+import { DrillHeading, PreviousWork, ResourcesError, ResourceValues, TaskSections, WorkingNow } from './ResourceRows';
 
 /** Resources from game select (Resources.dc.html:62-95): every game's share of this period, then one game's tasks. */
 export function ResourceGames({ wide }: { wide: boolean }) {
@@ -44,6 +44,29 @@ export function ResourceGames({ wide }: { wide: boolean }) {
           <TaskSections active={selected.active} previous={selected.previous} />
         </div>
       )}
+    </>
+  );
+}
+
+/** Resources from a game's editor (Resources.dc.html:41-60): that game's share of this period, then its tasks. */
+export function ResourceGameWork({ gameId, wide }: { gameId: string; wide: boolean }) {
+  const resources = useResourceContexts();
+  const col = wide ? 'rs-col rows pane' : 'rs-col rows';
+  if (resources.isPending) return <div className="sub">Loading…</div>;
+  if (resources.isError) return <ResourcesError error={resources.error} />;
+  const game = resources.data.games.find(({ id }) => id === gameId);
+  return (
+    <>
+      <div className={col}>
+        <div className="rs-tot">
+          <span className="cap">This game, this period</span>
+          <ResourceValues share={game ?? {}} stacked={false} />
+        </div>
+        <WorkingNow tasks={game?.active ?? []} />
+      </div>
+      <div className={col}>
+        <PreviousWork tasks={game?.previous ?? []} />
+      </div>
     </>
   );
 }

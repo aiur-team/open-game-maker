@@ -36,6 +36,8 @@ export interface ExternalInput {
   pauseAction?: string;
   /** Optional fallback for equivalent keyboard codes; explicit bindings take precedence. */
   keyboardAlias?: (code: string) => string | undefined;
+  /** Whether a key press is text the game asked for, so the key must not act for the host too. */
+  types?: (event: KeyboardEvent) => boolean;
   /** Explicit action-to-pad mappings per host control layout. Unlisted actions stay inactive in that layout. */
   gamepad?: Record<string, Record<string, ExternalGamepadBinding>>;
 }

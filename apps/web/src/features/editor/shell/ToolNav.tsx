@@ -1,0 +1,69 @@
+import type { ReactNode } from 'react';
+
+import { GlassBoardButton } from '../../../components/glass';
+import { useEditorShell } from './context';
+import { EditorIcon } from './icons';
+
+/** The same four tools in every game with things to place, in the boards' order. */
+export const EDITOR_TOOLS = [
+  { id: 'select', label: 'Select' },
+  { id: 'hand', label: 'Hand' },
+  { id: 'trash', label: 'Trash' },
+  { id: 'edit', label: 'Edit' },
+] as const;
+
+/** The left nav's frame, from V2CellarArena.dc.html line 23; collapsed, V2NavCollapsed's orb with the active tool. */
+export function ToolNav({
+  collapsed,
+  onCollapse,
+  children,
+}: {
+  collapsed: boolean;
+  onCollapse(collapsed: boolean): void;
+  children: ReactNode;
+}) {
+  const { tool } = useEditorShell();
+  const active = EDITOR_TOOLS.find(({ id }) => id === tool) ?? EDITOR_TOOLS[0];
+  if (collapsed)
+    return (
+      <GlassBoardButton
+        className="orb tools"
+        data-editor-nav="left"
+        aria-label={`${active.label} tool, show the tools`}
+        aria-expanded={false}
+        onClick={() => onCollapse(false)}
+      >
+        <EditorIcon name={active.id} />
+      </GlassBoardButton>
+    );
+  return (
+    <nav className="picks pane tools" data-editor-nav="left" aria-label="Tools">
+      <div className="icons">{children}</div>
+      <GlassBoardButton
+        className="navx"
+        aria-label="Collapse the tools"
+        aria-expanded={true}
+        onClick={() => onCollapse(true)}
+      >
+        <EditorIcon name="up" size={18} />
+      </GlassBoardButton>
+    </nav>
+  );
+}
+
+/** Today's `tools` slot: the four tools, each choosing itself. */
+export function ToolButtons() {
+  const { tool, setTool } = useEditorShell();
+  return EDITOR_TOOLS.map(({ id, label }) => (
+    <GlassBoardButton
+      key={id}
+      className="pick"
+      data-editor-tool={id}
+      aria-label={label}
+      aria-pressed={id === tool}
+      onClick={() => setTool(id)}
+    >
+      <EditorIcon name={id} />
+    </GlassBoardButton>
+  ));
+}

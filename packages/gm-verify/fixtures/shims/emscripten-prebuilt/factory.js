@@ -12,7 +12,7 @@ var FixtureFactory = async function (options) {
   oscillator.frequency.value = 440;
   oscillator.connect(node);
   oscillator.start();
-  const keyTarget = document.querySelector(options.ogmKeyboardElement);
+  const keyTarget = options.ogmKeyboardTarget;
   if (!keyTarget) throw new Error('Missing private keyboard element');
   const engine = createFixtureEngine({
     instance,

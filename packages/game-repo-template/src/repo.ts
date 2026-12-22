@@ -128,6 +128,7 @@ const STANDALONE_FILES = [
   ['.gitignore', 'standalone/gitignore'],
   ['RIGHTS.md', 'standalone/RIGHTS.md'],
   ['design/design.json', 'standalone/design/design.json'],
+  ['eslint.config.mjs', 'standalone/eslint.config.mjs'],
   ['index.html', 'standalone/index.html'],
   ['scripts/bump-core.sh', 'standalone/scripts/bump-core.sh'],
   ['scripts/stage.ts', 'standalone/scripts/stage.ts'],
@@ -144,7 +145,7 @@ const RIGHTS_FIELDS = 'uses audience redistribution attribution'.split(' ');
 // The lock is committed, so no string in it names a host path, carries a signed or credentialed URL, or is a token.
 const PRIVATE_VALUE =
   /\/(?:home|Users|root)\/|^(?:\/|~\/|\\\\|[a-z]:[\\/])|\bfile:\/|:\/\/(?:[^\s?#]*\?|[^\s#]*#\S*=|[^\s/?#]*@)|gh[pousr]_|github_pat_|PRIVATE KEY/i;
-const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
+export const CORE_REPOSITORY = 'https://github.com/its-everdred/open-game-maker';
 
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
@@ -154,6 +155,15 @@ const strings = (value: unknown): string[] =>
 /** One root-registered game, pinned to the core release in `ctx.pin`, optionally keeping its OGM layer in ogm/. */
 export function renderStandaloneTemplate(ctx: StandaloneCtx): StandaloneTemplate {
   const { slug, title, repo, port, pin } = ctx;
+  const scripts = pin.manifest.scripts;
+  if (
+    !scripts ||
+    typeof scripts !== 'object' ||
+    Array.isArray(scripts) ||
+    typeof (scripts as Record<string, unknown>).lint !== 'string' ||
+    !(scripts as Record<string, string>).lint?.trim()
+  )
+    throw new Error('standalone game requires a lint script in its pinned manifest');
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 48) throw new Error(`invalid game slug: ${slug}`);
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repo)) throw new Error(`invalid repository: ${repo}`);
   if (title.trim() === '') throw new Error('a game needs a title');

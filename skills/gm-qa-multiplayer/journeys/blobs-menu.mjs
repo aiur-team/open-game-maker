@@ -17,28 +17,43 @@ async function toRoomScreen(page, url, character) {
   return button;
 }
 
-/** Seat both players through the game's own menus: the host creates a room and the guest types its code. */
-export async function enter([host, guest], { url }) {
-  const [create, join] = await Promise.all([toRoomScreen(host, url, 'Chud'), toRoomScreen(guest, url, 'Snivel')]);
-  const [invite] = await Promise.all([
-    host.waitForResponse(
-      (response) => /\/rooms\/[^/]+\/invites$/u.test(new URL(response.url()).pathname) && response.status() === 201,
-    ),
-    create('Create room').click(),
-  ]);
-  const code = new URL((await invite.json()).url).pathname.split('/').at(-1);
-  await join('Join room').click();
-  await guest.getByRole('dialog').waitFor();
-  await guest.keyboard.type(code);
-  await guest.keyboard.press('Control+Enter');
+/** Each player's blob, so every board has its own colour. */
+const BLOBS = ['Chud', 'Snivel', 'Husk', 'Tilly'];
+/* Players on another machine take their own time to load, join and ready up. */
+const OTHERS = { timeout: 5 * 60_000 };
+
+/** Seat these players through the game's own menus. Without a code the first one creates the room and shares its code. */
+export async function enter(pages, { url, first = 0, code, share }) {
+  const rooms = await Promise.all(pages.map((page, me) => toRoomScreen(page, url, BLOBS[first + me])));
+  const joining = pages.map((page, me) => ({ page, button: rooms[me] }));
+  if (!code) {
+    const host = joining.shift();
+    const [invite] = await Promise.all([
+      host.page.waitForResponse(
+        (response) => /\/rooms\/[^/]+\/invites$/u.test(new URL(response.url()).pathname) && response.status() === 201,
+      ),
+      host.button('Create room').click(),
+    ]);
+    code = new URL((await invite.json()).url).pathname.split('/').at(-1);
+    await share?.(code);
+  }
+  for (const { page, button } of joining) {
+    await button('Join room').click();
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.type(code);
+    await page.keyboard.press('Control+Enter');
+  }
 }
 
-/** Ready both players in the game's own lobby, then press Start once. */
-export async function start(pages) {
+/** Ready these players in the game's own lobby once everyone is there. The host then presses Start once. */
+export async function start(pages, { players = pages.length, host = true } = {}) {
   const frames = await Promise.all(pages.map(gameFrame));
   await Promise.all(
     frames.map(async (frame) => {
-      await frame.locator('.lobby-seat').nth(1).waitFor();
+      await frame
+        .locator('.lobby-seat')
+        .nth(players - 1)
+        .waitFor(OTHERS);
       const own = frame.locator('.lobby-seat--local');
       /* The menu's pick must survive joining the room, or the match is Blocks. */
       await own.getByText(/ · Blobs$/u).waitFor({ timeout: 10_000 });
@@ -48,6 +63,18 @@ export async function start(pages) {
       await frame.locator('.lobby-seat--local.lobby-seat--ready').waitFor();
     }),
   );
-  await frames[0].getByRole('button', { name: 'Start match', exact: true }).and(frames[0].locator(':enabled')).click();
-  await Promise.all(frames.map((frame) => frame.locator('.lobby-seat').first().waitFor({ state: 'detached' })));
+  if (host) {
+    const ready = frames[0]
+      .getByRole('button', { name: 'Start match', exact: true })
+      .and(frames[0].locator(':enabled'));
+    await ready.click(OTHERS);
+  }
+  await Promise.all(
+    frames.map((frame) =>
+      frame
+        .locator('.lobby-seat')
+        .first()
+        .waitFor({ state: 'detached', ...OTHERS }),
+    ),
+  );
 }

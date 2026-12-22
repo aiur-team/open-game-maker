@@ -20,17 +20,20 @@ it('uses the same HTTP(S) restriction in the runtime and emitted bridge schemas'
   }
 });
 
-it('rejects touch contacts without a pointer set in runtime and published schemas', () => {
+it('accepts touch contacts beside a stick in runtime and published schemas', () => {
   const fixture = loadJson('fixtures/game.v1.json') as Record<string, unknown>;
-  const invalid = {
+  const manifest = {
     ...fixture,
-    inputs: { actions: {}, controls: { gameplay: { layout: 'tap', touchEvents: true, buttons: [] } } },
+    inputs: {
+      actions: { move: 'stick' },
+      controls: { gameplay: { layout: 'stick', stick: 'move', touchEvents: true, buttons: [] } },
+    },
   };
-  const ready = { v: 1, id: 'ready-1', t: 'ready', payload: { protocol: 1, manifest: invalid, marks: [] } };
-  expect(gameManifestSchema.safeParse(invalid).success).toBe(false);
-  expect(gameToHostSchema.safeParse(ready).success).toBe(false);
-  expect(emittedValidator('game.v1')(invalid)).toBe(false);
-  expect(emittedValidator('bridge.v1')(ready)).toBe(false);
+  const ready = { v: 1, id: 'ready-1', t: 'ready', payload: { protocol: 1, manifest, marks: [] } };
+  expect(gameManifestSchema.safeParse(manifest).success).toBe(true);
+  expect(gameToHostSchema.safeParse(ready).success).toBe(true);
+  expect(emittedValidator('game.v1')(manifest)).toBe(true);
+  expect(emittedValidator('bridge.v1')(ready)).toBe(true);
 });
 
 it('requires pointer kind in a touch-enabled published control set', () => {

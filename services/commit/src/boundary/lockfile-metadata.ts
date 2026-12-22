@@ -33,6 +33,7 @@ export async function verifiedLockfileMetadata(
   baseText: string,
   headText: string,
   fetcher: typeof fetch = fetch,
+  proven: (key: string, entry: unknown) => boolean = () => false,
 ): Promise<{
   integrities: Set<string>;
   emailMatches: Set<string>;
@@ -66,7 +67,7 @@ export async function verifiedLockfileMetadata(
       if (!entry) return result;
       const resolution = object(entry.resolution);
       const integrity = resolution?.integrity;
-      const unchanged = key in before && isDeepStrictEqual(before[key], raw);
+      const unchanged = proven(key, raw) || (key in before && isDeepStrictEqual(before[key], raw));
       if (!unchanged) requiredPackages.add(key);
       if (integrity === undefined && unchanged) continue;
       if (typeof integrity !== 'string') return result;
@@ -129,9 +130,7 @@ export async function verifiedLockfileMetadata(
             object(metadata.dist)?.integrity !== item.integrity
           )
             continue;
-          if (item.tarball !== undefined) {
-            if (object(metadata.dist)?.tarball !== item.tarball) continue;
-          }
+          if (item.tarball !== undefined && object(metadata.dist)?.tarball !== item.tarball) continue;
           result.integrities.add(item.integrity);
           verifiedPackages.add(item.key);
           if (typeof item.deprecated === 'string' && metadata.deprecated === item.deprecated) {

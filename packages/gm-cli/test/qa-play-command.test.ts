@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { command } from '../src/commands/qa/play-check.js';
-import { gm, tempDir } from './helpers.js';
+import { flat, gm, tempDir } from './helpers.js';
 
 const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCrash } = vi.hoisted(() => ({
   acquireSlot: vi.fn(),
@@ -16,6 +16,7 @@ const { acquireSlot, launch, pageExceededMemory, recordPlayCheck, watchReviewCra
   watchReviewCrash: vi.fn(() => ({ crashed: () => false, dispose: () => {} })),
 }));
 vi.mock('../src/qa-play-report.js', () => ({ recordPlayCheck }));
+vi.mock('../src/qa-resume-check.js', async () => (await import('./short-resume-limits.js')).shortLimits);
 vi.mock('@ogm/gm-verify', () => ({
   acquireSlot,
   hostControl: () => undefined,
@@ -768,10 +769,6 @@ describe('qa play-check published build', () => {
           let now = Date.now();
           vi.spyOn(Date, 'now').mockImplementation(() => (now += 100));
         }
-        const flat = (color: string) =>
-          sharp({ create: { width: 32, height: 32, channels: 3, background: color } })
-            .png()
-            .toBuffer();
         const before = await sharp(await flat('#000'))
           .composite([
             {
