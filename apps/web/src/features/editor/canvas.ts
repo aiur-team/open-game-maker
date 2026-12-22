@@ -29,6 +29,20 @@ export function normalizeFramePoint(clientX: number, clientY: number, frame: Fra
   };
 }
 
+const ARROW_STEPS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-0.05, 0],
+  ArrowRight: [0.05, 0],
+  ArrowUp: [0, -0.05],
+  ArrowDown: [0, 0.05],
+};
+
+/** Where an arrow key moves the keyboard's cursor over the picture. Nothing for any other key. */
+export function stepCursor(point: NormalizedPoint, key: string): NormalizedPoint | undefined {
+  const step = ARROW_STEPS[key];
+  const move = (from: number, by: number) => Math.round(clamp(from + by, 0, 1) * 100) / 100;
+  return step && { x: move(point.x, step[0]), y: move(point.y, step[1]) };
+}
+
 export function placementPose(point: NormalizedPoint, manifest: GameManifest, snap: SnapPrefs): Pose {
   const { w, h } = manifest.presentation.minLogical;
   const x = snapped(point.x * w, snap);

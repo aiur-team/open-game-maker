@@ -3,6 +3,7 @@ export const EDITOR_FOCUS_ZONES = {
   rail: 'editor-rail',
   palette: 'editor-palette',
   canvas: 'editor-canvas',
+  things: 'editor-things',
   inspector: 'editor-inspector',
   arena: 'editor-arena',
 } as const;
