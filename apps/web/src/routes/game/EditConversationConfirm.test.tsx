@@ -30,7 +30,7 @@ const draft = 'Make the door creak';
 const sent = { id: 'm_1', job_id: 'j_1', at: '2026-12-21T00:00:00Z', actor: 'creator', kind: 'text', text: draft };
 
 function Editor() {
-  const { jobs: _jobs, ...conversation } = useEditConversation('g_1', 'main', true);
+  const conversation = useEditConversation('g_1', 'main', true);
   return <EditConversation gameId="g_1" branchId="main" title="Goblin Cellar" reading="inline" {...conversation} />;
 }
 

@@ -117,6 +117,9 @@ it('keeps the draft and its image in Talk when reading the conversation is refus
   await waitFor(() => expect(posts(chat).map(({ body }) => body)).toEqual([{ text: idea, attachments: ['a_1'] }]));
   await waitFor(() => expect(draftText()).toBe(''));
   expect(screen.queryByRole('button', { name: 'Sign in again' })).toBeNull();
+  // The same conversation goes on: confirming must not start a new one.
+  expect(screen.getByRole('log')).toHaveTextContent('What should it feel like?');
+  expect(posts('/game-drafts')).toHaveLength(1);
   expect(server.signInPage).toBe(0);
 });
 
