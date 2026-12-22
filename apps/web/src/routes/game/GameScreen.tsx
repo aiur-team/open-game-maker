@@ -268,6 +268,8 @@ export function GameScreen({
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
   const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  /* A page open in play mode has no game running or loading behind it, except in a room, whose match goes on. */
+  const pageAlone = mode === 'play' && !isGameRoute && roomId === undefined;
   const sceneSelection =
     canEdit && roomId === undefined && scenario === null && searchParams.get('scenes') !== 'fixture' ? openScene : null;
   const modeRef = useRef(mode);
@@ -380,7 +382,7 @@ export function GameScreen({
   const isolatedPlay = isSlice || scenePreviewActive;
   const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
   useEarlyAwayHold(
-    mode === 'play' && !isSlice && isGameRoute,
+    mode === 'play' && !isSlice && !pageAlone,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
     awayHold,
     () => {
@@ -531,8 +533,8 @@ export function GameScreen({
   const linkedDesignUnavailable =
     otherBuild &&
     (linkedDesign.data === null || (linkedDesign.isError && (!pinnedSnapshot || linkedDesign.data === undefined)));
-  const linkedSnapshot = otherBuild ? (linkedDesign.data ?? undefined) : undefined;
-  const frameSnapshot = mode === 'play' && !isGameRoute ? undefined : pinnedSnapshot ? linkedSnapshot : activeSnapshot;
+  const linkedSnapshot = otherBuild && !pageAlone ? (linkedDesign.data ?? undefined) : undefined;
+  const frameSnapshot = pageAlone ? undefined : pinnedSnapshot ? linkedSnapshot : activeSnapshot;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
   const runningBuildId = linkedSnapshot?.buildId ?? frameSnapshot?.buildId;
   const runningRelease = publishedRelease?.buildId === runningBuildId ? publishedRelease : undefined;
@@ -1396,11 +1398,9 @@ export function GameScreen({
     isolatedFrame,
     freezeSaveScope,
   ]);
-  /*
-   * Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
-   * plays the game's sound (iPhone, iPad) it crossfades into the game's first sound; elsewhere, or when the game stays
-   * silent, it fades out once the game is on screen. A page open in play mode has no game loading behind it.
-   */
+  /* Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
+     plays the game's sound (iPhone, iPad) it crossfades into the game's first sound; elsewhere, or when the game stays
+     silent, it fades out once the game is on screen. */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
   useLoadingAudio({
@@ -1415,7 +1415,7 @@ export function GameScreen({
     accessPending,
     accessFailed,
     mode,
-    gameAudioStarted: audioStartedAttempt === frameAttempt || (mode === 'play' && !isGameRoute),
+    gameAudioStarted: audioStartedAttempt === frameAttempt || pageAlone,
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
