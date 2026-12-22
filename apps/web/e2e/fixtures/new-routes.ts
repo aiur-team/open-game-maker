@@ -47,6 +47,12 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   const scopeTurns = [message('m_builder', 'agent', 'Three small islands will make a good first version.')];
 
   await page.route('**/api/catalog/style-families', (route) => json(route, catalog));
+  await page.route('**/api/catalog/style-families/*/thumbnail', (route) =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#458588"/></svg>',
+    }),
+  );
   await page.route('**/api/catalog/browser', (route) => {
     const { path } = route.request().postDataJSON() as { path: string[] };
     const location = path.join('/');

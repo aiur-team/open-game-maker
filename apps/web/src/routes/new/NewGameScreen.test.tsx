@@ -373,7 +373,7 @@ describe('NewGameScreen', () => {
     expect(parsed.data?.other).toHaveLength(2000);
     expect(parsed.data?.other?.startsWith(`vibe: ${vibe}\nworld: w`)).toBe(true);
   });
-  it('leads the Art step with tabletop styles once Tabletop is the genre', async () => {
+  it('marks tabletop styles without changing the curated Look order', async () => {
     const tabletop = {
       ...catalog[0]!,
       id: 'chunky-low-poly',
@@ -426,7 +426,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Skip'));
     const badge = await screen.findByRole('img', { name: 'Suggested for Tabletop' }, { timeout: 10_000 });
     expect(badge.closest('[data-style-family]')).toHaveAttribute('data-style-family', 'chunky-low-poly');
-    expect(styleOrder()).toEqual(['chunky-low-poly', 'isometric-2d']);
+    expect(styleOrder()).toEqual(['isometric-2d', 'chunky-low-poly']);
     expect(screen.getAllByRole('img', { name: 'Suggested for Tabletop' })).toHaveLength(1);
   });
   it('replaces an Other style with the selected catalog set', async () => {

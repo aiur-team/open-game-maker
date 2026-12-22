@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Id, IsoTime } from './api.js';
+import { canonicalStyleFamily } from './assets.js';
 
 const shortText = z.string().trim().min(1).max(200);
 
@@ -37,7 +38,10 @@ export const ScopeChoices = z
     title: z.string().trim().min(1).max(120).optional(),
     genre: shortText,
     vibe: shortText,
-    family: shortText,
+    family: z.preprocess(
+      (value) => (typeof value === 'string' ? canonicalStyleFamily(value.trim()) : value),
+      shortText,
+    ),
     world: shortText,
     players: z.enum(['single', 'multi']),
     pov: shortText,
