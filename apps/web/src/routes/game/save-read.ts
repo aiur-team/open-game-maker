@@ -41,11 +41,11 @@ export async function assertRecoverableSave(
   allowMigration = true,
 ): Promise<void> {
   const schema = save.saveSchemaVersion;
+  const bytes = isSaveBytes(save.data);
   const migrates = allowMigration && schema !== manifest.saveSchema && schema === manifest.migratesFrom;
   if (
-    !manifest.importedSave ||
     (manifest.saveSchema !== undefined && schema !== manifest.saveSchema && !migrates) ||
-    (!isSaveBytes(save.data) && !migrates)
+    (manifest.importedSave ? !bytes && !migrates : bytes)
   )
     throw new Error('save incompatible');
   await assertImportedSaveCompatible(save, manifest, allowMigration);
@@ -89,6 +89,11 @@ export async function readImportedCloudRevision(
       ? slot
       : slot?.earlierRevisions?.find((candidate) => candidate.revision === requestedRevision);
   if (row?.status !== 'ok' && row?.status !== 'needs_migration') throw new Error('save revision unavailable');
+  return readCloudRevision(scope, requestedRevision);
+}
+
+/** One version as the cloud keeps it, also when this build cannot load it. */
+export async function readCloudRevision(scope: ReadScope, requestedRevision: number): Promise<SaveData<unknown>> {
   const { gameId, userId, branch } = scope;
   const { save, revision } = await boundedRead(
     (signal) =>
