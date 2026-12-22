@@ -99,7 +99,7 @@ describe('rooms internal API', () => {
     expect(revoke.status).toBe(404);
   });
 
-  it('tells the API to stop reusing a room for its departed host while its guest is still connected', async () => {
+  it('tells the API to stop reusing a room for a host who left its match while its guest still plays', async () => {
     const created = await createRoom({
       gameId: 'g_test',
       branchId: 'main',
@@ -113,6 +113,8 @@ describe('rooms internal API', () => {
     const room = harness.testServer.getRoomById(roomId);
     const owner = await connect(harness.testServer, room, 'owner', 'owner');
     await connect(harness.testServer, room, 'player', 'player');
+    owner.send('net.start.request', { force: true });
+    await waitFor(() => room.state.epoch !== '', 'match started');
     await owner.leave();
     await waitFor(() => room.state.seats[0]?.forfeited === true, 'owner forfeited');
 

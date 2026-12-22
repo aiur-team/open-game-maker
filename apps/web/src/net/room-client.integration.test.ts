@@ -38,6 +38,7 @@ const timings = {
   seatReconnectSec: 0.2,
   seatSilentSec: 10,
   idleDisposeSec: 1,
+  lobbyIdleSec: 30,
   callbackTimeoutMs: 50,
   callbackRetryMs: [1, 2, 3],
 };

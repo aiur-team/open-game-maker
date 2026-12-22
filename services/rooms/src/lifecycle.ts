@@ -10,6 +10,8 @@ export type RoomTimings = {
   /** How long a connected seat of a running per-seat match may send nothing before it is treated as gone (#3379). */
   seatSilentSec: number;
   idleDisposeSec: number;
+  /** The same limit for a room without a match, where the players are still sending each other the link (#3857). */
+  lobbyIdleSec: number;
   callbackTimeoutMs: number;
   callbackRetryMs: readonly number[];
 };
@@ -20,6 +22,7 @@ export const DEFAULT_ROOM_TIMINGS: RoomTimings = {
   seatReconnectSec: LIMITS_V2.seatReconnectSec,
   seatSilentSec: 10,
   idleDisposeSec: LIMITS.idleDisposeSec,
+  lobbyIdleSec: 15 * 60,
   callbackTimeoutMs: 5_000,
   callbackRetryMs: [250, 1_000, 4_000],
 };

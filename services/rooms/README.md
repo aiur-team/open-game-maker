@@ -32,7 +32,7 @@ One process serves both protocols; each room runs exactly one, stored in `state.
 | Authority | the owner's browser | each seat's own browser (`net.start.mode`, opaque to the room) |
 | Match state | `phase`, `playRev` | plus `epoch`, `startAt`, `pausedAt`, `seed`, `primarySeat` |
 | Reconnect | `allowReconnection(120 s owner / 60 s player)` | a 30 s per-seat window owned by the room |
-| Creator leaves | the room ends (`host-left`, `owner-closed`) | the seat forfeits like any other |
+| Creator leaves | the room ends (`host-left`, `owner-closed`) | the seat is given up like any other |
 | Editing | `design.tx`, `presence`, `draft.*`, `kick`, `phase` | identical, unchanged |
 
 A room's protocol is chosen at create (`POST /internal/rooms`, `POST /api/v1/games/:gameId/rooms`) and never changes. A join whose `protocol` differs is rejected with `PROTOCOL_MISMATCH`; reload to join.
@@ -88,11 +88,14 @@ Every seat has a 30 s window, the creator's included.
 | a seat's last session drops | `connected: false`, `net.seat`/`net.seat.offline`, window armed; a running epoch pauses for everyone (`pauseOnDisconnect`, default on) |
 | the drop happens before `startAt` | the start is cancelled: `net.start.cancel { reason: 'seat-offline' }` |
 | the same user joins again inside the window | seat re-bound, a unicast `net.start` + `net.tick`, and the match resumes when no seat is still offline: `net.resume` carries the shifted `startAt` |
-| the window expires | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat |
-| a session leaves with `CloseCode.CONSENTED` | forfeit immediately, no window |
-| every seat is forfeited | `ended { reason: 'abandoned' }` |
+| the window expires during a match | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat |
+| the window expires without a match | the seat is emptied and kept for its account |
+| a session leaves with `CloseCode.CONSENTED` | the same immediately, no window; an emptied seat is not kept |
+| every seat is forfeited, or the last player leaves on purpose | `ended { reason: 'abandoned' }` |
 
 A seat is offline only when it has no sessions left, so two devices on one seat behave like one. The creator's departure follows exactly the same rule: there is no "host leaves, room ends" in protocol 2. `pausedForHost` stays an editing-phase rule and never fires during a match.
+
+Before a match and after it, there is nothing to forfeit (#3857). An emptied seat holds up nobody's start, and its account gets it back with an ordinary join: from the same page, by link or by code. A newcomer gets another seat first, then an absent guest's, never the creator's. A match stays closed to the players it started without. A room that everybody has left lives for another 15 minutes (`lobbyIdleSec`), long enough to send an invitation from another app; during a match it is 5 (`idleDisposeSec`).
 
 The forfeit *policy* (`continue` / `skip` / `surrender`) is the game's: the room announces who forfeited and when, every client applies the same policy to the same ordered announcement, and a policy that must end the match reaches the room as the primary's `net.end.request`.
 

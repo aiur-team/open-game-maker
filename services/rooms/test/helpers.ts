@@ -18,6 +18,7 @@ export const defaultTimings: RoomTimings = {
   seatSilentSec: 30,
   // Connection setup can take longer under a concurrent workspace test run.
   idleDisposeSec: 30,
+  lobbyIdleSec: 300,
   callbackTimeoutMs: 100,
   callbackRetryMs: [5, 10, 20],
 };
