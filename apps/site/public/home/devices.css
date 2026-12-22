@@ -1,0 +1,112 @@
+/* devices. .hv-shot is the picture's box: its shape comes from --w and --h, so a video can take the same box later. */
+.hv-art {
+  display: grid;
+  justify-items: center;
+}
+.hv-dev {
+  width: 100%;
+  max-width: var(--max);
+  border: 9px solid var(--hv-ink);
+  border-radius: 34px;
+  background: var(--hv-ink);
+  box-shadow: 0 28px 48px -16px var(--hv-shade);
+}
+.hv-shot {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--w) / var(--h);
+  border-radius: 25px;
+  background: var(--hv-night);
+}
+.hv-shot img,
+.hv-shot video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hv-phone {
+  --max: 290px;
+}
+.hv-tablet {
+  --max: 720px;
+  border-width: 10px;
+  border-radius: 26px;
+}
+.hv-tablet .hv-shot {
+  border-radius: 16px;
+}
+.hv-laptop {
+  --max: 1040px;
+  position: relative;
+  border-width: 8px 8px 10px;
+  border-radius: 14px 14px 4px 4px;
+  margin-bottom: 12px;
+}
+.hv-laptop .hv-shot {
+  border-radius: 6px 6px 0 0;
+}
+.hv-laptop::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% + 10px) -4% auto;
+  height: 12px;
+  border-radius: 0 0 14px 14px;
+  background: #2e2b25;
+}
+
+/* every screen: the one section with several devices */
+.hv-fleet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px 16px;
+}
+.hv-fleet .hv-dev {
+  flex: 0 1 auto;
+}
+.hv-fleet .hv-laptop {
+  --max: 86%;
+}
+.hv-fleet .hv-tablet {
+  width: 40%;
+}
+.hv-fleet .hv-phone {
+  width: 21%;
+  border-width: 5px;
+  border-radius: 18px;
+}
+.hv-fleet .hv-phone .hv-shot {
+  border-radius: 13px;
+}
+.hv-fleet .hv-wide {
+  width: 56%;
+  max-width: none;
+}
+
+@container hv (min-width: 720px) {
+  .hv-fleet {
+    flex-wrap: nowrap;
+    gap: 2.2%;
+  }
+  .hv-fleet .hv-laptop {
+    width: 46%;
+    margin-inline: 1.5%;
+  }
+  .hv-fleet .hv-tablet {
+    width: 19%;
+  }
+  .hv-fleet .hv-wide {
+    width: 21%;
+  }
+  .hv-fleet .hv-phone:not(.hv-wide) {
+    width: 9.5%;
+  }
+}
+@container hv (min-width: 1000px) {
+  .hv-phone {
+    --max: 330px;
+  }
+}

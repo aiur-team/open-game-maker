@@ -1,146 +1,132 @@
 {
   "captureGames": ["house-of-loki"],
   "images": {
-    "public/captures/blobs-versus-p1.mp4": {
-      "sha256": "c6801d57684ff26e558a57b2091974ed2b4d7d2b345654160c56cd9d1d829199",
+    "public/home/games-320.webp": {
+      "sha256": "8b354135c8c8f6e2a4d4def90a33fa2b5691f3b3232118ec067d59a46c3f885a",
       "builds": {
-        "blobs": "build_01M9JV20T7B12AWBDRBT076WJQ"
+        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
+        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
+      },
+      "buildShas": {
+        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
+        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
       }
     },
-    "public/captures/blobs-versus-p2.mp4": {
-      "sha256": "5d209f1b53cf565749b16ea43aabd9d79a6c0fdecabdad287324b98b39d7c9ae",
+    "public/home/games-640.webp": {
+      "sha256": "9397f376b2702200d36188d182c4c0129b95de1e0739a3d7529a75cff6319374",
       "builds": {
-        "blobs": "build_01M9JV20T7B12AWBDRBT076WJQ"
+        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
+        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
+      },
+      "buildShas": {
+        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
+        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
       }
     },
-    "public/factory/canvas/blobs-player-one.jpg": {
-      "sha256": "97095f421778ce12c4987e8aca24cda45335956546ae3f0c2e0bf1cf5f6e43df",
+    "public/home/games-816.webp": {
+      "sha256": "7cd04a21c6fb8aa7416f53ee10ce850ca35b2fb5efb074873b57fa9a43b1580f",
+      "builds": {
+        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
+        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
+      },
+      "buildShas": {
+        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
+        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
+      }
+    },
+    "public/home/match-320.webp": {
+      "sha256": "b8171d8a38659474a4f233a5cce167645db1440677d78a696e17398ae1c6d8fe",
       "builds": {
         "blobs": null
       }
     },
-    "public/factory/canvas/blobs-player-two.jpg": {
-      "sha256": "4d1a8dee3866c52232670790004fc1b0de9ec7cee7b2a26723313ce3a38cabf6",
+    "public/home/match-640.webp": {
+      "sha256": "ad81f33f15d8a9cf7c618485ea035bb27b66a27af2d9729ebdffb2145fef6d6c",
       "builds": {
         "blobs": null
       }
     },
-    "public/factory/canvas/dusk-helm-desktop.jpg": {
-      "sha256": "637fff2a7ab1c679ecc74b237d06223cb7887073d68e29e935374f1313eba2ee",
+    "public/home/match-780.webp": {
+      "sha256": "d2d3e9a9f290ac49f5457e5ff9f7676e75a911d835489759cee40eaeb6c9b731",
+      "builds": {
+        "blobs": null
+      }
+    },
+    "public/home/river-1440.webp": {
+      "sha256": "5e46a7b14261ae50b0b31258e617a9c4a743e8b6cc3c38f356280b9e6998c757",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/factory/canvas/dusk-helm-phone-landscape.jpg": {
-      "sha256": "d6438b282bbdc14dcd6f0b4a0820aa23e43cbe7338d9e6420dabb86da30c147f",
+    "public/home/river-2048.webp": {
+      "sha256": "df26e6ef7be2eaf89be520e56e43c3c3fb7f876fd19ced4d67c269066ea5ddb4",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/factory/canvas/dusk-helm-phone-portrait.jpg": {
-      "sha256": "af707b47aba4d23d78604f0038bccab528f1f02f95f1e46c601132ec2029f64b",
+    "public/home/river-800.webp": {
+      "sha256": "884a283fc0ec2f3fcfc059642b658c2fbf3809ad0546378dfdbd54b407a48c22",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/factory/canvas/dusk-helm-tablet.jpg": {
-      "sha256": "44679999ddee7b289a8cba890364ee087d3a163f1ee897b80cf6ccc6ba48af2c",
+    "public/home/screen-laptop-1100.webp": {
+      "sha256": "75f96a23735080eca8f3468e4b902bc222fad5fc2e61903d162a001007d31f7d",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/factory/canvas/games-landscape.webp": {
-      "sha256": "43aa6e729560a186e0b6a245b7d8fde3f4123a18a9cdf6226a56e987659bd737",
-      "builds": {
-        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM"
-      },
-      "buildShas": {
-        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876"
-      },
-      "releaseIds": {
-        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0"
-      }
-    },
-    "public/factory/canvas/games-phone.webp": {
-      "sha256": "f5b631458fdb0c60ccf09c50119731a4f34731787e57c264513a40ced62a6999",
-      "builds": {
-        "blobs": "build_01M9PKNJXPCQV6A0HHEHVP3JSM",
-        "goblin-cellar": "build_01M9Q82FKF612YG6WVTT8RKBAW"
-      },
-      "buildShas": {
-        "blobs": "5b978ce168e1b9fc0775826c92bb9de589545876",
-        "goblin-cellar": "cf02d1e45ceebfe3ade1cf33a93dca450c6c90fa"
-      },
-      "releaseIds": {
-        "blobs": "rel_01M9PKQVYBZETK027BHRMZV7T0",
-        "goblin-cellar": "rel_01M9Q830FEF2HPH40ND07CVM36"
-      }
-    },
-    "public/factory/review/mine-hall-landscape.webp": {
-      "sha256": "377bedb172832cf71d7cafb50583b3c43e539c7f776fa52db6a192d4a5736037",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/review/mine-hall-portrait.webp": {
-      "sha256": "a46b5c5088b7608cb7f5fc10e421ead24fa1641c54b6ef6e96bb38aad27abde6",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/review/pit-crossing-landscape.webp": {
-      "sha256": "3d3241311ee7aed3ba948a34a82512daf030a8b93bd4aefaf5bb757d858a2afa",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/review/pit-crossing-portrait.webp": {
-      "sha256": "8e119c9e9412d0a61b1cef439167e65488f7d6bd04d79f6776ca6c330d121c2b",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/review/room-props-landscape.webp": {
-      "sha256": "fa3d24628875cb1cfa2f0dd5a3392e664a16153f371f3c50bc5a724750de09e1",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/review/room-props-portrait.webp": {
-      "sha256": "8f48afe972fb65e61bc20330cafaaaf6704c1f81abe7ca4db84bbdd2ffd7c92b",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/factory/assets/editor-reference.png": {
-      "sha256": "caab94adecb8257911412305955d153222a02e57556f70bd778303955db30737",
-      "builds": {
-        "goblin-cellar": null
-      }
-    },
-    "public/step6-desktop-edit.webp": {
-      "sha256": "8b0c63af2b95fb35e160a9192bc5dc220fc7d9b7333a3166ec1f0c1766327e79",
+    "public/home/screen-laptop-640.webp": {
+      "sha256": "5f801752722fc650866464c33af03808933bcef6f6e5345aff97a0d0cadeb072",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/step6-phone-edit.webp": {
-      "sha256": "3dc2fd9b94f72809c41f6134f2457f949c4189352f41047c3a07b03745cf3710",
+    "public/home/screen-phone-180.webp": {
+      "sha256": "c9baf51602bed9b5abfffc7559bd7a8ed408186d589ec0f814ec878effe934c3",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     },
-    "public/step6-phone-picks.webp": {
-      "sha256": "0dea59817e9582e2daee0e689ad0e2b39bbbdc3fbe167bb03bee7096fcdcf00a",
+    "public/home/screen-phone-320.webp": {
+      "sha256": "171cd4f3251a28333358300b6315ebf086d98434e91a5b444a9f18cdc9cfcfaa",
       "historical": ["dusk-helm"],
       "builds": {
-        "dusk-helm": null
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-tablet-320.webp": {
+      "sha256": "be96943a8df2f6bb86c77570fa1b851dc7ce81d197e8550a6ec181113f175edc",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-tablet-440.webp": {
+      "sha256": "244a040825e56cf1dbd69542bf5337893cd7411997754534515921f4b5b2e298",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-wide-440.webp": {
+      "sha256": "d40d5e3d441970e4b012ae436fcad6edb40edf8782d20e5b6a32dce7feda7eeb",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
+      }
+    },
+    "public/home/screen-wide-640.webp": {
+      "sha256": "ee879fd886b2d22fa16f198993a975d95b4457885f159c9c5258ae837eaea473",
+      "historical": ["dusk-helm"],
+      "builds": {
+        "dusk-helm": "build_01MADYXN6PT73VEEWX5G3Y0G9H"
       }
     }
   },
@@ -151,29 +137,14 @@
     "public/captures/creation.webp",
     "public/captures/play.mp4",
     "public/captures/play.webp",
-    "public/factory/assets/k2-bee.webp",
-    "public/factory/assets/k2-hero-pink.webp",
-    "public/factory/assets/k2-hero.webp",
-    "public/factory/assets/k2-house.webp",
-    "public/factory/assets/k2-slime.webp",
-    "public/factory/assets/k2-snail.webp",
-    "public/factory/assets/k2-tower.webp",
-    "public/factory/assets/kk-barrel_large_decorated.webp",
-    "public/factory/assets/kk-chest_gold.webp",
-    "public/factory/assets/kk-knight.webp",
-    "public/factory/assets/kk-skeleton.webp",
-    "public/factory/assets/kk-sword_a.webp",
-    "public/factory/assets/kk-tower.webp",
-    "public/factory/assets/px-demon.png",
-    "public/factory/assets/px-ghost.png",
-    "public/factory/assets/px-knight.png",
-    "public/factory/assets/px-wizard.png",
-    "public/factory/canvas/catalogue-audio.webp",
-    "public/factory/canvas/catalogue-desktop.webp",
-    "public/factory/canvas/catalogue-model.webp",
-    "public/factory/canvas/controller.svg",
     "public/hero/logo.webp",
     "public/hero/poster-landscape.webp",
-    "public/hero/poster-portrait.webp"
+    "public/hero/poster-portrait.webp",
+    "public/home/catalogue-1320.webp",
+    "public/home/catalogue-2000.webp",
+    "public/home/catalogue-720.webp",
+    "public/home/talk-320.webp",
+    "public/home/talk-640.webp",
+    "public/home/talk-816.webp"
   ]
 }

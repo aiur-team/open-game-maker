@@ -1,0 +1,450 @@
+/* Home page, v3 canvas (docs/design/site-canvas, "Home page v3"). One stylesheet for the page and its canvas boards:
+   sizes follow the .hv container, so a 390 px board and a 390 px phone lay out the same. */
+@font-face {
+  font-family: Geist;
+  src: url(/factory/fonts/Geist-400.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  --hv-ink: #1d1b16;
+  --hv-cream: #fbf6ea;
+  --hv-night: #0f0e16;
+  --hv-hazard: #ffbf32;
+  --hv-red: #e79c8d;
+  --hv-orange: #efb27f;
+  --hv-yellow: #f1d38a;
+  --hv-green: #bccb93;
+  --hv-blue: #a5c6c2;
+  --hv-indigo: #b3aad1;
+  --hv-shade: rgb(29 27 22 / 0.3);
+  --hv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hv-page {
+  margin: 0;
+  background: var(--hv-night);
+}
+.hv,
+.hv * {
+  box-sizing: border-box;
+}
+.hv {
+  container: hv / inline-size;
+  position: relative;
+  color: var(--hv-ink);
+  font-family: Geist, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.hv h1,
+.hv h2,
+.hv ul {
+  margin: 0;
+  padding: 0;
+}
+.hv h1,
+.hv h2 {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.hv img,
+.hv svg {
+  display: block;
+}
+.hv a {
+  color: inherit;
+}
+.hv :focus-visible {
+  outline: 3px solid var(--hv-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--hv-cream);
+  border-radius: 8px;
+}
+.hv-skip {
+  position: absolute;
+  left: -999px;
+  top: 8px;
+  z-index: 50;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hv-cream);
+}
+.hv .hv-skip:focus {
+  left: 16px;
+}
+
+/* splash */
+.hv-splash {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  min-height: 100svh;
+  padding: 16px;
+  background: var(--hv-night);
+  color: var(--hv-cream);
+  text-align: center;
+}
+.hv-splash img {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+}
+.hv-splash h1 {
+  font-size: 40px;
+  line-height: 1.05;
+}
+.hv-splash h1 span {
+  display: block;
+}
+.hv-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hv-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.07),
+    transparent 38%,
+    rgb(255 255 255 / 0.025) 62%,
+    transparent 80%
+  );
+}
+.hv-glow span {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 84cqw;
+  height: 84cqw;
+  translate: -50% -50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--c) / var(--a)),
+    rgb(var(--c) / calc(var(--a) * 0.45)) 55%,
+    transparent
+  );
+  animation: hv-drift var(--period) ease-in-out infinite alternate;
+}
+.hv-glow span:nth-child(1) {
+  --x: 10%;
+  --y: 10%;
+  --c: 214 93 14;
+  --a: 0.32;
+  --period: 41s;
+}
+.hv-glow span:nth-child(2) {
+  --x: 90%;
+  --y: 15%;
+  --c: 177 98 134;
+  --a: 0.3;
+  --period: 53s;
+  animation-direction: alternate-reverse;
+}
+.hv-glow span:nth-child(3) {
+  --x: 35%;
+  --y: 95%;
+  --c: 69 133 136;
+  --a: 0.34;
+  --period: 47s;
+}
+.hv-glow span:nth-child(4) {
+  --x: 85%;
+  --y: 90%;
+  --c: 215 153 33;
+  --a: 0.2;
+  --period: 61s;
+  animation-direction: alternate-reverse;
+}
+.hv-glow span:nth-child(5) {
+  --x: 55%;
+  --y: 45%;
+  --c: 104 157 106;
+  --a: 0.16;
+  --period: 37s;
+}
+@keyframes hv-drift {
+  0% {
+    transform: none;
+  }
+  33% {
+    transform: translate(16cqw, 9svh) scale(1.15);
+  }
+  66% {
+    transform: translate(-10cqw, 14svh) scale(0.9);
+  }
+  100% {
+    transform: translate(6cqw, -12svh) scale(1.08);
+  }
+}
+
+/* the bar rides over the sections, not over the splash */
+.hv-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 0;
+}
+.hv-bar nav {
+  position: absolute;
+  inset: 12px 12px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
+  background: rgb(29 27 22 / 0.92);
+  color: var(--hv-cream);
+}
+.hv-bar img {
+  width: auto;
+  height: 32px;
+}
+.hv-bar div {
+  display: flex;
+  gap: 4px;
+}
+.hv-bar div a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.hv-bar div a:hover {
+  background: rgb(251 246 234 / 0.12);
+}
+.hv-bar div .hv-go {
+  background: var(--hv-hazard);
+  color: var(--hv-ink);
+}
+.hv-bar div .hv-go:hover {
+  background: #ffcf66;
+}
+.hv-bar :focus-visible,
+.hv-end :focus-visible {
+  outline-color: var(--hv-cream);
+  box-shadow: 0 0 0 3px var(--hv-ink);
+}
+
+/* six sections, one colour each; neighbours meet at their shared middle colour */
+.hv-sec {
+  --from: var(--own);
+  --to: var(--own);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 104px 20px;
+  background: linear-gradient(
+    in oklab,
+    color-mix(in oklab, var(--from), var(--own)),
+    var(--own) 160px calc(100% - 160px),
+    color-mix(in oklab, var(--own), var(--to))
+  );
+}
+/* the app's glow, in the section's own colour */
+.hv-sec::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    closest-side at var(--gx, 70%) 55%,
+    color-mix(in oklab, var(--own) 45%, #fff8e8),
+    transparent
+  );
+  opacity: 0.75;
+}
+.hv-talk {
+  --own: var(--hv-red);
+  --to: var(--hv-orange);
+}
+.hv-assets {
+  --from: var(--hv-red);
+  --own: var(--hv-orange);
+  --to: var(--hv-yellow);
+  --gx: 30%;
+}
+.hv-games {
+  --from: var(--hv-orange);
+  --own: var(--hv-yellow);
+  --to: var(--hv-green);
+}
+.hv-edit {
+  --from: var(--hv-yellow);
+  --own: var(--hv-green);
+  --to: var(--hv-blue);
+  --gx: 50%;
+}
+.hv-live {
+  --from: var(--hv-green);
+  --own: var(--hv-blue);
+  --to: var(--hv-indigo);
+  --gx: 30%;
+}
+.hv-screens {
+  --from: var(--hv-blue);
+  --own: var(--hv-indigo);
+  --gx: 50%;
+}
+.hv-wrap {
+  display: grid;
+  gap: 48px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.hv-copy {
+  display: grid;
+  gap: 24px;
+  align-content: start;
+}
+.hv-copy h2 {
+  font-size: 44px;
+  line-height: 1;
+}
+.hv-copy ul {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+}
+.hv-copy li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+  text-wrap: pretty;
+}
+.hv-copy li svg {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+}
+
+/* closing call to action, as before */
+.hv-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+  padding: 112px 16px;
+  background: var(--hv-ink);
+  color: var(--hv-cream);
+}
+.hv-end > img {
+  width: 420px;
+  max-width: 76%;
+  height: auto;
+}
+.hv-end div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+.hv-end a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 2px solid var(--hv-hazard);
+  border-radius: 8px;
+  background: var(--hv-hazard);
+  color: var(--hv-ink);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.3s var(--hv-ease);
+}
+.hv-end a + a {
+  border-color: rgb(251 246 234 / 0.5);
+  background: none;
+  color: var(--hv-cream);
+}
+.hv-end a:hover {
+  transform: translateY(-2px);
+}
+.hv-end a:active {
+  transform: scale(0.98);
+}
+.hv-end svg {
+  width: 20px;
+  height: 20px;
+}
+
+@container hv (min-width: 720px) {
+  .hv-wrap {
+    grid-template-columns: 5fr 7fr;
+    align-items: center;
+  }
+  .hv-flip .hv-copy {
+    order: 1;
+  }
+  .hv-flip .hv-wrap {
+    grid-template-columns: 7fr 5fr;
+  }
+  .hv-sec {
+    padding: 112px 40px;
+  }
+  .hv-full .hv-wrap {
+    grid-template-columns: 1fr;
+  }
+  .hv-full .hv-copy {
+    grid-template-columns: 5fr 7fr;
+    gap: 48px;
+  }
+  .hv-splash img {
+    max-width: 520px;
+  }
+}
+@container hv (min-width: 1000px) {
+  .hv-wrap {
+    gap: 72px;
+  }
+  .hv-sec {
+    padding: 136px 48px;
+  }
+  .hv-copy {
+    gap: 32px;
+  }
+  .hv-copy h2 {
+    font-size: 64px;
+  }
+  .hv-copy li {
+    font-size: 20px;
+  }
+  .hv-splash {
+    gap: 48px;
+  }
+  .hv-splash img {
+    max-width: 760px;
+  }
+  .hv-splash h1 {
+    font-size: 64px;
+  }
+  .hv-end {
+    padding: 160px 24px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hv-glow span {
+    animation: none;
+  }
+  .hv-end a {
+    transition: none;
+  }
+}
