@@ -1,5 +1,3 @@
-/* First: its stand-ins must be in place before any editor code loads. */
-import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 

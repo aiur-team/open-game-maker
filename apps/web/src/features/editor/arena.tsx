@@ -141,16 +141,19 @@ export function useArena(
     current.current.closePending = waiting;
     setClosePending(waiting);
   };
+  const showPlaying = (now: boolean) => {
+    current.current.playing = now;
+    setArenaPlaying(now);
+    setPlaying(now);
+  };
   const failClose = (sequence: number) => {
     const state = current.current;
     recoverySequence.current = Math.max(recoverySequence.current, sequence);
     state.frame?.setMode('edit');
     state.active = true;
-    state.playing = false;
     state.recoveryRequired = true;
     setActive(true);
-    setArenaPlaying(false);
-    setPlaying(false);
+    showPlaying(false);
     setRecoveryRequired(true);
     setError(CLOSE_FAILED);
     pushToast(CLOSE_FAILED);
@@ -246,9 +249,7 @@ export function useArena(
         if (failure.phase === 'play') {
           if (!state.active || !state.playing) return;
           state.frame?.setMode('edit');
-          state.playing = false;
-          setArenaPlaying(false);
-          setPlaying(false);
+          showPlaying(false);
           setError('Could not start the arena. Try again.');
         } else if (failure.phase === 'edit' && state.active && !state.playing) {
           setError(UPDATE_FAILED);
@@ -310,7 +311,6 @@ export function useArena(
         state.pending = 0;
         state.closing = false;
         state.active = !recovered;
-        state.playing = false;
         state.selected = undefined;
         state.recoveryRequired = !recovered;
         recoverySequence.current = recovered ? 0 : ++operationSequence.current;
@@ -323,9 +323,8 @@ export function useArena(
         state.frame?.setMode('edit');
         setPending(0);
         setActive(!recovered);
-        setArenaPlaying(false);
+        showPlaying(false);
         setSelected(undefined);
-        setPlaying(false);
         setRecoveryRequired(!recovered);
         const message = recovered ? 'Arena playtests are unavailable in multiplayer rooms.' : CLOSE_FAILED;
         setError(recovered ? undefined : message);
@@ -440,9 +439,7 @@ export function useArena(
     if (!current.current.recoveryRequired) setError(undefined);
     current.current.frame.setMode('edit');
     send('reset', played());
-    current.current.playing = false;
-    setArenaPlaying(false);
-    setPlaying(false);
+    showPlaying(false);
   };
   resetRef.current = resetArena;
   usePadReset(playing && !menuOpen, resetRef);
@@ -489,9 +486,7 @@ export function useArena(
       state.generation += 1;
       setError(undefined);
       send('play', played());
-      state.playing = true;
-      setArenaPlaying(true);
-      setPlaying(true);
+      showPlaying(true);
       state.frame.setMode('play');
       state.frame.focusGame?.();
     },
