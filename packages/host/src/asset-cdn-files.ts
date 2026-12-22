@@ -66,8 +66,10 @@ export async function cdnFrameFiles(
     // The frame asks again with a higher limit.
     if (file.bytes > limit) return refuse(413);
     const hash = file.key.slice(0, 64);
+    // Looked up before the device answers: a download that ends meanwhile left its file there, and the answer misses it.
+    const before = inflight.get(hash);
     let blob = await readBlob(hash);
-    const pending = blob ? undefined : inflight.get(hash);
+    const pending = blob ? undefined : (inflight.get(hash) ?? before);
     if (pending) {
       await waitFor(pending, progress);
       blob = await readBlob(hash);

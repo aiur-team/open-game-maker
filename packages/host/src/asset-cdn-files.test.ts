@@ -264,6 +264,33 @@ it.each([
   vi.useRealTimers();
 });
 
+it('asks once for a file that is saved while another request still looks for it on the device', async () => {
+  const { asked, state } = worker({ 'hero.png': 'once' });
+  const files = await open();
+  let arrive = () => undefined as void;
+  state.hold = new Promise((resolve) => (arrive = resolve));
+  const first = files('hero.png');
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  // From now on the device answers with what it held when it was asked, but only after the first one is saved.
+  const device = await caches.open('');
+  const match = device.match;
+  let answer = () => undefined as void;
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  device.match = async (key) => {
+    const found = await match(key);
+    await slow;
+    return found;
+  };
+  const second = files('hero.png');
+  await settle();
+  arrive();
+  await first;
+  await settle();
+  answer();
+  expect(await (await second).text()).toBe('once');
+  expect(asked).toHaveLength(2);
+});
+
 it('refuses bytes that are not the listed hash', async () => {
   const { state } = worker({ 'index.html': 'page' });
   state.list = state.list.replace(sha('page'), sha('other'));
