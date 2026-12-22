@@ -879,8 +879,8 @@ verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NU
 
 `ops/bin/ogm-delivery-dry-run` runs production's delivery on one machine, with stand-ins for Cloudflare and Railway: a
 game's files, the app, the two Railway images, one game played through all of them, sign-in mail, and the ways back. It
-prints one line per layer, then what only the real thing can show, and exits 1 while a layer fails. It takes about 20
-minutes and most of a machine. On this host, put
+prints one line per layer, then what only the real thing can show, and exits 1 while a layer fails. It takes 10 to
+20 minutes and most of a machine. On this host, put
 `systemd-run --user --scope --slice=ogm-heavy.slice` in front.
 
 ## Check New Game on the tailnet preview
