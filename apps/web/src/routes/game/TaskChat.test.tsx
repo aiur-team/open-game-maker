@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { chatWorkQueryKey } from '../../features/build-chat/chat-work';
+import { useConversation } from '../../features/build-chat/conversation';
 import { useDock } from '../../features/build-chat/dock';
 import { buildChatJob } from '../../features/build-chat/test-fixtures';
 import type { GameConversationTurn } from '../../features/build-chat/useGameConversation';
@@ -31,22 +32,29 @@ afterEach(() => vi.unstubAllEnvs());
 /** The editor's own controls can fold the chat, as the map does. */
 const Navs = () => <button onClick={usePanelNavigation().closeChat}>Fold the chat</button>;
 
-/** The editor with its chat open, and a task running that the creator asked for in it. */
-async function openEditor(changes: Partial<MemberJob> = {}) {
-  /* Drafts outlive a closed chat, so every test has a task of its own. */
-  let job: MemberJob | undefined = buildChatJob({ id: crypto.randomUUID(), gameId: 'g_1', ...changes });
-  const { id, plan } = job;
+/* Drafts outlive a closed chat, so every test has tasks of its own. */
+const task = (changes: Partial<MemberJob>) => buildChatJob({ id: crypto.randomUUID(), gameId: 'g_1', ...changes });
+
+/** The creator's request that started a task, in a private conversation. */
+function asked({ id, plan }: MemberJob): GameConversationTurn {
   const at = '2026-12-22T11:00:00Z';
-  const turn: GameConversationTurn = {
-    ...{ seq: 1, id: 'turn_1', requestId: 'request_1', message: 'Add a door', sentAt: at, attachments: [] },
-    ...{ reply: 'I can add a door.', repliedAt: at, admissionError: null, stopJobId: null },
+  return {
+    ...{ seq: 1, id: `turn_${id}`, requestId: `request_${id}`, message: plan.title, sentAt: at, attachments: [] },
+    ...{ reply: 'I can do that.', repliedAt: at, admissionError: null, stopJobId: null },
     ...{ proposal: { kind: 'feature', complexity: 2, plan }, jobId: id },
   };
+}
+
+/** The editor with its chat open, and a task running that the creator asked for in it. */
+async function openEditor(changes: Partial<MemberJob> = {}) {
+  let job: MemberJob | undefined = task(changes);
+  const { id, plan } = job;
+  /* What the creator asks for next, in the finished task's own chat. */
+  const next = task({ plan: { ...plan, title: 'Paint the door red' } });
   api.mockReset().mockImplementation((path: string) => {
-    if (path.startsWith('/games/g_1/conversation/messages')) {
-      const messages = path.includes('job=') ? [] : [turn];
-      return Promise.resolve({ messages, nextAfter: messages.length });
-    }
+    if (path.startsWith('/games/g_1/conversation/messages'))
+      return Promise.resolve({ messages: [asked(path.includes(`job=${id}`) ? next : job!)], nextAfter: 1 });
+    if (path === `/jobs/${next.id}`) return Promise.resolve(next);
     if (path !== `/jobs/${id}`) return Promise.reject(new ApiError(503, {}));
     return job ? Promise.resolve(job) : Promise.reject(new ApiError(403, {}));
   });
@@ -74,15 +82,16 @@ async function openEditor(changes: Partial<MemberJob> = {}) {
     field,
     placeholders: () => boxes().map((box) => box.getAttribute('placeholder')),
     title: () => screen.queryByRole('heading', { name: plan.title }),
+    nextTitle: () => screen.queryByRole('heading', { name: next.plan.title }),
     type(text: string) {
       field().focus();
       fireEvent.input(field(), { target: { value: text } });
     },
-    async open() {
-      const opener = screen.getByRole('button', { name: /Building/u });
+    async open(title = plan.title) {
+      const opener = await screen.findByRole('button', { name: /Building/u });
       opener.focus();
       fireEvent.click(opener);
-      await screen.findByRole('heading', { name: plan.title });
+      await screen.findByRole('heading', { name: title });
     },
     playAndReturn() {
       rerender(editor(false));
@@ -197,6 +206,26 @@ it('stays open when the task finishes, with the message and the focus where they
   expect(chat.line).not.toBeInTheDocument();
   expect(chat.placeholders()).toEqual(['Ask for a change']);
   expect(screen.getByRole('button', { name: 'Minimise' })).toHaveFocus();
+});
+
+it('shows what a finished task’s chat starts in the same panel, and goes back one chat at a time', async () => {
+  const chat = await openEditor();
+  await chat.open();
+  await chat.answer({ state: 'done' });
+  await chat.open('Paint the door red');
+  expect(chat.title()).toBeNull();
+  expect(chat.boxes()).toHaveLength(1);
+  expect(useConversation.getState().jobId).toBeUndefined();
+
+  fireEvent.click(back());
+  expect(chat.title()).toBeVisible();
+  expect(back()).toHaveFocus();
+  chat.type('Now make it creak');
+  await chat.open('Paint the door red');
+  fireEvent.click(screen.getByRole('button', { name: 'Fold the chat' }));
+  expect(chat.placeholders()).toEqual(['Ask for a change']);
+  expect(chat.title()).toBeNull();
+  expect(chat.nextTitle()).toBeNull();
 });
 
 it('keeps the focus on Back when the task gets its number', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
@@ -28,8 +28,8 @@ export function EditConversation({
   onSent,
   onHistory,
   historyWhileClosed = false,
-  taskId,
-  onTask,
+  tasks = [],
+  onTasks,
 }: {
   gameId: string;
   branchId: string;
@@ -53,9 +53,9 @@ export function EditConversation({
   onHistory?(): void;
   /** Load the private conversation while the drawer is closed (the coming-soon page decides bar or bubble from it). */
   historyWhileClosed?: boolean;
-  /** The task whose chat was opened from the private conversation. It takes the conversation's place until Back. */
-  taskId?: string;
-  onTask?(jobId?: string): void;
+  /** The tasks opened from the private conversation, each from the chat before it. The last one's chat shows. */
+  tasks?: readonly string[];
+  onTasks?: Dispatch<SetStateAction<readonly string[]>>;
 }) {
   const { data: session } = useSession();
   const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
@@ -84,6 +84,8 @@ export function EditConversation({
   );
   if (privateConversation) {
     const viewerId = session?.user?.id;
+    const taskId = tasks.at(-1);
+    const openTask = (id: string) => onTasks?.((open) => [...open, id]);
     return (
       viewerId && (
         <>
@@ -100,7 +102,7 @@ export function EditConversation({
               composerReading={reading}
               placeholder={placeholder}
               dictationTarget={dictationTarget}
-              onOpenJob={onTask}
+              onOpenJob={openTask}
               onReply={onReply}
               onSent={onSent}
               onHistory={onHistory}
@@ -113,7 +115,9 @@ export function EditConversation({
               viewerId={viewerId}
               reading={reading}
               suspendLimitSheet={suspendEditorPortals}
-              onBack={() => onTask?.()}
+              onOpenTask={openTask}
+              onBack={() => onTasks?.((open) => open.filter((id) => id !== taskId))}
+              onFold={() => onTasks?.([])}
             />
           )}
         </>

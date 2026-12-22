@@ -261,7 +261,7 @@ export function GameEditWorkspace({
   );
   const [lastSent, setLastSent] = useState(0);
   const [hasSent, setHasSent] = useState(false);
-  const [taskId, setTaskId] = useState<string>();
+  const [tasks, setTasks] = useState<readonly string[]>([]);
   const noteHistory = useCallback(() => setHasSent(true), []);
   const noteSent = useCallback(() => {
     setHasSent(true);
@@ -289,7 +289,7 @@ export function GameEditWorkspace({
       /* The private conversation has no task's header, so it keeps the button that closes it until a task replaces it. */
       ticketChat={
         privateGameConversationEnabled()
-          ? taskId !== undefined
+          ? tasks.length > 0
           : (conversation.ticketJob ?? conversation.job)?.aiurIssueNumber != null
       }
       chatDisabledReason={chatDisabledReason}
@@ -311,8 +311,8 @@ export function GameEditWorkspace({
             onSent={noteSent}
             onHistory={noteHistory}
             historyWhileClosed={barUntilSent}
-            taskId={taskId}
-            onTask={setTaskId}
+            tasks={tasks}
+            onTasks={setTasks}
             suspendEditorPortals={suspendEditorPortals}
           />
         )

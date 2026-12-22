@@ -14,33 +14,38 @@ const messageBox = (panel: Panel) => panel.current?.querySelector('aiur-composer
 const focus = (control?: Element | null) => control instanceof HTMLElement && control.focus({ preventScroll: true });
 const nothingFocused = () => !document.activeElement || document.activeElement === document.body;
 
-/** A task's chat in the editor's panel, in place of the game's conversation until Back or until the panel folds. */
+/** A task's chat in the editor's panel, in place of the chat that opened it until Back or until the panel folds. */
 export function TaskChat({
   jobId,
   viewerId,
   reading,
   suspendLimitSheet,
+  onOpenTask,
   onBack,
+  onFold,
 }: {
   jobId: string;
   viewerId: string;
   reading: 'inline' | 'stacked';
   suspendLimitSheet: boolean;
+  /** A finished task's chat can start another task, whose chat takes this one's place. */
+  onOpenTask(jobId: string): void;
   onBack(): void;
+  onFold(): void;
 }) {
   const navigation = usePanelNavigation();
-  /* The conversation behind it goes on asking for the task's state. */
-  const { data: job } = useQuery({ ...chatWorkQuery(jobId, viewerId), refetchInterval: false });
-  /* The viewer lost access, or the panel folded. Before paint, so its bar never shows the task's message box. */
-  const over = job === null || !navigation.chatOpen;
+  const { data: job } = useQuery(chatWorkQuery(jobId, viewerId));
+  const lostAccess = job === null;
+  /* Before paint, so a folded panel's bar never shows the task's message box. */
   useLayoutEffect(() => {
-    if (over) onBack();
-  }, [over, onBack]);
+    if (!navigation.chatOpen) onFold();
+    else if (lostAccess) onBack();
+  }, [navigation.chatOpen, lostAccess, onFold, onBack]);
   const panel = useRef<HTMLDivElement>(null);
   useTaskDraft(panel, JSON.stringify([viewerId, jobId]));
   const trackFocus = useTaskFocus(panel, job);
   return (
-    <PanelNavigationContext value={{ ...navigation, closeChat: onBack }}>
+    <PanelNavigationContext value={{ ...navigation, closeChat: onBack, openTask: onOpenTask }}>
       <div ref={panel} style={{ display: 'contents' }} {...trackFocus} {...escapeTo(onBack)}>
         {/* The chat draws the header itself once the task is filed. */}
         {job?.aiurIssueNumber == null && <TicketChatHeader title={job?.plan.title ?? ''} onBack={onBack} />}
@@ -60,7 +65,7 @@ export function TaskChat({
 
 const drafts = new Map<string, { text: string; attachments: ComposerAttachment[] }>();
 
-/** Keeps a half-written message to the task while the game's conversation has the panel. */
+/** Keeps a half-written message to the task while another chat has the panel. */
 function useTaskDraft(panel: Panel, key: string) {
   useEffect(() => {
     const box = messageBox(panel);
