@@ -16,7 +16,7 @@ import { captureRoundTrack } from './capture-track.js';
 import { logReviewFeedRefresh } from './feed-log.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
 import { checkedLinks } from './checked-links.js';
 export const prefix = '/api/v1';
@@ -73,7 +73,7 @@ export default new Hono<ApiBindings>()
       if (target.pathname === `${gamePath}/review-play-test`) return c.json({ state: 'unchecked' });
       if (target.searchParams.has('v') || target.searchParams.get('mode') === 'edit')
         return c.json({ state: 'unchecked' });
-      const build = currentPublishedBuild(deps, game.id);
+      const build = newestBuild(deps, game.id);
       if (!build) return c.json({ state: 'unchecked' });
       target.searchParams.set('build', build);
     }
