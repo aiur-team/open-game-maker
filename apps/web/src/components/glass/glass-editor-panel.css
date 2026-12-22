@@ -296,3 +296,55 @@
   padding: 0 12px;
   border: 0;
 }
+.ev .set .ogm-dev-control-label {
+  flex-basis: 104px;
+  max-width: none;
+}
+.ev .set .ogm-slider-field {
+  gap: 10px;
+}
+.ev .set .two {
+  display: flex;
+  gap: 8px;
+}
+.ev .set .two > * {
+  flex: 1;
+}
+.ev .ogm-glass-switch[aria-checked='true'] {
+  background: var(--acc);
+}
+.ev .tags {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+.ev .tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--ink-2);
+  background: var(--card-fill-hi);
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--body);
+}
+/* The boards draw only the tags that are on. */
+.ev .tag[aria-pressed='false'] {
+  color: var(--muted);
+  background: transparent;
+}
+.ev .tags .gb {
+  height: 36px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 12px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+}
+.ev .tags .gb > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
