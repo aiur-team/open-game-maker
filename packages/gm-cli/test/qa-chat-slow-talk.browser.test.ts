@@ -78,6 +78,19 @@ const talkPage = (keeps: boolean) => `<!doctype html>${style}
     document.querySelector('aiur-composer button').onclick = () => send(job);
   </script>`;
 
+/** The browser draws a frame every six seconds, and the chat has faded in by the second one. */
+const slowFade = `section { opacity: 0; } .faded-in section { opacity: 1; }</style><script>
+  const draw = window.requestAnimationFrame;
+  const now = performance.now.bind(performance);
+  let drawn = 0;
+  performance.now = () => now() + drawn * 6_000;
+  window.requestAnimationFrame = (callback) => draw((at) => {
+    drawn += 1;
+    document.documentElement.classList.toggle('faded-in', drawn > 1);
+    callback(at);
+  });
+</script><style>`;
+
 /** Activity: the cards of a finished and an unfinished task with the same title. Only the second one opens a chat. */
 const activityPage = `<!doctype html>${style}
   <section aria-label="Next"><button><b>Light the trail</b></button></section>
@@ -218,12 +231,13 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
   });
 
   it.each([
-    ['leaves the reply below its last visible line', '[role=log] { height: 60px; overflow: auto; }'],
-    ['never fades in', 'section { opacity: 0; }'],
-  ])('fails a thread that %s', async (_, css) => {
+    ['fails', 'leaves the reply below its last visible line', '[role=log] { height: 60px; overflow: auto; }'],
+    ['fails', 'never fades in', 'section { opacity: 0; }'],
+    ['waits for', 'fades in while frames come slowly', slowFade],
+  ])('%s a thread that %s', async (verdict, _, css) => {
     const { serve } = talkApi(talkPage(true).replace('</style>', `${css}</style>`));
     const result = await check(talk, serve, { closeDraft: async () => {} });
-    expect(result.failures).toEqual(['the reply cannot be seen in the thread']);
+    expect(result.failures).toEqual(verdict === 'fails' ? ['the reply cannot be seen in the thread'] : []);
   });
 
   it('gets an answer in the chat of a task that is not finished, before and after a refresh', async () => {

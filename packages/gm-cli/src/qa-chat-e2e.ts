@@ -246,6 +246,8 @@ async function expectOnScreen(reply: Locator) {
     const log = row.closest('[role=log]')!;
     const fadedIn = (element: Element | null): boolean =>
       !element || (getComputedStyle(element).opacity === '1' && fadedIn(element.parentElement));
+    // A fade starts when the browser draws its next frame, which can take a busy host seconds.
+    await new Promise(requestAnimationFrame);
     const until = performance.now() + 5_000;
     for (;;) {
       const { top, bottom } = log.getBoundingClientRect();
