@@ -80,9 +80,10 @@ async function expectInColour(media: Locator, what: string) {
   await expect
     .poll(async () => (await artOnScreen(media)).detail, { message: `${what} should be seen` })
     .toBeGreaterThan(40);
+  // The fixture's strongest pixel has a gap of 255. At half its saturation that is 127.
   await expect
-    .poll(async () => (await artOnScreen(media)).colour, { message: `${what} should be in colour` })
-    .toBeGreaterThan(40);
+    .poll(async () => (await artOnScreen(media)).colour, { message: `${what} should be in full colour` })
+    .toBeGreaterThan(200);
 }
 
 /** Opens the list with a Coming soon game (g_2) and a playable one (g_3), both with a trailer and neither open yet. */
