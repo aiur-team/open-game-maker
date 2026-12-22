@@ -47,7 +47,7 @@ describe('live game builds', () => {
     if (description !== undefined) expect(issues(gameDescriptionSchema.safeParse(description))).toEqual([]);
   });
 
-  /* `credits` can name a creator's family, and this repository is public (#3833). */
+  /* `credits` can name real people, and this repository is public (#3833). */
   it.each(manifests)('leaves the people in the credits out of $file', ({ doc }) => {
     expect(Object.keys(doc as object)).not.toContain('credits');
   });
