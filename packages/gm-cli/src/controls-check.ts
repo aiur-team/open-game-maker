@@ -52,19 +52,13 @@ export function checkControls(game: string): string[] {
     if (set.secondStickTap && set.secondStickMode !== 'floating')
       errors.push(`inputs.controls.${name}: secondStickTap needs secondStickMode floating`);
     const seen = new Set<string>();
-    for (const button of set.buttons) {
+    for (const button of [...set.buttons, ...(set.padButtons ?? []).map((action) => ({ action, dragStick: '' }))]) {
       if (actions[button.action] !== 'button')
         errors.push(`inputs.controls.${name}: ${button.action} must name a button action`);
       if (seen.has(button.action)) errors.push(`inputs.controls.${name}: duplicate button ${button.action}`);
       if (button.dragStick && actions[button.dragStick] !== 'stick')
         errors.push(`inputs.controls.${name}: ${button.action} dragStick must name a stick action`);
       seen.add(button.action);
-    }
-    for (const action of set.padButtons ?? []) {
-      if (actions[action] !== 'button')
-        errors.push(`inputs.controls.${name}: padButtons ${action} must name a button action`);
-      if (seen.has(action)) errors.push(`inputs.controls.${name}: duplicate button ${action}`);
-      seen.add(action);
     }
   }
   const scanFile = (file: string): void => {

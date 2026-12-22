@@ -77,7 +77,7 @@ it('checks that the actions only a controller has are button actions named once'
       controls: { gameplay: { ...inputs.controls.gameplay, padButtons } },
     });
   expect(checkControls(withPad(['yes']))).toEqual([]);
-  expect(checkControls(withPad(['move'])).join(' ')).toMatch(/padButtons move must name a button action/u);
+  expect(checkControls(withPad(['move'])).join(' ')).toMatch(/move must name a button action/u);
   expect(checkControls(withPad(['yes', 'yes'])).join(' ')).toMatch(/duplicate button yes/u);
 });
 
