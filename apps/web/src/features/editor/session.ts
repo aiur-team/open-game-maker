@@ -88,6 +88,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   let pending: Pick<UnsentEdit, 'intent' | 'logged'> | undefined;
   let writeQueue = Promise.resolve();
   let queueGeneration = 0;
+  let queued = 0;
   const sleep =
     options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
   const store = createStore<EditorSessionState>((set, get) => ({
@@ -331,7 +332,11 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
 
   function enqueue(work: () => Promise<void>): Promise<void> {
     const generation = queueGeneration;
-    const run = () => (generation === queueGeneration && isActive() ? work() : Promise.resolve());
+    queued += 1;
+    const run = async () => {
+      queued -= 1;
+      if (generation === queueGeneration && isActive()) await work();
+    };
     const next = writeQueue.then(run, run);
     writeQueue = next.catch(() => undefined);
     return next;
@@ -461,11 +466,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         options.applyDesign?.(intent.doc, intent.patches, snapshot.rev, takeBack(intent));
         continue;
       }
-      if (result.kind === 'lease-lost') {
-        pending = undefined;
-        await becomeReadOnly(result.holder);
-        return;
-      }
+      if (result.kind === 'lease-lost') return becomeReadOnly(result.holder);
       if (result.kind === 'asset-unavailable') {
         pending = undefined;
         forgetSteps();
@@ -564,17 +565,16 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   async function becomeReadOnly(holder?: string): Promise<void> {
     if (!isActive()) return;
     forgetSteps();
+    const isLost = queued > 0 || (pending !== undefined && pending.logged === undefined);
     pending = undefined;
-    unsent.drop();
+    unsent.drop(isLost);
     const error = holder ? `Editing moved to ${holder}` : 'The edit lease was lost';
     const readOnly = { saved: 'read-only', readOnly: true, error } as const;
     store.setState(readOnly);
-    try {
-      const snapshot = await unsent.newest();
-      if (isActive()) showSnapshot(snapshot, readOnly);
-    } catch {
-      if (isActive()) store.setState(readOnly);
-    }
+    const snapshot = await unsent.newest();
+    if (!isActive()) return;
+    if (snapshot) showSnapshot(snapshot, readOnly);
+    else store.setState(readOnly);
   }
 
   function isActive(): boolean {

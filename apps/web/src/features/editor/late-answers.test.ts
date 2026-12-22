@@ -107,6 +107,59 @@ describe('a tab that another one has taken over from', () => {
       expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: server.rev, doc: server.doc });
     },
   );
+
+  it.each(['in line', 'just made'])('shows it once the server answers again, with a change %s', async (change) => {
+    const { server, store, game, edit, another, later } = open();
+    server.is = 'away';
+    if (change === 'in line') await edit('light', 'night');
+    else void edit('light', 'night');
+    store.getState().receive(another('fog', true));
+    void store.getState().loseLease('other-session');
+    await later();
+    store.getState().receive(another('music', 'calm'));
+    await later();
+    expect(toasts()).toEqual(['Not saved']);
+
+    server.is = 'well';
+    await vi.waitFor(() => expect(store.getState().headRev).toBe(6));
+    expect(server.doc.globals).toEqual({ fog: true, music: 'calm' });
+    for (const light of ['cave', 'day']) {
+      expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: server.rev, doc: server.doc });
+      expect(game.shows).toEqual(server.doc);
+      store.getState().receive(another('light', light));
+    }
+  });
+
+  it('stops asking for it when the editor closes', async () => {
+    const { active, server, store, later } = open();
+    server.is = 'away';
+    const lost = store.getState().loseLease('other-session');
+    await later();
+    active.now = false;
+    store.getState().leave();
+    await lost;
+    expect(store.getState()).toMatchObject({ saved: 'read-only', headRev: 4 });
+  });
+
+  it.each([
+    ['nothing about a change that is saved', false],
+    ['that the change behind it is lost', true],
+  ])('says %s', async (_, another) => {
+    const { server, store, edit, postTransaction, saved } = open();
+    const save = postTransaction.getMockImplementation()!;
+    postTransaction.mockImplementation(async (body) => {
+      await save(body);
+      store.getState().receive(server.log.at(-1)!);
+      return new Promise(() => undefined);
+    });
+    void edit('light', 'night');
+    if (another) void edit('fog', true);
+    await vi.waitFor(() => expect(store.getState().headRev).toBe(5));
+    await store.getState().loseLease('other-session');
+    expect(saved()).toEqual(['light night']);
+    expect(toasts()).toEqual(another ? ['Not saved'] : []);
+    expect(store.getState().doc).toEqual(server.doc);
+  });
 });
 
 describe('an answer that gets lost after the stream has brought the change', () => {

@@ -65,7 +65,7 @@ export class UnsentEdits {
   private saved: DesignDoc | undefined;
   /** Somebody else has changed the saved design. */
   private behind = false;
-  /** The newest revision of the saved design that this page has heard of. */
+  /** The last revision that the stream has brought. */
   private heard = 0;
   private sending = false;
   /** Tries without an answer since the last one. */
@@ -95,15 +95,19 @@ export class UnsentEdits {
     if (!this.sending) void this.send();
   }
 
-  /** Editing has ended, and the edits in line are lost with it. A game that starts now must not show them. */
-  drop(): void {
+  /**
+   * Editing has ended, and the edits in line are lost with it, as is one that did not get this far (`isLost`). A game
+   * that starts now must not show them.
+   */
+  drop(isLost = false): void {
     if (this.line.length > 0) {
       const { logged } = this.line[0]!;
       if (logged !== undefined) this.confirm(logged);
-      if (this.line.splice(0).length > 0) pushToast('Not saved');
+      if (this.line.splice(0).length > 0) isLost = true;
       this.session.store.setState({ doc: this.saved!, saved: 'saved' });
       this.session.show(undefined, true);
     }
+    if (isLost) pushToast('Not saved');
     this.behind = false;
     this.wake();
     this.letGo();
@@ -121,12 +125,21 @@ export class UnsentEdits {
     return true;
   }
 
-  /** The saved design, read again if somebody else has saved while it was read. */
-  async newest(): Promise<DesignSnapshot> {
-    const { getSnapshot } = this.session.options.api;
-    let snapshot = await getSnapshot();
-    for (let again = 0; again < 5 && snapshot.rev < this.heard; again += 1) snapshot = await getSnapshot();
-    return snapshot;
+  /**
+   * The saved design, once another tab has taken over. It is read again until the server answers with everything that
+   * this page has heard of: the stream brings nothing twice, so what is missing here would stay missing.
+   */
+  async newest(): Promise<DesignSnapshot | undefined> {
+    for (this.misses = 0; this.session.isActive(); await this.pause()) {
+      try {
+        const snapshot = await withDeadline(undefined, (signal) => this.session.options.api.getSnapshot(signal));
+        if (snapshot.rev >= this.heard) return snapshot;
+      } catch (error) {
+        if (isAllOver(error)) return undefined;
+      }
+      this.misses += 1;
+    }
+    return undefined;
   }
 
   private get open(): boolean {
@@ -226,7 +239,7 @@ export class UnsentEdits {
       this.remake(snapshot.doc, [], snapshot.buildId === buildId ? 'changed' : 'rebuilt');
       return true;
     } catch (error) {
-      if (error instanceof ApiError && ALL_OVER.includes(error.status)) return this.refuse(this.line.length);
+      if (isAllOver(error)) return this.refuse(this.line.length);
       this.behind = true;
       return false;
     }
@@ -304,6 +317,8 @@ function sayNotSavedYet(): () => void {
 function withUndoCommands({ intent, undoes }: UnsentEdit): EditorIntent {
   return undoes ? { ...intent, commands: undoes.inverseCommands ?? [] } : intent;
 }
+
+const isAllOver = (error: unknown) => error instanceof ApiError && ALL_OVER.includes(error.status);
 
 const isAway = (status: number) => status >= 500 || status === 408 || status === 429;
 
