@@ -3,9 +3,10 @@ name: ci
 on:
   pull_request:
     # Test the merge result on every base. The Executor's post-retarget push starts a fresh `synchronize` run.
+    # Drafts run the full CI, so marking a PR ready adds nothing: it would restart the run on the same commit (#3638).
     # Keep body edits out of CI. Ordinary edits repeatedly cancelled in-flight runs on the same head (#1738).
     # The PR-body check reads the body when its job runs; after a body edit, re-run the PR body check job.
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   merge_group:

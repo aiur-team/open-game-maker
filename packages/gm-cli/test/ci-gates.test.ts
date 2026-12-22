@@ -14,7 +14,7 @@ const someShards = '{"include":[{"shard":"web 1/2","suite":"web"}]}';
 const commands = (job: string) => (jobs[job].steps as Step[]).map((step) => step.run ?? '').join('\n');
 
 it('tests PR heads and restack pushes on all bases without rerunning on body edits', () => {
-  expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened', 'ready_for_review'] });
+  expect(triggers.pull_request).toEqual({ types: ['opened', 'synchronize', 'reopened'] });
   expect(triggers.push.branches).toEqual(['main']);
   expect(triggers.merge_group.branches).toEqual(['main']);
 });
