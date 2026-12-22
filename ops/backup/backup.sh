@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Nightly OGM backup: SQLite snapshot + exact blob delta, shipped to OGM_BACKUP_TARGET and verified there.
 # env: OGM_DATA_DIR OGM_BLOB_ROOT OGM_BACKUP_TARGET [OGM_BACKUP_STATE] [OGM_BACKUP_FAKE_CORRUPT=1 (test hook)]
-# exit 0 on a verified ship, 1 otherwise. Never deletes anything at the target.
+# exit 0 on a verified ship, 1 otherwise, also when there was no database to ship. Never deletes anything at the target.
 
 set -euo pipefail
 
@@ -31,7 +31,7 @@ trap 'rm -rf -- "$work"' EXIT
 touch "$state/run-marker"
 
 files=()
-node --no-warnings "$script_dir/sqlite-backup.mjs" "$OGM_DATA_DIR/ogm.db" "$work/db-$stamp.sqlite"
+node --no-warnings "$script_dir/sqlite-backup.mjs" "$OGM_DATA_DIR/ogm.sqlite3" "$work/db-$stamp.sqlite"
 [[ -f $work/db-$stamp.sqlite ]] && files+=("db-$stamp.sqlite")
 
 # Blobs are content-addressed and never change, so "changed since the last verified run" is an exact delta.
@@ -97,3 +97,6 @@ done
 printf '{"stamp":"%s","blobs":%d,"dbBytes":%d,"shipped":%d}\n' "$stamp" \
   "$(grep -vc '\.json$' "$work/blobs.list" || true)" \
   "$( [[ -f $work/db-$stamp.sqlite ]] && stat -c %s "$work/db-$stamp.sqlite" || echo 0)" "$shipped" | tee "$state/last-summary"
+
+# The blobs are safe by now, but a set without the database cannot bring the games back: a green run must not hide that.
+[[ -f $work/db-$stamp.sqlite ]] || { printf 'no database at %s; shipped the blobs only\n' "$OGM_DATA_DIR/ogm.sqlite3" >&2; exit 1; }
