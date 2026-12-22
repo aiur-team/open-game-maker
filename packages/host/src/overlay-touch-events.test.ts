@@ -177,6 +177,31 @@ it('gives the game a tap on the area of the stick, but never a touch that steers
   }
 });
 
+it('keeps a touch that reuses the id of a tap on the stick that is still ending', () => {
+  vi.useFakeTimers();
+  const { layer, frames, surface, point, close } = stickOverlay();
+  const contacts = () => frames.splice(0).flatMap((frame) => (frame.touches ?? []).map(({ kind, id }) => [kind, id]));
+  try {
+    const zone = layer.querySelector('[data-ogm-stick-zone="move"]')!;
+    point(zone, 'pointerdown', 0, 120, 60);
+    point(zone, 'pointerup', 0, 120, 60);
+    vi.advanceTimersByTime(60);
+    expect(contacts()).toEqual([['start', 0]]);
+    point(surface()!, 'pointerdown', 0, 200, 80);
+    vi.advanceTimersByTime(300);
+    expect(contacts()).toEqual([
+      ['end', 0],
+      ['start', 0],
+    ]);
+    point(surface()!, 'pointerup', 0, 200, 80);
+    vi.advanceTimersByTime(40);
+    expect(contacts()).toEqual([['end', 0]]);
+  } finally {
+    close();
+    vi.useRealTimers();
+  }
+});
+
 it('keeps a tap on the stick from a game that did not ask for touches', () => {
   vi.useFakeTimers();
   const { layer, frames, surface, point, close } = stickOverlay(true, false);

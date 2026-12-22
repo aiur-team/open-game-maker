@@ -120,6 +120,17 @@ describe('profile selection and inputs', () => {
     );
   });
 
+  it('counts an action that only a controller has as reachable, on a button of its own', () => {
+    const check = (padButtons: string[]) => {
+      const gameplay = { layout: 'stick', stick: 'move', buttons: [{ action: 'ok', icon: 'confirm' }], padButtons };
+      const actions = { move: 'stick', ok: 'button', yes: 'button' };
+      manifest({ inputs: { actions, controls: { gameplay } } });
+      return checkPortable(game).findings.map(({ code }) => code);
+    };
+    expect(check([])).toEqual(['unreachable-action']);
+    expect(check(['yes'])).toEqual([]);
+  });
+
   it('reports Start, handheld axis, a second stick and optional-only triggers', () => {
     manifest({
       inputs: { actions: { move: 'stick', aim: 'stick', throttle: 'axis', jump: 'button' } },

@@ -106,8 +106,9 @@ function declaredControls(inputs: Inputs, touch: boolean): Map<string, string> {
     if (set.layout !== 'tap') add(set.stick);
     if (set.layout === 'two-stick') add(set.secondStick);
     for (const button of set.buttons) add(button.action, button.label);
-    if (!touch) for (const action of set.padButtons ?? []) add(action);
   }
+  /* Last, so an action that another set shows on screen keeps the label it has there. */
+  if (!touch) for (const action of sets.flatMap((set) => set.padButtons ?? [])) add(action);
   if (!sets.length) for (const action of Object.keys(inputs.actions)) add(action);
   return rows;
 }

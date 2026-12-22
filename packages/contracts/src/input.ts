@@ -275,9 +275,12 @@ const controlSetShape = {
 };
 
 function validatePointerSet(
-  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls },
+  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls; padButtons?: string[] },
   ctx: z.RefinementCtx,
 ): void {
+  if (set.pointer && set.padButtons) {
+    ctx.addIssue({ code: 'custom', path: ['padButtons'], message: 'A pointer set has a fixed controller map' });
+  }
   if ((set.kind === 'pointer') !== !!set.pointer) {
     ctx.addIssue({ code: 'custom', path: ['pointer'], message: 'Pointer metadata and kind must be declared together' });
   }

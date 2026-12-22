@@ -97,6 +97,14 @@ it('moves buttons to the shoulders while face positions drive the second stick',
   expect(degraded).toEqual([]);
 });
 
+it('keeps the face positions for the second stick when a set names controller-only actions', () => {
+  const buttons = ['dodge', 'heal', 'charge', 'guard'].map(button);
+  const set = { ...twoStick, buttons, padButtons: ['attack'] };
+  const { mapping, degraded } = bindControlSet({ set, actions: twoStickActions, profile: miyoo });
+  expect(mapping).toMatchObject({ aim: 'faceDiamond', dodge: 'l1', heal: 'r1', charge: 'l2', guard: 'r2' });
+  expect(degraded).toEqual([]);
+});
+
 it('reserves the face buttons for an explicitly mapped diamond during automatic fill', () => {
   const set = { ...twoStick, buttons: ['attack', 'dodge', 'heal'].map(button) };
   const bound = bindControlSet({
