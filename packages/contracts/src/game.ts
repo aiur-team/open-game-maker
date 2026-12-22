@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { editorCategoriesSchema } from './editor-categories.js';
 import { editorPanelSchema, gamePaletteSchema } from './game-editor.js';
 import {
+  assetBudgetsSchema,
   gameMenusSchema,
   gameModesSchema,
   gameOptionsSchema,
@@ -173,22 +174,7 @@ export const gameManifestSchema = z.looseObject({
   net: netManifestSchema.optional(),
   /** Maximum player count declared by the game. */
   maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
-  assetBudgets: z
-    .looseObject({
-      /** Per-group download budgets in bytes, as read by the asset builder. */
-      lazy: z
-        .record(
-          z.string(),
-          z
-            .looseObject({
-              mobile: z.number().nonnegative().nullish(),
-              desktop: z.number().nonnegative().nullish(),
-            })
-            .nullable(),
-        )
-        .nullish(),
-    })
-    .nullish(),
+  assetBudgets: assetBudgetsSchema.nullish(),
   portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
     aliases: z.record(z.string(), z.string()),
