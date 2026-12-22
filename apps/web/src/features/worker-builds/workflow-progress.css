@@ -319,7 +319,7 @@
   grid-column: 2;
   margin: 0;
 }
-/* A task's scope and acceptance lines (#3661): the timeline well's rows, without its time column. */
+/* A task's scope and acceptance lines: the timeline well's rows, without its time column. */
 .ticket-workflow .plan-lines {
   margin: 0;
   padding: 4px 14px;
