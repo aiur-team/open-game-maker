@@ -34,7 +34,7 @@ export function containsCatalogueId(value: unknown, key?: string | number): bool
 }
 
 /** The catalogue assets in a slot: its one pick, or every pick of a pool. A `t3:` id is the game's own file. */
-function pickedIds(value: unknown): string[] {
+export function pickedIds(value: unknown): string[] {
   return [value].flat().flatMap((pick: unknown) => {
     const id = typeof pick === 'object' && pick !== null ? (pick as { id?: unknown }).id : undefined;
     return isCatalogueId(id) ? [id] : [];
