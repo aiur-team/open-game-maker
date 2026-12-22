@@ -54,8 +54,7 @@ for (const size of [portrait, landscape, desktop]) {
       });
       await showGameBack(page);
       await page.getByRole('button', { name: 'Map', exact: true }).click();
-      const tools = page.getByRole('button', { name: /show the tools$/ });
-      if (await tools.isVisible()) await tools.click();
+      if (size === portrait) await page.getByRole('button', { name: /show the tools$/ }).click();
       const strip = page.locator('.scene-strip');
       await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
       await expect(strip).toHaveCSS('opacity', '0');
@@ -92,6 +91,8 @@ for (const size of [portrait, landscape, desktop]) {
       expect(on.x).toBeGreaterThanOrEqual(sheet.x);
       expect(on.y).toBeGreaterThanOrEqual(sheet.y);
       expect(on.x + on.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+      const composer = (await chat.locator('aiur-composer').boundingBox())!;
+      expect(composer.y + composer.height, 'the field ends the chat').toBeGreaterThan(sheet.y + sheet.height - 24);
 
       await log.evaluate((node) => (node.scrollTop = 150));
       const head = (await chat.locator('.chat-head, .ticket-chat-tabs').boundingBox())!;

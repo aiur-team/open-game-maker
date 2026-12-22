@@ -2183,7 +2183,7 @@ export function GameScreen({
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={mapPanel ? panelMapOpen : undefined}
-          hideToggle={mapPanel && (hasDesign || (editorShell && !!sessionView))}
+          hideToggle={editorShell ? !!sessionView : mapPanel && hasDesign}
         />
       )}
       {mode === 'edit' && !editorShell && !mapOpen && (
@@ -2402,8 +2402,8 @@ export function GameScreen({
     playing: previewPlaying,
     onEdit: () => [arena.close(), setEditorPlaying(false)],
     saved: savedLabel(editStartup ?? sessionView?.saved),
-    /* Before the shell is up, this bar's Back would cover the Scenes button. */
-    onBack: panelEditor || (editorShell && sessionView) ? () => void navigate('/all') : undefined,
+    /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
+    onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
   };
   const editorChrome =

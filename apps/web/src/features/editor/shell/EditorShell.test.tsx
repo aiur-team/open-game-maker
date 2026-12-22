@@ -215,7 +215,7 @@ describe('a link to a map scene', () => {
     expect(open()).toBe('Map');
   });
 
-  /* A category may show the running level and list its scenes in a chip; `level` joins the contract with #3678. */
+  /* A category may show the running level and list its scenes in a chip; `level` joins the contract with #3677. */
   const scenes = { id: 'scenes', label: 'Scenes', kind: 'scenes' as const };
   const level = { ...map, canvas: 'level', subcategories: [...map.subcategories, scenes] } as unknown as typeof map;
   it.each([
