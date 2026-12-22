@@ -196,17 +196,35 @@ it('uses the current QA owner and scopes the audit to the QA game', async () => 
   expect(chatWorkSnapshot).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), ['example/games'], 'g_qa');
 });
 
-it('passes the private editor voice flag and refuses it on a terminal task', async () => {
-  serveChat(Response.json({ messages: [] }));
+it.each([
+  ['editor', {}, { surface: 'editor', gameId: 'g_qa' }],
+  ['game', {}, { surface: 'game', gameId: 'g_qa' }],
+  [
+    'ticket',
+    { 'terminal-job': 'j_failed' },
+    {
+      surface: 'ticket',
+      gameId: 'g_qa',
+      terminalJob: { id: job.id, branchId: job.branchId, title: job.plan.title },
+    },
+  ],
+])('checks live voice in the private %s chat', async (surface, flags, target) => {
+  serveChat(Response.json({ messages: [] }), job);
   const { ctx } = setup();
-  expect(await command.run(ctx, ['editor'], { sha, game: 'g_qa', voice: true })).toBe(EXIT.ok);
-  expect(chatE2e).toHaveBeenCalledWith(
-    {},
-    expect.objectContaining({ voice: true, target: { surface: 'editor', gameId: 'g_qa' } }),
+  expect(await command.run(ctx, [surface], { sha, game: 'g_qa', voice: true, ...flags })).toBe(EXIT.ok);
+  expect(chatE2e).toHaveBeenCalledWith({}, expect.objectContaining({ voice: true, target }));
+});
+
+it.each([
+  ['executor', {}],
+  ['new-game', {}],
+  ['ticket', { ticket: '12' }],
+  ['ticket', { 'open-job': 'latest' }],
+])('refuses the voice flag on the %s chat, which voice-e2e checks', async (surface, flags) => {
+  const { ctx } = setup();
+  await expect(command.run(ctx, [surface], { sha, game: 'g_qa', voice: true, ...flags })).rejects.toThrow(
+    '--voice requires the editor, the game or --terminal-job',
   );
-  await expect(
-    command.run(ctx, ['ticket'], { sha, game: 'g_qa', 'terminal-job': 'j_failed', voice: true }),
-  ).rejects.toThrow('--voice requires the editor surface');
 });
 
 it.each([

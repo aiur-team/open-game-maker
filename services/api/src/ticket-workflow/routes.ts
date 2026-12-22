@@ -66,8 +66,8 @@ export default new Hono<ApiBindings>()
   })
   .get('/games/:gameId/tickets/:ticket/timeline', async (c) => {
     const { game, deps, ticket, project } = await scopedTicket(c);
-    if (aiurOff(deps)) {
-      if (!project) return c.json({ timeline: [] });
+    // The QA game, the only one without a project, answers from its own client with aiur off too, as its detail does.
+    if (aiurOff(deps) && project) {
       const ref = scopedRef(project, ticket);
       const runner = workReader(deps);
       if (!runner?.timeline) return c.json({ timeline: [] });
