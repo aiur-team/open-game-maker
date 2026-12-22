@@ -246,6 +246,25 @@ test('the message bar is the conversation itself: its draft stays while the chat
   expect(await instance(page), 'the same game kept running').toBe(running);
 });
 
+test('looks the same in every theme', async ({ page }) => {
+  await page.setViewportSize(desktop);
+  await openShell(page, 'Goblin Cellar');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Reset layout' })).toBeVisible();
+  const colours = () =>
+    page.locator('.edit-workspace').evaluate((workspace) =>
+      [...workspace.querySelectorAll('.ev *, #edit-chat, #edit-chat *')].map((element) => {
+        const { color, backgroundColor, backgroundImage, borderTopColor } = getComputedStyle(element);
+        return [element.className.toString(), color, backgroundColor, backgroundImage, borderTopColor].join(' | ');
+      }),
+    );
+  const dark = await colours();
+  for (const theme of ['light', 'prism']) {
+    await page.evaluate((name) => void (document.documentElement.dataset.ogmTheme = name), theme);
+    await expect.poll(colours, theme).toEqual(dark);
+  }
+});
+
 /* The app asks every 30 seconds whether the account may still edit. */
 test('checks without an answer cost no change on its way and no half-written message (#3656)', async ({ page }) => {
   await page.setViewportSize(desktop);

@@ -1,7 +1,7 @@
 import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
-import { ids, insertBuild, insertManualTransaction, now, publish, setup } from './release-fixtures.js';
+import { ids, insertBuild, insertManualTransaction, now, publish, setGravity, setup } from './release-fixtures.js';
 import { asUser, installUsers, makeApp } from './helpers.js';
 
 const playerId = 'u_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -14,7 +14,7 @@ describe('release previews', () => {
       .insert(schema.changeNotes)
       .values({ id: 'note_preview', gameId: ids.game, kind: 'add', text: 'New map', createdAt: now })
       .run();
-    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'Fixed jump' });
+    insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'world.gravity', ...setGravity(3) });
     const { app } = await makeApp(deps);
 
     const response = await app.request(`/api/v1/games/${ids.game}/publish-preview?buildId=${ids.build}`, {
@@ -29,7 +29,7 @@ describe('release previews', () => {
         summary: 'New map',
         items: [
           { kind: 'add', text: 'New map' },
-          { txId: ids.tx1, kind: 'change', text: 'Fixed jump' },
+          { txId: ids.tx1, kind: 'change', text: 'Gravity' },
         ],
       },
     });

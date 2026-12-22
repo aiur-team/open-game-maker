@@ -4,6 +4,7 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { appPageOrigin } from '../app/browser-origins.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
@@ -42,6 +43,32 @@ function joinLimiter(c: Context<ApiBindings>) {
   const limiter = joinLimiters.get(c.get('deps'));
   if (!limiter) throw new Error('rooms context used before setup');
   return limiter;
+}
+
+/** Whether a four-digit code belongs to an invitation that is still open. */
+function isOpenCode(deps: AppDeps, code: string): boolean {
+  const { revokedAt, expiresAt } = schema.invitations;
+  const invitation = deps.db
+    .select({ revokedAt, expiresAt })
+    .from(schema.invitations)
+    .where(eq(schema.invitations.roomCode, code))
+    .get();
+  return !!invitation && !invitation.revokedAt && Date.parse(invitation.expiresAt) > Date.now();
+}
+
+/**
+ * Refuses a wrong room code, and after ten wrong ones in an hour every code from that address or account: there are only
+ * 10,000, so guessing has to be slow. A right code counts nowhere. Nor does a link: nobody guesses its 128 bits (#3914).
+ */
+function requireRoomCode(c: Context<ApiBindings>, code: string): void {
+  const limit = joinLimiter(c);
+  const address = clientIp(c.req.raw.headers);
+  const { userId } = roomPrincipal(c);
+  if (limit.ip.spent(address) || limit.codeAccount.spent(userId)) throw new HttpError(429, 'rate_limited');
+  if (isOpenCode(c.get('deps'), code)) return;
+  limit.ip(address);
+  limit.codeAccount(userId);
+  throw new HttpError(410, 'invite_gone');
 }
 
 const invitationBody = z.object({ email: z.email().optional() }).strict();
@@ -96,10 +123,7 @@ const routes = new Hono<ApiBindings>()
   .get('/api/v1/join/:inviteToken', async (c) => {
     const principal = roomPrincipal(c);
     const token = c.req.param('inviteToken');
-    const limit = joinLimiter(c);
-    if (!limit.ip(clientIp(c.req.raw.headers)) || (/^\d{4}$/.test(token) && !limit.codeAccount(principal.userId))) {
-      throw new HttpError(429, 'rate_limited');
-    }
+    if (/^\d{4}$/.test(token)) requireRoomCode(c, token);
     c.header('cache-control', 'no-store');
     const { gameId, branchId, buildId } = c.req.query();
     const anyExpected = gameId !== undefined || branchId !== undefined || buildId !== undefined;
@@ -129,7 +153,14 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     c.header('cache-control', 'no-store');
     return c.json(
-      await createRoomInvitation(c.get('deps'), principal, c.req.param('roomId'), await parseBody(c, invitationBody)),
+      await createRoomInvitation(
+        c.get('deps'),
+        principal,
+        c.req.param('roomId'),
+        await parseBody(c, invitationBody),
+        undefined,
+        appPageOrigin(c.get('deps').config, c.req.raw),
+      ),
       201,
     );
   })
