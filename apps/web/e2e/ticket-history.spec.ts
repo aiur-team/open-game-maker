@@ -9,6 +9,19 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 const phoneViewport = { width: 390, height: 844 };
 test.use({ viewport: phoneViewport, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+/** An open task shows only its own message box, and nothing lies over it. */
+async function ownMessageBox(page: Page) {
+  const composer = page.getByRole('dialog').first().locator('aiur-composer');
+  await expect(composer).toBeVisible();
+  await expect(page.locator('.executor-chat-bar')).toBeHidden();
+  const uncovered = () =>
+    composer.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+    });
+  await expect.poll(uncovered).toBe(true);
+}
+
 type Line = { id: string; at: string; text: string; kind?: 'step' };
 
 const pageSize = 60;
@@ -91,6 +104,7 @@ async function checkHistory(page: Page, info: TestInfo) {
   await page.getByText('Jump task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
   const log = dialog.getByRole('log');
+  await ownMessageBox(page);
   await expect(dialog.getByText(lines.at(-2)!.text, { exact: true })).toBeInViewport();
   // A short mock never exercised the full-page jumps seen in production.
   expect(await log.evaluate((element) => element.scrollHeight)).toBeGreaterThan(2000);
