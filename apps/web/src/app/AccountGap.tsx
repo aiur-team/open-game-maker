@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useReducer, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import { GlassButton, GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
@@ -39,6 +39,8 @@ export function useGap(missing: boolean, asking: boolean): boolean {
 /** Says that the account did not load. Asks again by itself: soon, then more slowly, and at once when someone is back. */
 export function AccountGap({ ask }: { ask: () => Promise<unknown> }) {
   const [round, askNow] = useReducer((count: number) => count + 1, 0);
+  // As it was when the last question ended, so the line stays the same while the next one is on its way.
+  const [offline, setOffline] = useState(!navigator.onLine);
   const question = useEffectEvent(ask);
 
   useEffect(() => {
@@ -46,7 +48,9 @@ export function AccountGap({ ask }: { ask: () => Promise<unknown> }) {
     let cancel = () => {};
     const askAndGoOn = async (step: number) => {
       await question();
-      if (!over) askAfterWait(step);
+      if (over) return;
+      setOffline(!navigator.onLine);
+      askAfterWait(step);
     };
     const askAfterWait = (step: number) => {
       cancel = awakeTimeout(() => void askAndGoOn(step + 1), WAITS_MS[Math.min(step, WAITS_MS.length - 1)]!);
@@ -75,7 +79,7 @@ export function AccountGap({ ask }: { ask: () => Promise<unknown> }) {
   return (
     <main className="auth-screen signin-screen">
       <GlassPane strong className="auth-card signin-form" role="alert">
-        <p className="auth-refusal">Could not load your account.</p>
+        <p className="auth-refusal">{offline ? 'No internet connection.' : 'Could not load your account.'}</p>
         <GlassButton tone="go" size="lg" block onClick={askNow}>
           Try again
         </GlassButton>

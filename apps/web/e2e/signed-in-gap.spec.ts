@@ -53,6 +53,42 @@ for (const { what, address, place } of [
   });
 }
 
+test.describe('with the app stored on the device', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('a signed-in person who opens the app offline is told so, and gets their games once there is a connection', async ({
+    page,
+    context,
+  }) => {
+    await installAuthRoutes(page, { signedIn: true });
+    await mockGamesRoutes(page);
+    const menu = page.getByRole('button', { name: 'Menu', exact: true });
+    // The first visit brings the service worker, and the second one stores the app.
+    await page.goto('/all');
+    await expect(menu).toBeVisible(APP_BOOT);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await expect(menu).toBeVisible(APP_BOOT);
+    const visited: string[] = [];
+    page.on('framenavigated', (frame) => frame === page.mainFrame() && visited.push(frame.url()));
+
+    const connectionIsBack = await startGap(page);
+    await context.setOffline(true);
+    await page.goto('/all');
+    const message = page.getByRole('alert');
+    await expect(message).toContainText('No internet connection.', APP_BOOT);
+    await expect(page.getByRole('button', { name: 'Send sign-in link' })).toHaveCount(0);
+    await page.evaluate(() => Object.assign(window, { sameVisit: true }));
+
+    connectionIsBack();
+    await context.setOffline(false);
+    await expect(message).toHaveCount(0);
+    await expect(menu).toBeVisible(APP_BOOT);
+    expect(await page.evaluate(() => 'sameVisit' in window)).toBe(true);
+    expect(visited.filter((url) => url.includes('/signin'))).toEqual([]);
+  });
+});
+
 test('the phone menu shows its close buttons while Activity is open', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);

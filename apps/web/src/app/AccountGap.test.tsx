@@ -98,6 +98,27 @@ it.each([
   expect(at()).toBe(address);
 });
 
+it('says that there is no connection, and opens the screen by itself once there is one', async () => {
+  const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  session = lost;
+  const at = await open('/all');
+  await wait(1_100);
+  expect(message()).toBe('No internet connection.Try again');
+
+  // There is a connection, but the server is still away.
+  onLine.mockReturnValue(true);
+  act(() => void window.dispatchEvent(new Event('online')));
+  expect(message()).toBe('No internet connection.Try again');
+  await wait(1_100);
+  expect(message()).toBe('Could not load your account.Try again');
+
+  session = signedIn;
+  act(() => void window.dispatchEvent(new Event('online')));
+  await wait(50);
+  expect(heading()).toBe('Your games');
+  expect(at()).toBe('/all');
+});
+
 it('says nothing about a single lost request', async () => {
   session = () => (asked.length === 1 ? lost : signedIn)();
   await open('/all');
