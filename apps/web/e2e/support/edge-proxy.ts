@@ -30,7 +30,8 @@ export async function startEdgeProxy(
     }
     const unreachable = cutOff.get(request.url!.split(':')[0]!);
     if (unreachable) {
-      if (unreachable === 'refused') client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+      /* No 502: WebKit on Linux passes the proxy's answer on as the server's own, and then the server seems to be there. */
+      if (unreachable === 'refused') client.destroy();
       return;
     }
     const upstream = track(

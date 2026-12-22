@@ -137,6 +137,11 @@ const UNREACHABLE = 'This only works on the private preview.';
 const previewCard = (page: Page) => page.getByRole('region', { name: 'Preview for ticket 77' });
 const play = (place: Page | FrameLocator) => place.getByRole('button', { name: 'Play', exact: true }).click();
 const naturalWidth = (image: Element) => (image as HTMLImageElement).naturalWidth;
+/** Seconds of a clip that were really played. In WebKit on Linux, `currentTime` can stay 0 once a short clip starts over. */
+const played = (clip: Element) => {
+  const parts = (clip as HTMLVideoElement).played;
+  return parts.length > 0 ? parts.end(parts.length - 1) : 0;
+};
 const answer = (json: unknown) => (route: Route) => route.fulfill({ json });
 
 /** The agents' own server isn't part of this stack. It only names the task here; the preview itself is real. */
@@ -280,17 +285,18 @@ test('a link to one preview and a live build play on their pages', async ({ worl
 
 test('the pictures and clips of a review load', async ({ world: { stack, media }, device }) => {
   const page = await device();
-  const clips: [number, string | undefined][] = [];
-  page.on('response', (response) => {
-    if (response.url().startsWith(`${stack.assetOrigin}/blobs/sha256/${media.clip.slice(7)}`))
-      clips.push([response.status(), response.headers()['content-range']]);
-  });
   await page.goto(`${stack.appOrigin}/test-game/review`);
   const round = page.getByRole('region', { name: 'Review for ticket 78' });
   await expect.poll(() => round.locator('img').first().evaluate(naturalWidth)).toBeGreaterThan(0);
-  /* Safari asks for a clip in parts, and plays none from a server that sends the whole file each time. */
-  await round.locator('video').scrollIntoViewIfNeeded();
-  await expect.poll(() => clips).toContainEqual([206, expect.stringMatching(/^bytes 0-\d+\/\d+$/u)]);
+  const clip = round.locator('video');
+  await clip.scrollIntoViewIfNeeded();
+  await expect.poll(() => clip.evaluate(played)).toBeGreaterThan(0);
+  /* An iPhone asks for a clip in parts, and plays none from a server that sends the whole file each time. Other
+     browsers may start with the whole file, so the test asks for a part itself. */
+  const source = await clip.evaluate((video: HTMLVideoElement) => video.currentSrc);
+  expect(source).toContain(`${stack.assetOrigin}/blobs/sha256/${media.clip.slice(7)}`);
+  const part = await page.request.get(source, { headers: { range: 'bytes=0-1' } });
+  expect([part.status(), part.headers()['content-range']]).toEqual([206, expect.stringMatching(/^bytes 0-1\/\d+$/u)]);
 
   const url = `${stack.appOrigin}/blobs/sha256/${media.still.slice(7)}`;
   await ask(
@@ -306,6 +312,30 @@ test('the pictures and clips of a review load', async ({ world: { stack, media }
   await expect(pictures).not.toHaveCount(0);
   for (const picture of await pictures.all())
     await expect.poll(() => picture.evaluate(naturalWidth)).toBeGreaterThan(0);
+});
+
+test('pictures and clips load even when the pass for them comes late', async ({ world: { stack }, device }) => {
+  const page = await device();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/v1/artifacts/asset-pass', async (route) => {
+    await held;
+    await route.continue();
+  });
+  /* This game never starts, so its picture stays. */
+  await page.route(`${stack.gamesOrigin}/frame-bootstrap/**`, () => {});
+  const files = `${stack.assetOrigin}/api/v1/artifacts/media/`;
+  const asked = page.waitForRequest((request) => request.url().startsWith(files));
+  await page.goto(`${stack.appOrigin}/test-game/review`);
+  expect((await asked).url()).not.toContain('ogm_pass=');
+  release();
+  /* A picture that counts as broken makes room for the one of the games' server, for good. */
+  const picture = previewCard(page).locator('.frame-cover img');
+  await expect.poll(() => picture.evaluate(naturalWidth)).toBeGreaterThan(0);
+  expect(await picture.getAttribute('src')).toMatch(new RegExp(`^${files}.*[?&]ogm_pass=`, 'u'));
+  const clip = page.getByRole('region', { name: 'Review for ticket 78' }).locator('video');
+  await clip.scrollIntoViewIfNeeded();
+  await expect.poll(() => clip.evaluate(played)).toBeGreaterThan(0);
 });
 
 for (const [server, how, name] of [
