@@ -10,15 +10,26 @@ export type PlannedTask = {
   open?(): void;
 };
 
-/** What a game without a build order shows in its place: the tasks still to come, in the order given. */
+/** The tasks still to come, in the order to show them, and whether some may still be missing. */
+export type Planned = { tasks: readonly PlannedTask[]; loading: boolean; error: boolean };
+
+/** What a game without a build order shows in its place. */
 export function PlannedTasks({
   tasks,
+  loading,
+  error,
+  quiet,
   onOpen,
-}: {
-  tasks: readonly PlannedTask[];
+}: Planned & {
+  /** The page around it already says what is loading or failed. */
+  quiet: boolean;
   onOpen(ticket: string, title: string): void;
 }) {
-  if (tasks.length === 0) return <p>Nothing scheduled.</p>;
+  if (tasks.length === 0) {
+    if (!loading && !error) return <p>Nothing scheduled.</p>;
+    if (quiet) return null;
+    return loading ? <p>Loading…</p> : <p role="alert">Build order unavailable.</p>;
+  }
   return (
     <section className="activity-build-wave" aria-label="Planned">
       <h3 className="activity-caption">

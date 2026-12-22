@@ -61,6 +61,19 @@ const WAITING = ['queued', 'todo', 'parked', 'error'];
 export const workerBucket = ({ state = '' }: Pick<WorkerBuild, 'state'>): Bucket =>
   state === 'human-review' ? 'you' : WAITING.includes(state) ? 'next' : 'work';
 
+export const workerStatus = (state: string | undefined) =>
+  state === 'human-review'
+    ? 'Needs you'
+    : state === 'parked'
+      ? 'Parked'
+      : state === 'error'
+        ? 'Stopped'
+        : state === 'ci-wait'
+          ? 'Waiting for checks'
+          : state === 'queued' || state === 'todo'
+            ? 'Queued'
+            : 'Working';
+
 export const jobBucket = (job: MemberJob): Bucket =>
   ['queued', 'admitted', 'filed'].includes(job.state) ||
   job.stage === 'parked' ||

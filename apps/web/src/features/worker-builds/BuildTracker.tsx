@@ -6,7 +6,7 @@ import { commandSource, type ReviewCommand } from './review-command';
 import { openConversation } from '../build-chat/conversation';
 import { TicketConversation } from './TicketConversation';
 import { TicketDetail } from './TicketDetail';
-import { BuildOrder } from './BuildOrder';
+import { PanelBuildOrder } from './PanelBuildOrder';
 import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassPane } from '../../components/glass';
 import type { PastTicket } from './usePastTickets';
 import type { ConversationTarget } from './TicketConversation';
@@ -74,11 +74,10 @@ export function BuildPanel({
   const [showBuildOrder, setShowBuildOrder] = useState(false);
   if (showBuildOrder && gameId)
     return (
-      <BuildOrder
+      <PanelBuildOrder
         key={`${gameId}:${creatorId}`}
         gameId={gameId}
         creatorId={creatorId}
-        planned={waitingTasks(workers)}
         onBack={() => setShowBuildOrder(false)}
         onClose={onClose}
       />
@@ -238,13 +237,6 @@ function splitTicket(ticket: string): { gameId: string; ticket: string } | undef
   const separator = ticket.lastIndexOf(':');
   return separator < 0 ? undefined : { gameId: ticket.slice(0, separator), ticket: ticket.slice(separator + 1) };
 }
-
-// The tasks of the open game that have not started, in the order they were filed.
-const waitingTasks = (workers: readonly WorkerBuild[]) =>
-  workers
-    .filter(({ state }) => state === 'queued' || state === 'todo')
-    .map(({ ticket: key, title }) => ({ key, ticket: splitTicket(key)?.ticket ?? key, title, status: 'Queued' }))
-    .sort((left, right) => Number(left.ticket) - Number(right.ticket));
 
 function WorkerRow({ worker, expanded, onToggle }: { worker: WorkerBuild; expanded: boolean; onToggle(): void }) {
   return (

@@ -23,7 +23,7 @@ import { activityTime, activityWithPlan, plannedEntries } from './activity-order
 import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
-import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
+import { jobBucket, useActivityGames, useActivityJobs, workerBucket, workerStatus } from './useActivityGames';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import './activity.css';
 
@@ -374,7 +374,7 @@ export function ActivityScreen() {
                 key={scopedGameId}
                 gameId={scopedGameId}
                 creatorId={creatorId}
-                planned={plannedEntries(entries)}
+                planned={{ tasks: plannedEntries(entries), loading, error: otherError || failedGames.length > 0 }}
                 activity={{ media: cardMedia, desktop }}
                 onActivityTicket={(gameId, ticket, title, order) => {
                   setOpenedPlan({ gameId, order });
@@ -429,19 +429,6 @@ export function ActivityScreen() {
     </div>
   );
 }
-
-const workerStatus = (state: string | undefined) =>
-  state === 'human-review'
-    ? 'Needs you'
-    : state === 'parked'
-      ? 'Parked'
-      : state === 'error'
-        ? 'Stopped'
-        : state === 'ci-wait'
-          ? 'Waiting for checks'
-          : state === 'queued' || state === 'todo'
-            ? 'Queued'
-            : 'Working';
 
 const jobStatus = (job: MemberJob) =>
   job.stage === 'paused' || job.stage === 'out_of_budget'

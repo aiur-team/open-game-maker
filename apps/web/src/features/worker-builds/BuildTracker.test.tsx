@@ -7,7 +7,7 @@ import { BuildPanel } from './BuildTracker';
 import { rawControls } from '../../test/library-controls';
 import { pushUpdate, setUpdateOwner } from '../../lib/notify/slice';
 
-vi.mock('./BuildOrder', () => ({ BuildOrder: () => <div>Build order screen</div> }));
+vi.mock('./PanelBuildOrder', () => ({ PanelBuildOrder: () => <div>Build order screen</div> }));
 vi.mock('./MissingMedia', () => ({ MissingMedia: ({ path }: { path: string }) => <span>{path}</span> }));
 vi.mock('./TicketDetail', () => ({
   TicketDetail: ({

@@ -4,7 +4,7 @@ import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '..
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
-import { PlannedTasks, type PlannedTask } from './PlannedTasks';
+import { PlannedTasks, type Planned } from './PlannedTasks';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import './build-order.css';
 import { Icon } from '../../components/Icon';
@@ -14,7 +14,7 @@ export function BuildOrder({
   creatorId,
   onBack,
   onClose,
-  planned = [],
+  planned,
   activity,
   onActivityTicket,
 }: {
@@ -23,7 +23,7 @@ export function BuildOrder({
   onBack?: () => void;
   onClose?: () => void;
   /** The tasks that are waiting, shown while the game has no build order. */
-  planned?: readonly PlannedTask[];
+  planned: Planned;
   /** Given on the Activity page, which has its own look. */
   activity?: { media?: ActivityBuildMedia; desktop: boolean };
   onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
@@ -114,7 +114,11 @@ export function BuildOrder({
       {loading && <p>Loading…</p>}
       {error && <p role="alert">Build order unavailable.</p>}
       {!loading && !error && available.length === 0 && (
-        <PlannedTasks tasks={planned} onOpen={(ticket, title) => setConversation({ gameId, ticket, title })} />
+        <PlannedTasks
+          {...planned}
+          quiet={Boolean(activity)}
+          onOpen={(ticket, title) => setConversation({ gameId, ticket, title })}
+        />
       )}
       {available.length > 1 && (
         <GlassSelect aria-label="Build order" value={feature} onChange={(event) => setSelected(event.target.value)}>
