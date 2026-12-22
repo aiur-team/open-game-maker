@@ -49,11 +49,11 @@ const showEmailForm = (page: Page) =>
   page.route('**/auth/providers', (route) => route.fulfill({ json: { providers: ['magic-link', 'passkey'] } }));
 
 /** Ask for a sign-in email on the app and read it. */
-async function requestEmail(page: Page, stack: Stack): Promise<string> {
+async function requestEmail(page: Page, stack: Stack, email = 'player@example.test'): Promise<string> {
   const sent = stack.system.outbox().length;
   await showEmailForm(page);
   await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
-  await page.getByLabel('Email').fill('player@example.test');
+  await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Send sign-in link' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   return stack.system.outbox()[sent]?.text ?? '';
@@ -73,8 +73,8 @@ async function finishSignIn(page: Page, stack: Stack, answer: 'Add a passkey' | 
   }
 }
 
-async function signInWithLink(page: Page, stack: Stack) {
-  const link = (await requestEmail(page, stack)).match(/https?:\/\/\S+/u)?.[0];
+async function signInWithLink(page: Page, stack: Stack, email?: string) {
+  const link = (await requestEmail(page, stack, email)).match(/https?:\/\/\S+/u)?.[0];
   if (!link) throw new Error('No email link in the test outbox');
   expect(new URL(link).origin).toBe(stack.appOrigin);
   await page.goto(link, { waitUntil: 'domcontentloaded' });
@@ -99,7 +99,9 @@ test.describe.configure({ mode: 'default' });
 let stack: Stack;
 let proxy: Server;
 const viaEdge = () => ({ server: `http://127.0.0.1:${(proxy.address() as AddressInfo).port}` });
-test.beforeAll(async () => {
+// eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
+test.beforeAll(async ({}, { project }) => {
+  if (project.use.isMobile) return; // every test is skipped there
   test.setTimeout(300_000);
   stack = await startDirectOriginSystem(false, true);
   proxy = await edgeProxy(stack.edgePort);
@@ -190,34 +192,42 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   }
 });
 
-let session: { name: string; value: string } | undefined;
-/** The check that ogm-railway-deploy runs before a new API stays (#3308), on the test game. Returns what it said. */
-async function deployCheck(openMs?: number): Promise<string[]> {
-  if (!session) {
-    const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
-    try {
-      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
-      await signInWithLink(await context.newPage(), stack);
-      session = (await sessionCookies(context, stack))[0]!;
-    } finally {
-      await browser.close();
-    }
+/** The test game belongs to the first account that signs in. Players and owners take different ways into a game. */
+const accounts = { owner: 'player@example.test', player: 'peer@example.test' };
+type Who = keyof typeof accounts;
+const sessions: Partial<Record<Who, { name: string; value: string }>> = {};
+async function signedIn(who: Who) {
+  if (sessions[who]) return sessions[who];
+  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+  try {
+    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+    await signInWithLink(await context.newPage(), stack, accounts[who]);
+    const { name, value } = (await sessionCookies(context, stack))[0]!;
+    return (sessions[who] = { name, value });
+  } finally {
+    await browser.close();
   }
+}
+
+/** The check that ogm-railway-deploy runs before a new API stays (#3308), on the test game. Returns what it said. */
+async function deployCheck(who: Who = 'player', openMs?: number): Promise<string[]> {
+  await signedIn('owner');
   const { gameId } = await stack.publishGame();
   const said: string[] = [];
   const check = checkGame({
     origin: stack.appOrigin,
     game: gameId,
-    cookie: { name: session.name, value: session.value },
+    cookie: await signedIn(who),
     delivery: true,
     launch: { args: launchArgs(), proxy: viaEdge() },
     context: { ignoreHTTPSErrors: true },
     openMs,
     limitMs: 100_000,
+    picture: test.info().outputPath(`${who}.png`),
     say: (line: string) => said.push(line),
   });
   await check.catch((error: Error) => {
-    throw new Error([...said, error.message].join('\n'));
+    throw new Error([`${who}: ${error.message}`, ...said].join('\n'));
   });
   return said;
 }
@@ -239,7 +249,9 @@ test('the deploy check plays a game, and refuses one that comes through the API 
   const back = await stack.switchToProductionApi();
   try {
     // Production can't open a game until the studio has stored the design that it starts with (#3723).
-    await expect(deployCheck(60_000)).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
+    await expect(deployCheck('player', 60_000)).rejects.toThrow(
+      /the game does not open: .*refused: HTTP 404 \/api\/v1\//u,
+    );
     await stack.system.storePublishedDesigns();
     expect(await deployCheck()).toEqual(plays);
   } finally {
@@ -251,12 +263,15 @@ test('a published game opens and plays with the API from its Railway image', asy
   // eslint-disable-next-line no-restricted-properties
   test.skip(!process.env.OGM_DELIVERY_DRY_RUN, 'ops/bin/ogm-delivery-dry-run runs this: it builds two images');
   test.setTimeout(900_000);
-  // The first check signs a player in and publishes the game, so that both are in the copy of the data.
-  await deployCheck().catch(() => undefined);
+  // Both accounts and the published game have to be in the copy of the data.
+  await signedIn('owner');
+  await signedIn('player');
+  await stack.publishGame();
   await stack.uploadGame();
   const back = await stack.switchToProductionApi(true);
   try {
-    await deployCheck();
+    await deployCheck('player');
+    await deployCheck('owner');
   } finally {
     await back();
   }
@@ -271,16 +286,22 @@ test('a published game comes from the games Worker alone, and a second visit dow
   const engines: [BrowserType, string[]][] = [[chromium, launchArgs()]];
   if (existsSync(webkit.executablePath())) engines.push([webkit, []]);
   for (const [engine, args] of engines) {
-    const browser = await engine.launch({ args, proxy: viaEdge() });
+    // On disk: Playwright's WebKit forgets Cache Storage at every reload of a context that lives in memory only.
+    const context = await engine.launchPersistentContext(testInfo.outputPath(engine.name()), {
+      args,
+      proxy: viaEdge(),
+      ignoreHTTPSErrors: true,
+      serviceWorkers: 'block',
+    });
     try {
-      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
       context.setDefaultTimeout(20_000);
       await signInWithLink(await context.newPage(), stack);
       if (!game) {
         game = await stack.publishGame();
         await stack.uploadGame();
+        // Whoever may edit the game gets a second frame as soon as the app knows its release. A player gets one.
+        stack.system.setAccountRole('player@example.test', 'player');
       }
-      // A page without a route: Playwright turns the HTTP cache off for a page that has one.
       const page = await context.newPage();
       let visits = 0;
       const visit = async () => {
@@ -296,8 +317,8 @@ test('a published game comes from the games Worker alone, and a second visit dow
         // Until no file has arrived for a second.
         for (let before = -1; before !== stack.served.length; await page.waitForTimeout(1_000))
           before = stack.served.length;
-        const lines = stack.served.map(({ host, method, path, status, bytes }) =>
-          [status, bytes, method, host, path].join(' '),
+        const lines = stack.served.map(({ host, method, path, status, bytes, encoding = '-' }) =>
+          [status, bytes, encoding, method, host, path].join(' '),
         );
         await testInfo.attach(`${engine.name()} served`, { body: lines.join('\n'), contentType: 'text/plain' });
         await writeFile(testInfo.outputPath(`${engine.name()}-${++visits}.txt`), lines.join('\n'));
@@ -311,9 +332,14 @@ test('a published game comes from the games Worker alone, and a second visit dow
       expect(first).toEqual(expect.arrayContaining(['200 files.json', '200 index.html']));
       expect(first.filter((line) => /^200 [0-9a-f]{64}\./u.test(line)).length).toBeGreaterThan(4);
       expect(new Set(first).size).toBe(first.length);
+      // The app checks each file's hash, so a compressed one arrived whole.
+      const scripts = stack.served.filter(({ host, path }) => host === 'games.ogm.test' && path.endsWith('.js'));
+      expect(scripts.map(({ encoding }) => encoding)).toEqual(
+        scripts.map(() => expect.stringMatching(/^(?:br|gzip)$/u)),
+      );
       expect((await visit()).sort()).toEqual(['200 index.html', '204 files.json']);
     } finally {
-      await browser.close();
+      await context.close();
     }
   }
 });

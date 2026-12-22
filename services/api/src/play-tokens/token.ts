@@ -1,7 +1,10 @@
 import { createHmac } from 'node:crypto';
 
-/** How long a play token lets a frame read its build from the CDN. */
-export const PLAY_TOKEN_TTL_SECONDS = 60 * 60;
+/**
+ * How long a play token lets a frame read its build from the CDN. The Worker cannot ask whether access still stands, so
+ * this is also how long somebody who lost it can go on. A running game gets a new one (packages/host/src/asset-navigate-cdn.ts).
+ */
+export const PLAY_TOKEN_TTL_SECONDS = 10 * 60;
 
 /**
  * `<base64url(JSON {g, v, u, exp})>.<base64url(HMAC-SHA256)>`, verified by the games Worker

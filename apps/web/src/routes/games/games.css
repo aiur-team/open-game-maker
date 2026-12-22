@@ -74,10 +74,9 @@
   pointer-events: none;
 }
 
+/* Sizes the trailer: without it, WebKit gives it no width when the span around this has a filter (ticket 3670). */
 .game-cover-host {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: relative;
 }
 
 .games-spotlight-media .game-cover {
@@ -204,6 +203,7 @@
 }
 
 .game-cover,
+.game-cover-host,
 .game-cover-image,
 .game-cover-placeholder {
   display: block;

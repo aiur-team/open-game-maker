@@ -66,12 +66,6 @@ it('serves a published build from R2 to a token of the API, and to nobody else',
   const entry = await get(`/g/g1/b1/index.html?t=${token(600)}`);
   expect(entry.status).toBe(200);
   expect(entry.headers['content-security-policy']).toContain('frame-ancestors https://app.makeopen.test;');
-  const runtime = /script-src [^;]*(https:\S+\/frame-runtime\/([0-9a-f]{64})\.js);/u.exec(
-    String(entry.headers['content-security-policy']),
-  )!;
-  const script = await get(new URL(runtime[1]!).pathname);
-  expect([script.status, sha(script.body)]).toEqual([200, runtime[2]]);
-
   const list = await get(`/g/g1/b1/files.json?t=${token(600)}`);
   const { files } = JSON.parse(list.body.toString()) as { files: Record<string, { key: string }> };
   const path = `/g/g1/b1/${files['art.webp']!.key}`;
@@ -95,7 +89,7 @@ it('passes the check before a switch, and each fault fails it by name', async ()
   const appOrigin = 'https://app.makeopen.test';
   const check = (changes: object = {}) =>
     checkWorker({ origin: worker.origin, secret, appOrigin, builds: ['g1/b1'], fetch, ...changes });
-  expect(await check()).toEqual({ files: 3, scripts: 'not compressed' });
+  expect(await check()).toEqual({ files: 4, scripts: 'not compressed' });
   await expect(check({ secret: 'another-secret-of-at-least-32-characters' })).rejects.toThrow('answers 403 to a token');
   await expect(check({ builds: ['g1/b2'] })).rejects.toThrow('g1/b2 is not on Cloudflare; run ogm-games-upload');
   await expect(check({ appOrigin: 'https://other.test' })).rejects.toThrow('https://other.test may not show a game');

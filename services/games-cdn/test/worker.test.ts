@@ -16,7 +16,6 @@ const NOW = 1_800_000_000;
 const RUNTIME = 'var OGMFrameRuntime = { startFrameRuntime() {} };';
 const ORIGIN = 'https://games.makeopen.test';
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const runtimePath = `/frame-runtime/${sha(RUNTIME)}.js`;
 
 /** Signs like services/api/src/play-tokens/token.ts. */
 function sign(claims: object, secret = SECRET): string {
@@ -88,7 +87,7 @@ describe('games Worker (#3324)', () => {
     expect(entry.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(await entry.text()).toBe(frameObjects(RUNTIME).entry.bytes.toString());
     const policy = entry.headers.get('content-security-policy')!;
-    expect(policy).toContain(`script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' ${ORIGIN}${runtimePath};`);
+    expect(policy).toContain("script-src 'unsafe-inline' blob: 'wasm-unsafe-eval';");
     expect(policy).toContain('frame-ancestors https://app.makeopen.test;');
     expect(policy).toContain('sandbox allow-scripts allow-pointer-lock');
 
@@ -96,6 +95,9 @@ describe('games Worker (#3324)', () => {
     expect(list.headers.get('cache-control')).toBe('no-store');
     const { files } = (await list.json()) as { files: Record<string, { key: string }> };
     expect(files['hero.png']!.key).toBe(secret.hero);
+    // The frame's runtime is one of the build's files, under the same name for every game.
+    const runtime = await get(`/g/g_private/b1/${files['__ogm_frame_runtime.js']!.key}`, token('g_private'));
+    expect(await runtime.text()).toBe(RUNTIME);
     // The app sends the hash of the list it has, and downloads it again only when it changed.
     const have = `/g/g_private/b1/files.json?have=${secret.files.slice(0, 64)}`;
     expect(await status(have, token('g_private'))).toBe(204);
@@ -112,14 +114,6 @@ describe('games Worker (#3324)', () => {
     expect(page.headers.get('cache-control')).toBe('private, max-age=31536000, immutable, no-transform');
     const head = await get(`/g/g_private/b1/${secret.hero}`, token('g_private'), 'HEAD');
     expect([head.headers.get('content-length'), await head.text()]).toEqual(['16', '']);
-  });
-
-  it('serves the frame runtime to anyone, once for all games', async () => {
-    const runtime = await get(runtimePath);
-    expect(runtime.status).toBe(200);
-    expect(runtime.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-    expect(runtime.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
-    expect(await runtime.text()).toBe(RUNTIME);
   });
 
   it('serves a build that was uploaded again within a minute', async () => {
@@ -186,9 +180,6 @@ describe('games Worker, someone who plays another game (#3324)', () => {
     // Nor their own build's internal objects.
     for (const name of [listed.key, listed.manifest, listed.files])
       expect([name, await status(`/g/g_listed/b1/${name}`, allowed)]).toEqual([name, 404]);
-    // The one address without a token opens the platform's script only.
-    for (const name of [secret.hero, secret.page, secret.files])
-      expect(await status(`/frame-runtime/${name.slice(0, 64)}.js`)).toBe(404);
   });
 
   it('gets nowhere with tricks in the address', async () => {

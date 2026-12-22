@@ -3,10 +3,11 @@
 // API and the game's files are the ones a player gets. The production API once passed every other check while no game
 // opened for anybody (#3723). ops/bin/ogm-railway-deploy runs this before a new API stays.
 //
-// usage: check-game.mjs <app origin> <game id or slug> [--tap '<text> > <text>'] [--delivery]
+// usage: check-game.mjs <app origin> <game id or slug> [--tap '<text> > <text>'] [--delivery] [--picture <file>]
 //   --tap       the buttons from the title into play; @x,y is a place on the picture, from 0,0 to 1,1
 //   --delivery  also hold the files to the agreed rules: none of the game's comes through the API; a file named by its
 //               hash, the app's own included, is kept for good; and a second visit downloads none of those again
+//   --picture   where to put a picture of the page when the check fails (PNG)
 // OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE hold the session of an account that may play the game. Neither is
 // printed. exit 0 it plays; 1 it does not; 64 bad usage.
 import { resolve } from 'node:path';
@@ -31,7 +32,7 @@ const ANSWER_SHARE = 0.005;
 const OVER_IDLE = 2;
 /** A second visit may download this share of the first: a start page and a file list are never kept. */
 const AGAIN_SHARE = 0.05;
-/** The click comes first: like a player's, it also gives the game the keyboard. Until then a key goes to the app. */
+/** The click comes first: like a player's, it gives the game the keyboard. */
 const INPUTS = ['click', 'ArrowRight', 'ArrowLeft', 'Space', 'ArrowDown', 'Enter'];
 
 const THROUGH_API = /^\/(?:blobs|api\/v1\/artifacts\/(?:bytes|live-bytes|preview-bytes|media|blob))\//u;
@@ -158,8 +159,13 @@ async function playGame(page, picture, failure, say) {
   say('PASS it draws a picture');
   for (const input of INPUTS) {
     if (input === 'click') await clickAt(picture, 0.5, 0.5);
+    // A key the app gets instead can open the app's own menu, which would pass for an answer of the game.
+    else if (await page.evaluate(() => globalThis.document.activeElement?.tagName !== 'IFRAME'))
+      throw failure('the game does not get the keyboard after a click on it');
     else await page.keyboard.press(input, { delay: 300 });
     await delay(500);
+    if (await page.getByRole('dialog').first().isVisible())
+      throw failure(`${input} opened a menu of the app over the game`);
     const { changed } = await look();
     if (changed < ANSWER_SHARE || changed <= OVER_IDLE * idle) continue;
     const percent = (share) => `${(share * 100).toFixed(1)} %`;
@@ -195,7 +201,7 @@ async function checkDelivery(seen, openAgain, say) {
 }
 
 /** Throws on the first thing a player would notice. `say` gets one line per step. */
-export async function checkGame({ say, launch, limitMs = LIMIT_MS, ...options }) {
+export async function checkGame({ say, launch, limitMs = LIMIT_MS, picture, ...options }) {
   const browser = await chromium.launch(launch);
   let last = 'the start';
   let stuck = false;
@@ -207,6 +213,8 @@ export async function checkGame({ say, launch, limitMs = LIMIT_MS, ...options })
   try {
     await runCheck(browser, { ...options, say: (line) => say((last = line)) });
   } catch (error) {
+    const [page] = browser.contexts().flatMap((context) => context.pages());
+    if (picture) await page?.screenshot({ path: picture, timeout: STEP_MS }).catch(() => undefined);
     throw stuck ? new Error(`the check got stuck after "${last}"`) : error;
   } finally {
     clearTimeout(limit);
@@ -240,7 +248,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { OGM_QA_SESSION_COOKIE_NAME: name, OGM_QA_SESSION_COOKIE: value } = process.env;
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { tap: { type: 'string', default: '' }, delivery: { type: 'boolean', default: false } },
+    options: {
+      tap: { type: 'string', default: '' },
+      delivery: { type: 'boolean', default: false },
+      picture: { type: 'string' },
+    },
   });
   const [address, game] = positionals;
   if (positionals.length !== 2 || !URL.canParse(address) || !name || !value) {
@@ -257,7 +269,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     // The local Workers runtime has a throwaway certificate.
     const context = { ignoreHTTPSErrors: hostname === '127.0.0.1' };
-    await checkGame({ origin, game, cookie: { name, value }, taps, delivery: values.delivery, context, say });
+    const { delivery, picture } = values;
+    await checkGame({ origin, game, cookie: { name, value }, taps, delivery, picture, context, say });
   } catch (error) {
     say(`FAIL ${error.message.split('\n')[0]}`);
     process.exit(1);

@@ -1,0 +1,308 @@
+<!doctype html>
+<html data-proto="AdminCosts" lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin: budgets and costs (#3721)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* Admin > Resources (/admin/budgets) with every provider's cost, limits and the emergency stop (core #3721).
+   Reused from glass.css: seg, pane, ulist, pill, bar, btn, field, input, switch, sheet, scrim. One markup for phone and
+   desktop; .ac-r only changes its grid. Figures are samples. */
+.top.hd{align-items:center;height:72px;padding:12px 14px 0}
+.top.hd .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none}
+.top.hd .orb{width:44px;height:44px}
+.ac .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ac-body{position:absolute;inset:0;padding:76px 14px 24px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;scrollbar-width:none}
+.ac-tabs{flex:none}
+.ac-tabs>a,.ac-tabs>span{display:grid;place-items:center;flex:1;min-width:0;height:44px;border-radius:var(--r-pill);font:700 15px var(--body)}
+.g .ac-tabs>a{color:var(--muted)}
+.ac-tabs>[aria-current="page"]{background:var(--gloss),var(--ink);color:var(--dark)}
+.ac-col{display:flex;flex-direction:column;gap:14px;flex:none}
+.ac-h{display:flex;align-items:baseline;justify-content:space-between;padding:0 6px}
+.ac-h span{font:700 14px/1 var(--body);color:var(--muted)}
+.ac-tot{display:flex;flex-direction:column;gap:10px;padding:16px}
+.ac-tot .am{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ac-tot .am b{font:700 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.ac-tot .am .pill{margin-left:auto;align-self:center}
+.ac-m{font:700 13px/1.35 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.ac-m strong{color:var(--ink);font-weight:800}
+.ac-btns{display:flex;gap:10px}
+.ac .btn{font:600 18px/1 var(--display)}.ac .btn.sm{font-size:16px}
+.ac-btns .btn{flex:1;padding:0 12px;white-space:nowrap}
+.ac .btn.stop{color:var(--red-ink);border-color:color-mix(in srgb,var(--red) 55%,transparent)}
+/* spent, forecast and limit on one track: solid = spent, faint = forecast, line = limit */
+.ac-bar{position:relative;height:10px;border-radius:5px;background:rgba(15,14,22,.6)}
+.ac-bar>b,.ac-bar>i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--k,var(--blue))}
+.ac-bar>i{opacity:.32}
+.ac-bar>u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--night)}
+.ac .near{--k:var(--orange)}.ac .over{--k:var(--red)}.ac .off{--k:#8d8799}
+.ac-bar.none{background:none;border:1.5px dashed rgba(242,234,214,.4)}
+/* flat card, no gloss (Kevin 12-18, #3385) */
+.ac .ulist{flex:none;background:var(--card-fill)}
+.ac-li{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.ac-li+.ac-li{box-shadow:inset 0 1px 0 rgba(242,234,214,.1)}
+.ac-r{display:grid;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--ink);align-items:center;gap:8px 12px;
+  grid-template:"ic nm sp ch" auto "fl fl fl fl" auto "ba ba ba ba" auto "mt mt rd rd" auto / 36px minmax(0,1fr) auto 18px}
+.ac-r.plain{grid-template:"ic nm sp ch" auto "ba ba ba ba" auto "mt mt rd rd" auto / 36px minmax(0,1fr) auto 18px}
+.ac-r.nobar{grid-template:"ic nm sp ch" auto "mt mt rd rd" auto / 36px minmax(0,1fr) auto 18px}
+.ac-r.nobar.fl{grid-template:"ic nm sp ch" auto "fl fl fl fl" auto "mt mt rd rd" auto / 36px minmax(0,1fr) auto 18px}
+.ac-ic{grid-area:ic;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:rgba(15,14,22,.45);color:var(--ink-2)}
+.ac-nm{grid-area:nm;font:600 17px/1.2 var(--display);overflow-wrap:anywhere}
+.ac-sp{grid-area:sp;text-align:right;font:700 13px/1.2 var(--body);color:var(--muted);font-variant-numeric:tabular-nums}
+.ac-sp b{font:700 18px/1.2 var(--display);color:var(--ink)}
+.ac-fl{grid-area:fl;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ac-bw{grid-area:ba;padding:2px 0}
+.ac-mt{grid-area:mt;display:flex;gap:0 10px;flex-wrap:wrap}
+.ac-rd{grid-area:rd;text-align:right}
+.ac-ch{grid-area:ch;color:var(--muted)}
+.ac-more{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;width:100%;border:0;background:transparent;font:600 17px/1 var(--display)!important;text-align:left;border-radius:var(--r-lg)}
+.ac-more[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ac-al{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:4px 16px 16px}
+.ac-al .w{grid-column:1/-1}
+.ac-ok{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:var(--r-md);background:var(--card-fill-hi);font:700 14px/1.35 var(--body)}
+.ac-ok>svg{color:var(--green)}
+/* dialogs */
+.ac-dlg{position:absolute;z-index:9;display:flex;flex-direction:column;gap:16px;padding:20px;border-radius:var(--r-xl);left:14px;right:14px;top:50%;translate:0 -50%;max-height:calc(100% - 28px);overflow-y:auto}
+.ac-dlg.bottom{top:auto;bottom:10px;left:10px;right:10px;translate:none}
+.ac .scrim{z-index:8;background:rgba(15,14,22,.66)}
+.ac-dt{display:flex;align-items:center;gap:12px}
+.ac-dt .h2{flex:1;min-width:0;text-wrap:balance}
+.ac-fx{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.ac-fx li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;font:700 15px/1.35 var(--body)}
+.ac-g{display:flex;flex-direction:column;gap:10px}
+.ac-g h3{margin:0;font:800 13px/1 var(--body);color:var(--muted)}
+.ac-x{color:var(--red-ink)}.ac-v{color:var(--green)}
+.ac-lnk{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font:700 15px/1.3 var(--body)}
+.ac-sw{display:flex;align-items:center;gap:12px;min-height:44px;font:700 15px/1.3 var(--body)}
+.ac-sw span{flex:1}
+.ac-sw .switch{height:32px}
+.ac-sw .switch::before{content:'';position:absolute;inset:-8px}
+.ac-log{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
+.ac-log li{display:flex;justify-content:space-between;gap:12px;font:700 13px/1.35 var(--body);color:var(--ink-2)}
+.ac-log li span:last-child{color:var(--muted);white-space:nowrap}
+.ac-seg button{height:44px;padding:0 8px}
+/* desktop */
+.wide .top.hd{height:96px;padding:24px 40px 0}.wide .top.hd .ttl{top:38px}
+.wide .ac-body{inset:104px 40px 0;display:grid;grid-template:"tabs tabs" auto "l r" auto "a r" minmax(0,1fr) / 340px minmax(0,1fr);gap:20px 28px;overflow:hidden;padding:0}
+.wide .ac-tabs{grid-area:tabs;width:560px;justify-self:center}
+.wide .ac-col.l{grid-area:l}
+.ac-alw{flex:none}.wide .ac-alw{grid-area:a;align-self:start}
+.wide .ac-col.r{grid-area:r;overflow-y:auto;padding-bottom:28px;scrollbar-width:none}
+.wide .ac-r,.wide .ac-r.nobar.fl{gap:6px 16px;grid-template:"ic nm sp ba fc rs rd ch" auto "ic fl sp ba fc rs rd ch" auto / 36px minmax(0,1fr) 116px 170px 76px 64px 132px 18px}
+.wide .ac-r.plain,.wide .ac-r.plain.nobar{grid-template:"ic nm sp ba fc rs rd ch" minmax(36px,auto) / 36px minmax(0,1fr) 116px 170px 76px 64px 132px 18px}
+.wide .ac-li{padding:8px 14px}.wide .ac-r{min-height:44px}
+.wide .ac-mt{display:contents}
+.wide .ac-fc{grid-area:fc;color:var(--ink-2)}.wide .ac-rs{grid-area:rs;color:var(--ink-2)}
+.wide .ac-rd{text-align:left}
+.wide .ac-fc .lb,.wide .ac-rs .lb{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ac-hdr{display:none}
+.wide .ac-hdr{display:grid;gap:16px;grid-template-columns:36px minmax(0,1fr) 116px 170px 76px 64px 132px 18px;padding:0 15px;font:800 13px/1 var(--body);color:var(--muted)}
+.wide .ac-hdr .n{text-align:right}
+.wide .ac-act{justify-content:flex-end}
+.wide .ac-act .btn{flex:none;padding:0 20px}
+.wide .ac-dlg,.wide .ac-dlg.bottom{left:50%;right:auto;top:50%;bottom:auto;width:500px;translate:-50% -50%;padding:26px}
+</style>
+</helmet>
+<div class="g rim ac {{wideCls}}" style="{{rootStyle}}" data-state="{{stateName}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top hd">
+<a class="orb sm back" href="Admin.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="ttl">Admin</h1>
+<div class="sp"></div>
+<a class="orb hm" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
+</div>
+
+<div class="ac-body">
+<nav class="seg ac-tabs" aria-label="Admin sections"><a href="Admin.dc.html">People</a><span aria-current="page">Resources</span><a href="ProdAdminBuilds.dc.html">Work</a><a href="ProdAdminIntake.dc.html">Intake</a></nav>
+
+<div class="ac-col l">
+<div class="ac-h"><h2 class="h2">Budgets</h2><span>December</span></div>
+<section class="pane ac-tot {{tot.cls}}" aria-label="Total this month" data-part="total">
+<div class="am"><b>{{tot.spent}}</b><span class="ac-m">of {{tot.limit}}</span><sc-if value="{{tot.stopped}}"><span class="pill wait"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>All stopped</span></sc-if></div>
+<div class="ac-bar" role="img" aria-label="{{tot.barLabel}}"><i style="{{tot.fcStyle}}"></i><b style="{{tot.spStyle}}"></b><sc-if value="{{tot.showLim}}"><u style="{{tot.limStyle}}"></u></sc-if></div>
+<div class="ac-m">Forecast {{tot.forecast}} · Resets 1 Jan</div>
+<div class="ac-m">{{tot.note}}</div>
+<sc-if value="{{tot.stopped}}"><div class="ac-m">Stopped by you, today 14:32</div></sc-if>
+<sc-if value="{{tot.running}}"><div class="ac-btns"><button class="btn sm" onClick="{{openTotal}}">Change limit</button><button class="btn sm ghost stop" onClick="{{askAll}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"></path><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"></rect></svg>Stop all</button></div></sc-if>
+<sc-if value="{{tot.stopped}}"><div class="ac-btns"><button class="btn sm go" onClick="{{resumeAll}}">Turn all back on</button></div></sc-if>
+</section>
+<sc-if value="{{tot.stopped}}"><div class="ac-ok" role="status"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>The app, sign-in, saves and published games still work</span></div></sc-if>
+</div>
+
+<div class="ac-col r">
+<div class="ac-hdr" aria-hidden="true"><span></span><span>Provider</span><span class="n">Spent</span><span>Of limit</span><span>Forecast</span><span>Resets</span><span>Reading</span><span></span></div>
+<div class="ulist" data-part="providers">
+<sc-for list="{{rows}}" as="p" hint-placeholder-count="8">
+<div class="ac-li {{p.cls}}" data-provider="{{p.id}}">
+<button class="ac-r {{p.rowCls}}" onClick="{{p.open}}">
+<span class="ac-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{p.icon}}"></path></svg></span>
+<span class="ac-nm">{{p.name}}</span>
+<span class="ac-sp"><sc-if value="{{p.known}}"><b>{{p.spent}}</b> </sc-if>{{p.ofTxt}}</span>
+<sc-if value="{{p.flag}}"><span class="ac-fl"><span class="pill {{p.pill}}"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{p.pillIcon}}"></path></svg>{{p.flag}}</span><span class="ac-m">{{p.flagTxt}}</span></span></sc-if>
+<sc-if value="{{p.hasBar}}"><span class="ac-bw"><span class="ac-bar" style="display:block" role="img" aria-label="{{p.barLabel}}"><i style="{{p.fcStyle}}"></i><b style="{{p.spStyle}}"></b><sc-if value="{{p.showLim}}"><u style="{{p.limStyle}}"></u></sc-if></span></span></sc-if>
+<sc-if value="{{p.noBar}}"><span class="ac-bw"><span class="ac-bar none" style="display:block"></span></span></sc-if>
+<span class="ac-mt ac-m"><span class="ac-fc"><span class="lb">Forecast </span>{{p.forecast}}</span><span class="ac-rs"><span class="lb">Resets </span>{{p.reset}}</span></span>
+<span class="ac-rd ac-m">{{p.reading}}</span>
+<svg class="ac-ch" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+</button>
+<sc-if value="{{p.isOver}}"><div class="ac-btns ac-act"><button class="btn sm" onClick="{{p.open}}">Change limit</button><button class="btn sm danger" onClick="{{p.ask}}">{{p.verb}}</button></div></sc-if>
+<sc-if value="{{p.isNone}}"><div class="ac-btns ac-act"><a class="btn sm" href="#bill" onClick="{{noop}}">Open {{p.name}} bill<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5L6 18"></path></svg></a></div></sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+<div class="pane ac-alw" data-part="allowances">
+<button class="ac-more" aria-expanded="{{alOpen}}" onClick="{{toggleAl}}"><span style="flex:1">Build allowances</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{alShown}}"><div class="ac-al">
+<div class="field"><label for="al-n">Creation slots</label><input id="al-n" class="input" type="text" inputmode="numeric" value="2"></div>
+<div class="field"><label for="al-e">Edit slots</label><input id="al-e" class="input" type="text" inputmode="numeric" value="2"></div>
+<div class="field"><label for="al-c">Platform cap</label><input id="al-c" class="input" type="text" inputmode="decimal" value="10"></div>
+<div class="field"><label for="al-z">Reset zone</label><input id="al-z" class="input" type="text" value="UTC"></div>
+<button class="btn go w">Save settings</button>
+</div></sc-if>
+</div>
+</div>
+
+<sc-if value="{{hasDlg}}"><div class="scrim" onClick="{{close}}"></div></sc-if>
+
+<sc-if value="{{isStop}}">
+<div class="pane strong ac-dlg" role="alertdialog" aria-modal="true" aria-labelledby="ac-t" data-part="confirm">
+<h2 class="h2" id="ac-t">{{d.title}}</h2>
+<div class="ac-g"><h3>Stops now</h3><ul class="ac-fx"><sc-for list="{{d.stops}}" as="s"><li><svg class="ac-x" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg><span>{{s.t}}</span></li></sc-for></ul></div>
+<div class="ac-g"><h3>Keeps working</h3><ul class="ac-fx"><sc-for list="{{d.keeps}}" as="s"><li><svg class="ac-v" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><span>{{s.t}}</span></li></sc-for></ul></div>
+<sc-if value="{{d.still}}"><div class="ac-ok" style="flex-direction:column;align-items:stretch;gap:2px"><span>{{d.still}}</span><sc-if value="{{d.link}}"><a class="ac-lnk" href="#limit" onClick="{{noop}}">{{d.link}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5L6 18"></path></svg></a></sc-if></div></sc-if>
+<div class="ac-btns"><button class="btn" onClick="{{close}}">Cancel</button><button class="btn danger" onClick="{{doStop}}">{{d.verb}}</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isEdit}}">
+<div class="pane strong ac-dlg bottom" role="dialog" aria-modal="true" aria-labelledby="ac-t" data-part="provider">
+<div class="ac-dt"><h2 class="h2" id="ac-t">{{d.name}}</h2><button class="orb" style="width:44px;height:44px" aria-label="Close" onClick="{{close}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="ac-m"><strong>{{d.spentTxt}}</strong> · {{d.reading}}</div>
+<sc-if value="{{d.hasLim}}"><div class="field"><label for="ac-lim">Limit</label><input id="ac-lim" class="input" type="text" inputmode="decimal" value="{{d.limit}}"></div>
+<div class="ac-m">Admins get an alert at {{d.alert}} (80%)</div>
+<div class="ac-sw"><span id="ac-auto">Stop by itself at the limit</span><button class="switch" role="switch" aria-checked="{{autoOn}}" aria-labelledby="ac-auto" onClick="{{toggleAuto}}"></button></div></sc-if>
+<div class="ac-g"><h3>History</h3><ul class="ac-log"><sc-for list="{{d.log}}" as="l"><li><span>{{l.t}}</span><span>{{l.w}}</span></li></sc-for></ul></div>
+<sc-if value="{{d.link}}"><a class="ac-lnk" href="#limit" onClick="{{noop}}">{{d.link}}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h10v10M19 5L6 18"></path></svg></a></sc-if>
+<div class="ac-btns"><button class="btn ghost stop" onClick="{{d.ask}}">{{d.verb}}</button><button class="btn go" onClick="{{close}}">Save</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isOn}}">
+<div class="pane strong ac-dlg bottom" role="dialog" aria-modal="true" aria-labelledby="ac-t" data-part="resume">
+<div class="ac-dt"><h2 class="h2" id="ac-t">Turn {{d.name}} back on</h2><button class="orb" style="width:44px;height:44px" aria-label="Close" onClick="{{close}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div class="ac-m"><strong>{{d.spentTxt}}</strong> · Stopped by you, today 14:32</div>
+<div class="seg ac-seg" role="group" aria-label="Limit"><button aria-pressed="{{onLimit}}" onClick="{{pickLimit}}">New limit</button><button aria-pressed="{{onFree}}" onClick="{{pickFree}}">No limit until {{d.reset}}</button></div>
+<sc-if value="{{onLimitShown}}"><div class="field"><label for="ac-new">New limit</label><input id="ac-new" class="input" type="text" inputmode="decimal" value="{{d.newLimit}}"></div></sc-if>
+<div class="ac-btns"><button class="btn go" onClick="{{doResume}}">Turn back on</button></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["normal","near","over","stopOne","allStopped","readings","provider","stopAll","turnOn"],"default":"normal"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":402,"height":874}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var v = props.view || 'normal';
+    var dlg = { stopOne: { kind: 'stop', id: 'netlify' }, stopAll: { kind: 'stop', id: 'all' }, provider: { kind: 'edit', id: 'voice' }, turnOn: { kind: 'on', id: 'netlify' } }[v] || null;
+    this.state = { dlg: dlg, all: v === 'allStopped', off: v === 'turnOn' ? ['netlify'] : [], al: props.layout === 'desktop', free: false, auto: { voice: true } };
+  }
+  renderVals() {
+    var self = this, st = this.state, v = this.props.view || 'normal', desk = this.props.layout === 'desktop';
+    /* Sample figures, invented. lim null = a fixed price; spent null = no reading. */
+    var P = [
+      { id: 'agents', name: 'Agent plans', spent: 400, fc: 400, lim: null, reset: '28 Dec', reading: 'Fixed price', verb: 'Stop agents', off: 'Agents paused',
+        icon: 'M5 8h14v11H5zM12 8V4M9 13v1M15 13v1M2 13v3M22 13v3', stops: ['Agents and new builds'], still: 'The plans are paid until 28 Dec either way.' },
+      { id: 'router', name: 'OpenRouter', spent: 31.8, fc: 47, lim: 60, reset: '1 Jan', reading: 'Reported 22 min ago', verb: 'Stop OpenRouter', off: 'Extra models paused',
+        icon: 'M4 7h5l6 10h5M4 17h5l2-3M13 10l2-3h5M18 4l3 3-3 3M18 14l3 3-3 3', stops: ['Agents that run on OpenRouter'] },
+      { id: 'voice', name: 'ElevenLabs voice', spent: 18.4, fc: 27, lim: 40, reset: '1 Jan', reading: 'Estimated 5 min ago', verb: 'Stop voice', off: 'Voice paused', est: true,
+        icon: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3', stops: ['Spoken chat and new voice lines'] },
+      { id: 'netlify', name: 'Netlify', spent: 14.2, fc: 23, lim: 25, reset: '3 Jan', reading: 'Reported 40 min ago', verb: 'Stop deploys', off: 'App still up', host: true, offPill: 'Deploys stopped',
+        icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18', stops: ['New deploys of the app and the website'], still: 'Visits still add to the bill. Only a limit at Netlify stops that.' },
+      { id: 'railway', name: 'Railway', spent: 11.9, fc: 17, lim: 30, reset: '1 Jan', reading: 'Reported 31 min ago', verb: 'Stop deploys', off: 'Server still up', host: true, offPill: 'Deploys stopped',
+        icon: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', stops: ['New server deploys'], still: 'The running server still adds to the bill. Only a limit at Railway stops that.' },
+      { id: 'images', name: 'Image generation', spent: 7.1, fc: 11, lim: 25, reset: '1 Jan', reading: 'Estimated 5 min ago', verb: 'Stop images', off: 'New images paused', est: true,
+        icon: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15 9h.01', stops: ['New generated images'] },
+      { id: 'cloudflare', name: 'Cloudflare R2 and Workers', spent: 6.35, fc: 9, lim: 20, reset: '1 Jan', reading: 'Reported 18 min ago', verb: 'Stop uploads', off: 'Files still load', host: true, offPill: 'Uploads stopped',
+        icon: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z', stops: ['New uploads and deploys'], still: 'Downloads still add to the bill. Only a limit at Cloudflare stops that.' },
+      { id: 'actions', name: 'GitHub Actions', spent: 3.6, fc: 5, lim: 15, reset: '1 Jan', reading: 'Reported 52 min ago', verb: 'Stop checks', off: 'Checks paused',
+        icon: 'M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M18 9c0 5-6 5-9 7', stops: ['Automatic checks, so finished work waits'] }
+    ];
+    var by = {}; P.forEach(function (p) { by[p.id] = p; });
+    if (v === 'near') { by.voice.spent = 34.6; by.voice.fc = 51; }
+    if (v === 'over' || v === 'stopOne' || v === 'turnOn') { by.netlify.spent = 27.4; by.netlify.fc = 46; }
+    if (v === 'readings') {
+      by.railway.spent = null; by.railway.fc = null; by.railway.reading = 'Tried 25 min ago';
+      by.cloudflare.reading = 'Reported 2 days ago'; by.cloudflare.old = true;
+    }
+    var money = function (n) { return '$' + n.toFixed(2); }, whole = function (n) { return '$' + Math.round(n); };
+    var pct = function (a, b) { return Math.min(100, a / b * 100).toFixed(1) + '%'; };
+    var bar = function (sp, fc, lim) {
+      var max = Math.max(sp, fc, lim);
+      return { spStyle: 'width:' + pct(sp, max), fcStyle: 'width:' + pct(fc, max), limStyle: 'left:' + pct(lim, max), showLim: max > lim,
+        barLabel: money(sp) + ' spent, ' + whole(fc) + ' forecast, ' + whole(lim) + ' limit' };
+    };
+    var open = function (dlg) { return function () { self.setState({ dlg: dlg }); }; };
+    var WARN = 'M12 4L2.5 20h19zM12 10v4M12 17h.01', OCT = 'M8 3h8l5 5v8l-5 5H8l-5-5V8zM12 8v5M12 16h.01', SQ = 'M7 7h10v10H7z', CLK = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', Q = 'M5 12h14';
+    var rows = P.map(function (p, i) {
+      var off = st.all || st.off.indexOf(p.id) >= 0, known = p.spent !== null;
+      var use = known && p.lim ? p.spent / p.lim : 0;
+      if (off && !p.host && known && p.lim) p.fc = p.spent;
+      var r = { id: p.id, name: p.name, icon: p.icon, verb: p.verb, reading: p.reading, reset: p.reset, known: known,
+        spent: known ? money(p.spent) : '', ofTxt: !known ? 'Limit ' + whole(p.lim) : p.lim ? 'of ' + whole(p.lim) : '',
+        forecast: known ? whole(p.fc) : 'unknown', hasBar: known && !!p.lim, noBar: !known,
+        isOver: !off && use >= 1, isNone: !off && !known, cls: '', rank: 9, flag: '' };
+      if (r.hasBar) Object.assign(r, bar(p.spent, p.fc, p.lim));
+      var flag = function (rank, cls, pill, icon, word, txt) { r.rank = rank; r.cls = cls; r.pill = pill; r.pillIcon = icon; r.flag = word; r.flagTxt = txt; };
+      if (off) flag(st.all ? 9 : 0, 'off', 'wait', SQ, p.offPill || 'Stopped', p.off);
+      else if (use >= 1) flag(0, 'over', 'fail', OCT, 'Over limit', money(p.spent - p.lim) + ' over');
+      else if (use >= .8) flag(1, 'near', 'you', WARN, 'Near limit', Math.round(use * 100) + '% used');
+      else if (!known) flag(2, '', 'wait', Q, 'No reading', 'Not in the total');
+      else if (p.old) flag(3, '', 'wait', CLK, 'Old reading', 'Last try failed');
+      r.rowCls = (r.flag ? 'fl' : 'plain') + (known && !p.lim ? ' nobar' : '');
+      r.at = i;
+      r.open = open({ kind: off ? 'on' : 'edit', id: p.id });
+      r.ask = open({ kind: 'stop', id: p.id });
+      return r;
+    }).sort(function (a, b) { return a.rank - b.rank || a.at - b.at; });
+    var sum = function (k) { return P.reduce(function (s, p) { return s + (p[k] || 0); }, 0); };
+    var est = P.reduce(function (s, p) { return s + (p.est ? p.spent : 0); }, 0), missing = P.filter(function (p) { return p.spent === null; });
+    var tot = Object.assign(bar(sum('spent'), sum('fc'), 700), { spent: money(sum('spent')), forecast: whole(sum('fc')), limit: '$700',
+      note: money(est) + ' is estimated' + (missing.length ? ' · ' + missing[0].name + ' not counted' : ''), stopped: st.all, running: !st.all, cls: st.all ? 'off' : '' });
+    var dl = st.dlg, p = dl && by[dl.id], t = function (x) { return { t: x }; }, d = {};
+    var KEEP = ['The app, sign-in and saves', 'Published games'];
+    if (dl && dl.kind === 'stop') {
+      d = dl.id === 'all'
+        ? { title: 'Stop all paid services?', verb: 'Stop all', stops: ['Agents, builds and automatic checks', 'Voice and new images', 'New deploys and uploads'].map(t), keeps: KEEP.concat('Work in progress is kept, marked “Paused by an admin”').map(t), still: 'Agent plans and hosting visits still cost money.' }
+        : { title: 'Stop ' + p.name + '?', verb: p.verb, stops: p.stops.map(t), keeps: KEEP.map(t), still: p.still || '', link: p.host ? 'Set a limit at ' + p.name.split(' ')[0] : '' };
+    } else if (dl) {
+      var q = p || { name: 'All providers', spent: sum('spent'), lim: 700, reading: tot.note, verb: 'Stop all', reset: '1 Jan' };
+      d = { name: q.name, hasLim: !!q.lim, spentTxt: q.spent === null ? 'No reading' : money(q.spent) + (q.lim ? ' of ' + whole(q.lim) : ''), reading: q.reading, limit: q.lim ? '$' + q.lim : '', alert: q.lim ? whole(q.lim * .8) : 'none',
+        verb: q.verb, reset: q.reset, newLimit: '$' + Math.ceil((q.fc || 700) / 10) * 10, ask: open({ kind: 'stop', id: dl.id }), link: q.host ? 'Set a limit at ' + q.name.split(' ')[0] : '',
+        log: (q.lim ? [{ t: 'Limit $' + q.lim * .75 + ' to $' + q.lim, w: 'You, 2 Dec' }] : []).concat([{ t: 'Turned back on', w: 'You, 14 Nov' }, { t: 'Stopped at the limit', w: 'By itself, 13 Nov' }]) };
+    }
+    return {
+      wideCls: desk ? 'wide' : '', rootStyle: desk ? 'width:1440px;height:900px' : 'width:402px;height:874px', stateName: v,
+      rows: rows, tot: tot, d: d,
+      hasDlg: !!dl, isStop: !!dl && dl.kind === 'stop', isEdit: !!dl && dl.kind === 'edit', isOn: !!dl && dl.kind === 'on',
+      alOpen: String(st.al), alShown: st.al, toggleAl: function () { self.setState({ al: !st.al }); },
+      autoOn: String(!!(dl && st.auto[dl.id])), toggleAuto: function () { var a = Object.assign({}, st.auto); a[dl.id] = !a[dl.id]; self.setState({ auto: a }); },
+      onLimit: String(!st.free), onFree: String(st.free), onLimitShown: !st.free,
+      pickLimit: function () { self.setState({ free: false }); }, pickFree: function () { self.setState({ free: true }); },
+      openTotal: open({ kind: 'edit', id: 'total' }), askAll: open({ kind: 'stop', id: 'all' }), close: open(null),
+      doStop: function () { self.setState(dl.id === 'all' ? { all: true, dlg: null } : { off: st.off.concat(dl.id), dlg: null }); },
+      doResume: function () { self.setState({ all: false, off: (st.all ? P.map(function (x) { return x.id; }) : st.off).filter(function (x) { return x !== dl.id; }), dlg: null }); },
+      resumeAll: function () { self.setState({ all: false, off: [] }); },
+      noop: function (e) { if (e && e.preventDefault) e.preventDefault(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

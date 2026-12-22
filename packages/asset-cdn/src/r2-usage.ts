@@ -41,6 +41,12 @@ function usageQuery(includeMonth: boolean): string {
           sum { requests }
           dimensions { actionType }
         }
+        workers24h: workersInvocationsAdaptive(
+          limit: ${GROUP_LIMIT}
+          filter: { datetime_geq: $start24h, datetime_lt: $endDate }
+        ) {
+          sum { requests }
+        }
         ${bandwidthField('bandwidth24h', '$start24h')}
         ${includeMonth ? bandwidthField('bandwidthMonth', '$startMonth') : ''}
       }
@@ -108,7 +114,7 @@ async function fetchAnalytics(
   }
 }
 
-/** Read bucket-scoped R2 usage with an optional, separate Account Analytics Read token. */
+/** Read the bucket's R2 usage and the account's Worker requests with an optional Account Analytics Read token. */
 export async function r2UsageFromEnv(
   now: Date,
   source?: Record<string, string | undefined>,
@@ -135,6 +141,7 @@ export async function r2UsageFromEnv(
   return {
     egressBytes24h: groupTotal(account.bandwidth24h, 'bytesDownload'),
     requests24h: groupTotal(account.operations24h, 'requests'),
+    workerRequests24h: groupTotal(account.workers24h, 'requests'),
     egressBytesMonth: includeMonth ? groupTotal(account.bandwidthMonth, 'bytesDownload') : 0,
   };
 }

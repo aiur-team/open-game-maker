@@ -7,7 +7,13 @@ import { createServer } from 'node:http';
 import process from 'node:process';
 import { URL } from 'node:url';
 
-const state = { live: null, versions: {}, domains: [], calls: [] };
+const state = {
+  live: null,
+  versions: {},
+  domains: [],
+  calls: [],
+  addresses: { enabled: false, previews_enabled: true },
+};
 const created_on = '2026-12-22T00:00:00.000Z';
 const details = (id) => ({
   id,
@@ -28,7 +34,7 @@ async function addVersion(type, body) {
   return id;
 }
 
-/** What is not about one Worker: the account's workers.dev name, and the domains of its Workers. */
+/** What is not about one Worker: the account's workers.dev name (ffff… has none), and the domains of its Workers. */
 function account(method, path, body) {
   if (path === 'subdomain') return { subdomain: 'example' };
   if (method === 'GET') return state.domains;
@@ -60,7 +66,10 @@ async function answer(method, path, type, body) {
     return {
       deployments: [{ id: 'deployment', created_on, versions: [{ version_id: state.live, percentage: 100 }] }],
     };
-  if (path === '/subdomain') return { enabled: false, previews_enabled: true };
+  if (path === '/subdomain') {
+    if (method === 'POST') state.addresses = JSON.parse(body.toString());
+    return state.addresses;
+  }
   if (path === '/secrets') return [];
   return {};
 }
@@ -76,10 +85,10 @@ const server = createServer((req, res) => {
     const [, shared] = /\/workers\/(subdomain|domains.*)$/u.exec(pathname) ?? [];
     const body = globalThis.Buffer.concat(chunks);
     let result = shared
-      ? account(req.method, shared, body.toString())
+      ? !pathname.startsWith('/accounts/ffff') && account(req.method, shared, body.toString())
       : await answer(req.method, path ?? '', req.headers['content-type'], body);
     if (result && kind === 'workers')
-      result = { subdomain: { previews_enabled: true, preview_url_suffix: `-${name}.example.workers.dev` } };
+      result = { subdomain: { ...state.addresses, preview_url_suffix: `-${name}.example.workers.dev` } };
     if (result && kind === 'services')
       result = { default_environment: { environment: 'production', script: { last_deployed_from: 'wrangler' } } };
     writeFileSync(process.argv[2], JSON.stringify(state));
