@@ -113,6 +113,21 @@ describe('a player whose connection breaks', () => {
     expect(room.state.epoch).toBe(epoch);
   });
 
+  it('can end the match when the host has left it meanwhile, and lets the host in again', async () => {
+    const { room, host, guest, epoch } = await newMatch();
+    await drops(room, guest);
+    await host.leave();
+    await waitFor(() => seatOf(room, 'owner')?.forfeited === true, 'host gone');
+    expect(await rejectionCode(enter(room, 'owner'))).toBe('ROOM_FULL');
+
+    const back = await enter(room, 'guest');
+    expect(room.state).toMatchObject({ epoch, primarySeat: 1 });
+    back.send('net.end.request', { epoch });
+    await waitFor(() => room.state.epoch === '', 'match over');
+    await enter(room, 'owner');
+    expect(seatOf(room, 'owner')).toMatchObject({ connected: true, forfeited: false });
+  });
+
   it.each(['before the common stop', 'after it'])(
     'is not held up by his dead old connection, which the room drops %s',
     async (when) => {

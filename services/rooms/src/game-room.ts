@@ -538,6 +538,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       this.attachSession(grant.sub, client.sessionId);
       syncMembersFromSeats(this.state);
       this.lastSeenRev.set(grant.sub, this.lastSeenRev.get(grant.sub) ?? this.state.lastRev);
+      this.replacePrimary();
     }
     if (grant.role === 'owner' && !grant.deviceId) this.state.editorSessionId = client.sessionId;
     if (seat !== undefined) this.broadcastSeatEvent('net.seat.online', seat.seat);
@@ -928,7 +929,6 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private loseSeat(seat: SeatState, why: 'late' | 'left' | 'sent-out'): void {
     this.matchAwayHolds.delete(seat.userId);
     this.cancelRejoinTimer(seat.seat);
-    const wasPrimary = seat.seat === this.state.primarySeat;
     if (why !== 'sent-out') this.kept.remember(seat, why === 'left');
     if (this.state.epoch === '' && why !== 'sent-out') {
       freeSeat(seat, teamOf(seat.seat, this.teamsPolicy));
@@ -937,13 +937,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       forfeit(seat);
       this.broadcastSeatEvent('net.seat.forfeit', seat.seat);
     }
-    if (wasPrimary && this.state.epoch !== '') {
-      const next = electPrimary(this.state);
-      if (next !== undefined) {
-        this.state.primarySeat = next;
-        this.broadcast('net.primary', { epoch: this.state.epoch, seat: next });
-      }
-    }
+    this.replacePrimary();
     // Nobody is left to end this match, and it would keep out everybody who comes back.
     if (why === 'late' && this.state.epoch !== '' && nobodyPlays(this.state)) return this.endEpoch();
     this.broadcastSeats();
@@ -951,6 +945,15 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.prepareMatchWhenPositionsReady();
     this.resumeMatchWhenPrepared();
     this.resumeIfReady();
+  }
+
+  /** Only the primary seat can end a match. Given up while nobody else is connected, it goes to the first who comes back. */
+  private replacePrimary(): void {
+    if (this.state.epoch === '' || !this.state.seats[this.state.primarySeat]?.forfeited) return;
+    const next = electPrimary(this.state);
+    if (next === undefined) return;
+    this.state.primarySeat = next;
+    this.broadcast('net.primary', { epoch: this.state.epoch, seat: next });
   }
 
   private startEpoch(client: Client, force: boolean): void {
