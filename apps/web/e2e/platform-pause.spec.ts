@@ -130,7 +130,20 @@ for (const viewport of viewports) {
 
     await pauseDialog.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
-    await expect.poll(async () => Math.abs((await more.boundingBox())!.height - card!.height)).toBeLessThanOrEqual(1);
+    /* More grows down from the menu's own top edge until its whole list shows; held sideways, a phone has to scroll. */
+    const fits = viewport.height > 500;
+    await expect
+      .poll(async () => {
+        const box = (await more.boundingBox())!;
+        const hidden = await more.locator('.mf-body').evaluate((body) => body.scrollHeight - body.clientHeight);
+        return {
+          top: !fits || Math.abs(box.y - card!.y) <= 1,
+          grown: box.height >= card!.height - 1,
+          whole: !fits || hidden <= 1,
+          onScreen: box.y >= 0 && box.y + box.height <= viewport.height,
+        };
+      })
+      .toEqual({ top: true, grown: true, whole: true, onScreen: true });
     const menuRow = more.getByRole('group', { name: 'Menu' });
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
     for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
