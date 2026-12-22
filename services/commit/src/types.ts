@@ -52,6 +52,8 @@ export type GitHubInstallations = {
    * caller never mistakes "cannot prove" for "not installed".
    */
   installationLoginForUser(installationId: number, code: string): Promise<string | null>;
+  /** False when the App's OAuth client is not configured, so no account can be connected (#3876). */
+  canProveOwnership?: boolean;
 };
 
 export type OperationName = CommitOp['kind'];

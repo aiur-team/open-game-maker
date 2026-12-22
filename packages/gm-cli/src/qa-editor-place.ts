@@ -7,11 +7,14 @@ import {
   openEditor,
   press,
   restoreDesign,
+  SAVE_MS,
   until,
   type EditorRun,
 } from './qa-editor-run.js';
 import { placeOnScene, takesScenes } from './qa-editor-scene.js';
 import { backToEdit, openPlace, playShows } from './qa-editor-walk.js';
+
+type Point = { x: number; y: number };
 
 const NOT_BUILT = 'this version of the editor lacks the asset tools and cards for it';
 
@@ -21,30 +24,93 @@ const inFight = async ({ game }: EditorRun) => gameArena(await game.messages()).
 /** The things of a design by id: what a map keeps. */
 const entityIds = (doc: unknown) => Object.keys((doc as { entities?: object } | undefined)?.entities ?? {});
 
-/** Cards go on what the category shows: an arena, a level, a map scene, or a level and the scenes beside it. */
+/** Cards go on what the category shows: the running game, or a map scene where the category can have one open. */
 export async function placeAsset(run: EditorRun, place: EditorPlace): Promise<void> {
-  /* An open scene lies over the level and would take the card. The Scenes chip leaves one of the game's own open. */
+  if (takesScenes(place)) {
+    try {
+      await placeOnScene(run, place);
+    } finally {
+      await dropDraft(run);
+      await openEditor(run);
+    }
+    if (place.category.canvas === 'level')
+      run.add({
+        place: place.label,
+        step: 'place on the level without a scene',
+        status: 'not covered',
+        reason: 'the running game may take no pieces where it stands, so the check opens a scene for them',
+      });
+    return;
+  }
+  /* An open scene lies over the running game and would take the card. The Scenes chip leaves one of the game's own open. */
   if (new URL(run.page.url()).searchParams.has('scene')) {
     await openEditor(run);
     await openPlace(run, place);
   }
-  const dead = place.category.canvas !== 'scene' && (await placeInGame(run, place)) === 'dead';
-  /* Cards that nobody can press are one fault. A scene is still opened once then, for what else it shows. */
-  if (!takesScenes(place) || (dead && run.draft.known)) return;
-  try {
-    await placeOnScene(run, place, () => stageMiddle(run));
-  } finally {
-    await dropDraft(run);
-    await openEditor(run);
+  await placeInGame(run, place);
+}
+
+/** Where a card is tried, as parts of the stage: its middle first, then further and further out. */
+const TRIES = [0.5, 0.3, 0.7, 0.1, 0.9]
+  .flatMap((y, _, parts) => parts.map((x) => ({ x, y })))
+  .sort((a, b) => fromMiddle(a) - fromMiddle(b));
+function fromMiddle({ x, y }: Point) {
+  return Math.hypot(x - 0.5, y - 0.5);
+}
+
+/** The points of the stage to try that a press reaches: no bar, panel or button lies over them. */
+async function stageSpots({ page, panel, size }: EditorRun): Promise<Point[]> {
+  const box = await panel.boundingBox();
+  const right = box && box.x > size.width / 3 ? box.x : size.width;
+  const bottom = box && box.y > size.height / 3 ? box.y : size.height;
+  const spots = TRIES.map(({ x, y }) => ({ x: right * x, y: 60 + (bottom - 60) * y }));
+  const free = await page.evaluate(
+    (all) =>
+      all.map(
+        ({ x, y }) => !!document.elementFromPoint(x, y)?.closest('.ev-canvas .surface, canvas[aria-label="Map"]'),
+      ),
+    spots,
+  );
+  return spots.filter((_, index) => free[index]);
+}
+
+/**
+ * Picks a card and taps it onto the stage, on the first spot that takes it. The editor marks a spot it refuses, and then
+ * the next one gets its turn. An editor that does neither, or refuses them all, is at fault.
+ */
+export async function placeCard(
+  run: EditorRun,
+  card: Locator,
+  placed: () => Promise<boolean>,
+  ms = SAVE_MS,
+): Promise<Point> {
+  const { page } = run;
+  await press(card);
+  const spots = await stageSpots(run);
+  if (spots.length === 0) throw new Error('nothing was placed: no spot of the stage takes a press with a card in hand');
+  const mark = page.locator('.ev-canvas .gst[data-refused]');
+  for (const spot of spots) {
+    /* The mark of the last spot stays until the mouse has left the stage. */
+    await card.hover({ timeout: PRESS_MS });
+    await page.mouse.click(spot.x, spot.y);
+    let marked = 0;
+    const { taken } = await until('nothing was placed, and the editor did not refuse the spot', ms, async () => {
+      if (await placed()) return { taken: true };
+      /* The mark can come from the mouse on its way, before the press itself is answered. */
+      marked = (await mark.count()) ? marked + 1 : 0;
+      return marked > 1 && { taken: false };
+    });
+    if (taken) return spot;
   }
+  throw new Error(`nothing was placed: the editor refused all ${spots.length} spots that were tried`);
 }
 
 /**
  * Puts the first card on the stage and follows it into the running game. A fight is kept by the game alone; a thing
  * on a map is a saved change of the design.
  */
-async function placeInGame(run: EditorRun, place: EditorPlace): Promise<'dead' | undefined> {
-  const { panel, page } = run;
+async function placeInGame(run: EditorRun, place: EditorPlace): Promise<void> {
+  const { panel } = run;
   const skip = (step: string, reason: string) => run.add({ place: place.label, step, status: 'not covered', reason });
   const cards = panel.locator('.scr .tile[aria-pressed]');
   const card = cards.and(panel.locator(':enabled')).first();
@@ -64,39 +130,33 @@ async function placeInGame(run: EditorRun, place: EditorPlace): Promise<'dead' |
       });
     else skip('place a thing and Play', built ? 'it shows no cards' : NOT_BUILT);
     skip('change a placed thing and Play', 'nothing could be placed');
-    return dead ? 'dead' : undefined;
+    return;
   }
   const from = run.saves.length;
   const before = await run.api.design();
   const had = await inFight(run);
-  const spot = await stageMiddle(run);
-  let placed: true | undefined;
+  let spot: Point | undefined;
   try {
-    placed = await run.step(place.label, `place ${await card.getAttribute('aria-label')}`, async () => {
-      await press(card);
-      await page.mouse.click(spot.x, spot.y);
-      const landed = async () => (await inFight(run)) > had || run.saves[from] !== undefined;
-      return until('nothing was placed', built ? 20_000 : 8_000, landed).catch((error: unknown) => {
+    const landed = async () => (await inFight(run)) > had || run.saves[from] !== undefined;
+    const placed = await run.step(place.label, `place ${await card.getAttribute('aria-label')}`, () =>
+      placeCard(run, card, landed, built ? SAVE_MS : 8_000).catch((error: unknown) => {
         throw built ? error : new NotCovered(NOT_BUILT);
-      });
-    });
-    if (!placed) {
-      skip('change a placed thing and Play', 'nothing could be placed');
-      return undefined;
-    }
+      }),
+    );
+    spot = placed;
+    if (!placed) return skip('change a placed thing and Play', 'nothing could be placed');
     await run.step(place.label, 'Play has the placed thing', () => playShows(run, () => missingThing(run, from, had)));
     await run.step(place.label, 'back to Edit', () => backToEdit(run), false);
-    await run.step(place.label, 'change a placed thing and Play', () => changePlaced(run, spot));
+    await run.step(place.label, 'change a placed thing and Play', () => changePlaced(run, placed));
   } finally {
     const takeAway = async () => {
       await restoreDesign(run, before, from);
       /* A fight lives in the page alone: a fresh editor has none. */
       await openEditor(run);
     };
-    if (placed) await run.step(place.label, 'take the placed thing away', takeAway, false);
+    if (spot) await run.step(place.label, 'take the placed thing away', takeAway, false);
     else if (run.saves.length > from || (await inFight(run)) > had) await takeAway();
   }
-  return undefined;
 }
 
 async function missingThing(run: EditorRun, from: number, had: number): Promise<string | undefined> {
@@ -112,7 +172,7 @@ async function missingThing(run: EditorRun, from: number, had: number): Promise<
 }
 
 /** Opens the properties of the thing at a spot with the Edit tool, moves it a little there and follows that into Play. */
-async function changePlaced(run: EditorRun, spot: { x: number; y: number }): Promise<void> {
+async function changePlaced(run: EditorRun, spot: Point): Promise<void> {
   const { page, panel } = run;
   const tool: Locator = page.locator('.tools').getByRole('button', { name: 'Edit', exact: true });
   if (!(await tool.isVisible())) throw new NotCovered('this version of the editor has no Edit tool');
@@ -137,11 +197,3 @@ async function changePlaced(run: EditorRun, spot: { x: number; y: number }): Pro
 const hasNumber = (held: unknown, value: number): boolean =>
   held === value ||
   (typeof held === 'object' && held !== null && Object.values(held).some((one) => hasNumber(one, value)));
-
-/** The middle of the stage that neither the bar on top nor the panel covers. */
-async function stageMiddle({ panel, size }: EditorRun) {
-  const box = await panel.boundingBox();
-  const right = box && box.x > size.width / 3 ? box.x : size.width;
-  const bottom = box && box.y > size.height / 3 ? box.y : size.height;
-  return { x: right / 2, y: (bottom + 60) / 2 };
-}
