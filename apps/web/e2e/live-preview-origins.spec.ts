@@ -228,10 +228,11 @@ test('a preview plays under Tasks', async ({ world, device }) => {
   await page.goto(`${world.stack.appOrigin}/all`);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: /^Tasks, .* open$/u }).click();
+  /* A tap that waits for nothing. click() waits for two equal frames, and on a busy machine WebKit took over a minute. */
   await page
     .getByRole('dialog', { name: 'Tasks' })
     .getByRole('button', { name: /ticket 77/u })
-    .click();
+    .dispatchEvent('click');
   await expectGame(page, previewCard(page), world.stack);
 });
 
@@ -280,17 +281,18 @@ test('a link to one preview and a live build play on their pages', async ({ worl
 
 test('the pictures and clips of a review load', async ({ world: { stack, media }, device }) => {
   const page = await device();
-  const clips: [number, string | undefined][] = [];
-  page.on('response', (response) => {
-    if (response.url().startsWith(`${stack.assetOrigin}/blobs/sha256/${media.clip.slice(7)}`))
-      clips.push([response.status(), response.headers()['content-range']]);
-  });
   await page.goto(`${stack.appOrigin}/test-game/review`);
   const round = page.getByRole('region', { name: 'Review for ticket 78' });
   await expect.poll(() => round.locator('img').first().evaluate(naturalWidth)).toBeGreaterThan(0);
-  /* Safari asks for a clip in parts, and plays none from a server that sends the whole file each time. */
-  await round.locator('video').scrollIntoViewIfNeeded();
-  await expect.poll(() => clips).toContainEqual([206, expect.stringMatching(/^bytes 0-\d+\/\d+$/u)]);
+  const clip = round.locator('video');
+  await clip.scrollIntoViewIfNeeded();
+  await expect.poll(() => clip.evaluate((video: HTMLVideoElement) => video.currentTime)).toBeGreaterThan(0);
+  /* An iPhone asks for a clip in parts, and plays none from a server that sends the whole file each time. Other
+     browsers may start with the whole file, so the test asks for a part itself. */
+  const source = await clip.evaluate((video: HTMLVideoElement) => video.currentSrc);
+  expect(source).toContain(`${stack.assetOrigin}/blobs/sha256/${media.clip.slice(7)}`);
+  const part = await page.request.get(source, { headers: { range: 'bytes=0-1' } });
+  expect([part.status(), part.headers()['content-range']]).toEqual([206, expect.stringMatching(/^bytes 0-1\/\d+$/u)]);
 
   const url = `${stack.appOrigin}/blobs/sha256/${media.still.slice(7)}`;
   await ask(
