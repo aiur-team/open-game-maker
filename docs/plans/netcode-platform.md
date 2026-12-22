@@ -607,10 +607,12 @@ game that needs cross-seat order orders by `round` and by the event's own sequen
 | A seat drops | Marks `connected: false`, starts `playerReconnectSec = 30`, broadcasts | `net.seat.offline`; the sim pauses for everyone when `pauseOnDisconnect: true` (the default) |
 | A seat drops during the countdown | Cancels the start, returns the room to the ready check, keeps the epoch unset | `net.start.cancel`; no tick 0 exists yet, so nothing has to be rewound |
 | Seat returns inside the window | Validates the resume token, re-binds the seat | `net.seat.online`, `net.recovery` for that seat, and the sim resumes at the current tick |
-| Window expires | Marks `forfeited`, re-elects a primary if the seat held it, applies `forfeit` | `net.seat.forfeit` plus `net.primary` on re-election |
+| Window expires during a match | Marks `forfeited`, re-elects a primary if the seat held it, applies `forfeit` | `net.seat.forfeit` plus `net.primary` on re-election |
+| Window expires without a match | Empties the seat and keeps it for the same account (#3857) | `net.seats` without that player |
 | The primary's seat is forfeited | Re-elects the lowest connected seat | `net.primary`. Shared-state arbitration moves; no new snapshot is needed |
 | The creator leaves | Same as any seat (this replaces `end('host-left')` for v2 rooms) | `net.seat.offline` — the room no longer ends |
-| Every seat forfeited | `ended { reason: 'abandoned' }` | The room disposes after `idleDisposeSec` |
+| Every window of a match expires | Ends the match, and the room is a lobby again (#3857) | `net.epoch.end` |
+| The last player leaves on purpose | `ended { reason: 'abandoned' }` | The room is gone |
 
 `pauseOnDisconnect` defaults to `true` for the versus game; a co-op game sets it `false` and keeps simulating with the
 missing seat frozen. Both are room options in v2; the v1 behaviour stays for v1 rooms, including `host-left`.

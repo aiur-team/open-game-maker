@@ -6,6 +6,8 @@ import type { SaveContext } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
 import type { SaveSlotId } from '../../features/editor/hud/saves';
+import { roomNote } from '../../features/room/RoomEntry';
+import type { RoomSessionSnapshot } from '../../features/room/session';
 import { useGameSettings } from '../../features/settings/useGameSettings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
@@ -50,9 +52,7 @@ type PlatformHudProps = {
   paused: boolean;
   resumeDisabled?: boolean;
   checkpointing?: boolean;
-  pauseName?: string;
-  resumeAt?: number;
-  serverOffsetMs?: number;
+  room?: RoomSessionSnapshot;
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
@@ -110,9 +110,7 @@ export function PlatformHud({
   paused,
   resumeDisabled,
   checkpointing = false,
-  pauseName,
-  resumeAt,
-  serverOffsetMs = 0,
+  room,
   saveContext,
   saves,
   manualSaveSlots = false,
@@ -168,6 +166,8 @@ export function PlatformHud({
   );
   const [credits, setCredits] = useState<CreditsDocument>();
   const [creditsFailed, setCreditsFailed] = useState(false);
+  const resumeAt = room?.matchPause?.resumeAt;
+  const serverOffsetMs = room?.serverOffsetMs ?? 0;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!resumeAt) return;
@@ -520,7 +520,7 @@ export function PlatformHud({
           >
             {page === 'pause' ? (
               <PlayRoot
-                pauseName={pauseName}
+                note={roomNote(room, gameTitle ?? '')}
                 countdown={resumeAt ? Math.max(1, Math.ceil((resumeAt - (now + serverOffsetMs)) / 1000)) : undefined}
                 settings={settings}
                 onSettings={update}

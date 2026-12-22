@@ -12,7 +12,7 @@ import { SoundBlock } from './Sound';
  * and More are quiet circles under them. `data-part` names are the ones `gm design parity` measures.
  */
 export function PlayRoot({
-  pauseName,
+  note,
   countdown,
   settings,
   onSettings,
@@ -27,7 +27,7 @@ export function PlayRoot({
   onBug,
   onMore,
 }: {
-  pauseName?: string;
+  note?: string;
   countdown?: number;
   settings: PlayerSettings;
   onSettings(patch: Partial<PlayerSettings>): void;
@@ -45,7 +45,7 @@ export function PlayRoot({
   const [soundOpen, setSoundOpen] = useState(false);
   return (
     <>
-      {pauseName ? <p className="mf-note">Paused by {pauseName}</p> : null}
+      {note ? <p className="mf-note">{note}</p> : null}
       {countdown !== undefined ? (
         <p className="mf-note" aria-live="polite">
           {countdown}

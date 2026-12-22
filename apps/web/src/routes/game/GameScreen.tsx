@@ -2258,9 +2258,7 @@ export function GameScreen({
             }
             resumeDisabled={roomHeld || checkpointing}
             checkpointing={checkpointing}
-            pauseName={room.snapshot?.matchPause?.name}
-            resumeAt={room.snapshot?.matchPause?.resumeAt}
-            serverOffsetMs={room.snapshot?.serverOffsetMs}
+            room={room.snapshot}
             saveContext={{
               branch: saveBranch ?? branch,
               buildId: runningBuildId ?? frameSnapshot.buildId,
