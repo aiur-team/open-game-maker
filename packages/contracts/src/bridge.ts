@@ -35,6 +35,7 @@ import {
   netStartSchema,
   netStatePayloadSchema,
 } from './net.js';
+import { LIMITS_V2 } from './room.js';
 import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
 import { externalTextInputSchema, externalUrlRequestSchema } from './external-game.js';
 export { textEntryOptionsSchema } from './portable.js';
@@ -43,7 +44,18 @@ export { textEntryOptionsSchema } from './portable.js';
 export const SDK_PROTOCOL = 1;
 /** Host-side caps the OGM-021 bridge enforces; saves are routed separately. */
 export const BRIDGE_MAX_BYTES = 262_144;
-export const BRIDGE_MAX_MSGS_PER_S = 120;
+/**
+ * What a game and the app send each other anyway, and a second of play from everyone else in a full room. Dropped match
+ * messages make the games ask for repairs, and the app closes a game whose repairs then breach this limit too.
+ */
+export const BRIDGE_MAX_MSGS_PER_S =
+  120 +
+  (LIMITS_V2.maxPlayersCeiling - 1) *
+    (LIMITS_V2.inputsPerSec +
+      LIMITS_V2.statePerSec +
+      LIMITS_V2.checksumPerSec +
+      LIMITS_V2.timingPerSec +
+      LIMITS_V2.eventPerSec);
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
 

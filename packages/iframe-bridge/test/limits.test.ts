@@ -1,4 +1,4 @@
-import { BRIDGE_MAX_BYTES, BRIDGE_MAX_MSGS_PER_S } from '@ogm/contracts';
+import { BRIDGE_MAX_BYTES, BRIDGE_MAX_MSGS_PER_S, LIMITS_V2 } from '@ogm/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BridgeError } from '../src/errors.js';
@@ -26,7 +26,7 @@ describe('bridge limits', () => {
     expect(onMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts 120 messages, drops the 121st, then refills after one second', async () => {
+  it('accepts a second of messages, drops the next one, then refills after one second', async () => {
     const [local, peer] = ports();
     opened.push(local, peer);
     let now = 0;
@@ -40,6 +40,20 @@ describe('bridge limits', () => {
     now += 1000;
     peer.postMessage(JSON.stringify(message('refilled')));
     await vi.waitFor(() => expect(onMessage).toHaveBeenCalledTimes(BRIDGE_MAX_MSGS_PER_S + 1));
+  });
+
+  /* open-games #1528: four players' moves went over the limit, and the repairs that followed closed a player's game. */
+  it('carries a second of play from everyone else in a full room, beside the ordinary messages', async () => {
+    const [local, peer] = ports();
+    opened.push(local, peer);
+    const onMessage = vi.fn();
+    const bridge = attachPort(local, { validate, onMessage, now: () => 0 });
+    const others = LIMITS_V2.maxPlayersCeiling - 1;
+    const sent = 120 + others * (LIMITS_V2.inputsPerSec + LIMITS_V2.statePerSec);
+
+    for (let i = 0; i < sent; i += 1) peer.postMessage(JSON.stringify(message(`m${i}`)));
+    await vi.waitFor(() => expect(onMessage).toHaveBeenCalledTimes(sent));
+    expect(bridge.stats().dropped.rateLimited).toBe(0);
   });
 
   it('throws before posting an oversized outbound envelope', () => {

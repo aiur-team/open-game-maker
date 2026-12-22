@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toJSONSchema, type z } from 'zod';
 
 import {
+  BRIDGE_MAX_MSGS_PER_S,
   envelope,
   gameToHostSchema,
   hostToGameSchema,
@@ -356,4 +357,9 @@ describe('copies of OGM-050 shapes', () => {
   ] as const)('%s matches room.ts', (_name, copy, owner) => {
     expect(toJSONSchema(copy)).toEqual(toJSONSchema(owner));
   });
+});
+
+/* The app and the game each compile this number in, so nothing a game sends or declares can raise what the app takes. */
+it('limits a second of messages to one fixed number', () => {
+  expect(BRIDGE_MAX_MSGS_PER_S).toBe(827);
 });
