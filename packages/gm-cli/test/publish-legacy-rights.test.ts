@@ -50,14 +50,14 @@ function fixture(slug: string, repository = 'its-everdred/open-games') {
   writeFileSync(join(data, 'blocklist.txt'), '');
   const db = new DatabaseSync(join(data, 'ogm.sqlite3'));
   db.exec(`
-    CREATE TABLE games (slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private');
+    CREATE TABLE games (id TEXT, slug TEXT, github_path TEXT, github_owner TEXT, github_repo TEXT, repo_visibility TEXT, visibility TEXT DEFAULT 'private');
     CREATE TABLE user (name TEXT, email TEXT);
     CREATE TABLE allowed_users (email TEXT PRIMARY KEY, added_by TEXT);
     CREATE TABLE qa_users (email TEXT PRIMARY KEY);
   `);
   db.prepare(
-    "INSERT INTO games (slug, github_path, github_owner, github_repo, repo_visibility) VALUES (?, ?, NULL, NULL, 'private')",
-  ).run(slug, `games/${slug}`);
+    "INSERT INTO games (id, slug, github_path, github_owner, github_repo, repo_visibility) VALUES (?, ?, ?, NULL, NULL, 'private')",
+  ).run(`g_${slug}`, slug, `games/${slug}`);
   db.close();
   git(repo, 'init', '-q');
   git(repo, 'remote', 'add', 'origin', `https://github.com/${repository}.git`);

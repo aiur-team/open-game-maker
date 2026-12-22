@@ -11,6 +11,7 @@ import { releasesRoute } from './releases/route';
 import { versionsRoute } from './versions/route';
 import { AllowlistScreen } from './allowlist/AllowlistScreen';
 import { AssetScopeScreen } from './asset-scope/AssetScopeScreen';
+import { GameResources } from './GameResources';
 
 function GameEntry() {
   const { gameId } = useParams();
@@ -109,5 +110,6 @@ export const route: ScreenRoute = {
     mergeRoute,
     { path: 'assets', element: <AllowlistScreen /> },
     { path: 'assets/scope', element: <AssetScopeScreen /> },
+    { path: 'resources', element: <GameResources /> },
   ],
 };
