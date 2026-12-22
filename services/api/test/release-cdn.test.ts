@@ -75,14 +75,26 @@ it.each(Object.entries(waysBack))('uploads an older version before it goes live 
   expect(stored(list.files['index.html?frameObserver=2']!.key)).toContain(`<h1>${ids.build}</h1>`);
 });
 
-it.each(Object.entries(waysBack))('keeps the live version when that upload fails and %s', async (_why, goBack) => {
+// A store that is down must not keep a bad version live: the older one plays from the games host.
+it.each(Object.entries(waysBack))('goes live from this host when the store fails and %s', async (_why, goBack) => {
   const played = await world();
   played.store.put = () => Promise.reject(new Error('provider down'));
-  const response = await goBack(played);
-  expect(response.status).toBe(502);
-  expect(await response.json()).toMatchObject({ error: 'cdn_upload_failed' });
-  expect(played.live()).toBe(ids.build2);
+  expect((await goBack(played)).status).toBeLessThan(300);
+  expect(played.live()).toBe(ids.build);
+  expect(await played.store.head(buildRefKey(ids.game, ids.build))).toBeNull();
 });
+
+it.each(Object.entries(waysBack))(
+  'keeps the live version when the older one is damaged and %s',
+  async (_why, goBack) => {
+    const played = await world();
+    writeFileSync(join(played.deps.config.gamesRoot, ids.game, ids.build, 'index.html'), 'damaged');
+    const response = await goBack(played);
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({ error: 'cdn_object_file_mismatch' });
+    expect(played.live()).toBe(ids.build2);
+  },
+);
 
 it('still goes back to a build from before cache plans, which plays from the games host', async () => {
   const played = await world();

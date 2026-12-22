@@ -1,6 +1,18 @@
 import { useId, type ReactNode } from 'react';
 import { GlassCheckbox, GlassField, GlassTextarea } from '../../components/glass';
+import { scrollToMessage } from './scroll-to-message';
 import './re-review-checkbox.css';
+
+export const ADVANCE_PENDING = 'Answer saved. The phase advance is pending and will retry automatically.';
+
+/** What went wrong with an answer. It comes into sight, because it stands below the buttons. */
+export function ReviewAlert({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" ref={scrollToMessage}>
+      {children}
+    </p>
+  );
+}
 
 export function ReReviewCheckbox({
   checked,

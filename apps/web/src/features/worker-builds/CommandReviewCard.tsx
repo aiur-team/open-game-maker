@@ -10,7 +10,7 @@ import { creatorCommandsQueryKey, gameCommandsQueryKey } from '../commands-inbox
 import { letterOf, withoutLinks } from '../commands-inbox/review';
 import { GlassButton, GlassDialog, GlassOrb, GlassPane, GlassSegmented, GlassStatus } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { ReReviewCheckbox, ReviewNoteField } from './ReReviewCheckbox';
+import { ADVANCE_PENDING, ReReviewCheckbox, ReviewAlert, ReviewNoteField } from './ReReviewCheckbox';
 import { ReviewOptionMedia } from './ReviewOptionMedia';
 import { choiceLabel, commandChoice } from './decision-choice';
 import { isOriginal, matrixRows } from './review-matrix-rows';
@@ -445,8 +445,8 @@ export function CommandReviewCard({
           Ticket state: {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      {advanceFailed && <p role="alert">Answer saved. The phase advance is pending and will retry automatically.</p>}
+      {error && <ReviewAlert>{error}</ReviewAlert>}
+      {advanceFailed && <ReviewAlert>{ADVANCE_PENDING}</ReviewAlert>}
       {!readOnly && picking && picking.version === command.version && (
         <div onKeyDown={(event) => event.stopPropagation()}>
           <GlassDialog
