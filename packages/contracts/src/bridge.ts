@@ -17,8 +17,10 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
+import { SceneOpeningSchema } from './scene.js';
+import { sceneLoadedSchema, sceneRequestSchema, sceneResultSchema } from './scene-bridge.js';
+export { SCENE_LOADING_UNAVAILABLE } from './scene-bridge.js';
 import { screenReportSchema, screenTrackSchema } from './game-editor.js';
-import { SceneHeadSchema, SceneRefSchema } from './scene.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
   authorityModeSchema,
@@ -136,19 +138,7 @@ export const hostToGameSchema = z
     envelope('scene.apply', z.looseObject({ doc: z.unknown() })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
-    envelope(
-      'scenes.result',
-      z.union([
-        z.strictObject({
-          requestId: messageId,
-          ok: z.literal(true),
-          kind: z.literal('list'),
-          scenes: z.array(SceneRefSchema),
-        }),
-        z.strictObject({ requestId: messageId, ok: z.literal(true), kind: z.literal('read'), head: SceneHeadSchema }),
-        z.strictObject({ requestId: messageId, ok: z.literal(false) }),
-      ]),
-    ),
+    envelope('scenes.result', sceneResultSchema),
     /** Host-validated effective design; the host checks the sender's role before forwarding. */
     envelope(
       'design.apply',
@@ -156,7 +146,7 @@ export const hostToGameSchema = z
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
     /** Open the selected revision in an editing session. The game owns how it renders the document. */
-    envelope('editor.scene.load', SceneHeadSchema),
+    envelope('editor.scene.load', SceneOpeningSchema),
     envelope(
       'editor.arena',
       z.looseObject({
@@ -342,13 +332,7 @@ export const gameToHostSchema = z
     envelope('host.textEntry.open', textEntryOptionsSchema),
     envelope('host.external.openURL', externalUrlRequestSchema),
     envelope('host.external.textInput', externalTextInputSchema),
-    envelope(
-      'scenes.request',
-      z.union([
-        z.strictObject({ requestId: messageId, kind: z.literal('list') }),
-        z.strictObject({ requestId: messageId, kind: z.literal('read'), ref: SceneRefSchema }),
-      ]),
-    ),
+    envelope('scenes.request', sceneRequestSchema),
     envelope(
       'haptics.pulse',
       z.looseObject({
@@ -369,6 +353,10 @@ export const gameToHostSchema = z
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
+        /** `editor.scene.load` may carry a scene's `fields`. */
+        sceneFields: z.boolean().optional(),
+        /** `editor.scene.load` may ask for a run that holds the scene (`try`). */
+        sceneTry: z.boolean().optional(),
         /** The build answers `editor.track`. */
         screenTracking: z.boolean().optional(),
       }),
@@ -407,7 +395,7 @@ export const gameToHostSchema = z
     envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
     envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
-    envelope('editor.scene.loaded', editorOperationResult),
+    envelope('editor.scene.loaded', sceneLoadedSchema),
     envelope(
       'editor.panels.set',
       z.looseObject({
