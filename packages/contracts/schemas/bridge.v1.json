@@ -6441,6 +6441,7 @@
                       "additionalProperties": false
                     },
                     "maxPlayers": {},
+                    "lobbyInGame": {},
                     "assetBudgets": {},
                     "portable": {},
                     "overrides": {

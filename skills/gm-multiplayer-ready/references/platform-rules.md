@@ -8,3 +8,7 @@
   reaches a seat that should not see it (`view(recipient)` in the skill) (Kevin, 2026-11-05).
 - When the owner enters edit mode in a shared session, play pauses for that session; watchers see the changes as
   they happen but cannot edit (spec v0.4, v0.5 decisions).
+- A player who opens an invite link gets the app's room panel (players, Ready, Start, Exit) over the game until the
+  match starts. A game with its own lobby sets `"lobbyInGame": true` in `gm.manifest.json` and gets no panel. It must
+  then open that lobby itself as soon as `gm.net.inRoom` is true, a link included, with `setReady`, `requestStart` and
+  `leaveRoom` in it (core #3865).
