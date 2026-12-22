@@ -108,8 +108,8 @@ async function routes(page: Page) {
 }
 
 /** The arena game in the editor, with its cards. */
-export const openArena = (page: Page) =>
-  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'] }, routes });
+export const openArena = (page: Page, manifest: Record<string, unknown> = {}) =>
+  openShell(page, 'Goblin Cellar', { manifest: { capabilities: ['live-edit'], ...manifest }, routes });
 /** What the game itself has in its arena, and how far the creator's own run is. */
 export const arenaGame = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __arenaGame(): ArenaGameState }).__arenaGame());
@@ -126,6 +126,9 @@ export async function cell(page: Page, column: number, row: number): Promise<Poi
   const { x, y, width, height } = (await page.locator('.game-frame iframe').boundingBox())!;
   return { x: x + ((column + 0.5) / COLUMNS) * width, y: y + ((row + 0.5) / ROWS) * height };
 }
+export const tool = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name, exact: true });
+
 /** A real finger, which stays with what it came down on. */
 export async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);
@@ -135,5 +138,32 @@ export async function finger(page: Page) {
     down: (at: Point) => touch('touchStart', at),
     move: (at: Point) => touch('touchMove', at),
     up: () => touch('touchEnd'),
+  };
+}
+
+/** The creator's finger, or the mouse. */
+export async function creator(page: Page, touch: boolean) {
+  const { mouse } = page;
+  const hand = touch
+    ? await finger(page)
+    : {
+        async down({ x, y }: Point) {
+          await mouse.move(x, y);
+          await mouse.down();
+        },
+        move: ({ x, y }: Point) => mouse.move(x, y, { steps: 4 }),
+        up: () => mouse.up(),
+      };
+  return {
+    ...hand,
+    async tap(at: Point) {
+      await hand.down(at);
+      await hand.up();
+    },
+    async drag(from: Point, to: Point) {
+      await hand.down(from);
+      await hand.move(to);
+      await hand.up();
+    },
   };
 }

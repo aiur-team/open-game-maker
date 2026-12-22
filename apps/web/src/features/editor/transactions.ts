@@ -3,6 +3,7 @@ import {
   type DesignDoc,
   type EditorCommand,
   type Entity,
+  type GameManifest,
   type Patch,
   type Pose,
 } from '@ogm/contracts/browser';
@@ -105,6 +106,15 @@ export function createEntityIntent(doc: DesignDoc, entity: Entity, label: string
   validateIntentPatches(patches, inverse);
   return { label, beforeDoc: doc, commands: [command], patches, inverse, doc: apply(doc, patches) };
 }
+
+/** A thing the creator places in the level. */
+export const placedEntity = ({ view }: Pick<GameManifest, 'view'>, prefab: string, pose: Pose): Entity => ({
+  id: createStableId('e_'),
+  prefab,
+  level: prefab.startsWith('scenery:') ? 'main' : view,
+  origin: 'creator',
+  props: { pose },
+});
 
 /** A copied scenery entity needs a new scene item ID, derived from its new entity ID. */
 export function copyEntity(source: Entity, id: string): Entity {

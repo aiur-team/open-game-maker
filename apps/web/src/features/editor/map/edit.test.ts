@@ -1,11 +1,25 @@
 import type { SceneDoc, ScenePackAdapter } from '@ogm/contracts/browser';
 import { describe, expect, it } from 'vitest';
 
-import { duplicate, erase, historyOf, move, paint, record, redo, rotate, tileLayersFrontToBack, undo } from './edit';
+import {
+  duplicate,
+  erase,
+  historyOf,
+  move,
+  moveAll,
+  paint,
+  put,
+  record,
+  redo,
+  rotate,
+  tileLayersFrontToBack,
+  turnBy,
+  undo,
+} from './edit';
 
 const adapter: ScenePackAdapter = {
   id: 'test',
-  facings: (asset) => (asset === 'rock' ? ['E'] : ['E', 'N', 'W', 'S']),
+  facings: (asset) => (asset === 'rock' ? ['E'] : asset === 'gate' ? ['E', 'N', 'W'] : ['E', 'N', 'W', 'S']),
   placement: () => 'cell',
   snap: (point) => point,
   brushes: () => [],
@@ -64,6 +78,15 @@ describe('map edits', () => {
     // A rock drawn in one facing has no other picture to turn to.
     const rock = paint(scene(), adapter, 'decor', { x: 0, y: 0 }, 'rock');
     expect(rotate(rock, adapter, { layer: 'decor', cell: '0,0' })).toBe(rock);
+  });
+
+  it('turns by quarters clockwise, against the order in which the pack names them', () => {
+    const doc = paint(scene(), adapter, 'decor', { x: 0, y: 0 }, 'gate');
+    const facing = (cell: string, clockwise: number) =>
+      turnBy(doc, adapter, { layer: 'decor', cell }, clockwise).layers.decor!.tiles![cell]!.facing;
+    expect([90, 180, 270, 360, -90, 130].map((angle) => facing('1,1', angle))).toEqual(['S', 'W', 'N', 'E', 'N', 'S']);
+    // One that is drawn in three ways goes around in three steps.
+    expect([90, 180, 270].map((angle) => facing('0,0', angle))).toEqual(['W', 'N', 'E']);
   });
 
   it('erases and duplicates beside the original', () => {
@@ -131,4 +154,33 @@ describe('history', () => {
     expect(redo(history)).toBe(history);
     expect(undo(historyOf(a))).toEqual(historyOf(a));
   });
+});
+
+it('moves pieces together, each into the cell that the one before it leaves, or none of them', () => {
+  const doc = paint(scene(), adapter, 'decor', { x: 0, y: 1 }, 'rock');
+  const both = ['0,1', '1,1'].map((cell) => ({ layer: 'decor', cell }));
+  const shown = (moved = moveAll(doc, adapter, both, { x: 1, y: 0 })!) => [
+    moved.refs.map(({ cell }) => cell),
+    Object.entries(moved.doc.layers.decor!.tiles!).map(([cell, { asset }]) => `${asset} ${cell}`),
+  ];
+  expect(shown()).toEqual([['1,1', '2,1'], expect.arrayContaining(['rock 1,1', 'chest 2,1'])]);
+  const right = moveAll(doc, adapter, both, { x: 1, y: 0 })!;
+  const back = moveAll(right.doc, adapter, right.refs, { x: -1, y: 0 });
+  expect(shown(back)).toEqual([['0,1', '1,1'], expect.arrayContaining(['rock 0,1', 'chest 1,1'])]);
+  expect(moveAll(doc, adapter, both, { x: 2, y: 0 })).toBeUndefined();
+  expect(moveAll(right.doc, adapter, [right.refs[0]!], { x: 1, y: 0 })).toBeUndefined();
+});
+
+it('puts a piece on the layer its pack gives it, and only where it can be', () => {
+  const doc = scene();
+  const on = (layer: string) => ({ adapter, layerFor: () => layer });
+  const floor = { layer: 'floor', cell: '2,2' };
+  const put22 = put(doc, on('floor'), { x: 2, y: 2 }, 'ground')!;
+  expect(put22.ref).toEqual(floor);
+  expect(put22.doc.layers.floor!.tiles!['2,2']).toEqual({ asset: 'ground', facing: 'E' });
+  // It is there already: the piece is known, and the document stays the same one.
+  expect(put(put22.doc, on('floor'), { x: 2, y: 2 }, 'ground')).toEqual({ doc: put22.doc, ref: floor });
+  expect(put(put22.doc, on('floor'), { x: 2, y: 2 }, 'ground')!.doc).toBe(put22.doc);
+  expect(put(doc, on('floor'), { x: 3, y: 0 }, 'ground')).toBeUndefined();
+  expect(put(doc, on('roof'), { x: 1, y: 0 }, 'ground')).toBeUndefined();
 });

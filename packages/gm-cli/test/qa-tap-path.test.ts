@@ -29,4 +29,13 @@ describe('game title tap path', () => {
       'invalid normalized canvas tap coordinates',
     );
   });
+
+  it.each(['type:', 'type: Kevin', 'type:-1', 'type:a@b', 'type:Zoë', `type:${'a'.repeat(25)}`])(
+    'types only a short plain text, not "%s"',
+    async (step) => {
+      const nowhere = {} as Parameters<typeof tapGameStep>[0];
+      const frame = {} as Parameters<typeof tapGameStep>[1];
+      await expect(tapGameStep(nowhere, frame, step, 3000)).rejects.toThrow('type: takes up to 24 plain letters');
+    },
+  );
 });
