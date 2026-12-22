@@ -22,7 +22,7 @@ import type {
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
 import { asBrowserItem, browserAllowed, browserPage, isAllowed, type AllowlistResult, type BrowseParams } from './data';
-import { countVotes, useLocalReviews } from './local-reviews';
+import { countVotes, shared, useLocalReviews } from './local-reviews';
 import { categoryTaxonomyThumbnail, globalTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 
@@ -323,11 +323,10 @@ export function AssetBrowser({
             (item.state === 'allowed' ? 'want' : item.state === 'disliked' ? 'avoid' : undefined)),
       note: reviews[item.id]?.note ?? item.dislike?.note,
     }));
-    const first = current[0];
     return {
       title,
-      vote: first && current.every(({ vote }) => vote === first.vote) ? first.vote : undefined,
-      note: first && current.every(({ note }) => note === first.note) ? first.note : undefined,
+      vote: shared(current.map(({ vote }) => vote)),
+      note: shared(current.map(({ note }) => note)),
       canAllow: items.every((item) => item.canAllow !== false),
       readOnly: sendingReviews,
       previews: reviewPreviews(items),
@@ -485,18 +484,10 @@ export function AssetBrowser({
         }
         choose(next, albumScope);
       });
-    const ratings = [...knownIds].map((id) =>
+    /* An album has a rating of its own once every track in it is known. */
+    const ratings = [...(knownIds.size === count ? knownIds : [])].map((id) =>
       onSoundRate ? soundRatings?.[id] : { kind: reviews[id]?.vote ?? undefined, note: reviews[id]?.note },
     );
-    const firstRating = ratings[0];
-    const initialVote =
-      knownIds.size === count && ratings.every((rating) => rating?.kind === firstRating?.kind)
-        ? firstRating?.kind
-        : undefined;
-    const initialNote =
-      knownIds.size === count && ratings.every((rating) => rating?.note === firstRating?.note)
-        ? firstRating?.note
-        : undefined;
     return {
       ...album,
       count,
@@ -508,8 +499,8 @@ export function AssetBrowser({
         onSoundRate || localReviewEnabled
           ? {
               title: album.title,
-              vote: initialVote,
-              note: initialNote,
+              vote: shared(ratings.map((rating) => rating?.kind)),
+              note: shared(ratings.map((rating) => rating?.note)),
               canAllow: true,
               readOnly: soundReviewsLocked || sendingReviews,
               selection: { label: `Select all of ${album.title}`, pressed, onToggle },
