@@ -97,7 +97,12 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
     const levelGone = Object.keys(from.doc.entities).length === 0;
     /** When he last changed it, not counting what he took back before the next release or build. */
     const changed = (name: string) => {
-      const other = seen.findIndex((then) => !isDeepStrictEqual(then.shown.get(name), before.get(name)));
+      const [thing = '', what = 'thing'] = name.split(' ');
+      // The values of a thing that he removed and brought back are not his by that. They are as the files have them.
+      const follows = files.has(thing) && !['thing', 'place', 'depth'].includes(what);
+      const same = ({ shown }: (typeof seen)[number]) =>
+        isDeepStrictEqual(shown.get(name), before.get(name)) || (follows && !shown.has(thing));
+      const other = seen.findIndex((then) => !same(then));
       return (other === 0 ? his : seen.at(other < 0 ? -1 : other - 1)!.his).get(name) ?? -1;
     };
     const onThis = (name: string) => changed(name) > present.arrived;
