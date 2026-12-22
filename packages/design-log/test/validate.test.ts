@@ -34,6 +34,31 @@ describe('validateValue', () => {
     expect(validateValue(music, { id: '../music' })).toEqual({ ok: false, reason: 'type' });
     expect(validateValue(music, { id: 't3:game/music' })).toEqual({ ok: true });
   });
+  it('takes a list of different picks for a pool, and none when the pool is empty', () => {
+    const pool: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'music', list: true } };
+    const track = { id: 't1:music/track@1' };
+    expect(validateValue(pool, [track, { id: 't3:game/music' }])).toEqual({ ok: true });
+    expect(validateValue(pool, [])).toEqual({ ok: true });
+    expect(validateValue(pool, [track, { id: 't1:music/other@1' }, track])).toEqual({ ok: false, reason: 'duplicate' });
+    for (const value of [track, null, [track, null], [track, { id: '../music' }], [{ ...track, clip: 'Slash' }]])
+      expect(validateValue(pool, value)).toEqual({ ok: false, reason: 'type' });
+    // Two clips of one model are two picks.
+    const attacks: ControlDecl = { ...toggle, widget: { kind: 'asset', assetKind: 'animation', list: true } };
+    const slash = { id: 't3:game/hero', clip: 'Slash' };
+    expect(validateValue(attacks, [slash, { ...slash, clip: 'Stab' }])).toEqual({ ok: true });
+    expect(validateValue(attacks, [slash, { ...slash }])).toEqual({ ok: false, reason: 'duplicate' });
+  });
+  it('lets a single music or sfx slot play nothing, but never an animation slot', () => {
+    const slot = (assetKind: 'animation' | 'music' | 'sfx'): ControlDecl => ({
+      ...toggle,
+      widget: { kind: 'asset', assetKind },
+    });
+    expect(validateValue(slot('music'), null)).toEqual({ ok: true });
+    expect(validateValue(slot('sfx'), null)).toEqual({ ok: true });
+    expect(validateValue(slot('animation'), null)).toEqual({ ok: false, reason: 'type' });
+    expect(validateValue(slot('music'), [])).toEqual({ ok: false, reason: 'type' });
+    expect(validateValue(toggle, null)).toEqual({ ok: false, reason: 'type' });
+  });
   it('checks primitive type, range, step, and declared options', () => {
     expect(validateValue(slider, 15)).toEqual({ ok: false, reason: 'range' });
     expect(validateValue(slider, 1.25)).toEqual({ ok: false, reason: 'range' });
