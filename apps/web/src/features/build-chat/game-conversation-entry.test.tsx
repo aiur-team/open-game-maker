@@ -1,4 +1,5 @@
 import type { AiurComposer as Composer } from '@aiur/conversation';
+import { Dictation } from '@ogm/voice-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -45,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -83,8 +85,9 @@ async function send(text: string) {
 }
 
 it.each(['editor', 'dock'] as const)(
-  'sends a greeting from the %s to a private thread and reloads it',
+  'offers voice in the %s, sends a greeting to its private thread and reloads it',
   async (entry) => {
+    vi.spyOn(Dictation, 'isSupported').mockReturnValue(true);
     let stored: GameConversationTurn | undefined;
     let respond: (() => void) | undefined;
     api.mockImplementation((path: string, init: { method?: string; json?: { requestId: string; message: string } }) => {
@@ -121,6 +124,8 @@ it.each(['editor', 'dock'] as const)(
     });
 
     const view = openChat(entry);
+    const mic = document.querySelector('aiur-composer')!.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+    await waitFor(() => expect(mic.hidden).toBe(false));
     let sent: Promise<unknown>;
     await act(async () => {
       sent = send('hi');
@@ -143,24 +148,22 @@ it.each(['editor', 'dock'] as const)(
     expect(await screen.findByText(stored!.reply!)).toBeVisible();
     expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
     const writes = api.mock.calls.filter(([, init]) => init?.method === 'POST').map(([path]) => path);
-    expect(writes.sort()).toEqual((entry === 'editor' ? [scope, '/voice/token'] : [scope]).sort());
-    if (entry === 'editor') {
-      expect(api).toHaveBeenCalledWith(
-        '/voice/token',
-        expect.objectContaining({
-          method: 'POST',
-          json: {
-            target: {
-              kind: 'game_conversation',
-              game_id: 'g_1',
-              branch_id: 'main',
-              creator_id: 'creator',
-              session_id: expect.any(String),
-            },
+    expect(writes.sort()).toEqual([scope, '/voice/token'].sort());
+    expect(api).toHaveBeenCalledWith(
+      '/voice/token',
+      expect.objectContaining({
+        method: 'POST',
+        json: {
+          target: {
+            kind: 'game_conversation',
+            game_id: 'g_1',
+            branch_id: 'main',
+            creator_id: 'creator',
+            session_id: expect.any(String),
           },
-        }),
-      );
-    }
+        },
+      }),
+    );
 
     view.unmount();
     openChat(entry);
