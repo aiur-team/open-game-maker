@@ -86,7 +86,6 @@ import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
 import { useSession } from '../../lib/api/session';
-import { useAdminMe } from '../admin/api';
 import { energyRefusalText } from '../../features/energy/api';
 import type { SnapPrefs } from '../../features/editor/SnapPrefs';
 import {
@@ -107,7 +106,8 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
-import { gameUncreated, NoEditorStage, untilFirstBuild, untilCreated } from './no-editor';
+import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
+import { useAccessChecks } from './access-checks';
 import { useEntryHold } from './entry-hold';
 import { EditPlayBar, GameEditWorkspace, useEditorFrameMode } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
@@ -139,7 +139,7 @@ import { UpdateIndicator } from './UpdateIndicator';
 import { GameExtras, gameExtraElements, type GameExtraProps } from './extras';
 import './game.css';
 import './game-prototype.css';
-import { useCapability, useCreatorCapability } from '../../lib/api/capability';
+import { useCreatorCapability } from '../../lib/api/capability';
 
 const initialFrameState: GameFrameState = { bridgeState: 'connecting', dropped: 0 };
 
@@ -175,7 +175,6 @@ export function GameScreen({
   onEntryReady,
 }: { holdingList?: boolean; onEntryReady?: (result: 'ready' | 'denied') => void } = {}) {
   const creatorCapability = useCreatorCapability();
-  const account = useCapability();
   const queryClient = useQueryClient();
   const { gameId = '' } = useParams();
   const { pathname } = useLocation();
@@ -228,14 +227,7 @@ export function GameScreen({
   const playerId = session?.user?.id ?? '';
   /* Set once the coming-soon decision is made below; only that page polls for the creation and the first build. */
   const awaitingEditor = useRef(false);
-  const game = useQuery({
-    queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
-    queryFn: () => getGame(gameId),
-    enabled: gameId !== '',
-    // Entry waits for fresh access data even when the last visit left a fresh cache entry.
-    refetchOnMount: 'always',
-    refetchInterval: (query) => untilCreated(awaitingEditor.current, query.state.data),
-  });
+  const { account, game, me } = useAccessChecks(gameId, awaitingEditor);
   // A loading-art refresh can fail without changing the active frame's access or build.
   const hasPendingLogo = game.isFetchedAfterMount && !game.isError && game.data?.logoStatus === 'pending';
   const loadingArt = useQuery({
@@ -249,7 +241,6 @@ export function GameScreen({
     refetchInterval: ({ state }) =>
       !state.data || state.data.logoStatus === 'pending' ? LOADING_LOGO_REFRESH_MS : false,
   });
-  const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';
   const verified =
     Boolean(session?.user?.id) && !me.isError && me.attested !== false && me.data?.user?.id === session?.user?.id;
@@ -509,8 +500,8 @@ export function GameScreen({
     activeSnapshot !== undefined &&
     activeSnapshot.buildId !== requestedBuild;
   const noBuild = !pinnedSnapshot && activeSnapshot?.buildId === NO_BUILD_ID;
-  /* No design loads without the account check, so a failed check must end the loading screen too (#3767). */
-  const designLoadFailed = !pinnedSnapshot && (design.isError || me.isError) && activeSnapshot === undefined;
+  /* The design request has no time limit, so a failed account check must end the loading screen too (#3767). */
+  const designLoadFailed = !pinnedSnapshot && (design.isError || !!me.error) && activeSnapshot === undefined;
   const openingScene =
     mode === 'edit' &&
     sceneSelection !== null &&
@@ -2609,7 +2600,7 @@ export function GameScreen({
           code={frameState.errorCode}
           onRetry={() => {
             if (game.isError) void game.refetch();
-            if (me.isError) void me.refetch();
+            if (me.error) void me.refetch();
             if (account.isError) void account.refetch();
             if (designLoadFailed && design.isError) void design.refetch();
             if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();

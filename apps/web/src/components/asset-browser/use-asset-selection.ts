@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { Asset } from '../../routes/catalogue/api';
 import type { AssetBrowserItem, AssetBrowserVote } from '../glass/asset-browser/types';
@@ -26,6 +26,12 @@ type GroupOptions = {
   toItem(asset: Asset): AssetBrowserItem;
   onNotice(text: string): void;
 };
+/** The thumb chosen for the whole selection until it is applied; null takes the current one away. */
+type Vote = AssetBrowserVote | null | undefined;
+/** Set by a screen that keeps the thumb after the browser closes, as it keeps the selection. */
+export const SelectionVoteContext = createContext<readonly [Vote, Dispatch<SetStateAction<Vote>>] | undefined>(
+  undefined,
+);
 type Options = GroupOptions & {
   initial: readonly AssetBrowserItem[];
   onChange?(items: readonly AssetBrowserItem[]): void;
@@ -113,7 +119,8 @@ export function useAssetSelection(options: Options) {
   const { selecting, knownIds, withGroup, cancel } = useAssetGroups(options);
   const [selected, setSelected] = useState(initial);
   const latest = useRef(selected);
-  const [vote, setVote] = useState<AssetBrowserVote | null>();
+  const ownVote = useState<Vote>();
+  const [vote, setVote] = useContext(SelectionVoteContext) ?? ownVote;
   // The list each asset was picked from.
   const origins = useRef(new Map<string, string>());
   // For each list still loading, what was unchecked since: that must not come back when the list arrives.
@@ -182,7 +189,6 @@ export function useAssetSelection(options: Options) {
   return {
     selected,
     selecting,
-    /** The thumb chosen for the whole selection until it is applied; null takes the current one away. */
     vote,
     setVote,
     toggle,
