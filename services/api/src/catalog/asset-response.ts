@@ -17,6 +17,12 @@ export function tileThumbnail({ id, kind }: Pick<CatalogAsset, 'id' | 'kind'>): 
   return `/api/catalog/assets/${encodeURIComponent(id)}/media/tile${kind !== 'model' ? '?pixel=1' : ''}`;
 }
 
+/** A contact sheet is no cover: an audio pack's holds only waveforms, and the app draws its own art instead (#1693). */
+export function audioCover(asset?: CatalogAsset): string | undefined {
+  const { thumb, specimen, diorama } = asset?.previews ?? {};
+  return asset && (thumb ?? specimen ?? diorama) ? tileThumbnail(asset) : undefined;
+}
+
 export function tileAsset(asset: CatalogAsset) {
   return {
     id: asset.id,

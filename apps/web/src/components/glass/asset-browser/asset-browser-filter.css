@@ -96,6 +96,11 @@
   height: 44px;
   background: transparent;
 }
+.asset-browser-filter-sheet .asset-browser-audio-art {
+  justify-self: start;
+  width: 44px;
+  border-radius: 10px;
+}
 .asset-browser-filter-sheet .asset-browser-pack-thumb img {
   inset: 0 auto auto 0;
   width: 44px;

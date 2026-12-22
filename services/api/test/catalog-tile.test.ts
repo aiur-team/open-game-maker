@@ -536,6 +536,9 @@ it.each([false, true])('authenticates and scopes browser samples (SQLite: %s)', 
     expect((await f.app.request(sample.previews.thumb)).status).toBe(401);
     const leaf = await post({ path: ['visual'], allowed, results: true });
     expect((await leaf.json()).assets.map((asset: { id: string }) => asset.id)).toEqual([f.card.id]);
+    const uncounted = await (await post({ path: ['visual'], allowed, results: true, includeFacets: false })).json();
+    expect(uncounted.assets.map((asset: { id: string }) => asset.id)).toEqual([f.card.id]);
+    expect(uncounted.packs).toEqual({});
     const excluded = await post({ path: [], allowed: { ...allowed, excluded: [f.card.id] } });
     expect((await excluded.json()).categories).toEqual([]);
   } finally {

@@ -5,6 +5,7 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { GlassCheckbox } from '../GlassForms';
+import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
 import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import './asset-browser-filter.css';
 import type { AssetBrowserFacet, AssetBrowserImage, AssetBrowserPackFilter, AssetBrowserPackOption } from './types';
@@ -45,7 +46,17 @@ function PackThumbImage({ image, onError }: { image: AssetBrowserImage; onError(
 }
 
 /** One picture for a single match, two stacked for a pack with more. Loads only when its row is on screen. */
-function PackThumb({ id, single, loadImages }: { id: string; single: boolean; loadImages?: LoadImages }) {
+function PackThumb({
+  id,
+  artKey,
+  single,
+  loadImages,
+}: {
+  id: string;
+  artKey?: string;
+  single: boolean;
+  loadImages?: LoadImages;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
   const [images, setImages] = useState<readonly AssetBrowserImage[]>([]);
@@ -77,7 +88,7 @@ function PackThumb({ id, single, loadImages }: { id: string; single: boolean; lo
   const shown = images.filter(({ src }) => !failed?.has(src)).slice(0, single ? 1 : 2);
   return (
     <span ref={ref} className="asset-browser-pack-thumb" data-stack={shown.length > 1 || undefined} aria-hidden="true">
-      {!shown.length && <CatalogueIcon name="pack" />}
+      {!shown.length && (artKey ? <AssetBrowserAudioArt artKey={artKey} /> : <CatalogueIcon name="pack" />)}
       {shown.map((image) => (
         <PackThumbImage
           key={image.src}
@@ -119,6 +130,7 @@ function PackChecks({
               <span className="asset-browser-pack-check-label">
                 <PackThumb
                   id={option.id}
+                  artKey={option.artKey}
                   single={single(option)}
                   loadImages={option.preview === false ? undefined : filter.loadImages}
                 />

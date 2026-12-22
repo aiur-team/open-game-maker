@@ -110,7 +110,13 @@ it('pictures each pack from its own matches in the open category', async () => {
       '/api/catalog/dame.webp',
     ]),
   );
-  expect(requests).toContainEqual({ path: ssi, packs: ['knights'], results: true, includeWaveforms: false });
+  expect(requests).toContainEqual({
+    path: ssi,
+    packs: ['knights'],
+    results: true,
+    includeWaveforms: false,
+    includeFacets: false,
+  });
 });
 
 it('shows an album cover once, not stacked on itself', async () => {

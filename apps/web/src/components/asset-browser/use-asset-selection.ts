@@ -42,7 +42,7 @@ async function loadGroup(
   signal: AbortSignal,
 ): Promise<GroupItems | 'changed' | 'too many'> {
   if (group.items.length >= group.count) return new Map(group.items.map((item) => [item.id, item]));
-  const input: BrowseParams = { ...browse, results: true, includeWaveforms: false };
+  const input: BrowseParams = { ...browse, results: true, includeWaveforms: false, includeFacets: false };
   if (group.packId) input.packs = [group.packId];
   const items = new Map<string, AssetBrowserItem>();
   const requested = new Set<string>();

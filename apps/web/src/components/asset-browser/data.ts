@@ -27,6 +27,8 @@ export type BrowseParams = {
   editorStyle?: string;
   results?: boolean;
   includeWaveforms?: false;
+  /** Leave out the counts, so the server stops reading once the page is full. */
+  includeFacets?: false;
   facetsOnly?: boolean;
 };
 export type BrowserNode = { id: string; label: string };

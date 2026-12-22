@@ -57,7 +57,7 @@ export function usePackFilter({
         queryKey: ['asset-browser-pack-images', previewKey, id],
         queryFn: async () => {
           const page = await browserPage(
-            { ...scope, packs: [id], results: true, includeWaveforms: false },
+            { ...scope, packs: [id], results: true, includeWaveforms: false, includeFacets: false },
             undefined,
             signal,
           );
@@ -93,6 +93,7 @@ export function usePackFilter({
         shortLabel: shorten ? packShortLabel(title(id)) : undefined,
         count: counts[id],
         selected: packs.includes(id),
+        artKey: browse.path[0] === 'audio' ? id : undefined,
       })),
       ...(withTag ? [{ id: tabletop, label: 'Tabletop assets', selected: tagged, preview: false }] : []),
     ],

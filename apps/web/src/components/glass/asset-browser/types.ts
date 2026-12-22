@@ -128,6 +128,8 @@ export type AssetBrowserPackOption = {
   selected: boolean;
   /** Set false for an option that is not a pack, so it keeps its icon. */
   preview?: boolean;
+  /** Set for an audio pack, which gets the same generated art as its album when it has no cover. */
+  artKey?: string;
 };
 export type AssetBrowserPackFilter = {
   label: string;
