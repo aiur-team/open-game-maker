@@ -1,4 +1,4 @@
-import { chmodSync, lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -36,15 +36,32 @@ function restoreDirectoryAccess(dir: string): void {
   }
 }
 
+/**
+ * Remove a whole tree, or throw. A test can end with file work it never awaited still queued. If that takes away an
+ * entry `rmSync` is about to delete, Node 24 stops there and reports success; if it adds one, `rmSync` can throw
+ * ENOTEMPTY. Nothing new can be queued while this thread is busy, so each queued operation spoils at most one pass.
+ */
+function removeTree(dir: string): void {
+  for (let pass = 0; pass < 100; pass += 1) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOTEMPTY') throw error;
+    }
+    if (!existsSync(dir)) return;
+  }
+  throw new Error(`Temporary test directory is still being written to: ${dir}`);
+}
+
 /** Remove an owned fixture even if a timed-out test left a directory read-only. */
 export function removeTestTempDir(dir: string): void {
   try {
-    rmSync(dir, { recursive: true, force: true });
+    removeTree(dir);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'EACCES' && code !== 'EPERM') throw error;
     restoreDirectoryAccess(dir);
-    rmSync(dir, { recursive: true, force: true });
+    removeTree(dir);
   }
 }
 
