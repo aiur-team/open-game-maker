@@ -100,24 +100,34 @@ export const TEXT_ENTRY_CSS = `
   max-width: 716px;
   margin: auto;
   padding: 6px 0 16px;
+  container-type: inline-size;
 }
+/* When the slots don't fit, the gaps close first, then the slots narrow with their letters. Below 24px the row scrolls.
+   The row needs its own width: WebKit sizes a centred one by its letters (#3650). */
 .ogm-text-entry-slots {
+  --te-gaps: max(1, var(--te-slots) - 1);
+  --te-gap: clamp(4px, (100cqi - var(--te-slots) * var(--te-slot-width)) / var(--te-gaps), 10px);
+  --te-slot: clamp(24px, (100cqi - var(--te-gaps) * 4px) / var(--te-slots), var(--te-slot-width));
   display: flex;
-  gap: 10px;
-  max-width: 100%;
+  gap: var(--te-gap);
+  width: 100%;
   overflow-x: auto;
   scrollbar-width: thin;
 }
 .ogm-text-entry-slot {
   display: grid;
   place-items: center;
-  flex: 0 0 var(--te-slot-width);
+  flex: 0 0 var(--te-slot);
+  width: var(--te-slot);
   height: var(--te-slot-height);
   border-radius: 14px;
   background: var(--te-card-gloss), var(--te-card-fill);
-  font: 700 40px/1 var(--te-display);
+  font: 700 min(40px, calc(var(--te-slot) * .8))/1 var(--te-display);
   white-space: pre;
 }
+/* Centred by its margins, so a row that scrolls still starts at the first letter. */
+.ogm-text-entry-slot:first-child { margin-left: auto; }
+.ogm-text-entry-slot:last-child { margin-right: auto; }
 .ogm-text-entry-slot[data-caret] { box-shadow: inset 0 -4px 0 var(--te-go); }
 .ogm-text-entry-grid {
   display: grid;
