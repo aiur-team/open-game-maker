@@ -23,7 +23,8 @@ import { asUser, demoteToPlayer, installUsers, makeApp } from '../helpers.js';
 import { browserFetch } from '../saves-web-client.fixture.js';
 import { builtFiles, CHECK_ID, completeRun, ids, manifest, SHA, world } from './fixtures.js';
 
-// The map maker's sounds need a browser.
+// The map maker listens on the browser's window, and its sounds need a browser.
+vi.hoisted(() => vi.stubGlobal('window', new EventTarget()));
 vi.mock('../../../../apps/web/src/lib/sound', () => ({ cue: () => undefined }));
 
 afterEach(() => {
