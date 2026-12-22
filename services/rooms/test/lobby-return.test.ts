@@ -280,13 +280,15 @@ describe('what a page that comes back is told', () => {
       order.push(message.seats.some((seat) => seat.userId === 'guest') ? 'back' : 'gone'),
     );
     await goAway(room, guest, 'guest');
-    const back = await enter(room, 'guest');
     const tables: string[][] = [];
-    back.onMessage('*', (type, message: { seats?: { userId: string }[] }) => {
-      // A page listens only from its welcome on.
-      if (type === 'welcome') tables.length = 0;
-      if (type === 'net.seats') tables.push(message.seats!.map(({ userId }) => userId).filter(Boolean));
-    });
+    await connect(harness.testServer, room, 'guest', 'player', (back) =>
+      back.onMessage('*', (type, message: { seats?: { userId: string }[] }) => {
+        // A page listens only from its welcome on.
+        if (type === 'welcome') tables.length = 0;
+        if (type === 'net.seats') tables.push(message.seats!.map(({ userId }) => userId).filter(Boolean));
+      }),
+    );
+    await waitFor(() => tables.length === 2 && order.at(-1) === 'back', 'both tables');
     await sleep(100);
     expect(tables).toEqual([['guest'], ['owner', 'guest']]);
     expect(order.at(-1)).toBe('back');
