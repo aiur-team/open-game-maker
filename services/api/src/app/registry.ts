@@ -116,6 +116,7 @@ export interface Registry {
     | ((
         repo: { owner: string; name: string },
         state: 'open' | 'closed',
+        options?: { lastGood?: boolean },
       ) => Promise<{ tickets: import('../worker-progress/tracker.js').TrackerTicket[]; stale: boolean }>)
     | null;
   reviewEpisode:

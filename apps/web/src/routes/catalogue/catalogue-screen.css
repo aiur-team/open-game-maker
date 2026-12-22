@@ -50,10 +50,6 @@
   top: calc(var(--safe-t, 0px) + 186px);
 }
 
-.catalogue-screen .asset-browser-column > .asset-browser-facets + .asset-browser-facets {
-  top: calc(var(--safe-t, 0px) + 236px);
-}
-
 .catalogue-screen .asset-browser-body {
   overflow: visible;
 }
@@ -116,10 +112,6 @@
 
   .catalogue-screen .asset-browser-column > .asset-browser-facets {
     top: calc(var(--safe-t, 0px) + 148px);
-  }
-
-  .catalogue-screen .asset-browser-column > .asset-browser-facets + .asset-browser-facets {
-    top: calc(var(--safe-t, 0px) + 198px);
   }
 
   .catalogue-header {

@@ -1,0 +1,5 @@
+@import '../../../glass-board-tokens.css';
+
+.asset-browser-audio-art {
+  background: var(--asset-browser-art);
+}

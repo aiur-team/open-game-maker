@@ -62,6 +62,13 @@ function seed(deps: ReturnType<typeof makeDeps>): void {
   live(12, '10:06:00', 'v1');
   live(12, '10:40:00', 'v1');
   live(12, '10:12:00', 'v2');
+  // With aiur off the NUC launcher starts the worker (#3313): #14 kept the launcher's time, #15 only the poller's.
+  const started = sql.prepare(
+    `INSERT INTO work_events (repo, issue, kind, at, detail) VALUES ('ex/games', ?, 'ticket.started', ?, ?)`,
+  );
+  started.run(14, at('10:45:40'), JSON.stringify({ launchedAt: at('10:45:00') }));
+  started.run(14, at('10:55:40'), JSON.stringify({ launchedAt: at('10:55:00') }));
+  started.run(15, at('11:01:00'), '{}');
   // An edit filed straight to the tracker records its own ask and filing.
   deps.events.emit('turnaround.stage', { repo: 'ex/games', ticket: 15, stage: 'asked', at: at('11:00:00'), ref: 't9' });
   deps.events.emit('turnaround.stage', {
@@ -102,6 +109,7 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
         repo: 'ex/games',
         ticket: 14,
         events: [
+          { stage: 'dispatched', at: at('10:45:00') },
           { stage: 'card_visible', at: at('10:50:00') },
           { stage: 'verdict', at: at('10:52:00'), verdict: 'needs_work' },
         ],
@@ -112,6 +120,7 @@ it('returns every stage a creator-edit ticket reached, from its own sources, onl
         events: [
           { stage: 'asked', at: at('11:00:00') },
           { stage: 'ticketed', at: at('11:00:05') },
+          { stage: 'dispatched', at: at('11:01:00') },
         ],
       },
     ],

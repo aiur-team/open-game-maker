@@ -80,35 +80,37 @@ function logo() {
   });
 }
 function sound() {
-  screen('Sound');
+  screen('Music and sound');
   button('Music, 2 assets', () => {
-    screen('Sound');
+    screen('Music and sound');
     button('Chiptune, 1 assets', () => {
-      screen('Sound');
+      screen('Music and sound');
       const track = document.createElement('div');
       track.className = 'asset-browser-track';
       const select = button('Select QA track', () => {
         select.setAttribute('aria-pressed', 'true');
-        allow.disabled = false;
+        thumb.disabled = false;
       });
       select.setAttribute('aria-pressed', 'false');
       track.append(select);
       root.append(track);
-      const allow = button('Allow the selection', () => {
+      const thumb = button('Thumbs up on the selection', () => {
+        apply.disabled = false;
+      });
+      const apply = button('Apply to the selection', () => {
         track.append(button('Review QA track, thumbs up', () => {}));
         next.disabled = false;
       });
-      allow.disabled = true;
-      const next = button('Next', logo);
+      thumb.disabled = apply.disabled = true;
+      const next = button('Next', fonts);
       next.disabled = true;
     });
   });
-  button('Skip', logo).className = 'skip-compact';
-  button('Next', logo);
+  button('Skip', fonts).className = 'skip-compact';
+  button('Next', fonts);
 }
-function fonts() { screen('Fonts'); button('Skip', sound).className = 'skip-compact'; button('Next', sound); }
-function summary() { screen('Start with'); button('Next', fonts); }
-function assets() { screen('Assets'); button('Skip', summary); }
+function fonts() { screen('Fonts'); button('Skip', logo); button('Next', logo); }
+function assets() { screen('Assets'); button('Skip', sound); }
 function players() { pick('Players', 'Solo', assets); }
 function world() { pick('World', 'Forest', players); }
 function art() { screen('Look'); button('Pixel art', () => { screen('Look'); button('Kenney 1-Bit', () => { screen('Look'); button('Select Kenney 1-Bit', () => { screen('Look'); button('Next', world); }); }); }); }
@@ -186,12 +188,11 @@ describe('New Game browser steps', () => {
     expect('value' in result.result ? result.result.value.turns[1] : undefined).toBe('Make the sky blue.');
     expect('value' in result.result ? result.result.value.finishedAt : undefined).toEqual(expect.any(Number));
     expect(result.created).toEqual([{ id: 'g_123', status: 201, ok: true }]);
-    expect(result.stills.slice(-12)).toEqual([
+    expect(result.stills.slice(-11)).toEqual([
       'adjust',
-      'summary',
-      'fonts',
       'sound',
       'sound-pick',
+      'fonts',
       'logo',
       'logo-selected',
       'background',
@@ -203,7 +204,7 @@ describe('New Game browser steps', () => {
     expect(result.stills).toContain('library');
     expect(result.posts).toEqual([...Array(3).fill('/api/v1/jobs/draft%3Ad_qa/chat'), '/api/v1/games', '/api/v1/jobs']);
   });
-  it('closes an open spotlight and continues through Fonts, Sound and Logo in landscape', async () => {
+  it('closes an open spotlight and continues through Music and sound, Fonts and Logo in landscape', async () => {
     const result = await journey(201, { width: 844, height: 390 });
     expect(result.result).toMatchObject({ value: { gameId: 'g_123', requestId: 'j_123' } });
   });

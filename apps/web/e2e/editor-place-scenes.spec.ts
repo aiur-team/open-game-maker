@@ -29,15 +29,17 @@ test('a card is carried onto a cell of the open scene, which keeps it', async ({
   /* Nothing goes under the editor's own buttons. */
   await carry(await middle(button(page, 'Layers')));
   await expect(ghost(page)).toHaveAttribute('data-refused', 'true');
-  const spot = await cell(8, 7);
+  const [spot, next] = [await cell(8, 7), await cell(9, 6)];
   await carry(spot);
-  await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
-  /* The mark is the cell itself. */
+  /* The mark is the cell itself, once it has followed the card there: a slow machine still shows a cell on the way. */
   const mark = ghost(page).locator('> svg').first();
-  const [centre, next] = [await middle(mark), await cell(9, 6)];
-  expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
-  expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
-  expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+  await expect(async () => {
+    const centre = await middle(mark);
+    expect(Math.abs(centre.x - spot.x)).toBeLessThan(1);
+    expect(Math.abs(centre.y - spot.y)).toBeLessThan(1);
+    expect(Math.abs((await mark.boundingBox())!.width - (next.x - spot.x))).toBeLessThan(1);
+  }).toPass({ timeout: 10_000 });
+  await expect(ghost(page)).not.toHaveAttribute('data-refused', 'true');
   await hand.up();
 
   await expect(held).toHaveCount(0);
@@ -82,7 +84,7 @@ test('the brush paints the cells it goes over, as one step', async ({ page }, { 
   await button(page, 'Brush').click();
   const before = await cell(5, 7);
   await stroke([5, 7], [7, 7]);
-  expect((await cell(5, 7)).x).toBeGreaterThan(before.x + 10);
+  await expect.poll(async () => (await cell(5, 7)).x).toBeGreaterThan(before.x + 10);
   await expect(card(page, 'Floor')).toHaveAttribute('aria-pressed', 'true');
   await unchanged();
 });

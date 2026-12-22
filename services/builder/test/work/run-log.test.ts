@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createRunLogHistory } from '../../src/work/run-log.js';
+import { createRunLogHistory, createWorkerStartedAt } from '../../src/work/run-log.js';
 import { plainWords } from '../../src/work/run-log-words.js';
 import { createGitHubWorkRunner } from '../../src/work/github-runner.js';
 import { fakeGitHub } from './fake-github.js';
@@ -149,4 +149,13 @@ describe('plain words', () => {
     expect(plainWords('cd /home/someone then /Users/someone/')).toBe('cd [hidden] then [hidden]');
     expect(plainWords('-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----')).toBe('[hidden]');
   });
+});
+
+it("gives a ticket's first run start since it was queued, finished or still going", async () => {
+  const startedAt = createWorkerStartedAt(fixture());
+  expect(await startedAt(ref)).toBe('2026-12-18T10:00:00.000Z');
+  expect(await startedAt(ref, '2026-12-18T10:30:00.500Z')).toBe('2026-12-18T11:00:00.000Z');
+  expect(await startedAt(ref, '2026-12-18T11:00:01.000Z')).toBeUndefined();
+  // Only a run file so far: the launcher writes its table row when the run ends.
+  expect(await startedAt({ repo: 'owner/other', issue: 12 })).toBe('2026-12-18T12:00:00.000Z');
 });

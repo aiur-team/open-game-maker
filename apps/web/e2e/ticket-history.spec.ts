@@ -9,6 +9,19 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 const phoneViewport = { width: 390, height: 844 };
 test.use({ viewport: phoneViewport, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+/** An open task shows only its own message box, and nothing lies over it. */
+async function ownMessageBox(page: Page) {
+  const composer = page.getByRole('dialog').first().locator('aiur-composer');
+  await expect(composer).toBeVisible();
+  await expect(page.locator('.executor-chat-bar')).toBeHidden();
+  const uncovered = () =>
+    composer.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === element;
+    });
+  await expect.poll(uncovered).toBe(true);
+}
+
 type Line = { id: string; at: string; text: string; kind?: 'step' };
 
 const pageSize = 60;
@@ -43,11 +56,7 @@ function story(): Line[] {
   return lines;
 }
 
-async function checkHistory(page: Page, info: TestInfo) {
-  info.setTimeout(300_000);
-  const lines = story();
-  let live: Line[] = [];
-  let olderPageGate = Promise.resolve();
+async function mockTask(page: Page) {
   await page.route('**/api/v1/**', (route) => route.fulfill({ json: {} }));
   await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
   await page.route('**/api/v1/me/commands**', (route) => route.fulfill({ json: { commands: [], sessions: [] } }));
@@ -60,6 +69,23 @@ async function checkHistory(page: Page, info: TestInfo) {
   await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
     route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),
   );
+  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
+    route.fulfill({ json: { workflow: null } }),
+  );
+  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
+    route.fulfill({ json: { timeline: [] } }),
+  );
+  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
+    route.fulfill({ json: { stills: [], pending: 0 } }),
+  );
+}
+
+async function checkHistory(page: Page, info: TestInfo) {
+  info.setTimeout(300_000);
+  const lines = story();
+  let live: Line[] = [];
+  let olderPageGate = Promise.resolve();
+  await mockTask(page);
   await page.route('**/api/v1/games/*/tickets/*/conversation*', async (route) => {
     const all = [...lines, ...live];
     const before = new URL(route.request().url()).searchParams.get('before');
@@ -74,19 +100,11 @@ async function checkHistory(page: Page, info: TestInfo) {
       },
     });
   });
-  await page.route('**/api/v1/games/*/tickets/*/workflow?activity=1', (route) =>
-    route.fulfill({ json: { workflow: null } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/timeline?activity=1', (route) =>
-    route.fulfill({ json: { timeline: [] } }),
-  );
-  await page.route('**/api/v1/games/*/tickets/*/stills?activity=1', (route) =>
-    route.fulfill({ json: { stills: [], pending: 0 } }),
-  );
   await page.goto('/all/activity?game=g_1');
   await page.getByText('Jump task', { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
   const log = dialog.getByRole('log');
+  await ownMessageBox(page);
   await expect(dialog.getByText(lines.at(-2)!.text, { exact: true })).toBeInViewport();
   // A short mock never exercised the full-page jumps seen in production.
   expect(await log.evaluate((element) => element.scrollHeight)).toBeGreaterThan(2000);
@@ -140,6 +158,44 @@ async function checkHistory(page: Page, info: TestInfo) {
 
 test('a finished task opens at its newest line and scrolls back to the start', async ({ page }, info) => {
   await checkHistory(page, info);
+});
+
+test('a formatted message stays inside its bubble and only its table and code scroll', async ({ page }) => {
+  await mockTask(page);
+  const wide =
+    'pnpm --filter swamp-game run build --mode preview --out-dir dist/preview --report-size --check-every-level';
+  const text = [
+    '**Ready to play.** Changes in `src/enemies/frog.ts`:',
+    '- slower jump',
+    '',
+    '| Enemy | Old speed | New speed | Where it appears in the game |',
+    '| --- | --- | --- | --- |',
+    '| Frog | 14 | 9 | Every pond in the second half of the swamp |',
+    '',
+    '```sh',
+    wide,
+    '```',
+    'See [the build](https://example.org/build).',
+  ].join('\n');
+  await page.route('**/api/v1/games/*/tickets/*/conversation*', (route) =>
+    route.fulfill({
+      json: { messages: [{ id: 'm', at: '2026-12-18T12:00:00.000Z', text }], workerUnavailable: false },
+    }),
+  );
+  await page.goto('/all/activity?game=g_1');
+  await page.getByText('Jump task', { exact: true }).first().click();
+  const log = page.getByRole('dialog').first().getByRole('log');
+  await expect(log.getByRole('table')).toBeVisible();
+  await expect(log.locator('.ogm-glass-message')).toHaveCount(1);
+  await expect(log.getByRole('link', { name: 'the build' })).toHaveAttribute('href', 'https://example.org/build');
+  expect(await log.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  const bubble = (await log.locator('.ogm-glass-message').boundingBox())!;
+  for (const part of [log.getByRole('region', { name: 'Table' }), log.locator('pre')]) {
+    const box = (await part.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(bubble.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(bubble.x + bubble.width);
+    expect(await part.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  }
 });
 
 test('WebKit phone: a long task history keeps its place through three older pages', async ({

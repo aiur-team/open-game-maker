@@ -508,7 +508,8 @@ export function GameScreen({
     activeSnapshot !== undefined &&
     activeSnapshot.buildId !== requestedBuild;
   const noBuild = !pinnedSnapshot && activeSnapshot?.buildId === NO_BUILD_ID;
-  const designLoadFailed = !pinnedSnapshot && design.isError && activeSnapshot === undefined;
+  /* No design loads without the account check, so a failed check must end the loading screen too (#3767). */
+  const designLoadFailed = !pinnedSnapshot && (design.isError || me.isError) && activeSnapshot === undefined;
   const openingScene =
     mode === 'edit' &&
     sceneSelection !== null &&
@@ -629,9 +630,7 @@ export function GameScreen({
     setFrameState(initialFrameState);
     setAudioStartedAttempt(null);
   }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.buildId, frameAttempt]);
-  /*
-   * Retry once if the entry module, assets, or first-frame observer stalled on a busy host.
-   */
+  /* Retry once if the entry module, assets, or first-frame observer stalled on a busy host. */
   const [autoRetried, setAutoRetried] = useState(false);
   const autoRetrying =
     ['ready-timeout', 'first-frame-stalled', 'load-stalled'].includes(frameState.errorCode ?? '') && !autoRetried;
@@ -720,7 +719,7 @@ export function GameScreen({
     const id = playRequest.current?.id ?? takeReloadedPlayId() ?? crypto.randomUUID();
     playRequest.current = { gameId: playGameId, controller, id, untrack: trackPlayDocument(playGameId, id) };
     void recordPlay(playGameId, controller.signal, id)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
+      .then(() => queryClient.invalidateQueries({ queryKey: ['games'], refetchType: 'none' })) // read when next shown
       .catch(() => {});
   }, [playGameId, playDocumentPending, queryClient]);
   const requestOnlySnapshot = useMemo(
@@ -2587,7 +2586,7 @@ export function GameScreen({
         {mode === 'edit' && !noEditor && !(editorShell && editorChrome) ? <EditPlayBar {...editorBar} /> : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
-          chatDisabledReason={agentEditDisabledReason}
+          chatDisabledReason={askChange.reason}
           suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
@@ -2623,7 +2622,7 @@ export function GameScreen({
                 if (game.isError) void game.refetch();
                 if (me.isError) void me.refetch();
                 if (account.isError) void account.refetch();
-                if (designLoadFailed) void design.refetch();
+                if (designLoadFailed && design.isError) void design.refetch();
                 if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
                 if (linkedDesignUnavailable) void linkedDesign.refetch();
                 if (snapshotAccessUnavailable) void snapshotAccess.refetch();
