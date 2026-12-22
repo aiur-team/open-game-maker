@@ -2,6 +2,7 @@ import { warmStyleFamilies } from './catalog/routes.js';
 import { createPlannerTerminals } from './jobs/planner-terminals.js';
 import { createWorkDispatch } from './jobs/work-dispatch.js';
 import { startPreviewRelay } from './previews/relay.js';
+import { startPublishedDesigns } from './published-design/store.js';
 import { currentLiveVersion } from './previews/live.js';
 import { reviewPlayGate } from './review-rounds/play-gate.js';
 import { previewTicketVerifier } from './previews/ticket.js';
@@ -288,6 +289,7 @@ const stopEstimateRefinement = startEstimateRefinement({ db, events: deps.events
 const stopAppCheckQueue = startAppCheckQueue(deps);
 const stopBuildSweep = startBuildSweep(deps, { graceMs: 30 * 60_000, intervalMs: 60_000 });
 const stopTaskRetirements = startTaskRetirementSweep(deps);
+const publishedDesigns = env.OGM_API_ROLE === 'prod' ? null : startPublishedDesigns(deps);
 // Tickets parked on a decision start as soon as it is answered, with no Executor step (#680).
 const syncReviewRounds = createReviewSync({
   db,
@@ -389,8 +391,7 @@ const resourceMailTick = () => {
     });
 };
 resourceMailTick();
-const resourceMailTimer = setInterval(resourceMailTick, 60_000);
-resourceMailTimer.unref();
+const resourceMailTimer = every(resourceMailTick, 60_000);
 const reviewNotifications = startReadyReviewNotifier(
   createReadyReviewNotifier(deps, {
     deliver: (notification) => getNotifyRuntime(deps).deliverStored(notification, { retryFailures: true }),
@@ -407,7 +408,7 @@ const firstPlayableNotifications = startReadyReviewNotifier(
   log,
 );
 // Remind me on the Limit reached sheet (#2255).
-const energyReminderTimer = setInterval(() => {
+const energyReminderTimer = every(() => {
   try {
     for (const notification of queueEnergyReminders(db, sqlite, new Date()))
       void getNotifyRuntime(deps)
@@ -417,7 +418,6 @@ const energyReminderTimer = setInterval(() => {
     log({ event: 'energy_reminder_error', error: (error as Error).name });
   }
 }, 60_000);
-energyReminderTimer.unref();
 // Give the first scheduled pass one interval to start before the independent monitor checks it.
 recordReconcileHeartbeat(db, Date.now());
 const aiur = startAiurLoops(aiurOn, {
@@ -459,7 +459,7 @@ publicServer.once('listening', logListening(publicServer as Server, 'public_list
 process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
-      clearInterval(resourceMailTimer);
+      for (const timer of [resourceMailTimer, energyReminderTimer, publishedDesigns]) timer?.stop();
       stopWork();
       stopDraftCleanup();
       stopAnalyticsRetention();
@@ -472,7 +472,6 @@ process.once('SIGTERM', () => {
       aiur.decisionWaits?.stop();
       aiur.reviewDelivery?.stop();
       aiur.executorNotify?.stop();
-      clearInterval(energyReminderTimer);
       reviewNotifications.stop();
       firstPlayableNotifications.stop();
       stopBriefingPush();

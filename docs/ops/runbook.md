@@ -873,6 +873,14 @@ Rooms (#3309): grants send players to `OGM_ROOMS_PUBLIC_URL`, which the sync set
 Railway only: the studio API keeps creating rooms on the NUC, on the Funnel route `<OGM_PUBLIC_ORIGIN>/ws/rooms`. Rooms
 verify grants with the shared `OGM_WS_TOKEN_SECRET` and need nothing from the NUC.
 
+Published designs (#3723): a game starts with the design of its live version. Prod has no build folders, so the studio
+keeps that design in the `published_designs` table: at start and every minute it writes the row of each game whose live
+version changed, also after a restore. Prod answers `/api/v1/games/:id/builds/:build/design?release=<release>` from it, for
+the same people as the studio, and never serves a draft. Let the studio run for a minute before `ogm-db cutover`, so the
+copy holds every row. A promotion has to bring the row in the same transaction that makes the version live. Two log
+events name a game that prod can't open: `published_design_failed` (studio: the design could not be read; it tries again
+each minute) and `published_design_missing` (prod: no row for the live version).
+
 ## Check New Game on the tailnet preview
 
 For the launch run, use the Executor-approved tailnet preview. The preview can share the live API.
