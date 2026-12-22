@@ -67,8 +67,10 @@ it('answers 404 for a still the report does not have', async () => {
   const { reportId } = (await (await post({ ...hint, captures: [{ label: 'Now', image }] })).json()) as {
     reportId: string;
   };
-  for (const index of ['1', '-1', 'length', 'x'])
-    expect((await open(`http://api.test/api/v1/reports/${reportId}/stills/${index}`, ids.owner)).status).toBe(404);
+  const status = async (index: string) =>
+    (await open(`http://api.test/api/v1/reports/${reportId}/stills/${index}`, ids.owner)).status;
+  expect(await status('0')).toBe(200);
+  for (const index of ['1', '-1', 'length', 'x']) expect(await status(index)).toBe(404);
   expect((await open('http://api.test/api/v1/reports/r_missing/stills/0', ids.owner)).status).toBe(404);
 });
 
@@ -87,7 +89,11 @@ it('skips an unreadable still without shifting the links of the others', async (
   expect(Buffer.from(await served.arrayBuffer()).equals(last.bytes)).toBe(true);
 });
 
-it('keeps the card for a report with one screenshot, or none', async () => {
+it('keeps the card for a report with one still, only a screenshot, or neither', async () => {
+  const captured = await setup();
+  await captured.post({ ...hint, captures: [{ label: 'Now', image: (await still(10)).image }] });
+  expect((await captured.card()).screenshots!.map(({ label }) => label)).toEqual(['now']);
+
   const one = await setup();
   await one.post({ ...hint, screenshot: (await still(10)).image });
   const single = await one.card();
