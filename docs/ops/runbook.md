@@ -833,6 +833,8 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
   `~/.config/ogm/railway.token` exists. Apply it after `ogm-auto-update-web-preview.patch`, the same way as the other
   updater patches.
 - `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
+- `ops/bin/ogm-app-deploy <sha>` ships the app itself to Cloudflare Workers, by hand, after the API
+  ([web deploy runbook](web-deploy.md#cloudflare-workers)).
 
 Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
 `OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
@@ -1250,13 +1252,17 @@ it again a minute later. An API that never answers, or that has been up since be
 The report records every HTTP error URL with grants and query strings redacted. A request that fails without a
 response is recorded with its Chromium `net::ERR_*` code or as `cancelled`, `timeout`, `connection`, `other` or
 `unknown`, never with the browser's error text. Expected read-only denials for
-player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+owner, player, maker and admin sessions remain in the report without failing the check; unexpected errors still fail it.
+For the owner, maker and admin these include `401 fresh_sign_in_required` on the background reads that need agent proof,
+which no health session has. A plain `401 unauthenticated` on the same reads still fails.
 An explicit missing game grant for an authenticated, verified player, maker or admin session is reported once per game as
 `skipped (no QA invite)` and leaves the matrix incomplete (exit 3), without repeatedly alerting or holding the queue.
 The notice rearms after all player, maker and admin legs pass. Unrelated failures and unverified identities are still reported;
 a 404 alone does not establish a missing invite.
 Canvas-only title controls can use `@x,y` in the tap path, where each coordinate is a fraction from 0 to 1 of the
-visible canvas (for example, `@0.5,0.8`).
+visible canvas (for example, `@0.5,0.8`). A game that asks for a name adds `host:done` after the step that opens OGM's
+keyboard, with `type:<text>` in between to type something. The same path works for an account whose save shows Continue
+instead (see the [CLI reference](../reference/cli.md)).
 Signed-in game-list media uses the app's API origin, which forwards media to the games host with its existing grant.
 The game frame remains on the separate games origin.
 
@@ -1346,7 +1352,10 @@ from its hosted `manifest.json` (the first mode's `tap`, else `playArea.tap`), a
 host's move stick, else a key bound to `move.right`, else a swipe. It fails when the bridge is not ready, the shell
 shows Try again, no first frame arrives, a tap never appears, the frame is blank, or the input changes the frame no
 more than waiting does (it needs 2% more of the frame, or at least 0.5% and four times the most any of three idle
-windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). A missing or empty tap path is unchecked. Games that start in play can declare
+windows changed, so one small puzzle piece moving counts but a piece falling on its own does not, #2131). The frame is
+measured without OGM's own buttons and stick. A game that reports its state must change that too. The frame alone decides
+for a game that reports none or only its save as one string (#3727), and after OGM's keyboard was open, which ends the
+replay that the state is read from. A missing or empty tap path is unchecked. Games that start in play can declare
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and
