@@ -26,13 +26,12 @@
   display: none;
 }
 
-.studio-page-header.ogm-pinned-nav {
+.studio-page-header.ogm-pinned-nav,
+.activity-header.ogm-pinned-nav {
   position: sticky;
   top: 0;
 }
 
 .activity-header.ogm-pinned-nav {
-  position: sticky;
-  top: var(--safe-t, 0px);
   z-index: 5;
 }

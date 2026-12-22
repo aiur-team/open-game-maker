@@ -23,11 +23,16 @@
   flex-direction: column;
   padding: 6px 0 12px;
   overflow: hidden;
-  max-height: 560px;
+  /* On a short phone it ends under the bar's two rows and the folded tools' orb. */
+  max-height: min(560px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
 }
 /* An open tool nav is never under the drawer: the drawer scrolls instead. */
 .ev[data-size='portrait'][data-tools='open'] .drawer {
   max-height: calc(100cqh - var(--safe-t) - 374px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
+}
+/* A swipe up or down on these folds the drawer; sideways still scrolls the chips. */
+.ev .drawer :is(.grab, .ab-navrow, .chiprow) {
+  touch-action: pan-x;
 }
 .ev .grab {
   align-self: center;
@@ -71,13 +76,10 @@
   border: 0;
   border-radius: 18px;
   background: transparent;
-  color: var(--acc);
-  font: 800 calc(14px * var(--ogm-text-scale, 1))/1 var(--body);
   white-space: nowrap;
   flex: none;
 }
 .ev .ab-crumb[aria-current='page'] {
-  color: var(--ink);
   background: var(--editor-art-3);
 }
 .ev .ab-crumbs .sep {
@@ -90,7 +92,6 @@
   flex: none;
 }
 .ev .ab-tools .gb {
-  width: 38px;
   height: 38px;
   min-width: 38px;
   padding: 0;
@@ -164,6 +165,13 @@
   max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
   width: 400px;
 }
+/* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
+.ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
+  width: 340px;
+}
+.ev[data-size='landscape'][data-shows='test'] .rp {
+  width: 360px;
+}
 .ev .rp .sect {
   border-top: 1px solid var(--rule);
   margin-top: 4px;
@@ -197,10 +205,12 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  max-height: calc(100cqh - var(--safe-t) - 62px - var(--safe-b) - 20px - var(--edit-chat-height, 52px));
 }
 .ev[data-size='desktop'] .strip {
   right: max(16px, var(--safe-r));
   top: calc(var(--safe-t) + 84px);
+  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
 }
 .ev .strip .pick {
   width: 40px;

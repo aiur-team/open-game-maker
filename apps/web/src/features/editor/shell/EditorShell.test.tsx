@@ -73,6 +73,23 @@ describe('the navs', () => {
     expect(screen.getByRole('button', { name: 'Collapse the tools' })).toBeVisible();
   });
 
+  it('folds the drawer on a swipe down and opens it on a swipe up, but not from its content', () => {
+    renderEditor({ slots: { assets: () => <p>Cards</p> } });
+    const drawer = () => screen.getByRole('region', { name: 'Catalogue' });
+    const swipe = (from: Element, ...[x, y]: number[]) => {
+      fireEvent.pointerDown(from, { clientX: 100, clientY: 600 });
+      fireEvent.pointerUp(from, { clientX: 100 + x!, clientY: 600 + y! });
+    };
+    swipe(screen.getByText('Cards'), 0, 90);
+    swipe(drawer().querySelector('.grab')!, 0, 30);
+    swipe(chips().getByRole('button', { name: 'Environment' }), -120, 60);
+    expect(screen.getByText('Cards')).toBeVisible();
+    swipe(drawer().querySelector('.grab')!, 0, 90);
+    expect(screen.queryByText('Cards')).toBeNull();
+    swipe(chips().getByRole('button', { name: 'Environment' }), 0, -90);
+    expect(screen.getByText('Cards')).toBeVisible();
+  });
+
   it('opens a folded category nav from its one tile', () => {
     renderEditor({ size: 'landscape' });
     press('Collapse the categories');
@@ -115,6 +132,24 @@ describe('where the creator is', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('closes the arena when a chip that tests in it gives way to one that does not', () => {
+    const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
+    const close = vi.fn();
+    const hero = { ...sound, id: 'hero', subcategories: [arena.subcategories[2]!, sound.subcategories[1]!] };
+    renderEditor({ categories: [hero], arena: { active: true, close } as never });
+    press('Mix');
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('closes the arena and the gear with their category when the game hides it', () => {
+    const close = vi.fn();
+    const { update } = renderEditor({ arena: { active: true, close } as never });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    update({ panelState: { arena: { visible: false } } });
+    expect(close).toHaveBeenCalledOnce();
+    expect(chips().getByRole('button', { name: 'Music' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('opens the category settings from the gear', () => {
     renderEditor();
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
@@ -122,6 +157,13 @@ describe('where the creator is', () => {
     fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
     expect(screen.queryByRole('slider', { name: 'Enemy speed' })).toBeNull();
   });
+});
+
+it('shows the controls but changes none while the shipped defaults are missing', () => {
+  renderEditor({ defaults: undefined, baselineError: 'Could not load editor defaults.' });
+  fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('slider', { name: 'Enemy speed' })).toBeDisabled();
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load editor defaults.');
 });
 
 describe('snap and grid', () => {
@@ -138,6 +180,20 @@ describe('snap and grid', () => {
     expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
   });
 
+  it('let a size be typed digit by digit, and take only one a grid can have', () => {
+    const onCanvasChange = vi.fn();
+    renderEditor({ onCanvasChange });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    const size = screen.getByRole('spinbutton', { name: 'Grid size' });
+    for (const value of [0, 2000]) {
+      fireEvent.change(size, { target: { value: String(value) } });
+      expect(size).toHaveValue(value);
+    }
+    fireEvent.blur(size);
+    expect(size).toHaveValue(1);
+    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: true, grid: 1 } });
+  });
+
   it('give a category with a canvas its gear, and a category without one nothing', () => {
     const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
     renderEditor({ categories: [{ ...arena, settings: undefined }, sound] });
@@ -146,6 +202,72 @@ describe('snap and grid', () => {
     fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
     expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
   });
+});
+
+describe('a link to a map scene', () => {
+  const map = { ...testCategories[1]!, id: 'map', label: 'Map', canvas: 'scene' as const };
+  const caves = { ...map, id: 'caves', label: 'Caves' };
+  const categories = [...testCategories, map, caves];
+  const open = () => tiles().getByRole('button', { pressed: true }).getAttribute('aria-label');
+
+  it('opens the category that shows scenes', () => {
+    renderEditor({ categories, editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Map');
+  });
+
+  it('opens it too while the editor is already open, and then leaves the choice to the creator', () => {
+    const { update } = renderEditor({ categories, editorSearch: 'mode=edit' });
+    expect(open()).toBe('Arena');
+    update({ editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Map');
+    fireEvent.click(tiles().getByRole('button', { name: 'Arena' }));
+    update({ editorSearch: 'mode=edit&scene=crypt' });
+    expect(open()).toBe('Arena');
+    /* Another scene picked in a second category of scenes stays there. */
+    fireEvent.click(tiles().getByRole('button', { name: 'Caves' }));
+    update({ editorSearch: 'mode=edit&scene=hall' });
+    expect(open()).toBe('Caves');
+  });
+});
+
+it('gives a canvas that shows the running level the tools and the grid, and no arena', () => {
+  const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
+  const close = vi.fn();
+  /* `level` joins the contract with #3015. */
+  const level = { ...arena, id: 'level', label: 'Level', canvas: 'level' } as unknown as typeof arena;
+  renderEditor({ categories: [level, sound], arena: { close, active: false } as never });
+  expect(navs()).toEqual(['top', 'left', 'bottom']);
+  fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('switch', { name: 'Snap' })).toBeVisible();
+  fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
+  expect(close).not.toHaveBeenCalled();
+});
+
+it('opens Resources for the edited game, keeping the version it is on', () => {
+  renderEditor();
+  expect(screen.getByRole('link', { name: /^Minerals unknown/ })).toHaveAttribute(
+    'href',
+    '/g/game/resources?mode=edit&v=b_side',
+  );
+});
+
+it('frames a game with a fixed, wide shape between the navs until it is played', () => {
+  const stage = document.createElement('div');
+  const ratio = () => stage.style.getPropertyValue('--stage-ratio');
+  const presentation = (fit: string, w: number, h: number) =>
+    ({ manifest: { presentation: { orientation: 'any', minLogical: { w, h }, fit } }, compareRoot: stage }) as never;
+  const wide = renderEditor(presentation('fixed', 240, 160));
+  expect(ratio()).toBe('240 / 160');
+  expect(document.querySelector('.ev')).toHaveAttribute('data-framed');
+  wide.update({ bar: { ...wide.shell.bar, playing: true } });
+  expect(ratio()).toBe('');
+  expect(document.querySelector('.ev')).not.toHaveAttribute('data-framed');
+  wide.unmount();
+  for (const shape of [presentation('fixed', 160, 240), presentation('responsive', 240, 160)]) {
+    const { unmount } = renderEditor(shape);
+    expect(ratio()).toBe('');
+    unmount();
+  }
 });
 
 describe('slots', () => {

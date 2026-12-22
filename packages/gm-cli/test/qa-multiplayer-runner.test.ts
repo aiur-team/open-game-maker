@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import type { MultiplayerJourney, QaBrowser } from '../src/qa-multiplayer-types.js';
+import type { MultiplayerJourney, Pair, QaBrowser } from '../src/qa-multiplayer-types.js';
 
 const mocks = vi.hoisted(() => ({
   joinRoom: vi.fn(),
@@ -16,26 +16,30 @@ vi.mock('../src/qa-multiplayer-room.js', async (original) => ({
   ...(await original<typeof import('../src/qa-multiplayer-room.js')>()),
   joinMultiplayerRoom: mocks.joinRoom,
 }));
-vi.mock('@ogm/gm-verify', () => ({ sideBySide: mocks.sideBySide }));
+vi.mock('@ogm/gm-verify', () => ({ sideBySide: mocks.sideBySide, rendererString: async () => 'Test GPU' }));
 
-import { qaMultiplayer, withinDeadline } from '../src/qa-multiplayer.js';
+import { withinDeadline } from '../src/qa-multiplayer-record.js';
+import { qaMultiplayer } from '../src/qa-multiplayer.js';
 
-function browserFixture(closeError = false): QaBrowser {
+function browserFixture(closeError = false, route = vi.fn()): Pair<QaBrowser> {
   const create = async () => {
     const page = {
       setDefaultTimeout: vi.fn(),
       on: vi.fn(),
+      frames: () => [{ url: () => 'https://games.test/d/g_1/build_01TEST/token/index.html' }],
       screenshot: async ({ path }: { path: string }) => writeFileSync(path, 'still'),
       screencast: { start: mocks.startRecording, stop: mocks.stopRecording },
     };
     return {
+      route,
       newPage: async () => page,
       close: vi.fn(async () => {
         if (closeError) throw new Error('close failed');
       }),
     };
   };
-  return { newContext: vi.fn(create) } as unknown as QaBrowser;
+  const browser = { newContext: vi.fn(create) } as unknown as QaBrowser;
+  return [browser, browser];
 }
 
 const options = () => ({
@@ -66,7 +70,13 @@ it('writes a passing report only after both account, match and capture checks su
   const result = await qaMultiplayer(browser, { ...options(), journey });
   expect(result.verdict).toBe('pass');
   const recordings = mocks.startRecording.mock.calls.map(([recording]) => recording.path);
-  expect(recordings.map((path) => existsSync(dirname(path)))).toEqual([false, false]);
+  expect(recordings).toEqual([join(result.out, 'player-1.webm'), join(result.out, 'player-2.webm')]);
+  expect(recordings.map((path) => existsSync(path))).toEqual([true, true]);
+  expect(mocks.startRecording).toHaveBeenCalledWith(
+    expect.objectContaining({ fps: 60, size: { width: 780, height: 1688 } }),
+  );
+  expect(journey.play).toHaveBeenCalledExactlyOnceWith(expect.anything(), { match: 0, reload: false });
+  expect(result).toMatchObject({ build: 'build_01TEST', renderers: ['Test GPU', 'Test GPU'] });
   expect(result.checks.map((check) => check.name)).toContain('crossed attack and both end screens');
   expect(mocks.joinRoom).toHaveBeenCalledOnce();
   for (const start of mocks.startRecording.mock.invocationCallOrder) {
@@ -118,8 +128,7 @@ it('fails before playing if either browser cannot start recording', async () => 
   expect(result.verdict).toBe('fail');
   expect(journey.play).not.toHaveBeenCalled();
   expect(mocks.sideBySide).not.toHaveBeenCalled();
-  const videoDir = dirname(mocks.startRecording.mock.calls[1]![0].path);
-  expect(existsSync(videoDir)).toBe(false);
+  expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
 });
 
 it('reports a capture failure when a recorder stalls during finalization', async () => {
@@ -135,29 +144,105 @@ it('reports a capture failure when a recorder stalls during finalization', async
     const result = await Promise.race([run, Promise.resolve(undefined)]);
     expect(result?.verdict).toBe('fail');
     expect(mocks.sideBySide).not.toHaveBeenCalled();
-    expect(existsSync(dirname(mocks.startRecording.mock.calls[0]![0].path))).toBe(false);
+    expect(readdirSync(result!.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
   } finally {
     vi.useRealTimers();
   }
 });
 
-it('removes private recordings when the browser fails to close or encoding fails', async () => {
+it('keeps no recordings of a match that failed or could not be encoded', async () => {
+  const played = vi.fn(async () => ({
+    attacks: [attack, attack] as Pair<typeof attack>,
+    ended: [true, true] as Pair<boolean>,
+  }));
+  mocks.sideBySide.mockImplementationOnce((_videos: string[], path: string) => {
+    writeFileSync(path, 'incomplete clip');
+    throw new Error('encoder failed');
+  });
+  const unencoded = await qaMultiplayer(browserFixture(), {
+    ...options(),
+    journey: { install: vi.fn(), play: played },
+  });
+  played.mockRejectedValueOnce(new Error('the room closed'));
+  const lost = await qaMultiplayer(browserFixture(), { ...options(), journey: { install: vi.fn(), play: played } });
+  for (const result of [unencoded, lost]) {
+    expect(result.verdict).toBe('fail');
+    expect(readdirSync(result.out).filter((file) => /webm|mp4/u.test(file))).toEqual([]);
+  }
+});
+
+it('fails when a browser does not close', async () => {
   const journey: MultiplayerJourney = {
     install: vi.fn(),
     play: vi.fn(async () => ({ attacks: [attack, attack], ended: [true, true] })),
   };
-  for (const closeError of [true, false]) {
-    if (!closeError)
-      mocks.sideBySide.mockImplementation((_videos: string[], path: string) => {
-        writeFileSync(path, 'incomplete clip');
-        throw new Error('encoder failed');
-      });
-    mocks.startRecording.mockClear();
-    const browser = browserFixture(closeError);
-    const result = await qaMultiplayer(browser, { ...options(), journey });
-    const videoDir = dirname(mocks.startRecording.mock.calls[0]![0].path);
-    expect(result.verdict).toBe('fail');
-    expect(existsSync(videoDir)).toBe(false);
-    expect(existsSync(join(result.out, 'match.mp4'))).toBe(false);
-  }
+  const result = await qaMultiplayer(browserFixture(true), { ...options(), journey });
+  expect(result.checks.filter((check) => !check.ok).map((check) => check.name)).toEqual(['browsers closed']);
+});
+
+it('plays a rematch in the same room for the other side and records it apart', async () => {
+  const journey: MultiplayerJourney = {
+    install: vi.fn(),
+    start: vi.fn(),
+    rematch: vi.fn(),
+    play: vi.fn(async (_pages, { match }) => ({ attacks: [attack, attack], ended: [true, true], facts: { match } })),
+  };
+  const result = await qaMultiplayer(browserFixture(), { ...options(), journey, rematch: true });
+  expect(result.verdict).toBe('pass');
+  expect(mocks.joinRoom).toHaveBeenCalledOnce();
+  expect(journey.start).toHaveBeenCalledOnce();
+  expect(vi.mocked(journey.play).mock.calls.map(([, played]) => played.match)).toEqual([0, 1]);
+  expect(result.matches.map(({ facts }) => facts)).toEqual([{ match: 0 }, { match: 1 }]);
+  /* The first recording has stopped before the lobby, which shows the room's code, opens again. */
+  expect(mocks.stopRecording.mock.invocationCallOrder[1]).toBeLessThan(
+    vi.mocked(journey.rematch!).mock.invocationCallOrder[0]!,
+  );
+  expect(
+    readdirSync(result.out)
+      .filter((file) => file.startsWith('rematch'))
+      .sort(),
+  ).toEqual([
+    'rematch-player-1.png',
+    'rematch-player-1.webm',
+    'rematch-player-2.png',
+    'rematch-player-2.webm',
+    'rematch.mp4',
+  ]);
+});
+
+it("reports a journey's own problems and does not start a rematch after one", async () => {
+  const journey: MultiplayerJourney = {
+    install: vi.fn(),
+    rematch: vi.fn(),
+    play: vi.fn(async () => ({
+      attacks: [attack, attack],
+      ended: [true, true],
+      problems: ['the screens disagree about a round or the winner'],
+    })),
+  };
+  const result = await qaMultiplayer(browserFixture(), { ...options(), journey, rematch: true });
+  expect(result.checks.find((check) => !check.ok)?.detail).toBe('the screens disagree about a round or the winner');
+  expect(journey.rematch).not.toHaveBeenCalled();
+});
+
+it("keeps a remote player off this machine's proxy and still refuses public hosts", async () => {
+  const route = vi.fn();
+  const blocked = { count: 0 };
+  const [host] = browserFixture();
+  const [player] = browserFixture(false, route);
+  const journey: MultiplayerJourney = {
+    install: vi.fn(),
+    play: vi.fn(async () => {
+      const [matches, handle] = route.mock.calls[0]!;
+      expect(matches(new URL('http://127.0.0.1:4317/api'))).toBe(false);
+      expect(matches(new URL('https://weaver.makeopen.games/'))).toBe(true);
+      await handle({ abort: vi.fn() });
+      return { attacks: [attack, attack] as Pair<typeof attack>, ended: [true, true] as Pair<boolean> };
+    }),
+  };
+  const result = await qaMultiplayer([host, player], { ...options(), journey, blocked, remote: true });
+  expect(vi.mocked(host.newContext).mock.calls[0]![0]).toHaveProperty('proxy');
+  expect(vi.mocked(player.newContext).mock.calls[0]![0]).not.toHaveProperty('proxy');
+  expect(mocks.startRecording.mock.calls[1]![0]).toMatchObject({ size: { width: 390, height: 844 } });
+  expect(result.checks.find((check) => check.name === 'no public app traffic')?.ok).toBe(false);
 });

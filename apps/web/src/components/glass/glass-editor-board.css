@@ -18,8 +18,7 @@
 .ev :is(a, button, input, nav, section, .seg) {
   pointer-events: auto;
 }
-/* Focus zones and slot hosts add no box of their own. */
-.ev :is(.zone, .host) {
+.ev .host {
   display: contents;
 }
 .ev .overlay {
@@ -55,7 +54,14 @@
   font: 600 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
   color: var(--ink);
   text-shadow: var(--editor-art-6);
-  margin: 0 6px;
+  /* A long title gives way before the tiles do. The padding leaves room for its shadow. */
+  flex-shrink: 1000;
+  min-width: 0;
+  margin: -10px -4px;
+  padding: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The app's Menu orb sits over the end of the bar. */
 .ev .menu-space {
@@ -113,6 +119,23 @@
   margin: 0 3px;
 }
 
+/* On a phone narrower than the boards' 390px the first row closes up, so Menu never covers Resources. */
+@container (max-width: 389px) {
+  .ev .ctop > .r:first-child {
+    gap: 4px;
+  }
+  .ev .ctop > .r:first-child .sp {
+    margin-left: -4px;
+  }
+  .ev .res {
+    gap: 2px;
+    padding: 0 8px 0 6px;
+  }
+  .ev .res .sep {
+    margin: 0 2px;
+  }
+}
+
 /* Category nav: screenshot tiles, line art until a game supplies one */
 .ev .catnav {
   display: flex;
@@ -120,7 +143,17 @@
   gap: 6px;
   padding: 5px;
   border-radius: 26px;
-  flex: none;
+  min-width: 0;
+}
+/* More tiles than fit scroll; the collapse button stays. The padding is for the focus ring. */
+.ev .catnav .tiles-row {
+  display: flex;
+  gap: inherit;
+  min-width: 0;
+  margin: -5px;
+  padding: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .ev .ctile {
   position: relative;
@@ -173,6 +206,9 @@
 }
 .ev .ctop .r + .r .catnav {
   gap: 4px;
+  /* Room for V2DuskArena's five tiles beside Undo and Redo. */
+  flex: none;
+  max-width: calc(100cqw - 130px);
 }
 .ev .ctop .r + .r .ctile {
   width: 40px;
@@ -193,6 +229,7 @@
 .ev[data-size='landscape'] .tools {
   top: calc(var(--safe-t) + 60px);
   left: max(8px, var(--safe-l));
+  max-height: calc(100cqh - var(--safe-t) - 60px - var(--safe-b) - 20px - var(--edit-chat-height, 52px));
 }
 .ev[data-size='desktop'] .tools {
   top: calc(var(--safe-t) + 96px);
@@ -205,8 +242,22 @@
   padding: 5px;
   border-radius: 24px;
 }
+/* More icons than fit scroll; the buttons under them stay. The padding is for the focus ring. */
+.ev :is(.tools, .strip) > .icons {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  margin: -5px;
+  padding: 5px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
 .ev .pick {
   position: relative;
+  flex: none;
   width: 42px;
   height: 42px;
   border-radius: 16px;
@@ -215,7 +266,6 @@
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--ink-2);
 }
 .ev .pick[aria-pressed='true'] {
   background: var(--gloss), var(--ink);
@@ -229,6 +279,85 @@
 .ev .tools .pick {
   width: 44px;
   height: 44px;
+}
+
+/* The app's own Menu orb ends the bar (.orb, 48px), centred on the row like the board's, unless a screen such as
+   Resources is open over the editor. */
+.app-chrome:has(.ogm-board.ev:not([inert] *)) {
+  --studio-orb-top: calc(var(--safe-t) + 15px);
+  --studio-orb-right: max(14px, var(--safe-r));
+  --studio-orb-size: 48px;
+}
+.app-chrome:has(.ogm-board.ev[data-size='landscape']:not([inert] *)) {
+  --studio-orb-top: calc(var(--safe-t) + 11px);
+  --studio-orb-right: max(10px, var(--safe-r));
+}
+.app-chrome:has(.ogm-board.ev[data-size='desktop']:not([inert] *)) {
+  --studio-orb-top: calc(var(--safe-t) + 17px);
+}
+
+.app-chrome:has(.ogm-board.ev:not([inert] *)) > .studio-menu-control > .studio-menu-button {
+  color: var(--ogm-ink-ink);
+}
+/* Its count is the board's .dot (glass.css 66). */
+.app-chrome:has(.ogm-board.ev:not([inert] *)) > .studio-menu-control > .studio-menu-button > .studio-menu-badge {
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  background: var(--ogm-role-needs-you);
+  color: var(--ogm-ink-dark);
+  font-size: calc(12px * var(--ogm-text-scale, 1));
+  box-shadow: 0 0 0 2px var(--ogm-ground-night-2);
+}
+
+/* The game's own Back (`host.back`), which the boards do not draw, stands beside the tools: Games has its v1 corner. */
+.edit-workspace:has(> .ogm-board.ev) .studio-back-button {
+  top: calc(var(--safe-t) + 132px);
+  left: calc(max(10px, var(--safe-l)) + 62px);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='landscape']) .studio-back-button {
+  top: calc(var(--safe-t) + 62px);
+  left: calc(max(8px, var(--safe-l)) + 62px);
+}
+.edit-workspace:has(> .ogm-board.ev[data-size='desktop']) .studio-back-button {
+  top: calc(var(--safe-t) + 96px);
+  left: calc(max(16px, var(--safe-l)) + 62px);
+}
+
+/* The game under the navs fills the page (.bg), without v1's framed stage. */
+.edit-workspace:has(> .ogm-board.ev) .game-stage {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* One with a fixed, wide shape sits between them (.bg.fit on the V2RestoreBound boards). */
+.edit-workspace:has(> .ogm-board.ev[data-framed]) {
+  background: var(--ogm-ground-night);
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed]) .game-stage {
+  position: absolute;
+  flex: none;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed][data-size='portrait']) .game-stage {
+  inset: calc(var(--safe-t) + 190px) 0 auto;
+  height: 180px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed][data-size='landscape']) .game-stage {
+  top: calc(var(--safe-t) + 62px);
+  left: calc(max(8px, var(--safe-l)) + 56px);
+  width: calc(100cqw - max(8px, var(--safe-l)) - max(8px, var(--safe-r)) - 408px);
+  max-height: calc(100cqh - var(--safe-t) - var(--safe-b) - 134px);
+  aspect-ratio: var(--stage-ratio);
+  border-radius: 16px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-framed][data-size='desktop']) .game-stage {
+  top: calc(var(--safe-t) + 84px);
+  left: calc(max(16px, var(--safe-l)) + 68px);
+  width: calc(100cqw - max(16px, var(--safe-l)) - max(16px, var(--safe-r)) - 488px);
+  max-height: calc(100cqh - var(--safe-t) - var(--safe-b) - 168px);
+  aspect-ratio: var(--stage-ratio);
+  border-radius: 20px;
 }
 
 /* The workspace's message bar, pinned under the navs: V2CellarArena's .stack, and .chat on the other two boards. */
@@ -249,6 +378,44 @@
   left: max(16px, var(--safe-l));
   right: max(16px, var(--safe-r));
   bottom: calc(var(--safe-b) + 16px);
+}
+/* The boards' blended rim (glass.css .pane and .orb) on the bar and its buttons; the other chats keep chat-composer.css's. */
+.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer {
+  --ogm-component-rim: var(--board-rim);
+}
+.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach),
+.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic) {
+  position: relative;
+  border-color: transparent;
+  -webkit-backdrop-filter: blur(14px) saturate(1.35);
+  backdrop-filter: blur(14px) saturate(1.35);
+}
+.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(attach)::after,
+.edit-workspace:has(> .ogm-board.ev) .ogm-glass-composer aiur-composer::part(mic)::after {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  background: var(--board-rim);
+  -webkit-mask:
+    var(--rim-mask) content-box,
+    var(--rim-mask);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--rim-mask) content-box exclude,
+    var(--rim-mask);
+}
+/* The V2 boards draw the whole 52px bar on a phone on its side; chat-composer.css shrinks every other editor chat there. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .edit-workspace:has(> .ogm-board.ev) > .library-composer .ogm-glass-composer {
+    --aiur-composer-radius: 26px;
+    --aiur-composer-button-size: 40px;
+    --aiur-composer-caption-height: 66px;
+    --aiur-composer-padding: 6px;
+    --aiur-composer-text-size: 16px;
+  }
 }
 /* ChatA.dc.html's .chat-head: Minimise ends the row, 14px in. */
 .edit-workspace-chat > .chat-minimise {

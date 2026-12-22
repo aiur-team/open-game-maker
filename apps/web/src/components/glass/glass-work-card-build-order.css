@@ -1,0 +1,140 @@
+/* Build order cards (Activity.dc.html lines 52-61, 97-102, 138-144): square-topped cards on phones, wide rows on desktop,
+   and the critical path's chain. Only "needs you" and the critical path colour the rim here; a blocked ticket is shown by
+   its red dependency line. */
+.ogm-work-card.ogm-work-card-build-order-wave::after {
+  position: absolute;
+  inset: 0;
+}
+
+.ogm-work-card.ogm-work-card-build-order-wave.ogm-work-card-blocked:not(.ogm-work-card-selected)::after {
+  background: var(--ogm-component-rim);
+}
+
+.ogm-work-card.ogm-work-card-build-order-wave:is(.ogm-work-card-critical, .ogm-work-card-attention):not(
+    .ogm-work-card-selected
+  )::after {
+  background: var(--ogm-component-work-card-attention-rim);
+}
+
+.ogm-work-card.ogm-work-card-build-order-wave {
+  text-align: center;
+}
+
+.ogm-work-card-build-order-wave .ogm-work-card-title {
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+
+.ogm-work-card.ogm-work-card-build-order-wave .ogm-work-card-copy {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.ogm-work-card-build-order-wave .ogm-work-card-status-line {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+.ogm-work-card-build-order-path .ogm-work-card-title {
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+
+@media (max-width: 999px) {
+  .ogm-work-card.ogm-work-card-build-order-wave {
+    --ogm-work-card-image-width: 100%;
+    align-items: flex-end;
+    min-height: 96px;
+    padding: 10px;
+    border-radius: var(--ogm-radius-md);
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-media {
+    -webkit-mask-image: var(--ogm-component-activity-board-image-mask);
+    mask-image: var(--ogm-component-activity-board-image-mask);
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-heading,
+  .ogm-work-card-build-order-wave .ogm-work-card-wave-state {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-wave-state > .ogm-glass-status {
+    white-space: normal;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-copy:has(.ogm-work-card-progress) .ogm-work-card-wave-state,
+  .ogm-work-card-build-order-wave .ogm-work-card-status-line {
+    display: none;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-percent {
+    font-size: calc(14px * var(--ogm-text-scale, 1));
+  }
+
+  .ogm-work-card.ogm-work-card-build-order-wave .ogm-work-card-progress {
+    height: 6px;
+    margin: 0;
+    border-radius: 4px;
+  }
+
+  /* The phone's critical path is text: a title is still a button, without the card. */
+  .ogm-work-card.ogm-work-card-build-order-path {
+    width: auto;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .ogm-work-card-build-order-path .ogm-work-card-title {
+    font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+    text-shadow: none;
+    white-space: normal;
+  }
+
+  .ogm-work-card.ogm-work-card-build-order-path .ogm-work-card-media,
+  .ogm-work-card.ogm-work-card-build-order-path::before,
+  .ogm-work-card.ogm-work-card-build-order-path::after {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .ogm-work-card.ogm-work-card-build-order-wave {
+    --ogm-work-card-image-width: min(240px, 63%);
+    min-height: 92px;
+    padding: 10px 14px 10px calc(var(--ogm-work-card-image-width) * 0.4);
+  }
+
+  .ogm-work-card.ogm-work-card-build-order-wave .ogm-work-card-copy {
+    align-items: baseline;
+    column-gap: 8px;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-title {
+    line-height: 1.2;
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-status-line > small {
+    font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  }
+
+  .ogm-work-card-build-order-wave .ogm-work-card-progress,
+  .ogm-work-card-build-order-wave .ogm-work-card-percent {
+    display: none;
+  }
+
+  .ogm-work-card.ogm-work-card-build-order-path {
+    --ogm-work-card-image-width: 120px;
+    min-height: 52px;
+    padding: 10px 14px 10px 48px;
+  }
+}

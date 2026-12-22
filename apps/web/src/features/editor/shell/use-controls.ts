@@ -12,7 +12,7 @@ export type EditorControls = {
   changedIds: ReadonlySet<string>;
   /** Put one control back to its shipped default. */
   reset(id: string): void;
-  /** Read-only, or the last change is still saving. */
+  /** Read-only, the last change is still saving, or the game's shipped defaults are not here to compare with. */
   disabled: boolean;
   error?: string;
   /** Revert and Save as default, for `GlassDevPanelActions`. */
@@ -22,12 +22,12 @@ export type EditorControls = {
 /** The game's declared controls named by `ids`: their values, what changed, and the two buttons under them. */
 export function useEditorControls(ids: readonly string[]): EditorControls {
   const { controls, category, editor } = useEditorShell();
-  const { session, defaults = session.doc, baselineReady = true, agentEditDisabledReason } = editor;
+  const { session, defaults, baselineReady = true, agentEditDisabledReason } = editor;
   const { active, changed, activeChanged } = panelChanges({
     controls: ids.flatMap((id) => controls.find((control) => control.id === id) ?? []),
     doc: session.doc,
-    shipped: defaults,
-    propertyBaseline: editor.propertyDefaults ?? defaults,
+    shipped: defaults ?? session.doc,
+    propertyBaseline: editor.propertyDefaults ?? defaults ?? session.doc,
     overrideKeys: editor.overrideKeys,
     selectedIds: session.selection,
     selectedEntity: session.selection.map((id) => session.doc.entities[id]).find((entity) => entity !== undefined),
@@ -35,6 +35,7 @@ export function useEditorControls(ids: readonly string[]): EditorControls {
   });
   const disabled =
     session.readOnly ||
+    !defaults ||
     !baselineReady ||
     session.saved === 'saving' ||
     session.saved === 'retrying' ||

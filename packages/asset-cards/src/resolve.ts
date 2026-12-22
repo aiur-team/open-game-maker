@@ -75,7 +75,14 @@ export function resolve(card: AssetCard, collections: Record<string, AssetCard>)
   };
 
   const resolved: ResolvedCard['resolved'] = { license: license ?? 'NOASSERTION', rights, provenance };
-  const styleFamily = pick('style_family');
+  const describedFamily = pick('style_family');
+  const ownFamily = card.style_family;
+  const inheritedFamily = parent?.style_family;
+  const drawnView = card.collection_info?.drawn_view ?? parent?.collection_info?.drawn_view;
+  const styleFamily =
+    describedFamily ?? ownFamily ?? inheritedFamily ?? (drawnView === 'iso' ? 'isometric-2d' : undefined);
+  if (!describedFamily && !ownFamily && (inheritedFamily || (!card.collection_info?.drawn_view && drawnView === 'iso')))
+    provenance.style_family = { by: 'collection' };
   const set = pick('set');
   const povFit = pick('pov_fit');
   const settings = pick('settings');

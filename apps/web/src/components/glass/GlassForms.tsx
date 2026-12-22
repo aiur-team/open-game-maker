@@ -11,6 +11,7 @@ import { useFocusable } from '../../lib/input/focus';
 import { GlassOrb } from './Glass';
 import { activateGlassOnEnter } from './activation';
 import './glass.css';
+import './glass-select-scope.css';
 import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
