@@ -25,6 +25,7 @@ import { startTrailer, stopOtherTrailers, stopTrailers } from './trailerVideo';
 import { useModerationDirectory } from './useModerationDirectory';
 import { Tile } from './Tile';
 import { TransitionGrid } from './TransitionGrid';
+import { sortGames } from './sort-games';
 import { isGameSetupIncomplete, type GameSummary, type JobView } from './types';
 import { indexActiveJobs, useActiveJobs } from './useActiveJobs';
 import { useBranches } from './useBranches';
@@ -540,17 +541,6 @@ function subscribeLandscape(callback: () => void) {
 }
 function landscapeSnapshot() {
   return typeof window.matchMedia === 'function' && window.matchMedia(landscapeQuery).matches;
-}
-
-function sortGames(games: GameSummary[], jobs: ReadonlyMap<string, JobView>): GameSummary[] {
-  return [...games].sort((left, right) => {
-    // Ticket 2267: the player's played games lead, last played first; games they never played follow, newest first.
-    if (Boolean(left.lastPlayedAt) !== Boolean(right.lastPlayedAt)) return left.lastPlayedAt ? -1 : 1;
-    const recency = (right.lastPlayedAt || right.createdAt).localeCompare(left.lastPlayedAt || left.createdAt);
-    if (recency) return recency;
-    const building = Number(jobs.has(right.id)) - Number(jobs.has(left.id));
-    return building || right.createdAt.localeCompare(left.createdAt) || left.title.localeCompare(right.title);
-  });
 }
 
 function RetryLine({ message = 'Couldn’t refresh the library.', onRetry }: { message?: string; onRetry(): void }) {

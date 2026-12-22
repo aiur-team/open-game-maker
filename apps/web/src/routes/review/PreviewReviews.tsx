@@ -6,8 +6,10 @@ import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
 
 import { queryClient } from '../../app/query';
-import { mountGameFrame } from '../../features/editor/frame';
+import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
+import { FrameCover, UnreachableLine } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
@@ -28,7 +30,13 @@ const key = (gameId: string) => ['game-previews', gameId] as const;
 export function usePreviews(gameId: string, enabled = true) {
   return useQuery({
     queryKey: key(gameId),
-    queryFn: () => api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ previews: Preview[] }>(`/games/${encodeURIComponent(gameId)}/previews`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
     enabled,
@@ -120,7 +128,7 @@ export function PreviewCard({
   const actualNote = suffix ? pendingNote.slice(0, suffix.index) : pendingNote;
   const actualReReview = suffix?.[1] === 'required';
   const swipeControls = swipe && !pending;
-  const [frameError, setFrameError] = useState(false);
+  const [frame, setFrame] = useState<GameFrameState['bridgeState']>('connecting');
   const [frameReady, setFrameReady] = useState(false);
   const path = `/games/${encodeURIComponent(gameId)}/previews/${encodeURIComponent(preview.ticket)}`;
   const checkParams = new URLSearchParams({ build: preview.buildId, preview: preview.ticket });
@@ -197,8 +205,8 @@ export function PreviewCard({
   useEffect(() => {
     if (!container || !design.data || !gate.checked) return;
     setFrameReady(false);
-    setFrameError(false);
-    const frame = mountGameFrame({
+    setFrame('connecting');
+    const controller = mountGameFrame({
       container,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId,
@@ -209,15 +217,15 @@ export function PreviewCard({
       mode: 'play',
       design: design.data,
       onState: (state) => {
-        setFrameError(state.bridgeState === 'error');
+        setFrame(state.bridgeState);
         setFrameReady(state.bridgeState !== 'error' && state.firstFrame === true);
       },
     });
-    return () => frame.dispose();
+    return () => controller.dispose();
   }, [container, design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
   // `gm qa app-routes` reads this: a build that says playable has not been started yet.
   const qaState =
-    design.isError || gate.failed || frameError
+    design.isError || gate.failed || frame === 'error'
       ? 'error'
       : gate.pending || (gate.checked && playing && !frameReady)
         ? 'loading'
@@ -234,16 +242,11 @@ export function PreviewCard({
   const playable = (
     <div className="review-deck-playable">
       <div className="review-deck-playable-frame" ref={setContainer} />
-      {!gate.checked && gate.words && !design.isError ? (
-        <p className="review-deck-playable-state" role="status">
-          {gate.words}
-        </p>
-      ) : null}
-      {frameError || design.isError ? (
-        <p className="review-deck-playable-state" role="status">
-          The game did not load.
-        </p>
-      ) : null}
+      <FrameCover
+        gameId={gameId}
+        state={design.isError ? 'error' : frame}
+        words={design.isError ? undefined : gate.words}
+      />
     </div>
   );
   const items = roundCardItems(media);
@@ -303,7 +306,7 @@ export function PreviewCard({
         initialDraft={pendingDraft ?? initialDraft}
         playing={playing && playable}
       >
-        {!playing && !gate.checked && gate.words ? <p role="status">{gate.words}</p> : null}
+        {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine published={false} />}
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">

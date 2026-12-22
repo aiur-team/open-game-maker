@@ -1,6 +1,7 @@
 import { GlassBoardButton } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
+import { apiMediaProps } from '../../lib/api/origin';
 import { useResourceContexts } from './api';
 import { DrillHeading, PreviousWork, ResourcesError, ResourceValues, TaskSections, WorkingNow } from './ResourceRows';
 
@@ -76,7 +77,7 @@ function GameRow({ game, on, onPick }: { game: ResourceGame; on: boolean; onPick
   return (
     <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
       {game.imageUrl ? (
-        <img className="wk-img" src={game.imageUrl} alt="" />
+        <img className="wk-img" {...apiMediaProps(game.imageUrl)} alt="" />
       ) : (
         <span className="wk-img wk-ph g0" aria-hidden="true" />
       )}

@@ -1,6 +1,7 @@
 import { GlassBoardButton } from '../../components/glass';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { ResourceShare, ResourceTask } from '@ogm/contracts/browser';
+import { apiMediaProps } from '../../lib/api/origin';
 import { FreshSignIn, needsFreshSignIn } from '../../routes/admin/AdminError';
 import { shareText } from './resource-format';
 
@@ -74,7 +75,7 @@ export function TaskRow({ task }: { task: ResourceTask }) {
   return (
     <div className="row wk pic">
       {task.imageUrl ? (
-        <img className="wk-img" src={task.imageUrl} alt="" />
+        <img className="wk-img" {...apiMediaProps(task.imageUrl)} alt="" />
       ) : (
         <span className={workPlaceholder(task.id)} aria-hidden="true" />
       )}

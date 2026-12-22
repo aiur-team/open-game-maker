@@ -29,13 +29,15 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
     const words = playCheckWords[state === 'checking' || state === 'fail' ? state : 'unchecked'];
     return { checked: false as const, pending, failed, words };
   }
-  const target = new URL(query.data.url ?? url, window.location.origin);
+  /* A stored link may name this app's other address, which this device may not reach: open it on the one in use. */
+  const { pathname, search } = new URL(query.data.url ?? url, window.location.origin);
+  const target = new URL(`${window.location.origin}${pathname}${search}`);
   if (target.pathname.startsWith('/live/')) {
     if (!query.data.generation)
       return { checked: false as const, pending: false, failed: false, words: playCheckWords.unchecked };
     target.searchParams.set('generation', query.data.generation);
   }
-  return { checked: true as const, pending: false, failed: false, url: target.href };
+  return { checked: true as const, pending: false, failed: false, words: undefined, url: target.href };
 }
 
 export function CheckedPlayLink({

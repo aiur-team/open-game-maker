@@ -1,6 +1,7 @@
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { GlassMenuItem } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { apiMediaProps } from '../../lib/api/origin';
 import { decisionSub, type ReviewCard } from './model';
 
 export function EditMenuTaskRows({
@@ -25,7 +26,7 @@ export function EditMenuTaskRows({
             onClick={() => onReview(card)}
             aria-label={command?.ticket ? `${card.title}, task ${command.ticket}` : undefined}
           >
-            {card.image ? <img src={card.image} alt="" /> : <span className="game-menu-rev-blank" />}
+            {card.image ? <img {...apiMediaProps(card.image)} alt="" /> : <span className="game-menu-rev-blank" />}
             <span className="game-menu-rev-text">
               <span className="game-menu-rev-title">{card.title}</span>
               <span className="game-menu-rev-sub">

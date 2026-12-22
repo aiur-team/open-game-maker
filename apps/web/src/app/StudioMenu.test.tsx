@@ -341,10 +341,10 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave game' }));
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
-  it('offers players only resume, leave game and report a bug', () => {
+  it('offers players of a game only resume, leave game and report a bug', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
-    renderMenu('/games');
+    renderMenu('/g/game-1');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const dialog = screen.getByRole('dialog', { name: 'Menu' });
     expect(
@@ -365,7 +365,7 @@ describe('StudioMenu', () => {
     state.admin = { data: { platformRole: 'none', capability: 'player' }, attested: true };
     const view = renderMenu('/games');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Activity' })).not.toBeInTheDocument();
     state.admin = { data: { platformRole: 'admin', capability: 'player' }, attested: true };
     view.rerender(menuAt('/games'));
     expect(

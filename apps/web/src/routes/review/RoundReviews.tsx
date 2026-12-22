@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
+import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { roundCardItems, legacyRoundAnswer } from './round-card-adapter';
@@ -12,6 +13,7 @@ import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { playCheckWords } from '../../features/commands-inbox/play-check-words';
+import { UnreachableLine } from '../../features/live-preview/FrameCover';
 import './round-media.css';
 
 export type Round = {
@@ -46,7 +48,13 @@ const key = (gameId: string) => ['game-review-rounds', gameId] as const;
 export function useReviewRounds(gameId: string) {
   return useQuery({
     queryKey: key(gameId),
-    queryFn: () => api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`),
+    queryFn: ({ signal }) =>
+      withDeadline(
+        signal,
+        (requestSignal) =>
+          api<{ rounds: Round[] }>(`/games/${encodeURIComponent(gameId)}/review-rounds`, { signal: requestSignal }),
+        REVIEW_LIST_MS,
+      ),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -271,6 +279,7 @@ export function RoundCard({
         playUrl={round.playUrl ? inAppPath(round.playUrl) : undefined}
         onPlay={round.playUrl ? onPlay : undefined}
       >
+        {(round.sliceUrl || round.playUrl) && <UnreachableLine published={round.track === 'prototype-publish'} />}
         {round.playUnchecked && <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>}
         {round.buildId && !round.playUrl && !round.sliceUrl && !round.playUnchecked && (
           <p role="alert">The playable review is unavailable. Try again later.</p>

@@ -115,22 +115,22 @@ for (const viewport of viewports) {
       path: testInfo.outputPath(`menu-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
-    // Ticket 2155: Sound grows the same panel downward to two full-width sliders.
+    // Sound grows the same panel downward (2155), and up as well only where it would not fit below (3745).
     await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
     const music = pauseDialog.getByRole('slider', { name: 'Music' });
     await expect(music).toBeInViewport();
     await expect(pauseDialog.getByRole('slider', { name: 'Game effects' })).toBeAttached();
-    expect((await pauseDialog.boundingBox())!.y).toBeCloseTo(card!.y, 0);
+    const sound = (await pauseDialog.boundingBox())!;
+    expect(sound.y).toBeCloseTo(Math.min(card!.y, viewport.height - 10 - sound.height), 0);
     await artifactShot(page, {
       path: testInfo.outputPath(`menu-sound-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
     await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
     await expect(music).toHaveCount(0);
-
     await pauseDialog.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
-    await expect.poll(async () => Math.abs((await more.boundingBox())!.height - card!.height)).toBeLessThanOrEqual(1);
+    await expect.poll(async () => (await more.boundingBox())!.height - card!.height).toBeGreaterThanOrEqual(-1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
     for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {

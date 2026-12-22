@@ -62,6 +62,7 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
+import { AccountRows, MENU_ITEM_LINK } from './AccountRows';
 import { useCloseOnLobbyHandoff, useGameMenu } from './GameMenu';
 import { MenuAction } from './MenuAction';
 import { hidesChatBar } from './screen';
@@ -179,6 +180,8 @@ export function StudioMenu() {
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
+  // Without a game there is nothing to resume or leave, so a player gets the list's menu on every other screen too.
+  const listMenu = libraryMenu || (!fullMenu && !isGameView);
   const catalogueState = { from: `${location.pathname}${location.search}` };
   const gameId = game?.params.gameId;
   useEffect(() => {
@@ -310,8 +313,8 @@ export function StudioMenu() {
     };
   }, [open, setOpen]);
   useEffect(() => {
-    if (open && libraryMenu && fullMenu) libraryClose.current?.focus();
-  }, [open, libraryMenu, fullMenu]);
+    if (open && listMenu) libraryClose.current?.focus();
+  }, [open, listMenu]);
 
   useEffect(() => {
     if (pausePanelVisible) {
@@ -403,7 +406,7 @@ export function StudioMenu() {
   const circles: ReactElement[] = [];
   // Inside the pause panel's More page, actions the panel itself offers (Leave, Edit) and Sound are not repeated.
   const inPause = moreHost !== null;
-  const trayOpen = (open && fullMenu) || inPause;
+  const trayOpen = (open && (fullMenu || listMenu)) || inPause;
   if (controls) {
     circles.push(
       ...controls.actions
@@ -493,7 +496,7 @@ export function StudioMenu() {
       ? fullMenu
         ? (controls?.extras ?? [])
         : []
-      : libraryMenu
+      : listMenu
         ? circles
         : [
             ...(controls?.extras ?? []),
@@ -709,13 +712,22 @@ export function StudioMenu() {
       }}
     />
   );
+  const accountRows = (
+    <AccountRows
+      admin={requireAdmin(admin.data ?? null) === 'ok'}
+      signingOut={signingOut}
+      onBug={() => toggleSheet('bug')}
+      onSignOut={() => void handleSignOut()}
+      close={close}
+    />
+  );
   const tray = (
     <div
-      className={`studio-menu-tray${!libraryMenu && !inPause ? ' is-global' : ''}`}
+      className={`studio-menu-tray${!listMenu && !inPause ? ' is-global' : ''}`}
       data-gm-overlay-allowed
       hidden={!trayOpen}
     >
-      <div className="studio-menu-row" role="group" aria-label="Menu" hidden={libraryMenu}>
+      <div className="studio-menu-row" role="group" aria-label="Menu" hidden={listMenu}>
         {renderedCircles.map((circle, index) => (
           <span key={circle.key} className="studio-menu-slot" style={{ '--i': index } as CSSProperties}>
             {circle}
@@ -725,15 +737,15 @@ export function StudioMenu() {
           </span>
         ))}
       </div>
-      {trayOpen && libraryMenu && fullMenu ? (
+      {open && listMenu ? (
         <div
-          id={libraryMenu ? 'studio-menu-panel' : undefined}
-          className={libraryMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
-          role={libraryMenu ? 'dialog' : undefined}
-          aria-label={libraryMenu ? 'Menu' : undefined}
-          onKeyDown={libraryMenu ? activateGlassOnEnter : undefined}
+          id={listMenu ? 'studio-menu-panel' : undefined}
+          className={listMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
+          role={listMenu ? 'dialog' : undefined}
+          aria-label={listMenu ? 'Menu' : undefined}
+          onKeyDown={listMenu ? activateGlassOnEnter : undefined}
         >
-          {libraryMenu && (
+          {listMenu && (
             <header className="studio-library-sheet-head">
               {session && canCreate ? <ResourceChip onToggle={() => toggleSheet('energy')} /> : null}
               <GlassOrb ref={libraryClose} size="sm" aria-label="Close menu" onClick={close}>
@@ -789,28 +801,13 @@ export function StudioMenu() {
                         <Icon name="speak" /> Ask
                       </GlassMenuItem>
                     ) : null}
-                    <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
-                      <Icon name="bug" /> Report a bug
-                    </GlassMenuItem>
-                    <Link className={MENU_ITEM_LINK} to="/settings" onClick={close}>
-                      <Icon name="menuSettings" /> Settings
-                    </Link>
-                    {requireAdmin(admin.data ?? null) === 'ok' ? (
-                      <Link className={MENU_ITEM_LINK} to="/admin" onClick={close}>
-                        <Icon name="menuAdmin" /> Admin
-                      </Link>
-                    ) : null}
-                    <GlassMenuItem
-                      className="ogm-studio-menu-item ogm-menu-danger"
-                      disabled={signingOut}
-                      onClick={() => void handleSignOut()}
-                    >
-                      <Icon name="menuSignOut" /> Sign out
-                    </GlassMenuItem>
+                    {accountRows}
                   </>
                 ) : null}
               </div>
             </>
+          ) : session ? (
+            <div className="studio-library-places">{accountRows}</div>
           ) : null}
           {sheetContent}
         </div>
@@ -895,7 +892,7 @@ export function StudioMenu() {
       <span className="sr" role="status" aria-live="polite">
         {announcement}
       </span>
-      {!inPause && !fullMenu && open ? (
+      {!inPause && !fullMenu && isGameView && open ? (
         <div ref={playerPanel} className="ogm-glass-scrim game-menu-shade" data-gm-overlay-allowed>
           <GlassSheet
             id="studio-menu-panel"
@@ -1092,7 +1089,6 @@ function listedGame(games: readonly GameSummary[] | undefined, id: string | unde
 
 /* Links that look like library controls: a router Link cannot be the component, so it carries the component's classes. */
 const MENU_CIRCLE_LINK = 'ogm-glass-orb ogm-tone-glass ogm-size-md menu-circle';
-const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item ogm-studio-menu-item';
 const BIG_BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-lg ogm-block';
 
 function MenuLink({

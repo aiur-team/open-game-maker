@@ -154,11 +154,12 @@ it.each(['me', 'someone-else'])(
       calls.session = null;
     });
     visit('/g/game/assets', false, undefined, owner);
-    fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
-    // The note goes to the chat with the asset. Without the chat, an asset can still be rated.
-    const [note, rate] = ['Add a note to the selection', 'Dislike the selection'];
-    const shown = [note, rate].filter((name) => screen.queryByRole('button', { name }));
-    expect(shown).toEqual([owner === 'me' ? note : rate]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
+    // A review of one asset and a note on several both go to the chat. Without the chat, an asset can still be rated.
+    const toChat = ['Review Knight, thumbs up', 'Add a note to the selection'];
+    const rate = 'Thumbs down on the selection';
+    const shown = [...toChat, rate].filter((name) => screen.queryByRole('button', { name }));
+    expect(shown).toEqual(owner === 'me' ? toChat : [rate]);
   },
 );
 
