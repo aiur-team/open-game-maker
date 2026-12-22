@@ -154,6 +154,19 @@ for (const view of ['list', 'kanban'] as const)
     }
   });
 
+test('the game picker has the arrow of its board', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'this case sets its own viewport sizes');
+  await openActivity(page, 'list');
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    const arrow = await page.locator('.activity-toolbar .ogm-glass-select').evaluate((picker) => {
+      const { width, height, right, maskImage } = getComputedStyle(picker, '::before');
+      return { width, height, right, drawn: maskImage.includes('M6 9l6 6 6-6') };
+    });
+    expect(arrow).toEqual({ width: '18px', height: '18px', right: size.width < 1000 ? '12px' : '14px', drawn: true });
+  }
+});
+
 test('Build order heads its waves with two bare numbers and a centred label above the first task', async ({
   page,
 }, info) => {
