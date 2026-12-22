@@ -43,6 +43,8 @@ export const command: GmCommand = {
     const artifact = flags.artifact === true;
     const publish = flags.publish === true;
     const releaseGame = releaseGameFolder(flags.game, artifact);
+    const granted = exportMode ? (await import('../../export-grants.js')).grantedExportRefusals(ctx) : [];
+    if (granted.length > 0) return finishCheck(ctx, publish, granted);
     const { metadata, files: filesRoot } = artifact ? { metadata: ctx.cwd, files: ctx.cwd } : assetGamePaths(ctx.cwd);
     ctx = { ...ctx, cwd: metadata };
     const { files, references } = await collectAssetReferences(ctx.cwd, artifact, metadata === filesRoot ? '' : 'ogm/');
@@ -124,9 +126,7 @@ export const command: GmCommand = {
     const lockedPaths = new Set(lock.assets.flatMap((entry) => repoPaths(entry, library.cachedCard(entry.id))));
     for (const refusal of untrackedFileRefusals(files, lockedPaths)) refusals.push(refusal);
     refusals.push(...unlistedRefusals(directIds, references));
-    if (artifact) {
-      refusals.push(...(await shippedRefusals(ctx.cwd, new Set(directIds), exportMode !== undefined)));
-    }
+    if (artifact) refusals.push(...(await shippedRefusals(ctx.cwd, new Set(directIds), exportMode !== undefined)));
     return finishCheck(ctx, publish, refusals);
   },
 };

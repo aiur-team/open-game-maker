@@ -2,9 +2,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Browser, BrowserType, LaunchOptions } from 'playwright';
+import type { Browser, BrowserContext, BrowserContextOptions, BrowserType, LaunchOptions } from 'playwright';
 
-const scopes = new WeakMap<Browser, string>();
+const scopes = new WeakMap<Browser, string[]>();
+const launches = new WeakMap<Browser, { type: BrowserType; options: LaunchOptions }>();
 const scratch = new Set<string>();
 process.once('exit', () => {
   for (const dir of scratch) rmSync(dir, { recursive: true, force: true });
@@ -62,7 +63,11 @@ exit "$status"
 `;
 }
 
-export async function launchScoped(type: BrowserType, options: LaunchOptions): Promise<Browser> {
+async function startScoped<T>(
+  type: BrowserType,
+  options: LaunchOptions,
+  start: (executablePath: string) => Promise<T>,
+): Promise<{ started: T; marker: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'gm-browser-scope-'));
   scratch.add(dir);
   const wrapper = join(dir, 'browser');
@@ -77,9 +82,7 @@ export async function launchScoped(type: BrowserType, options: LaunchOptions): P
     type.name() === 'chromium' && options.headless !== false && existsSync(headless) ? headless : executable;
   writeFileSync(wrapper, scopedBrowserCommand(selected, marker), { mode: 0o700 });
   try {
-    const browser = await type.launch({ ...options, executablePath: wrapper });
-    scopes.set(browser, marker);
-    return browser;
+    return { started: await start(wrapper), marker };
   } catch (error) {
     let exceeded = false;
     try {
@@ -95,10 +98,43 @@ export async function launchScoped(type: BrowserType, options: LaunchOptions): P
   }
 }
 
+export async function launchScoped(type: BrowserType, options: LaunchOptions): Promise<Browser> {
+  const { started: browser, marker } = await startScoped(type, options, (executablePath) =>
+    type.launch({ ...options, executablePath }),
+  );
+  scopes.set(browser, [marker]);
+  launches.set(browser, { type, options });
+  return browser;
+}
+
+/** A second browser like `browser` with an on-disk profile. Its memory scope counts as `browser`'s own. */
+export async function launchScopedProfile(
+  browser: Browser,
+  profile: string,
+  context: BrowserContextOptions,
+  extraArgs: readonly string[],
+): Promise<BrowserContext> {
+  const launched = launches.get(browser);
+  if (!launched) throw new Error('the browser was not started by launchScoped');
+  const { type, options } = launched;
+  const { started, marker } = await startScoped(type, options, (executablePath) =>
+    type.launchPersistentContext(profile, {
+      ...options,
+      ...context,
+      args: [...(options.args ?? []), ...extraArgs],
+      executablePath,
+    }),
+  );
+  scopes.get(browser)!.push(marker);
+  return started;
+}
+
 /** A scope OOM is a game failure; an unrelated browser crash must not be labelled as one. */
 export async function pageExceededMemory(browser: Browser): Promise<boolean> {
-  const marker = scopes.get(browser);
-  if (!marker) return false;
+  return (scopes.get(browser) ?? []).some(scopeExceeded);
+}
+
+function scopeExceeded(marker: string): boolean {
   try {
     readFileSync(marker);
     return true;

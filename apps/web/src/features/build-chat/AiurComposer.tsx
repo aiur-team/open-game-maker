@@ -4,7 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
 import { attachmentType, inlineTextAttachment, uploadChatAttachment, type UploadAttachment } from './attachments';
-import { optimisticMessage, uploadDraftAttachments } from './composer-send';
+import { optimisticMessage, postConfirmed, uploadDraftAttachments } from './composer-send';
 import { readChatAssets, removeChatAssets, withChatAssetIds, type ChatAsset } from './asset-draft';
 import { bindComposerAttachments } from './composer-attachments';
 import type { ComposerAssetGame } from './ComposerAssetDrawer';
@@ -34,6 +34,7 @@ import {
 } from './voice';
 import type { StreamedChatMessage } from './stream';
 import { stopComposerVoice } from './stop-composer-voice';
+import type { ChatConfirmation } from './useChatConfirmation';
 type Props = {
   jobId: string;
   voiceTarget?: VoiceTarget;
@@ -64,6 +65,8 @@ type Props = {
   isVisible?: boolean;
   openExecutorVoice?: OpenExecutorVoice;
   openGameVoice?: OpenGameVoice;
+  /** The chat's sign-in step. Without one, a refused microphone or call opens the sign-in page. */
+  confirmation?: ChatConfirmation;
 } & (
   | { postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>; submitDraft?: never }
   | {
@@ -103,6 +106,7 @@ export function AiurComposer({
   isVisible = true,
   openExecutorVoice,
   openGameVoice,
+  confirmation,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
   const returnVoiceFocus = useRef(false);
@@ -127,7 +131,7 @@ export function AiurComposer({
   const lastVoiceSession = useRef<string | undefined>(undefined);
   const lastGameVoiceTarget = useRef<VoiceTarget | undefined>(undefined);
   const initialDraftApplied = useRef(false);
-  const callbacks = useRef({
+  const latest = {
     postText,
     submitDraft,
     startJob,
@@ -139,24 +143,12 @@ export function AiurComposer({
     wasAdmissionReused,
     openExecutorVoice,
     openGameVoice,
-    sendDisabled,
-    publishedChat,
-  });
-  callbacks.current = {
-    postText,
-    submitDraft,
-    startJob,
-    onPosted,
-    onSendingChange,
-    onOptimistic,
-    onFailed,
-    uploadAttachment,
-    wasAdmissionReused,
-    openExecutorVoice,
-    openGameVoice,
+    confirmation,
     sendDisabled,
     publishedChat,
   };
+  const callbacks = useRef(latest);
+  callbacks.current = latest;
   const [error, setError] = useState('');
   const [voiceStartedAt, setVoiceStartedAt] = useState<number>();
   const [voiceFullScreen, setVoiceFullScreen] = useState(false);
@@ -199,9 +191,10 @@ export function AiurComposer({
     input?.addEventListener('input', edited);
     const canTalkLive = !draftOnly && Boolean(voiceTarget || voicePending);
     const transcriptionTarget = dictationTarget ?? voiceTarget;
+    const signIn = () => callbacks.current.confirmation?.ask ?? true;
     const dictation =
       transcriptionTarget && Dictation.isSupported()
-        ? new Dictation({ connection: () => connectDictation(transcriptionTarget) })
+        ? new Dictation({ connection: () => connectDictation(transcriptionTarget, { reauthenticate: signIn() }) })
         : undefined;
     let preparedAudio: { captureContext?: AudioContext; playbackContext?: AudioContext } = {};
     let preparedTimer: number | undefined;
@@ -321,7 +314,7 @@ export function AiurComposer({
         ...audio,
         url: available.url,
         token: journal
-          ? journalVoiceToken(target, () => executorSession?.point() ?? Promise.resolve(undefined))
+          ? journalVoiceToken(target, signIn, () => executorSession?.point() ?? Promise.resolve(undefined))
           : available.token,
         target,
         reconnectToken: () => {
@@ -422,14 +415,12 @@ export function AiurComposer({
                 )
                   throw codedError('starting', 'The conversation is starting');
                 const executor = voiceTarget.kind === 'executor';
-                const game = voiceTarget.kind === 'game_conversation';
-                const journal = executor || game;
                 let available = voiceAvailability.current;
-                if (journal && !available.available && available.code === 'api_401') {
+                if (!available.available && available.code === 'api_401') {
                   voiceStarting.current = true;
                   const enableComposer = disableComposer();
                   try {
-                    available = await probeVoice(voiceTarget, { reauthenticate: true });
+                    available = await probeVoice(voiceTarget, { reauthenticate: signIn() });
                     voiceAvailability.current = available;
                   } finally {
                     voiceStarting.current = false;
@@ -602,26 +593,24 @@ export function AiurComposer({
         throw codedError('starting', 'Message is not ready to send');
       // The composer clears the submitted draft and its attachments after onSend resolves.
       const enableComposer = disableComposer();
-      const { onSendingChange } = callbacks.current;
-      element.setAttribute('aria-busy', 'true');
+      const { onSendingChange, submitDraft, confirmation } = callbacks.current;
       try {
         onSendingChange?.(true);
-        await postDraft(text, attachments);
+        // A chat that submits its own drafts also confirms them itself.
+        await postConfirmed(element, submitDraft ? undefined : confirmation, () => postDraft(text, attachments));
       } finally {
-        element.removeAttribute('aria-busy');
         enableComposer();
         onSendingChange?.(false);
       }
     };
     const onError = (event: Event) => {
+      // The sign-in step above the composer already says what a refused microphone needs.
+      if (callbacks.current.confirmation?.isOpen()) return;
       const detail = (event as CustomEvent<ComposerErrorDetail>).detail;
       const failure = describeComposerError(detail);
       setError(failure.text);
-      reportComposerError(
-        detail.action,
-        failure,
-        (detail.action === 'dictation' ? transcriptionTarget : voiceTarget)?.kind,
-      );
+      const target = detail.action === 'dictation' ? transcriptionTarget : voiceTarget;
+      reportComposerError(detail.action, failure, target?.kind);
     };
     element.addEventListener('aiur-composer-error', onError);
     return () => {

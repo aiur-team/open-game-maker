@@ -14,6 +14,7 @@ import { apiMediaProps, apiResourceUrl } from '../../lib/api/origin';
 import { Conversation } from '../build-chat/Conversation';
 import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
+import { useChatConfirmation } from '../build-chat/useChatConfirmation';
 import type { ExecutorVoicePoint, OpenExecutorVoice } from '../build-chat/voice';
 import { startExecutorVoiceSession } from './voice-session';
 import {
@@ -78,6 +79,7 @@ export function ExecutorThread({
   const retry = useRef<{ key: string; id: string; after: number }>(undefined);
   const cropUpload = useRef<{ crop: Blob; attachment: Promise<ScreenshotAttachment> }>(undefined);
   const messages = threadMessages({ journal, queued, local });
+  const confirmation = useChatConfirmation(creatorId, String(open));
 
   if (!open) return null;
 
@@ -190,6 +192,7 @@ export function ExecutorThread({
       </GlassOrb>
       <section className="build-chat-chat" aria-label="Executor">
         <Conversation
+          confirmation={confirmation}
           beforeComposer={
             pointed ? (
               <GlassPane className="executor-thread-pointed">

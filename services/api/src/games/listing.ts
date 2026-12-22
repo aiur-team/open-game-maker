@@ -8,6 +8,7 @@ import { isImportedGame } from '../external-games/imported.js';
 import type { AppDeps } from '../app/types.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { releaseCheckPrefix } from '../releases/release-check-store.js';
+import { needsFileGrants } from './file-grants.js';
 import { gameResponse, type GameRow } from './games.js';
 
 /* Every manifest `gm publish` stages. */
@@ -100,6 +101,12 @@ export function assertGameListable(
   },
   checkoutPath?: string,
 ): void {
+  if (needsFileGrants(db, game.id))
+    throw new HttpError(
+      409,
+      'private_assets_locked',
+      'the host grants this game files that must stay private, or it serves a build that may hold some. Remove those files from the game and its host grant file, run gm publish, then list it',
+    );
   const checkout = checkoutPath ?? daemonRowForGame(db, game.id)?.checkoutPath;
   const live = game.publishedReleaseId
     ? db

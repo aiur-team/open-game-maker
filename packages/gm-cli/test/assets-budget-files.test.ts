@@ -1,3 +1,4 @@
+import { SLOT_MUSIC_PHASE } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { budgetReport } from '../src/commands/build/assets/budget.js';
@@ -98,6 +99,47 @@ describe('mobile file-count budget', () => {
     const { manifest, details } = game(49);
     expect(budgetReport(manifest, details, 'mobile' as never).exceeded).toEqual([
       { metric: 'files', value: 49, limit: 48 },
+    ]);
+  });
+});
+
+// A song picked in the editor downloads when it plays, never with the rest of its album.
+describe('editor music limit', () => {
+  const limit = 3_000_000;
+  const album = (sizes: number[], phase: string) =>
+    budgetReport(
+      {
+        assets: Object.fromEntries(
+          sizes.map((_, index) => [`t1:pack/song-${index}@1`, { phase, file: { '*': `song-${index}.mp3` } }]),
+        ),
+      } as never,
+      Object.fromEntries(sizes.map((bytes, index) => [`song-${index}.mp3`, { bytes }])) as never,
+      'mobile',
+      phase,
+      limit,
+    );
+
+  it('takes a whole album of songs that each fit, and still reports their total', () => {
+    expect(album(Array(40).fill(2_500_000), SLOT_MUSIC_PHASE)).toMatchObject({ bytes: 100_000_000, exceeded: [] });
+  });
+
+  it('takes any number of picked songs, while every other group keeps to 48 files', () => {
+    const songs = Array(100).fill(1_000) as number[];
+    expect(album(songs, SLOT_MUSIC_PHASE)).toMatchObject({ files: 100, exceeded: [] });
+    for (const phase of ['lazy:music', 'boot'])
+      expect(album(songs, phase).exceeded).toEqual([{ metric: 'files', value: 100, limit: 48 }]);
+  });
+
+  it('names each song over the limit', () => {
+    expect(album([2_500_000, 3_000_001, 3_000_000, 9_000_000], SLOT_MUSIC_PHASE).exceeded).toEqual([
+      { metric: 'bytes', id: 't1:pack/song-1@1', value: 3_000_001, limit },
+      { metric: 'bytes', id: 't1:pack/song-3@1', value: 9_000_000, limit },
+    ]);
+  });
+
+  it('keeps the total for every other group', () => {
+    expect(album([2_500_000, 2_500_000], 'lazy:music').exceeded).toEqual([
+      { metric: 'bytes', value: 5_000_000, limit },
     ]);
   });
 });

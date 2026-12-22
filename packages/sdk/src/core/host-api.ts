@@ -4,13 +4,14 @@ import type {
   GmTestHooks,
   HostApi,
   PlayerSettings,
+  SceneEntry,
   SceneHead,
   SceneRef,
   Viewport,
 } from '@ogm/contracts';
 import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
 import { externalTextInputSchema, externalUrlRequestSchema } from '@ogm/contracts/external-game';
-import { SceneRefSchema } from '@ogm/contracts/browser';
+import { SceneEntrySchema } from '@ogm/contracts/browser';
 import {
   controlGlyph,
   currentBackScreen,
@@ -22,10 +23,11 @@ import { SeededRng } from './rng.js';
 
 /** The live bridge returns the sent envelope ID for requests which await a reply. */
 export type SendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => unknown;
-type SceneAnswer = { kind: 'list'; scenes: SceneRef[] } | { kind: 'read'; head: SceneHead };
+type SceneAnswer = { kind: 'list'; scenes: SceneEntry[] } | { kind: 'read'; head: SceneHead };
+type SceneQuestion = { kind: 'list'; fields?: true } | { kind: 'read'; ref: SceneRef };
 type SceneRequest = {
   requestId: string;
-  payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef };
+  payload: SceneQuestion;
   resolve: (answer: SceneAnswer) => void;
   reject: (error: unknown) => void;
 };
@@ -124,22 +126,23 @@ export class SdkHostApi implements HostApi {
 
   readonly scenes: NonNullable<HostApi['scenes']> = {
     list: async () => {
-      const answer = await this.requestScenes({ kind: 'list' });
+      const fields = this.capabilities.has('scenes.fields');
+      const answer = await this.requestScenes({ kind: 'list', ...(fields ? { fields } : {}) });
       if (answer.kind !== 'list') throw new Error('Invalid scene response');
       return answer.scenes;
     },
     read: async (ref) => {
-      const parsed = SceneRefSchema.safeParse(ref);
+      const parsed = SceneEntrySchema.safeParse(ref);
       if (!parsed.success) throw new Error('Invalid scene reference');
-      const target = parsed.data;
-      const answer = await this.requestScenes({ kind: 'read', ref: target });
-      if (answer.kind !== 'read' || answer.head.rev !== target.rev || answer.head.doc.scene !== target.scene)
+      const { scene, rev, hash } = parsed.data;
+      const answer = await this.requestScenes({ kind: 'read', ref: { scene, rev, hash } });
+      if (answer.kind !== 'read' || answer.head.rev !== rev || answer.head.doc.scene !== scene)
         throw new Error('Invalid scene response');
       return answer.head;
     },
   };
 
-  private requestScenes(payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef }): Promise<SceneAnswer> {
+  private requestScenes(payload: SceneQuestion): Promise<SceneAnswer> {
     if (this.sceneServiceClosed || !this.capabilities.has('scenes'))
       return Promise.reject(new Error('Scene service unavailable'));
     const requestId = `scene-${++this.nextSceneRequest}`;

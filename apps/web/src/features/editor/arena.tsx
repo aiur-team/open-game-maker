@@ -1,19 +1,29 @@
-import { useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { BRIDGE_MAX_BYTES, type ArenaPlacement, type GameManifest } from '@ogm/contracts/browser';
-import { GlassButton } from '../../components/glass';
-import { GlassDevControlGroup } from '../../components/glass/GlassDevPanel';
 import { FocusZone, useFocusable } from '../../lib/input';
 import { onFrame, setPlayMode } from '../../lib/input/gamepad';
 import { pushToast } from '../../lib/notify/slice';
-import { normalizeFramePoint } from './canvas';
+import { normalizeFramePoint, stepCursor } from './canvas';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import type { GameFrameController } from './frame';
 
-type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
+export type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
 
 const CLOSE_FAILED = 'Could not close the arena. Saving is paused. Use Retry arena close.';
 const RESET_TIMED_OUT = 'Arena reset timed out. Select Reset to try again.';
+const UPDATE_FAILED = 'Could not update the arena. Try again.';
 const ARENA_ACK_TIMEOUT_MS = 5_000;
+
+type PendingOperation = {
+  phase: 'reset' | 'close';
+  session: number;
+  sequence: number;
+  timer?: ReturnType<typeof setTimeout>;
+  timedOut?: boolean;
+};
+
+/** Told of the layout after each change to it, with the one before; without one where the layout went back by itself. */
+type ArenaListener = (layout: ArenaPlacement[], before?: ArenaPlacement[]) => void;
 
 export type ArenaControls = {
   active: boolean;
@@ -25,13 +35,69 @@ export type ArenaControls = {
   focusSuspended?: boolean;
   recoveryRequired: boolean;
   error?: string;
-  select(enemy: Enemy): void;
+  /** Show the arena, with what is placed in it. */
+  open(): void;
+  /** Pick what to place. An approved asset is placed under its subcategory, which `enemy` then names. */
+  select(enemy: Enemy, asset?: string): void;
+  /** Put the picked card down; the arena stays open. */
+  disarm(): void;
+  /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
+  edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
+  watch(listener: ArenaListener): () => void;
   remove(id: string): void;
-  play(): void;
+  /** Start the arena. With `orRun`, one with nothing in it closes instead, and the creator's own run goes on. */
+  play(orRun?: boolean): void;
   reset(): void;
   close(cancelPending?: boolean): void;
-  place(point: { x: number; y: number }): void;
+  /** Place the picked card, as one change to the layout: its new id, or nothing where the game has no spot for it. */
+  place(point: { x: number; y: number }): Promise<string | undefined>;
 };
+
+/** Holding the controller's two menu buttons for a second resets the playtest. */
+function useHoldToReset(playing: boolean, menuOpen: boolean, reset: RefObject<() => void>) {
+  useEffect(() => {
+    if (!playing || menuOpen) return;
+    const armed = new Set<number>();
+    const heldSince = new Map<number, number>();
+    return onFrame(({ index, buttons, t, captured }) => {
+      if (captured) {
+        armed.delete(index);
+        heldSince.delete(index);
+        return;
+      }
+      if (!buttons[8]?.pressed || !buttons[9]?.pressed) {
+        armed.add(index);
+        heldSince.delete(index);
+        return;
+      }
+      if (!armed.has(index)) return;
+      const start = heldSince.get(index);
+      if (start === undefined) heldSince.set(index, t);
+      else if (t - start >= 1_000) {
+        armed.delete(index);
+        heldSince.delete(index);
+        reset.current();
+      }
+    });
+  }, [playing, menuOpen, reset]);
+}
+
+const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
+  one.length === other.length && one.every((entry, index) => entry === other[index]);
+
+/** Tells its listeners at once, not on the next render, so that they hear every change in order. */
+function useLayoutNews() {
+  const [news] = useState(() => {
+    const listeners = new Set<ArenaListener>();
+    const tell: ArenaListener = (layout, before) => listeners.forEach((listener) => listener(layout, before));
+    const watch: ArenaControls['watch'] = (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    return { tell, watch };
+  });
+  return news;
+}
 
 /** Arena layouts live for the editor session; game data is copied, never interpreted by the host. */
 export function useArena(
@@ -43,7 +109,7 @@ export function useArena(
 ): ArenaControls {
   const [active, setActive] = useState(false);
   const [layout, setLayout] = useState<ArenaPlacement[]>([]);
-  const [selected, setSelected] = useState<Enemy>();
+  const [selected, setSelected] = useState<Enemy & { asset?: string }>();
   const [playing, setArenaPlaying] = useState(false);
   const [pending, setPending] = useState(0);
   const [closePending, setClosePending] = useState(false);
@@ -63,18 +129,10 @@ export function useArena(
     arenaSession: 0,
   });
   const resetRef = useRef<() => void>(() => undefined);
-  const pendingOperations = useRef(
-    new Map<
-      string,
-      {
-        phase: 'reset' | 'close';
-        session: number;
-        sequence: number;
-        timer?: ReturnType<typeof setTimeout>;
-        timedOut?: boolean;
-      }
-    >(),
-  );
+  const pendingOperations = useRef(new Map<string, PendingOperation>());
+  /** The layout each sent change replaced, while the game can still refuse that change. */
+  const replaced = useRef(new Map<string, ArenaPlacement[]>());
+  const { tell, watch } = useLayoutNews();
   const operationSequence = useRef(0);
   const recoverySequence = useRef(0);
   const operation = useRef<
@@ -124,11 +182,13 @@ export function useArena(
     recoverySequence.current = 0;
     for (const entry of pendingOperations.current.values()) if (entry.timer) clearTimeout(entry.timer);
     pendingOperations.current.clear();
+    replaced.current.clear();
     setPending(0);
     setClosePending(false);
     setActive(false);
     setError(undefined);
     setLayout([]);
+    tell([]);
     setSelected(undefined);
     setArenaPlaying(false);
     setRecoveryRequired(false);
@@ -149,6 +209,11 @@ export function useArena(
       frame?.onArenaError?.((failure) => {
         const state = current.current;
         if (state.frame !== frame || !failure.operationId) return;
+        const before = replaced.current.get(failure.operationId);
+        if (before) {
+          takeBack(before, failure.message);
+          return;
+        }
         const pendingOperation = pendingOperations.current.get(failure.operationId);
         const tracked = pendingOperation?.phase === failure.phase;
         if (tracked) {
@@ -199,7 +264,7 @@ export function useArena(
           setPlaying(false);
           setError('Could not start the arena. Try again.');
         } else if (failure.phase === 'edit' && state.active && !state.playing) {
-          setError('Could not update the arena. Try again.');
+          setError(UPDATE_FAILED);
         } else if (failure.phase === 'reset' && state.active && !state.playing) {
           setError('Could not reset the arena. Try again.');
         } else if (failure.phase === 'close' && !state.active) {
@@ -284,14 +349,12 @@ export function useArena(
   const send = (phase: 'edit' | 'play' | 'reset' | 'close', next: ArenaPlacement[]) => {
     const previous = operation.current;
     const id = current.current.frame?.editorArena?.({ phase, layout: structuredClone(next) });
+    if (id && next !== current.current.layout) {
+      replaced.current.set(id, current.current.layout);
+      if (replaced.current.size > 64) replaced.current.delete(replaced.current.keys().next().value!);
+    }
     if (id && (phase === 'reset' || phase === 'close')) {
-      const entry: {
-        phase: 'reset' | 'close';
-        session: number;
-        sequence: number;
-        timer?: ReturnType<typeof setTimeout>;
-        timedOut?: boolean;
-      } = {
+      const entry: PendingOperation = {
         phase,
         session: current.current.arenaSession,
         sequence: ++operationSequence.current,
@@ -328,6 +391,18 @@ export function useArena(
         }
       : undefined;
   };
+  /** The game refused a change after it was made: say why, and go back to the layout before it, here and in the game. */
+  const takeBack = (before: ArenaPlacement[], reason: string) => {
+    const state = current.current;
+    // Changes sent after it were built on it.
+    replaced.current.clear();
+    state.layout = before;
+    setLayout(before);
+    tell(before);
+    // An error a game throws arrives with its class in front of the words.
+    pushToast(reason.replace(/^\w*Error: /u, '') || UPDATE_FAILED);
+    if (state.active && !state.playing && !state.recoveryRequired) send('edit', before);
+  };
   const reportPlacementError = (message: string) => {
     setError(message);
     if (current.current.closing) pushToast(message);
@@ -342,17 +417,35 @@ export function useArena(
     };
     if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) {
       reportPlacementError('The arena is full. Remove an enemy before placing another.');
-      return;
+      return false;
     }
     try {
       send('edit', next);
+      const before = current.current.layout;
       current.current.layout = next;
       setLayout(next);
+      if (!sameThings(next, before)) tell(next, before);
       if (!current.current.recoveryRequired) setError(undefined);
+      return true;
     } catch {
-      reportPlacementError('Could not update the arena. Try again.');
+      reportPlacementError(UPDATE_FAILED);
+      return false;
     }
   };
+  /** Gets the arena on screen for editing; the change to its layout is the caller's to send. */
+  const enter = () => {
+    const state = current.current;
+    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
+    state.closing = false;
+    if (state.active) return true;
+    state.arenaSession += 1;
+    state.frame.setMode('edit');
+    setPlaying(false);
+    state.active = true;
+    setActive(true);
+    return true;
+  };
+  const edit: ArenaControls['edit'] = (change) => enter() && commit(change(current.current.layout));
   const resetArena = () => {
     if (
       !current.current.frame ||
@@ -370,32 +463,8 @@ export function useArena(
     setPlaying(false);
   };
   resetRef.current = resetArena;
-  useEffect(() => {
-    if (!playing || menuOpen) return;
-    const armed = new Set<number>();
-    const heldSince = new Map<number, number>();
-    return onFrame(({ index, buttons, t, captured }) => {
-      if (captured) {
-        armed.delete(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!buttons[8]?.pressed || !buttons[9]?.pressed) {
-        armed.add(index);
-        heldSince.delete(index);
-        return;
-      }
-      if (!armed.has(index)) return;
-      const start = heldSince.get(index);
-      if (start === undefined) heldSince.set(index, t);
-      else if (t - start >= 1_000) {
-        armed.delete(index);
-        heldSince.delete(index);
-        resetRef.current();
-      }
-    });
-  }, [playing, menuOpen]);
-  return {
+  useHoldToReset(playing, menuOpen, resetRef);
+  const controls: ArenaControls = {
     active,
     selected: selected?.id,
     layout,
@@ -405,51 +474,42 @@ export function useArena(
     focusSuspended: menuOpen,
     recoveryRequired,
     error,
-    select(enemy) {
+    open() {
+      if (current.current.active || !enter()) return;
+      setError(undefined);
+      send('edit', current.current.layout);
+    },
+    select(enemy, asset) {
+      if (!enter()) return;
       const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      if (!state.active) state.arenaSession += 1;
-      state.closing = false;
-      state.frame.setMode('edit');
-      setPlaying(false);
-      state.active = true;
-      setActive(true);
-      state.selected = enemy;
-      setSelected(enemy);
-      if (!state.recoveryRequired) setError(undefined);
+      state.selected = { ...enemy, asset };
+      setSelected(state.selected);
+      setError(undefined);
       send('edit', state.layout);
     },
-    remove(id) {
-      const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      state.closing = false;
-      if (!state.active) {
-        state.arenaSession += 1;
-        state.frame.setMode('edit');
-        setPlaying(false);
-        state.active = true;
-        setActive(true);
-      }
-      commit(state.layout.filter((entry) => entry.id !== id));
+    disarm() {
+      current.current.selected = undefined;
+      setSelected(undefined);
     },
-    play() {
-      if (
-        !current.current.frame ||
-        !available ||
-        current.current.playing ||
-        current.current.pending > 0 ||
-        current.current.closePending ||
-        current.current.recoveryRequired
-      )
+    edit,
+    watch,
+    remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
+    play(orRun) {
+      const state = current.current;
+      if (!available || !state.frame || state.playing || state.pending || state.closePending || state.recoveryRequired)
         return;
-      current.current.generation += 1;
+      if (orRun && !state.layout.length) {
+        controls.close();
+        return setPlaying(true);
+      }
+      state.generation += 1;
       setError(undefined);
-      send('play', current.current.layout);
-      current.current.playing = true;
+      send('play', state.layout);
+      state.playing = true;
       setArenaPlaying(true);
       setPlaying(true);
-      current.current.frame.setMode('play');
-      current.current.frame.focusGame?.();
+      state.frame.setMode('play');
+      state.frame.focusGame?.();
     },
     reset: resetArena,
     close(cancelPending = false) {
@@ -477,7 +537,7 @@ export function useArena(
       setArenaPlaying(false);
       setSelected(undefined);
     },
-    place(point) {
+    async place(point) {
       const state = current.current;
       const enemy = state.selected;
       const activeFrame = state.frame;
@@ -495,8 +555,8 @@ export function useArena(
         return;
       current.current.pending += 1;
       setPending(current.current.pending);
-      void activeFrame
-        .project(point.x, point.y, enemy.id)
+      return activeFrame
+        .project(point.x, point.y, enemy.asset ?? enemy.id)
         .then((position) => {
           if (
             current.current.generation !== generation ||
@@ -511,18 +571,18 @@ export function useArena(
             reportPlacementError('Could not place the enemy. Try again.');
             return;
           }
-          commit([
-            ...current.current.layout,
-            {
-              id: crypto.randomUUID(),
-              enemy: enemy.id,
-              position,
-              ...(enemy.data === undefined ? {} : { data: structuredClone(enemy.data) }),
-            },
-          ]);
+          const placed = {
+            id: crypto.randomUUID(),
+            enemy: enemy.id,
+            ...(enemy.asset === undefined ? {} : { asset: enemy.asset }),
+            position,
+            ...(enemy.data === undefined ? {} : { data: structuredClone(enemy.data) }),
+          };
+          return commit([...current.current.layout, placed]) ? placed.id : undefined;
         })
         .catch(() => {
           if (current.current.generation === generation) reportPlacementError('Could not place the enemy. Try again.');
+          return undefined;
         })
         .finally(() => {
           if (current.current.generation !== generation) return;
@@ -537,92 +597,7 @@ export function useArena(
         });
     },
   };
-}
-
-export function useArenaButtonFocus(focusable: boolean, forceFocus = false) {
-  const { ref, focusSelf } = useFocusable({
-    focusable,
-    forceFocus,
-    onEnterPress: () => {
-      const button = ref.current as HTMLButtonElement | null;
-      if (button && document.activeElement === button) button.click();
-    },
-  });
-  return { ref, onFocus: () => focusable && focusSelf() };
-}
-
-function ArenaButton({ disabled, ...props }: ComponentProps<typeof GlassButton>) {
-  const focus = useArenaButtonFocus(!disabled);
-  return <GlassButton {...props} {...focus} disabled={disabled} />;
-}
-
-export function ArenaPanel({
-  enemies,
-  arena,
-  disabled,
-}: {
-  enemies: readonly Enemy[];
-  arena: ArenaControls;
-  disabled: boolean;
-}) {
-  const resetDisabled = disabled || !arena.active || arena.pending > 0 || arena.recoveryRequired;
-  const resetFocus = useArenaButtonFocus(!resetDisabled);
-  const resetButton = resetFocus.ref;
-  const wasPlaying = useRef(arena.playing);
-  useEffect(() => {
-    const button = resetButton.current;
-    if (wasPlaying.current && !arena.playing && arena.active && button && !button.closest('[hidden], [inert]'))
-      button.focus();
-    wasPlaying.current = arena.playing;
-  }, [arena.active, arena.playing, resetButton]);
-  return (
-    <>
-      {arena.error ? <p role="alert">{arena.error}</p> : null}
-      <GlassDevControlGroup label="Enemies">
-        {enemies.map((enemy) => (
-          <ArenaButton
-            key={enemy.id}
-            size="sm"
-            disabled={disabled || !arena.available || arena.playing || arena.recoveryRequired}
-            aria-pressed={arena.selected === enemy.id}
-            onClick={() => arena.select(enemy)}
-          >
-            {enemy.label}
-          </ArenaButton>
-        ))}
-      </GlassDevControlGroup>
-      {arena.layout.map((entry) => (
-        <ArenaButton
-          key={entry.id}
-          size="sm"
-          disabled={disabled || !arena.available || arena.playing || arena.recoveryRequired}
-          onClick={() => arena.remove(entry.id)}
-        >
-          Remove {enemies.find((enemy) => enemy.id === entry.enemy)?.label ?? entry.enemy} (
-          {entry.position.map((n) => Number(n.toFixed(2))).join(', ')})
-        </ArenaButton>
-      ))}
-      <GlassDevControlGroup label="Arena playtest" showLabel={false}>
-        <ArenaButton
-          size="sm"
-          disabled={
-            disabled ||
-            !arena.available ||
-            arena.playing ||
-            !arena.active ||
-            arena.pending > 0 ||
-            arena.recoveryRequired
-          }
-          onClick={arena.play}
-        >
-          Play
-        </ArenaButton>
-        <GlassButton {...resetFocus} size="sm" disabled={resetDisabled} onClick={arena.reset}>
-          Reset
-        </GlassButton>
-      </GlassDevControlGroup>
-    </>
-  );
+  return controls;
 }
 
 export function ArenaSurface({ arena }: { arena: ArenaControls }) {
@@ -647,28 +622,19 @@ function ArenaPlacementSurface({ arena }: { arena: ArenaControls }) {
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onKeyDown={(event) => {
-        const directions: Record<string, [number, number]> = {
-          ArrowLeft: [-1, 0],
-          ArrowRight: [1, 0],
-          ArrowUp: [0, -1],
-          ArrowDown: [0, 1],
-        };
-        const direction = directions[event.key];
-        if (direction) {
+        const moved = stepCursor(cursor, event.key);
+        if (moved) {
           event.preventDefault();
           event.stopPropagation();
-          setCursor((point) => ({
-            x: Math.min(1, Math.max(0, Math.round((point.x + direction[0] * 0.05) * 100) / 100)),
-            y: Math.min(1, Math.max(0, Math.round((point.y + direction[1] * 0.05) * 100) / 100)),
-          }));
+          setCursor(moved);
         } else if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           event.stopPropagation();
-          arena.place(cursor);
+          void arena.place(cursor);
         }
       }}
       onClick={(event) =>
-        arena.place(normalizeFramePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()))
+        void arena.place(normalizeFramePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()))
       }
     >
       {focused ? (

@@ -30,6 +30,7 @@ change; do not keep adding obsolete knobs. Test declared actions and live contro
 
 For positional combat testing, declare `arena.enemies` on the `arena` panel: each enemy has a stable `id`, label, and optional JSON-compatible game-owned `data`.
 Implement `GameInstance.screenToWorld` to project a normalized frame point (or return `null`), and `GameInstance.editorArena` to receive the complete layout of IDs, enemies, world positions, and opaque data; validate that data in the game.
+Implement `GameInstance.worldToScreen` for those IDs too (0..1 of the frame, `null` out of view), so the editor can select, move and delete what is placed. A placement from the asset catalogue carries its `asset` ID, and `enemy` is then the subcategory it came from. To let the creator turn things, list `rotateYaw` for their `enemy` in the manifest's `gizmos` and apply each placement's `rotationY`, in degrees.
 Show the layout on `edit`, start combat from it on `play`, restore it on `reset`, and clean up on `close`. The host retains the authored layout and restores the pre-arena serialized game state on close; when present, `canSaveNow` must allow a safe snapshot before entry. The hook is synchronous: preload assets and finish each update before returning.
 Test the hook, projection, reset, and input handoff. Holding Back/Select and Start/Menu together for one second resets a playtest; individual gamepad actions continue to reach the game.
 Arena playtests run outside multiplayer rooms; attaching a room closes the arena before the room state is applied.

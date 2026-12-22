@@ -36,5 +36,5 @@ export function useFinishedTaskDraft(job: MemberJob | undefined, streamId: strin
     [scope],
   );
 
-  return { composerRef, restoreDraft };
+  return { viewerId, composerRef, restoreDraft };
 }

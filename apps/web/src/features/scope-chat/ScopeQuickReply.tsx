@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import type { ChatCommand } from '@ogm/contracts';
 
 import { GlassButton, GlassChatMessage } from '../../components/glass';
-import { answerJobCommand } from '../build-chat/commands';
+import { useChatAnswer } from '../build-chat/commands';
 
 export function ScopeSuggestions({
   suggestions,
@@ -65,6 +65,7 @@ export function ScopeQuickReply({
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const answerCommand = useChatAnswer();
   const selected = command.status === 'answered' ? command.option_id : undefined;
   const selectedLabel = command.options.find((option) => option.id === selected)?.label;
 
@@ -74,7 +75,7 @@ export function ScopeQuickReply({
     setPending(true);
     setFailed(false);
     try {
-      await answerJobCommand(jobId, id, optionId, undefined, command.version);
+      await answerCommand(jobId, id, optionId, command.version);
       onAnswer(jobId, id, optionId);
     } catch {
       setFailed(true);

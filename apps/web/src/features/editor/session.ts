@@ -8,6 +8,7 @@ import { replayChecked, selectsCatalogueAsset } from './asset-selection';
 import type { DesignRefused } from './frame-designs';
 import { previewInstanceReset } from './preview-instance-reset';
 import { takeBackRefused } from './refused-edits';
+import { inverseIntent, isLocal, rewound, withCreated, type HistoryEntry, type LocalChange } from './session-history';
 import { intentSfx, type EditorSfx } from './sfx';
 
 import type { DesignSnapshot, InstanceResetRequest, TransactionBody, TransactionPostResult } from './api';
@@ -35,6 +36,10 @@ export type EditorSessionState = {
   resetInstances(input: Omit<InstanceResetRequest, 'baseRev' | 'leaseToken' | 'sessionId'>): Promise<void>;
   undo(): Promise<void>;
   redo(): Promise<void>;
+  /** Put a change that is not saved with the design in line for Undo, after the changes still being saved. */
+  record?(change: LocalChange): Promise<void>;
+  /** What the recorded changes were made to went back to `state` by itself: later ones leave the line. */
+  rewind?(state: unknown): Promise<void>;
   receive(transaction: Transaction): void;
   loseLease(holder?: string): Promise<void>;
   setSelection(ids: readonly string[]): void;
@@ -64,11 +69,11 @@ export type EditorSessionOptions = {
   sleep?(milliseconds: number): Promise<void>;
 };
 
-type HistoryMode = { kind: 'normal' } | { kind: 'undo'; entry: EditorIntent } | { kind: 'redo'; entry: EditorIntent };
+type HistoryMode = { kind: 'normal' } | { kind: 'undo'; entry: HistoryEntry } | { kind: 'redo'; entry: HistoryEntry };
 
 export function createEditorSession(options: EditorSessionOptions): StoreApi<EditorSessionState> {
-  let history: EditorIntent[] = [];
-  let redoHistory: EditorIntent[] = [];
+  let history: HistoryEntry[] = [];
+  let redoHistory: HistoryEntry[] = [];
   let pending: EditorIntent | undefined;
   let writeQueue = Promise.resolve();
   let queueGeneration = 0;
@@ -95,15 +100,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         try {
           current = intent.beforeDoc === get().doc ? intent : replayChecked(intent, get().doc);
         } catch {
-          if (selectsCatalogueAsset(intent.commands, intent.patches, intent.beforeDoc, intent.doc)) {
-            fenceAsset('Could not save this asset. Reload and try again.');
-            return;
-          }
-          const message = 'Could not apply this change. Please try again.';
-          set({ error: message });
-          options.applyDesign?.(get().doc, [], get().headRev);
-          pushToast(message);
-          return;
+          return refuse([intent]);
         }
         await persist(current, { kind: 'normal' });
       });
@@ -117,19 +114,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
           const combined = coalesceIntents(intents, label);
           stroke = combined.beforeDoc === get().doc ? combined : replayChecked(combined, get().doc);
         } catch {
-          if (
-            intents.some((intent) =>
-              selectsCatalogueAsset(intent.commands, intent.patches, intent.beforeDoc, intent.doc),
-            )
-          ) {
-            fenceAsset('Could not save this asset. Reload and try again.');
-            return;
-          }
-          const message = 'Could not apply this change. Please try again.';
-          set({ error: message });
-          options.applyDesign?.(get().doc, [], get().headRev);
-          pushToast(message);
-          return;
+          return refuse(intents);
         }
         await persist(stroke, { kind: 'normal' });
       });
@@ -146,7 +131,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
                 options.snapshot.doc,
                 before.previewBaseline ?? options.snapshot.doc,
                 input,
-                history,
+                history.filter((entry): entry is EditorIntent => !isLocal(entry)),
                 before.buildId,
               ),
               {
@@ -212,6 +197,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       return enqueue(async () => {
         const entry = history.at(-1);
         if (entry === undefined || get().readOnly) return;
+        if (isLocal(entry)) {
+          if (entry.apply(entry.before)) recordSuccess(entry, { kind: 'undo', entry });
+          return;
+        }
         if (
           (entry.strictBuildId !== undefined && get().buildId !== entry.strictBuildId) ||
           canonical(get().doc) !== canonical(entry.doc)
@@ -234,6 +223,10 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       return enqueue(async () => {
         const entry = redoHistory.at(-1);
         if (entry === undefined || get().readOnly) return;
+        if (isLocal(entry)) {
+          if (entry.apply(entry.after)) recordSuccess(entry, { kind: 'redo', entry });
+          return;
+        }
         try {
           if (entry.strictBuildId !== undefined && get().buildId !== entry.strictBuildId)
             throw new Error('The build changed. Review it before redoing.');
@@ -247,6 +240,15 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         }
       });
     },
+    record: (change) =>
+      enqueue(async () => {
+        if (!get().readOnly) recordSuccess(change, { kind: 'normal' });
+      }),
+    rewind: (state) =>
+      enqueue(async () => {
+        ({ undo: history, redo: redoHistory } = rewound(state, history, redoHistory));
+        set({ canUndo: history.length > 0, canRedo: redoHistory.length > 0 });
+      }),
     receive: (transaction) => {
       const state = get();
       if (transaction.rev <= state.headRev) return;
@@ -269,11 +271,11 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
   const takeBack = takeBackRefused({
     store,
     enqueue,
-    lastStep: () => history.at(-1),
+    lastStep: () => history.filter((step): step is EditorIntent => !isLocal(step)).at(-1),
     drop: async (step) => {
       await persist(inverseIntent(step, store.getState().doc), { kind: 'undo', entry: step });
-      redoHistory = [];
-      store.setState({ canRedo: false });
+      redoHistory = redoHistory.filter(isLocal);
+      store.setState({ canRedo: redoHistory.length > 0 });
     },
   });
 
@@ -281,6 +283,21 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     if (store.getState().readOnly) return;
     const action = intentSfx(intent);
     if (action) options.sound?.(action);
+  }
+
+  /** These changes no longer fit the design. */
+  function refuse(intents: readonly EditorIntent[]): void {
+    if (
+      intents.some((intent) => selectsCatalogueAsset(intent.commands, intent.patches, intent.beforeDoc, intent.doc))
+    ) {
+      fenceAsset('Could not save this asset. Reload and try again.');
+      return;
+    }
+    const message = 'Could not apply this change. Please try again.';
+    const { doc, headRev } = store.getState();
+    store.setState({ error: message });
+    options.applyDesign?.(doc, [], headRev);
+    pushToast(message);
   }
 
   function enqueue(work: () => Promise<void>): Promise<void> {
@@ -499,52 +516,22 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     options.applyDesign?.(intent.doc, intent.patches, store.getState().headRev, takeBack(intent));
   }
 
-  function recordSuccess(intent: EditorIntent, mode: HistoryMode): void {
-    if (options.ephemeral) {
-      const baseline = store.getState().previewBaseline;
-      if (baseline) {
-        const entities = { ...baseline.entities };
-        let changed = false;
-        for (const command of intent.commands) {
-          if (
-            command.op !== 'invoke' ||
-            command.command !== 'entity.create' ||
-            !command.args ||
-            typeof command.args !== 'object'
-          )
-            continue;
-          const args = command.args as Record<string, unknown>;
-          if (
-            typeof args.entityId !== 'string' ||
-            typeof args.prefab !== 'string' ||
-            typeof args.parent !== 'string' ||
-            !args.props ||
-            typeof args.props !== 'object' ||
-            Array.isArray(args.props) ||
-            entities[args.entityId]
-          )
-            continue;
-          entities[args.entityId] = {
-            id: args.entityId,
-            prefab: args.prefab,
-            level: args.parent,
-            origin: 'creator',
-            props: structuredClone(args.props as Record<string, unknown>),
-          };
-          changed = true;
-        }
-        if (changed) store.setState({ previewBaseline: { ...baseline, entities } });
-      }
+  function recordSuccess(entry: HistoryEntry, mode: HistoryMode): void {
+    const { buildId, previewBaseline } = store.getState();
+    if (previewBaseline && !isLocal(entry)) {
+      const created = withCreated(previewBaseline, entry.commands);
+      if (created !== previewBaseline) store.setState({ previewBaseline: created });
     }
+    const step = isLocal(entry) ? entry : { ...entry, strictBuildId: buildId };
     if (mode.kind === 'normal') {
-      history = [...history, { ...intent, strictBuildId: store.getState().buildId }];
+      history = [...history, step];
       redoHistory = [];
     } else if (mode.kind === 'undo') {
-      history = history.slice(0, -1);
+      history = history.filter((step) => step !== mode.entry);
       redoHistory = [...redoHistory, mode.entry];
     } else {
       redoHistory = redoHistory.slice(0, -1);
-      history = [...history, { ...intent, strictBuildId: store.getState().buildId }];
+      history = [...history, step];
     }
     store.setState({ canUndo: history.length > 0, canRedo: redoHistory.length > 0 });
   }
@@ -607,19 +594,6 @@ async function postAssetTransaction(api: SessionApi, body: TransactionBody): Pro
   } finally {
     clearTimeout(timer);
   }
-}
-
-function inverseIntent(intent: EditorIntent, doc: DesignDoc): EditorIntent {
-  return {
-    label: `Undo ${intent.label}`,
-    commands: intent.inverseCommands ?? [],
-    inverseCommands: intent.commands,
-    strictBefore: intent.strictBefore ? doc : undefined,
-    strictBuildId: intent.strictBuildId,
-    patches: intent.inverse,
-    inverse: intent.patches,
-    doc: apply(doc, intent.inverse),
-  };
 }
 
 function samePatches(left: readonly Patch[], right: readonly Patch[]): boolean {

@@ -205,3 +205,40 @@ it('shows what the server has when its answer to taking an edit back gets lost',
   expect(editor.savedSpeed()).toBe(9);
   expect(editor.session.getState()).toMatchObject({ doc: editor.saved(), saved: 'saved', canUndo: false });
 });
+
+/** The creator places something in the arena, which Undo and Redo have in line with the changes to the design. */
+const place = ({ session }: ReturnType<typeof open>, thing: string) =>
+  session.getState().record!({ before: `without ${thing}`, after: thing, apply: () => true });
+
+it('takes out the refused edit itself when something was placed in the arena after it was sent', async () => {
+  const editor = open(tooFast);
+  await editor.setSpeed(2);
+  await editor.answer();
+  await editor.setSpeed(9);
+  await place(editor, 'a goblin');
+  await editor.answer();
+  expect(editor.savedSpeed()).toBe(2);
+  expect(editor.session.getState()).toMatchObject({ canUndo: true, canRedo: false, error: FULL });
+
+  /* First the goblin, which is no change to the design, then the edit before the refused one. */
+  const { undo } = editor.session.getState();
+  await undo();
+  expect(editor.posts).toEqual(['Change speed', 'Change speed', 'Undo Change speed']);
+  await undo();
+  expect(editor.posts.at(-1)).toBe('Undo Change speed');
+  expect(editor.savedSpeed()).toBe(1);
+  expect(editor.session.getState()).toMatchObject({ canUndo: false, canRedo: true });
+});
+
+it('keeps an arena step in Redo when it takes a refused edit out', async () => {
+  const editor = open(tooFast);
+  await editor.setSpeed(9);
+  await place(editor, 'a goblin');
+  await editor.session.getState().undo();
+  await editor.answer();
+  expect(editor.savedSpeed()).toBe(1);
+  expect(editor.session.getState()).toMatchObject({ canUndo: false, canRedo: true });
+  await editor.session.getState().redo();
+  expect(editor.posts).toEqual(['Change speed', 'Undo Change speed']);
+  expect(editor.session.getState()).toMatchObject({ canUndo: true, canRedo: false });
+});
