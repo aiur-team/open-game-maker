@@ -104,3 +104,47 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('A chat message')).toBeVisible();
 });
+
+it('reveals the ticket model and default on desktop when opening details from Requests', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1000px)',
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/auth/get-session'))
+        return Response.json({
+          user: { id: 'owner', name: 'Creator', email: 'creator@example.com' },
+          session: { id: 'session', userId: 'owner', expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
+        });
+      if (path.endsWith('/api/v1/games'))
+        return Response.json({ games: [{ id: 'game', ownerId: 'owner', title: 'Forest' }] });
+      if (path.endsWith('/api/v1/games/game/tickets/12/model'))
+        return Response.json({
+          value: { backend: 'claude', model: 'opus-5-5', effort: 'high' },
+          effort: null,
+          default: { backend: 'codex', model: 'gpt-6.1-terra', effort: 'medium' },
+          options: [{ backend: 'claude', models: ['opus-5-5'], efforts: ['high'] }],
+          editable: true,
+        });
+      return Response.json({ messages: [], tasks: [], commands: [], rounds: [], reviews: [], previews: [] });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        ticket={{ gameId: 'game', ticket: '12', title: 'Forest road' }}
+        creatorId="owner"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.queryByText('This ticket')).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: /Forest road/ }));
+  expect(await screen.findByText(/Forest road runs on/u)).toHaveTextContent(
+    'Forest road runs on Claude opus-5-5 · high. Your Settings default is Codex gpt-6.1-terra · medium.',
+  );
+});

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Conversation } from '../build-chat/Conversation';
+import { TicketModel } from '../energy/TicketModel';
 import { ConversationReviews } from './ConversationReviews';
 import { CoreMessages, Message } from './TicketConversationMessages';
 import { TICKET_STATUS, TicketMedia } from './TicketDetail';
@@ -167,7 +168,10 @@ export function TicketConversationBody({
               />
             )}
             {showDetails && !modal && (
-              <TicketWindowSide gameId={ticket.gameId} ticket={ticket.ticket} creatorId={creatorId} header={header} />
+              <>
+                {creatorId && <TicketModel {...ticket} activity={showArtifacts} />}
+                <TicketWindowSide gameId={ticket.gameId} ticket={ticket.ticket} creatorId={creatorId} header={header} />
+              </>
             )}
             <div ref={layout.setList} />
           </aside>
