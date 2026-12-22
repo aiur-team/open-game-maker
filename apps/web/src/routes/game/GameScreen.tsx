@@ -380,7 +380,7 @@ export function GameScreen({
   const isolatedPlay = isSlice || scenePreviewActive;
   const awaySaveIsolated = Boolean(freshStart || isolatedPlay || snapshotId || scenario);
   useEarlyAwayHold(
-    mode === 'play' && !isSlice,
+    mode === 'play' && !isSlice && isGameRoute,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
     awayHold,
     () => {
@@ -532,7 +532,7 @@ export function GameScreen({
     otherBuild &&
     (linkedDesign.data === null || (linkedDesign.isError && (!pinnedSnapshot || linkedDesign.data === undefined)));
   const linkedSnapshot = otherBuild ? (linkedDesign.data ?? undefined) : undefined;
-  const frameSnapshot = pinnedSnapshot ? linkedSnapshot : activeSnapshot;
+  const frameSnapshot = mode === 'play' && !isGameRoute ? undefined : pinnedSnapshot ? linkedSnapshot : activeSnapshot;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
   const runningBuildId = linkedSnapshot?.buildId ?? frameSnapshot?.buildId;
   const runningRelease = publishedRelease?.buildId === runningBuildId ? publishedRelease : undefined;
@@ -1399,7 +1399,7 @@ export function GameScreen({
   /*
    * Loading music (#1668): the game's own loading track, or the title music, plays while the game loads. Where the app
    * plays the game's sound (iPhone, iPad) it crossfades into the game's first sound; elsewhere, or when the game stays
-   * silent, it fades out once the game is on screen.
+   * silent, it fades out once the game is on screen. A page opened from the games list has no game loading behind it.
    */
   const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
   const gameShown = frameState.load?.done === true && firstFrame === true;
@@ -1415,7 +1415,7 @@ export function GameScreen({
     accessPending,
     accessFailed,
     mode,
-    gameAudioStarted: audioStartedAttempt === frameAttempt,
+    gameAudioStarted: audioStartedAttempt === frameAttempt || (mode === 'play' && !isGameRoute),
     loadingMusicUrl: (game.data ?? listedGame)?.loadingMusicUrl ?? null,
   });
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
