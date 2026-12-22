@@ -144,6 +144,6 @@ describe('JoinScreen', () => {
     mockedApi.mockRejectedValue(error);
     renderJoin();
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect([screen.queryByRole('button'), screen.getByRole('link').getAttribute('href')]).toEqual([null, '/all']);
   });
 });
