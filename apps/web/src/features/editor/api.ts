@@ -310,7 +310,7 @@ export async function postTransaction(
       return {
         ok: false,
         kind: 'asset-unavailable',
-        message: 'This asset could not be added. Choose another or report it, then retry your changes.',
+        message: "Nothing was changed: the game can't use one of the picked assets. Pick another or report it.",
       };
     }
     if (

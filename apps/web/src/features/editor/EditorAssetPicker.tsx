@@ -33,10 +33,13 @@ export function EditorAssetPicker({
       ),
   });
   const current = context.value;
+  // A silenced sound slot plays no asset, so any track can take its place.
   const currentId =
     current && typeof current === 'object' && 'id' in current && typeof current.id === 'string'
       ? current.id
-      : undefined;
+      : current === null
+        ? ''
+        : undefined;
   const clip =
     current && typeof current === 'object' && 'clip' in current && typeof current.clip === 'string'
       ? current.clip
