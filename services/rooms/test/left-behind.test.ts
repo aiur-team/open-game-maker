@@ -150,7 +150,9 @@ describe('a friend who has opened the link twice', () => {
     /* Only his new page heard again where the match stops. The host's game stands there already. */
     expect(host.stops).toHaveLength(told);
   });
+});
 
+describe('a friend who leaves or closes one of his two pages', () => {
   it.each(['newer', 'older'] as const)('is away once he has left both, and comes back on the %s one', async (which) => {
     const { room, host } = await lobby();
     const old = await open(room, 'friend');
