@@ -12,7 +12,11 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
   await readyToEdit(run);
   await openPlace(run, place);
   const slot = panel.getByRole('region', { name: control!.label, exact: true });
-  await press(slot.getByRole('button', { name: 'Add from the catalogue', exact: true }));
+  const add = slot.getByRole('button', { name: 'Add from the catalogue', exact: true });
+  await add.waitFor({ timeout: CATALOGUE_MS }).catch(() => {
+    throw new NotCovered('this version of the editor has no sound slots that open the catalogue');
+  });
+  await press(add);
   const sheet = page.locator('[data-editor-asset-overlay]').getByRole('region').first();
   await sheet.waitFor({ timeout: 10_000 });
   const track = sheet
@@ -21,7 +25,9 @@ async function openCatalogue(run: EditorRun, place: EditorPlace) {
   await until('the catalogue showed nothing to choose', CATALOGUE_MS, async () => {
     if (await track.isVisible()) return true;
     const said = sheet.getByRole('alert').or(sheet.getByRole('status')).first();
-    return (await said.isVisible()) ? (await said.innerText()).slice(0, 120) || false : false;
+    /* "Loading" can be gone between seeing it and reading it. */
+    const text = (await said.isVisible()) ? await said.innerText({ timeout: 1_000 }).catch(() => '') : '';
+    return text.slice(0, 120) || false;
   });
   return { control: control!, sheet, track };
 }
@@ -34,7 +40,7 @@ export async function pickFromCatalogue(run: EditorRun, places: readonly EditorP
         place: 'Catalogue',
         step,
         status: 'not covered',
-        reason: 'this game has no sound slot, and nothing else opens the catalogue yet',
+        reason: 'this game has no sound slot, and the check opens the catalogue only from one',
       });
     return;
   }

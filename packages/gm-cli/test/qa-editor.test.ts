@@ -199,7 +199,9 @@ describe('what the check reports', () => {
     const error = new Error(
       "locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button')\n",
     );
-    expect(plainReason(error)).toBe("could not use getByRole('button'): it is not there");
+    expect(plainReason(error)).toBe("could not use getByRole('button'): it did not show up in time");
+    const found = new Error(`${error.message}\n    - locator resolved to <button>Play</button>`);
+    expect(plainReason(found)).toContain('it is there, but the page did not react in time');
     expect(plainReason(new Error('the save was refused'))).toBe('the save was refused');
   });
 });

@@ -129,18 +129,18 @@ export async function compareWithBoard(run: EditorRun, boards: Boards | undefine
     async () => {
       const drawn = await boards.draw(board.file, run.size.width, run.size.height);
       const built = await run.page.evaluate(measureParts, SELECTORS);
+      const differences = boardDifferences(drawn.parts, built);
+      absent = differences.absent;
+      want = drawn.chips;
       const name = `${run.size.id}-board-${place.label.toLowerCase().replace(/[^a-z0-9]+/gu, '-')}.png`;
       const [{ image }, { compareBoard, compareSheet }] = await Promise.all([
         import('./look/score.js'),
         import('./look/board-compare.js'),
       ]);
-      const [left, right] = await Promise.all([image(drawn.image), image(await run.page.screenshot())]);
+      const [left, right] = await Promise.all([image(drawn.image), image(await run.picture())]);
       const sheet = await compareSheet(left, right, compareBoard(left, right, []));
       await writeFile(join(run.out, name), sheet);
       run.log(`             ${run.size.id}  board next to the screen: ${name}`);
-      const differences = boardDifferences(drawn.parts, built);
-      absent = differences.absent;
-      want = drawn.chips;
       if (differences.off.length) throw new Error(`${differences.off.join('; ')} (${board.title}; see ${name})`);
     },
     false,

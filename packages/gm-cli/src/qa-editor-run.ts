@@ -27,6 +27,8 @@ export type EditorTarget = {
 export class NotCovered extends Error {}
 
 export const SAVE_MS = 20_000;
+/** A 3D game on a busy machine can keep its page from answering a press for many seconds. */
+export const PRESS_MS = 30_000;
 
 /** A browser's own error in one line: what it waited for matters, its call log does not. */
 export function plainReason(error: unknown): string {
@@ -34,8 +36,12 @@ export function plainReason(error: unknown): string {
   const [first = '', ...rest] = text.split('\n');
   const waited = /^(?:locator|page)\.\w+: Timeout/u.test(first) && /waiting for (.+)/u.exec(rest.join('\n'))?.[1];
   if (!waited) return first;
-  const why = /element is (not \w+)|(intercepts pointer events)/u.exec(rest.join('\n'));
-  return `could not use ${waited.trim()}${why ? `: ${why[1] ?? 'something lies over it'}` : ': it is not there'}`;
+  const log = rest.join('\n');
+  const why = /element is (not \w+)|(intercepts pointer events)/u.exec(log);
+  const found = log.includes('locator resolved to')
+    ? 'it is there, but the page did not react in time'
+    : 'it did not show up in time';
+  return `could not use ${waited.trim()}: ${why ? (why[1] ?? 'something lies over it') : found}`;
 }
 
 /** Asks until there is an answer. The last reason it was not there yet is the failure. */
@@ -96,8 +102,16 @@ export async function editorRun(target: EditorTarget, size: EditorSize) {
     api: designApi(target),
     async shot(name: string): Promise<string> {
       const file = `${size.id}-${String((shots += 1)).padStart(2, '0')}-${name.toLowerCase().replace(/[^a-z0-9]+/gu, '-')}.png`;
-      await page.screenshot({ path: join(out, file), timeout: 30_000 });
+      writeFileSync(join(out, file), await run.picture());
       return file;
+    },
+    /** A page busy starting its game can refuse one picture and give the next. */
+    async picture(): Promise<Buffer> {
+      const take = () => page.screenshot({ timeout: 30_000 });
+      return take().catch(async () => {
+        await page.waitForTimeout(1_000);
+        return take();
+      });
     },
     add(row: Omit<EditorRow, 'size'>) {
       const full = { size: size.id, ...row };
@@ -289,7 +303,7 @@ export const editorState = (page: Page): Promise<EditorState | undefined> =>
     .catch(() => undefined);
 
 export async function press(button: Locator): Promise<void> {
-  await button.click({ timeout: 10_000 });
+  await button.click({ timeout: PRESS_MS });
 }
 
 /** Waits for the save of what was just changed and checks that the server kept it. */

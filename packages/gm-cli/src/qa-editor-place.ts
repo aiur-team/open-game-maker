@@ -18,10 +18,22 @@ const entityIds = (doc: unknown) => Object.keys((doc as { entities?: object } | 
 export async function placeAsset(run: EditorRun, place: EditorPlace): Promise<void> {
   const { panel, page } = run;
   const skip = (step: string, reason: string) => run.add({ place: place.label, step, status: 'not covered', reason });
-  const card = panel.locator('.scr .tile[aria-pressed]:enabled').first();
+  const cards = panel.locator('.scr .tile[aria-pressed]');
+  const card = cards.and(panel.locator(':enabled')).first();
   await card.waitFor({ timeout: 10_000 }).catch(() => undefined);
+  /* The finished cards come with a search. The plain ones stand in for them until then, and only place in a fight. */
+  const built = await panel.getByRole('button', { name: 'Search assets', exact: true }).isVisible();
   if (!(await card.isVisible())) {
-    skip('place a thing and Play', NOT_BUILT);
+    /* A finished card that nobody can press is a fault, not a part that is still to come. */
+    if (built && (await cards.first().isVisible()))
+      run.add({
+        place: place.label,
+        step: 'place a thing and Play',
+        status: 'failed',
+        reason: 'its cards are there, but none of them can be pressed',
+        shots: [await run.shot(`${place.label} cards`)],
+      });
+    else skip('place a thing and Play', built ? 'it shows no cards' : NOT_BUILT);
     skip('properties of a placed thing', 'nothing could be placed');
     return;
   }
@@ -29,8 +41,6 @@ export async function placeAsset(run: EditorRun, place: EditorPlace): Promise<vo
   const before = await run.api.design();
   const had = await inFight(run);
   const spot = await stageMiddle(run);
-  /* The finished cards come with a search. The plain ones stand in for them until then, and only place in a fight. */
-  const built = await panel.getByRole('button', { name: 'Search assets', exact: true }).isVisible();
   let placed: true | undefined;
   try {
     placed = await run.step(place.label, `place ${await card.getAttribute('aria-label')}`, async () => {
