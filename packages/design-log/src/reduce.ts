@@ -1,12 +1,19 @@
 import type {
   DesignDoc,
   EditorCommand,
+  Entity,
   EntityOverride,
   OverrideEntry,
   OverrideKey,
+  Patch,
   Transaction,
   WorkingSet,
 } from '@ogm/contracts';
+import { applyPatches, enablePatches, type Patch as ImmerPatch } from 'immer';
+
+import { canonical } from './canonical.js';
+
+enablePatches();
 
 export type ReduceInput = {
   gameId: string;
@@ -125,18 +132,8 @@ function recordEntityOverride(
   } else if (command.command === 'entity.transform') {
     const args = asRecord(command.args);
     if (typeof args?.entityId !== 'string' || asRecord(args.pose) === undefined) return;
-    let previous = entityOps[args.entityId];
     const baseEntity = baseDoc.entities[args.entityId];
-    if (!previous && baseEntity?.prefab.startsWith('scenery:')) {
-      previous = {
-        kind: 'create',
-        entityId: baseEntity.id,
-        parent: baseEntity.level,
-        prefab: baseEntity.prefab,
-        props: baseEntity.props,
-        txId: tx.id,
-      };
-    }
+    const previous = entityOps[args.entityId] ?? (baseEntity && createOf(args.entityId, baseEntity, tx));
     if (previous?.kind === 'create') {
       entityOps[args.entityId] = {
         ...previous,
@@ -147,51 +144,98 @@ function recordEntityOverride(
   }
 }
 
-// Undo transactions contain inverse patches rather than commands. Fold scenery
-// changes into the same working set so a later build does not resurrect them.
-function recordSceneryUndo(entityOps: Record<string, EntityOverride>, tx: Transaction): void {
-  for (const patch of tx.patches) {
-    const [root, id, field, property] = patch.path;
-    if (root !== 'entities' || typeof id !== 'string') continue;
-    const previous = entityOps[id];
-    if (
-      patch.path.length === 2 &&
-      patch.op === 'remove' &&
-      previous?.kind === 'create' &&
-      previous.prefab.startsWith('scenery:')
-    ) {
-      entityOps[id] = { kind: 'delete', entityId: id, txId: tx.id };
-    } else if (patch.path.length === 2 && patch.op === 'add') {
-      const entity = asRecord(patch.value);
-      const props = asRecord(entity?.props);
-      if (
-        typeof entity?.prefab === 'string' &&
-        entity.prefab.startsWith('scenery:') &&
-        typeof entity.level === 'string' &&
-        props
-      ) {
-        entityOps[id] = {
-          kind: 'create',
-          entityId: id,
-          parent: entity.level,
-          prefab: entity.prefab,
-          props,
-          txId: tx.id,
-        };
-      }
-    } else if (
-      field === 'props' &&
-      (property === 'pose' || property === 'scale') &&
-      patch.path.length === 4 &&
-      previous?.kind === 'create' &&
-      previous.prefab.startsWith('scenery:')
-    ) {
-      const props = { ...previous.props };
-      if (patch.op === 'remove') delete props[property];
-      else props[property] = patch.value;
-      entityOps[id] = { ...previous, props, txId: tx.id };
-    }
+type Edits = {
+  entries: Record<OverrideKey, OverrideEntry>;
+  entityOps: Record<string, EntityOverride>;
+  /** The edits a thing had when it was removed, for when it comes back. */
+  beforeDelete: Map<string, EntityOverride | undefined>;
+};
+type Thing = Pick<Entity, 'prefab' | 'level' | 'props'>;
+
+function createOf(entityId: string, { prefab, level, props }: Thing, tx: Transaction) {
+  return { kind: 'create' as const, entityId, parent: level, prefab, props, txId: tx.id };
+}
+
+function same(left: unknown, right: unknown): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return left === right || canonical(left) === canonical(right);
+}
+
+/** The value of a control, or the whole thing, as the edits leave it. */
+function shownAt({ entries, entityOps }: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
+  if (section === 'globals') return (entries[`${id}@global`] ?? { value: baseDoc.globals[id] }).value;
+  const op = entityOps[id];
+  if (op?.kind === 'delete') return undefined;
+  const thing = op ? { ...op, level: op.parent } : baseDoc.entities[id];
+  if (!thing) return undefined;
+  const props = { ...thing.props };
+  for (const entry of Object.values(entries)) if (entry.targetId === id) props[entry.controlId] = entry.value;
+  return { prefab: thing.prefab, level: thing.level, props };
+}
+
+/** Records what the editor shows for a control. It needs no entry where it has its own value again. */
+function keepValue(edits: Edits, baseDoc: DesignDoc, tx: Transaction, control: string, target: string, value: unknown) {
+  const { entries, entityOps } = edits;
+  const own = baseDoc.entities[target];
+  const thing = entityOps[target] ?? (own && createOf(target, own, tx));
+  const below = thing?.kind === 'create' ? thing.props[control] : baseValue(baseDoc, control, target);
+  delete entries[`${control}@${target}`];
+  if (same(below, value)) return;
+  // A place is not a control, and no entry can leave a value out. The thing itself keeps both.
+  if (thing?.kind === 'create' && (control === 'pose' || control === 'scale' || value === undefined)) {
+    const props = { ...thing.props, [control]: value };
+    if (value === undefined) delete props[control];
+    entityOps[target] = { ...thing, props, txId: tx.id };
+    if (own && own.prefab === thing.prefab && own.level === thing.parent && same(own.props, props))
+      delete entityOps[target];
+  } else if (value !== undefined) {
+    const targets = target === 'global' ? ('global' as const) : [target];
+    recordOverride(entries, baseDoc, tx, { op: 'set', control, targets, value }, entityOps);
   }
+}
+
+function keepThing(edits: Edits, baseDoc: DesignDoc, tx: Transaction, id: string, thing: Thing | undefined): void {
+  const { entries, entityOps, beforeDelete } = edits;
+  const current = shownAt(edits, baseDoc, 'entities', id) as Thing | undefined;
+  if (!thing) {
+    if (!current) return;
+    beforeDelete.set(id, entityOps[id]);
+    entityOps[id] = { kind: 'delete', entityId: id, txId: tx.id };
+  } else if (current && current.prefab === thing.prefab && current.level === thing.level) {
+    for (const control of new Set([...Object.keys(current.props), ...Object.keys(thing.props)]))
+      if (!same(current.props[control], thing.props[control]))
+        keepValue(edits, baseDoc, tx, control, id, thing.props[control]);
+  } else {
+    // It came back: with the edits it had when it was removed, if they give what the editor shows.
+    const earlier = beforeDelete.get(id);
+    if (earlier) entityOps[id] = earlier;
+    else delete entityOps[id];
+    const { prefab, level, props } = thing;
+    if (same(shownAt(edits, baseDoc, 'entities', id), { prefab, level, props })) return;
+    entityOps[id] = createOf(id, thing, tx);
+    for (const entry of Object.values(entries))
+      if (entry.targetId === id && !same(entry.value, props[entry.controlId])) delete entries[entry.key];
+  }
+}
+
+/**
+ * The patches are what the editor shows, so that is what a release ships. Commands mostly say the same, but Undo saves
+ * none for a thing that was placed, moved or removed (#3864), and a merge only names its plan.
+ */
+function followPatches(edits: Edits, baseDoc: DesignDoc, tx: Transaction): void {
+  const shown = { globals: new Map<string, unknown>(), entities: new Map<string, unknown>() };
+  for (const patch of tx.patches) {
+    const [section, id, ...path] = patch.path as ['globals' | 'entities', string, ...Patch['path']];
+    if (id === undefined) continue;
+    const values = shown[section];
+    const before = values.has(id) ? values.get(id) : shownAt(edits, baseDoc, section, id);
+    if (path.length === 0) values.set(id, patch.op === 'remove' ? undefined : patch.value);
+    else if (asRecord(before)) values.set(id, applyPatches(before as object, [{ ...patch, path } as ImmerPatch]));
+  }
+  for (const [id, thing] of shown.entities) keepThing(edits, baseDoc, tx, id, thing as Thing | undefined);
+  for (const [control, value] of shown.globals)
+    if (!same(shownAt(edits, baseDoc, 'globals', control), value))
+      keepValue(edits, baseDoc, tx, control, 'global', value);
 }
 
 export function reduce(input: ReduceInput): WorkingSet {
@@ -212,23 +256,6 @@ export function reduce(input: ReduceInput): WorkingSet {
     if (tx.rev === previousRevision) throw new InvalidLogError(`duplicate revision ${tx.rev}`);
     previousRevision = tx.rev;
     const transactionBase = input.baseDocs?.[tx.baseBuildId] ?? input.baseDoc;
-    if (tx.commands.length === 0) {
-      recordSceneryUndo(entityOps, tx);
-      for (const patch of tx.patches) {
-        if (
-          patch.path.length !== 2 ||
-          patch.path[0] !== 'globals' ||
-          !['scenery.lighting', 'scenery.terrain', 'scenery.backdrop'].includes(String(patch.path[1]))
-        )
-          continue;
-        const control = patch.path[1] as string;
-        const command: Extract<EditorCommand, { op: 'set' | 'reset' }> =
-          patch.op === 'remove'
-            ? { op: 'reset', control, targets: 'global' }
-            : { op: 'set', control, targets: 'global', value: patch.value };
-        recordOverride(entries, transactionBase, tx, command, entityOps);
-      }
-    }
     for (const command of tx.commands) {
       if (command.op === 'invoke') {
         if (command.command === 'build.switch') {
@@ -269,6 +296,9 @@ export function reduce(input: ReduceInput): WorkingSet {
         recordOverride(entries, transactionBase, tx, command, entityOps);
       }
     }
+    // Patches made on another build's design say little about this one's values, but an undo has nothing else.
+    if (tx.commands.length === 0 || tx.baseBuildId === input.buildId || input.baseDocs?.[tx.baseBuildId])
+      followPatches({ entries, entityOps, beforeDelete }, transactionBase, tx);
   }
 
   return {

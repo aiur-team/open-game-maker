@@ -1,5 +1,7 @@
 import {
   builtGameManifestSchema,
+  EntityOverrideSchema,
+  OverrideEntrySchema,
   ReapplyReportSchema,
   type Branch,
   type DesignDoc,
@@ -11,7 +13,7 @@ import {
   type Transaction,
 } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
-import { reduce, reapply, type ReapplyResult } from '@ogm/design-log';
+import { reduce, reapply, type ReapplyInput, type ReapplyResult } from '@ogm/design-log';
 
 import type { BaseDocSource } from './base-doc.js';
 import { EMPTY_BUILD_ID } from './snapshot.js';
@@ -146,6 +148,23 @@ function storeComputedReport(sqlite: Sqlite, result: ReapplyResult, now: Date, b
     .immediate();
 }
 
+/** The edits that the newest release of this branch wrote into the game's files. */
+function lastRelease(sqlite: Sqlite, branchId: string): ReapplyInput['released'] {
+  const row = sqlite
+    .prepare<[string], { entries_json: string; entity_ops_json: string }>(
+      `SELECT entries_json, entity_ops_json FROM override_snapshots
+       WHERE branch_id = ? AND fold_sha IS NOT NULL ORDER BY head_rev DESC, created_at DESC LIMIT 1`,
+    )
+    .get(branchId);
+  if (!row) return undefined;
+  const entries = OverrideEntrySchema.array().parse(JSON.parse(row.entries_json));
+  const entityOps = EntityOverrideSchema.array().parse(JSON.parse(row.entity_ops_json));
+  return {
+    entries: Object.fromEntries(entries.map((entry) => [entry.key, entry])),
+    entityOps: Object.fromEntries(entityOps.map((operation) => [operation.entityId, operation])),
+  };
+}
+
 export async function computeReport(
   sqlite: Sqlite,
   source: BaseDocSource,
@@ -196,6 +215,7 @@ export async function computeReport(
     from: { buildId: fromBuildId, baseDoc: fromDoc, manifest: fromManifest },
     to: { buildId: toBuildId, baseDoc: toDoc, manifest: toManifest },
     workingSet,
+    released: lastRelease(sqlite, branch.id),
     targetControls: targetControls(sqlite, toManifest),
   });
   storeComputedReport(sqlite, result, options.now ?? new Date(), branch);

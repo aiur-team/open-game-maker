@@ -15,10 +15,11 @@ function cloneDoc(baseDoc: DesignDoc): DesignDoc {
 
 function applyEntityCreate(doc: DesignDoc, operation: Extract<EntityOverride, { kind: 'create' }>): void {
   doc.entities[operation.entityId] = {
+    // A thing of the build stays the build's own when it was only changed.
+    ...(doc.entities[operation.entityId] ?? { origin: 'creator' }),
     id: operation.entityId,
     prefab: operation.prefab,
     level: operation.parent,
-    origin: 'creator',
     props: { ...operation.props },
   };
 }

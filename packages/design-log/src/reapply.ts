@@ -13,6 +13,8 @@ import {
   type WorkingSet,
 } from '@ogm/contracts';
 
+import { rebaseThings } from './reapply-things.js';
+import { keepTakenBack, type Edits } from './taken-back.js';
 import { validateValue } from './validate.js';
 
 export type ReapplyBuild = { buildId: string; baseDoc: DesignDoc; manifest: GameManifest };
@@ -20,6 +22,8 @@ export type ReapplyInput = {
   from: ReapplyBuild;
   to: ReapplyBuild;
   workingSet: WorkingSet;
+  /** The edits the last release wrote into the game's files. */
+  released?: Edits;
   targetControls: readonly string[];
 };
 export type ReapplyResult = {
@@ -78,62 +82,22 @@ function cleanEntry(entry: OverrideEntry, changes: Partial<OverrideEntry>): Over
   return result;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/* True when every value in `part` is already in `whole`: the build fills defaults (layer, scale, rotationY) in. */
-function contains(whole: unknown, part: unknown): boolean {
-  if (!isRecord(part) || !isRecord(whole)) return isDeepStrictEqual(whole, part);
-  return Object.entries(part).every(([key, value]) => Object.hasOwn(whole, key) && contains(whole[key], value));
-}
-
-function merged(base: unknown, change: unknown): unknown {
-  if (!isRecord(base) || !isRecord(change)) return structuredClone(change);
-  const result: Record<string, unknown> = structuredClone(base);
-  for (const [key, value] of Object.entries(change)) result[key] = merged(base[key], value);
-  return result;
-}
-
 export function reapply(input: ReapplyInput): ReapplyResult {
   const controls = controlsFrom(input.to.manifest);
   const aliases = input.to.manifest.overrides.aliases;
   const retired = new Set(input.to.manifest.overrides.retired);
   const migrate = new Set(input.to.manifest.overrides.migrate ?? []);
   const targetControls = new Set(input.targetControls);
-  const levels = new Set(Object.values(input.to.baseDoc.entities).map((entity) => entity.level));
-  const rebasedEntityOps: Record<string, EntityOverride> = {};
-  /* Builder scenery entities by the scenery item they came from: a folded creator placement keeps its entity id there. */
-  const foldedScenery = new Map(
-    Object.values(input.to.baseDoc.entities)
-      .filter((entity) => typeof entity.props.sceneryItemId === 'string')
-      .map((entity) => [entity.props.sceneryItemId as string, entity]),
-  );
-
-  for (const [entityId, operation] of Object.entries(input.workingSet.entityOps).sort(([left], [right]) =>
-    left.localeCompare(right),
-  )) {
-    if (operation.kind === 'create') {
-      if (!levels.has(operation.parent)) continue;
-      const folded = foldedScenery.get(entityId);
-      if (folded === undefined) rebasedEntityOps[entityId] = structuredClone(operation);
-      else {
-        /*
-         * A design fold wrote this placement into the game's scenery file, and the new build carries it as its own
-         * entity: carrying the create too made two items with one id, and every later fold failed (og#1641). Keep only
-         * what still differs from the folded copy, as an edit of that entity.
-         */
-        if (folded.prefab !== operation.prefab || !contains(folded.props, operation.props))
-          rebasedEntityOps[folded.id] = {
-            ...structuredClone(operation),
-            entityId: folded.id,
-            props: merged(folded.props, operation.props) as typeof operation.props,
-          };
-      }
-    } else if (input.to.baseDoc.entities[entityId] !== undefined) {
-      rebasedEntityOps[entityId] = structuredClone(operation);
-    }
-  }
-
+  const { entries, entityOps } = input.released
+    ? keepTakenBack(
+        input.workingSet,
+        input.released,
+        input.from.baseDoc,
+        input.to.baseDoc,
+        (id) => controls.get(id)?.default,
+      )
+    : input.workingSet;
+  const rebasedEntityOps = rebaseThings(entityOps, input.from.baseDoc, input.to.baseDoc);
   const report: ReapplyReport = {
     gameId: input.workingSet.gameId,
     branchId: input.workingSet.branchId,
@@ -147,9 +111,7 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   };
   const rebasedEntries = {} as Record<OverrideKey, OverrideEntry>;
 
-  for (const original of Object.values(input.workingSet.entries).sort((left, right) =>
-    left.key.localeCompare(right.key),
-  )) {
+  for (const original of Object.values(entries).sort((left, right) => left.key.localeCompare(right.key))) {
     const aliasedControl = aliases[original.controlId];
     const controlId = aliasedControl ?? original.controlId;
     const key = `${controlId}@${original.targetId}` as OverrideKey;
@@ -221,15 +183,15 @@ export function reapply(input: ReapplyInput): ReapplyResult {
   for (const operation of Object.values(rebasedEntityOps).filter(
     (candidate): candidate is Extract<EntityOverride, { kind: 'create' }> => candidate.kind === 'create',
   )) {
+    const previous = nextDoc.entities[operation.entityId];
     const entity = {
+      ...(previous ?? { origin: 'creator' as const }),
       id: operation.entityId,
       prefab: operation.prefab,
       level: operation.parent,
-      origin: 'creator' as const,
       props: structuredClone(operation.props),
     };
     const path: Patch['path'] = ['entities', operation.entityId];
-    const previous = nextDoc.entities[operation.entityId];
     patches.push({ op: previous === undefined ? 'add' : 'replace', path, value: entity });
     inverse.unshift(
       previous === undefined ? { op: 'remove', path } : { op: 'replace', path, value: structuredClone(previous) },
