@@ -15,12 +15,11 @@ import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
-import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
+import { readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
 import { selectStageMedia } from './stage.js';
 import { latestSceneryEdit } from './edit-time.js';
-import { listScenes } from '../scenes/store.js';
-import { sceneCheckout, sceneGameSlugs } from '../scenes/identity.js';
+import { sceneCheckout } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
@@ -204,23 +203,6 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       }
       c.header('Cache-Control', 'private, no-store');
       return c.json(palette);
-    })
-    .get('/games/:gameId/editor/scenes', async (c) => {
-      const game = authorizedGame(c, 'game.edit');
-      const target = sceneCheckout(c.get('deps').db, game);
-      c.header('Cache-Control', 'private, no-store');
-      const db = c.get('deps').db;
-      const files = target
-        ? await listSceneDocs(target.checkout, target.path, sceneGameSlugs(db, game)).catch(() => undefined)
-        : undefined;
-      /* The shared scene history remains available while the repository checkout is offline. */
-      const shared = listScenes(db, game.id);
-      if (!files && shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
-      const ids = new Set(shared.map((scene) => scene.id));
-      const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))].sort((a, b) =>
-        a.id.localeCompare(b.id),
-      );
-      return c.json({ scenes });
     })
     .get('/games/:gameId/scenery/source', async (c) => {
       const buildId = c.req.query('build');

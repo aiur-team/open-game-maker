@@ -1,6 +1,5 @@
 import { expect, it, vi } from 'vitest';
 
-import { BRIDGE_MAX_MSGS_PER_S } from '@ogm/contracts/bridge';
 import type { ActionFrame } from '@ogm/contracts/input';
 
 import { TouchOverlay } from './overlay.js';
@@ -131,7 +130,8 @@ it('keeps the moves of a fast screen under the bridge limit, which would drop th
       vi.advanceTimersByTime(4);
     }
     vi.advanceTimersByTime(16);
-    expect(frames.length).toBeLessThan(BRIDGE_MAX_MSGS_PER_S * 0.6);
+    /* A game built on an older core still drops what the app sends past 120 messages a second. */
+    expect(frames.length).toBeLessThan(120 * 0.6);
     expect(frames.at(-1)?.actions).toMatchObject({ move: { x: 0, y: -1 } });
     expect(frames.flatMap((frame) => frame.touches ?? []).map(({ kind }) => kind)).toEqual(['start', 'end']);
   } finally {

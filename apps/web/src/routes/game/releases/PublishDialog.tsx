@@ -4,7 +4,7 @@ import { GlassButton, GlassField, GlassTextarea } from '../../../components/glas
 import { ApiError } from '../../../lib/api/client';
 import { VersioningDialog } from '../versions/VersioningDialog';
 import { publishRelease, refreshReleaseData, usePublishPreview } from './api';
-import { changelogFromText, changelogText, releaseErrorMessage } from './rules';
+import { changelogFromText, changelogText, musicText, releaseErrorMessage } from './rules';
 
 export function PublishDialog({
   gameId,
@@ -72,6 +72,7 @@ export function PublishDialog({
             onChange={(event) => setText(event.currentTarget.value)}
           />
         </GlassField>
+        {preview.data?.music ? <p className="release-public-note">{musicText(preview.data.music)}</p> : null}
         {publicRepo ? <p className="release-public-note">These words will be public.</p> : null}
         <div className="versioning-dialog-actions">
           <GlassButton disabled={busy} onClick={onClose}>

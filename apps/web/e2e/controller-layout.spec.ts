@@ -238,7 +238,7 @@ for (const viewport of viewports) {
       'Button 1',
       'Button 2',
     ]);
-    /* Both positions come from one moment, because the sheet can still be sliding in (#3720). */
+    /* Both boxes in one read: the sheet may still be sliding in, and moves the canvas between two reads (#3720). */
     const racerFire = await dialog.locator('.ogm-design-canvas').evaluate((element) => {
       const canvas = element.getBoundingClientRect();
       const copied = element.querySelectorAll('[data-design-id]')[1]!.getBoundingClientRect();

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   anyFileGrants,
   hasFileGrants,
+  HostGrantError,
   hostFileGrants,
   mayUseFileGrants,
   reliesOnFileGrants,
@@ -144,6 +145,16 @@ describe('host file grants', () => {
     chmodSync(path, 0o600);
     chmodSync(join(home, '.config/ogm/blob-grants'), 0o755);
     expect(check).toThrow('private and owned by the host');
+  });
+
+  it('never name the host path of a file they cannot open', () => {
+    const home = tempDir('file-grants-path-');
+    const path = writeHostGrants(home, identity, [file]);
+    rmSync(path);
+    symlinkSync(join(home, 'elsewhere'), path);
+    const check = () => hostFileGrants(home, { ...game, ...audience });
+    expect(check).toThrow(HostGrantError);
+    expect(check).toThrow(/^host grants are unavailable$/u);
   });
 
   it('are found for one game, one repository or the whole host, and a blob grant is not one', () => {

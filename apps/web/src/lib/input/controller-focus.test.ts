@@ -89,6 +89,26 @@ it('adjusts a native select and slider with controller left and right', () => {
   expect(slider).toHaveValue('6');
 });
 
+it('keeps a keyboard arrow for the text or slider it is pressed in, away from spatial navigation', () => {
+  document.body.innerHTML = '<input type="range"><button>Next</button>';
+  const listen = vi.spyOn(document, 'addEventListener');
+  dispose = installControllerFocus();
+  const onKeyDown = listen.mock.lastCall![1] as (event: unknown) => void;
+  listen.mockRestore();
+  /* A script can't make a trusted event, so this stands in for one. */
+  const press = (target: Element) => {
+    const event = { key: 'ArrowLeft', isTrusted: true, composedPath: () => [target] };
+    const handled = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
+    onKeyDown({ ...event, ...handled });
+    return handled;
+  };
+
+  const slider = press(document.querySelector('input')!);
+  expect(slider.stopPropagation).toHaveBeenCalledOnce();
+  expect(slider.preventDefault).not.toHaveBeenCalled();
+  expect(press(document.querySelector('button')!).stopPropagation).not.toHaveBeenCalled();
+});
+
 it('enters the topmost modal instead of a background control when focus is lost', () => {
   document.body.innerHTML =
     '<button>Background</button><section role="dialog" aria-modal="true"><button>Dialog action</button></section>';

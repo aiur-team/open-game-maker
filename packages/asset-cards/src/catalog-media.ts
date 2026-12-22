@@ -1,4 +1,5 @@
 import type { ResolvedCard } from './types.js';
+import type { CatalogAsset } from './catalog.js';
 
 /** Named media slots; URLs are issued by the catalogue API and never expose disk paths. */
 export type CatalogMediaRole =
@@ -6,6 +7,22 @@ export type CatalogMediaRole =
 export type CatalogMedia = Partial<Record<CatalogMediaRole, string>>;
 
 const PREVIEW_ROLES = ['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop'] as const;
+const SOURCE_TILE_KINDS = new Set(['sprite', 'tile', 'ui-kit', 'sheet', 'effect', 'texture']);
+
+export function catalogSourceTileKind(kind: CatalogAsset['kind']): boolean {
+  return kind !== null && SOURCE_TILE_KINDS.has(kind);
+}
+
+/** Prefer preview artwork when selecting representatives for a category. */
+export function catalogPreviewImage({ previews }: Pick<CatalogAsset, 'previews'>): string | undefined {
+  return previews.thumb ?? previews.specimen ?? previews.diorama ?? previews.sheet;
+}
+
+/** The input reference for a derived catalogue tile, including eligible source-only raster cards. */
+export function catalogTileImage(asset: Pick<CatalogAsset, 'kind' | 'previews'>): string | undefined {
+  const { previews, kind } = asset;
+  return catalogPreviewImage(asset) ?? (catalogSourceTileKind(kind) ? previews.source : undefined);
+}
 
 /** The card contract's relative `bucketKey` format. */
 export function isPreviewKey(value: unknown): value is string {
