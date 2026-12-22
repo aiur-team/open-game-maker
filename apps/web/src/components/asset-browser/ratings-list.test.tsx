@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { AssetBrowserRatingsDialog } from '../glass/asset-browser/AssetBrowserRatings';
 import { choices, openStep, packAssets, press, selectionBar, stubCatalogue } from './new-game-browser.testing';
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
@@ -96,4 +97,17 @@ it('reaches an asset that has only a note', slow, async () => {
   fireEvent.click(review.getByRole('button', { name: 'Done' }));
   await press('Edit ratings, 0 thumbs up, 0 thumbs down, 1 note');
   expect(row('Knight 3').note).toHaveValue('For the bridge');
+});
+
+it('stays where it is when the button that opened it goes away', () => {
+  const totals = document.body.appendChild(document.createElement('button'));
+  totals.getBoundingClientRect = () => new DOMRect(40, 600, 120, 44);
+  const entries = [{ item: { id: 'knight', name: 'Knight' }, vote: 'want' as const }];
+  render(<AssetBrowserRatingsDialog ratings={{ entries, onChange: vi.fn() }} anchor={totals} onClose={vi.fn()} />);
+  expect(list().style.left).toBe('40px');
+  const { cssText } = list().style;
+  totals.remove();
+  totals.getBoundingClientRect = () => new DOMRect();
+  fireEvent(window, new Event('resize'));
+  expect(list().style.cssText).toBe(cssText);
 });

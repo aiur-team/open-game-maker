@@ -22,6 +22,8 @@ export function useAnchoredDialog(
     const dialog = content.current?.closest<HTMLElement>('.ogm-dialog');
     if (!dialog) return;
     const position = () => {
+      // The control can go away while its dialog is open; then the dialog stays where it is.
+      if (!anchor.isConnected) return;
       const button = anchor.getBoundingClientRect();
       const frame = anchor.closest('.glass-asset-browser')?.getBoundingClientRect();
       const width = Math.min(maxWidth, (frame?.width ?? window.innerWidth) - 2 * margin);
