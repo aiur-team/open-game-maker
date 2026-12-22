@@ -306,6 +306,12 @@
 .ngf.cat .flist {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ngf-font-column)), 1fr));
+  gap: 0;
+}
+/* Drawn inside the list, which clips anything on its border. */
+.ngf.cat .flist::before {
+  inset: 0;
+  background: var(--ogm-component-rim);
 }
 .ngf.cat .flist > .frow {
   gap: 8px;

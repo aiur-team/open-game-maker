@@ -191,6 +191,9 @@
   gap: 10px;
   align-content: start;
 }
+.asset-browser-group + .asset-browser-grid {
+  margin-top: 14px;
+}
 .asset-browser-pack {
   display: flex;
   align-items: baseline;

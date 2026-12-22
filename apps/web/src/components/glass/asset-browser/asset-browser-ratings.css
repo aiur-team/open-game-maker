@@ -22,6 +22,10 @@
   overflow-y: auto;
   border-radius: var(--ogm-radius-lg);
 }
+.asset-browser-ratings .ogm-menu-list::before {
+  inset: 0;
+  background: var(--ogm-component-rim);
+}
 .ogm-menu-list > .asset-browser-rating.ogm-glass-row {
   gap: 4px;
   padding: 6px;
@@ -53,12 +57,11 @@
   gap: 4px;
   min-width: 0;
 }
+/* Takes of one track differ only at the end of their names, so a long name wraps. */
 .asset-browser-rating-name {
-  overflow: hidden;
   padding-inline: 8px;
   font: 700 calc(14px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-body);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .asset-browser-rating-text .ogm-glass-input {
   height: 30px;
