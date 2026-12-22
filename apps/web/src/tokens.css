@@ -388,6 +388,12 @@ select {
   font: inherit;
 }
 
+/* The boards' links (glass.css `.g a`): blue, no underline. Zero weight, so any link with its own look keeps it. */
+:where(a) {
+  color: var(--blue-b);
+  text-decoration: none;
+}
+
 :root:not([data-focus-input='pointer']) :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
