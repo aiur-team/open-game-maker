@@ -1,4 +1,4 @@
-import type { CommitOp, CommitResult, DesignDoc } from '@ogm/contracts';
+import type { CommitOp, CommitResult, ControlDecl, DesignDoc, GameManifest } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { vi } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,24 @@ export const hash = 'b'.repeat(64);
 export function designDoc(): DesignDoc {
   return { schemaVersion: 1, globals: { 'world.gravity': 9.8 }, entities: {} };
 }
+
+export const gravityControl: ControlDecl = {
+  id: 'world.gravity',
+  label: 'Gravity',
+  scope: 'global',
+  path: '/globals/world.gravity',
+  widget: { kind: 'slider', min: 0, max: 20 },
+  default: 9.8,
+};
+
+export const fixtureManifest = (controls = [gravityControl]) =>
+  ({ controls, palette: { categories: [], items: [] } }) as unknown as GameManifest;
+
+/** A change to the fixture game's one setting, as the editor saves it. */
+export const setGravity = (value: number) => ({
+  commands: [{ op: 'set', control: 'world.gravity', targets: 'global', value }],
+  patches: [{ op: 'replace', path: ['globals', 'world.gravity'], value }],
+});
 
 export function setup(overrides: Partial<ReleaseRuntime> = {}) {
   const deps = makeDeps();
@@ -110,20 +128,20 @@ export function insertBuild(
       createdAt: input.createdAt ?? now,
     })
     .run();
-  source.set(ids.game, id, designDoc());
+  source.set(ids.game, id, designDoc(), fixtureManifest());
   return id;
 }
 
 export function insertManualTransaction(
   deps: ReturnType<typeof makeDeps>,
-  input: { id: string; rev: number; label: string; buildId?: string; commands?: unknown[] },
+  input: { id: string; rev: number; label: string; buildId?: string; commands?: unknown[]; patches?: unknown[] },
 ) {
   deps.sqlite
     .prepare(
       `INSERT INTO design_transactions
         (id, game_id, branch_id, rev, base_rev, lease_token, actor, kind, label, base_build_id,
          commands_json, patches_json, inverse_json, created_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?, 'manual', ?, ?, ?, '[]', '[]', ?)`,
+       VALUES (?, ?, ?, ?, ?, 1, ?, 'manual', ?, ?, ?, ?, '[]', ?)`,
     )
     .run(
       input.id,
@@ -135,6 +153,7 @@ export function insertManualTransaction(
       input.label,
       input.buildId ?? ids.build,
       JSON.stringify(input.commands ?? []),
+      JSON.stringify(input.patches ?? []),
       now,
     );
 }

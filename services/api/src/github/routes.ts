@@ -38,7 +38,11 @@ const routes = new Hono<ApiBindings>()
     const forUser = eq(connections.userId, principal.userId);
     const readConnection = () => deps.db.select().from(connections).where(forUser).get();
     const connection = readConnection();
-    if (!connection) return c.json({ connected: false });
+    if (!connection) {
+      // Only a clear "no" hides the way to connect: an outage of the commit service passes.
+      const available = await deps.registry.githubInstallations?.available?.().catch(() => true);
+      return c.json({ connected: false, ...(available === false ? { available } : {}) });
+    }
 
     // A stored row goes stale when the App is uninstalled or access is revoked, and a renamed account keeps the
     // old login. Revalidate so the screen stops claiming "Connected" while provisioning would fail.

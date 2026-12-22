@@ -83,6 +83,48 @@ test('a live call keeps its transcript clear of the messages in the in-play chat
     .toBeGreaterThanOrEqual(0);
 });
 
+/* Every deploy, and a phone that loses its signal, leave the app without answers for a while. */
+test("a task's chat keeps its text and its live call while the API is away (#3825)", async ({ page }) => {
+  await page.clock.install();
+  await installTaskChat(page);
+  await installVoiceCall(page);
+  const lists = {
+    'workers?activity=1': { workers: [] },
+    'tickets/completed': { tickets: [] },
+    'review-rounds?*': { rounds: [] },
+  };
+  for (const [list, json] of Object.entries(lists))
+    await page.route(`**/api/v1/games/*/${list}`, (route) => route.fulfill({ json }));
+  await page.goto(`/all/activity?game=${job.gameId}`);
+  const card = page.getByRole('button', { name: new RegExp(job.plan.title) });
+  await card.first().click();
+  const chat = page.getByRole('dialog', { name: job.plan.title });
+  await chat.getByRole('button', { name: 'Voice', exact: true }).click();
+  await chat.getByRole('button', { name: 'Talk live', exact: true }).click();
+  const call = page.getByRole('dialog', { name: 'Live voice' });
+  await expect(call.getByText('The door is lit.')).toBeVisible();
+  await call.getByRole('button', { name: 'Back to chat' }).click();
+  const field = chat.locator('aiur-composer textarea');
+  await field.fill('Make the gate taller');
+
+  let checks = 0;
+  await page.route('**/api/v1/**', (route) => {
+    if (route.request().url().endsWith('/me')) checks += 1;
+    return route.abort('connectionfailed');
+  });
+  /* A check, its second try, and the check after them: by then the app has given up on the first. */
+  for (const check of [1, 2, 3]) {
+    await page.clock.fastForward(30_000);
+    await expect.poll(() => checks).toBeGreaterThanOrEqual(check);
+  }
+  await expect(field).toHaveValue('Make the gate taller');
+  await expect(chat.locator('aiur-composer[data-live-call]')).toBeVisible();
+
+  await page.route('**/api/v1/me', (route) => route.fulfill({ status: 403, json: { error: 'forbidden' } }));
+  await page.clock.fastForward(30_000);
+  await expect(chat).toBeHidden();
+});
+
 /** With a message right behind the title, hiding every message must change nothing from the header down to `last`. */
 async function expectClearHeader(chat: Locator, header: string, last: string, name: string) {
   const log = chat.getByRole('log');
