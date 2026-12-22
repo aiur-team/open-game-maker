@@ -70,6 +70,23 @@ export function signV4(input: {
   return `AWS4-HMAC-SHA256 Credential=${input.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`;
 }
 
+/** Repeats on a network error, 429 or 5xx: both HEAD and a PUT by hash give the same result however often they run. */
+async function withRetries(
+  delays: readonly number[] = RETRY_DELAYS_MS,
+  request: () => Promise<Response>,
+): Promise<Response> {
+  for (const delay of delays) {
+    try {
+      const response = await request();
+      if (response.status !== 429 && response.status < 500) return response;
+    } catch {
+      // The last try below reports it.
+    }
+    await sleep(delay);
+  }
+  return request();
+}
+
 /**
  * Cloudflare R2 over its S3 API. A put sends the body's SHA-256 both as the signed payload hash and as
  * `x-amz-checksum-sha256`, so R2 refuses bytes that do not match; head reads that checksum back (or the
@@ -86,7 +103,9 @@ export class R2CdnTarget implements CdnTarget {
 
   async head(key: string): Promise<ObjectHead | null> {
     assertObjectKey(key);
-    const response = await this.requestWithRetry('HEAD', key, {}, { 'x-amz-checksum-mode': 'ENABLED' });
+    const response = await withRetries(this.config.retryDelaysMs, () =>
+      this.request('HEAD', key, {}, { 'x-amz-checksum-mode': 'ENABLED' }),
+    );
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`R2 HEAD ${key} failed with ${response.status}`);
     const checksum = response.headers.get('x-amz-checksum-sha256');
@@ -99,17 +118,19 @@ export class R2CdnTarget implements CdnTarget {
   async put(key: string, bytes: Uint8Array): Promise<void> {
     assertObjectKey(key);
     const digest = createHash('sha256').update(bytes).digest();
-    const response = await this.requestWithRetry(
-      'PUT',
-      key,
-      {},
-      {
-        'cache-control': CACHE_CONTROL,
-        'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
-        'x-amz-checksum-sha256': digest.toString('base64'),
-        'x-amz-meta-sha256': digest.toString('hex'),
-      },
-      bytes,
+    const response = await withRetries(this.config.retryDelaysMs, () =>
+      this.request(
+        'PUT',
+        key,
+        {},
+        {
+          'cache-control': CACHE_CONTROL,
+          'content-type': CONTENT_TYPES[extname(key).slice(1)] ?? 'application/octet-stream',
+          'x-amz-checksum-sha256': digest.toString('base64'),
+          'x-amz-meta-sha256': digest.toString('hex'),
+        },
+        bytes,
+      ),
     );
     if (!response.ok) throw new Error(`R2 PUT ${key} failed with ${response.status}`);
   }
@@ -138,20 +159,6 @@ export class R2CdnTarget implements CdnTarget {
         : undefined;
       if (token === '') throw new Error('R2 list truncated without a continuation token');
     } while (token);
-  }
-
-  /** Repeats on a network error, 429 or 5xx: both HEAD and a PUT by hash give the same result however often they run. */
-  private async requestWithRetry(...args: Parameters<R2CdnTarget['request']>): Promise<Response> {
-    for (const delay of this.config.retryDelaysMs ?? RETRY_DELAYS_MS) {
-      try {
-        const response = await this.request(...args);
-        if (response.status !== 429 && response.status < 500) return response;
-      } catch {
-        // The last try below reports it.
-      }
-      await sleep(delay);
-    }
-    return this.request(...args);
   }
 
   private async request(
