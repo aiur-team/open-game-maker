@@ -1207,6 +1207,8 @@ Deploy the code with both switches unset. Take a database backup and preserve th
    visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
    continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
    build ID on both sides of the switch.
+   A public game already plays its live release with the gate off. For such a game this step also publishes a newer
+   build and the design changes its owner saved but did not publish, so agree those rows with the owner first.
 3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
    exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
    Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
