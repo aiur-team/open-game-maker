@@ -61,6 +61,23 @@ describe('L0 static gate', () => {
     expect(checkHookPresence(root)).toEqual({ id: 'hook-present', ok: true });
   });
 
+  it.each([
+    ['@gm/sdk/external', 'bootExternalGame'],
+    ['@gm/sdk/shim-jsloop', 'bootJsLoop'],
+    ['@gm/sdk/shim-emscripten/love/runtime', 'bootLoveGame'],
+  ])('accepts an adapter game that boots through %s, only when it calls the SDK function', (specifier, name) => {
+    const root = mkdtempSync(join(tmpdir(), 'gm-l0-adapter-'));
+    mkdirSync(join(root, 'src'));
+    const check = (source: string) => {
+      writeFileSync(join(root, 'src/main.ts'), source);
+      return checkHookPresence(root).ok;
+    };
+    expect(check(`import { ${name} } from '${specifier}';\nvoid ${name}({});`)).toBe(true);
+    expect(check(`import { ${name} } from '${specifier}';\nexport const start = ${name};`)).toBe(false);
+    expect(check(`import { ${name} } from './${name}.js';\nvoid ${name}({});`)).toBe(false);
+    expect(check(`import { other as ${name} } from '${specifier}';\nvoid ${name}({});`)).toBe(false);
+  });
+
   it('fails closed when the source tree cannot be scanned', () => {
     const root = mkdtempSync(join(tmpdir(), 'gm-l0-unreadable-'));
     writeFileSync(join(root, 'src'), 'not a directory');
