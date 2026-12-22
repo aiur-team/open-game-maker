@@ -34,16 +34,18 @@ export function useNewGameAssetChoices() {
   }, [assetPicks, assetRatings]);
   const rate = (sound: boolean, items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string) => {
     if (reviewSnapshot.current) return false;
-    const updated = { ...(sound ? soundRatings : assetRatings) };
     const at = new Date().toISOString();
-    for (const item of items) {
-      const { id, name, image, categoryPath } = item;
-      const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
-      const text = note === undefined ? updated[id]?.note : note;
-      if (kind || text) updated[id] = { id, name, image, categoryPath, kind, note: text, at, pending: false, item };
-      else delete updated[id];
-    }
-    (sound ? setSoundRatings : setAssetRatings)(updated);
+    (sound ? setSoundRatings : setAssetRatings)((previous) => {
+      const updated = { ...previous };
+      for (const item of items) {
+        const { id, name, image, categoryPath } = item;
+        const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
+        const text = note === undefined ? updated[id]?.note : note;
+        if (kind || text) updated[id] = { id, name, image, categoryPath, kind, note: text, at, pending: false, item };
+        else delete updated[id];
+      }
+      return updated;
+    });
     return true;
   };
   const clearVisual = () => {

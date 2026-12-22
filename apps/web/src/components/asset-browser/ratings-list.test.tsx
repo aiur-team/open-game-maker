@@ -75,6 +75,19 @@ it.each(['Enter', 'Escape'])('keeps a typed note on %s', slow, async (key) => {
   expect(choices()).toEqual({ 'Knight 1': ['want', 'Lead hero'] });
 });
 
+it('keeps a note that is still being typed when another row is removed', slow, async () => {
+  openStep('visual', 'pixel', 'people');
+  await rate('Knight 1', 'up');
+  await rate('Knight 2', 'up');
+  await press(/^Edit ratings/);
+  const { note } = row('Knight 1');
+  note.focus();
+  fireEvent.change(note, { target: { value: 'Lead hero' } });
+  // A tap on a phone does not take the focus from the note first.
+  fireEvent.click(row('Knight 2').remove());
+  expect(choices()).toEqual({ 'Knight 1': ['want', 'Lead hero'] });
+});
+
 it('holds a row whose thumb was taken back until the list closes, so it can get the other one', slow, async () => {
   openStep('visual', 'pixel', 'people');
   await rate('Knight 1', 'up');
