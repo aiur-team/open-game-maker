@@ -103,15 +103,28 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
 app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
-launch queue. Creator work uses a load15 threshold of 60, with the existing worker cap, freeze, ownership, dependency,
-memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which the tick strips before
-launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their existing options. Parked
-planner children wait for their build order to be released.
+launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
+ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
+the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
+existing options.
+
+After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
+the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
+job slot; the tick holds a child while that link exists, even after the request closes. A test game's children stay
+`agent:parked` and never start.
+
+Stop in the app closes the ticket and labels it `agent:cancelled`. Each tick stops a worker still running on such a
+ticket, including one that was still starting when Stop was pressed.
+
+The API decides who may ask before a ticket exists. It files work only for the game's owner, a maker with Edit access or
+a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,
+which only repository collaborators can set, and drops a ticket another coordinator claimed with an `own:` label.
 
 After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
 apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
 lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
-changing the file. If the dry run fails, reconcile the patch with the current host script before installing it.
+changing the file. If the dry run says the patch was previously applied, it is already installed. If it fails for another
+reason, reconcile the patch with the current host script before installing it.
 
 ```sh
 fleet_state="$HOME/.local/state/ogm/scratch"
