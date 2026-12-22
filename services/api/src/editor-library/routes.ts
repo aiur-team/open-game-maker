@@ -7,12 +7,14 @@ import sharp from 'sharp';
 import { packOf, type LibrarySource } from '@ogm/asset-cards';
 import { publishedCardStamp, readPublishedLibrary } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
+import type { AssetsLock } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame } from '../games/authorize.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { contained, readGameLock } from '../scenery/source.js';
+import { sceneCheckout } from '../scenes/identity.js';
 
 export const prefix = '/api/v1';
 
@@ -75,6 +77,18 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
   }
 
   return new Hono<ApiBindings>()
+    .get('/games/:gameId/editor/originals', async (c) => {
+      /* The catalogue has no card for a file the game made itself, only for what it was made from (#3831). */
+      const target = sceneCheckout(c.get('deps').db, authorizedGame(c, 'game.edit'));
+      let assets: AssetsLock['assets'] = [];
+      try {
+        if (target) assets = (await readGameLock(target.checkout, target.path)).lock.assets;
+      } catch {
+        /* Nothing is known of the files of a game with no readable lock: its cards show icons. */
+      }
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ originals: originalsOf(assets) });
+    })
     .get('/games/:gameId/editor/library', async (c) => {
       const { json } = await libraryFor(c);
       return c.body(json, 200, { 'Cache-Control': 'private, max-age=300', 'Content-Type': 'application/json' });
@@ -103,6 +117,18 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         'X-Content-Type-Options': 'nosniff',
       });
     });
+}
+
+/** Every asset each file was made from, by the file's id. After each one comes what that was made from itself. */
+function originalsOf(assets: AssetsLock['assets']): Record<string, string[]> {
+  const made = new Map(assets.map((entry) => [entry.id, entry.derived_from ?? []]));
+  const follow = (id: string, found: Set<string>) => {
+    for (const original of made.get(id) ?? []) if (!found.has(original)) follow(original, found.add(original));
+    return found;
+  };
+  return Object.fromEntries(
+    [...made].flatMap(([id, direct]) => (direct.length ? [[id, [...follow(id, new Set())]]] : [])),
+  );
 }
 
 /**

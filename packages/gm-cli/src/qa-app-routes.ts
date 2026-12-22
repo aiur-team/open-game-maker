@@ -1,4 +1,5 @@
 import { answerTo, followRequests, type Page } from './qa-page-requests.js';
+import { previewFailed } from './qa-preview-cards.js';
 
 export type AppRoute = 'activity' | 'energy' | 'review';
 
@@ -91,19 +92,7 @@ export async function checkAppRoute(
       errors.push(`${target.path}: gas balance is missing`);
     if (screen === 'review' && !errors.length) {
       wanted = 'its preview games';
-      await page.waitForFunction(
-        () =>
-          Array.from(document.querySelectorAll('section[aria-label^="Preview for ticket "]')).every((preview) => {
-            const frame = preview.querySelector('.review-deck-playable-frame');
-            return ['ready', 'error', 'unchecked'].includes(
-              frame?.parentElement?.getAttribute('data-qa-preview-state') ?? '',
-            );
-          }),
-        undefined,
-        { timeout: previewTimeout },
-      );
-      if (await page.locator('[data-qa-preview-state="error"]').count())
-        errors.push(`${target.path}: a preview game did not load`);
+      if (await previewFailed(page, previewTimeout)) errors.push(`${target.path}: a preview game did not load`);
       if (await page.locator('[role="alert"]:visible, a[href*="reauth=1"]:visible').count())
         errors.push(`${target.path}: screen shows an error or requests sign-in`);
     }
