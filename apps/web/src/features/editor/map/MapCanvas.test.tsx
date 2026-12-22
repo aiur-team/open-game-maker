@@ -99,6 +99,7 @@ it('takes a tap to where it was let go, and pans or pinches when it was none', (
   expect(on.onRelease).toHaveBeenCalledTimes(1);
   expect(on.onRelease.mock.lastCall![0].point.x).toBeCloseTo((103 - x) / scale);
   expect(on.onHover).not.toHaveBeenCalled();
+  expect(on.onCancel).not.toHaveBeenCalled();
 
   fireEvent.pointerDown(map, at(100, 100));
   fireEvent.pointerMove(map, at(106, 100));
@@ -108,7 +109,7 @@ it('takes a tap to where it was let go, and pans or pinches when it was none', (
   expect(map.dataset.view).toBe(`${scale} ${x + 20} ${y - 10}`);
   expect(on.onRelease).toHaveBeenCalledTimes(1);
   expect(on.onDrag).not.toHaveBeenCalled();
-  expect(on.onCancel).not.toHaveBeenCalled();
+  expect(on.onCancel).toHaveBeenCalledTimes(1);
 });
 
 it('picks model previews or their placeholders in front-to-back order', () => {

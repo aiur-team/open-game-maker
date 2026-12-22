@@ -1,4 +1,5 @@
 import type { PagePoint } from '../canvas-view';
+import { useOpenMap } from '../map/open-map';
 import { useEditorShell } from '../shell';
 import type { Drag } from '../tools/press';
 import type { PlaceCard } from './cards';
@@ -21,11 +22,12 @@ export type PlaceTarget = Omit<CardCanvas, 'brush'> & {
 function useCardCanvas(): CardCanvas | undefined {
   const shell = useEditorShell();
   const openScene = useSceneCanvas();
+  const onMap = useOpenMap((open) => open.map !== undefined);
   const canvas = shell.category?.canvas;
   if (canvas === undefined) return undefined;
   if (canvas === 'arena') return arenaCanvas(shell);
   /* An open scene lies over the level. */
-  return canvas === 'scene' || shell.scene !== undefined ? openScene : levelCanvas(shell);
+  return canvas === 'scene' || onMap ? openScene : levelCanvas(shell);
 }
 
 export function usePlaceTarget(): PlaceTarget | undefined {

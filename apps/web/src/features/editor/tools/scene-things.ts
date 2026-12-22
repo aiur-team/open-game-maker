@@ -140,11 +140,12 @@ export function useScenePieces(): ScenePieces | undefined {
         const ref = map.drawn().pick(mapPoint(map.canvas, map.view, point));
         return ref && unitOf(ref);
       },
-      between: (from, to) =>
-        map
-          .drawn()
-          .pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to))
-          .map(({ unit }) => unit),
+      between(from, to) {
+        const boxed = map.drawn().pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to));
+        /* Around what stands on a floor of tiles, the floor is not meant. */
+        const standing = boxed.filter(({ floor }) => !floor);
+        return (standing.length ? standing : boxed).map(({ unit }) => unit);
+      },
       box(unit) {
         const shown = held?.doc ?? doc;
         /* One in hand is the selected one, and it may have another unit where it is now. */

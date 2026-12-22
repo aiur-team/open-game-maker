@@ -155,6 +155,13 @@ describe('a card on the level', () => {
     expect(editor.submit).not.toHaveBeenCalled();
   });
 
+  it('stays on the level when the scene in the address does not open as a map', async () => {
+    stubAssets({ failing: ['/editor/scenes/gone'] });
+    const editor = openLevel({ scene: 'gone' });
+    tap('Crate');
+    await waitFor(() => expect(editor.things()).toHaveLength(1));
+  });
+
   it('has nothing to paint', () => {
     openLevel();
     expect(button('Brush')).toBeDisabled();

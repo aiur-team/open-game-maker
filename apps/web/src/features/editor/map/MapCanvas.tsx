@@ -364,7 +364,7 @@ export function MapCanvas({
           event.currentTarget.setPointerCapture?.(event.pointerId);
           pointers.current.set(event.pointerId, local(event));
           if (pointers.current.size === 2) {
-            if (gesture.current?.kind === 'drag') onCancel();
+            onCancel();
             const [a, b] = [...pointers.current.values()] as [Point, Point];
             gesture.current = {
               kind: 'pinch',
@@ -404,6 +404,7 @@ export function MapCanvas({
           if (current.kind === 'tap') {
             if (Math.hypot(now.x - current.last.x, now.y - current.last.y) < TAP_PX) return;
             current.kind = 'pan';
+            onCancel();
             onHover(undefined);
           }
           if (current.kind === 'pan') {
@@ -424,7 +425,7 @@ export function MapCanvas({
         }}
         onPointerCancel={(event) => {
           pointers.current.delete(event.pointerId);
-          if (gesture.current?.kind === 'drag') onCancel();
+          onCancel();
           gesture.current = undefined;
         }}
         /* A lifted finger leaves too, and what its tap showed stays. */

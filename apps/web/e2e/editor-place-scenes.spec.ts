@@ -56,6 +56,8 @@ test('the brush paints the cells it goes over, as one step', async ({ page }, { 
   /* The map fills the page, whatever shape the game's own picture has. */
   const presentation = { orientation: 'any', minLogical: { w: 240, h: 160 }, fit: 'fixed' };
   const { cell, saved, unchanged } = await openNewScene(page, ['floor'], { presentation });
+  await expect(page.locator('.ogm-board.ev')).toHaveAttribute('data-framed');
+  expect(await page.locator('canvas[aria-label="Map"]').boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
   const hand = await creator(page, project.name === 'phone');
 
   await button(page, 'Brush').click();

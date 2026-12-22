@@ -22,7 +22,6 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
   const latest = useRef(begin);
   latest.current = begin;
   const going = useRef<Drag>(undefined);
-  const tap = useRef<Press['tap']>(undefined);
   const stop = () => {
     const press = going.current;
     going.current = undefined;
@@ -37,16 +36,15 @@ export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): v
     const presses: MapPresses = {
       onPress(at) {
         const press = latest.current(onPage(at));
-        tap.current = press.tap;
-        if (press.drag) going.current = followed(press, onPage(at), DRAG_PX.touch);
-        return press.drag ? 'drag' : press.tap ? 'tap' : 'pan';
+        if (!press.drag && !press.tap) return 'pan';
+        going.current = followed(press, onPage(at), DRAG_PX.touch);
+        return press.drag ? 'drag' : 'tap';
       },
       onDrag: (at) => going.current?.move(onPage(at)),
       onRelease(at) {
         const press = going.current;
         going.current = undefined;
-        if (press) press.end(onPage(at));
-        else tap.current?.();
+        press?.end(onPage(at));
       },
       onCancel: stop,
       onHover: () => {},

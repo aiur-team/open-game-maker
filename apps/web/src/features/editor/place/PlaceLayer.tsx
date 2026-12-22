@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CatalogueTileImage } from '../../../components/glass/Catalogue';
 import '../../../components/glass/glass-editor-canvas.css';
 import '../../../components/glass/glass-editor-place.css';
-import { FocusZone, useFocusable } from '../../../lib/input';
+import { FocusZone, isTyping, useFocusable } from '../../../lib/input';
 import { stepCursor, type NormalizedPoint } from '../canvas';
 import type { PagePoint } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
@@ -261,14 +261,14 @@ function useSpot(target: PlaceTarget | undefined, card: PlaceCard | undefined, a
   }, [card, aim, contents]);
 }
 
-/** Escape puts the card down, unless something nearer took the key. */
+/** Escape puts the card down, unless something nearer took the key or someone is typing. */
 function usePutDownKey(target: PlaceTarget | undefined, active: boolean) {
   const latest = useRef(target);
   latest.current = target;
   useEffect(() => {
     if (!active) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.key !== 'Escape' || event.defaultPrevented || isTyping(event)) return;
       event.preventDefault();
       latest.current?.putDown();
     };

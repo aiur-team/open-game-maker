@@ -360,9 +360,14 @@ describe('a picked card', () => {
     expect(editor.arena().layout).toHaveLength(1);
   });
 
-  it('is put down by Escape', () => {
+  it('is put down by Escape, but not from the chat, whose message box is in a shadow root', () => {
     const editor = openEditor();
     fireEvent.click(scout());
+    const chat = document.body.appendChild(document.createElement('div'));
+    const box = chat.attachShadow({ mode: 'open' }).appendChild(document.createElement('textarea'));
+    fireEvent.keyDown(box, { key: 'Escape', composed: true });
+    expect(scout()).toHaveAttribute('aria-pressed', 'true');
+    chat.remove();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     nothingPlaced(editor);
   });

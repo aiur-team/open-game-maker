@@ -51,6 +51,16 @@ afterEach(() => {
 const tool = (name: string) => fireEvent.click(document.querySelector(`[data-editor-tool="${name}"]`)!);
 const selected = () => useOpenMap.getState().selection.map(({ objectId, cell }) => objectId ?? cell);
 const box = () => document.querySelector<HTMLElement>('.on-map .ent:has(.hdl.move)');
+/** Draws a box over the cells (1, 1) and (2, 1). */
+const boxBoth = () => {
+  const mouse = pointer(canvas(), 'mouse');
+  const [left, top] = middle(1, 1);
+  const [right] = middle(2, 1);
+  mouse.down(left - 25, top - 60);
+  mouse.move(right + 25, top + 30);
+  expect(document.querySelector('.boxed')).not.toBeNull();
+  mouse.up(right + 25, top + 30);
+};
 /** The page point that the box of a thing stands on. */
 const foot = () => {
   const { left, top, width, height } = box()!.style;
@@ -117,13 +127,7 @@ describe('Select on an open map scene', () => {
 
   it('takes the pieces in a box, which move, and go into the trash, together', async () => {
     await open();
-    const mouse = pointer(canvas(), 'mouse');
-    const [left, top] = middle(1, 1);
-    const [right] = middle(2, 1);
-    mouse.down(left - 25, top - 60);
-    mouse.move(right + 25, top + 30);
-    expect(document.querySelector('.boxed')).not.toBeNull();
-    mouse.up(right + 25, top + 30);
+    boxBoth();
     expect(selected()).toEqual(['left', 'right']);
     await press([1, 1], [1, 0]);
     expect(pieces()).toEqual(['crate 0,3', 'floor 1,0', 'floor 2,0']);
@@ -198,9 +202,44 @@ describe('the one selected piece of an open map scene', () => {
   });
 });
 
+it('is as it was after Escape, also once the mouse is let go', async () => {
+  await open();
+  boxBoth();
+  const mouse = pointer(canvas(), 'mouse');
+  const escape = (...cells: [number, number][]) => {
+    mouse.down(...middle(...cells[0]!));
+    for (const cell of cells.slice(1)) mouse.move(...middle(...cell));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    mouse.up(...middle(...cells.at(-1)!));
+  };
+  escape([1, 1], [1, 0]);
+  expect(selected()).toEqual(['left', 'right']);
+  tool('trash');
+  escape([0, 3]);
+  expect(present().objects).toEqual(room.objects);
+});
+
+const tiles = (asset: string, ...cells: string[]) =>
+  Object.fromEntries(cells.map((cell) => [cell, { asset, facing: 'E' }]));
+
+it('takes what stands in a box, and a floor of tiles only where nothing stands', async () => {
+  const floor = { kind: 'tiles' as const, order: 0, tiles: tiles('ground', '1,1', '2,1', '3,1') };
+  const wall = { kind: 'tiles' as const, order: 1, tiles: tiles('wall', '1,1', '2,1') };
+  stubMap({ packAdapter: 'smallscaleint', layers: { floor, wall } });
+  await open();
+  const layers = () => useOpenMap.getState().selection.map(({ layer, cell }) => `${layer} ${cell}`);
+  boxBoth();
+  expect(layers()).toEqual(['wall 1,1', 'wall 2,1']);
+  // Each piece of the floor has another one beside it, which would be in the way.
+  await press([1, 1], [1, 0]);
+  expect(Object.keys(present().layers.wall!.tiles!).sort()).toEqual(['1,0', '2,0']);
+  boxBoth();
+  expect(layers()).toEqual(['floor 1,1', 'floor 2,1']);
+});
+
 it('keeps its handles and its card’s name in a scene of tiles, which are known by their cells', async () => {
-  const tiles = { '1,1': { asset: 'wall', facing: 'E' }, '2,1': { asset: 'wall', facing: 'E' } };
-  stubMap({ packAdapter: 'smallscaleint', layers: { wall: { kind: 'tiles', order: 1, tiles } } });
+  const wall = { kind: 'tiles' as const, order: 1, tiles: tiles('wall', '1,1', '2,1') };
+  stubMap({ packAdapter: 'smallscaleint', layers: { wall } });
   const items = [{ id: 'rampart', label: 'Rampart', asset: 'wall' }];
   await open({
     categories: [{ ...mapCategory, subcategories: [{ id: 'walls', label: 'Walls', kind: 'assets', items }] }],
