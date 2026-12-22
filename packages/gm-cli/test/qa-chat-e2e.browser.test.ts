@@ -420,7 +420,7 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
   const talk = { surface: 'new-game' } as const;
 
   it('gets the answer that finishes after the proxy cuts the request', async () => {
-    const { serve, seen } = editorApi(editorPage(false), 1_800);
+    const { serve, seen } = editorApi(editorPage(false), 2_800);
     const result = await check(editor, serve, { proxyLimitMs: 2_000 });
     expect(result).toMatchObject({ ok: true, cutAtMs: 2_000, failures: [] });
     expect(result.replyMs).toBeGreaterThan(2_000);
@@ -434,14 +434,14 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
     expect(result.replyMs).toBeGreaterThan(2_000);
   });
 
-  it('cuts a send only after a busy API has stored the question, as it has long before the real limit', async () => {
-    const { serve, stored } = editorApi(editorPage(false), 1_800, 1_500);
+  it('cuts a send only once a busy API has stored it and ended older reads, as it has at the real limit', async () => {
+    const { serve, stored } = editorApi(editorPage(false), 2_800, 1_500);
     const result = await check(editor, serve, { proxyLimitMs: 2_000, stored });
     expect(result).toMatchObject({ ok: true, failures: [] });
   });
 
   it('fails an app that calls the message lost while the agent is still answering', async () => {
-    const { serve } = editorApi(editorPage(true), 1_800);
+    const { serve } = editorApi(editorPage(true), 2_800);
     const result = await check(editor, serve, { proxyLimitMs: 2_000 });
     expect(result.failures).toEqual(['the app called the message lost while the agent was still answering']);
   });

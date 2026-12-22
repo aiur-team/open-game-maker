@@ -30,7 +30,7 @@ const PHONE = { width: 390, height: 844 };
 const REPLY_TIMEOUT_MS = 60_000;
 /** The public app's proxy drops a request after about 26 s, while the agent goes on answering (#3257). */
 export const PROXY_LIMIT_MS = 26_000;
-/** Time for the API to store the question before the cut, which most answers outlast. */
+/** Time for the API to store the question, and then for older history reads to end. Most answers take longer. */
 const STORE_MS = 1_000;
 const NEW_DRAFT = '/api/v1/game-drafts';
 const SETUP_POSTS = new Set([
@@ -164,12 +164,14 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
 
 /** The API receives the question just before the limit, so its answer comes after the browser has lost the request. */
 async function cutLikeProxy(route: Route, limitMs: number, stored: () => boolean) {
-  await sleep(limitMs - STORE_MS);
+  await sleep(limitMs - 2 * STORE_MS);
   // A busy API can need longer to store it. A repeat carries the same request ID, so it asks nothing twice.
   for (let tries = 0; tries < 10; tries++) {
     await Promise.all([route.fetch({ maxRedirects: 0, timeout: STORE_MS }).catch(() => undefined), sleep(STORE_MS)]);
     if (stored()) break;
   }
+  // A history read from before the question must end first, as it has long before the real limit.
+  await sleep(STORE_MS);
   return route.fulfill({ status: 504 });
 }
 
@@ -239,7 +241,8 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
 
 async function expectTurn(thread: Locator, prompt: string, marker: string, timeout: number) {
   const journal = thread.getByRole('log', { name: '', exact: true });
-  const reply = journal.locator('.ogm-message-agent').getByText(marker);
+  // A reply can name the marker in more than one paragraph.
+  const reply = journal.locator('.ogm-message-agent').getByText(marker).first();
   await Promise.all([
     journal.getByText(prompt, { exact: true }).waitFor({ state: 'visible', timeout }),
     reply.waitFor({ state: 'visible', timeout }),

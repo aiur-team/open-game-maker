@@ -12,12 +12,15 @@ const line = `function line(name, text, role) {
   const row = document.createElement('div');
   row.className = name;
   if (role) row.setAttribute('role', role);
-  row.append(Object.assign(document.createElement('p'), { textContent: text }));
+  row.append(...text.split('\\n').map((textContent) => Object.assign(document.createElement('p'), { textContent })));
   document.querySelector('[role=log]').append(row);
   return row;
 }`;
 
-/** The editor chat: when its request is cut, the turn stays on screen and polls if the API has the question. */
+/**
+ * The editor chat: when its request is cut, the turn stays on screen and polls if the API has the question. Like the
+ * app, it waits for a read already on its way instead of starting another.
+ */
 export const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
   <button aria-controls="edit-chat">Chat</button>
   <section id="edit-chat"><div role="log"></div>${composer}</section>
@@ -27,7 +30,8 @@ export const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
     line('ogm-message-self', 'An older question');
     line('ogm-message-agent', 'Message not confirmed.', 'alert');
     const show = ({ prompt, reply }) => { line('ogm-message-self', prompt); if (reply) line('ogm-message-agent', reply); };
-    const read = () => fetch(path).then((response) => response.json());
+    let reading;
+    const read = () => (reading ??= fetch(path).then((response) => response.json()).finally(() => (reading = undefined)));
     void read().then((turn) => turn && show(turn));
     document.querySelector('aiur-composer button').onclick = async () => {
       const prompt = document.querySelector('textarea').value;
@@ -107,11 +111,19 @@ async function readJson(request: IncomingMessage) {
 }
 const answer = (prompt: string) => `Yes. ${prompt.match(/QA-[a-f0-9-]+/u)![0]}`;
 /** Like the real New Game designer: it turns back to the game when asked for a code, but knows what the game is called. */
-const design = (said: string) => `What will ${/calling this game (QA-[a-f0-9-]+)/u.exec(said)?.[1] ?? 'it'} play like?`;
+const design = (said: string) => {
+  const name = /calling this game (QA-[a-f0-9-]+)/u.exec(said)?.[1] ?? 'it';
+  return `It is ${name}.\nWhat will ${name} play like?`;
+};
 
-/** Answers `answerMs` after it has stored the question, whether or not the caller is still connected. */
-export function editorApi(page: string, answerMs: number, storeMs = 0) {
+/**
+ * Answers `answerMs` after it has stored the question, whether or not the caller is still connected. A busy one takes
+ * `busyMs` to store it, and a read from before that ends a second later.
+ */
+export function editorApi(page: string, answerMs: number, busyMs = 0) {
   let turn: { prompt: string; reply?: string } | null = null;
+  let store!: () => void;
+  const storing = new Promise<void>((resolve) => (store = resolve));
   const seen = { cut: 0 };
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
     if (request.url === '/g/g_qa?mode=edit') return void response.setHeader('content-type', 'text/html').end(page);
@@ -119,11 +131,15 @@ export function editorApi(page: string, answerMs: number, storeMs = 0) {
       return void response.writeHead(404).end();
     if (request.method === 'POST') {
       const asked: { prompt: string; reply?: string } = { prompt: (await readJson(request)).message! };
-      await new Promise((resolve) => setTimeout(resolve, storeMs));
+      await new Promise((resolve) => setTimeout(resolve, busyMs));
       turn = asked;
+      store();
       response.on('close', () => (seen.cut += Number(!response.writableFinished)));
       await new Promise((resolve) => setTimeout(resolve, answerMs));
       asked.reply = answer(asked.prompt);
+    } else if (!turn && busyMs) {
+      await storing.then(() => new Promise((resolve) => setTimeout(resolve, 1_000)));
+      return void response.setHeader('content-type', 'application/json').end('null');
     }
     response.setHeader('content-type', 'application/json').end(JSON.stringify(turn));
   };
