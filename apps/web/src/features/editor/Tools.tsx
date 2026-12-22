@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { GameManifest } from '@ogm/contracts/browser';
 
@@ -47,8 +48,8 @@ export function ToolBar({
   );
 }
 
-/** Undo and Redo, for the top bar. */
-export function HistoryButtons({
+/** Undo and Redo, in the place the top bar keeps for them (`EditPlayBar`). */
+export function TopHistory({
   canUndo,
   canRedo,
   onUndo,
@@ -59,7 +60,10 @@ export function HistoryButtons({
   onUndo(): void;
   onRedo(): void;
 }) {
-  return (
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setBar(document.getElementById('studio-editor-history')), []);
+  if (!bar) return null;
+  return createPortal(
     <>
       <GlassOrb size="sm" aria-label="Undo" disabled={!canUndo} onClick={onUndo}>
         <EditorIcon name="undo" size={20} />
@@ -67,6 +71,7 @@ export function HistoryButtons({
       <GlassOrb size="sm" aria-label="Redo" disabled={!canRedo} onClick={onRedo}>
         <EditorIcon name="redo" size={20} />
       </GlassOrb>
-    </>
+    </>,
+    bar,
   );
 }

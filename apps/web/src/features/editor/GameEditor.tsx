@@ -53,5 +53,5 @@ function previewsShell(): boolean {
 
 export function GameEditor({ shell, ...props }: GameEditorProps & { shell: boolean }) {
   const editor = useSceneSteps(props);
-  return shell ? <EditorShell {...editor} /> : <EditorChrome {...props} playing={props.bar.playing} />;
+  return shell ? <EditorShell {...editor} /> : <EditorChrome {...props} />;
 }

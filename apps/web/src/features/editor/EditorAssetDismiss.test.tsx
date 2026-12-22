@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderEditor({ inStudioMenu = false } = {}) {
+function renderEditor() {
   const manifest = {
     palette: { categories: [], items: [] },
     tools: [],
@@ -49,23 +49,21 @@ function renderEditor({ inStudioMenu = false } = {}) {
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <details open>
-        <summary>Game editor</summary>
-        <EditorChrome
-          gameId="game"
-          manifest={manifest}
-          session={session}
-          onCommand={onCommand}
-          onUndo={onUndo}
-          onTool={vi.fn()}
-          onRedo={vi.fn()}
-          onDelete={vi.fn()}
-          onDuplicate={vi.fn()}
-          onInstanceCount={vi.fn()}
-        />
-      </details>
+      <EditorChrome
+        gameId="game"
+        manifest={manifest}
+        session={session}
+        onCommand={onCommand}
+        onUndo={onUndo}
+        onTool={vi.fn()}
+        onRedo={vi.fn()}
+        onDelete={vi.fn()}
+        onDuplicate={vi.fn()}
+        onInstanceCount={vi.fn()}
+      />
     </QueryClientProvider>,
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   return { opener: screen.getByRole('button', { name: 'Music' }), onCommand, onUndo };
 }
 
@@ -97,13 +95,13 @@ it('skips focus restoration if the slot is hidden when Back is pressed', () => {
   expect(restoreSlot).not.toHaveBeenCalled();
 });
 
-it('dismisses when the editor drawer containing its slot closes', async () => {
+it('dismisses when the settings panel containing its slot closes', async () => {
   const { opener } = renderEditor();
   fireEvent.click(opener);
   const back = screen.getByRole('button', { name: 'Back to the editor' });
   const restoreSlot = vi.spyOn(opener, 'focus');
 
-  fireEvent.click(screen.getByText('Game editor'));
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }));
 
   await waitFor(() => expect(back).not.toBeInTheDocument());
   expect(restoreSlot).not.toHaveBeenCalled();

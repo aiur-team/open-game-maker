@@ -47,6 +47,40 @@
 .dev-panel-nav > .ogm-editor-picks {
   pointer-events: auto;
 }
+/* The settings leave the top bar in view, and without panels also Replay and the chat's bubble. */
+.dev-panel-host > .dev-panel.is-settings {
+  max-height: min(100% - var(--safe-t) - 66px, 760px);
+}
+.dev-panel-host > .dev-panel-nav.is-tools ~ .dev-panel.is-settings {
+  right: max(16px, var(--safe-r));
+  bottom: calc(max(16px, var(--safe-b)) + 60px);
+  width: min(420px, 100% - 32px);
+  max-height: min(100% - var(--safe-t) - 220px, 640px);
+  border-radius: 26px;
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .dev-panel-host > .dev-panel-nav ~ .dev-panel.is-settings {
+    max-height: 50%;
+  }
+  .dev-panel-host > .dev-panel-nav.is-tools ~ .dev-panel.is-settings {
+    left: auto;
+    max-height: min(50%, 100% - var(--safe-t) - 304px);
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .dev-panel-host > .dev-panel-nav.is-tools ~ .dev-panel.is-settings {
+    right: calc(max(16px, var(--safe-r)) + 116px);
+    bottom: max(12px, var(--safe-b));
+    width: 340px;
+    max-height: calc(100% - var(--safe-t) - 84px);
+  }
+}
+/* A phone has no room for the pencil's pieces beside them. */
+@media ((max-width: 600px) and (orientation: portrait)) or ((max-height: 540px) and (orientation: landscape)) {
+  body:has(.dev-panel.is-settings) .edit-workspace-editor .editor-chrome {
+    visibility: hidden;
+  }
+}
 /* The open scenes and the map's own buttons stand clear of them. */
 body:has(.dev-panel-nav > .ogm-editor-picks) .scene-strip-layer > .scene-strip {
   --from: calc(max(10px, var(--safe-l)) + 124px);
@@ -84,8 +118,7 @@ body:has(.hd2d-toggle):has(.dev-panel-nav.is-tools > .ogm-editor-picks) .scene-s
   --from: 12px;
   top: calc(var(--safe-t) + 126px);
 }
-.dev-panel-host .grid-settings,
-.editor-inspector-stack > .grid-settings {
+.dev-panel-host .grid-settings {
   display: grid;
   gap: 8px;
   padding-top: 10px;

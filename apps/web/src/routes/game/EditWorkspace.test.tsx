@@ -346,11 +346,11 @@ it('leads the panel editor bar with Back to the games', () => {
     />,
   );
   const bar = container.querySelector('.editor-play-zone.editor-top')!;
-  expect([...bar.children].map((child) => child.getAttribute('aria-label') ?? child.textContent)).toEqual([
-    'Games',
-    'Mode',
-    'Goblin Cellar',
-  ]);
+  expect(
+    [...bar.querySelectorAll(':scope > :not(#studio-editor-history)')].map(
+      (child) => child.getAttribute('aria-label') ?? child.textContent,
+    ),
+  ).toEqual(['Games', 'Mode', 'Goblin Cellar']);
   fireEvent.click(screen.getByRole('button', { name: 'Games' }));
   expect(back).toHaveBeenCalledOnce();
 });

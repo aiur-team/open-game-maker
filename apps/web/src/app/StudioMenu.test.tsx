@@ -5,9 +5,7 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
-import type { EnergyView, GameManifest } from '@ogm/contracts/browser';
-import { EditorChrome } from '../features/editor/EditorChrome';
-import type { EditorSessionState } from '../features/editor/session';
+import type { EnergyView } from '@ogm/contracts/browser';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 import { enterReportText } from '../features/game-menu/bug-report.testing';

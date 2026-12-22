@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
-import { GlassButton, GlassPane, type AssetBrowserItem } from '../../components/glass';
+import { GlassButton, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
 import { DevPanelHost } from './DevPanelHost';
 import { manifestControls } from './manifest-controls';
@@ -22,7 +22,7 @@ import { usePanelNavigation } from './panel-navigation';
 import { Rail } from './Rail';
 import { loadSnapPrefs, saveSnapPrefs, type SnapPrefs } from './SnapPrefs';
 import { GridSettings } from './shell/GridSettings';
-import { HistoryButtons, ToolBar } from './Tools';
+import { TopHistory } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
 
@@ -64,9 +64,9 @@ export type EditorChromeProps = {
   onCatalogueNavigate?(path: string): void;
   editorSearch?: string;
   suspendEditorPortals?: boolean;
-  /** The game is running from the editor: its tools leave the picture, as in the new editor. */
-  playing?: boolean;
 };
+
+const noop = () => undefined;
 
 export function EditorChrome({
   gameId,
@@ -106,7 +106,6 @@ export function EditorChrome({
   onCatalogueNavigate,
   editorSearch,
   suspendEditorPortals = false,
-  playing = false,
 }: EditorChromeProps) {
   const [category, setCategory] = useState(
     () =>
@@ -116,7 +115,6 @@ export function EditorChrome({
   );
   const [pickedPrefab, setPickedPrefab] = useState<string>();
   const [snap, setSnap] = useState<SnapPrefs>(() => loadSnapPrefs(gameId, manifest.grid?.size ?? 1));
-  const [historyTarget, setHistoryTarget] = useState<HTMLElement | null>(null);
   const [assetSlot, setAssetSlot] = useState<{
     context: ControlContext;
     entityId?: string;
@@ -209,14 +207,13 @@ export function EditorChrome({
   // Layout, not passive: the canvas must hold the pick in the same commit the palette shows it, or a quick tap
   // after picking lands as a select and places nothing (issue 297).
   useLayoutEffect(() => onCanvasChange?.({ prefab: picked?.prefab, snap }), [onCanvasChange, picked?.prefab, snap]);
-  useLayoutEffect(() => setHistoryTarget(document.getElementById('studio-editor-history')), []);
   const updateSnap = (next: SnapPrefs) => {
     setSnap(next);
     saveSnapPrefs(gameId, next);
   };
 
   const tools = {
-    tools: playing ? [] : manifest.tools,
+    tools: manifest.tools,
     active: session.tool,
     onTool: (tool: string) => {
       if (tool !== 'place') setPickedPrefab(undefined);
@@ -252,17 +249,18 @@ export function EditorChrome({
       <GridSettings snap={snap} setSnap={updateSnap} />
     </>
   );
-  /* With panels the game's settings are one of them; without, they are in the pencil's drawer. */
+  /* A game without panels of its own still has the bar with its tools and settings. */
   const panels =
-    manifest.editorPanels?.length && defaults && onPanelAction && onPanelRevert && onPanelSave
+    manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
       ? {
           panels: manifest.editorPanels,
           shipped: defaults,
           onAction: onPanelAction,
           onRevert: onPanelRevert,
           onSave: onPanelSave,
+          uiLibrary: uiLibraryGallery(game),
         }
-      : undefined;
+      : { panels: [], shipped: session.doc, onAction: noop, onRevert: noop, onSave: noop };
   return (
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
@@ -326,48 +324,35 @@ export function EditorChrome({
           </EditorAssetPickerOverlay>
         )
       ) : null}
-      {historyTarget &&
-        createPortal(
-          <HistoryButtons canUndo={session.canUndo} canRedo={session.canRedo} onUndo={onUndo} onRedo={onRedo} />,
-          historyTarget,
-        )}
+      <TopHistory canUndo={session.canUndo} canRedo={session.canRedo} onUndo={onUndo} onRedo={onRedo} />
       {createPortal(
         <div hidden={suspendEditorPortals}>
-          {panels ? (
-            <DevPanelHost
-              {...panels}
-              tools={tools}
-              settings={settings}
-              panelState={panelState}
-              controls={allControls}
-              doc={session.doc}
-              propertyBaseline={propertyDefaults ?? panels.shipped}
-              overrideKeys={overrideKeys}
-              selectedIds={session.selection}
-              readOnly={session.readOnly}
-              saving={
-                !baselineReady ||
-                session.saved === 'saving' ||
-                session.saved === 'retrying' ||
-                (!session.ephemeral && session.saved !== 'saved')
-              }
-              saveDisabled={session.ephemeral}
-              agentEditDisabledReason={agentEditDisabledReason}
-              error={session.error ?? baselineError}
-              onCommand={onCommand}
-              onInstanceCount={onInstanceCount}
-              arena={arena}
-              captureLook={captureLook}
-              compareRoot={compareRoot}
-              uiLibrary={uiLibraryGallery(game)}
-            />
-          ) : (
-            <div className="dev-panel-host">
-              <div className="dev-panel-nav is-tools">
-                <ToolBar {...tools} />
-              </div>
-            </div>
-          )}
+          <DevPanelHost
+            {...panels}
+            tools={tools}
+            settings={settings}
+            panelState={panelState}
+            controls={allControls}
+            doc={session.doc}
+            propertyBaseline={propertyDefaults ?? panels.shipped}
+            overrideKeys={overrideKeys}
+            selectedIds={session.selection}
+            readOnly={session.readOnly}
+            saving={
+              !baselineReady ||
+              session.saved === 'saving' ||
+              session.saved === 'retrying' ||
+              (!session.ephemeral && session.saved !== 'saved')
+            }
+            saveDisabled={session.ephemeral}
+            agentEditDisabledReason={agentEditDisabledReason}
+            error={session.error ?? baselineError}
+            onCommand={onCommand}
+            onInstanceCount={onInstanceCount}
+            arena={arena}
+            captureLook={captureLook}
+            compareRoot={compareRoot}
+          />
         </div>,
         document.body,
       )}
@@ -446,11 +431,6 @@ export function EditorChrome({
           ))}
         </div>
       ) : null}
-      {panels ? null : (
-        <GlassPane strong className="editor-inspector-stack">
-          {settings}
-        </GlassPane>
-      )}
       <HintStrip hint={picked?.hint} />
     </div>
   );

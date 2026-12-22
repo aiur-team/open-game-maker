@@ -289,38 +289,10 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
 }
 
 .edit-workspace-editor .editor-rail,
-.edit-workspace-editor .editor-palette,
-.edit-workspace-editor .editor-inspector-stack {
+.edit-workspace-editor .editor-palette {
   max-width: 100%;
   max-height: 35vh;
   overflow: auto;
-}
-
-/* The game's settings: dark glass like the app's own panels; the edit page's light theme remaps --ink. */
-.edit-workspace-editor .editor-inspector-stack {
-  --ink: var(--ogm-ink-ink);
-  --muted: var(--ogm-ink-muted);
-  width: 320px;
-  border-radius: 20px;
-  color: var(--ink);
-}
-
-/* A phone on its side has the width for them beside the pieces, not the height above. */
-@media (orientation: landscape) and (max-height: 540px) {
-  .edit-workspace-editor .editor-chrome {
-    flex-wrap: nowrap;
-    align-items: end;
-    max-width: min(75vw, 620px);
-  }
-  .edit-workspace-editor .editor-palette {
-    flex: 0 1 auto;
-    min-width: 0;
-  }
-  .edit-workspace-editor .editor-inspector-stack {
-    flex: none;
-    width: 280px;
-    max-height: calc(100dvh - 136px);
-  }
 }
 
 /* The editor's chat controls stay above its scrolling message list. */

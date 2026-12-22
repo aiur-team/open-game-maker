@@ -99,7 +99,9 @@ test('runs the cross-origin editor transaction, undo, and mode flow', async ({ p
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
     await expect(page.getByLabel('Editor canvas')).toBeAttached();
-    await expect(page.locator('[data-focus-zone="editor-inspector"]')).toBeAttached();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.locator('[data-focus-zone="editor-inspector"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Collapse panel' }).click();
   }
 
   await page

@@ -375,15 +375,6 @@
   max-height: 92px;
 }
 
-.editor-inspector-stack {
-  grid-area: insp;
-  display: flex;
-  min-width: 0;
-  padding: 10px 14px 14px;
-  flex-direction: column;
-  overflow: auto;
-}
-
 .entity-actions button,
 .choice-segment button,
 .count-control button {

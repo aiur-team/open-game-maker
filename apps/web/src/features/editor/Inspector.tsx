@@ -57,10 +57,7 @@ export function Inspector({
   });
 
   return (
-    <FocusZone
-      id={EDITOR_FOCUS_ZONES.inspector}
-      className={`editor-inspector${selected || visible.length > 0 ? ' has-content' : ''}`}
-    >
+    <FocusZone id={EDITOR_FOCUS_ZONES.inspector} className="editor-inspector">
       {!selected && visible.length === 0 ? (
         <div className="inspector-empty">
           <h3>Nothing selected</h3>

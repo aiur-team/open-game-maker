@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import type { ControlDecl, DesignDoc, EditorCommand, GameManifest, PlacementResult } from '@ogm/contracts/browser';
-import {
-  GlassDevAction,
-  GlassDevControlGroup,
-  GlassDevPanel,
-  GlassEditorPick,
-  GlassEditorPicks,
-  pickLabels,
-} from '../../components/glass/GlassDevPanel';
+import { GlassDevAction, GlassDevControlGroup, GlassDevPanel, pickLabels } from '../../components/glass/GlassDevPanel';
 import { FocusZone } from '../../lib/input';
 import { DevPanel, groupActions } from './DevPanel';
 import type { ArenaControls } from './arena';
-import { ArenaPanel, useArenaButtonFocus } from './ArenaPanel';
+import { ArenaPanel } from './ArenaPanel';
 import { DevPanelControls } from './DevPanelControls';
+import { DevPanelNav, type DevPanelPick } from './DevPanelNav';
 import { EDITOR_FOCUS_ZONES } from './focus';
 import { SplitCompare } from './SplitCompare';
-import { ToolBar } from './Tools';
-import { usePanelNavigation } from './panel-navigation';
 import { UiLibraryPanel, withUiPick, type UiLibraryGallery } from './UiLibraryPanel';
 import { panelChanges, type PanelChange } from './panel-changes';
 import type { InstanceCountChange } from './instanceCount';
@@ -47,8 +39,7 @@ type Props = {
   /** The element the running game fills; the split covers it. */
   compareRoot?: HTMLElement | null;
   uiLibrary?: UiLibraryGallery;
-  /** The game's tools, in their own bar beside the picks. */
-  tools?: Omit<ComponentProps<typeof ToolBar>, 'children'>;
+  tools?: ComponentProps<typeof DevPanelNav>['tools'];
   /** The settings of the game and of what is selected; a gear under the tools opens them as a panel. */
   settings?: ReactNode;
 };
@@ -58,11 +49,6 @@ type Props = {
  */
 export const SAVED_LOOK_SETTLE_MS = 6_000;
 const order: Panel['id'][] = ['map', 'arena', 'visuals', 'characters', 'tuning', 'audio'];
-
-function ArenaPick({ focusable, ...props }: ComponentProps<typeof GlassEditorPick> & { focusable: boolean }) {
-  const focus = useArenaButtonFocus(focusable, true);
-  return <GlassEditorPick {...props} {...focus} />;
-}
 
 export function DevPanelHost({
   panels,
@@ -87,10 +73,9 @@ export function DevPanelHost({
   captureLook,
   compareRoot,
   uiLibrary,
-  tools = { tools: [], active: '', onTool: () => undefined },
+  tools,
   settings,
 }: Props) {
-  const navigation = usePanelNavigation();
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
   useEffect(() => () => arenaRef.current?.close(), []);
@@ -99,7 +84,7 @@ export function DevPanelHost({
     return panel && panelState[panel.id]?.visible !== false ? [panel] : [];
   });
   const picks = withUiPick(available, uiLibrary);
-  const [selected, setSelected] = useState<(typeof picks)[number]['id'] | 'settings'>();
+  const [selected, setSelected] = useState<DevPanelPick>();
   useEffect(() => {
     if (selected && selected !== 'settings' && !picks.some((candidate) => candidate.id === selected)) {
       if (selected === 'arena') arena?.close(readOnly);
@@ -163,54 +148,22 @@ export function DevPanelHost({
   }, [panelId, unsaved]);
   const actionGroups = groupActions(panel?.actions ?? []);
   if (picks.length === 0 && !settings) return null;
-  const pickProps = (id: NonNullable<typeof selected>) => ({
-    id,
-    selected: id === selected,
-    onClick: () => {
-      if (id !== 'arena' || selected === 'arena') arena?.close();
-      navigation.closeChat();
-      if (id === 'map') {
-        setSelected(undefined);
-        navigation.map();
-      } else {
-        navigation.closeMap();
-        setSelected(id === selected ? undefined : id);
-      }
-    },
-  });
   const content = (
     <>
-      <div className="dev-panel-nav">
-        {picks.length > 0 ? (
-          <GlassEditorPicks className="dev-panel-picks">
-            {picks.map((item) => {
-              const pick = pickProps(item.id);
-              return item.id === 'arena' && item.arena && arena ? (
-                <ArenaPick key={item.id} {...pick} focusable={!arena.focusSuspended} />
-              ) : (
-                <GlassEditorPick key={item.id} {...pick} />
-              );
-            })}
-            <GlassEditorPick
-              id="chat"
-              disabled={Boolean(agentEditDisabledReason)}
-              title={agentEditDisabledReason}
-              onClick={() => {
-                arena?.close();
-                setSelected(undefined);
-                navigation.closeMap();
-                navigation.chat();
-              }}
-            />
-          </GlassEditorPicks>
-        ) : null}
-        <ToolBar {...tools}>{settings ? <GlassEditorPick {...pickProps('settings')} /> : null}</ToolBar>
-      </div>
+      <DevPanelNav
+        picks={picks}
+        selected={selected}
+        onSelect={setSelected}
+        arena={arena}
+        chatDisabledReason={agentEditDisabledReason}
+        tools={tools}
+        settings={settings !== undefined}
+      />
       {selected === 'settings' ? (
         <GlassDevPanel
           title={pickLabels.settings}
           changed={0}
-          className="dev-panel"
+          className="dev-panel is-settings"
           onCollapse={() => setSelected(undefined)}
         >
           {settings}
