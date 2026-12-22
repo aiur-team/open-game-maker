@@ -862,22 +862,16 @@ export function GameScreen({
   const editorManifest = useMemo(() => {
     if (!frameState.manifest) return undefined;
     const native = frameState.manifest;
-    const manifest = fallbackActive
-      ? { ...native, palette: fallbackPalette }
-      : native.palette
-        ? { ...native, palette: annotateGeneratedPalette(native.palette, fallback.data?.palette) }
-        : native;
+    let manifest = native.palette
+      ? { ...native, palette: annotateGeneratedPalette(native.palette, fallback.data?.palette) }
+      : native;
     const buildId = activePreview?.buildId ?? runningBuildId;
-    if (mode !== 'edit' || fallbackActive || !buildId || (noBuild && !activePreview)) return manifest;
-    return resolvePaletteThumbnails(
-      manifest,
-      gamesOrigin,
-      gameId,
-      buildId,
-      !!activePreview,
-      undefined,
-      activePreview?.ticket,
-    );
+    if (mode === 'edit' && buildId && (!noBuild || activePreview)) {
+      const ticket = activePreview?.ticket;
+      manifest = resolvePaletteThumbnails(manifest, gamesOrigin, gameId, buildId, !!activePreview, undefined, ticket);
+    }
+    /* These cards come from the app, so their pictures are not in the build. */
+    return fallbackActive ? { ...manifest, palette: fallbackPalette } : manifest;
   }, [
     frameState.manifest,
     fallbackActive,
