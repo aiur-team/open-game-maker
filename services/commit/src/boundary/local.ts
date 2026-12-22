@@ -133,3 +133,4 @@ export async function checkLocalBoundary(
 }
 
 export { scopedLockfile } from './lockfile-scope.js';
+export { holdsStreetAddress } from './rules/pii.js';
