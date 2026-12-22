@@ -9,6 +9,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { i
 const loaded = () => Response.json({ title: 'Fix door angles', status: 'working', media: [], timeline: [] });
 const refused = () => Response.json({ error: 'forbidden' }, { status: 403 });
 const signInMissing = () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 });
+const restarting = () => new Response('', { status: 502 });
 const dropped = () => {
   throw new TypeError('Failed to fetch');
 };
@@ -45,24 +46,29 @@ function open() {
   };
 }
 
-// The phone in a tunnel keeps the task it is reading.
-it('keeps what it read when the connection drops', async () => {
+// The phone in a tunnel keeps the task it is reading, and so does everyone while the API restarts for a deploy (#3825).
+it.each([
+  ['the connection drops', dropped],
+  ['the server restarts', restarting],
+])('keeps what it read when %s', async (_when, away) => {
   answer = loaded;
   const task = open();
   await waitFor(() => expect(task.shown()).toEqual({ title: 'Fix door angles', failed: false }));
-  await task.poll(dropped);
+  await task.poll(away);
   expect(task.shown()).toEqual({ title: 'Fix door angles', failed: true });
 });
 
 // The query keeps the data of its last good read and only its newest error, so a drop after a refusal looked like a
 // plain drop and brought the refused task back on screen.
-it('keeps a refused task hidden when the connection drops after it, until a read is allowed again', async () => {
+it('keeps a refused task hidden when nothing answers after it, until a read is allowed again', async () => {
   answer = loaded;
   const task = open();
   await waitFor(() => expect(task.shown().title).toBe('Fix door angles'));
   await task.poll(refused);
   expect(task.shown()).toEqual({ title: undefined, failed: true });
   await task.poll(dropped);
+  expect(task.shown()).toEqual({ title: undefined, failed: true });
+  await task.poll(restarting);
   expect(task.shown()).toEqual({ title: undefined, failed: true });
   await task.poll(loaded);
   expect(task.shown()).toEqual({ title: 'Fix door angles', failed: false });

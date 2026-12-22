@@ -18,7 +18,10 @@ import {
   GlassTaskSection,
 } from '.';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const row = (key: string, open = false) => ({ key, open, node: <p>{key}</p> });
 
@@ -241,7 +244,9 @@ it('closes an opened request on Escape without closing the list behind it', () =
   expect(closeList).not.toHaveBeenCalled();
 });
 
+// On a phone the opened request covers the list, so Tab must not reach what lies behind it.
 it('keeps Tab in an opened request whose last controls are folded away', () => {
+  vi.stubGlobal('innerWidth', 390);
   render(
     <GlassReviewDetail title="Which torch fits?" onClose={() => {}}>
       <button>Close</button>

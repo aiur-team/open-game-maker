@@ -50,14 +50,16 @@ export const threadUnavailable = (error: Error | null) =>
   error.status === 503 &&
   (error.body as { error?: unknown } | null)?.error === 'ticket_conversation_unavailable';
 
-/** An answer that takes back what was read. A missing sign-in does not: the chat asks the same person to confirm it. */
-const refuses = (error: Error) =>
-  error instanceof ApiError && !needsChatConfirmation(error) && !threadUnavailable(error);
+/**
+ * An answer that takes back what was read. A server that is away says nothing about it, so a restart keeps the chat and
+ * its call (#3825), and the chat asks the same person to confirm a missing sign-in.
+ */
+const refuses = (error: Error) => error instanceof ApiError && error.status < 500 && !needsChatConfirmation(error);
 
 /**
- * What this visit's read last said. A lost connection keeps the data it already has; an answer that refuses the read
- * does not. The query itself drops its error while it tries again, and a refusal once the connection is lost after it,
- * so both are remembered here until the read succeeds.
+ * What this visit's read last said. A lost connection or server keeps the data it already has; an answer that refuses
+ * the read does not. The query itself drops its error while it tries again, and a refusal once the connection is lost
+ * after it, so both are remembered here until the read succeeds.
  */
 export function useAnswer<T>({ data, error, isSuccess }: UseQueryResult<T>, { key }: TaskRead) {
   const visit = JSON.stringify(key);

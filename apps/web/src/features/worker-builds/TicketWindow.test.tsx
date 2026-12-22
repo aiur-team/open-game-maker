@@ -20,11 +20,13 @@ vi.mock('../build-chat/AiurComposer', () => ({
 vi.mock('../build-chat/JobChat', () => ({ JobChat: ({ job }: { job: { id: string } }) => <p>Build chat {job.id}</p> }));
 
 let outage = false;
+let restarting = false;
 /** Holds the chat service's answers back until it resolves. */
 let slow: Promise<void> | undefined;
 let workers: object[] = [];
 afterEach(() => {
   outage = false;
+  restarting = false;
   slow = undefined;
   workers = [];
   cleanup();
@@ -77,6 +79,7 @@ function show(wide: boolean, reviewVoice?: ReactNode, jobs?: ReturnType<typeof b
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
+      if (restarting) return new Response('', { status: 502 });
       if (path.includes('/conversation')) await slow;
       if (outage && path.includes('/conversation'))
         return Response.json({ error: 'ticket_conversation_unavailable' }, { status: 503 });
@@ -194,6 +197,24 @@ it('shows a task’s messages, details and requests side by side on desktop', as
   // The camp it once waited on is done, so only what it unblocks is left.
   expect(await side.findByRole('region', { name: 'Unblocks' })).toHaveTextContent('Merchant stall');
   expect(side.queryByRole('region', { name: 'Waits on' })).toBeNull();
+});
+
+// A deploy restarts the API, which answers nothing for some seconds. A call or a half-written message must not end with
+// it (#3825).
+it('keeps the chat and its message bar while the server restarts', async () => {
+  const client = show(true);
+  const bar = await screen.findByLabelText('Message');
+  expect(await screen.findByText('Round 2 is up.')).toBeVisible();
+  fireEvent.change(bar, { target: { value: 'Half-written' } });
+  restarting = true;
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['ticket-conversation'] });
+    await new Promise((resolve) => setTimeout(resolve));
+  });
+  expect(screen.getByText('Round 2 is up.')).toBeVisible();
+  expect(screen.getByLabelText('Message')).toBe(bar);
+  expect(bar).toHaveValue('Half-written');
+  expect(screen.getByText('calls and dictation')).toBeInTheDocument();
 });
 
 /** The window of task 41, and of the stall it unblocks once that is opened over it. */
