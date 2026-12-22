@@ -112,7 +112,7 @@ it('reaches an asset that has only a note', slow, async () => {
   expect(row('Knight 3').note).toHaveValue('For the bridge');
 });
 
-it('stays where it is when the button that opened it goes away', () => {
+it('keeps its place, on screen, when the button that opened it goes away', () => {
   const totals = document.body.appendChild(document.createElement('button'));
   totals.getBoundingClientRect = () => new DOMRect(40, 600, 120, 44);
   const entries = [{ item: { id: 'knight', name: 'Knight' }, vote: 'want' as const }];
@@ -123,4 +123,9 @@ it('stays where it is when the button that opened it goes away', () => {
   totals.getBoundingClientRect = () => new DOMRect();
   fireEvent(window, new Event('resize'));
   expect(list().style.cssText).toBe(cssText);
+  // A phone on its side has less room below.
+  vi.stubGlobal('innerHeight', 390);
+  fireEvent(window, new Event('resize'));
+  const { top, maxHeight } = list().style;
+  for (const size of [top, maxHeight]) expect(Number.parseFloat(size)).toBeLessThan(390);
 });
