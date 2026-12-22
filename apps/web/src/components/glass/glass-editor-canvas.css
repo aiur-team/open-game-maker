@@ -1,0 +1,104 @@
+@import './catalogue/cat-board.css';
+
+/* What Editor v2 draws on the running game (ticket 3015), from docs/design/ux-canvas/project/editor-v2.css 69 and 71-72
+   (.ent .selring .hdl). The root, `.ogm-board.cat.ev-canvas`, fills the game's stage; only what is made for touch takes
+   touches. The boards have no box select and no keyboard cursor, so those two are drawn like the ring. */
+.ogm-board.ev-canvas {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: visible;
+  background: none;
+  pointer-events: none;
+}
+.ev-canvas .surface {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+}
+.ev-canvas .surface[data-tool='hand'] {
+  cursor: grab;
+}
+.ev-canvas .surface[data-tool='hand']:active {
+  cursor: grabbing;
+}
+.ev-canvas .ent {
+  position: absolute;
+  z-index: 3;
+}
+.ev-canvas .ent .selring {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 0;
+  height: 34%;
+  border-radius: 50%;
+  border: 3px solid var(--acc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--acc) 60%, transparent);
+}
+.ev-canvas .hdl {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  background: var(--acc);
+  color: var(--acc-ink);
+  box-shadow: var(--canvas-art-1);
+  pointer-events: auto;
+  touch-action: none;
+}
+/* A finger's reach around the boards' 36 pixels. */
+.ev-canvas .hdl::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+}
+.ev-canvas .hdl[aria-pressed='true'] {
+  background: var(--gloss), var(--ink);
+  color: var(--dark);
+}
+.ev-canvas .boxed {
+  position: absolute;
+  z-index: 3;
+  border: 2px solid var(--acc);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--acc) 14%, transparent);
+}
+.ev-canvas .cursor {
+  position: absolute;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  border: 3px solid var(--acc);
+  border-radius: 50%;
+}
+.ev-canvas .hdl.move,
+.ev-canvas .hdl.turn {
+  top: calc(50% - 10px);
+}
+.ev-canvas .hdl.move {
+  left: -30px;
+}
+.ev-canvas .hdl.turn {
+  right: -30px;
+}
+.ev-canvas .orbit {
+  position: absolute;
+  inset: 0;
+}
+
+/* A running game keeps its HUD below the bar (its top padding, 50px row and an 8px gap): the host adds this to safe.top. */
+.edit-workspace:has(> .ogm-board.ev[data-playing]) .game-frame {
+  --game-cover-top: 72px;
+}
+.edit-workspace:has(> .ogm-board.ev[data-playing][data-size='landscape']) .game-frame {
+  --game-cover-top: 66px;
+}

@@ -7,6 +7,7 @@ import { useAdminReviewGames } from '../../features/worker-builds/useAdminReview
 import type { WorkerBuild } from '../../features/worker-builds/BuildTracker';
 import { useSession } from '../../lib/api/session';
 import { useAdminMe } from '../admin/api';
+import { useCheckStands } from '../admin/last-answer';
 
 /** Whose activity this account may see: its own games, or every game for an administrator. */
 export function useActivityGames() {
@@ -19,7 +20,9 @@ export function useActivityGames() {
   const admin = principal.data?.platformRole === 'admin' || principal.data?.platformRole === 'maintainer';
   const allGames = useAdminReviewGames(creatorId, Boolean(creatorId && admin));
   const jobs = useMyJobs(Boolean(creatorId));
-  const own = jobs.isError ? [] : jobs.games.filter((game) => game.ownerId === creatorId);
+  // A refresh without an answer leaves the list, and the chat opened from it, as they were (#3825).
+  const known = useCheckStands(JSON.stringify([creatorId, session?.session?.id]), jobs, !jobs.isError);
+  const own = known ? jobs.games.filter((game) => game.ownerId === creatorId) : [];
   const visible: { id: string; title?: string; slug?: string | null; coverUrl?: string | null }[] = creatorId
     ? admin
       ? (allGames.data?.games ?? own)
@@ -50,14 +53,18 @@ export function useActivityJobs(
     refetchInterval: 30_000,
     retry: false,
   });
-  const list = allGames.data ? (adminJobs.isError ? [] : (adminJobs.data?.jobs ?? [])) : jobs.jobs;
+  const scope = JSON.stringify([creatorId, session?.session?.id, games.map((game) => game.id)]);
+  const known = useCheckStands(scope, adminJobs, !adminJobs.isError);
+  const list = allGames.data ? (known ? (adminJobs.data?.jobs ?? []) : []) : jobs.jobs;
   return { adminJobs, list };
 }
 
 export type Bucket = 'you' | 'work' | 'next';
 
-export const workerBucket = ({ state }: Pick<WorkerBuild, 'state'>): Bucket =>
-  state === 'human-review' ? 'you' : state === 'todo' || state === 'parked' || state === 'error' ? 'next' : 'work';
+/* A task that waits is `queued` from the work runner and `todo` from aiur. */
+const WAITING = ['queued', 'todo', 'parked', 'error'];
+export const workerBucket = ({ state = '' }: Pick<WorkerBuild, 'state'>): Bucket =>
+  state === 'human-review' ? 'you' : WAITING.includes(state) ? 'next' : 'work';
 
 export const jobBucket = (job: MemberJob): Bucket =>
   ['queued', 'admitted', 'filed'].includes(job.state) ||

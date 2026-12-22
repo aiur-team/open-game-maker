@@ -68,42 +68,6 @@
 .ogm-board .wk-ph {
   display: block;
 }
-.ogm-board .wk-ph.g0 {
-  background: var(--resources-art-9);
-}
-.ogm-board .wk-ph.g1 {
-  background: var(--resources-art-10);
-}
-.ogm-board .wk-ph.g2 {
-  background: var(--resources-art-11);
-}
-.ogm-board .wk-ph.g3 {
-  background: var(--resources-art-12);
-}
-.ogm-board .wk-ph.g4 {
-  background: var(--resources-art-13);
-}
-.ogm-board .wk-ph.g5 {
-  background: var(--resources-art-14);
-}
-.ogm-board .wk-ph.g6 {
-  background: var(--resources-art-15);
-}
-.ogm-board .wk-ph.g7 {
-  background: var(--resources-art-16);
-}
-.ogm-board .wk-ph.g8 {
-  background: var(--resources-art-17);
-}
-.ogm-board .wk-ph.g9 {
-  background: var(--resources-art-18);
-}
-.ogm-board .wk-ph.g10 {
-  background: var(--resources-art-19);
-}
-.ogm-board .wk-ph.g11 {
-  background: var(--resources-art-20);
-}
 .ogm-board .rs-body {
   position: absolute;
   inset: 76px 14px 10px;
@@ -197,7 +161,7 @@
   height: 4px;
   border-radius: 2px;
   margin-top: 6px;
-  background: var(--reviews-art-9);
+  background: var(--board-track);
   overflow: hidden;
 }
 .ogm-board .rs-share > b {

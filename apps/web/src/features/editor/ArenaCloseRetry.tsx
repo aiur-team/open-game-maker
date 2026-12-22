@@ -1,5 +1,5 @@
 import { GlassButton } from '../../components/glass';
-import { useArenaButtonFocus } from './arena';
+import { useArenaButtonFocus } from './ArenaPanel';
 
 /** Stands in for the mode switch while the arena could not close. */
 export function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {

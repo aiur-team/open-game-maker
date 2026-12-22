@@ -18,13 +18,19 @@ export const CHAT_COLLECTION: Collection = {
       id: 'glass-chat-message',
       name: 'GlassChatMessage',
       status: 'preferred',
-      rule: 'Every chat message. Flat: no rim, gloss or blur. `failed` outlines one that did not send.',
+      rule: 'Every chat message. Flat: no rim, gloss or blur. `failed` outlines one that did not send. Pass a person’s or agent’s words as `text`: their Markdown is formatted inside the bubble.',
       importLine: lib('GlassChatMessage'),
       exports: ['GlassChatMessage'],
       material: 'flat',
       demo: () => (
         <div className="ui-demo-chat">
           <GlassChatMessage tone="agent">Spikes now guard the doors.</GlassChatMessage>
+          <GlassChatMessage
+            tone="agent"
+            text={
+              '**Doors**\n- `iron` opens with a key\n- `oak` opens by itself\n\n| Door | Damage |\n| --- | --- |\n| Iron | 12 |'
+            }
+          />
           <GlassChatMessage tone="self">Make them glow a bit</GlassChatMessage>
           <GlassChatMessage tone="system">Build started</GlassChatMessage>
           <GlassChatMessage tone="self" failed>

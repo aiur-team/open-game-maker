@@ -43,7 +43,11 @@ export const assetWidgetSchema = z.looseObject({
   kind: z.literal('asset'),
   assetKind: z.enum(['animation', 'music', 'sfx']),
   rigId: z.string().min(1).max(200).optional(),
-  /** The value is a list of picks, such as the songs a floor shuffles, instead of one. */
+  /**
+   * The value is a list of different picks, such as the songs a floor shuffles, instead of one. The editor can take the
+   * last track out of a sound slot, so a game must accept `[]` for a music or sfx pool and `null` for a single music or
+   * sfx slot, and play nothing there. An animation slot always has a pick.
+   */
   list: z.boolean().optional(),
 });
 
@@ -114,6 +118,8 @@ export const arenaPlacementSchema = z.looseObject({
   /** The approved asset to show when the card came from the catalogue; `enemy` is then the subcategory it came from. */
   asset: lockAssetIdSchema.optional(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+  /** Degrees, as in `Pose`. Only for an `enemy` whose `gizmos` in the manifest have `rotateYaw`. */
+  rotationY: z.number().finite().optional(),
   data: z.unknown().optional(),
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;

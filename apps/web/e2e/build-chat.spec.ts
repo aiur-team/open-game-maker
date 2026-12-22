@@ -58,7 +58,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
     }),
   ).toBe(true);
   const title = page.locator('.build-chat-chat-head h3');
-  await expect(title).toHaveText('Main version · Add the moonlit door');
+  await expect(title).toHaveText('Add the moonlit door · Main version');
   await expect(title).toHaveCSS('text-overflow', 'ellipsis');
   const titleBox = await title.boundingBox();
   const studioControls = await page.locator('.studio-menu-control').boundingBox();
@@ -449,13 +449,13 @@ test('names a blocked microphone and a refused voice token at 390x844', async ({
   const alert = page.locator('.build-chat-panel [role="alert"]');
   const voice = composer.getByRole('button', { name: 'Voice', exact: true });
   await voice.click();
-  await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
+  await expect(alert).toHaveText(/^Microphone blocked\..*Safari, Microphone\.$/);
   await artifactShot(page, { path: testInfo.outputPath('mic-denied.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'dictation', code: 'mic_denied' }));
 
   await voice.click();
   await composer.getByRole('button', { name: 'Talk live', exact: true }).click();
-  await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
+  await expect(alert).toHaveText('Voice unavailable.');
   await artifactShot(page, { path: testInfo.outputPath('token-403.png'), scale: 'css' });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403' }));
 });
@@ -478,7 +478,7 @@ test('names a message the build chat could not send at 390x844', async ({ page }
   const textarea = page.locator('#chat-dock-slot aiur-composer textarea');
   await textarea.fill('Make the door glow');
   await textarea.press('Enter');
-  await expect(page.locator('.build-chat-panel [role="alert"]')).toHaveText('Message not sent. (send: api_500)');
+  await expect(page.locator('.build-chat-panel [role="alert"]')).toHaveText('Message not sent.');
   await artifactShot(page, { path: testInfo.outputPath('send-500.png') });
   await expect.poll(() => reports).toContainEqual(expect.objectContaining({ action: 'send', code: 'api_500' }));
 });

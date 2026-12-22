@@ -1,10 +1,12 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 
+// Before anything that reads the editor's API, which the fixture replaces.
+import { editorApi, host, mapEditor, renderGame } from './GameScreen.test.fixture';
+import { useEditorShell } from '../../features/editor/shell/context';
 import { testCategories, testControls } from '../../features/editor/shell/shell.testing';
 import { editorSlots } from '../../features/editor/shell/slots';
 import { useEditorControls } from '../../features/editor/shell/use-controls';
-import { editorApi, host, renderGame } from './GameScreen.test.fixture';
 
 const today = { ...editorSlots };
 const Module = () => null;
@@ -18,8 +20,8 @@ function fill(slots: Partial<typeof editorSlots>) {
 afterEach(() => fill(today));
 
 /** A game that still declares its v1 panels, as each one does until it has moved. */
-async function openEditor(editorCategories: unknown, capabilities: string[] = []) {
-  const { container } = renderGame('/g/game?mode=edit');
+async function openEditor(editorCategories: unknown, capabilities: string[] = [], scene?: string) {
+  const { container } = renderGame(`/g/game?mode=edit${scene ? `&scene=${scene}` : ''}`);
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
   const manifest = {
     ...{ id: 'game', sdk: '^1', title: 'Game', view: 'main', dimension: '2d', saves: false, tools: [], gizmos: {} },
@@ -34,7 +36,8 @@ async function openEditor(editorCategories: unknown, capabilities: string[] = []
     capabilities,
     editorCategories,
   };
-  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'ready', dropped: 0, manifest }));
+  const state = { bridgeState: 'ready' as const, dropped: 0, manifest, sceneLoading: scene !== undefined };
+  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!(state));
   return container;
 }
 
@@ -54,6 +57,34 @@ it('opens the shell for the same game once every place has its module', async ()
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
 });
 
+it('shows no tools of the v1 editor while the game has not said which editor it has', async () => {
+  editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
+  const { container } = renderGame('/g/game?mode=edit');
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+  const seen = () => ({
+    scenes: screen.queryByRole('button', { name: 'Scenes' }) !== null,
+    library: screen.queryByRole('button', { name: 'Library' }) !== null,
+    nav: container.querySelector('.editor-scroll-edge') !== null,
+  });
+  expect(seen()).toEqual({ scenes: false, library: false, nav: false });
+  expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
+
+  /* A game that stops before it says so keeps them, as before. */
+  act(() => host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'error', dropped: 0 }));
+  await waitFor(() => expect(seen()).toMatchObject({ scenes: true, nav: true }));
+});
+
+it('shows the build’s pictures on the tiles of a game that has no cards of its own', async () => {
+  const FirstCard = () => <p>{useEditorShell().editor.manifest?.palette.items[0]?.label}</p>;
+  fill({ ...every, properties: Module, settings: Module, assets: FirstCard });
+  const container = await openEditor(
+    testCategories.map((category) => ({ ...category, screenshot: 'editor/tile.png' })),
+  );
+  expect(await screen.findByText('Grass')).toBeVisible(); /* one of the app's cards */
+  const picture = container.querySelector('.ctile img');
+  expect(picture).toHaveAttribute('src', '/api/v1/artifacts/media/d/game/build/editor/tile.png');
+});
+
 it.each([
   ['a game', []],
   ['an external game', ['external-game', 'no-snapshot']],
@@ -64,6 +95,37 @@ it.each([
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(screen.getByRole('button', { name: /^Play$/ })).toBeVisible();
   expect(container.querySelector('#edit-chat')).toHaveClass('library-composer');
+});
+
+it('plays an open scene in place, and Edit goes back to it', async () => {
+  fill({ tools: Module, scenes: Module, properties: Module });
+  mapEditor.real = true;
+  const doc = {
+    ...{ schemaVersion: 1, game: 'game', scene: 'crypt-hall', packAdapter: 'models-3d' },
+    ...{ layers: { objects: { kind: 'objects', order: 0 } }, objects: {}, hd2d: {} },
+  };
+  editorApi.getEditorScene.mockResolvedValue({ doc, rev: 3, author: 'owner', sprites: {} });
+  const scenes = { id: 'scenes', label: 'Scenes', kind: 'scenes', pool: { label: 'Pool' } };
+  const map = { id: 'map', label: 'Map', icon: 'map-folded', canvas: 'scene', subcategories: [scenes] };
+  const container = await openEditor([map], [], 'crypt-hall');
+  const mode = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}$`) });
+  await waitFor(() => expect(container.querySelector('.map-editor')).toBeVisible());
+  await waitFor(() => expect(mode('Play')).toBeEnabled());
+  expect(host.controller.loadScene.mock.calls).toEqual([[{ doc, rev: 3 }]]);
+  /* The panel lists the scenes, so today's strip over the game would be a second list. */
+  expect(container.querySelector('.scene-strip')).toBeNull();
+
+  /* A second press changes nothing: the scene, or the floor that holds it, plays on. */
+  for (let press = 0; press < 2; press++) fireEvent.click(mode('Play'));
+  await waitFor(() => expect(host.controller.setMode).toHaveBeenLastCalledWith('play'));
+  expect(container.querySelector('.map-editor')).toBeNull();
+  expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit&scene=crypt-hall');
+
+  fireEvent.click(mode('Edit'));
+  await waitFor(() => expect(container.querySelector('.map-editor')).toBeVisible());
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledTimes(2));
+  expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
+  expect(host.mountGameFrame).toHaveBeenCalledOnce();
 });
 
 it('says so when the build’s shipped design does not load, since nothing can be compared with it', async () => {
@@ -83,6 +145,8 @@ it.each([
   editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', rev: 1, author: 'owner' }] });
   await openEditor(testCategories);
   expect(await screen.findByRole('button', { name: shown })).toBeVisible();
-  expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
+  /* The Scenes category replaces the scene strip as soon as the new editor shows. */
+  if (ok) expect(screen.queryByRole('button', { name: /^Crypt/, hidden: true })).toBeNull();
+  else expect(await screen.findByRole('button', { name: /^Crypt/, hidden: true })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: hidden })).toBeNull();
 });

@@ -13,17 +13,16 @@ import {
   TransactionSchema,
   type ControlDecl,
   type DesignDoc,
-  type EditorCommand,
   type Principal,
   type Transaction,
 } from '@ogm/contracts';
-import { canonical, fold, PatchTooLargeError, reduce, validateCommands, validatePatches } from '@ogm/design-log';
+import { apply, canonical, fold, PatchTooLargeError, reduce, validateCommands, validatePatches } from '@ogm/design-log';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { currentPublishedBuild, playerBuild } from '../artifacts/published.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
@@ -43,15 +42,7 @@ import {
   switchBranchBuild,
   effectiveTransactions,
 } from './reapply.js';
-import {
-  createSlotAssetLocker,
-  patchedSlotAssets,
-  rawSlotValue,
-  sameSlotValue,
-  slotAssetIds,
-  type AssetSlot,
-  type SlotAssetLocker,
-} from './slot-assets.js';
+import { addedSlotAssets, containsCatalogueId, createSlotAssetLocker, type SlotAssetLocker } from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
 import { inverseCommandsForControls } from './inverse-commands.js';
 import { publishedSnapshotForPlay, publishedSnapshotWithRelease } from './published-snapshot.js';
@@ -157,38 +148,6 @@ async function refreshEditorPrincipal(c: Parameters<typeof requirePrincipal>[0],
     return;
   }
   throw new HttpError(403, 'forbidden');
-}
-
-function selectsCatalogueAsset(commands: readonly EditorCommand[]): boolean {
-  return commands.some((command) => {
-    if (command.op !== 'set' || typeof command.value !== 'object' || command.value === null) return false;
-    const id = (command.value as { id?: unknown }).id;
-    return typeof id === 'string' && /^t[12]:/u.test(id);
-  });
-}
-
-function containsCatalogueId(value: unknown, key?: string | number): boolean {
-  const pending: Array<{ value: unknown; key?: string | number }> = [{ value, key }];
-  while (pending.length > 0) {
-    const current = pending.pop()!;
-    if (current.key === 'id' && typeof current.value === 'string' && /^t[12]:/u.test(current.value)) return true;
-    if (typeof current.value === 'object' && current.value !== null) {
-      pending.push(...Object.entries(current.value).map(([key, value]) => ({ key, value })));
-    }
-  }
-  return false;
-}
-
-function resetsSlot(commands: readonly EditorCommand[], slot: AssetSlot): boolean {
-  const command = [...commands]
-    .reverse()
-    .find(
-      (candidate) =>
-        candidate.op !== 'invoke' &&
-        candidate.control === slot.control.id &&
-        (candidate.targets === 'global' ? slot.target === 'global' : candidate.targets.includes(slot.target)),
-    );
-  return command?.op === 'reset';
 }
 
 function readableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
@@ -501,14 +460,13 @@ const routes = new Hono<ApiBindings>()
     }
     const branch = branchFor(c, gameId);
     validateBodyPath(body, gameId, branch.id, routeParam(c, 'branch'));
-    const patchHasCatalogueId = body.patches.some((patch) => containsCatalogueId(patch.value, patch.path.at(-1)));
-    const inspectPatches = patchHasCatalogueId;
+    const inspectPatches = body.patches.some((patch) => containsCatalogueId(patch.value, patch.path.at(-1)));
     // Fence older tabs before any validation or lock can wait long enough for a proxy timeout.
     if (
       principal.kind === 'user' &&
       branch.latestBuildId !== null &&
       c.req.header('x-ogm-asset-lock-recovery') !== 'snapshot-v1' &&
-      (selectsCatalogueAsset(body.commands) || patchHasCatalogueId)
+      (inspectPatches || body.commands.some((command) => command.op === 'set' && containsCatalogueId(command.value)))
     ) {
       if (body.sessionId) {
         releaseLease(deps.sqlite, {
@@ -537,38 +495,18 @@ const routes = new Hono<ApiBindings>()
       inverseCommands = inverseCommandsForControls(body.commands, prior);
     }
 
-    let patchSlotIds: string[] = [];
-    if (doc && inspectPatches && controls.some((control) => control.widget.kind === 'asset')) {
-      let patchSlots: ReturnType<typeof patchedSlotAssets>;
+    let slotIds: string[] = [];
+    if (doc && branch.latestBuildId && controls.some((control) => control.widget.kind === 'asset')) {
+      const buildId = branch.latestBuildId;
+      let after = doc;
       try {
-        patchSlots = patchedSlotAssets(controls, doc, body.patches);
+        if (inspectPatches) after = apply(doc, body.patches);
       } catch {
         throw new HttpError(422, 'invalid_transaction');
       }
-      if (patchSlots.changed.length > 0 && branch.latestBuildId) {
-        const baseDoc = patchSlots.changed.some((slot) => resetsSlot(body.commands, slot))
-          ? await runtime.source.load(gameId, branch.latestBuildId)
-          : undefined;
-        patchSlotIds = patchSlots.changed.flatMap((slot) => {
-          const value = rawSlotValue(patchSlots.doc, slot);
-          const previousValue = rawSlotValue(doc, slot);
-          const id = typeof value === 'object' && value !== null ? (value as { id?: unknown }).id : undefined;
-          const oldId =
-            typeof previousValue === 'object' && previousValue !== null
-              ? (previousValue as { id?: unknown }).id
-              : undefined;
-          if (typeof id !== 'string' || !/^t[12]:/u.test(id) || id === oldId) return [];
-          if (
-            baseDoc &&
-            resetsSlot(body.commands, slot) &&
-            sameSlotValue(rawSlotValue(patchSlots.doc, slot), rawSlotValue(baseDoc, slot))
-          )
-            return [];
-          return [id];
-        });
-      }
+      const shipped = () => runtime.source.load(gameId, buildId);
+      slotIds = await addedSlotAssets({ controls, before: doc, after, commands: body.commands, shipped });
     }
-    const slotIds = [...new Set([...slotAssetIds(controls, body.commands), ...patchSlotIds])];
     let lockedSlots = false;
     try {
       if (slotIds.length > 0) {
@@ -653,41 +591,30 @@ const routes = new Hono<ApiBindings>()
     const issuedAt = Date.now();
     const branch = branchFor(c, game.id);
     const query = parseQuery(c, designQuery);
-    if (principal.capability === 'player' && c.get('deps').config.artifactReleaseGate) {
-      if (branch.name !== 'main' || (query.rev !== undefined && query.rev !== 'head'))
+    const deps = c.get('deps');
+    const source = getDesignRuntime(deps).source;
+    const isPlayer = principal.capability === 'player';
+    if (isPlayer || (principal.platformRole === 'none' && !isCurrentGameEditor(deps, game, principal))) {
+      const gated = deps.config.artifactReleaseGate;
+      if (branch.name !== 'main' || (query.rev !== undefined && query.rev !== 'head') || (gated && !isPlayer))
         throw new HttpError(403, 'not_allowed');
-      const buildId = currentPublishedBuild(c.get('deps'), game.id);
-      if (!buildId) throw new HttpError(404, 'build_not_found');
-      const { design, branchId, releaseId } = await publishedSnapshotWithRelease(
-        c.get('deps'),
-        getDesignRuntime(c.get('deps')).source,
-        game.id,
-        buildId,
-      );
-      return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
-    }
-    const canEdit = isCurrentGameEditor(c.get('deps'), game, principal);
-    if (principal.capability === 'player' || (principal.platformRole === 'none' && !canEdit)) {
-      const deps = c.get('deps');
-      const current = currentPublishedBuild(deps, game.id);
+      const current = playerBuild(deps, game.id);
+      if (current?.released) {
+        const published = await publishedSnapshotWithRelease(deps, source, game.id, current.buildId);
+        const { design, branchId, releaseId } = published;
+        return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
+      }
+      if (gated) throw new HttpError(404, 'build_not_found');
       const emptyEarlyAccess =
         game.releaseState === 'coming_soon' &&
         hasGameGrant(deps.db, game.id, principal.userId) &&
         branch.latestBuildId === null;
-      if (
-        deps.config.artifactReleaseGate ||
-        branch.name !== 'main' ||
-        (query.rev !== undefined && query.rev !== 'head') ||
-        (!emptyEarlyAccess && (!current || current !== branch.latestBuildId))
-      ) {
+      if (!emptyEarlyAccess && (!current || current.buildId !== branch.latestBuildId))
         throw new HttpError(403, 'not_allowed');
-      }
-      // With the release gate disabled the main branch is the existing playable game.
-      const design = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id);
+      // Without a release that decides, the main branch is the playable game.
+      const design = await snapshotAt(deps.sqlite, source, branch.id);
       return c.json(await playerDesign(c, game, design, branch.id, issuedAt));
     }
-    const deps = c.get('deps');
-    const source = getDesignRuntime(deps).source;
     const design = await snapshotAt(deps.sqlite, source, branch.id, query.rev === 'head' ? undefined : query.rev);
     // An editor may keep a public moment public, but only when their exact design was published.
     if (branch.name === 'main' && design.buildId && currentPublishedBuild(deps, game.id) === design.buildId) {
@@ -740,8 +667,9 @@ const routes = new Hono<ApiBindings>()
       return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
     }
     if (principal.capability === 'player') {
-      if (currentPublishedBuild(deps, game.id) !== buildId) throw new HttpError(404, 'build_not_found');
-      if (deps.config.artifactReleaseGate) {
+      const current = playerBuild(deps, game.id);
+      if (current?.buildId !== buildId) throw new HttpError(404, 'build_not_found');
+      if (current.released) {
         const { design, branchId, releaseId } = await publishedSnapshotWithRelease(deps, source, game.id, buildId);
         return c.json(await playerDesign(c, game, design, branchId, issuedAt, releaseId));
       }

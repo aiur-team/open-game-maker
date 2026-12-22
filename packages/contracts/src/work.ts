@@ -44,11 +44,45 @@ export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 export type WorkReceipt = { ref: WorkRef; key: string; generation: number; applied: boolean; at: string };
 
 /**
+ * One picture a worker took of its work in progress. `at` is when it was captured and `lane` the part of the request it
+ * shows ("Tree clusters"); both come from the worker that took it, never from a file or message time. `id` is stable
+ * across reads and worker rounds. `docs/ops/worker-stills.md` says how a worker saves one.
+ */
+export type WorkStill = { id: string; at: string; lane: string };
+
+/**
  * One plain-words line of what a worker did, read from its run logs: something it said (`message`) or a step it took
  * (`step`: read, changed, tested, sent for review). `id` is stable across reads, so a reader can merge repeated reads.
  * Never raw tool output, secrets, host paths or the worker's prompt: the runner filters before it returns a line.
  */
 export type WorkLogEntry = { id: string; at: string; kind: 'message' | 'step'; text: string };
+
+/** The runner's current attempt for a defined workflow stage. A returned gate can invalidate prior work. */
+export type WorkStageStatus =
+  'pending' | 'ready' | 'running' | 'waiting' | 'completed' | 'returned' | 'superseded' | 'skipped';
+
+export type WorkWorkflowStage = {
+  id: string;
+  lane: string;
+  needs: string[];
+  kind: 'work' | 'gate';
+  status: WorkStageStatus;
+  round: number | null;
+  /** The creator-visible shared review card and verdict for this gate's current attempt, never an internal command ID. */
+  review?: { id: string; verdict: 'approved' | 'needs_work' | 'kill' | null };
+};
+
+/** An authoritative workflow instance, scoped to one tracker issue. ETA is remaining seconds, when available. */
+export type WorkWorkflow = {
+  ref: WorkRef;
+  title: string;
+  interpretation: string | null;
+  stages: WorkWorkflowStage[];
+  etaSeconds?: number | null;
+};
+
+/** Shared ticket lifecycle events. The private run log and private message text are separate reads. */
+export type WorkTimelineEntry = { at: string; kind: string; label: string | null; quote: string | null };
 
 /**
  * The one seam between OGM and whatever runs agent workers. The MVP implementation is the GitHub label queue that
@@ -62,7 +96,12 @@ export type WorkLogEntry = { id: string; at: string; kind: 'message' | 'step'; t
  * - `message` → Message Delivery: an operator message the worker reads on its next turn.
  * - `cancel`  → Ticket Handling: authorized cancellation closes the ticket from either live state.
  * - `read`    → Ticket Handling: the lifecycle read (wire state, derived blocked/held, closure outcome, PR).
+ * - `stills`  → Agent Runner: the pictures workers took of this ticket, newest first, across every run (absent when
+ *   unavailable); `stillImage` reads one's bytes by the id `stills` gave it.
  * - `history` → Agent Runner: the worker's run history, oldest first, across every run (absent when unavailable).
+ * - `workflow` → Workflows: the selected definition and current attempts (null or absent when unavailable).
+ *   Never infer a definition or gate from tracker phase or worker state labels alone.
+ * - `timeline` → Ticket Handling: shared lifecycle events, oldest first (absent when unavailable).
  */
 export interface WorkRunner {
   file(input: { repo: string; title: string; body: string; labels: string[]; key: string }): Promise<WorkRef>;
@@ -70,5 +109,9 @@ export interface WorkRunner {
   message(ref: WorkRef, text: string, key: string): Promise<WorkReceipt>;
   cancel(ref: WorkRef, reason: string, key: string): Promise<WorkReceipt>;
   read(ref: WorkRef): Promise<WorkFacts>;
+  stills?(ref: WorkRef): Promise<WorkStill[]>;
+  stillImage?(ref: WorkRef, id: string): Promise<Uint8Array>;
   history?(ref: WorkRef): Promise<WorkLogEntry[]>;
+  workflow?(ref: WorkRef): Promise<WorkWorkflow | null>;
+  timeline?(ref: WorkRef): Promise<WorkTimelineEntry[]>;
 }

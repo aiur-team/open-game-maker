@@ -1,39 +1,52 @@
 import { lstat, open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ScenePoolSchema, type SceneHead, type SceneRef } from '@ogm/contracts';
+import { ScenePoolSchema, type SceneEntry, type SceneHead, type ScenePool } from '@ogm/contracts';
 import { sha256Canonical } from '@ogm/design-log';
 import { buildDir, isComplete, resolveFile } from '@ogm/games-host/layout';
 
 import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
-import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
-import { inspectGrant } from '../artifacts/grants.js';
+import { recentlySupersededBuild } from '../artifacts/published.js';
+import { canPlayBuild, inspectGrant } from '../artifacts/grants.js';
 import type { GameRow } from '../games/games.js';
 import { sceneGameSlugs } from './identity.js';
+import { MAX_POOL_BYTES, SCENE_POOL_FILE } from './packaged-pool.js';
 
-const MAX_POOL_BYTES = 2 * 1024 * 1024;
 const MAX_CACHED_POOLS = 16;
-type Pool = { heads: SceneHead[]; refs: SceneRef[]; jsonHeads: string[] };
+type Pool = { heads: SceneHead[]; refs: SceneEntry[]; jsonHeads: string[] };
 type CachedPool = { path: string; size: number; modified: number; changed: number; pool: Pool };
 const caches = new WeakMap<AppDeps, Map<string, CachedPool>>();
 const pendingLoads = new WeakMap<AppDeps, Map<string, Promise<Pool>>>();
+
+/** A build parses a head strictly, so the creator's values go with the list and never with the head. */
+function readablePool(scenes: ScenePool['scenes']): Pool {
+  const heads = scenes.map(({ rev, doc }) => ({ rev, doc }));
+  return {
+    heads,
+    refs: scenes.map(({ rev, doc, fields }) => ({
+      ...{ scene: doc.scene, rev, hash: sha256Canonical(doc) },
+      ...(fields ? { fields } : {}),
+    })),
+    jsonHeads: heads.map((head) => JSON.stringify(head)),
+  };
+}
 
 /** Published builds opt scenes in by including an immutable snapshot in their artifact. */
 export async function publishedScenePool(
   deps: AppDeps,
   game: GameRow,
   build: string | undefined,
-  userId: string,
+  principal: Parameters<typeof canPlayBuild>[2],
   token?: string,
 ): Promise<Pool> {
   if (!build) throw new HttpError(404, 'build_not_found');
-  if (!servesBuild(deps, game.id, build)) {
+  if (!canPlayBuild(deps, game, principal, build)) {
     const grant = token ? await inspectGrant(deps, token, game.id, build) : undefined;
     if (
       !grant?.allowed ||
       grant.kind !== 'player' ||
-      grant.userId !== userId ||
+      grant.userId !== principal.userId ||
       (!grant.snapshotBound && !recentlySupersededBuild(deps, game.id, build))
     )
       throw new HttpError(404, 'build_not_found');
@@ -46,12 +59,12 @@ export async function publishedScenePool(
   }
   if (!(await isComplete(directory))) throw new HttpError(503, 'scene_source_unavailable');
   try {
-    await lstat(join(directory, 'scene-pool.v1.json'));
+    await lstat(join(directory, SCENE_POOL_FILE));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { heads: [], refs: [], jsonHeads: [] };
     throw new HttpError(503, 'scene_source_unavailable');
   }
-  const path = await resolveFile(directory, 'scene-pool.v1.json');
+  const path = await resolveFile(directory, SCENE_POOL_FILE);
   if (!path) throw new HttpError(503, 'scene_source_unavailable');
   try {
     const info = await stat(path);
@@ -98,11 +111,7 @@ export async function publishedScenePool(
           throw new Error('invalid scene pool');
         seen.add(doc.scene);
       }
-      const result: Pool = {
-        heads: pool.scenes,
-        refs: pool.scenes.map(({ rev, doc }) => ({ scene: doc.scene, rev, hash: sha256Canonical(doc) })),
-        jsonHeads: pool.scenes.map((head) => JSON.stringify(head)),
-      };
+      const result = readablePool(pool.scenes);
       cache.set(key, { path, size: info.size, modified: info.mtimeMs, changed: info.ctimeMs, pool: result });
       if (cache.size > MAX_CACHED_POOLS) cache.delete(cache.keys().next().value!);
       return result;

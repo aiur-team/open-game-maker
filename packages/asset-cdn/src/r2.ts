@@ -3,6 +3,7 @@ import { extname } from 'node:path';
 
 import { loadEnv } from '@ogm/config';
 
+import { CONTENT_TYPES } from './content-types.js';
 import { assertObjectKey, FsCdnTarget, OBJECT_KEY, type CdnTarget, type ObjectHead } from './target.js';
 
 export type R2Config = {
@@ -19,30 +20,6 @@ export type R2Config = {
 const EMPTY_SHA256 = createHash('sha256').digest('hex');
 // Objects are immutable by hash, so the edge and browsers may keep them forever.
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  avif: 'image/avif',
-  css: 'text/css; charset=utf-8',
-  glb: 'model/gltf-binary',
-  gltf: 'model/gltf+json',
-  html: 'text/html; charset=utf-8',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  js: 'text/javascript; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  ktx2: 'image/ktx2',
-  m4a: 'audio/mp4',
-  mjs: 'text/javascript; charset=utf-8',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  ogg: 'audio/ogg',
-  png: 'image/png',
-  svg: 'image/svg+xml',
-  txt: 'text/plain; charset=utf-8',
-  wasm: 'application/wasm',
-  wav: 'audio/wav',
-  webm: 'video/webm',
-  webp: 'image/webp',
-};
 
 /** RFC 3986 encoding, as SigV4 canonical requests require. */
 const encode = (value: string) =>
@@ -187,6 +164,9 @@ export class R2CdnTarget implements CdnTarget {
     url.search = canonicalQuery(query);
     // fetch sets `host` itself, from the same URL.
     const sent = Object.fromEntries(Object.entries(headers).filter(([name]) => name !== 'host'));
+    // fetch asks for gzip by default. R2 then compresses text objects and drops the content-length `head` reads as the
+    // size. Unsigned, because a proxy on the way may rewrite it.
+    sent['accept-encoding'] = 'identity';
     return this.fetch(url, {
       method,
       headers: sent,

@@ -167,6 +167,13 @@
   background: var(--ogm-component-voice-card-fill);
 }
 
+/* The board's dark fill is for dark themes: under a light theme's dark words it could not be read. */
+:root:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
+  .ticket-chat
+  :is(.ogm-message-agent, .build-chat-row.media) {
+  background: var(--ogm-component-message-agent-fill);
+}
+
 .ticket-chat .ogm-message-self {
   background: var(--ogm-role-chat);
 }

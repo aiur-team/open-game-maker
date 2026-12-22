@@ -121,7 +121,7 @@ describe('GizmoOverlay read-only transitions', () => {
     expect(test.frame.applyDesign).toHaveBeenCalledOnce();
 
     act(() => test.session.setState({ doc: safe, headRev: 5, readOnly: true }));
-    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(5, safe, []);
+    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(5, safe, [], expect.any(Function));
     fireEvent.pointerMove(canvas, { clientX: 30, clientY: 10, pointerId: 4 });
     fireEvent.pointerUp(canvas, { clientX: 30, clientY: 10, pointerId: 4 });
     expect(test.frame.applyDesign).toHaveBeenCalledTimes(2);
@@ -150,7 +150,7 @@ describe('GizmoOverlay read-only transitions', () => {
     fireEvent.pointerDown(canvas, { pointerId: 2, pointerType: 'touch', clientX: 20, clientY: 10 });
     fireEvent.pointerMove(canvas, { pointerId: 2, pointerType: 'touch', clientX: 30, clientY: 10 });
     act(() => test.session.setState({ readOnly: true }));
-    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, safe, []);
+    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, safe, [], expect.any(Function));
     const calls = vi.mocked(test.frame.applyDesign).mock.calls.length;
     fireEvent.pointerMove(canvas, { pointerId: 2, pointerType: 'touch', clientX: 40, clientY: 10 });
     fireEvent.pointerUp(canvas, { pointerId: 2, pointerType: 'touch' });
@@ -183,7 +183,7 @@ describe('GizmoOverlay read-only transitions', () => {
     fireEvent.pointerUp(canvas, { clientX: 30, clientY: 20, pointerId: 3 });
     expect(positions).toHaveLength(2);
     act(() => test.session.setState({ readOnly: true }));
-    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, doc, []);
+    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, doc, [], expect.any(Function));
     await act(async () => {
       positions[0]!([1, 0, 1]);
       positions[1]!([3, 0, 2]);

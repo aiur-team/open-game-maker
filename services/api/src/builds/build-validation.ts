@@ -6,10 +6,13 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { mayHoldGrantedFiles } from '../games/file-grants.js';
 import { catalogueAssetAccess, restrictedAssets } from '../games/listing.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { packageScenePool } from '../scenes/packaged-pool.js';
 import { PublishFailure } from './publish-failure.js';
+import type { BuildReleaseNotes } from './release-notes.js';
 import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
 
 export async function readJson(path: string): Promise<unknown> {
@@ -20,7 +23,7 @@ export async function readJson(path: string): Promise<unknown> {
   }
 }
 
-export async function validateBuildArchive(deps: AppDeps, files: string) {
+async function validateBuildArchive(deps: AppDeps, files: string) {
   const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
   if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
     throw new PublishFailure('manifest_invalid');
@@ -37,10 +40,23 @@ export async function validateBuildArchive(deps: AppDeps, files: string) {
   return manifest.data;
 }
 
+/** Checks an unpacked build, then puts the creator's scenes into it, so that they are hashed and sealed with the rest. */
+export async function prepareBuildArchive(deps: AppDeps, gameId: string, files: string) {
+  const manifest = await validateBuildArchive(deps, files);
+  await packageScenePool(deps, gameId, files, manifest);
+  return manifest;
+}
+
 export class LegacyAssetRightsFailure extends PublishFailure {}
 
 /** The legacy player path accepts a tested main build before a release exists. */
-export function legacyAssetRightsFailure(deps: AppDeps, gameId: string, branch: string | undefined, files: string) {
+export function legacyAssetRightsFailure(
+  deps: AppDeps,
+  { gameId }: { gameId: string },
+  branch: string | undefined,
+  files: string,
+  releaseNotes: BuildReleaseNotes | undefined,
+) {
   if (deps.config.artifactReleaseGate || branch !== 'main') return undefined;
   const game = deps.db
     .select({ visibility: schema.games.visibility })
@@ -48,6 +64,8 @@ export function legacyAssetRightsFailure(deps: AppDeps, gameId: string, branch: 
     .where(eq(schema.games.id, gameId))
     .get();
   if (game?.visibility !== 'listed') return undefined;
+  if (mayHoldGrantedFiles(deps.db, gameId, JSON.stringify(releaseNotes)))
+    return new LegacyAssetRightsFailure('asset_rights');
   try {
     const access = catalogueAssetAccess(deps.config.instanceAudience);
     return restrictedAssets(files, access).length > 0 ? new LegacyAssetRightsFailure('asset_rights') : undefined;

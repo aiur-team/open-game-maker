@@ -42,6 +42,8 @@ export type GitHubInstallationLookup = {
   loginFor(installationId: string, code: string): Promise<string | null>;
   // The login of an installation already stored for a creator; null when the App is no longer installed on it.
   revalidate(installationId: string): Promise<string | null>;
+  // False when this host cannot connect any account, because the App has no OAuth client.
+  available?(): Promise<boolean>;
 };
 export type MailSender = {
   send(message: { to: string; subject: string; text: string }): Promise<void>;
@@ -116,6 +118,7 @@ export interface Registry {
     | ((
         repo: { owner: string; name: string },
         state: 'open' | 'closed',
+        options?: { lastGood?: boolean },
       ) => Promise<{ tickets: import('../worker-progress/tracker.js').TrackerTicket[]; stale: boolean }>)
     | null;
   reviewEpisode:

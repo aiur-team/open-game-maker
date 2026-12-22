@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
-import { expectedMigrations } from './migration-fixtures.js';
+import { migrationsFrom } from './migration-fixtures.js';
 
 it('upgrades populated review data without losing it and keeps retirement history unique', () => {
   const migration = '20261218221916_review_task_lifecycle.sql';
@@ -24,7 +24,7 @@ it('upgrades populated review data without losing it and keeps retirement histor
     `);
     const round = sqlite.prepare('SELECT * FROM review_rounds').get();
     const report = sqlite.prepare('SELECT * FROM reports').get();
-    expect(migrate({ sqlite }).applied).toEqual(expectedMigrations.slice(expectedMigrations.indexOf(migration)));
+    expect(migrate({ sqlite }).applied).toEqual(migrationsFrom(migration));
     expect(sqlite.prepare('SELECT * FROM review_rounds').get()).toEqual(round);
     expect(sqlite.prepare('SELECT * FROM reports').get()).toEqual(report);
     sqlite.exec(`INSERT INTO review_task_retirements (id, game_id, kind, item_id, repo, ticket, reason, retired_at)

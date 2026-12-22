@@ -310,16 +310,14 @@ export function ActivityScreen() {
           )
       : [];
   const scopedGame = games.find((game) => game.id === requestedGame);
+  // Finished tasks that come late or fail are not worth a word while there is current work to look at (#3789).
+  const ended = live.length > 0 ? undefined : past;
   const loading =
-    jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || (!ownPlan && build.loading);
+    jobs.isLoading || workers.loading || ended?.loading || (admin && allGames.isLoading) || (!ownPlan && build.loading);
   const failedGames = scopedGames.filter((game) => workers.failed?.includes(game.id));
   const otherError =
-    past.error ||
-    artifacts.some((query) => query.isError) ||
-    detailQueries.some((query) => query.isError) ||
-    adminJobs.isError ||
-    jobs.isError ||
-    allGames.isError ||
+    ended?.error ||
+    [...artifacts, ...detailQueries, adminJobs, jobs, allGames].some((query) => query.isError) ||
     (!ownPlan && build.error);
   const retry = () => void queryClient.refetchQueries({ type: 'active' });
   const moreArtifacts =
@@ -351,7 +349,6 @@ export function ActivityScreen() {
       </GlassPinnedNav>
       {creatorId && (
         <div className="activity-content">
-          {loading && <p role="status">Loading activity…</p>}
           {failedGames.map((game) => (
             <ActivityError key={game.id} text={`${game.title} didn’t load`} onRetry={retry} />
           ))}
@@ -410,6 +407,7 @@ export function ActivityScreen() {
           {view === 'list' && entries.length > 0 && moreArtifacts && (
             <GlassButton onClick={() => setArtifactPages((pages) => pages + 1)}>More artifacts</GlassButton>
           )}
+          {loading && <p role="status">Loading activity…</p> /* Below the tickets, so they stay put (#3617). */}
           {conversation &&
             conversation.owner === creatorId &&
             ('source' in conversation.target ||
@@ -440,7 +438,7 @@ const workerStatus = (state: string | undefined) =>
         ? 'Stopped'
         : state === 'ci-wait'
           ? 'Waiting for checks'
-          : state === 'todo'
+          : state === 'queued' || state === 'todo'
             ? 'Queued'
             : 'Working';
 

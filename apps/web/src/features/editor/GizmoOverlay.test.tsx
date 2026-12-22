@@ -561,7 +561,7 @@ describe('GizmoOverlay', () => {
     fireEvent.pointerMove(canvas, { pointerId: 2, pointerType: 'touch', clientX: 30, clientY: 10 });
     fireEvent.pointerCancel(canvas, { pointerId: 2, pointerType: 'touch' });
     expect(test.commitStroke).not.toHaveBeenCalled();
-    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, test.session.getState().doc, []);
+    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, test.session.getState().doc, [], expect.any(Function));
   });
 
   describe('carrying a palette piece onto the game with a finger', () => {
@@ -858,6 +858,6 @@ describe('GizmoOverlay', () => {
     fireEvent.pointerCancel(canvas, { pointerId: 4 });
 
     expect(test.commitStroke).not.toHaveBeenCalled();
-    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, doc, []);
+    expect(test.frame.applyDesign).toHaveBeenLastCalledWith(4, doc, [], expect.any(Function));
   });
 });

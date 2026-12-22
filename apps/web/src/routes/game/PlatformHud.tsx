@@ -14,6 +14,7 @@ import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { PlatformSavePanel, type PlatformSaveRecovery } from './PlatformSavePanel';
 import { SnapshotShareRow } from './SnapshotShareRow';
+import { usePausePanel } from './use-pause-panel';
 import { usePlatformSaves, type PlatformSaveApi } from './usePlatformSaves';
 export type { PlatformSaveApi } from './usePlatformSaves';
 import { getCredits } from './credits';
@@ -146,7 +147,6 @@ export function PlatformHud({
 }: PlatformHudProps) {
   const visible = open ?? paused;
   const gameMenu = useOptionalGameMenu();
-  const setPausePanelVisible = gameMenu?.setPausePanelVisible;
   const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
   // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
   useLayoutEffect(() => {
@@ -154,10 +154,7 @@ export function PlatformHud({
     return () => setHostsPlayMenu?.(false);
   }, [setHostsPlayMenu]);
   const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
-  useLayoutEffect(() => {
-    setPausePanelVisible?.(visible);
-    return () => setPausePanelVisible?.(false);
-  }, [setPausePanelVisible, visible]);
+  usePausePanel(visible, frame, gameMenu?.setPausePanelVisible);
   const [detailSlot, setDetailSlot] = useState<SaveSlotId>();
   const [settings, update] = useGameSettings(gameId);
   const [page, setPage] = useState<Page>('pause');
@@ -288,6 +285,8 @@ export function PlatformHud({
         if (pausedHudOwners.get(frame) !== owner) return;
         pausedHudOwners.delete(frame);
         frame.resume();
+        // Only now can the host's own pointer take the keyboard, in a game that has one.
+        if (document.activeElement?.localName === 'iframe') frame.focusGame?.();
       });
     };
   }, [frame, paused]);
@@ -319,7 +318,7 @@ export function PlatformHud({
   };
   const handleMenuKeyDown = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
     if (page === 'pause' || page === 'more') moveMenuFocus(event);
-    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
     event.preventDefault();
     if (page !== 'pause') back();
     else if (!resumeAt && !resumeDisabled) onResume();
@@ -404,9 +403,9 @@ export function PlatformHud({
   else if (page === 'credits')
     body = (
       <>
+        <CreditsList lines={frame.state().manifest?.credits} packs={credits?.packs} />
         {credits === undefined && !creditsFailed ? <p className="mf-note">Loading…</p> : null}
         {creditsFailed ? <p role="alert">Unavailable</p> : null}
-        {credits ? <CreditsList packs={credits.packs} /> : null}
       </>
     );
 

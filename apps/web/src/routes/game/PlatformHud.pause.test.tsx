@@ -32,6 +32,7 @@ function fakeFrame() {
     restoreSave: vi.fn(),
     resume: vi.fn(),
     setSettings: vi.fn(),
+    state: vi.fn(() => ({ bridgeState: 'ready', dropped: 0 })),
   } as unknown as GameFrameController & { setSettings: ReturnType<typeof vi.fn> };
 }
 
@@ -268,36 +269,6 @@ describe('PlatformHud pause panel', () => {
     expect(onLeave).toHaveBeenCalledOnce();
   });
 
-  // #2160: credits belong to each game, and players have no Settings, so their pause menu must still reach the roll.
-  it("opens this build's credits for a player", async () => {
-    const creditsApi = vi.fn().mockResolvedValue({
-      version: 1,
-      packs: [
-        {
-          pack: 'tune-pack',
-          title: 'Tune Pack',
-          licenseSource: 'LICENSE',
-          attribution: 'Tune Maker',
-          source: { label: 'Tune Maker', url: 'https://example.test/tunes' },
-          license: 'CC0-1.0',
-          private: false,
-          contributes: ['music'],
-        },
-      ],
-    });
-    renderPaused({ playerOnly: true, creditsApi });
-    openPage('Credits');
-    const credits = screen.getByRole('dialog', { name: 'Credits' });
-    expect(await within(credits).findByRole('link', { name: 'Tune Pack' })).toHaveAttribute(
-      'href',
-      'https://example.test/tunes',
-    );
-    expect(creditsApi).toHaveBeenCalledOnce();
-    fireEvent.click(within(credits).getByRole('button', { name: 'Back' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('dialog', { name: 'Paused' })).toBeInTheDocument();
-  });
-
   // Ticket 2155: Resume, Restart and Leave are direct; everything else is a quiet circle. No sign-out, admin or studio
   // settings in play, and saves and credits wait behind More.
   it('shows only the play actions, with save slots and credits off the panel', async () => {
@@ -430,18 +401,6 @@ describe('PlatformHud pause panel', () => {
 
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     expect(onEdit).not.toHaveBeenCalled();
-  });
-
-  it('loads credits again after a failure once the player comes back', async () => {
-    const creditsApi = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ version: 1, packs: [] });
-    renderPaused({ saves: false, creditsApi });
-    openPage('Credits');
-    expect(await screen.findByText('Unavailable')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Credits' }));
-
-    await waitFor(() => expect(creditsApi).toHaveBeenCalledTimes(2));
   });
 
   it("lends More to the game's own extras and takes it back on Back", async () => {

@@ -7,27 +7,9 @@ import process from 'node:process';
 const quarantine = [
   [
     'desktop',
-    'games-background.spec.ts',
-    'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
-    3383,
-  ],
-  [
-    'desktop',
     'room-play-system.spec.ts',
     'a play-only guest can ready and start a published room from a shell invite',
     'flake ticket pending',
-  ],
-  [
-    'desktop',
-    'new-game-parity.spec.ts',
-    'Summary groups wanted and unwanted choices on the dark canvas',
-    'flake ticket pending',
-  ],
-  [
-    'phone',
-    'games-background.spec.ts',
-    'resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
-    3383,
   ],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

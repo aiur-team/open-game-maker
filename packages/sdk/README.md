@@ -17,10 +17,14 @@ it resolves. Without the capability it resolves false at once: show the game's o
 ## Editor asset slots
 
 Games may declare a control with `widget: { kind: 'asset', assetKind: 'animation' | 'music' | 'sfx' }`.
-Animation values are `{ id, clip }`; music and SFX values are `{ id }`. The game must declare the same shape in its
-design schema and apply it when the design changes and when play starts. Selected assets must be available to the game
-build: adding a card to the allowlist does not include its media. An animation slot may declare `rigId` to filter cards
-by their target rig.
+Animation values are `{ id, clip }`; music and SFX values are `{ id }`. Add `list: true` for a pool, such as the songs a
+floor shuffles: its value is a list of different picks. The creator can take the last track out of a sound slot, so the
+game must accept `null` in a single music or SFX slot and `[]` in a pool, and play nothing there. The controls check of
+`gm-sdk check` sets both. An animation slot always has a pick.
+
+The game must declare the same shape in its design schema and apply it when the design changes and when play starts.
+Selected assets must be available to the game build: adding a card to the allowlist does not include its media. An
+animation slot may declare `rigId` to filter cards by their target rig.
 
 ## UI sprite measurements
 
@@ -434,8 +438,9 @@ if (initials != null) saveInitials(initials);
 
 Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
 names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
-entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
-kinds your portable game uses in `portable.text`.
+entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. The heading
+says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the text is
+for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in `portable.text`.
 
 Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
 game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support

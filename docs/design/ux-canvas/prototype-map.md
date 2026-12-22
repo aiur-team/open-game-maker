@@ -65,21 +65,20 @@ listed in the Archive section below.
 
 | Screen | Board | Why | Route in apps/web | Supersedes | Prod status | Differences | Covering tickets | Uncovered |
 |---|---|---|---|---|---|---|---|---|
-| New Game 1: genre | `NgGenre` | Held pass #2580, implementation authorised | /new (genre) | ProdNewGenre | behind | Prod keeps the GM logo and a menu orb in the header; design has only the Back orb and title; Prod has a 16th option 'Tabletop' (design 15 options); Otherwise matches: tile grid, Pick up to 3 dots, Skip and arrow | #2934 |  |
+| New Game 1: genre | `NgGenre` | Kevin revised 2026-12-20, board refresh pending | /new (genre) | ProdNewGenre | behind | RPG sword, Craft pickaxe, Tabletop retained, Other opens a typed genre field, ten-step dots. | #3366 | |
 | New Game 2: vibe | `NgVibe` | Held pass #2580 | /new (vibe) | ProdNewVibe | matches | Layout, 12 options, Pick up to 3 dots, Skip and arrow match (selection state differs only) |  |  |
 | New Game 3: look | `NgLook` | Held pass #2580 | /new (family) | ProdNewFamily, ProdNewView (View step left the flow) | behind | Prod tiles show a line icon on an empty card; design shows each family's art thumbnail with a pack count badge; Prod has no 'AI-generated' toggle row above Skip/Next | #3042 |  |
 | New Game 4: world | `NgWorld` | Held pass #2580 | /new (world) | ProdNewWorld | matches | Layout and 12 options match |  |  |
 | New Game 5: players | `NgPlayers` | Held pass #2580 | /new (players) | ProdNewPlayers | matches | Solo / Multiplayer / Other tiles match |  |  |
-| New Game 6: assets | `ProdNgAdjust` | Prod's asset browser (Kevin 12-14 prototype picks, card 10: the adjust boards were outdated duplicates); the board is the 12-14 prod capture | /new (adjust) | NgAdjust, NgAdjustLandscape, NgAdjustDesktop | matches | The board is the prod capture | #2934 |  |
+| New Game 6: assets | `ProdNgAdjust` | Shared asset browser approved 12-14, revised 12-20 | /new (adjust) | NgAdjust, NgAdjustLandscape, NgAdjustDesktop | behind | Open visual assets at the selected Look with starting picks and asset/category ratings. | #3366 | |
 | New Game 6: a pack | `ProdNgAdjustPacks` | Prod's asset browser, one level in (Kevin 12-14 prototype picks, card 10); 12-14 prod capture | /new (adjust) | NgAdjustPacks, NgAdjustAssets | matches | The board is the prod capture; pack tiles show no art yet in prod |  |  |
-| New Game 7: start with | `NgSummary` | Newest board for this screen | /new (summary) |  | matches | Layout matches: six count tiles, liked and disliked lists, filter orb and arrow; Prod showed 'No asset choices yet' because nothing was picked in this session | #2929 |  |
-| New Game 8: fonts | `NgFonts` (+ NgFontsLandscape, NgFontsDesktop) | Newest board for this screen | /new (fonts) |  | matches | After 3-4 minutes the font list loads and the layout matches: preview card, Title search with dictate, style chips, 3-column font tiles, Game text row, Skip and arrow; The preview card is black with 'New game' (no picks made in this session; the board shows the game's art and name); Tiles carry a 'NoAI' badge where the board shows 'OFL'; some font names show raw braces ('{PixelFlag}', '{Weymouth Ribbon}'); First run: 'Loading fonts...' never finished within 200 s at host load ~60 | #3045 |  |
-| New Game 8: fonts picked | `NgFontsPicked` | Newest board for this screen | /new (fonts) |  | matches | Same screen as NgFonts; the picked state (search 'medieval', a selected tile, preview in the picked font) was not exercised | #3045 |  |
-| New Game 9: sound (music) | `NgSoundA` (+ NgSoundALandscape) | Signed off (sound round 2 A) | /new (sound) | NgSoundB, NgSoundBLandscape, NgMusicA/B/C and landscapes | behind | Prod opens at the top level (Music, SFX, Ambience, Voices tiles); the board shows Music > Chiptune with artist cards, nested albums, waveforms and like/dislike circles (a deeper state, not compared); Prod keeps the GM logo and menu orb; Back sits below the logo; Skip button is more transparent in prod | #2934, #3045 |  |
-| New Game 9: sound (effects) | `NgSoundAEffects` (+ NgSoundAEffectsLandscape) | Signed off | /new (sound) |  | behind | The SFX level could not be opened in time (catalogue API ~100 s per level at host load ~60); prod capture is the sound step's top level; Board: SFX > Combat with artist cards, nested sound rows with waveforms, durations and like/dislike circles | #2934 |  |
-| New Game 9: sort and filter | `NgSoundFilters` | Newest board for this screen | /new (sound) |  | behind | The sort and filter sheet could not be opened in time; prod has a 'Filter by pack' and a 'Sort: pack order' orb on the crumb row; Board: Sort and filter sheet with Sort (A-Z/Artist/Genre/Length), Type (All/Music/Effects), Genre chips, Artist checklist with counts, Reset and confirm | #2934 |  |
-| New Game 10: logo chat | `NgLogo` (+ NgLogoLandscape, NgLogoDesktop) | r7 logo chat (#2590) | /new (logo) |  | behind | Layout matches (checkerboard logo preview, chat, font button, composer, Skip/arrow); Prod keeps the GM logo and menu orb in the header (design: Back + title only); Prod showed 'Generating logos...' and in an earlier probe 'Logos couldn't be generated' with Retry: no logo was produced for the QA account during this pass | #2590, #3049, #2934 |  |
-| New Game 11: interview | `NewGameChat` | Newest board for this screen | /new (talk) |  | matches | Layout matches (title, progress dots, chat, composer, Make the plan); Prod showed 'Connecting...' and no pick chips because no earlier steps were picked in this session |  |  |
+| New Game 7: music and sound (music) | `NgSoundA` (+ NgSoundALandscape) | Signed off (sound round 2 A), revised 12-20 | /new (sound) | NgSoundB, NgSoundBLandscape, NgMusicA/B/C and landscapes | behind | Opens Music and SFX together, after Assets and before Fonts. | #2934, #3366 | |
+| New Game 7: music and sound (effects) | `NgSoundAEffects` (+ NgSoundAEffectsLandscape) | Signed off | /new (sound) |  | behind | The SFX level could not be opened in time (catalogue API ~100 s per level at host load ~60); prod capture is the sound step's top level; Board: SFX > Combat with artist cards, nested sound rows with waveforms, durations and like/dislike circles | #2934 |  |
+| New Game 7: sort and filter | `NgSoundFilters` | Newest board for this screen | /new (sound) |  | behind | The sort and filter sheet could not be opened in time; prod has a 'Filter by pack' and a 'Sort: pack order' orb on the crumb row; Board: Sort and filter sheet with Sort (A-Z/Artist/Genre/Length), Type (All/Music/Effects), Genre chips, Artist checklist with counts, Reset and confirm | #2934 |  |
+| New Game 8: fonts | `NgFonts` (+ NgFontsLandscape, NgFontsDesktop) | Kevin revised 2026-12-20, board refresh pending | /new (fonts) | | behind | One game text font, one preview with actual game text. | #3366 | |
+| New Game 8: fonts picked | `NgFontsPicked` | Kevin revised 2026-12-20, board refresh pending | /new (fonts) | | behind | Single font selected, preview in the chosen font. | #3366 | |
+| New Game 9: logo chat | `NgLogo` (+ NgLogoLandscape, NgLogoDesktop) | r7 logo chat (#2590) | /new (logo) |  | behind | Layout matches (checkerboard logo preview, chat, font button, composer, Skip/arrow); Prod keeps the GM logo and menu orb in the header (design: Back + title only); Prod showed 'Generating logos...' and in an earlier probe 'Logos couldn't be generated' with Retry: no logo was produced for the QA account during this pass | #2590, #3049, #2934 |  |
+| New Game 10: interview | `NewGameChat` | Newest board for this screen | /new (talk) |  | matches | Layout matches (title, progress dots, chat, composer, Make the plan); Prod showed 'Connecting...' and no pick chips because no earlier steps were picked in this session |  |  |
 
 ## Play
 
@@ -150,7 +149,7 @@ listed in the Archive section below.
 | Screen | Board | Why | Route in apps/web | Supersedes | Prod status | Differences | Covering tickets | Uncovered |
 |---|---|---|---|---|---|---|---|---|
 | Catalogue | `ABCatalogue` (+ ABCatalogueDesktop) | One asset browser, newest catalogue (#2538) | /all/catalogue | CatHome, CatHomeLandscape, CatHomeDesktop, ProdCatalogue, ProdCatalogueFilters and stills | matches | Header, search with dictate, Assets crumb, Visual/Audio/Animation/Tools tiles with select circles and counts match; Prod tiles show asset counts (1910966, 146684, 565) where design shows pack counts ('19 packs'); The catalogue request took ~100 s | #2844, #3045 |  |
-| Catalogue: pack filter proposal | `ABCatalogueFilters` | Pending review; shared browser sheet and related states (#2844) | /all/catalogue |  | not checked | Illustrative fixtures only; the proposed sheet, result count and empty state are not evidence of live parity | #2844 |  |
+| Catalogue: pack filter | `ABCatalogueFilters` | Approved 2026-12-17 (round 6); shared browser sheet and rail (#2844) | /all/catalogue |  | not checked | Built in the shared asset browser; the tailnet preview still needs a check with the real library | #2844 |  |
 | Catalogue: animation | `CatAnim` | Newest board for this screen | /all/catalogue/asset/:assetId |  | matches | Header with flag orb, CC0 badge, 3D stage, play bar with loop and 0.5x/1x/2x, compare button and the clip list match; Prod has no rig toggle (person/skeleton pills) at the stage's top right; Prod clip rows have no thumbnails; design rows show a pose thumbnail | #3046 |  |
 | Catalogue: compare | `CatAnimCompare` | Newest board for this screen | /all/catalogue/asset/:assetId |  | matches | Compare header, A/B stages with the B stage highlighted, shared play bar and the A/B-tagged clip list match; Clip rows have no thumbnails (as CatAnim) |  |  |
 | Catalogue: audio | `CatAudio` | Newest board for this screen | /all/catalogue/asset/:assetId |  | matches | Music/SFX/Voices tabs, A/B compare cards with waveforms, transport row and track list match; Prod list rows add the bundle name as a second line |  |  |
@@ -180,6 +179,7 @@ listed in the Archive section below.
 | Admin: mail message | `AdminMailOpen` | Newest board for this screen | /admin/mail/:messageId |  | not reachable | QA account (platformRole none) is redirected from /admin/* to the games list; screen not compared |  |  |
 | Admin: invites (prod still) | `ProdAdminInvites` (+ ProdAdminInvitesDesktop) | No board: prod still kept | /admin/invites |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Admin: budgets (prod still) | `ProdAdminBudgets` (+ ProdAdminBudgetsDesktop) | No board: prod still kept | /admin/budgets |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
+| Admin: costs, limits and emergency stop | `AdminCosts` (+ AdminCostsDesktop and eight more states) | Proposal, awaiting Kevin's look; not on the live canvas (512-file limit) | /admin/budgets |  | not built | Extends Budgets with provider costs | #3721 |  |
 | Admin: builds (prod still) | `ProdAdminBuilds` (+ ProdAdminBuildsDesktop) | No board: prod still kept | /admin/builds |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Admin: build detail (prod still) | `ProdAdminBuildDetail` (+ ProdAdminBuildDetailDesktop) | No board: prod still kept | /admin/builds/:jobId |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
 | Admin: intake (prod still) | `ProdAdminIntake` | No board: prod still kept | /admin/intake |  | missing design |  |  | No design board exists for this screen (the canvas shows a prod still) |
@@ -242,12 +242,14 @@ Canvas version 1797300584-7428 (505 of 512 files). Screens no longer reached fro
 - **Forks + contributions** (`Forks`, missing in prod): #2966, #2967
 - **Game access** (`Access`, behind): no ticket; uncovered: Access as its own screen with labelled Hide/Play/Edit segments and an owner card (design Access)
 - **Game assets (allowlist)** (`ABAllowlist`, behind): #2538, #3045
-- **New Game 1: genre** (`NgGenre`, behind): #2934
+- **New Game 1: genre** (`NgGenre`, behind): #3366
 - **New Game 3: look** (`NgLook`, behind): #3042
-- **New Game 9: sound (music)** (`NgSoundA`, behind): #2934, #3045
-- **New Game 9: sound (effects)** (`NgSoundAEffects`, behind): #2934
-- **New Game 9: sort and filter** (`NgSoundFilters`, behind): #2934
-- **New Game 10: logo chat** (`NgLogo`, behind): #2590, #3049, #2934
+- **New Game 6: assets** (`ProdNgAdjust`, behind): #3366
+- **New Game 7: music and sound (music)** (`NgSoundA`, behind): #2934, #3366
+- **New Game 7: music and sound (effects)** (`NgSoundAEffects`, behind): #2934
+- **New Game 7: sort and filter** (`NgSoundFilters`, behind): #2934
+- **New Game 8: fonts** (`NgFonts`, behind): #3366
+- **New Game 9: logo chat** (`NgLogo`, behind): #2590, #3049, #2934
 - **Play** (`PlayView`, behind): #2395, #2521, #3048
 - **Game menu: maker** (`PauseMenu`, behind): #2971, #2966, #2975
 - **Game menu: player** (`PauseMenuPlayer`, behind): #2971
@@ -396,6 +398,7 @@ welcome (`ProdWelcome`), releases (`ProdReleasesGc`), merge (`ProdMergeGc`), sli
 | `NgAdjustAssets` | New Game | Kevin 12-14: prod asset browser (ProdNgAdjustPacks) |
 | `NgAdjustLandscape` | Landscape & desktop | Kevin 12-14: prod asset browser (ProdNgAdjust) |
 | `NgAdjustDesktop` | Landscape & desktop | Kevin 12-14: prod asset browser (ProdNgAdjust) |
+| `NgSummary` | New Game | Kevin 12-20: retired Start with (#3366); asset and sound picks remain in their shared browser, and Talk lists choices. Canvas archive and link refresh pending. |
 | `Settings` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
 | `SettingsGithubOff` | Settings & admin | Kevin 12-14: Settings = prod (ProdSettings) |
 | `ExportMore` | Handheld | Kevin 12-14: AccessEntry kept; links redirect to it |

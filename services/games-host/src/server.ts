@@ -1,12 +1,13 @@
 import { createReadStream, type Stats } from 'node:fs';
 import { lstat, readFile, readdir, stat } from 'node:fs/promises';
-import { join, posix } from 'node:path';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
 import { Hono, type Context, type Handler, type MiddlewareHandler } from 'hono';
 import { cachePlanSchema, crossOriginIsolationHeaders, WASM_THREADS_PARAM } from '@ogm/contracts';
 
+import { preferredEncoding } from './encoding.js';
 import { gameHeaders, healthHeaders } from './headers.js';
 import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from './frame-observer.js';
 import { BadBlobName, BadId, blobPath, buildDir, isComplete, isServableId, lookupBuildFile } from './layout.js';
@@ -20,7 +21,7 @@ import type { AuthorizationRequest, AuthorizationResult } from './authorization-
 import { mountCardMedia } from './card-media.js';
 import { AUDIO_OUTPUT, AUDIO_OUTPUT_FILE } from './audio-output.js';
 import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
-import { rewriteRootReferences } from './root-references.js';
+import { rewriteRootReferences, scopeLegacyAssets } from './root-references.js';
 import { scanLegacyText, transformedIntegrity } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
 import { createArtifactProofVerifier } from './artifact-proof.js';
@@ -562,36 +563,6 @@ function serveTransformed(context: Context, text: string, contentType: string, i
   return new Response(Readable.toWeb(body) as unknown as BodyInit, { headers });
 }
 
-function scopeLegacyAssets(
-  text: string,
-  gameId: string,
-  buildId: string,
-  file: string,
-  source?: { gameId: string; buildId: string },
-  css = false,
-): string {
-  const old = `/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
-  const sourcePath = source ? `/g/${encodeURIComponent(source.gameId)}/${encodeURIComponent(source.buildId)}/` : old;
-  const relativeFile = (target: string) => {
-    const path = posix.relative(posix.dirname(file), target);
-    return path.startsWith('.') ? path : `./${path}`;
-  };
-  return rewriteRootReferences(
-    text,
-    (value, moduleRelative) => {
-      if (value.startsWith(old) || value.startsWith(sourcePath)) {
-        const target = value.slice(value.startsWith(old) ? old.length : sourcePath.length);
-        return css || moduleRelative ? relativeFile(target) : `./${target}`;
-      }
-      return value.replace(/^\/a\/([0-9a-f]{64}\.[a-z0-9]{1,12})(?=$|[?#])/u, (_match, name: string) =>
-        css || moduleRelative ? relativeFile(`a/${name}`) : `./a/${name}`,
-      );
-    },
-    css,
-    /\.(?:html|svg)$/u.test(file),
-  );
-}
-
 function scopeForkAssets(
   text: string,
   gameId: string,
@@ -754,33 +725,4 @@ async function regularFileStat(file: string): Promise<Stats | null> {
     }
     throw error;
   }
-}
-
-function preferredEncoding(header: string | undefined, { gzip: allowGzip = true } = {}): 'br' | 'gzip' | null {
-  if (header === undefined) {
-    return null;
-  }
-
-  const qualities = new Map<string, number>();
-  for (const item of header.split(',')) {
-    const [rawName, ...parameters] = item.trim().split(';');
-    const name = rawName?.trim().toLowerCase();
-    if (!name) continue;
-
-    let quality = 1;
-    const qualityParameter = parameters.map((value) => value.trim()).find((value) => value.startsWith('q='));
-    if (qualityParameter !== undefined) {
-      const parsed = Number(qualityParameter.slice(2));
-      quality = Number.isFinite(parsed) && parsed >= 0 && parsed <= 1 ? parsed : 0;
-    }
-    qualities.set(name, Math.max(qualities.get(name) ?? 0, quality));
-  }
-
-  const wildcard = qualities.get('*') ?? 0;
-  const brotli = qualities.get('br') ?? wildcard;
-  const gzip = allowGzip ? (qualities.get('gzip') ?? wildcard) : 0;
-  if (brotli <= 0 && gzip <= 0) {
-    return null;
-  }
-  return brotli >= gzip ? 'br' : 'gzip';
 }

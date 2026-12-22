@@ -1,7 +1,7 @@
-import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
+import { ScopeChoices } from '@ogm/contracts/browser';
 import { GlassTag } from '../../components/glass';
 import { ScopeChat } from '../../features/scope-chat';
-import type { AdmissionResult } from '../../features/scope-chat/admit';
+import type { FinishNewGame } from './useNewGameFinish';
 import { choiceLabels, scopeChoicesFrom, type ChoiceKey, type NewGameChoices } from './options';
 
 export function talkScopeChoices(
@@ -9,12 +9,11 @@ export function talkScopeChoices(
   camera: string | undefined,
   fonts: NonNullable<ScopeChoices['fonts']>,
   title: string | undefined,
-  soundNotes: readonly string[],
+  assetPreferences: NonNullable<ScopeChoices['assetPreferences']>,
 ): ScopeChoices | undefined {
   const scope = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined, title);
-  const context = [scope.other, ...soundNotes].filter(Boolean).join('\n');
-  if (context.length > 2000) return undefined;
-  return { ...scope, ...(context && { other: context }) };
+  const result = ScopeChoices.safeParse({ ...scope, ...(assetPreferences.length ? { assetPreferences } : {}) });
+  return result.success ? result.data : undefined;
 }
 
 export function TalkStep({
@@ -29,24 +28,22 @@ export function TalkStep({
   scopeChoices?: ScopeChoices;
   lookLabel?: string;
   canAnswerCommands: boolean;
-  onFinish(input: {
-    gameId: string;
-    sessionId: string;
-    scope: AgreedScope;
-    attempt: number;
-    start: 'now' | 'at_reset';
-    retainDraft(): void;
-  }): Promise<AdmissionResult>;
+  onFinish: FinishNewGame;
   onSession(sessionId: string): void;
 }) {
   const rows = (Object.keys(choices) as ChoiceKey[]).flatMap((key) => {
     const choice = choices[key];
     const labels = key === 'family' && lookLabel ? [lookLabel] : choiceLabels(key, choice);
-    if (choice?.other) labels.push(`“${choice.other}”`);
+    if (choice?.other && !labels.includes(choice.other)) labels.push(`“${choice.other}”`);
     return labels.length > 0 ? [{ key, labels }] : [];
   });
+  if (scopeChoices?.fonts?.gameText?.family) rows.push({ key: 'family', labels: [scopeChoices.fonts.gameText.family] });
   if (!scopeChoices) {
-    return <p role="alert">Go back and shorten your custom answers to fit everything in the brief.</p>;
+    return (
+      <p role="alert">
+        Go back and shorten your custom answers or clear some asset picks to fit everything in the brief.
+      </p>
+    );
   }
   return (
     <>

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 
 import { GlassDevControl, GlassInput, GlassSwitch } from '../../../components/glass';
-import { useEditorShell } from './context';
+import type { SnapPrefs } from '../SnapPrefs';
 
 /**
  * Snap and Grid, for whatever is placed or moved. The boards draw neither, so they end the gear's list in a category with
- * a canvas. They are this device's own, so the buttons above them never save or revert them.
+ * a canvas, and the game's settings in the v1 editor. They are this device's own, so the buttons above them never save or
+ * revert them.
  */
-export function GridSettings() {
-  const { snap, setSnap } = useEditorShell();
+export function GridSettings({ snap, setSnap }: { snap: SnapPrefs; setSnap(snap: SnapPrefs): void }) {
   /* What is being typed: "0" on the way to "0.5" is no grid yet. */
   const [typed, setTyped] = useState<string>();
   return (

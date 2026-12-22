@@ -13,9 +13,8 @@ describe('new game options', () => {
       'world',
       'players',
       'adjust',
-      'summary',
-      'fonts',
       'sound',
+      'fonts',
       'logo',
       'talk',
     ]);
@@ -44,7 +43,7 @@ describe('new game options', () => {
   });
 
   it('carries the selected fonts into the scope choices', () => {
-    const fonts = { title: { assetId: 't1:fonts/title@1', bold: true, italic: false } };
+    const fonts = { gameText: { assetId: 't1:fonts/body@1', bold: true, italic: false } };
     expect(scopeChoicesFrom({}, undefined, fonts).fonts).toEqual(fonts);
     expect(scopeChoicesFrom({}).fonts).toBeUndefined();
   });
@@ -59,21 +58,30 @@ describe('new game options', () => {
         players: { picks: ['multi'] },
       }),
     ).toEqual({
-      genre: 'Adventure, RPG',
+      genre: 'Adventure, RPG, delivery',
       vibe: 'Cozy',
       family: 'smallscaleint',
       world: 'Sky islands',
       players: 'multi',
       pov: 'undetermined',
-      other: 'genre: delivery\nworld: rope bridges',
+      other: 'world: rope bridges',
     });
   });
 
-  it('reserves room for saved Sound notes when editing a custom answer', () => {
+  it('keeps a custom genre in the genre field and reserves room for two preset picks', () => {
+    const limit = customScopeAnswerLimit({}, 'genre')!;
+    const typed = 'g'.repeat(limit);
+    const picks = { genre: { picks: ['platformer', 'roguelike'], other: typed } };
+    const serialized = scopeChoicesFrom(picks);
+    expect(serialized.genre).toBe(`Platformer, Roguelike, ${typed}`);
+    expect(serialized.genre.length).toBeLessThanOrEqual(200);
+    expect(serialized.other).toBeUndefined();
+    expect(scopeChoicesFrom({ genre: { picks: [], other: 'Delivery racing' } }).genre).toBe('Delivery racing');
+  });
+  it('reserves room for other custom answers', () => {
     const choices = { vibe: { picks: [], other: 'Quiet' }, world: { picks: [], other: 'Harbor' } };
-    const soundNotes = ['Sound (Wilder [t1:wilder]): Use for the hub.'];
-    const used = ['vibe: Quiet', ...soundNotes, 'world: '].join('\n').length;
-    expect(customScopeAnswerLimit(choices, 'world', soundNotes)).toBe(2000 - used);
+    const used = ['vibe: Quiet', 'world: '].join('\n').length;
+    expect(customScopeAnswerLimit(choices, 'world')).toBe(2000 - used);
   });
 
   it('turns a picked sound tile into the contract audio direction', () => {

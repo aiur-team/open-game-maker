@@ -6,8 +6,15 @@ import { resolvePrincipal } from '../app/principal.js';
 import { authorize } from '@ogm/policy';
 import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant, mayReachTestGame } from '../games/games.js';
+import { hadFileGrants } from '../games/file-grants.js';
 import { isReviewAdmin } from '../games/review-admin.js';
-import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
+import {
+  currentPublishedBuild,
+  newestBuild,
+  publishedBuilds,
+  recentlySupersededBuild,
+  servesBuild,
+} from './published.js';
 import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { HttpError } from '../app/errors.js';
 import { authContextFor } from '../auth/routes.js';
@@ -58,6 +65,19 @@ export function canAccessDraft(
   );
 }
 
+/** Whether somebody may play a build: the version players have or, for whoever may open drafts, main's newest (#3731). */
+export function canPlayBuild(
+  deps: AppDeps,
+  game: typeof schema.games.$inferSelect,
+  principal: Extract<Principal, { kind: 'user' }>,
+  buildId: string,
+): boolean {
+  return (
+    servesBuild(deps, game.id, buildId) ||
+    (newestBuild(deps, game.id) === buildId && canAccessDraft(deps, game, principal))
+  );
+}
+
 /** Preview builds are open to whoever may play the game, plus editors and review admins (Kevin 2026-12-17). */
 export function canPlayPreview(
   deps: AppDeps,
@@ -67,6 +87,8 @@ export function canPlayPreview(
   if (!mayReachTestGame(game, actorFromPrincipal(principal))) return false;
   if (canAccessDraft(deps, game, principal) || isReviewAdmin(deps, principal)) return true;
   if (principal.platformRole === 'qa' || game.delistedAt !== null) return false;
+  // A preview does not say whether it holds granted files, so listing the game opens none of them (#3732).
+  if (game.visibility === 'listed' && hadFileGrants(deps.db, game.id)) return false;
   return authorize(actorFromPrincipal(principal), 'game.play', {
     ownerId: game.ownerId,
     visibility: game.visibility,

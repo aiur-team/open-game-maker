@@ -190,6 +190,7 @@ function failureLine(reason: string | undefined, kind: 'logo' | 'background') {
     invalid_response: 'The image service sent an invalid reply.',
     generation_failed: `The ${kind} could not be made.`,
     connection: 'Could not reach the image service. Check your connection.',
+    photo_lost: 'Your photo was not sent. Attach it again.',
     not_allowed: 'Your account cannot make images. Ask an administrator for access.',
     rate_limited: 'Too many requests. Try again later.',
     sign_in: 'Sign in again to make images.',

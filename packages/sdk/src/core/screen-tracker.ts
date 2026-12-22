@@ -3,7 +3,7 @@ import type { GameInstance } from '@ogm/contracts/game';
 import type { SendEnvelope } from './host-api.js';
 import type { RuntimeImpl } from './runtime.js';
 
-/** Every second frame at 60 a second: the bridge drops whatever a side sends past 120 messages a second. */
+/** Every second frame at 60 a second, to leave most of the bridge's message limit to the rest of the game. */
 const INTERVAL_MS = 30;
 
 /** Under half a pixel on a 4K screen, so a thing that only trembles is not sent again. */

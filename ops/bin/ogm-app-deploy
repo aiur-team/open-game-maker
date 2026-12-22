@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+# The public app on Cloudflare Workers (#3644): ships one main SHA that passed staging as the Worker ogm-app.
+#
+# usage: ogm-app-deploy <sha> [--dry-run]
+#        ogm-app-deploy rollback
+#
+#   1. refuse unless <sha> is on origin/main, the preview's MVP check passed for it, and Railway's API contains it;
+#   2. build it in a checkout of its own ($state/checkout) with this host's inputs (apps/web/tools/deploy.sh --worker);
+#   3. upload it as a new version, which no player can reach yet;
+#   4. check that version on its own address: the commit, the sign-in page and the games list (check-app.mjs);
+#   5. send every player to it. When the app's public address is on the Worker, check that it shows the new build.
+# A red check in step 4 changes nothing for players; in step 5 it goes back to the version before. `rollback` goes back
+# to that version too, and a second `rollback` stays there. What is live is always read from Cloudflare, so a run can be
+# repeated after it stopped anywhere. --dry-run needs no account: it runs steps 1, 2 and 4 against the local Workers
+# runtime. No command here touches the domain (docs/ops/web-deploy.md).
+#
+# Config, never printed: $OGM_ENV_DIR/web.env holds OGM_CLOUDFLARE_ACCOUNT_ID beside the names deploy.sh reads
+# (OGM_PUBLIC_APP_ORIGIN, OGM_API_PROXY_ORIGIN, VITE_ASSET_ORIGIN); railway-qa.env holds the QA account's session on that
+# API, OGM_QA_SESSION_COOKIE_NAME and OGM_QA_SESSION_COOKIE. The token is ~/.config/ogm/cloudflare/workers.token (0600).
+# exit 0 live, already live, rolled back or dry run; 1 failed, and players still have the version before; 2 failed, look
+# at Cloudflare; 3 refused; 64 bad usage; 65 missing config or token. The last line is always `exit=<n> app-deploy`.
+
+set -uo pipefail
+
+bin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+repo=${OGM_REPO:-$(cd -- "$bin_dir/../.." && pwd)}
+env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
+qa_root=${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}
+state=${OGM_APP_DEPLOY_STATE:-$HOME/.local/state/ogm/app-deploy}
+railway_state=${OGM_RAILWAY_STATE:-$HOME/.local/state/ogm/railway}
+token_file=${OGM_WORKERS_TOKEN_FILE:-$HOME/.config/ogm/cloudflare/workers.token}
+public_wait=${OGM_APP_PUBLIC_WAIT_SEC:-120}
+
+finish() {
+  printf 'exit=%s app-deploy\n' "$1"
+  exit "$1"
+}
+say() { printf 'app-deploy: %s\n' "$*"; }
+usage() {
+  sed -n '4,5p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2
+  finish 64
+}
+# shellcheck source=deploy-checks.sh
+source "$bin_dir/deploy-checks.sh"
+# shellcheck source=worker-versions.sh
+source "$bin_dir/worker-versions.sh"
+
+[[ $# -ge 1 && $# -le 2 ]] || usage
+mode=deploy
+case "$1 ${2:-}" in
+  'rollback ') mode=rollback ;;
+  *' --dry-run') mode=dry-run ;;
+  *' ') ;;
+  *) usage ;;
+esac
+sha=$1
+[[ $mode == rollback || $sha =~ ^[0-9a-f]{40}$ ]] || usage
+short=${sha:0:12}
+
+mkdir -p "$state" || finish 65
+exec 9> "$state/.lock"
+flock -n 9 || { say 'another app deploy is running'; finish 3; }
+work=$(mktemp -d "${TMPDIR:-/tmp}/ogm-app-deploy.XXXXXX") || finish 1
+cleanup() {
+  [[ -z $dev_pid ]] || kill -- "-$dev_pid" 2> /dev/null
+  rm -rf -- "$work"
+}
+trap cleanup EXIT
+
+checkout=$state/checkout
+name=ogm-app
+worker=$checkout/services/app-worker
+wrangler=$worker/node_modules/.bin/wrangler
+[[ $mode == dry-run ]] || cloudflare_login
+if [[ $mode == rollback ]]; then
+  # The live checkout's wrangler: a stopped build can leave the other one half installed.
+  worker=$repo/services/app-worker
+  wrangler=$worker/node_modules/.bin/wrangler
+  read_live || finish 2
+  go_back && finish 0
+  finish 2
+fi
+
+app_origin=$(value "$env_dir/web.env" OGM_PUBLIC_APP_ORIGIN)
+api_origin=$(value "$env_dir/web.env" OGM_API_PROXY_ORIGIN)
+[[ $app_origin == https://* && $api_origin == https://* ]] ||
+  { say "set OGM_PUBLIC_APP_ORIGIN and OGM_API_PROXY_ORIGIN in $env_dir/web.env"; finish 65; }
+qa_name=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE_NAME)
+qa_cookie=$(value "$env_dir/railway-qa.env" OGM_QA_SESSION_COOKIE)
+[[ -n $qa_name && -n $qa_cookie ]] || { say "set the QA session in $env_dir/railway-qa.env"; finish 65; }
+
+git -C "$repo" fetch --quiet origin main || { say 'could not fetch origin main'; finish 1; }
+git -C "$repo" merge-base --is-ancestor "$sha" origin/main 2> /dev/null || { say "$short is not on origin/main"; finish 3; }
+staged "$sha" || finish 3
+# The API goes first: an app must not ask for something its API does not have yet.
+api_sha=$(cat "$railway_state/deployed" 2> /dev/null)
+if [[ -n $api_sha ]] && ! git -C "$repo" merge-base --is-ancestor "$sha" "$api_sha" 2> /dev/null; then
+  say "Railway runs ${api_sha:0:12}, which does not contain $short; run ogm-railway-deploy first"
+  finish 3
+fi
+
+"$bin_dir/ogm-web-preview" checkout "$repo" "$checkout" "$sha" > "$work/checkout.log" 2>&1 ||
+  { tail -n 20 "$work/checkout.log"; say 'could not prepare the build checkout'; finish 1; }
+
+[[ $mode == dry-run ]] || stop_if_live
+
+"$checkout/apps/web/tools/deploy.sh" --worker "$work/site" || { say 'the build failed'; finish 1; }
+grep -Fq -- "\"$sha\"" "$work/site/ogm-build.json" || { say 'the build is not the requested commit'; finish 1; }
+bundle=(--assets "$work/site" --var "API_ORIGIN:${api_origin%/}")
+
+# check <origin>: the QA session goes through the environment, never argv.
+check() {
+  OGM_QA_SESSION_COOKIE_NAME=$qa_name OGM_QA_SESSION_COOKIE=$qa_cookie \
+    node "$checkout/apps/web/tools/check-app.mjs" "$1" "$sha"
+}
+
+if [[ $mode == dry-run ]]; then
+  wr versions upload "${bundle[@]}" --dry-run --outdir "$work/bundle" > "$work/upload.log" 2>&1 ||
+    { tail -n 20 "$work/upload.log"; say 'wrangler refused the Worker'; finish 1; }
+  run_local "${bundle[@]}"
+  check "$local_origin" || { say "[dry-run] $short is not ready"; finish 1; }
+  say "[dry-run] $short works in the local Workers runtime; a real run uploads it, checks it again and switches to it"
+  finish 0
+fi
+
+upload_version "${bundle[@]}"
+check "$url" || { say "$short is not ready; players still have the version before"; finish 1; }
+
+go_live
+
+# Before the domain switch the public address is still Netlify's, and there is nothing to check there.
+marker() { curl --silent --max-time 10 --dump-header "$work/marker.head" -H 'Cache-Control: no-cache' "${app_origin%/}/ogm-build.json"; }
+marker > "$work/marker.json"
+if ! grep -qi '^server: cloudflare' "$work/marker.head" 2> /dev/null; then
+  say "${app_origin#https://} is not on Cloudflare yet; nothing changed for players"
+  finish 0
+fi
+start=$SECONDS
+until [[ $(jq -r '.sha // empty' "$work/marker.json" 2> /dev/null) == "$sha" ]]; do
+  if ((SECONDS - start >= public_wait)); then
+    say "${app_origin#https://} does not show $short after ${public_wait} s"
+    go_back && finish 1
+    finish 2
+  fi
+  sleep "${OGM_APP_PUBLIC_POLL_SEC:-3}"
+  marker > "$work/marker.json"
+done
+say "${app_origin#https://} shows $short"
+finish 0

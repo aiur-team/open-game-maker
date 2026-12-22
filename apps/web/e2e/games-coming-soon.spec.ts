@@ -15,6 +15,8 @@ const logoFile = fileURLToPath(
 );
 const source = [{ path: logo, width: 1600 }];
 const optimizedLogo = { width: 1600, height: 900, sources: { avif: source, webp: source, png: source } };
+const art = [{ path: cover, width: 1600 }];
+const optimizedCover = { width: 1600, height: 900, sources: { avif: art, webp: art, png: art } };
 const base = {
   ownerId: 'u1',
   repo: null,
@@ -32,6 +34,7 @@ const games = [
     title: 'Optimized Goblin',
     releaseState: 'coming_soon',
     logoImage: optimizedLogo,
+    coverImage: optimizedCover,
     updatedAt: '2026-12-03T00:00:00Z',
   },
   {
@@ -44,6 +47,15 @@ const games = [
     updatedAt: '2026-12-02T00:00:00Z',
   },
   { ...base, id: 'released', title: 'Released Goblin', releaseState: 'released', updatedAt: '2026-12-01T00:00:00Z' },
+  {
+    ...base,
+    id: 'bare',
+    title: 'Bare Goblin',
+    releaseState: 'coming_soon',
+    coverUrl: null,
+    logoUrl: null,
+    updatedAt: '2026-11-30T00:00:00Z',
+  },
 ];
 
 async function protectNetwork(page: Page) {
@@ -98,7 +110,13 @@ test('half saturates direct and responsive logos in the list while preserving ar
   await expect(direct.locator('.game-cover')).toHaveCSS('filter', 'none');
   await expect(optimized.locator('picture.game-display-picture > .game-logo')).toHaveCount(1);
   await expectHalfSaturated(optimized.locator('.game-logo'));
-  await expect(direct.locator('.game-cover > [data-cover-slot]')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(direct.locator('.game-cover-image')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(optimized.locator('picture.game-display-picture > .game-cover-image')).toHaveCSS(
+    'filter',
+    'grayscale(1)',
+  );
+  const bare = page.getByRole('button', { name: 'Bare Goblin: Coming soon' });
+  await expect(bare.locator('.game-cover-placeholder')).toHaveCSS('filter', 'grayscale(1)');
   await expect(direct.locator('.game-new-badge')).toHaveCSS('filter', 'none');
   const released = page.getByRole('button', { name: 'Released Goblin' }).locator('.game-logo');
   await expect(released).not.toHaveCSS('filter', /saturate/);
@@ -113,9 +131,25 @@ test('half saturates the opened spotlight logo', async ({ page }, testInfo) => {
   await image.evaluate((element: HTMLImageElement) => element.decode());
   await snapshot(page, testInfo, 'spotlight');
   await expectHalfSaturated(image);
-  await expect(spotlight.locator('.game-cover > [data-cover-slot]')).toHaveCSS('filter', 'grayscale(1)');
+  await expect(spotlight.locator('.games-spotlight-media .game-cover-image')).toHaveCSS('filter', 'grayscale(1)');
   await expect(spotlight.locator('.game-new-badge')).toHaveCSS('filter', 'none');
 });
+
+for (const theme of ['dark', 'light'])
+  test(`Coming soon has its own tag colour, never New's, in ${theme}`, async ({ page }, testInfo) => {
+    await page.addInitScript((value) => localStorage.setItem('ogm.theme', value), theme);
+    await setupList(page, testInfo);
+    const colour = (tag: Locator) => tag.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const soon = page.getByRole('button', { name: 'Soon Goblin: Coming soon' });
+    const quiet = await colour(soon.locator('.game-new-badge'));
+    expect(quiet).not.toBe(await colour(page.getByRole('button', { name: 'Released Goblin' }).getByText('New')));
+    await snapshot(page, testInfo, `tags-${theme}`);
+    await soon.click();
+    const opened = page.locator('.games-spotlight .game-new-badge');
+    await expect(opened).toHaveText('Coming soon');
+    expect(await colour(opened)).toBe(quiet);
+    await snapshot(page, testInfo, `tags-opened-${theme}`);
+  });
 
 test('half saturates the separate detail heading logo', async ({ page }, testInfo) => {
   await setupList(page, testInfo);

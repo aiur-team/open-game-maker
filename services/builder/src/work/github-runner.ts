@@ -28,8 +28,14 @@ export type GitHubWorkRunnerDeps = {
   events?: WorkEventLog;
   /** The worker's run history in plain words (`createRunLogHistory`); without it the runner has no history read. */
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
+  /** Only a workflow engine can supply a definition and attempts; GitHub's queue labels don't describe them (#2159). */
+  workflow?: WorkRunner['workflow'];
   /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
   stopWorker?: (ref: WorkRef) => Promise<void>;
+  /** Tells the launcher a ticket was queued or got a message; it must not throw, because GitHub already has both. */
+  wakeWorker?: () => Promise<void>;
+  /** When the launcher first started this ticket's worker at or after `since`; GitHub's labels carry no such time. */
+  workerStartedAt?: (ref: WorkRef, since?: string) => Promise<string | undefined>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -88,6 +94,15 @@ async function commentOnce(request: GitHubRequest, ref: WorkRef, body: string, m
   });
 }
 
+async function closeAsNotPlanned(request: GitHubRequest, ref: WorkRef): Promise<void> {
+  await request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
+    ...split(ref),
+    issue_number: ref.issue,
+    state: 'closed',
+    state_reason: 'not_planned',
+  });
+}
+
 /** Files one issue per key: an existing or unacknowledged create is found by its marker, never posted twice. */
 async function fileOnce(deps: GitHubWorkRunnerDeps, input: Parameters<WorkRunner['file']>[0]): Promise<WorkRef> {
   const marker = workMarker(input.key);
@@ -140,11 +155,15 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
     const generation = await generationOf(deps.request, ref);
     const applied = await act(view);
     const at = applied ? deps.events?.record(ref, kind, { key, generation, ...detail }) : undefined;
+    // After the record: the launcher asks the API which messages are unread.
+    if (applied && (kind === 'ticket.queued' || kind === 'message.posted')) await deps.wakeWorker?.();
     return { ref, key, generation, applied, at: at ?? new Date().toISOString() };
   }
 
   return {
     ...(deps.history ? { history: deps.history } : {}),
+    ...(deps.workflow ? { workflow: deps.workflow } : {}),
+    ...(deps.events ? { timeline: async (ref: WorkRef) => deps.events!.timeline(ref) } : {}),
     file: (input) => fileOnce(deps, input),
 
     start: (ref, key) =>
@@ -181,12 +200,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
           if (view.state === 'closed') return false;
           await commentOnce(deps.request, ref, reason, messageMarker(`cancel-${key}`));
           await deps.issues.setStateLabel(ref.repo, ref.issue, 'cancelled', 'agent');
-          await deps.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
-            ...split(ref),
-            issue_number: ref.issue,
-            state: 'closed',
-            state_reason: 'not_planned',
-          });
+          await closeAsNotPlanned(deps.request, ref);
           // After the close, so the launcher cannot start the ticket again.
           await deps.stopWorker?.(ref);
           return true;
@@ -211,7 +225,7 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
       const facts = open.state === 'open' ? open : workFacts(view, await linkedPr(deps.request, ref));
       const etag = response.headers.etag;
       if (typeof etag === 'string') cache.set(id, { etag, facts });
-      track(deps.events, ref, facts);
+      await track(deps.events, ref, facts, deps.workerStartedAt);
       return facts;
     },
   };

@@ -46,7 +46,7 @@ it('opens the Ticket view outside messages with the board header and no Reviews 
                     { ticket: '12', decision_id: 'dec_other', opened_at: '2026-01-02T00:00:00Z' },
                   ],
                 }
-              : { rounds: [], reviews: [], previews: [] };
+              : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );

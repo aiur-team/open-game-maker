@@ -59,7 +59,9 @@ function recordOverride(
       controlId: command.control,
       targetId: target,
       value: command.value,
-      baseValueAtEdit: original === undefined && created?.kind === 'create' ? created.props[command.control] : original,
+      /* A build may leave a control to the game's own default; undefined is not JSON, and the release hash refuses it. */
+      baseValueAtEdit:
+        (original === undefined && created?.kind === 'create' ? created.props[command.control] : original) ?? null,
       txId: tx.id,
       rev: tx.rev,
       status: 'carried',

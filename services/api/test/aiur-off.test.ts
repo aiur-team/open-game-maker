@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aiurEndpoint, aiurFleet, startAiurLoops } from '../src/app/aiur-loops.js';
 import { createApp } from '../src/app/app.js';
 import buildOrder, { prefix as buildOrderPrefix } from '../src/build-order/routes.js';
+import { insertChatRow } from '../src/build-chat/store.js';
 import { providerReadings } from '../src/energy/providers.js';
 import { hostProviderReadings } from '../src/energy/usage-watch.js';
 import { executorNotifyTick } from '../src/executor-thread/notify-loop.js';
@@ -20,6 +21,7 @@ const ids = {
   owner: 'u_34270000-0000-4000-8000-000000000001',
   other: 'u_34270000-0000-4000-8000-000000000002',
   game: 'g_34270000-0000-4000-8000-000000000001',
+  job: 'j_34270000-0000-4000-8000-000000000001',
 };
 const AT = '2026-12-18T00:00:00.000Z';
 
@@ -156,6 +158,88 @@ describe('aiur switched off: aiur-only reads answer an explicit off state, never
     expect(await response.json()).toMatchObject({ commands: [] });
     expect(deps.aiurClientForGame).not.toHaveBeenCalled();
     expect(deps.lines.filter(({ event }) => event === 'game_commands_unavailable')).toEqual([]);
+  });
+});
+
+// The Tasks panel shows an incomplete list as a failure: "Could not load tasks" (#3790).
+describe('the Tasks list says that it is incomplete only when a read failed', () => {
+  const plan = {
+    title: 'Bigger blobs',
+    summary: 'Bigger blobs',
+    scope: { included: ['blobs'], excluded: [] },
+    targetControls: [],
+    tickets: [{ key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: ['loads'] }],
+  };
+  const addJob = (deps: ReturnType<typeof makeDeps>, stored: string) =>
+    deps.db
+      .insert(schema.jobs)
+      .values({
+        id: ids.job,
+        gameId: ids.game,
+        branchId: 'main',
+        creatorId: ids.owner,
+        kind: 'feature',
+        complexity: 2,
+        state: 'running',
+        start: 'now',
+        slot: 'edit',
+        aiurIssueNumber: 12,
+        plan: stored,
+        reservation: JSON.stringify({ amountMicroUsd: 1, sizeClass: 'small', confidence: 'high' }),
+        hardCapMicroUsd: 1,
+        usageMicroUsd: 0,
+        idempotencyKey: 'key-job',
+        createdAt: AT,
+        updatedAt: AT,
+      })
+      .run();
+  const tasks = async (deps: ReturnType<typeof makeDeps>) => {
+    const { app } = await makeApp(deps);
+    const page = await app.request('/api/v1/me/tasks', { headers: asUser(ids.owner) });
+    return [page.status, await page.json()];
+  };
+
+  it('is complete while aiur is off, also with a question that aiur asked before', async () => {
+    const deps = offDeps();
+    addJob(deps, JSON.stringify(plan));
+    insertChatRow(deps.sqlite, {
+      jobId: ids.job,
+      at: AT,
+      actor: 'agent',
+      kind: 'command',
+      command: {
+        command_id: 'c_1',
+        decision_id: 'd_1',
+        version: 1,
+        choice_kind: 'media',
+        text_only: true,
+        question: 'Which blob?',
+        options: [
+          { id: 'a', label: 'Round' },
+          { id: 'b', label: 'Square' },
+        ],
+        status: 'open',
+      },
+    });
+    const { app } = await makeApp(deps);
+    const stored = await app.request('/api/v1/me/commands', { headers: asUser(ids.owner) });
+    expect(await stored.json()).toMatchObject({ commands: [{ decision_id: 'd_1' }] });
+    expect(await tasks(deps)).toEqual([200, { tasks: [], incomplete: false }]);
+    expect(deps.aiurClientForGame).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['off', false],
+    ['on', 'on'],
+  ] as const)('is incomplete when a game cannot be read while aiur is %s', async (_name, enabled) => {
+    const deps = offDeps(enabled);
+    const quiet = { decisions: async () => [] } as unknown as AiurClient;
+    deps.registry.coreAiurClients = [{ id: 'core', client: quiet, repo: { owner: 'fixture', name: 'core' } }];
+    deps.registry.trackerTickets = async () => ({ stale: false, tickets: [] });
+    deps.aiurClientForGame = async () => quiet;
+    expect(await tasks(deps)).toEqual([200, { tasks: [], incomplete: false }]);
+    addJob(deps, 'not a plan');
+    expect(await tasks(deps)).toEqual([200, { tasks: [], incomplete: true }]);
   });
 });
 

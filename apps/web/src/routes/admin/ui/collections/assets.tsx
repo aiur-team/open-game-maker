@@ -10,6 +10,8 @@ import {
   UsedInBadge,
   type AssetBrowserItem,
 } from '../../../../components/glass';
+import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
+import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
 import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { lib, Row, type Collection } from './shared';
@@ -81,17 +83,42 @@ const demoTrack: AssetBrowserItem = {
 
 function AudioBrowserDemo() {
   const [selected, setSelected] = useState(false);
+  const [marked, setMarked] = useState<AssetBrowserVote>();
+  const [rating, setRating] = useState<{ vote?: AssetBrowserVote; note?: string }>({});
   const toggle = () => setSelected((current) => !current);
   return (
     <GlassAssetBrowser
       surface="newgame"
       audioLayout
+      draftReviews
       breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
       tracks={[demoTrack]}
       albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
+      view={{ title: 'Music', count: 1, selected, onToggle: toggle }}
       selected={selected ? [demoTrack] : []}
+      reviewTotals={{ up: Number(rating.vote === 'want'), down: Number(rating.vote === 'avoid') }}
+      ratings={{
+        entries: rating.vote || rating.note ? [{ item: demoTrack, ...rating }] : [],
+        onChange: (_, vote, note) =>
+          setRating((prior) => ({
+            vote: vote === undefined ? prior.vote : (vote ?? undefined),
+            note: note === undefined ? prior.note : note,
+          })),
+      }}
       onToggle={toggle}
       onClear={() => setSelected(false)}
+      selectionVote={{
+        vote: marked,
+        canAllow: true,
+        onVote: (vote) => setMarked((current) => (current === vote ? undefined : vote)),
+        onDone:
+          marked &&
+          (() => {
+            setRating({ vote: marked });
+            setMarked(undefined);
+            setSelected(false);
+          }),
+      }}
     />
   );
 }
@@ -121,7 +148,7 @@ export const ASSETS_COLLECTION: Collection = {
       id: 'asset-browser',
       name: 'GlassAssetBrowser',
       status: 'use',
-      rule: 'Breadcrumbs, filters, visual cards, audio rows and selection actions. New Game also supports whole-album selection.',
+      rule: 'Breadcrumbs, separate filter and sort, visual cards, audio albums, one select all per album or filtered view, and selection actions. New Game adds featured picks and draft totals that open the list of ratings.',
       importLine: lib('GlassAssetBrowser'),
       exports: ['GlassAssetBrowser'],
       material: 'glass',
@@ -217,6 +244,7 @@ export const ASSETS_COLLECTION: Collection = {
       material: 'glass',
       demo: () => <EditorPickerDemo kind="music" />,
     },
+    EDITOR_ALBUM_ENTRY,
     {
       id: 'asset-previews',
       name: 'AnimationPreview, AudioPreview, MapPreview, ModelPreview, SheetPreview',

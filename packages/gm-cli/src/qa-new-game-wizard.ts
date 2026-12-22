@@ -75,28 +75,24 @@ export async function chooseGame(page: Page, origin: string, still: (name: strin
   await select('Solo', 'Assets');
   await still('adjust');
   await button('Skip').click(timeout);
-  await heading('Start with').waitFor(timeout);
-  await still('summary');
-  await button('Next').click(timeout);
-  await heading('Fonts').waitFor(timeout);
-  await still('fonts');
-  // The compact landscape Fonts header keeps just the Next action.
-  const fontsSkip = button('Skip');
-  await ((await fontsSkip.isVisible()) ? fontsSkip : button('Next')).click(timeout);
-  await heading('Sound').waitFor(timeout);
+  await heading('Music and sound').waitFor(timeout);
   await still('sound');
   await page.getByRole('button', { name: /^Music, \d+ assets$/u }).click(timeout);
   await page.getByRole('button', { name: /^Chiptune, \d+ assets$/u }).click(timeout);
   const tracks = page.locator('.asset-browser-track');
   const firstTrack = tracks.getByRole('button', { name: /^Select /u, pressed: false }).first();
   await firstTrack.click(timeout);
-  await button('Allow the selection').click(timeout);
+  await button('Thumbs up on the selection').click(timeout);
+  await button('Apply to the selection').click(timeout);
   await tracks
     .getByRole('button', { name: /^Review .+, thumbs up$/u })
     .first()
     .waitFor(timeout);
   await still('sound-pick');
   await button('Next').click(timeout);
+  await heading('Fonts').waitFor(timeout);
+  await still('fonts');
+  await button('Skip').click(timeout);
   await heading('Logo').waitFor(timeout);
   await still('logo');
   await selectGeneratedLogo(page, still);

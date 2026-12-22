@@ -1,12 +1,13 @@
 import { createHash, createHmac } from 'node:crypto';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-// The publish step's own code writes the objects, so the Worker is tested against the real ref and manifest format.
-import { frameObjects, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
+// The publish step's own code writes the objects, so the Worker is tested against the real formats.
+import { buildRefKey, frameObjects, publishFrameObjects } from '../../../packages/asset-cdn/src/frame.js';
+import { publishBuildObjects } from '../../../packages/asset-cdn/src/publish.js';
 import { FsCdnTarget } from '../../../packages/asset-cdn/src/target.js';
 import { handle, type Bucket, type Env } from '../src/index.js';
 
@@ -14,131 +15,228 @@ const SECRET = 'a-test-secret-of-at-least-32-bytes!!';
 const NOW = 1_800_000_000;
 const RUNTIME = 'var OGMFrameRuntime = { startFrameRuntime() {} };';
 const ORIGIN = 'https://games.makeopen.test';
+const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 
 /** Signs like services/api/src/play-tokens/token.ts. */
 function sign(claims: object, secret = SECRET): string {
   const body = Buffer.from(JSON.stringify(claims)).toString('base64url');
   return `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`;
 }
+const token = (g: string, v = 'b1', exp = NOW + 600) => sign({ g, v, u: 'someone', exp });
 
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8' };
+let root: string;
+let store: FsCdnTarget;
+let env: Env;
+/** Every object the Worker read. */
+const reads: string[] = [];
 
 /** An R2 binding over the directory store. */
-function bucketAt(root: string): Bucket {
-  return {
-    async get(key) {
-      const bytes = await readFile(join(root, key)).catch(() => null);
-      if (!bytes) return null;
-      return {
-        body: new Blob([bytes]).stream(),
-        size: bytes.length,
-        httpMetadata: { contentType: TYPES[key.split('.').pop()!] ?? 'image/png' },
-        text: async () => bytes.toString('utf8'),
-      };
-    },
-  };
-}
+const bucket: Bucket = {
+  async get(key) {
+    reads.push(key);
+    const bytes = await readFile(join(root, key)).catch(() => null);
+    if (!bytes) return null;
+    return {
+      body: new Blob([bytes]).stream(),
+      size: bytes.length,
+      httpMetadata: { contentType: key.endsWith('.html') ? 'text/html; charset=utf-8' : 'image/png' },
+      text: async () => bytes.toString('utf8'),
+    };
+  },
+};
 
-let env: Env;
-const hero = Buffer.from('private hero art');
-let privateAsset: string;
-let publicAsset: string;
-
-async function publishBuild(store: FsCdnTarget, gameId: string, buildId: string, isPublic: boolean, art: string) {
-  const bytes = Buffer.from(art);
-  const key = `${createHash('sha256').update(bytes).digest('hex')}.png`;
-  await store.put(key, bytes);
-  const manifest = Buffer.from(
-    JSON.stringify({ version: 1, entries: [{ path: 'a/x.png', sha256: key.slice(0, 64), size: bytes.length, key }] }),
-  );
-  const manifestKey = `${createHash('sha256').update(manifest).digest('hex')}.json`;
-  await store.put(manifestKey, manifest);
+/** Publishes a build whose files hold `text`, with a page of its own, and returns the names of its objects. */
+async function publishBuild(gameId: string, buildId: string, text: string, runtimeSource = RUNTIME) {
   const build = await mkdtemp(join(tmpdir(), 'games-cdn-build-'));
-  await publishFrameObjects(store, build, {
-    gameId,
-    buildId,
-    manifest: manifestKey,
-    public: isPublic,
-    runtimeSource: RUNTIME,
-  });
-  return key;
+  const files = { 'index.html': `<script>${text}</script>`, 'hero.png': text };
+  const entries = Object.entries(files).map(([path, body]) => ({
+    url: path,
+    sourcePath: path,
+    sha256: sha(body),
+    bytes: body.length,
+  }));
+  await mkdir(join(build, 'assets'));
+  for (const [path, body] of Object.entries(files)) await writeFile(join(build, path), body);
+  await writeFile(join(build, 'assets', 'cache-plan.json'), JSON.stringify({ version: 1, entries }));
+  const { manifest } = await publishBuildObjects(store, build);
+  const frameFiles = () => [];
+  const ref = await publishFrameObjects(store, build, { gameId, buildId, manifest, runtimeSource, frameFiles });
+  return { ...ref, page: `${sha(files['index.html'])}.html`, hero: `${sha(text)}.png` };
 }
 
-const get = (path: string, token?: string, method = 'GET') =>
-  handle(new Request(`${ORIGIN}${path}${token ? `?t=${token}` : ''}`, { method }), env, NOW);
+const get = (path: string, t?: string, method = 'GET', now = NOW) =>
+  handle(new Request(`${ORIGIN}${path}${t ? `${path.includes('?') ? '&' : '?'}t=${t}` : ''}`, { method }), env, now);
+const status = async (...args: Parameters<typeof get>) => (await get(...args)).status;
+
+let secret: Awaited<ReturnType<typeof publishBuild>>;
+let listed: Awaited<ReturnType<typeof publishBuild>>;
 
 beforeAll(async () => {
-  const root = await mkdtemp(join(tmpdir(), 'games-cdn-'));
-  const store = new FsCdnTarget(root);
-  privateAsset = await publishBuild(store, 'g_private', 'b1', false, hero.toString());
-  publicAsset = await publishBuild(store, 'g_public', 'b1', true, 'public art');
-  env = { BUCKET: bucketAt(root), PLAY_TOKEN_SECRET: SECRET, APP_ORIGINS: 'https://makeopen.test' };
+  root = await mkdtemp(join(tmpdir(), 'games-cdn-'));
+  store = new FsCdnTarget(root);
+  env = { BUCKET: bucket, PLAY_TOKEN_SECRET: SECRET, APP_ORIGINS: 'https://app.makeopen.test' };
+  secret = await publishBuild('g_private', 'b1', 'private hero art');
+  listed = await publishBuild('g_listed', 'b1', 'listed hero art');
 });
+beforeEach(() => void (reads.length = 0));
 
-describe('games CDN Worker (#3324)', () => {
-  const valid = () => sign({ g: 'g_private', v: 'b1', u: 'user_1', exp: NOW + 600 });
-
-  it('serves a private build entry and its hashed assets with a valid token', async () => {
-    const entry = await get('/g/g_private/b1/index.html', valid());
+describe('games Worker (#3324)', () => {
+  it('serves a build its entry, its file list and its files with a play token', async () => {
+    const entry = await get('/g/g_private/b1/index.html', token('g_private'));
     expect(entry.status).toBe(200);
-    expect(entry.headers.get('cache-control')).toBe('no-store');
+    expect(entry.headers.get('cache-control')).toBe('no-store, no-transform');
     expect(await entry.text()).toBe(frameObjects(RUNTIME).entry.bytes.toString());
     const policy = entry.headers.get('content-security-policy')!;
-    expect(policy).toContain(
-      `script-src 'unsafe-inline' blob: 'wasm-unsafe-eval' ${ORIGIN}/g/g_private/b1/${frameObjects(RUNTIME).runtime.key}`,
-    );
-    expect(policy).toContain('frame-ancestors https://makeopen.test');
+    expect(policy).toContain("script-src 'unsafe-inline' blob: 'wasm-unsafe-eval';");
+    expect(policy).toContain('frame-ancestors https://app.makeopen.test;');
     expect(policy).toContain('sandbox allow-scripts allow-pointer-lock');
 
-    const asset = await get(`/g/g_private/b1/${privateAsset}`, valid());
-    expect(asset.status).toBe(200);
-    expect(asset.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
-    expect(asset.headers.get('access-control-allow-origin')).toBe('*');
-    expect(Buffer.from(await asset.arrayBuffer())).toEqual(hero);
-    expect((await get(`/g/g_private/b1/${privateAsset}`, valid(), 'HEAD')).headers.get('content-length')).toBe(
-      String(hero.length),
-    );
-  });
-
-  it('refuses a private build without a token, with an expired token, or a forged one', async () => {
-    expect((await get('/g/g_private/b1/index.html')).status).toBe(403);
-    expect((await get(`/g/g_private/b1/${privateAsset}`)).status).toBe(403);
-    const expired = sign({ g: 'g_private', v: 'b1', u: 'user_1', exp: NOW });
-    expect((await get('/g/g_private/b1/index.html', expired)).status).toBe(403);
-    expect((await get(`/g/g_private/b1/${privateAsset}`, expired)).status).toBe(403);
-    const forged = sign(
-      { g: 'g_private', v: 'b1', u: 'user_1', exp: NOW + 600 },
-      'another-secret-of-32-bytes-or-more!',
-    );
-    expect((await get(`/g/g_private/b1/${privateAsset}`, forged)).status).toBe(403);
-  });
-
-  it('refuses a token for another game or version, and objects outside the build manifest', async () => {
-    const otherGame = sign({ g: 'g_public', v: 'b1', u: 'user_1', exp: NOW + 600 });
-    expect((await get('/g/g_private/b1/index.html', otherGame)).status).toBe(403);
-    expect((await get(`/g/g_private/b1/${privateAsset}`, otherGame)).status).toBe(403);
-    const otherBuild = sign({ g: 'g_private', v: 'b2', u: 'user_1', exp: NOW + 600 });
-    expect((await get(`/g/g_private/b1/${privateAsset}`, otherBuild)).status).toBe(403);
-    // A valid token for the public game cannot read the private game's object through the public game's path.
-    expect((await get(`/g/g_public/b1/${privateAsset}`, otherGame)).status).toBe(404);
-    expect((await get(`/g/g_public/b1/${privateAsset}`)).status).toBe(404);
-  });
-
-  it("serves a public game's entry and hashed assets without a token", async () => {
-    const asset = await get(`/g/g_public/b1/${publicAsset}`);
-    expect(asset.status).toBe(200);
-    expect(asset.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
-    expect(await asset.text()).toBe('public art');
-    expect((await get('/g/g_public/b1/index.html')).status).toBe(200);
-  });
-
-  it('serves the runtime to the entry without a token, and nothing for an unknown build or path', async () => {
-    const runtime = await get(`/g/g_private/b1/${frameObjects(RUNTIME).runtime.key}`);
-    expect(runtime.status).toBe(200);
-    expect(runtime.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    const list = await get('/g/g_private/b1/files.json', token('g_private'));
+    expect(list.headers.get('cache-control')).toBe('no-store');
+    const { files } = (await list.json()) as { files: Record<string, { key: string }> };
+    expect(files['hero.png']!.key).toBe(secret.hero);
+    // The frame's runtime is one of the build's files, under the same name for every game.
+    const runtime = await get(`/g/g_private/b1/${files['__ogm_frame_runtime.js']!.key}`, token('g_private'));
     expect(await runtime.text()).toBe(RUNTIME);
-    expect((await get('/g/g_private/b9/index.html', valid())).status).toBe(404);
-    expect((await get('/g/g_private/b1/../secret', valid())).status).toBe(404);
-    expect((await get('/g/g_private/b1/index.html', valid(), 'POST')).status).toBe(405);
+    // The app sends the hash of the list it has, and downloads it again only when it changed.
+    const have = `/g/g_private/b1/files.json?have=${secret.files.slice(0, 64)}`;
+    expect(await status(have, token('g_private'))).toBe(204);
+    expect(await status(`${have}0`, token('g_private'))).toBe(200);
+
+    const hero = await get(`/g/g_private/b1/${secret.hero}`, token('g_private'));
+    expect(hero.status).toBe(200);
+    expect(hero.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
+    expect(hero.headers.get('access-control-allow-origin')).toBe('*');
+    expect(hero.headers.get('content-type')).toBe('image/png');
+    expect(await hero.text()).toBe('private hero art');
+    // Cloudflare may compress a file, but never change a page: the app checks its hash.
+    const page = await get(`/g/g_private/b1/${secret.page}`, token('g_private'));
+    expect(page.headers.get('cache-control')).toBe('private, max-age=31536000, immutable, no-transform');
+    const head = await get(`/g/g_private/b1/${secret.hero}`, token('g_private'), 'HEAD');
+    expect([head.headers.get('content-length'), await head.text()]).toEqual(['16', '']);
+  });
+
+  it('serves a build that was uploaded again within a minute', async () => {
+    await publishBuild('g_again', 'b1', 'x');
+    const page = async (now: number) =>
+      (await get('/g/g_again/b1/index.html', token('g_again', 'b1', now + 600), 'GET', now)).text();
+    const before = await page(NOW);
+    await publishBuild('g_again', 'b1', 'x', 'var OGMFrameRuntime = 2;');
+    expect(await page(NOW + 59)).toBe(before);
+    expect(await page(NOW + 60)).toBe(frameObjects('var OGMFrameRuntime = 2;').entry.bytes.toString());
+  });
+});
+
+describe('games Worker, someone without access (#3324)', () => {
+  const [body, signature] = token('g_private').split('.') as [string, string];
+  const claims = { g: 'g_private', v: 'b1', u: 'someone', exp: NOW + 600 };
+  const forged: Record<string, string | undefined> = {
+    'no token': undefined,
+    'an expired token': token('g_private', 'b1', NOW),
+    'a token for another game': token('g_listed'),
+    'a token for another version': token('g_private', 'b2'),
+    'a token signed with another secret': sign(claims, 'another-secret-of-32-bytes-or-more!!'),
+    'a token signed with nothing': sign(claims, ''),
+    'a changed token': `${Buffer.from(JSON.stringify({ ...claims, exp: NOW + 9e6 })).toString('base64url')}.${signature}`,
+    'a token without a signature': `${body}.`,
+    'a token without an end': sign({ ...claims, exp: undefined }),
+    'a token that never ends': sign({ ...claims, exp: 'never' }),
+    'a token for a list of games': sign({ ...claims, g: ['g_private'] }),
+  };
+
+  it.each(Object.entries(forged))('gets nothing of a private game with %s', async (_what, bad) => {
+    // Someone with access just played it, so this isolate holds the build's ref and list.
+    expect(await status(`/g/g_private/b1/${secret.hero}`, token('g_private'))).toBe(200);
+    reads.length = 0;
+    for (const name of ['index.html', 'files.json', secret.hero, secret.page, secret.files, secret.manifest])
+      for (const method of ['GET', 'HEAD']) {
+        const answer = await get(`/g/g_private/b1/${name}`, bad, method);
+        expect([name, answer.status, answer.headers.get('cache-control')]).toEqual([name, 403, 'no-store']);
+      }
+    // The answer is the same for a game, a build and a file that do not exist, and none of them costs a read.
+    for (const path of ['/g/g_nobody/b1/index.html', '/g/g_private/b9/index.html', `/g/g_private/b1/${sha('no')}.png`])
+      expect(await status(path, bad)).toBe(403);
+    expect(reads).toEqual([]);
+  });
+
+  it('gets nothing when the Worker has no secret', async () => {
+    const bare = { ...env, PLAY_TOKEN_SECRET: '' };
+    const request = new Request(`${ORIGIN}/g/g_private/b1/index.html?t=${sign(claims, '')}`);
+    expect((await handle(request, bare, NOW)).status).toBe(403);
+  });
+});
+
+describe('games Worker, someone who plays another game (#3324)', () => {
+  it('gets nothing of a listed game without a token: its files hold paid packs', async () => {
+    expect(await status(`/g/g_listed/b1/${listed.hero}`)).toBe(403);
+    expect(await status('/g/g_listed/b1/files.json')).toBe(403);
+    expect(await status(`/g/g_listed/b1/${listed.hero}`, token('g_listed'))).toBe(200);
+  });
+
+  it('cannot reach another build through one they may play, even with the exact file name', async () => {
+    const allowed = token('g_listed');
+    for (const name of [secret.hero, secret.page, secret.files, secret.manifest, secret.key])
+      expect([name, await status(`/g/g_listed/b1/${name}`, allowed)]).toEqual([name, 404]);
+    // Nor their own build's internal objects.
+    for (const name of [listed.key, listed.manifest, listed.files])
+      expect([name, await status(`/g/g_listed/b1/${name}`, allowed)]).toEqual([name, 404]);
+  });
+
+  it('gets nowhere with tricks in the address', async () => {
+    const allowed = token('g_listed');
+    const hash = secret.hero.slice(0, 64);
+    for (const path of [
+      `/g/g_listed/b1/../../g_private/b1/${secret.hero}`,
+      `/g/g_listed/b1/%2e%2e/%2e%2e/g_private/b1/${secret.hero}`,
+      `/g/g_listed/b1/..%2f..%2fg_private%2fb1%2f${secret.hero}`,
+      `/g/g_listed/b1//${secret.hero}`,
+      `/g/g_listed/b1/a/${secret.hero}`,
+      `/g/g_listed%2Fb1/${secret.hero}`,
+      `/g/g_listed/b1/${hash.toUpperCase()}.png`,
+      `/g/g_listed/b1/${secret.hero}%00.png`,
+      `/g/g_listed/b1/${secret.hero}/`,
+      `/g/g_listed/b1/${secret.hero}%0a`,
+      `/G/g_listed/b1/${listed.hero}`,
+      `/${secret.hero}`,
+      `/ogm-assets/${secret.hero}`,
+      `/${buildRefKey('g_private', 'b1')}`,
+      '/',
+    ]) {
+      const answer = await get(path, allowed);
+      expect([path, answer.status >= 403 && answer.status <= 404]).toEqual([path, true]);
+    }
+    // The first of two tokens counts, whichever it is.
+    expect(await status(`/g/g_private/b1/${secret.hero}?t=${allowed}`, token('g_private'))).toBe(403);
+    for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS'])
+      expect(await status(`/g/g_listed/b1/${listed.hero}`, allowed, method)).toBe(405);
+  });
+
+  it('finds nothing in a shared cache after an allowed request', async () => {
+    const names = ['index.html', 'files.json', secret.hero, secret.page];
+    for (const name of names) {
+      const answer = await get(`/g/g_private/b1/${name}`, token('g_private'));
+      expect([name, answer.status]).toEqual([name, 200]);
+      // RFC 9111: a shared cache, Cloudflare's own included, stores neither of these.
+      expect([name, /^(?:no-store|private, )/u.test(answer.headers.get('cache-control')!)]).toEqual([name, true]);
+      expect(answer.headers.has('set-cookie')).toBe(false);
+    }
+  });
+
+  it('cannot use a page of a game as a page of this site', async () => {
+    // A maker can link someone to a page of their own game, with their own token. This address is on the app's site.
+    for (const name of [secret.page, secret.hero]) {
+      const answer = await get(`/g/g_private/b1/${name}`, token('g_private'));
+      expect(answer.headers.get('content-security-policy')).toBe("default-src 'none'; sandbox");
+      expect(answer.headers.get('content-disposition')).toBe('attachment');
+      expect(answer.headers.get('x-content-type-options')).toBe('nosniff');
+    }
+  });
+
+  // The bare domain is the marketing site: with it here, browsers refuse every game inside the app (#3644).
+  it("lets the app's own address frame a game by default", async () => {
+    const read = (path: string) => readFile(new URL(path, import.meta.url), 'utf8');
+    const canonical = /<link rel="canonical" href="([^"]+)\/"/u.exec(await read('../../../apps/web/index.html'))?.[1];
+    expect(canonical).toMatch(/^https:/u);
+    expect(await read('../wrangler.toml')).toContain(`APP_ORIGINS = "${canonical}"`);
   });
 });

@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 
 import { browserMatches, catalogBrowserPath } from '../src/catalog-browser.js';
+import { catalogBrowserAggregate } from '../src/catalog-browser-aggregate.js';
 import { rememberRecoveredTaxonomy } from '../src/catalog-taxonomy.js';
 import { searchCatalogPage, type CatalogAsset, type CatalogIndex } from '../src/catalog.js';
+import { loadFamilies } from '../src/families.js';
 
 const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
   ({
@@ -42,6 +44,20 @@ it('puts bundled animations in the same style family as its models', () => {
   });
   expect(catalogBrowserPath(rig).map(({ id }) => id)).toEqual(['visual', 'lowpoly', 'kaykit', 'characters']);
   expect(catalogBrowserPath(movement).map(({ id }) => id)).toEqual(['animation', 'lowpoly', 'kaykit', 'movement']);
+});
+
+it('files every Stylized 3D set a new game can start from under HD, where New Game opens it', () => {
+  const offered = loadFamilies()
+    .find(({ id }) => id === 'stylized-3d')!
+    .sets.filter((set) => set.creation_choice !== false);
+  expect(offered.length).toBeGreaterThan(0);
+  for (const set of offered)
+    for (const { id } of set.packs)
+      expect(
+        catalogBrowserPath(model(id, { style: 'stylized-3d' }))
+          .map((node) => node.id)
+          .slice(0, 3),
+      ).toEqual(['visual', 'hd', set.id]);
 });
 
 it('keeps saved pack breadcrumbs scoped to that pack after it joins a style set', () => {
@@ -142,4 +158,18 @@ it('samples four distinct visual looks rather than filling top-level art with th
   };
   const top = searchCatalogPage(index, { browse: { path: [], mode: 'categories' } }, 4).browser;
   expect(top?.categories[0]?.samples.map((item) => item.id)).toEqual(['a', 'f', 'g', 'h']);
+});
+
+it('prefers explicit preview art when a source-only sample may not decode as a tile', () => {
+  const sources = ['a', 'b', 'c', 'd'].map((id) =>
+    model('pack', { id, kind: 'texture', style: 'pixel-art', previews: { source: '/source' } }),
+  );
+  const preview = model('pack', { id: 'preview', kind: 'sprite', style: 'pixel-art', previews: { thumb: '/thumb' } });
+  for (const path of [[], ['visual', 'pixel']]) {
+    const aggregate = catalogBrowserAggregate({ path });
+    for (const candidate of [...sources, preview]) aggregate.add(candidate, 1);
+    expect(aggregate.result().categories[0]?.samples.map(({ id }) => id)).toEqual(
+      path.length ? ['preview', 'a', 'b', 'c'] : ['preview'],
+    );
+  }
 });

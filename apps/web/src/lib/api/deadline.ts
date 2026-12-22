@@ -1,3 +1,6 @@
+/** For the lists on the review page. The API itself waits up to 15 s for GitHub to name a task. */
+export const REVIEW_LIST_MS = 20_000;
+
 /** Bound even a request whose fetch or response body never settles after suspension. */
 export async function withDeadline<T>(
   signal: AbortSignal | undefined,

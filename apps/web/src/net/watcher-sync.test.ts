@@ -120,6 +120,41 @@ describe('WatcherSync', () => {
   });
 });
 
+describe('WatcherSync in a room that starts without an edit', () => {
+  it('leaves the running game its own design', async () => {
+    const fetchSnapshot = vi.fn(async (): Promise<DesignSnapshot> => ({ rev: 0, doc: doc(0) }));
+    const bridge = { send: vi.fn() };
+    const store = createRoomStore();
+    store.getState().sync(state(0));
+    const sync = new WatcherSync({ bridge, fetchSnapshot, store });
+
+    await sync.onWelcome(state(0));
+    await sync.onResync(1);
+    sync.reapply();
+
+    expect(fetchSnapshot).not.toHaveBeenCalled();
+    expect(bridge.send).not.toHaveBeenCalled();
+  });
+
+  it('follows every edit from the first one on, and again after a reconnect', async () => {
+    const fetchSnapshot = vi.fn(async (_roomPin: typeof pin, rev: number) => ({ rev, doc: doc(rev) }));
+    const bridge = { send: vi.fn() };
+    const sync = new WatcherSync({ bridge, fetchSnapshot, store: createRoomStore() });
+
+    await sync.onWelcome(state(0));
+    sync.onTransaction(tx(480));
+    sync.onTransaction(tx(481));
+    await vi.waitFor(() => expect(appliedRevisions(bridge.send)).toEqual([480, 481]));
+    expect(sync.doc).toEqual(doc(481));
+
+    await sync.onWelcome(state(481));
+    sync.onTransaction(tx(482));
+    expect(appliedRevisions(bridge.send)).toEqual([480, 481, 481, 482]);
+    expect(sync.doc).toEqual(doc(482));
+    expect(fetchSnapshot.mock.calls.map(([, rev]) => rev)).toEqual([480, 481]);
+  });
+});
+
 function appliedRevisions(send: ReturnType<typeof vi.fn>): number[] {
   return send.mock.calls.map(([envelope]) => (envelope as { payload: { rev: number } }).payload.rev);
 }

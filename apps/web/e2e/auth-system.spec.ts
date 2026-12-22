@@ -815,12 +815,7 @@ for (const viewport of [
           };
           return { tick, mode };
         });
-      await page.getByRole('button', { name: 'Menu', exact: true }).tap();
-      const editMenu = page.getByRole('dialog', { name: 'Menu' });
-      await editMenu.getByRole('button', { name: 'More', exact: true }).tap();
-      await editMenu.getByRole('button', { name: 'select', exact: true }).tap();
-      await editMenu.getByRole('button', { name: 'Back', exact: true }).tap();
-      await editMenu.getByRole('button', { name: 'Close menu', exact: true }).tap();
+      await page.getByRole('button', { name: 'Select', exact: true }).tap();
       await expect.poll(async () => (await snapshot()).mode).toBe('edit');
       const beforePlay = (await snapshot()).tick;
       await page.getByRole('button', { name: 'Play', exact: true }).tap();

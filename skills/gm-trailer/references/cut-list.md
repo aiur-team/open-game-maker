@@ -48,6 +48,12 @@
   starts in it. `beats` sets its length at the current segment's tempo. `crop` is `[x, y, w, h]` in source pixels
   and must be the output's aspect; `crop_to` pans to a second position of the same size across the shot. Punch in
   by cutting to a tighter crop, not by zooming. `scale` is `nearest` (pixel art, default) or `smooth`.
+- **transition_frames**: optional whole frames on a shot after the first, e.g. `"transition_frames": 15`. A positive number dissolves from the
+  preceding shot beginning at this shot's beat; zero or omission is a hard cut. A dissolve is at least two frames and shorter than
+  this shot, and the preceding source must have that many extra frames after its scheduled end. The assembler refuses
+  short source takes. The edit keeps the same length, beat times, audio and shot start times in both aspects; the
+  incoming image is fully visible after the dissolve. The self-check's cut detector evaluates hard cuts only and
+  reports dissolve timestamps for mandatory visual inspection.
 - **tags**: `kind` is one of `story`, `key`, `world`, `action`, `boss`, `reveal`, `death`; `stage` is a number;
   the other keys match the inventory. `action` and `boss` shots count as action time. The self-check holds the cut
   to Kevin's arc (preference `trailer-arc`): it opens on `story` shots (the game's intro scenes, each with a premise

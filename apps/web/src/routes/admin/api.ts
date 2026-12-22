@@ -1,4 +1,10 @@
-import { skipToken, useQuery, useQueryClient, type QueryFunctionContext } from '@tanstack/react-query';
+import {
+  skipToken,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryFunctionContext,
+} from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
 import type { BuildTimeline, Rollup } from '@ogm/contracts';
@@ -9,6 +15,7 @@ import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { applyViewAs, useViewAs } from '../../lib/api/view-as';
 import { adminAccountChanged, isTransientAdminError } from './AdminError';
+import { useCheckStands } from './last-answer';
 import type {
   AdminAllowedUser,
   AdminBudget,
@@ -52,7 +59,9 @@ export async function adminRequest<T>(path: string, init?: ApiInit): Promise<T> 
       reauthenticate: init?.reauthenticate ?? Boolean(init?.method && init.method.toUpperCase() !== 'GET'),
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) {
+    // A refused `/me` must not ask for itself: every refusal would start the next request, without a pause or an end, and
+    // no screen would ever hear of it.
+    if (error instanceof ApiError && error.status === 403 && path !== '/me') {
       void queryClient.invalidateQueries({ queryKey: adminKeys.me() });
     }
     throw error;
@@ -62,6 +71,12 @@ export async function adminRequest<T>(path: string, init?: ApiInit): Promise<T> 
 export async function invalidateAdmin(...keys: readonly (readonly unknown[])[]): Promise<void> {
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
+
+type Role = Pick<AdminMe, 'capability' | 'platformRole'>;
+const sameRole = (one: Role, other: Role) =>
+  one.capability === other.capability && one.platformRole === other.platformRole;
+/** The role the newest API answer named. Every mounted reader hears every answer; only a new role restarts `/me`. */
+const notedRoles = new WeakMap<QueryClient, Role & { userId: string }>();
 
 export function useAdminMe(enabled = true) {
   const client = useQueryClient();
@@ -92,12 +107,14 @@ export function useAdminMe(enabled = true) {
           platformRole: AdminMe['platformRole'];
         }>
       ).detail;
-      const current = client.getQueryData<AdminMe>(key);
-      if (
-        detail.userId !== userId ||
-        (current && current.capability === detail.capability && current.platformRole === detail.platformRole)
-      )
-        return;
+      const noted = notedRoles.get(client);
+      if (detail.userId !== userId || noted === detail) return;
+      notedRoles.set(client, detail);
+      const { data: current, fetchStatus } = client.getQueryState<AdminMe>(key) ?? {};
+      if (current && sameRole(current, detail)) return;
+      // The first `/me` is on its way and began after this role was noted. Restarting it sent it 20 times per game open.
+      const alreadyAsked = noted?.userId === userId && sameRole(noted, detail);
+      if (!current && fetchStatus === 'fetching' && alreadyAsked) return;
       // A response may arrive out of order. Hide privileged controls until /me re-attests the role.
       if (current) client.setQueryData<AdminMe>(key, { ...current, capability: 'player', platformRole: 'none' });
       void client
@@ -107,10 +124,11 @@ export function useAdminMe(enabled = true) {
     window.addEventListener('ogm:access-state', onAccessState);
     return () => window.removeEventListener('ogm:access-state', onAccessState);
   }, [client, enabled, userId, sessionId]);
-  return {
-    ...query,
-    attested: Boolean(userId && query.isFetchedAfterMount && !query.isError && query.data?.user.id === userId),
-  };
+  const answered = Boolean(userId && query.isFetchedAfterMount && query.isSuccess && query.data.user.id === userId);
+  // A check without an answer leaves the role as it was, so an open chat keeps its text and its call (#3825). Only
+  // `error` still names the gap.
+  const attested = useCheckStands(JSON.stringify([userId, sessionId]), query, answered);
+  return { ...query, isError: query.isError && !attested, attested };
 }
 
 /* A stalled page can spend the whole request deadline, so one transient failure must not strand the screen. */

@@ -67,8 +67,12 @@ export async function start(pages, { players = pages.length, host = true } = {})
         .nth(players - 1)
         .waitFor(OTHERS);
       const own = frame.locator('.lobby-seat--local');
-      /* The menu's pick must survive joining the room, or the match is Blocks. */
-      await own.getByText(/ · Blobs$/u).waitFor({ timeout: 10_000 });
+      /* The menu's pick must survive joining the room, or the match is Blocks. The card shows it as a picture whose
+         button is named "Plays Blobs. Change to Blocks"; Blobs before 2026-12-22 wrote it as a word. */
+      await own
+        .getByRole('button', { name: /^Plays Blobs/u })
+        .or(own.getByText(/ · Blobs$/u))
+        .waitFor({ timeout: 10_000 });
       /* A rematch keeps the players ready. */
       if (!(await frame.locator('.lobby-seat--local.lobby-seat--ready').isVisible()))
         await own.getByRole('button', { name: 'Ready up', exact: true }).click();

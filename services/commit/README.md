@@ -31,14 +31,17 @@ read read-only and no migration step. A fork still copies a folder from another 
 monorepo.
 
 `set_visibility` no longer patches a repository: the instance repository's visibility belongs to the operator, so the
-operation only runs the boundary checks and the API records the game's own setting. A game's create opens a pull request as the bot and runs the same boundary rules inline.
+operation only runs the boundary checks and the API records the game's own setting. It refuses `public` for a game the
+host ever [granted private files](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private). A game's create opens a pull request as the bot and runs the same boundary rules inline.
 A template create that updates the shared lockfile fast-forwards `main` to the gated commit, retrying on a changed base;
 this keeps the lockfile and game folder atomic. Other creates use the pull request merge. The create's pull request is
 not itself polled for an `ogm/boundary` check, so the operator's ruleset should exempt the App's game-folder writes.
 
 It also runs the `ogm/boundary` check on pull requests in the instance repository (path, size, secret, PII, rights and
 blocklist rules in `src/boundary/`), and the same checks gate any change to public visibility
-(`src/publish-gate/gate.ts`).
+(`src/publish-gate/gate.ts`). The host's
+[file grants](../../docs/ops/external-game-release-proof.md#files-that-keep-a-game-private) can let exact files of one
+private standalone game past the rights and street-address rules (`src/boundary/file-grants.ts`).
 
 It runs as `ogm-commit.service`, installed by `ops/bin/ogm-host-setup.sh` and started through `ops/bin/ogm-run commit`.
 Build it with `pnpm build`; until `services/commit/dist/index.js` exists the unit logs `PLACEHOLDER commit`.
@@ -51,10 +54,11 @@ lives there — plus the owner of `OGM_PLATFORM_ISSUE_REPO` for platform bug rep
 themselves. Webhook can stay inactive (see Events). For Connect GitHub, set the App's Setup URL to
 `<app-origin>/connect/github` with Redirect on update ticked and **Request user authorization (OAuth) during
 installation** ticked; GitHub then appends a `code` beside `installation_id` and the API asks
-`POST /internal/installations/:id/ownership` which account that code proves the creator controls (`src/server.ts:103`).
+`POST /internal/installations/:id/ownership` which account that code proves the creator controls (`src/auth/installation-routes.ts`).
 Put the App's client id and client secret in `ogm-commit.env` as `GITHUB_APP_CLIENT_ID` and
 `GITHUB_APP_CLIENT_SECRET`. Without them the ownership route answers 503 and Connect GitHub cannot link an account,
-so an installation id learned elsewhere is never enough to claim one.
+so an installation id learned elsewhere is never enough to claim one. `GET /internal/installations/ownership` tells the
+API so, and the app then says that connecting isn't available yet instead of offering it.
 
 Repository permissions, each with the calls that need it:
 
@@ -69,9 +73,9 @@ Repository permissions, each with the calls that need it:
 No organization or account permissions: the service never creates a repository or changes one's visibility, because the
 instance repository already exists and its visibility belongs to the operator. `GET /app/installations`,
 `GET /app/installations/{installation_id}` and `GET /app` are signed with the App's JWT and need none
-(`src/auth/app.ts:83`, `:162`, `:173`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
+(`src/auth/app.ts`). The ownership proof's `POST https://github.com/login/oauth/access_token` and
 `GET https://api.github.com/user/installations` need no App permission either: they act as the authorizing user
-(`src/auth/app.ts:120`, `:136`).
+(`src/auth/app.ts`, `src/auth/installation-user.ts`).
 
 ### Events
 
@@ -84,7 +88,8 @@ active repos every 60 seconds (`src/boundary/poller.ts:87`).
 
 Not configured. For each owner the service lists the App's installations, picks the one whose account login matches
 the owner (case-insensitive), and caches it for 10 minutes; installation tokens are cached until 5 minutes before they
-expire (`src/auth/app.ts:56`, `:79`). An owner without an installation fails the operation with
+expire, or until a repository the token can't reach yet is asked for (`src/auth/app.ts`,
+`src/auth/installation-token.ts`). An owner without an installation fails the operation with
 `GitHub App is not installed for <owner>`. `GITHUB_APP_INSTALLATION_ID` in `.env.example` is read by nothing.
 
 ## Env

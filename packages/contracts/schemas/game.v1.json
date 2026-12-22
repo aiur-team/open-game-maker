@@ -236,6 +236,10 @@
                             "type": "string",
                             "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
                           },
+                          "thumbnail": {
+                            "type": "string",
+                            "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -662,6 +666,10 @@
                                 "asset": {
                                   "type": "string",
                                   "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
+                                },
+                                "thumbnail": {
+                                  "type": "string",
+                                  "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
                                 },
                                 "data": {
                                   "type": "object",
@@ -1414,6 +1422,10 @@
                             "type": "string",
                             "pattern": "^(?:t[12]:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9/._-]*@[A-Za-z0-9._-]+|t3:[A-Za-z0-9][A-Za-z0-9_-]*\\/[a-z0-9][a-z0-9/._-]*)$"
                           },
+                          "thumbnail": {
+                            "type": "string",
+                            "pattern": "^media\\/[a-zA-Z0-9_/-]+\\.(png|jpe?g|webp)$"
+                          },
                           "data": {
                             "type": "object",
                             "propertyNames": {
@@ -2037,6 +2049,15 @@
       "minLength": 1,
       "maxLength": 160
     },
+    "credits": {
+      "maxItems": 40,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      }
+    },
     "tags": {
       "maxItems": 8,
       "type": "array",
@@ -2203,6 +2224,15 @@
               },
               "touchEvents": {
                 "type": "boolean"
+              },
+              "padButtons": {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                }
               },
               "pc": {
                 "type": "object",

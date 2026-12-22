@@ -1,0 +1,47 @@
+import type { ControlDecl, DesignDoc, Patch } from '@ogm/contracts/browser';
+import { apply } from '@ogm/design-log/browser';
+
+import type { ControlContext } from '../Inspector';
+import type { EditorSessionState } from '../session';
+
+/** The kinds with an input. The others are placed or drawn on the canvas. */
+const inputs = new Set(['slider', 'count', 'toggle', 'choice', 'color', 'text', 'asset']);
+export const hasInput = ({ widget }: ControlDecl) => inputs.has(widget.kind);
+
+/** A change that is still saving locks nothing, or a second drag could not start. One that could not be saved does. */
+export const isLocked = ({ readOnly, saved, ephemeral }: EditorSessionState) =>
+  readOnly || (saved === 'not-saved' && !ephemeral);
+
+/** Where the design keeps the values of a control: one place for each of its targets. */
+const holders = ({ targets }: ControlContext, doc: DesignDoc) =>
+  targets === 'global'
+    ? [{ path: ['globals'], values: doc.globals }]
+    : targets.map((id) => ({ path: ['entities', id, 'props'], values: doc.entities[id]?.props ?? {} }));
+
+/** What the design holds for each of a control's targets, or its default where the design holds nothing. */
+export function heldValues(context: ControlContext, doc: DesignDoc): unknown[] {
+  const { control } = context;
+  return holders(context, doc).map(({ values }) => values[control.id] ?? control.default);
+}
+
+/**
+ * The design with a value, and the change that brings the running game to it. The game may have another value than the
+ * design holds, so the change names every target, also one where the design has this value already.
+ */
+export function withValue(context: ControlContext, doc: DesignDoc, value: unknown) {
+  const { id } = context.control;
+  const patches = holders(context, doc).map(({ path, values }): Patch => ({
+    op: id in values ? 'replace' : 'add',
+    path: [...path, id],
+    value,
+  }));
+  return { doc: apply(doc, patches), patches };
+}
+
+/** A count is a slider here, never a pair of buttons. */
+export function countAsSlider(context: ControlContext): ControlContext {
+  const { control } = context;
+  if (control.widget.kind !== 'count') return context;
+  const { min, max } = control.widget;
+  return { ...context, control: { ...control, widget: { kind: 'slider', min, max } } };
+}

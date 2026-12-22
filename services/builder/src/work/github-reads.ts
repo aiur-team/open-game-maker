@@ -61,13 +61,30 @@ export async function linkedPr(
   return found;
 }
 
-/** Record a started or closed ticket once per transition; a reopened ticket records again. */
-export function track(events: WorkEventLog | undefined, ref: WorkRef, facts: WorkFacts): void {
+/**
+ * Record a started or closed ticket once per transition; a reopened ticket records again. The event's own time is when
+ * the poller saw the change, so a start also keeps `launchedAt`, the launcher's time for the run that followed the
+ * latest queueing.
+ */
+export async function track(
+  events: WorkEventLog | undefined,
+  ref: WorkRef,
+  facts: WorkFacts,
+  workerStartedAt?: (ref: WorkRef, since?: string) => Promise<string | undefined>,
+): Promise<void> {
   const kind = facts.state === 'in_progress' ? 'ticket.started' : facts.state === 'closed' ? 'ticket.closed' : null;
-  if (!events) return;
-  const last = events.latest(ref, ['ticket.queued', 'ticket.started', 'ticket.closed']);
-  if (kind && last !== kind)
-    events.record(ref, kind, { ...(facts.outcome ? { outcome: facts.outcome } : {}), ...(facts.pr ?? {}) });
+  if (!events || !kind) return;
+  const recorded = () => events.latest(ref, ['ticket.queued', 'ticket.started', 'ticket.closed']) === kind;
+  if (recorded()) return;
+  const launchedAt =
+    kind === 'ticket.started' ? await workerStartedAt?.(ref, events.list(ref, 'ticket.queued').at(-1)?.at) : undefined;
+  // Another read may have recorded the start while this one looked up its time.
+  if (recorded()) return;
+  events.record(ref, kind, {
+    ...(facts.outcome ? { outcome: facts.outcome } : {}),
+    ...(facts.pr ?? {}),
+    ...(launchedAt ? { launchedAt } : {}),
+  });
 }
 
 /** GitHub's reopen count plus one: a ticket that was never reopened is generation 1. */

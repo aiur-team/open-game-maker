@@ -74,6 +74,7 @@ it('retains the original task messages and the answered task turn across reopeni
     async (path: string, init?: { method?: string; json?: { requestId: string; message: string } }) => {
       if (path.startsWith(`${taskPath}&after=`)) return { messages: turns, nextAfter: turns.length };
       if (path === '/jobs/j_2') return nextJob;
+      if (path === '/voice/token') throw new Error('no voice');
       if (path !== taskPath || init?.method !== 'POST') throw new Error(`Unexpected API request: ${path}`);
       const change = init.json!.message === 'Add a second gate';
       const answered: GameConversationTurn = {
@@ -114,10 +115,9 @@ it('retains the original task messages and the answered task turn across reopeni
   await send('Add a second gate');
   expect(await screen.findByText('On it: adding a second gate.')).toBeVisible();
   expect(await screen.findByRole('button', { name: /Building/u })).toBeVisible();
-  expect(api.mock.calls.filter(([, init]) => init?.method === 'POST').map(([path]) => path)).toEqual([
-    taskPath,
-    taskPath,
-  ]);
+  // Opening the chat also asks whether live voice is available.
+  const writes = api.mock.calls.filter(([path, init]) => init?.method === 'POST' && path !== '/voice/token');
+  expect(writes.map(([path]) => path)).toEqual([taskPath, taskPath]);
 });
 
 it.each(['done', 'failed', 'cancelled'] as const)(

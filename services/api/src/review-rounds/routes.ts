@@ -1,4 +1,4 @@
-import { resourceOrigin } from '../app/browser-origins.js';
+import { isTrustedAppOrigin, resourceOrigin } from '../app/browser-origins.js';
 import { dismissalDeadline } from './dismissal-deadline.js';
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -16,8 +16,9 @@ import { captureRoundTrack } from './capture-track.js';
 import { logReviewFeedRefresh } from './feed-log.js';
 import { requireCommandOwner } from '../commands/owner.js';
 import { recordOlderFeedback } from './older-feedback.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
+import { newestBuild } from '../artifacts/published.js';
 import missingMediaRoutes from './missing-media.js';
+import { checkedLinks } from './checked-links.js';
 export const prefix = '/api/v1';
 const Answer = z
   .object({
@@ -35,26 +36,23 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const raw = c.req.query('url') ?? '';
     if (raw.length > 2048 || !URL.canParse(raw)) throw new HttpError(400, 'invalid_play_url');
-    const target = new URL(raw);
-    const appOrigin = new URL(deps.config.appOrigin).origin;
+    const asked = new URL(raw);
+    if (!isTrustedAppOrigin(deps.config, asked.origin) || asked.username || asked.password || asked.hash)
+      throw new HttpError(400, 'invalid_play_url');
+    /* The private preview is this app at its other address: a link stored there opens the same build. */
+    const target = new URL(`${new URL(deps.config.appOrigin).origin}${asked.pathname}${asked.search}`);
     const gamePath = `/g/${encodeURIComponent(game.id)}`;
     const livePrefix = game.slug ? `/live/${encodeURIComponent(game.slug)}/` : '';
     const playPath = game.slug ? `/play/${encodeURIComponent(game.slug)}` : '';
-    if (
-      target.origin !== appOrigin ||
-      target.username ||
-      target.password ||
-      target.hash ||
-      !(
-        target.pathname === gamePath ||
-        target.pathname === `${gamePath}/play` ||
-        target.pathname === `${gamePath}/review-play-test` ||
-        target.pathname === playPath ||
-        (livePrefix &&
-          target.pathname.startsWith(livePrefix) &&
-          /^[1-9]\d{0,15}$/u.test(target.pathname.slice(livePrefix.length)))
-      )
-    )
+    if (!(
+      target.pathname === gamePath ||
+      target.pathname === `${gamePath}/play` ||
+      target.pathname === `${gamePath}/review-play-test` ||
+      target.pathname === playPath ||
+      (livePrefix &&
+        target.pathname.startsWith(livePrefix) &&
+        /^[1-9]\d{0,15}$/u.test(target.pathname.slice(livePrefix.length)))
+    ))
       throw new HttpError(400, 'invalid_play_url');
     c.header('Cache-Control', 'no-store');
     if (livePrefix && target.pathname.startsWith(livePrefix)) {
@@ -75,7 +73,7 @@ export default new Hono<ApiBindings>()
       if (target.pathname === `${gamePath}/review-play-test`) return c.json({ state: 'unchecked' });
       if (target.searchParams.has('v') || target.searchParams.get('mode') === 'edit')
         return c.json({ state: 'unchecked' });
-      const build = currentPublishedBuild(deps, game.id);
+      const build = newestBuild(deps, game.id);
       if (!build) return c.json({ state: 'unchecked' });
       target.searchParams.set('build', build);
     }
@@ -219,9 +217,7 @@ export default new Hono<ApiBindings>()
           decisionIds: JSON.parse(round.decisionIds) as string[],
           clipStatus: round.clipStatus,
           sourceTickets: JSON.parse(round.sourceTickets) as string[],
-          playUrl: checkedPlay,
-          sliceUrl: checkSlice?.state === 'pass' ? candidateSlice : null,
-          playUnchecked: Boolean((candidatePlay && !checkedPlay) || (candidateSlice && checkSlice?.state !== 'pass')),
+          ...checkedLinks({ candidatePlay, checkedPlay, checkPlay, candidateSlice, checkSlice }),
           media: items,
           postedAt: round.postedAt,
           ...(historyTicket

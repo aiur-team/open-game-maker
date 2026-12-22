@@ -707,6 +707,7 @@ describe('qa play-check published build', () => {
     { declared: true, failLandscape: false, requireReplay: false, noLeaveGame: true },
     // #2180: a declared screen that forgot Back.
     { declared: true, failLandscape: false, requireReplay: false, brokenScreen: true },
+    { declared: true, failLandscape: false, requireReplay: false, changeUnderOwnButtons: true },
   ])(
     'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick wait $stickWait, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest, tap timeout $tapTimeout, failed tap probe $tapProbeFailed)',
     async ({
@@ -733,6 +734,7 @@ describe('qa play-check published build', () => {
       stickDetaches,
       unsettledInput,
       failedRequest,
+      changeUnderOwnButtons,
     }) => {
       const root = tempDir();
       try {
@@ -892,6 +894,7 @@ describe('qa play-check published build', () => {
               selector === '.game-frame'
                 ? { boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 100 }) }
                 : {
+                    evaluateAll: async () => (changeUnderOwnButtons ? [{ x: 0, y: 0, width: 100, height: 100 }] : []),
                     first: () => {
                       const moveStick = selector === '[data-stick="move"]';
                       return {
@@ -909,8 +912,7 @@ describe('qa play-check published build', () => {
                           expect(state).toBe('visible');
                           expect(timeout).toBeGreaterThan(0);
                           if (stickWait === 'browser closed') throw new Error('browser closed while waiting for stick');
-                          if (!stickOnly)
-                            throw Object.assign(new Error('stick wait expired'), { name: 'TimeoutError' });
+                          if (!stickOnly) throw Object.assign(new Error('no stick'), { name: 'TimeoutError' });
                           moveStickVisible = true;
                         },
                       };
@@ -980,7 +982,7 @@ describe('qa play-check published build', () => {
                 (unsettledInput && !noLeaveGame) ||
                 failedRequest
               ? 75
-              : requireReplay || memoryExceeded || noLeaveGame || brokenScreen || missingStick
+              : requireReplay || memoryExceeded || noLeaveGame || brokenScreen || missingStick || changeUnderOwnButtons
                 ? 1
                 : 0,
         );
@@ -989,11 +991,7 @@ describe('qa play-check published build', () => {
         if (closeStuck)
           expect(ctx.onTestTimeout).toHaveBeenCalledWith(pageError || firstPageError || tapTimeout ? 1 : 75);
         expect(newContext).toHaveBeenCalledWith(
-          expect.objectContaining({
-            deviceScaleFactor: 1,
-            hasTouch: true,
-            userAgent: 'iPhone WebKit test agent',
-          }),
+          expect.objectContaining({ deviceScaleFactor: 1, hasTouch: true, userAgent: 'iPhone WebKit test agent' }),
         );
         const report = JSON.parse(readFileSync(join(root, 'out/play-check.json'), 'utf8'));
         if ((report.verdict === 'pass' && !unrecorded) || noLeaveGame) {
@@ -1065,6 +1063,8 @@ describe('qa play-check published build', () => {
           ]);
         else if (closeStuck)
           expect(report.failures).toEqual([expect.stringContaining('phone: inconclusive: host frame rate')]);
+        else if (changeUnderOwnButtons)
+          expect(report.failures[0]).toContain('phone: game/shell problem: one key did not change the frame');
         else if (pageError)
           expect(report.failures).toEqual([
             expect.stringContaining('phone: game/shell problem: pageerror: broken game'),

@@ -6,7 +6,12 @@ import { api } from '../../lib/api/client';
 import { PreviewCard } from './PreviewReviews';
 import { rawControls } from '../../test/library-controls';
 
-const gate = vi.hoisted(() => ({ checked: true, pending: false, failed: false }));
+const gate = vi.hoisted(() => ({
+  checked: true,
+  pending: false,
+  failed: false,
+  words: undefined as string | undefined,
+}));
 vi.mock('../../features/commands-inbox/review-play-gate', () => ({ useReviewPlayGate: () => gate }));
 
 const frame = vi.hoisted(() => ({ mount: vi.fn(), dispose: vi.fn() }));
@@ -18,6 +23,7 @@ afterEach(() => {
   gate.checked = true;
   gate.pending = false;
   gate.failed = false;
+  gate.words = undefined;
   queryClient.clear();
   vi.clearAllMocks();
 });
@@ -106,6 +112,7 @@ it('retries a pending checked verdict without treating its flag as note text', a
 
 it('does not mount an unchecked preview', async () => {
   gate.checked = false;
+  gate.words = 'Not checked on iPhone';
   render(
     <QueryClientProvider client={queryClient}>
       <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
@@ -119,12 +126,13 @@ it('does not mount an unchecked preview', async () => {
 it('reports a pending play check as loading', async () => {
   gate.checked = false;
   gate.pending = true;
+  gate.words = 'Checking on iPhone';
   render(
     <QueryClientProvider client={queryClient}>
       <PreviewCard gameId="g" preview={{ ticket: '12', buildId: 'preview-1', createdAt: '2026-01-01' }} />
     </QueryClientProvider>,
   );
-  await screen.findByText('Not checked on iPhone');
+  expect(await screen.findByText('Checking on iPhone')).toBeVisible();
   expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'loading');
 });
 

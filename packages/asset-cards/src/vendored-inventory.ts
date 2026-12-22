@@ -1,13 +1,15 @@
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, lstatSync } from 'node:fs';
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises';
 import { basename, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { validateCard, type LockEntry } from '@ogm/contracts';
 
 import { ATLAS_PACK, ATLAS_VERSION, atlasRowId, isAtlasDatabasePath, isAtlasRenderedPath } from './atlas-identity.js';
-import { loadIndex } from './build.js';
+import { loadIndex, parseCardFiles } from './build.js';
+import { scanLibrary } from './library-scan.js';
+import { rightsForCard } from './lock-entry.js';
 
 const LINE = /^([0-9a-f]{64}) {2}([0-9]+) {2}([^\n]+)$/;
 
@@ -20,12 +22,6 @@ function libraryPath(root: string, key: string): string | null {
 async function resolveContainedPath(root: string, path: string): Promise<string | null> {
   const [realRoot, realPath] = await Promise.all([realpath(root), realpath(path)]);
   return libraryPath(realRoot, realPath);
-}
-
-async function sha256File(path: string): Promise<string> {
-  const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
-  return hash.digest('hex');
 }
 
 async function directories(path: string): Promise<string[]> {
@@ -264,12 +260,14 @@ async function validatePack(root: string, expected: number, atlas: boolean): Pro
       throw new Error('invalid library inventory path');
     }
     seen.add(name);
+    // Direct calls, and a turn for everything else per file: awaiting each call took minutes on a busy host (#3417).
+    await nextTurn();
     let current = extracted;
     for (const segment of name.split('/')) {
       current = join(current, segment);
-      if ((await lstat(current)).isSymbolicLink()) throw new Error('library contains a symbolic link');
+      if (lstatSync(current).isSymbolicLink()) throw new Error('library contains a symbolic link');
     }
-    const info = await lstat(current);
+    const info = lstatSync(current);
     if (!info.isFile() || info.size !== Number(match[2])) throw new Error('library inventory is incomplete');
   }
 }
@@ -287,38 +285,6 @@ async function countFiles(root: string, atlas: boolean, prefix = ''): Promise<nu
   return count;
 }
 
-async function scanFiles(
-  path: string,
-  hashes: ReadonlySet<string>,
-  matches: Set<string>,
-  allowed: AtlasExceptions,
-  sizes?: ReadonlySet<number>,
-): Promise<void> {
-  let entries;
-  try {
-    entries = await readdir(path, { withFileTypes: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-    throw error;
-  }
-  for (const entry of entries) {
-    const file = join(path, entry.name);
-    if (entry.isSymbolicLink()) throw new Error('library contains a symbolic link');
-    if (entry.isDirectory()) await scanFiles(file, hashes, matches, allowed, sizes);
-    else if (entry.isFile()) {
-      const name = basename(file);
-      const payload = file.split(sep).some((part) => part === 'extracted' || part === 'originals');
-      if (!payload && (name.endsWith('.card.json') || name === 'pack.json' || name === 'hash-manifest.txt')) continue;
-      const info = await lstat(file);
-      if (sizes ? sizes.has(info.size) : info.size <= 25 * 1024 * 1024) {
-        const hash = await sha256File(file);
-        if (hashes.has(hash) && !allowed.paths.get(hash)?.has(file)) matches.add(hash);
-      }
-    } else throw new Error('library contains an unsupported file');
-    if (matches.size === hashes.size) return;
-  }
-}
-
 /** Check complete host inventory, including uncarded or newly added files absent from imported manifests. */
 export async function libraryMatches(
   root: string,
@@ -332,50 +298,63 @@ export async function libraryMatches(
   const allowed = atlasExceptions(root, atlasEntries);
   await manifestMatches(root, hashes, matches, allowed);
   if (matches.size === hashes.size) return matches;
-  for (const top of ['packs', 'sets', 'inspiration', 'bundles', 'derived', 'previews', 'private/previews']) {
-    if (matches.size === hashes.size) return matches;
-    await scanFiles(join(root, top), hashes, matches, allowed, sizes);
-  }
+  const scan = await scanLibrary(root, hashes, sizes);
+  for (const { path, sha256 } of scan.files) if (!allowed.paths.get(sha256)?.has(path)) matches.add(sha256);
   if (matches.size === hashes.size) return matches;
   await validateCatalogue(root, packs);
-  if (matches.size < hashes.size) {
-    // loadIndex re-stats every card and re-reads only changed packs, so a warm index skips reading 300k+ cards.
-    const index = await loadIndex(root);
-    for (const collection of Object.values(index.collections)) {
-      const key = collection.collection_info?.hash_manifest;
-      if (!key) continue;
-      const path = libraryPath(root, key);
-      if (!path) throw new Error('invalid library hash manifest path');
-      let contained: string | null;
-      try {
-        contained = await resolveContainedPath(root, path);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-        throw error;
-      }
-      if (!contained) throw new Error('library hash manifest escapes the library');
-      const expected =
-        collection.library_root && collection.collection_info?.version
-          ? join(root, collection.library_root, collection.collection_info.version, 'hash-manifest.txt')
-          : undefined;
-      await readManifest(
-        contained,
-        hashes,
-        matches,
-        allowed,
-        expected === contained
-          ? join(root, collection.library_root!, collection.collection_info!.version!, 'extracted')
-          : undefined,
-      );
+  // Read as the card index reads them, which leaves out invalid cards.
+  const { valid: cards, roots } = await parseCardFiles(root, scan.cards);
+  for (const collection of cards) {
+    const key = collection.card_type === 'collection' ? collection.collection_info?.hash_manifest : undefined;
+    if (!key) continue;
+    const path = libraryPath(root, key);
+    if (!path) throw new Error('invalid library hash manifest path');
+    let contained: string | null;
+    try {
+      contained = await resolveContainedPath(root, path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw error;
     }
-    for (const card of index.cards) {
-      for (const file of card.source?.files ?? []) {
-        const sha256 = file.sha256.replace(/^sha256:/, '');
-        if (hashes.has(sha256) && !allowed.cards.has(`${card.id}\0${sha256}`)) matches.add(sha256);
-      }
+    if (!contained) throw new Error('library hash manifest escapes the library');
+    const version = collection.collection_info?.version;
+    const folder = version ? join(root, roots.get(collection)!, version) : undefined;
+    await readManifest(
+      contained,
+      hashes,
+      matches,
+      allowed,
+      folder && join(folder, 'hash-manifest.txt') === contained ? join(folder, 'extracted') : undefined,
+    );
+  }
+  for (const card of cards) {
+    for (const file of card.source?.files ?? []) {
+      const sha256 = file.sha256.replace(/^sha256:/, '');
+      if (hashes.has(sha256) && !allowed.cards.has(`${card.id}\0${sha256}`)) matches.add(sha256);
     }
   }
   return matches;
+}
+
+/**
+ * Of these hashes, the ones the library's own cards offer for free redistribution (#3660). At least one card names the
+ * file, every card that does is usable and free, and the list of files that may not be redistributed lacks it.
+ */
+export async function freeLibraryHashes(root: string, hashes: ReadonlySet<string>): Promise<Set<string>> {
+  const free = new Set<string>();
+  const refused = new Set<string>();
+  const blocklist = join(root, 'private/blocklist/redistribution-none.txt');
+  await readManifest(blocklist, hashes, refused, { paths: new Map(), cards: new Set() });
+  const { cards, collections } = await loadIndex(root);
+  for (const card of cards) {
+    const collection = card.collection === undefined ? card : collections[card.collection];
+    const usable = [card.status, collection?.status ?? 'rejected'].every(
+      (status) => status !== 'quarantined' && status !== 'rejected',
+    );
+    const offered = usable && rightsForCard(card, collections).redistribution === 'free';
+    for (const file of card.source?.files ?? []) (offered ? free : refused).add(file.sha256.replace(/^sha256:/, ''));
+  }
+  return new Set([...hashes].filter((hash) => free.has(hash) && !refused.has(hash)));
 }
 
 export type LibraryVerification = Readonly<{
