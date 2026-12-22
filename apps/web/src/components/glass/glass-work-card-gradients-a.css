@@ -1,0 +1,32 @@
+/* A, Glow: the app's background glows brought into the card. Two soft lights over a faint wash, brightest at the edge. */
+[data-placeholder='a'] :is(.ogm-work-card-media, .ogm-board .wk-img)[data-fallback] {
+  --a-1: 56% 140%;
+  --a-2: 60% 135%;
+  background:
+    var(--ph-pool, linear-gradient(transparent, transparent)),
+    radial-gradient(
+      var(--a-1) at var(--ph-at-1),
+      color-mix(in oklab, var(--ph-1) 86%, var(--ph-light)) 0,
+      color-mix(in oklab, var(--ph-1) 94%, transparent) 20%,
+      color-mix(in oklab, color-mix(in oklab, var(--ph-1) 50%, var(--ph-1-tail)) 66%, transparent) 46%,
+      color-mix(in oklab, var(--ph-1-tail) 26%, transparent) 74%,
+      transparent
+    ),
+    radial-gradient(
+      var(--a-2) at var(--ph-at-2),
+      color-mix(in oklab, var(--ph-2) 100%, transparent) 0,
+      color-mix(in oklab, color-mix(in oklab, var(--ph-2) 55%, var(--ph-2-tail)) 66%, transparent) 40%,
+      color-mix(in oklab, var(--ph-2-tail) 24%, transparent) 72%,
+      transparent
+    ),
+    linear-gradient(
+      var(--ph-to),
+      color-mix(in oklab, var(--ph-3) 46%, var(--ph-deep)),
+      color-mix(in oklab, var(--ph-3) 26%, transparent) 70%,
+      transparent
+    );
+}
+[data-placeholder='a'] .ogm-work-card-board .ogm-work-card-media[data-fallback] {
+  --a-1: 92% 72%;
+  --a-2: 88% 74%;
+}
