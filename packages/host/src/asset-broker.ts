@@ -1,6 +1,6 @@
 /** Serve an opaque frame's asset requests using the signed-in app's session. */
 import { artifactBytePath } from './asset-endpoint.js';
-import { frameHashStore, PLAN_PATH, type StoreClaim } from './asset-cas.js';
+import { frameHashStore, PLAN_PATH, type FetchFile, type FrameStore, type StoreClaim } from './asset-cas.js';
 import { createOpening, type ReportBytes } from './asset-opening.js';
 
 const MAX_ACTIVE = 4;
@@ -91,7 +91,7 @@ async function boundedBody(
   return output.buffer;
 }
 
-/** A port belongs to one frame and can fetch only the selected build. */
+/** A port belongs to one frame and can fetch only the selected build. The API gives what `files` leaves unanswered. */
 export function serveAssetPort(
   port: MessagePort,
   gameId: string,
@@ -106,7 +106,7 @@ export function serveAssetPort(
     snapshotId?: string;
     frameBinding?: boolean;
     assetApiUrl?: (path: string) => string;
-  } & { cdnRoot?: string; cdnToken?: () => string | undefined } = {},
+  } & { cdnRoot?: string; files?: FrameStore } = {},
 ): () => void {
   if (!/^[A-Za-z0-9_-]+$/u.test(gameId) || !/^[A-Za-z0-9_-]+$/u.test(buildId)) throw new TypeError('invalid build');
   if (
@@ -144,12 +144,9 @@ export function serveAssetPort(
   const activeRequests = new Map<string, { controller: AbortController; canceled: boolean; waitingAck: boolean }>();
   const acknowledgements = new Map<string, { nonce: string; resolve: () => void }>();
   const controller = new AbortController();
-  const bindingController = new AbortController();
-  controller.signal.addEventListener('abort', () => bindingController.abort(), { once: true });
   const frameId = limits.frameBinding
     ? Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
     : undefined;
-  const bindingTimer = frameId ? setTimeout(() => bindingController.abort(), idleTimeoutMs) : undefined;
   type FrameBinding = { token: string; refreshAt: number };
   const readBinding = async (response: Response): Promise<FrameBinding | null> => {
     if (response.status !== 200) return null;
@@ -173,10 +170,10 @@ export function serveAssetPort(
       ...(limits.snapshotId !== undefined ? { snapshotId: limits.snapshotId } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      if (bindingController.signal.aborted) return null;
+      if (controller.signal.aborted) return null;
       const request = new AbortController();
       const cancel = () => request.abort();
-      bindingController.signal.addEventListener('abort', cancel, { once: true });
+      controller.signal.addEventListener('abort', cancel, { once: true });
       const timer = setTimeout(cancel, Math.max(1, Math.floor(idleTimeoutMs / 2)));
       const stopped = new Promise<never>((_resolve, reject) =>
         request.signal.addEventListener('abort', () => reject(new Error('frame registration stopped')), { once: true }),
@@ -199,22 +196,20 @@ export function serveAssetPort(
         }
         return await Promise.race([readBinding(response), stopped]);
       } catch {
-        if (bindingController.signal.aborted || attempt === 1) return null;
+        if (controller.signal.aborted || attempt === 1) return null;
       } finally {
         clearTimeout(timer);
-        bindingController.signal.removeEventListener('abort', cancel);
+        controller.signal.removeEventListener('abort', cancel);
       }
     }
     return null;
   };
-  let binding = frameId
-    ? Promise.resolve()
-        .then(registerBinding)
-        .finally(() => clearTimeout(bindingTimer))
-    : Promise.resolve(null);
+  let binding = frameId && !limits.files ? Promise.resolve().then(registerBinding) : undefined;
   let renewal: Promise<FrameBinding | null> | undefined;
   const activeBinding = async (force = false): Promise<FrameBinding | null> => {
-    const current = await binding;
+    const current = await (binding ??= registerBinding());
+    // One that failed, for example without a connection, must not stand for the rest of the game.
+    if (!current) binding = undefined;
     if (!current || controller.signal.aborted) return null;
     if (!force && current.refreshAt > performance.now()) return current;
     if (!renewal) {
@@ -244,7 +239,13 @@ export function serveAssetPort(
     }
     return renewal;
   };
+  const bind = async (headers: Headers): Promise<void> => {
+    const current = await activeBinding();
+    if (!current) throw new Error('frame binding unavailable');
+    headers.set('x-ogm-frame-binding', current.token);
+  };
   const fetchAsset = async (path: string, method: string, headers: Headers, signal: AbortSignal, renew = true) => {
+    if (limits.files) await bind(headers);
     const once = () =>
       fetch(prefix + path, { method, credentials: 'include', cache: 'no-store', headers, signal, redirect: 'error' });
     const response = await once();
@@ -255,11 +256,12 @@ export function serveAssetPort(
     headers.set('x-ogm-frame-binding', current.token);
     return once();
   };
+  const fetchFile: FetchFile = (path, headers, signal = controller.signal) =>
+    fetchAsset(path, 'GET', headers, signal, path !== PLAN_PATH);
   const opening = createOpening(limits.onProgress);
+  if (limits.files?.index) opening.plan(limits.files.index);
   const scope = { ...limits, gameId, buildId, maxBytes: maxAssetBytes, waiting: queue, onPlan: opening.plan };
-  const hashStore = frameHashStore(scope, (path, headers, signal) =>
-    fetchAsset(path, 'GET', headers, signal ?? controller.signal, path !== PLAN_PATH),
-  );
+  const hashStore = limits.files ?? frameHashStore(scope, fetchFile);
   let active = 0;
   let admitted = 0;
   let buffered = 0;
@@ -308,13 +310,9 @@ export function serveAssetPort(
         try {
           const headers = new Headers({ 'x-ogm-artifact-request': '1' });
           if (request.range) headers.set('range', request.range);
-          if (frameId) {
-            const current = await Promise.race([activeBinding(), aborted]);
-            if (!current) throw new Error('frame binding unavailable');
-            headers.set('x-ogm-frame-binding', current.token);
-          }
+          if (frameId && !limits.files) await Promise.race([bind(headers), aborted]);
           const found =
-            hashStore && request.method === 'GET'
+            hashStore && (request.method === 'GET' || limits.files)
               ? await Promise.race([hashStore(request, headers, requestController.signal, progress), aborted])
               : {};
           claim = found.claim;
