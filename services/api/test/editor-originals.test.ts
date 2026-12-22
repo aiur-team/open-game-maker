@@ -31,7 +31,7 @@ it('tells a game’s editors what each of its files was made from, and then what
     't3:dusk-helm/model/round-b': ['t3:dusk-helm/model/round-a'],
   };
   const entries = Object.entries(made).map(([id, derived_from]) => ({ ...file.assets.at(-1), id, derived_from }));
-  writeFileSync(lock, JSON.stringify({ ...file, assets: [...file.assets, ...entries] }));
+  writeFileSync(lock, JSON.stringify({ ...file, assets: [...entries, ...file.assets] }));
 
   expect((await app.request(url)).status).toBe(401);
   expect((await app.request(url, { headers: asUser(ids.other) })).status).toBe(404);
