@@ -5,13 +5,13 @@ import { isAssetFilename } from './asset-filenames.js';
 
 const email = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9])/iu;
 
-function reservedPath(path: string, actor: 'agent' | 'platform'): string | undefined {
+function reservedPath(path: string, actor: 'agent' | 'platform', overlaySnapshot: boolean): string | undefined {
   const normalized = path.replaceAll('\\', '/');
   const segments = normalized.split('/');
   if (normalized.startsWith('/') || /^[A-Za-z]:\//u.test(normalized) || segments.includes('..')) {
     return 'path escapes the game repository';
   }
-  if ((normalized === '.github' || normalized.startsWith('.github/')) && actor !== 'platform') {
+  if ((normalized === '.github' || normalized.startsWith('.github/')) && actor !== 'platform' && !overlaySnapshot) {
     return '.github changes require a platform template refresh';
   }
   if (segments.some((segment) => segment === '.gm' || segment === 'assets-local' || segment === 'node_modules')) {
@@ -48,7 +48,8 @@ export const pathRule: BoundaryRule = (input) => {
   const reasons: BoundaryReason[] = [];
   for (const file of input.files) {
     if (file.status === 'removed') continue;
-    const reserved = reservedPath(file.path, input.actor);
+    // A fork snapshot can retain upstream workflows; mutation checks still require the platform actor.
+    const reserved = reservedPath(file.path, input.actor, input.mode === 'tree' && input.ogmDir === 'ogm');
     if (reserved !== undefined) reasons.push(reason(file.path, reserved));
     else if (escapingSymlink(file)) reasons.push(reason(file.path, 'symbolic link escapes the game repository'));
     else if (personalFilename(file.path, input.profileNames)) {

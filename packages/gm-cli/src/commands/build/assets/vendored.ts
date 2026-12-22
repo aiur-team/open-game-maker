@@ -25,6 +25,7 @@ export async function vendoredFailures(
   assetsRoot: string | null,
   lock: AssetsLock,
   options: Pick<GmContext, 'stagedAssetsRoot' | 'inventorySourceRoot'> = {},
+  metadata = cwd,
 ): Promise<BuildFailure[]> {
   const vendored = lock.assets.filter((entry) => entrySource(entry) === 'vendored');
   if (!vendored.length) return [];
@@ -82,8 +83,8 @@ export async function vendoredFailures(
   if (failures.length) return failures;
   try {
     let checked: { sources: ReturnType<typeof inventorySources>; matches: Iterable<string> } | null;
-    if (await hasGameInventory(cwd)) {
-      const { inventory } = await checkedGameInventory(cwd, assetsRoot, {
+    if (await hasGameInventory(metadata)) {
+      const { inventory } = await checkedGameInventory(metadata, assetsRoot, {
         stagedRoot: options.stagedAssetsRoot,
         committedRoot: options.inventorySourceRoot,
       });

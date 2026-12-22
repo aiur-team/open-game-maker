@@ -1,3 +1,4 @@
+import { dependencyLockPath } from '../overlay.js';
 import { gameSourcePath } from '@ogm/contracts';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
@@ -65,7 +66,9 @@ export const piiRule: BoundaryRule = (input) => {
       .split(/\r?\n/u)
       .forEach((line, index) => {
         const publicEmails =
-          file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
+          file.path === dependencyLockPath(input) && input.scopedRootLockfile
+            ? input.publicLockfileEmailMatches
+            : undefined;
         const privateEmail =
           !upstreamLicense &&
           [...line.matchAll(EMAILS)].some((match) => {

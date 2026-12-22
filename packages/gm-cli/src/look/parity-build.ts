@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, sep } from 'node:path';
+import { committedOverlayDirectory } from '../publish-overlay.js';
 import { cleanHead } from './run-provenance.js';
 
 function files(root: string, path = ''): [string, string][] {
@@ -293,21 +294,38 @@ export async function verifyLocalBuild(
     const gamePath = relative(root, game);
     if (isAbsolute(gamePath) || gamePath === '..' || gamePath.startsWith(`..${sep}`))
       return { fingerprint: null, error: 'game is outside the source root' };
+    const overlay =
+      gamePath === '' || gamePath === 'ogm'
+        ? committedOverlayDirectory(
+            (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', timeout: 60_000 }),
+            head,
+            '',
+          )
+        : '';
+    const packagePath = overlay || gamePath;
     const source = join(scratch, 'source'),
       output = join(scratch, 'output');
     mkdirSync(source);
     mkdirSync(output);
-    await extract(root, head, sourcePaths(root, head, gamePath), source, abort.signal);
+    await extract(root, head, sourcePaths(root, head, overlay ? '' : gamePath), source, abort.signal);
     step = 'source symlink check';
     rejectEscapingLinks(realpathSync(source));
     step = 'pnpm store lookup';
     /* Off the source's filesystem pnpm silently uses a per-disk store (/tmp/.pnpm-store), so pin the source's own. */
-    const store = (await run('pnpm', ['store', 'path'], root, 60_000, abort.signal)).trim();
+    const store = (await run('pnpm', ['store', 'path'], join(root, overlay), 60_000, abort.signal)).trim();
     step = 'offline dependency install';
     await run(
       'pnpm',
-      ['install', '--frozen-lockfile', '--offline', '--ignore-scripts', '--store-dir', store],
-      source,
+      [
+        'install',
+        '--frozen-lockfile',
+        '--offline',
+        '--ignore-scripts',
+        '--store-dir',
+        store,
+        ...(overlay ? ['--ignore-workspace'] : []),
+      ],
+      join(source, overlay),
       600_000,
       abort.signal,
     );
@@ -317,7 +335,7 @@ export async function verifyLocalBuild(
     await run(
       'pnpm',
       ['--config.enable-pre-post-scripts=false', 'run', 'build', '--outDir', output],
-      join(source, gamePath),
+      join(source, packagePath),
       600_000,
       abort.signal,
     );

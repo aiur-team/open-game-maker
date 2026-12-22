@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 
-import type { EditorCategory, GameManifest } from '@ogm/contracts/browser';
+import type { ControlDecl, EditorCategory, GameManifest } from '@ogm/contracts/browser';
 
 import type { EditorSessionState } from '../session';
 import { EditorShell } from './EditorShell';
@@ -45,7 +45,8 @@ export const testCategories: EditorCategory[] = [
   },
 ];
 
-const controls = [
+/** The game's own controls those categories name. */
+export const testControls = [
   {
     id: 'enemy.speed',
     label: 'Enemy speed',
@@ -62,7 +63,7 @@ const controls = [
     widget: { kind: 'asset', assetKind: 'music' },
     default: { id: 'original' },
   },
-];
+] as unknown as ControlDecl[];
 
 /** Media queries as a screen of that size answers them. */
 export function setEditorSize(size: EditorSize) {
@@ -120,7 +121,12 @@ export function renderEditor({
   }));
   const shell: ShellProps = {
     gameId: 'game',
-    manifest: { controls, editorCategories: categories, tools: ['select'], ...manifest } as unknown as GameManifest,
+    manifest: {
+      controls: testControls,
+      editorCategories: categories,
+      tools: ['select'],
+      ...manifest,
+    } as unknown as GameManifest,
     session: sessionStore.getState(),
     sessionStore,
     bar: { disabled: false, playing: false, onPlay: vi.fn(), onEdit: vi.fn(), saved: 'Saved', ...bar },

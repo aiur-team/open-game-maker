@@ -1,6 +1,6 @@
 import { JobPlan } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
@@ -9,20 +9,11 @@ import { listRecent, shownInChat } from '../build-chat/store.js';
 import { findJobRow, type JobRow } from '../jobs/repo.js';
 import { isTerminal } from '../jobs/state.js';
 import type { TaskFacts } from './adapter.js';
-
-function existingBranch(deps: AppDeps, gameId: string, branch: string): string | undefined {
-  if (branch === 'main') return branch;
-  const row = deps.db
-    .select({ name: schema.branches.name })
-    .from(schema.branches)
-    .where(and(eq(schema.branches.gameId, gameId), eq(schema.branches.id, branch)))
-    .get();
-  return row ? (row.name === 'main' ? 'main' : branch) : undefined;
-}
+import { conversationBranch } from './branch.js';
 
 export function canonicalBranch(deps: AppDeps, gameId: string, branch: string): string {
-  const canonical = existingBranch(deps, gameId, branch);
-  if (!canonical) throw new HttpError(404, 'branch_not_found');
+  const canonical = conversationBranch(deps.db, gameId, branch);
+  if (canonical === null) throw new HttpError(404, 'branch_not_found');
   return canonical;
 }
 
@@ -36,8 +27,8 @@ export function conversationTask(
   const job = findJobRow(deps.db, jobId);
   if (job.gameId !== gameId) throw new HttpError(404, 'job_not_found');
   // A deleted version still has a history. Only its exact stored branch can reach it, and it cannot start work.
-  const stored = existingBranch(deps, gameId, job.branchId) ?? job.branchId;
-  const requested = branch === job.branchId ? stored : existingBranch(deps, gameId, branch);
+  const stored = conversationBranch(deps.db, gameId, job.branchId) ?? job.branchId;
+  const requested = branch === job.branchId ? stored : conversationBranch(deps.db, gameId, branch);
   if (stored !== requested) throw new HttpError(404, 'job_not_found');
   if (!isTerminal(job.state)) throw new HttpError(409, 'conversation_job_active');
   return { job, branch: stored };

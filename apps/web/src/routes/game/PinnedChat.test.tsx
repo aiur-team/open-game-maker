@@ -1,0 +1,104 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { AiurComposer } from '../../features/build-chat/AiurComposer';
+import { composerControls, enterComposerText } from '../../features/build-chat/composer.testing';
+import { EditWorkspace, GameEditWorkspace } from './EditWorkspace';
+
+/* What the workspace asks the conversation to call its message field. */
+const placeholder = vi.hoisted(() => vi.fn());
+vi.mock('./EditConversation', () => ({
+  EditConversation: (props: { placeholder?: string }) => {
+    placeholder(props.placeholder);
+    return null;
+  },
+}));
+
+let observed: (() => void)[] = [];
+beforeEach(() => {
+  observed = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(notify: () => void) {
+        observed.push(notify);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const shell = <div className="ogm-board cat ev">Navs</div>;
+const chat = (submitDraft = vi.fn(() => Promise.resolve())) => (
+  <AiurComposer jobId="edit" placeholder="Ask for a change" submitDraft={submitDraft} />
+);
+const sheet = () => document.getElementById('edit-chat')!;
+
+it('pins the message bar under the shell and opens the conversation from its text field', () => {
+  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  expect(screen.getByText('Navs').parentElement).toHaveClass('edit-workspace');
+  expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  expect(sheet()).toBeVisible();
+  expect(sheet()).toHaveClass('library-composer');
+
+  const composer = container.querySelector('aiur-composer');
+  enterComposerText('Make the goblins faster', container);
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).not.toHaveClass('library-composer');
+  expect(screen.getByText('Navs')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Minimise' }));
+  expect(sheet()).toHaveClass('library-composer');
+  /* One field throughout, so the draft, the attachments and a running dictation stay. */
+  expect(container.querySelector('aiur-composer')).toBe(composer);
+  expect(composerControls(container).input).toHaveValue('Make the goblins faster');
+});
+
+it('leaves the conversation folded for the bar’s own buttons', () => {
+  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  fireEvent.click(container.querySelector('aiur-composer')!.shadowRoot!.querySelector('[part="mic"]')!);
+  expect(sheet()).toHaveClass('library-composer');
+});
+
+it('tells the navs the bar’s real height, so they sit above a long draft or an error', () => {
+  const { container } = render(<EditWorkspace shell game={<div />} editor={shell} chat={chat()} />);
+  vi.spyOn(sheet(), 'offsetHeight', 'get').mockReturnValue(96);
+  observed.forEach((notify) => notify());
+  expect(container.querySelector<HTMLElement>('.edit-workspace')!.style.getPropertyValue('--edit-chat-height')).toBe(
+    '96px',
+  );
+});
+
+it('keeps the bar, switched off, where agent edits are not available', async () => {
+  const reason = 'Agent edits are only available on the main version.';
+  const conversation = { gameId: 'game', branchId: 'side', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
+  const workspace = (shown: boolean) => (
+    <GameEditWorkspace
+      editing
+      shell={shown}
+      game={<div />}
+      editor={shell}
+      chatDisabledReason={reason}
+      conversation={conversation as never}
+    />
+  );
+  const { container, rerender } = render(workspace(true));
+  await waitFor(() => expect(composerControls(container).input).toBeDisabled());
+  expect((container.querySelector('aiur-composer') as ComposerElement).getAttribute('placeholder')).toBe(reason);
+  fireEvent.click(composerControls(container).input);
+  expect(sheet()).toHaveClass('library-composer');
+  /* The v1 editor has its own switched-off chat bubble. */
+  rerender(workspace(false));
+  expect(container.querySelector('aiur-composer')).toBeNull();
+});
+
+it('words the shell’s bar as the boards do', () => {
+  const conversation = { gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  expect(placeholder).toHaveBeenLastCalledWith('Ask for a change');
+});
