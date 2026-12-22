@@ -162,13 +162,17 @@ test("a task's chat keeps its text and its live call while the API is away (#382
   await expect(chat).toBeHidden();
 });
 
-/** With a message right behind the title, hiding every message must change nothing from the header down to `last`. */
+/** The title stands in the middle of its bar. With a message right behind it, hiding every message must change nothing
+    from the header down to `last`. */
 async function expectClearHeader(chat: Locator, header: string, last: string, name: string) {
   const log = chat.getByRole('log');
   const title = chat.locator(header).getByRole('heading');
   await expect.soft(title).toHaveText(new RegExp(`^${name}`));
   await expect(chat.getByText(lines[23]!)).toBeVisible();
   const box = async (part: Locator) => (await part.boundingBox())!;
+  // Kevin, 2026-12-22: "center the task title".
+  const middle = async (part: Locator) => box(part).then(({ x, width }) => x + width / 2);
+  expect(Math.abs((await middle(title)) - (await middle(chat.locator(header))))).toBeLessThan(2);
   await expect
     .poll(async () => {
       const [behind, front] = [await box(chat.getByText(lines[4]!)), await box(title)];

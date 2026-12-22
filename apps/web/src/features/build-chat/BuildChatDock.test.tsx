@@ -28,9 +28,11 @@ vi.mock('./jobs', async (importOriginal) => ({
 }));
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
-  // The composer probes live voice and the task's own thread loads on mount; both stay out of the `api` call counts.
+  // The composer probes live voice, and the task's own thread and the header's game load on mount; all stay out of the
+  // `api` call counts.
   api: (path: string, ...args: unknown[]) => {
     if (path === '/voice/token') return Promise.reject(new Error('no voice'));
+    if (path === '/games') return Promise.resolve([]);
     if (path.endsWith('/conversation')) return Promise.resolve({ messages: [], workerUnavailable: false });
     return (path === '/budget/estimate' ? estimateApi : api)(path, ...args);
   },
