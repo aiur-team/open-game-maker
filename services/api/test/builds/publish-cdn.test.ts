@@ -73,31 +73,38 @@ describe('publishing to the asset CDN', () => {
     }
   });
 
-  it('keeps the old version live and fails the job when an upload fails', async () => {
+  it('publishes from this host when the store fails, and names the build whose upload has to be repeated', async () => {
     const { deps, app } = world();
-    const store = new FsCdnTarget(mkdtempSync(join(tmpdir(), 'api-cdn-')));
+    const dir = mkdtempSync(join(tmpdir(), 'api-cdn-'));
+    const store = new FsCdnTarget(dir);
+    const attention = join(dir, 'attention.md');
+    vi.stubEnv('OGM_ASSET_CDN_ATTENTION', attention);
+    const logged: unknown[] = [];
+    deps.log = (entry) => void logged.push(entry);
     deps.assetCdn = store;
     deps.frameRuntimeSource = 'var OGMFrameRuntime = {};';
     completeRun(deps);
-    const first = await upload(app, archiveOf(builtFiles()));
-    expect(first.status).toBe(201);
-    const { buildId: before } = (await first.json()) as { buildId: string };
-    // The same job takes a second build, as a rework would; this time the provider refuses every upload.
-    deps.sqlite.prepare("UPDATE jobs SET state = 'running' WHERE id = ?").run(ids.job);
-    store.put = () => Promise.reject(new Error('provider down'));
-    const second = builtFiles();
-    writeFileSync(join(second, 'index.html'), '<!doctype html><title>Second</title>\n');
+    // The build's own files arrive; the frame's files after them don't.
+    const { runtime } = frameObjects(deps.frameRuntimeSource);
+    const put = store.put.bind(store);
+    store.put = (key, bytes) => (key === runtime.key ? Promise.reject(new Error('provider down')) : put(key, bytes));
 
-    const response = await upload(app, archiveOf(second));
-    expect(response.status).toBe(422);
-    expect(await response.json()).toMatchObject({ state: 'failed', reason: 'cdn_upload_failed' });
-    expect(latestBuildId(deps)).toBe(before);
-    expect(jobState(deps)).toBe('failed');
-    expect(deps.db.select().from(schema.builds).all()).toEqual([
-      expect.objectContaining({ id: before, status: 'tested' }),
-      expect.objectContaining({ status: 'failed' }),
-    ]);
-    expect(readdirSync(join(deps.config.gamesRoot, ids.game))).toEqual([before]);
+    const response = await upload(app, archiveOf(builtFiles()));
+    expect(response.status).toBe(201);
+    const { buildId } = (await response.json()) as { buildId: string };
+    expect(latestBuildId(deps)).toBe(buildId);
+    expect(logged).toContainEqual({
+      event: 'cdn_upload_incomplete',
+      gameId: ids.game,
+      buildId,
+      reason: 'cdn_upload_failed',
+    });
+    expect(readFileSync(attention, 'utf8')).toMatch(
+      new RegExp(`HS_ATTENTION asset-cdn: ${buildId} .*repeat its upload\\n$`, 'u'),
+    );
+    // Half an upload never counts as there: the games Worker finds a build only by its ref.
+    expect(await store.head(buildRefKey(ids.game, buildId))).toBeNull();
+    expect(readdirSync(join(deps.config.gamesRoot, ids.game, buildId))).not.toContain('.ogm-cdn-frame');
   });
 
   it('refuses to publish without the CDN when the R2 setup is incomplete, keeping the old version live', async () => {

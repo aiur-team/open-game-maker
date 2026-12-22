@@ -22,8 +22,14 @@ checksum back.
 
 When a store is configured in `api.env`, every publish (`gm publish`, `ogm-publish`, builder uploads) reads the
 build's `assets/cache-plan.json`, uploads each referenced object the store lacks, then HEADs every referenced object and
-checks its size and SHA-256. Only then does the branch point at the new build. A failed upload or HEAD fails the job
-with `cdn_<code>` (for example `cdn_upload_failed`) and the previous build stays live.
+checks its size and SHA-256. Only then does the branch point at the new build. A HEAD or PUT that ends in a network
+error, 429 or 5xx is repeated three times, after 0.5, 2 and 8 seconds.
+
+If the store still fails, the build goes live anyway and this host serves it. The build's ref goes up last, so the games
+Worker never sees a partly uploaded build. The API logs `cdn_upload_incomplete` with the build and `cdn_<code>`, and adds
+a line to the file `OGM_ASSET_CDN_ATTENTION` names; repeat that build's upload. A build that is wrong in itself (a
+missing or changed file, an unreadable plan), a missing frame runtime or a wrong CDN setup still fails the job with
+`cdn_<code>`, and the previous build stays live.
 
 After the objects verify, publish uploads the build's manifest (`{"version":1,"entries":[{path, sha256, size, key}]}`, one
 entry per cache-plan entry) at `<sha256>.json`, HEAD-verifies it, and writes its key to the build's
