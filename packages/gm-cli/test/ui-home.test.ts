@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { greyBox, pictureSize, publicText, sha256 } from '../../../scripts/design/public-copy.mjs';
-import { addDesign, isApproved, problems, readDesign } from '../../../scripts/design/ui-home.mjs';
+import { addDesign, approve, isApproved, problems, readDesign } from '../../../scripts/design/ui-home.mjs';
 
 const repo = resolve(import.meta.dirname, '../../..');
 let root: string;
@@ -57,7 +57,14 @@ test('hand-edited code and paid art are reported', () => {
   writeFileSync(join(root, 'prototypes/ui/menu/prototype.html'), page(paidPicture()));
   expect(problems(root)).toEqual([
     'menu: the code changed, its version did not',
-    'menu: no pages',
     "menu: prototype.html holds a picture or address that isn't public",
   ]);
+});
+
+test('an approval needs his words, and an approved design needs its stills', () => {
+  addDesign('menu', { html: '<p>one</p>', title: 'Menu', source: { url: 'x' }, date: '2026-12-22' }, root);
+  expect(problems(root)).toEqual([]);
+  expect(() => approve('menu', { words: '', url: 'https://example.com' }, root)).toThrow("Kevin's words");
+  approve('menu', { words: 'yes', url: 'https://example.com' }, root);
+  expect(problems(root)).toEqual(['menu: no still stills/main-390x844.jpg', 'menu: no still stills/main-1440x900.jpg']);
 });

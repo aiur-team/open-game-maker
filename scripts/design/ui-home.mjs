@@ -5,6 +5,7 @@
  *
  *   node scripts/design/ui-home.mjs add <screen> --file <html>  copy a design in, made public (public-copy.mjs)
  *   node scripts/design/ui-home.mjs stills <screen>             draw a still per page and size (needs Playwright)
+ *   node scripts/design/ui-home.mjs approve <screen> --words <his words> --url <link>
  *   node scripts/design/ui-home.mjs check                       fail on a design that is incomplete or not public
  *
  * An approval counts only for the version it names. A changed design keeps the old approval and is unapproved.
@@ -16,7 +17,7 @@ import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { publicText, sha256 } from './public-copy.mjs';
+import { publicBytes, publicText, sha256 } from './public-copy.mjs';
 
 export const HOME = 'prototypes/ui';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -41,25 +42,59 @@ export function versionOf(screen, design, root = ROOT) {
   );
 }
 
+/** A design starts with its opening page; list its other pages and states when Kevin is asked about them. */
+const FIRST_PAGE = [{ name: 'main', shows: 'As it opens', sizes: ['390x844', '1440x900'] }];
+
 export const isApproved = (design) => design.approval?.version === design.version;
 export const stillFile = (page, size) => `stills/${page.name}-${size}.jpg`;
 
-/** Puts one design file into its folder. Its pages and approval stay; only the version follows the code. */
-export function addDesign(screen, { html, title, ticket, source, date }, root = ROOT) {
+const TEXT = /\.(html|css|js|mjs|json|svg|txt)$/;
+
+/** One file as this public repository may hold it. */
+export function publicFile(path, bytes, own) {
+  if (!TEXT.test(path)) return publicBytes(bytes, own);
+  const { text, grey } = publicText(bytes.toString('utf8'), own);
+  return { bytes: Buffer.from(text), grey };
+}
+
+/**
+ * Puts a design's page, and any files it loads, into its folder. Its pages and approval stay; the version follows the
+ * code. `html` may be left out when only other files changed.
+ */
+export function addDesign(screen, { html, others = new Map(), title, ticket, source, date }, root = ROOT) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(screen)) throw new Error(`not a screen name: ${screen}`);
   const folder = join(root, HOME, screen);
-  mkdirSync(folder, { recursive: true });
-  const { text, grey } = publicText(html, ownPictures(root));
-  writeFileSync(join(folder, 'prototype.html'), text);
+  const own = ownPictures(root);
+  let grey = 0;
+  const put = (path, bytes) => {
+    const result = publicFile(path, bytes, own);
+    grey += Number(result.grey);
+    const place = resolve(folder, path);
+    if (!place.startsWith(`${folder}/`)) throw new Error(`path leaves the design: ${path}`);
+    mkdirSync(dirname(place), { recursive: true });
+    writeFileSync(place, result.bytes);
+  };
+  if (html != null) put('prototype.html', Buffer.from(html));
+  for (const [path, bytes] of others) put(path, bytes);
   const file = join(folder, 'design.json');
-  const old = existsSync(file) ? readJson(file) : { approval: null, pages: [] };
+  const old = existsSync(file) ? readJson(file) : { approval: null, code: ['prototype.html'], pages: FIRST_PAGE };
   const given = Object.fromEntries(
     Object.entries({ title, ticket, source, date }).filter(([, value]) => value != null),
   );
-  const design = { ...old, ...given, code: ['prototype.html'] };
+  const design = { ...old, ...given, code: [...new Set([...old.code, ...others.keys()])] };
   design.version = versionOf(screen, design, root);
   writeJson(file, design);
   return { design, grey, changed: design.version !== old.version };
+}
+
+/** Records Kevin's approval, for the version in this repository and no other. */
+export function approve(screen, { words, url, date }, root = ROOT) {
+  if (!words || !url) throw new Error("an approval needs Kevin's words and their link");
+  const design = readDesign(screen, root);
+  if (versionOf(screen, design, root) !== design.version)
+    throw new Error(`${screen}: the code is not the recorded version`);
+  design.approval = { version: design.version, date: date ?? new Date().toISOString().slice(0, 10), words, url };
+  writeJson(join(root, HOME, screen, 'design.json'), design);
 }
 
 /** What is wrong with the designs in the repository, one line each. */
@@ -80,7 +115,7 @@ export function problems(root = ROOT) {
     if (!design.pages.length) found.push(`${screen}: no pages`);
     for (const page of design.pages)
       for (const size of page.sizes)
-        if (!existsSync(join(folder, stillFile(page, size))))
+        if (isApproved(design) && !existsSync(join(folder, stillFile(page, size))))
           found.push(`${screen}: no still ${stillFile(page, size)}`);
     for (const file of design.code) {
       const text = readFileSync(join(folder, file), 'utf8');
@@ -145,7 +180,7 @@ async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(
-      ['file', 'title', 'ticket', 'source', 'date'].map((name) => [name, { type: 'string' }]),
+      ['file', 'title', 'ticket', 'source', 'date', 'words', 'url'].map((name) => [name, { type: 'string' }]),
     ),
   });
   const [command, screen] = positionals;
@@ -157,6 +192,9 @@ async function main() {
       source: values.source && { url: values.source },
     });
     process.stdout.write(`${HOME}/${screen} version ${design.version}, ${grey} pictures, clips and sounds greyed\n`);
+  } else if (command === 'approve' && screen) {
+    approve(screen, values);
+    await drawStills(screen);
   } else if (command === 'stills' && screen) await drawStills(screen);
   else if (command === 'check') {
     const found = problems();
@@ -164,7 +202,9 @@ async function main() {
     if (found.length) process.exitCode = 1;
     else process.stdout.write(`${screens().length} designs complete and public\n`);
   } else {
-    process.stderr.write('usage: ui-home.mjs add <screen> --file <html> | stills <screen> | check\n');
+    process.stderr.write(
+      'usage: ui-home.mjs add <screen> --file <html> | stills <screen> | approve <screen> --words … --url … | check\n',
+    );
     process.exitCode = 2;
   }
 }
