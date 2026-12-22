@@ -105,13 +105,15 @@ function Ghost({
   aim: PagePoint;
   refused?: boolean;
 }) {
-  const stage = useEditorShell().editor.compareRoot?.getBoundingClientRect();
+  const stage = useEditorShell().editor.compareRoot;
+  // The layer is inside the stage's border.
+  const { left, top } = stage?.getBoundingClientRect() ?? { left: 0, top: 0 };
   return (
     <div
       className="gst"
       data-refused={refused || undefined}
       aria-hidden="true"
-      style={{ left: aim.x - (stage?.left ?? 0), top: aim.y - (stage?.top ?? 0) }}
+      style={{ left: aim.x - left - (stage?.clientLeft ?? 0), top: aim.y - top - (stage?.clientTop ?? 0) }}
     >
       <svg viewBox="0 0 100 50">
         <polygon

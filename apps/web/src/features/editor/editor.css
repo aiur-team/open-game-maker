@@ -325,8 +325,19 @@ body:has(.studio-back-button, .scene-strip-toggle) .ogm-editor-picker-back {
 
 .ogm-glass-sheet.editor-asset-browser {
   top: 29.62dvh;
+  padding-top: 8px;
   pointer-events: auto;
   overflow: hidden;
+}
+
+.editor-asset-browser-grab {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  margin-bottom: 8px;
+  border-radius: 3px;
+  background: var(--catalogue-flag-handle);
+  flex: none;
 }
 
 @media (max-height: 540px) {

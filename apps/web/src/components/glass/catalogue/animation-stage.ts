@@ -88,6 +88,7 @@ export class AnimationStage {
   private center = new THREE.Vector3();
   private size = new THREE.Vector3(1, 1, 1);
   private floor?: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  private side?: THREE.Vector3;
 
   private releaseRig(): void {
     this.mixer?.stopAllAction();
@@ -256,8 +257,20 @@ export class AnimationStage {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Look from this side, and from far enough to see all of a model of any shape, instead of by the framing. */
+  lookFrom(x: number, y: number, z: number): void {
+    this.side = new THREE.Vector3(x, y, z).normalize();
+  }
+
   private frameCamera(): void {
-    const tangent = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const half = THREE.MathUtils.degToRad(this.camera.fov / 2);
+    if (this.side) {
+      this.camera.position.copy(this.center).addScaledVector(this.side, this.size.length() / 2 / Math.sin(half));
+      this.camera.lookAt(this.center);
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+    const tangent = Math.tan(half);
     const distance = Math.max(
       this.size.y / (2 * tangent),
       this.size.x / (2 * tangent * this.camera.aspect),

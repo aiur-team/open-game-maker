@@ -10,7 +10,7 @@ vi.mock('../../../lib/api/session', () => ({
 }));
 const stage = vi.hoisted(() => ({
   load: vi.fn(async () => undefined),
-  setRotation() {},
+  lookFrom() {},
   render: vi.fn(),
   dispose() {},
 }));
@@ -20,7 +20,17 @@ vi.mock('../../../components/glass/catalogue/animation-stage', () => ({
   },
 }));
 
-const drawing = { clearRect: vi.fn(), drawImage: vi.fn() };
+/** A model fills 40 by 80 pixels of its canvas, from (100, 20) on. */
+function model(width: number, height: number) {
+  const data = new Uint8ClampedArray(4 * width * height);
+  for (let y = 20; y < 100; y += 1) data.fill(255, 4 * (y * width + 100), 4 * (y * width + 140));
+  return { data };
+}
+const drawing = {
+  clearRect: vi.fn(),
+  drawImage: vi.fn(),
+  getImageData: (_x: number, _y: number, width: number, height: number) => model(width, height),
+};
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
@@ -102,10 +112,13 @@ describe('the arena', () => {
 
 describe('a card carried by a finger', () => {
   it('lifts after a long press, folds the tools, and lands above the finger as the one selected thing', async () => {
-    const editor = openEditor();
+    const editor = openEditor({ onAttachAssets: vi.fn() });
     act(() => editor.sessionStore.getState().setTool('trash'));
     const finger = await lift();
+    // V2PlaceDrag: only faded in its ring, and nothing new in the header.
     expect(scout()).toHaveClass('lift');
+    expect(scout()).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Attach to the chat' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Select tool, show the tools' })).toBeVisible();
 
     finger.move(200, 283);
@@ -274,10 +287,12 @@ describe('a picked card', () => {
     const editor = openEditor();
     fireEvent.click(scout());
     vi.spyOn(surface(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 44, 400, 800));
+    const border = vi.spyOn(editor.stage, 'clientLeft', 'get').mockReturnValue(3);
     fireEvent.pointerMove(surface(), { pointerType: 'mouse', clientX: 40, clientY: 84 });
-    expect(ghost()).toHaveStyle({ left: '40px', top: '40px' });
+    expect(ghost()).toHaveStyle({ left: '37px', top: '40px' });
     fireEvent.pointerLeave(surface());
     expect(ghost()).toBeNull();
+    border.mockRestore();
     fireEvent.keyDown(surface(), { key: 'ArrowRight' });
     expect(parseFloat(ghost()!.style.left)).toBeCloseTo(220);
     expect(parseFloat(ghost()!.style.top)).toBeCloseTo(400);
@@ -367,10 +382,12 @@ describe('what is in hand', () => {
       'Idle_A',
       expect.stringMatching(/scout\.glb$/),
     );
+    // It is as large as what there is to see, with the air of the boards' pictures.
+    expect(held()!.querySelector('canvas')).toMatchObject({ width: 48, height: 88 });
     drawing.drawImage.mockClear();
     await wait(100);
     expect(stage.render.mock.lastCall).toEqual([expect.any(Number), true]);
-    expect(drawing.drawImage).toHaveBeenCalled();
+    expect(drawing.drawImage).toHaveBeenLastCalledWith(expect.anything(), -96, -16);
   });
 
   it('is the sprite’s own idle frames, cut from the sheet however large it is served', async () => {

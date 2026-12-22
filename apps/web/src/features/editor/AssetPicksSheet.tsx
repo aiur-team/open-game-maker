@@ -35,6 +35,7 @@ export function AssetPicksSheet({
         <CatalogueIcon name="back" size={18} />
       </GlassOrb>
       <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
+        <div className="editor-asset-browser-grab" aria-hidden="true" />
         <AssetBrowser
           surface="picks"
           game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}

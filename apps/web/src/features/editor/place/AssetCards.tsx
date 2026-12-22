@@ -16,7 +16,7 @@ import { useCardDrag } from './use-card-drag';
  * of the catalogue. Tap one to pick it, or carry it onto the canvas.
  */
 export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>) {
-  const { gameId, size } = useEditorShell();
+  const { gameId, size, dragging } = useEditorShell();
   const attach = useAttach();
   const target = usePlaceTarget();
   const drag = useCardDrag(target);
@@ -38,7 +38,7 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
   return (
     <>
       <PanelTools>
-        {attach && picked ? (
+        {attach && picked && !dragging ? (
           <GlassBoardButton
             className="gb round msg"
             aria-label="Attach to the chat"
@@ -126,7 +126,7 @@ function AssetCard({
       <GlassBoardButton
         className={lifted ? 'tile ab-asset lift' : 'tile ab-asset'}
         aria-label={label}
-        aria-pressed={picked}
+        aria-pressed={picked && !lifted}
         disabled={disabled}
         onPointerDown={onPress}
         onClick={onClick}

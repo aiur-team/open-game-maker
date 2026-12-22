@@ -14,12 +14,10 @@ export type Figure = {
   paint(context: CanvasRenderingContext2D, seconds: number): void;
 };
 
-/** The catalogue pictures a model from its front right and a little above (packages/asset-previews/src/page.ts). */
-const TURN = -Math.PI / 4;
-const FRAMING = 1.1;
-const ELEVATION = 1;
-/** Twice the size it is shown at, for sharp screens. */
-const MODEL_PX = 156;
+/** The side the catalogue pictures a model from (packages/asset-previews/src/page.ts). */
+const SIDE = [1, 0.8, 1] as const;
+/** The air around the boards' pictures of a thing, as a part of its size. */
+const AIR = 0.05;
 
 const lasting = { staleTime: 300_000, retry: false } as const;
 
@@ -63,19 +61,22 @@ export function useFigure(
     const model = async (canvas: HTMLCanvasElement, source: string): Promise<Figure | undefined> => {
       const { AnimationStage } = await import('../../../components/glass/catalogue/animation-stage');
       if (!live) return undefined;
-      const view = (stage.current ??= new AnimationStage(canvas, FRAMING, 0, ELEVATION));
+      const view = (stage.current ??= new AnimationStage(canvas));
+      view.lookFrom(...SIDE);
       const idle = rigged ? idleClip(asset.rigId, animations) : undefined;
       const still = async () => (live ? view.load(source, undefined, undefined, resources(asset)) : undefined);
       await (idle ? view.load(idle.source, idle.name, source).catch(still) : still());
-      return {
-        width: MODEL_PX,
-        height: MODEL_PX,
-        paint(context, seconds) {
-          view.setRotation(TURN);
-          view.render(seconds, true);
-          context.drawImage(canvas, 0, 0, MODEL_PX, MODEL_PX);
-        },
-      };
+      const area = live ? extent(canvas, (seconds) => view.render(seconds, true)) : undefined;
+      return (
+        area && {
+          width: area.width,
+          height: area.height,
+          paint(context, seconds) {
+            view.render(seconds, true);
+            context.drawImage(canvas, -area.x, -area.y);
+          },
+        }
+      );
     };
     const source = catalogueMediaUrl(asset.previews.source);
     const figure = asset.kind === 'model' && source && studio.current ? model(studio.current, source) : sprite(asset);
@@ -90,6 +91,29 @@ export function useFigure(
     };
   }, [asset, animations, rigged, ready, studio]);
   return loaded?.id === id ? loaded?.figure : undefined;
+}
+
+/** What a model fills of the canvas while it idles, with its air. Nothing when there is nothing to see. */
+function extent(canvas: HTMLCanvasElement, render: (seconds: number) => void) {
+  // The canvas has its size from the first render on.
+  render(0);
+  const { width, height } = canvas;
+  const seen = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!;
+  for (let seconds = 0; seconds < 2; seconds += 0.25) {
+    render(seconds);
+    seen.drawImage(canvas, 0, 0);
+  }
+  const { data } = seen.getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [Infinity, Infinity, 0, 0];
+  for (let index = 0; index < data.length / 4; index += 1) {
+    if (!data[index * 4 + 3]) continue;
+    const [x, y] = [index % width, Math.floor(index / width)];
+    [left, top] = [Math.min(left, x), Math.min(top, y)];
+    [right, bottom] = [Math.max(right, x + 1), Math.max(bottom, y + 1)];
+  }
+  if (right === 0) return undefined;
+  const air = Math.round(AIR * Math.max(right - left, bottom - top));
+  return { x: left - air, y: top - air, width: right - left + 2 * air, height: bottom - top + 2 * air };
 }
 
 const resources = (asset: Asset) =>

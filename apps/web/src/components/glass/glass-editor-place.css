@@ -56,6 +56,7 @@
   height: 78px;
   translate: -50% -50%;
   display: grid;
+  grid: 100% / 100%;
   place-items: center;
   color: var(--acc);
   filter: drop-shadow(var(--place-art-1));
@@ -67,11 +68,11 @@
 }
 
 /* Over the game, under the root of glass-editor-canvas.css: the mark on the spot, and the message button of a placed
-   thing. Models are drawn on .studio and copied; it has a size, and nobody sees it. */
+   thing. Models are drawn on .studio and copied from there: nobody sees it, and it is larger than they are shown. */
 .ev-canvas .studio {
   position: absolute;
-  width: 78px;
-  height: 78px;
+  width: 156px;
+  height: 156px;
   visibility: hidden;
 }
 .ev-canvas .gst {
@@ -102,8 +103,9 @@
 }
 .ev-canvas .gst :is(img, canvas) {
   width: 70%;
-  aspect-ratio: 1;
+  height: 88%;
   object-fit: contain;
+  object-position: bottom;
 }
 :is(.ev .held, .ev-canvas .gst) .px {
   image-rendering: pixelated;
