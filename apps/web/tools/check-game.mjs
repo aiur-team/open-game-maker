@@ -57,18 +57,135 @@ async function comparePictures([a, b]) {
   return { spread: Math.sqrt(Math.max(0, squares / count - (sum / count) ** 2)), changed: changed / count };
 }
 
+/** What the page gets of the game's files, and every request that the app's servers refuse. */
+function watch(page) {
+  const files = [];
+  const refused = new Set();
+  const settled = new Set();
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    const { pathname } = url;
+    if (response.status() >= 400 && /^\/(?:api|auth|blobs|g|a|d|frame-bootstrap)\//u.test(pathname))
+      refused.add(`HTTP ${response.status()} ${pathname}`);
+    if (!response.ok() || !(THROUGH_API.test(pathname) || GAME_FILE.test(pathname))) return;
+    const file = { url, bytes: 0, cache: response.headers()['cache-control'] ?? '' };
+    files.push(file);
+    const sizing = response
+      .finished()
+      .then(() => response.request().sizes())
+      .then(({ responseBodySize }) => void (file.bytes = responseBodySize))
+      .catch(() => undefined)
+      .finally(() => settled.delete(sizing));
+    settled.add(sizing);
+  });
+  return {
+    files,
+    async bytes() {
+      await Promise.all(settled);
+      return files.reduce((sum, file) => sum + file.bytes, 0);
+    },
+    failure(what) {
+      const reasons = [...refused].slice(0, 5);
+      return new Error([what, ...(reasons.length ? [`refused: ${reasons.join(', ')}`] : [])].join('; '));
+    },
+  };
+}
+
+/** Opens the game's page and waits until the game runs. Returns how long that took. */
+async function openGame(page, address, openMs, failure) {
+  const failed = page.getByRole('button', { name: 'Try again' }).or(page.getByText(/^This game isn’t available/u));
+  const started = Date.now();
+  await page.goto(address, { waitUntil: 'domcontentloaded' });
+  for (let failedAt; ; await delay(250)) {
+    if (await failed.first().isVisible()) failedAt ??= Date.now();
+    else failedAt = undefined;
+    if (failedAt && Date.now() - failedAt > FAILED_MS)
+      throw failure(`the game does not open: the app says "${(await failed.first().innerText()).trim()}"`);
+    const loading = await page.locator('.game-loading-layer:not(.is-done)').count();
+    if (!failedAt && !loading && (await page.locator('.game-frame iframe').count())) return Date.now() - started;
+    if (Date.now() - started > openMs) throw failure(`the game does not open: still loading after ${openMs / 1000} s`);
+  }
+}
+
+/** Presses the buttons that lead from the title into play. */
+async function pressTaps(page, picture, taps, failure) {
+  for (const text of taps) {
+    const place = /^@(0(?:\.\d+)?|1),(0(?:\.\d+)?|1)$/u.exec(text);
+    const press = place
+      ? clickAt(picture, Number(place[1]), Number(place[2]))
+      : page
+          .frameLocator('.game-frame iframe')
+          .getByText(text, { exact: true })
+          .filter({ visible: true })
+          .first()
+          .click();
+    await press.catch(() => {
+      throw failure(`the game has no "${text}" to press`);
+    });
+    await delay(1_500);
+  }
+}
+
+async function clickAt(picture, x, y) {
+  const { width, height } = await picture.boundingBox();
+  await picture.click({ position: { x: width * x, y: height * y } });
+}
+
+/** The game has to draw something, and one input has to change more of the picture than the game does by itself. */
+async function playGame(page, picture, failure, say) {
+  const lab = await page.context().newPage();
+  let before;
+  const look = async () => {
+    const now = (await picture.screenshot()).toString('base64');
+    const compared = before && (await lab.evaluate(comparePictures, [before, now]));
+    before = now;
+    return compared;
+  };
+  await look();
+  let [idle, spread] = [0, 0];
+  for (let window = 0; window < 3; window += 1) {
+    await delay(800);
+    const seen = await look();
+    [idle, spread] = [Math.max(idle, seen.changed), Math.max(spread, seen.spread)];
+  }
+  if (spread < 2) throw failure('the game draws nothing: its picture is one flat colour');
+  say('PASS it draws a picture');
+  for (const input of INPUTS) {
+    if (input === 'click') await clickAt(picture, 0.5, 0.5);
+    else await page.keyboard.press(input, { delay: 300 });
+    await delay(500);
+    const { changed } = await look();
+    if (changed < ANSWER_SHARE || changed <= OVER_IDLE * idle) continue;
+    const percent = (share) => `${(share * 100).toFixed(1)} %`;
+    say(`PASS it answers (${input}: ${percent(changed)} of the picture, ${percent(idle)} by itself)`);
+    return;
+  }
+  throw failure(`the game does not answer: ${INPUTS.join(', ')} changed nothing it does not do by itself`);
+}
+
+/** The agreed rules for a published game's files (#3308). */
+async function checkDelivery(seen, openAgain, say) {
+  const { files } = seen;
+  const byApi = files.find(({ url }) => THROUGH_API.test(url.pathname));
+  if (byApi) throw new Error(`a game file came through the API: ${byApi.url.origin}${byApi.url.pathname}`);
+  if (!files.length)
+    throw new Error("no game file was seen, so the check does not know this app's way of loading games");
+  const stale = files.find(
+    ({ url, cache }) => HASHED.test(url.pathname) && !/max-age=31536000.*immutable/u.test(cache),
+  );
+  if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
+  say('PASS no file came through the API, and hashed files are kept for good');
+  const first = await seen.bytes();
+  await openAgain();
+  await delay(3_000);
+  const again = (await seen.bytes()) - first;
+  if (again > first * AGAIN_SHARE)
+    throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
+  say(`PASS a second visit downloads ${megabytes(again)}`);
+}
+
 /** Throws on the first thing a player would notice. `say` gets one line per step. */
-export async function checkGame({
-  origin,
-  game,
-  cookie,
-  taps = [],
-  delivery = false,
-  launch = {},
-  context: extra = {},
-  openMs = OPEN_MS,
-  say,
-}) {
+export async function checkGame({ origin, game, cookie, taps = [], delivery, launch, context: extra, openMs, say }) {
   const browser = await chromium.launch(launch);
   try {
     const context = await browser.newContext({
@@ -79,131 +196,19 @@ export async function checkGame({
     context.setDefaultTimeout(STEP_MS);
     await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
     const page = await context.newPage();
-    const lab = await context.newPage();
-    let files = [];
-    const refused = new Map();
-    const settled = new Set();
-    page.on('response', (response) => {
-      const url = new URL(response.url());
-      const { pathname } = url;
-      if (response.status() >= 400 && /^\/(?:api|auth|blobs|g|a|d|frame-bootstrap)\//u.test(pathname))
-        refused.set(
-          `HTTP ${response.status()} ${pathname}`,
-          (refused.get(`HTTP ${response.status()} ${pathname}`) ?? 0) + 1,
-        );
-      if (!response.ok() || !(THROUGH_API.test(pathname) || GAME_FILE.test(pathname))) return;
-      const file = { url, bytes: 0, cache: response.headers()['cache-control'] ?? '' };
-      files.push(file);
-      const sizing = response
-        .finished()
-        .then(() => response.request().sizes())
-        .then(({ responseBodySize }) => void (file.bytes = responseBodySize))
-        .catch(() => undefined)
-        .finally(() => settled.delete(sizing));
-      settled.add(sizing);
-    });
-    const failure = (what) => {
-      const reasons = [...refused.keys()].slice(0, 5);
-      return new Error([what, ...(reasons.length ? [`refused: ${reasons.join(', ')}`] : [])].join('; '));
-    };
-
-    const failed = page.getByRole('button', { name: 'Try again' }).or(page.getByText(/^This game isn’t available/u));
-    const open = async () => {
-      const started = Date.now();
-      await page.goto(`${origin}/g/${encodeURIComponent(game)}`, { waitUntil: 'domcontentloaded' });
-      for (let failedAt; ; await delay(250)) {
-        if (await failed.first().isVisible()) failedAt ??= Date.now();
-        else failedAt = undefined;
-        if (failedAt && Date.now() - failedAt > FAILED_MS)
-          throw failure(`the game does not open: the app says "${(await failed.first().innerText()).trim()}"`);
-        const loading = await page.locator('.game-loading-layer:not(.is-done)').count();
-        if (!failedAt && !loading && (await page.locator('.game-frame iframe').count())) return Date.now() - started;
-        if (Date.now() - started > openMs)
-          throw failure(`the game does not open: still loading after ${openMs / 1000} s`);
-      }
-    };
+    const seen = watch(page);
+    const open = () => openGame(page, `${origin}/g/${encodeURIComponent(game)}`, openMs ?? OPEN_MS, seen.failure);
     say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
-
     const picture = page.locator('.game-frame');
-    const shot = async () => (await picture.screenshot()).toString('base64');
-    const frame = page.frameLocator('.game-frame iframe');
-    for (const text of taps) {
-      const place = /^@(0(?:\.\d+)?|1),(0(?:\.\d+)?|1)$/u.exec(text);
-      const box = place && (await picture.boundingBox());
-      const press = place
-        ? picture.click({ position: { x: box.width * Number(place[1]), y: box.height * Number(place[2]) } })
-        : frame.getByText(text, { exact: true }).filter({ visible: true }).first().click();
-      await press.catch(() => {
-        throw failure(`the game has no "${text}" to press`);
-      });
-      await delay(1_500);
-    }
-
-    // How much the picture moves by itself, so that an animation does not pass for an answer.
-    let before = await shot();
-    let idle = 0;
-    let spread = 0;
-    for (let window = 0; window < 3; window += 1) {
-      await delay(800);
-      const now = await shot();
-      const compared = await lab.evaluate(comparePictures, [before, now]);
-      [before, idle, spread] = [now, Math.max(idle, compared.changed), Math.max(spread, compared.spread)];
-    }
-    if (spread < 2) throw failure('the game draws nothing: its picture is one flat colour');
-    say('PASS it draws a picture');
-
-    let answered;
-    for (const input of INPUTS) {
-      if (input === 'click') await picture.click({ position: await middle(picture) });
-      else await page.keyboard.press(input, { delay: 300 });
-      await delay(500);
-      const now = await shot();
-      const { changed } = await lab.evaluate(comparePictures, [before, now]);
-      before = now;
-      if (changed >= ANSWER_SHARE && changed > OVER_IDLE * idle) {
-        answered = `${input}: ${(changed * 100).toFixed(1)} % of the picture, ${(idle * 100).toFixed(1)} % by itself`;
-        break;
-      }
-    }
-    if (!answered)
-      throw failure(`the game does not answer: ${INPUTS.join(', ')} changed nothing it does not do by itself`);
-    say(`PASS it answers (${answered})`);
-
-    const total = async () => {
-      await Promise.all(settled);
-      return files.reduce((sum, file) => sum + file.bytes, 0);
-    };
-    const first = await total();
-    const from = Object.entries(Object.groupBy(files, ({ url }) => url.origin)).map(
-      ([o, list]) => `${list.length} from ${o}`,
-    );
-    say(`files: ${from.join(', ') || 'none'} (${megabytes(first)})`);
-    if (!delivery) return;
-
-    const byApi = files.find(({ url }) => THROUGH_API.test(url.pathname));
-    if (byApi) throw new Error(`a game file came through the API: ${byApi.url.origin}${byApi.url.pathname}`);
-    if (!files.length)
-      throw new Error("no game file was seen, so the check does not know this app's way of loading games");
-    const stale = files.find(
-      ({ url, cache }) => HASHED.test(url.pathname) && !/max-age=31536000.*immutable/u.test(cache),
-    );
-    if (stale) throw new Error(`a hashed file is not kept for good: ${stale.url.pathname} says "${stale.cache}"`);
-    say('PASS no file came through the API, and hashed files are kept for good');
-    files = [];
-    await open();
-    await delay(3_000);
-    const again = await total();
-    if (again > first * AGAIN_SHARE)
-      throw new Error(`a second visit downloads ${megabytes(again)} of ${megabytes(first)} again`);
-    say(`PASS a second visit downloads ${megabytes(again)}`);
+    await pressTaps(page, picture, taps, seen.failure);
+    await playGame(page, picture, seen.failure, say);
+    const bytes = await seen.bytes();
+    const from = Object.entries(Object.groupBy(seen.files, ({ url }) => url.origin));
+    say(`files: ${from.map(([o, list]) => `${list.length} from ${o}`).join(', ') || 'none'} (${megabytes(bytes)})`);
+    if (delivery) await checkDelivery(seen, open, say);
   } finally {
     await browser.close();
   }
-}
-
-async function middle(locator) {
-  const { width, height } = await locator.boundingBox();
-  return { x: width / 2, y: height / 2 };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

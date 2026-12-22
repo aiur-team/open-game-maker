@@ -190,6 +190,71 @@ test('the public app reads /api and /auth on its origin and every asset byte fro
   }
 });
 
+let session: { name: string; value: string } | undefined;
+/** The check that ogm-railway-deploy runs before a new API stays (#3308), on the test game. Returns what it said. */
+async function deployCheck(openMs?: number): Promise<string[]> {
+  if (!session) {
+    const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
+    try {
+      const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
+      await signInWithLink(await context.newPage(), stack);
+      session = (await sessionCookies(context, stack))[0]!;
+    } finally {
+      await browser.close();
+    }
+  }
+  const { gameId } = await stack.publishGame();
+  const said: string[] = [];
+  await checkGame({
+    origin: stack.appOrigin,
+    game: gameId,
+    cookie: { name: session.name, value: session.value },
+    delivery: true,
+    launch: { args: launchArgs(), proxy: viaEdge() },
+    context: { ignoreHTTPSErrors: true },
+    openMs,
+    say: (line: string) => said.push(line),
+  });
+  return said;
+}
+
+// Runs before anything uploads the game: until then its files come through the API.
+test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
+  test.setTimeout(300_000);
+  await expect(deployCheck()).rejects.toThrow('a game file came through the API');
+  await stack.uploadGame();
+  expect(await deployCheck()).toEqual([
+    expect.stringMatching(/^PASS the game opens/u),
+    'PASS it draws a picture',
+    expect.stringMatching(/^PASS it answers/u),
+    expect.stringMatching(/^files: \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
+    'PASS no file came through the API, and hashed files are kept for good',
+    expect.stringMatching(/^PASS a second visit downloads /u),
+  ]);
+  const back = await stack.switchToProductionApi();
+  try {
+    // #3723: once the production role lets a game open, expect it to play here too.
+    await expect(deployCheck(60_000)).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
+  } finally {
+    await back();
+  }
+});
+
+test('a published game opens and plays with the API from its Railway image', async () => {
+  // eslint-disable-next-line no-restricted-properties
+  test.skip(!process.env.OGM_DELIVERY_DRY_RUN, 'ops/bin/ogm-delivery-dry-run runs this: it builds two images');
+  test.setTimeout(900_000);
+  // The first check signs a player in and publishes the game, so that both are in the copy of the data.
+  await deployCheck().catch(() => undefined);
+  await stack.uploadGame();
+  const back = await stack.switchToProductionApi(true);
+  try {
+    await deployCheck();
+  } finally {
+    await back();
+  }
+});
+
 // #3324: with the build on Cloudflare, the games host and the API serve none of its bytes, and the device keeps them.
 // OGM_GAMES_WORKER_BUILD=<a game's dist> runs the same check on a real game (docs/ops/asset-cdn.md).
 // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture dependencies to be destructured.
@@ -243,53 +308,6 @@ test('a published game comes from the games Worker alone, and a second visit dow
     } finally {
       await browser.close();
     }
-  }
-});
-
-// ogm-railway-deploy runs this check before a new API stays (#3308). The app, the game and the data are always the same.
-test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
-  test.setTimeout(300_000);
-  const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
-  let session: { name: string; value: string };
-  try {
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
-    await signInWithLink(await context.newPage(), stack);
-    session = (await sessionCookies(context, stack))[0]!;
-  } finally {
-    await browser.close();
-  }
-  const { gameId } = await stack.publishGame();
-  let said: string[] = [];
-  const play = (openMs?: number) => {
-    said = [];
-    return checkGame({
-      origin: stack.appOrigin,
-      game: gameId,
-      cookie: { name: session.name, value: session.value },
-      delivery: true,
-      launch: { args: launchArgs(), proxy: viaEdge() },
-      context: { ignoreHTTPSErrors: true },
-      openMs,
-      say: (line: string) => said.push(line),
-    });
-  };
-  await expect(play()).rejects.toThrow('a game file came through the API');
-  await stack.uploadGame();
-  await play();
-  expect(said).toEqual([
-    expect.stringMatching(/^PASS the game opens/u),
-    'PASS it draws a picture',
-    expect.stringMatching(/^PASS it answers/u),
-    expect.stringMatching(/^files: \d+ from https:\/\/games\.ogm\.test:\d+ \(/u),
-    'PASS no file came through the API, and hashed files are kept for good',
-    expect.stringMatching(/^PASS a second visit downloads /u),
-  ]);
-  const back = await stack.switchToProductionApi();
-  try {
-    // #3723: once the production role lets a game open, expect it to play here too.
-    await expect(play(60_000)).rejects.toThrow(/the game does not open: .*refused: HTTP 404 \/api\/v1\//u);
-  } finally {
-    back();
   }
 });
 

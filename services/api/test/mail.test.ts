@@ -1,13 +1,19 @@
 import { inspect } from 'node:util';
 
 import type { Transporter } from 'nodemailer';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AdminInboxMailSender, listOutbox, markOpened } from '../src/auth/mail-admin-inbox.js';
 import { ResendMailSender } from '../src/auth/mail-resend.js';
 import { SmtpMailSender } from '../src/auth/mail-smtp.js';
 import { selectMailSender } from '../src/auth/mail.js';
-import { makeDeps } from './helpers.js';
+import { requestMagicLink } from './auth-helpers.js';
+import { makeApp, makeDeps } from './helpers.js';
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 const message = { to: 'kim@example.com', subject: 'Hi', text: 'https://makeopen.games/x' };
 
@@ -109,4 +115,18 @@ describe('ResendMailSender', () => {
       expect(inspect(failure, { depth: 5 })).not.toMatch(/must_stay_secret|kim@example/);
     },
   );
+
+  it('leaves no link or code behind when a sign-in mail is refused, and the page says the same as ever', async () => {
+    vi.stubEnv('RESEND_API_KEY', key);
+    vi.stubEnv('SMTP_FROM', from);
+    vi.stubGlobal('fetch', async () => Response.json({ name: 'validation_error' }, { status: 403 }));
+    const { app, deps } = await makeApp();
+    const response = await requestMagicLink(app, message.to);
+    expect(await response.json()).toEqual({
+      status: true,
+      message: 'If this address can sign in, a link is on its way',
+    });
+    expect(deps.sqlite.prepare('SELECT count(*) FROM verification').pluck().get()).toBe(0);
+    expect(deps.lines).toContainEqual({ event: 'auth-magic-link-mail-failed', level: 'error' });
+  });
 });

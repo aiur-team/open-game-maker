@@ -7,12 +7,13 @@ export type DirectApiFixture = {
   google?: boolean;
 };
 export const GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com';
+export const SESSION_SECRET = 'local-test-session-secret-0123456789';
 
 export function setBrowserSystemEnv(scratch: string, appOrigin: string, directApi?: DirectApiFixture): () => void {
   const overrides: Record<string, string> = {
     TMPDIR: scratch,
     OGM_APP_ORIGIN: appOrigin,
-    OGM_SESSION_SECRET: 'local-test-session-secret-0123456789',
+    OGM_SESSION_SECRET: SESSION_SECRET,
     OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
     OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
     OGM_MAINTAINER_EMAILS: '',

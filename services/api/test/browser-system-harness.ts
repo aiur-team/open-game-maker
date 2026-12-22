@@ -15,7 +15,7 @@ import { completeBuildCache } from '../src/builds/cache-plan.js';
 import { ensureMainBranch } from '../src/design/store.js';
 import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
-import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
+import { type DirectApiFixture, SESSION_SECRET, setBrowserSystemEnv } from './browser-system-env.js';
 import { frameRuntime, publishBrowserSystemBuild, uploadBrowserSystemBuild } from './browser-system-publish.js';
 import { makeApp, makeDeps } from './helpers.js';
 
@@ -109,6 +109,12 @@ export async function startBrowserSystem(
         await new Promise((resolve) => productionServer!.once('listening', resolve));
         return `http://127.0.0.1:${(productionServer.address() as AddressInfo).port}`;
       },
+      saveDatabase: (file: string) => void deps!.sqlite.prepare('VACUUM INTO ?').run(file),
+      /** The secrets behind what a player already holds. Another API on the same data has to share them. */
+      playerSecrets: () => ({
+        OGM_SESSION_SECRET: SESSION_SECRET,
+        OGM_PLAY_TOKEN_SECRET: deps!.config.playTokenSecret ?? '',
+      }),
       setAccountRole(email: string, role: 'admin' | 'player') {
         deps!.sqlite.prepare('UPDATE allowed_users SET role = ? WHERE email = ?').run(role, email);
       },

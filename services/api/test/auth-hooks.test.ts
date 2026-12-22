@@ -8,7 +8,6 @@ import { hasAgentProof } from '../src/auth/agent-proof.js';
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
 type Deps = Awaited<ReturnType<typeof makeApp>>['deps'];
@@ -251,13 +250,8 @@ describe('allow-list enforcement on Better Auth', () => {
     expect((await requestMagicLink(app, 'sam@example.com', from('198.51.100.2'))).status).toBe(200);
   });
 
-  it.each(['SMTP', 'Resend'])('keeps the neutral response and logs when the %s sender fails', async (sender) => {
-    if (sender === 'SMTP') vi.stubEnv('SMTP_URL', 'smtp://127.0.0.1:1');
-    else {
-      vi.stubEnv('RESEND_API_KEY', 're_test');
-      vi.stubEnv('SMTP_FROM', 'ogm@example.com');
-      vi.stubGlobal('fetch', async () => Response.json({ name: 'validation_error' }, { status: 403 }));
-    }
+  it('keeps the neutral response and logs when the SMTP sender fails', async () => {
+    vi.stubEnv('SMTP_URL', 'smtp://127.0.0.1:1');
     const { app, deps } = await makeApp();
     const response = await requestMagicLink(app, 'kim@example.com');
     expect(response.status).toBe(200);

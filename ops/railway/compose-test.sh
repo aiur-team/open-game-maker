@@ -5,7 +5,7 @@
 # Prints what it proved, the upload and image sizes, and the memory both take. Uses the last commit, not local changes.
 #
 # usage: compose-test.sh [--env <file>] [--database <file>] [--then <command>]
-#   --env       more lines for api.env, such as the app's address
+#   --env       more lines for railway-api.env, such as the app's address
 #   --database  load this database instead of an empty one
 #   --then      run this while both services are up
 #
@@ -59,11 +59,11 @@ OGM_INSTANCE_REPO=example/ogm-games
 OGM_VAPID_SUBJECT=ops@example.com
 SMTP_URL=smtp://nuc.example
 SMTP_FROM=ops@example.com
-$(cat -- "$extra")
 ENV
 grep -E '^OGM_(WS_TOKEN|ROOMS_INTERNAL)_SECRET=' "$OGM_ENV_DIR/api.env" > "$OGM_ENV_DIR/rooms.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example\nOGM_PUBLIC_ASSET_ORIGIN=\nSMTP_URL=\nRESEND_API_KEY=fixture\n' \
   > "$OGM_ENV_DIR/railway-api.env"
+cat -- "$extra" >> "$OGM_ENV_DIR/railway-api.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example\n' > "$OGM_ENV_DIR/railway-rooms.env"
 printf 'OGM_RAILWAY_API_ORIGIN=https://api.up.example\nOGM_RAILWAY_ROOMS_ORIGIN=http://127.0.0.1:18302\n' \
   > "$OGM_ENV_DIR/railway.env"

@@ -15,6 +15,7 @@ import { startBrowserSystem } from '../../../../services/api/test/browser-system
 import { startLocalWorker } from '../../../../services/app-worker/test/local-worker';
 import { startLocalGamesWorker } from '../../../../services/games-cdn/test/local-worker';
 import { createPreviewServer } from '../../tools/preview-server.mjs';
+import { startRailwayImages } from './railway-images';
 
 const run = promisify(execFile);
 const appHost = 'app.ogm.test';
@@ -205,6 +206,43 @@ async function startGamesWorker(
   return startLocalGamesWorker({ objects, secret, appOrigins });
 }
 
+type System = Awaited<ReturnType<typeof startBrowserSystem>>;
+
+/**
+ * Put the API's production role behind the app, as a switch to Railway would: this checkout's code, or with `images` the
+ * Railway images on a copy of the data. Returns the way back.
+ */
+async function switchToProduction(
+  system: System,
+  upstreams: Map<string, string>,
+  assets: string,
+  images: { publicAppOrigin: string; gamesCdnOrigin: string } | false,
+) {
+  const api = images
+    ? await startRailwayImages(system.saveDatabase, {
+        OGM_APP_ORIGIN: images.publicAppOrigin,
+        OGM_GAMES_ORIGIN: images.gamesCdnOrigin,
+        ...system.playerSecrets(),
+      })
+    : { origin: await system.serveProduction(), close: async () => undefined };
+  const worker = await startLocalWorker({ assets, apiOrigin: api.origin });
+  const before = upstreams.get(appHost)!;
+  upstreams.set(appHost, worker.origin);
+  return async () => {
+    upstreams.set(appHost, before);
+    await worker.close();
+    await api.close();
+  };
+}
+
+async function publishTestGame(system: System, upstreams: Map<string, string>, gamesHost: string) {
+  system.seedChat();
+  const game = await system.seedEditor();
+  system.publishListed();
+  upstreams.set(gamesHost, game.origin);
+  return game;
+}
+
 /** `appWorker`: the public app from its Cloudflare Worker (services/app-worker) in the local Workers runtime, with /api
  * and /auth on its own host and every byte on the asset origin (#3305, #3644), and with a stand-in for Google.
  * `tunnel` serves the preview proxy on the tunnel hostname beside the tailnet origin, and the games host on the staging
@@ -216,8 +254,8 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
   let edge: Server | undefined;
   let staticApp: Awaited<ReturnType<typeof startApp>> | undefined;
   let gamesWorker: Awaited<ReturnType<typeof startLocalGamesWorker>> | undefined;
-  let production: Awaited<ReturnType<typeof startLocalWorker>> | undefined;
-  let system: Awaited<ReturnType<typeof startBrowserSystem>> | undefined;
+  let system: System | undefined;
+  let game: ReturnType<typeof publishTestGame> | undefined;
   let restoreFetch: (() => void) | undefined;
   const upstreams = new Map<string, string>();
   const served: Served[] = [];
@@ -226,7 +264,6 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       if (edge) await stop(edge);
       await staticApp?.close();
       await gamesWorker?.close();
-      await production?.close();
       await system?.close();
     } finally {
       restoreFetch?.();
@@ -285,21 +322,12 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       /** Where the app itself answers. For the Worker this is its own address, like an uploaded version's. */
       staticOrigin: staticApp.origin,
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
-      /** Put the API's production role behind the app, as a switch to Railway would. Returns the way back. */
-      async switchToProductionApi() {
-        production = await startLocalWorker({ assets: outDir, apiOrigin: await system!.serveProduction() });
-        upstreams.set(appHost, production.origin);
-        return () => void upstreams.set(appHost, staticApp!.origin);
-      },
+      switchToProductionApi: (images = false) =>
+        switchToProduction(system!, upstreams, outDir, images && { publicAppOrigin, gamesCdnOrigin }),
       gamesOrigin,
       system,
-      async publishGame() {
-        system!.seedChat();
-        const game = await system!.seedEditor();
-        system!.publishListed();
-        upstreams.set(gamesHost, game.origin);
-        return game;
-      },
+      /** The one test game. A later call returns the same one. */
+      publishGame: () => (game ??= publishTestGame(system!, upstreams, gamesHost)),
       served,
       /** Until this upload the games Worker's address answers 404. */
       async uploadGame() {
