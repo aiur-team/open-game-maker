@@ -87,12 +87,14 @@ Emptying or deleting the grant file doesn't lift this. The API remembers each ga
 `app_meta` table, under `host-file-grants:<game-id>`. It writes that when the commit service polls it, and when
 `gm publish` uploads a build made with grants. `gm publish` records with every standalone build whether the host granted
 the game files; only the host's publisher can write that record. For a game with that mark, a build without a readable
-"no" counts as one that may hold granted files.
+"no" counts as one that may hold granted files. The mark belongs to that game id, so never register the same repository
+again as a new game: it would start without the mark.
 
-To list or export the game, remove the files from the repository and from the grant file. `gm publish --check` then names
-any that are left. Run `gm publish`, and list or export the game after that. Such a game keeps publishing with
-`gm publish`: a listed one refuses builds from its own jobs, because they carry no record. A grant file that cannot be
-read counts as a grant until it is repaired.
+To list or export the game, remove the files from the repository and from the grant file. `gm publish --check` then
+names any that are left; with the release gate off, `gm publish` itself does not look for street addresses. Run
+`gm publish`, and list or export the game after that. Such a game keeps publishing with `gm publish`: a listed one
+refuses builds from its own jobs, because they carry no record. A grant file that cannot be read counts as a grant until
+it is repaired.
 
 An export from a folder without a GitHub origin can't be matched to a game, so the host refuses it while it grants files
 to any game.
