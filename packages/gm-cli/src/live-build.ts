@@ -15,14 +15,8 @@ import {
 import { join } from 'node:path';
 import { DesignDocSchema } from '@ogm/contracts';
 import { sandboxPath } from './publish-sandbox.js';
-import {
-  assertForkBuildOutput,
-  assertRegularBuildFiles,
-  buildForkSnapshot,
-  ensureForkDirectory,
-  forkLockCommand,
-} from './fork-build.js';
-import { liveBuildScript } from './live-script.js';
+import { assertForkBuildOutput, assertRegularBuildFiles, ensureForkDirectory, forkLockCommand } from './fork-build.js';
+import { buildLiveFork, liveBuildScript } from './live-script.js';
 
 /** Build into a private directory, then switch the live pointer after it succeeds. */
 export async function buildLiveSnapshot(
@@ -88,7 +82,7 @@ export async function buildLiveSnapshot(
       ...(script.includes('--mode') ? [] : ['--mode=published']),
     ];
     if (fork) {
-      const history = await buildForkSnapshot(game, childEnv, target, undefined, recipe?.packageManager ?? 'pnpm');
+      const history = await buildLiveFork(game, childEnv, target, recipe?.packageManager ?? 'pnpm');
       if (history) notice?.(`previous generated assets kept at ${history}`);
     } else {
       const result = spawnSync('pnpm', ['run', scriptName, ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
