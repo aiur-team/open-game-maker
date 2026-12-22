@@ -39,6 +39,15 @@ const visitors: Record<string, Record<string, string>> = {
 const editors = ['the owner', 'an admin'];
 const HOUR = 60 * 60_000;
 type GameChange = Partial<typeof schema.games.$inferInsert>;
+type Answer = {
+  id?: string;
+  buildId?: string;
+  releaseId?: string;
+  rev?: number;
+  doc?: { globals: Record<string, unknown> };
+  snapshotPermit?: string;
+  error?: string;
+};
 
 async function releasedGame() {
   const clock = { now: Date.parse('2026-11-01T12:00:00.000Z') };
@@ -79,7 +88,7 @@ async function releasedGame() {
       headers: { ...visitors[name], 'content-type': 'application/json' },
       ...(json ? { method: 'POST', body: JSON.stringify(json) } : {}),
     });
-    return { status: response.status, body: (await response.json().catch(() => ({}))) as Record<string, any> };
+    return { status: response.status, body: (await response.json().catch(() => ({}))) as Answer };
   };
   return { deps, clock, change, upload, released, refuse, ask };
 }
@@ -233,7 +242,7 @@ describe('a public game with unpublished design changes', () => {
       expect([name, await gravity(name, 'the games list')]).toEqual([name, undefined]);
       expect([name, await gravity(name, 'a link')]).toEqual([name, undefined]);
       const main = await world.ask(name, '/branches/main/design');
-      expect([name, main.status, main.body.rev, main.body.doc.globals]).toEqual([name, 200, 1, {}]);
+      expect([name, main.status, main.body.rev, main.body.doc?.globals]).toEqual([name, 200, 1, {}]);
       expect((await world.ask(name, '/branches/main/design?rev=1')).status).toBe(403);
     }
     for (const name of editors) expect([name, await gravity(name, 'a link')]).toEqual([name, 3]);
@@ -256,9 +265,9 @@ describe('a shared moment', () => {
       .get(saved.body.id) as { open: number; release: string | null };
     return { open: isOpen === 1, ofRelease: release !== null };
   };
-  const withoutPermit = ({ status, body: { snapshotPermit: _, ...body } }: Awaited<ReturnType<typeof open>>) => ({
+  const withoutPermit = ({ status, body }: Awaited<ReturnType<typeof open>>) => ({
     status,
-    body,
+    body: { ...body, snapshotPermit: undefined },
   });
 
   it('opens for others when it was taken on the released version, and stays with editors on the refused one', async () => {
