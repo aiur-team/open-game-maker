@@ -94,7 +94,8 @@ function open(game: string, { chip = 'Music', ...props }: EditorProps & { chip?:
     },
     ...props,
   });
-  const show = (next?: EditorProps) => update({ session: { ...store.getState(), ...props.session }, ...next });
+  const show = (next?: Parameters<typeof update>[0]) =>
+    update({ session: { ...store.getState(), ...props.session }, ...next });
   show();
   store.subscribe(() => act(show));
   fireEvent.click(within(screen.getByRole('group', { name: 'Subcategories' })).getByText(chip));

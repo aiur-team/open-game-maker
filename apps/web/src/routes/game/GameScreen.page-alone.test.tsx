@@ -39,12 +39,12 @@ it.each([
 
 it('keeps the game of a room running, as its match goes on without this player looking', async () => {
   roomOverride.enabled = true;
-  open('/g/game/versions?room=room-1', '/g/game?room=room-1');
+  open('/g/game/assets?room=room-1', '/g/game?room=room-1');
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   host.controller.dispose.mockClear();
   fireEvent.click(screen.getByRole('link', { name: 'Page' }));
-  expect(await screen.findByText('Versions')).toBeVisible();
+  expect(await screen.findByTestId('catalogue-child')).toBeVisible();
   expect(host.controller.dispose).not.toHaveBeenCalled();
 });
 
