@@ -389,6 +389,31 @@ describe('on a new build', () => {
     expect(into(empty, { [goblin]: move(5) }, { from }).entityOps).toEqual({ [goblin]: move(5) });
   });
 
+  it('a value it no longer allows waits for a choice, and until then the build’s own ships', () => {
+    const edit = editor();
+    edit.set('world.gravity', 15);
+    edit.set('enemy.speed', 15, goblin);
+    const [gravity, ...others] = manifest.controls!;
+    const narrow = { ...gravity, widget: { kind: 'slider', min: 0, max: 10 } };
+    const to = { buildId: ids.build, baseDoc: base, manifest: { ...manifest, controls: [narrow, ...others] } };
+    const from = { buildId: ids.build, baseDoc: base, manifest };
+    const next = editor(
+      base,
+      switched(reapply({ from, to: to as typeof from, workingSet: edit.edits(), targetControls: [] })),
+    );
+
+    expect(next.shown().globals['world.gravity']).toBe(9.8);
+    expect(next.shipped()).toEqual(next.shown());
+    expect(next.edits().entries).toMatchObject({
+      'world.gravity@global': { value: 15, status: 'needs_choice' },
+      [`enemy.speed@${goblin}`]: { value: 15, status: 'carried' },
+    });
+    next.set('world.gravity', 7);
+    expect(next.shipped().globals['world.gravity']).toBe(7);
+    next.undo();
+    expect(next.shipped()).toEqual(next.shown());
+  });
+
   it('a value taken back after a release stays taken back, unless the build’s own job was to change it', () => {
     const edit = editor();
     edit.set('world.gravity', 4);

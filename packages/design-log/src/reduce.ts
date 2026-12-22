@@ -163,13 +163,19 @@ function same(left: unknown, right: unknown): boolean {
   return left === right || canonical(left) === canonical(right);
 }
 
+/** The entries of one thing that are shown, so without those that wait for a choice. */
 const entriesOf = ({ entries, controls }: Edits, target: string): OverrideEntry[] =>
-  [...controls].flatMap((control) => entries[`${control}@${target}`] ?? []);
+  [...controls]
+    .flatMap((control) => entries[`${control}@${target}`] ?? [])
+    .filter(({ status }) => status !== 'needs_choice');
 
 /** The value of a control, or the whole thing, as the edits leave it. */
 function shownAt(edits: Edits, baseDoc: DesignDoc, section: keyof DesignDoc, id: string): unknown {
-  const { entries, entityOps } = edits;
-  if (section === 'globals') return (entries[`${id}@global`] ?? { value: baseDoc.globals[id] }).value;
+  const { entityOps } = edits;
+  if (section === 'globals') {
+    const entry = entriesOf(edits, 'global').find(({ controlId }) => controlId === id);
+    return entry ? entry.value : baseDoc.globals[id];
+  }
   const op = entityOps[id];
   if (op?.kind === 'delete') return undefined;
   const thing = op ? { ...op, level: op.parent } : baseDoc.entities[id];
@@ -244,6 +250,15 @@ function followPatches(edits: Edits, baseDoc: DesignDoc, tx: Transaction): void 
       keepValue(edits, baseDoc, tx, control, 'global', value);
 }
 
+/** A build switch leaves a value out of its patches that the new build does not allow, so it waits for a choice. */
+function holdBack(entries: Edits['entries'], { patches }: Transaction): void {
+  const shown = new Set(patches.map(({ path }) => path.join('/')));
+  for (const entry of Object.values(entries)) {
+    const thing = entry.targetId === 'global' ? 'globals' : `entities/${entry.targetId}/props`;
+    if (!shown.has(`${thing}/${entry.controlId}`)) entry.status = 'needs_choice';
+  }
+}
+
 export function reduce(input: ReduceInput): WorkingSet {
   const entries = {} as Record<OverrideKey, OverrideEntry>;
   const entityOps: Record<string, EntityOverride> = {};
@@ -303,6 +318,8 @@ export function reduce(input: ReduceInput): WorkingSet {
         recordOverride(edits, transactionBase, tx, command);
       }
     }
+    if (tx.commands.some((command) => command.op === 'invoke' && command.command === 'build.switch'))
+      holdBack(entries, tx);
     // Patches made on another build's design say little about this one's values, but an undo has nothing else.
     if (tx.commands.length === 0 || tx.baseBuildId === input.buildId || input.baseDocs?.[tx.baseBuildId])
       followPatches(edits, transactionBase, tx);

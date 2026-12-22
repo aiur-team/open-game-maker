@@ -102,10 +102,11 @@ async function editor() {
     store,
     shown: () => store.getState().doc,
     /** The build publisher switches the editor to a build made from what the last release wrote into the game's files. */
-    async nextBuild() {
-      const written = operations.findLast((operation) => operation.kind === 'fold_design')!;
+    async nextBuild(changed: Partial<GameManifest> = {}) {
+      const written = operations.findLast((operation) => operation.kind === 'fold_design');
+      const files = written ? (JSON.parse(written.files[0]!.content) as DesignDoc) : base;
       insertBuild(deps, source, { id: ids.build2 });
-      source.set(ids.game, ids.build2, JSON.parse(written.files[0]!.content) as DesignDoc, manifest);
+      source.set(ids.game, ids.build2, files, { ...manifest, ...changed });
       const branch = resolveBranch(deps.sqlite, ids.game, 'main');
       await switchBranchBuild(deps.sqlite, source, branch, ids.build2, { actor: ids.user, token: 0 });
       return (await getDesignSnapshot(ids.game, 'main')).doc;
@@ -221,5 +222,17 @@ it.each(cases)('stays redone in a build made from the release before the redo: %
 
   const next = await nextBuild();
   expect(things(next)).toEqual(things(after));
+  expect(await released(ids.build2)).toEqual(next);
+});
+
+it('ships what the editor shows while a value that a new build no longer allows waits for a choice', async () => {
+  const { store, shown, released, nextBuild } = await editor();
+  await store.getState().submit(set('world.gravity', 9)(shown()));
+
+  const next = await nextBuild({
+    controls: [{ ...gravityControl, widget: { kind: 'slider', min: 0, max: 5 } }, speed],
+  } as Partial<GameManifest>);
+
+  expect(next).toEqual(base);
   expect(await released(ids.build2)).toEqual(next);
 });
