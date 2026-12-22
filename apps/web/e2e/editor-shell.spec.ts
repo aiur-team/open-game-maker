@@ -39,11 +39,13 @@ for (const size of [portrait, landscape, desktop]) {
 
 for (const size of [portrait, landscape, desktop]) {
   for (const design of ['with its design', 'without its design']) {
-    test(`Scenes opens its strip in the editor, clear of Back, ${design} at ${size.width}x${size.height} (#3658)`, async ({
+    test(`Scenes opens its list in the editor, clear of Back, ${design} at ${size.width}x${size.height} (#3658)`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
-      const scenes = ['cellar', 'crypt', 'kitchen', 'yard', 'tower'].map((id) => ({ id, rev: 1, author: 'agent:12' }));
+      const listed = { rev: 1, author: 'agent:12', updatedAt: '2026-12-21T12:00:00.000Z' };
+      const pool = { agents: {}, fields: {}, inPool: false, checked: false };
+      const scenes = ['cellar', 'crypt', 'kitchen', 'yard', 'tower'].map((id) => ({ id, ...listed, ...pool }));
       const failed = { status: 500, json: { error: 'internal' } };
       await openShell(page, 'Goblin Cellar', {
         routes: async () => {
@@ -55,14 +57,15 @@ for (const size of [portrait, landscape, desktop]) {
       await showGameBack(page);
       await page.getByRole('button', { name: 'Map', exact: true }).click();
       if (size === portrait) await page.getByRole('button', { name: /show the tools$/ }).click();
-      const strip = page.locator('.scene-strip');
+      const crypt = page.getByRole('region', { name: 'Draft scenes' }).getByRole('button', { name: /^Crypt/ });
       await page.getByRole('button', { name: 'Floors & walls', exact: true }).click();
-      await expect(strip).toHaveCSS('opacity', '0');
+      await expect(crypt).toBeHidden();
       await expectClear(page, size);
       await page.getByRole('button', { name: 'Scenes', exact: true }).click();
-      await expect(strip).toHaveCSS('opacity', '1');
+      await expect(crypt).toBeVisible();
+      await expect(page.locator('.scene-strip')).toHaveCount(0);
       await expectClear(page, size);
-      await strip.getByRole('button', { name: /^Crypt/ }).click();
+      await crypt.click();
       await expect(page).toHaveURL(/\/g\/game\?mode=edit.*scene=crypt/);
       await expect(page.locator('.ogm-board.ev')).toBeVisible();
     });
