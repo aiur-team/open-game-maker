@@ -7,7 +7,7 @@ import { createBranch } from '../../src/branches/service.js';
 import { createGameRow } from '../../src/games/games.js';
 import { voiceActor } from '../../src/voice/access.js';
 import { buildBriefing, jobFor } from '../../src/voice/briefing-push.js';
-import { ids, ZONE } from '../budget/fixture.js';
+import { ids, insertJob, ZONE } from '../budget/fixture.js';
 import { asUser, demoteToPlayer, makeApp } from '../helpers.js';
 import { worked } from './access-fixture.js';
 
@@ -129,6 +129,20 @@ it('enforces owner, fresh sign-in, expected account and branch scope before mint
   };
   await expectError(await token('token'), 401, 'fresh_sign_in_required');
   await expectError(await token('dictation-token'), 401, 'fresh_sign_in_required');
+});
+
+it('keeps voice for a finished task whose version was deleted, as its text chat does', async () => {
+  const { deps, token } = await setup();
+  const deleted = { ...target, branch_id: 'deleted-version' };
+  await expectError(await token('token', deleted), 404, 'branch_not_found');
+  insertJob(deps, { id: 'j_old', branchId: deleted.branch_id, state: 'done' });
+  await expectToken(await token('token', deleted), 'converse', deleted);
+  expect(voiceActor(deps.db, deleted)).not.toBeNull();
+  // Another game's work on the same branch ID gives no access here.
+  const otherGame = createGameRow(deps.db, { ownerId: ids.creator, title: 'Other', repoVisibility: 'private' });
+  insertJob(deps, { id: 'j_foreign', gameId: otherGame.id, branchId: 'foreign-version', state: 'done' });
+  await expectError(await token('token', { ...target, branch_id: 'foreign-version' }), 404, 'branch_not_found');
+  expect(voiceActor(deps.db, { ...target, branch_id: 'foreign-version' })).toBeNull();
 });
 
 it('preserves the metered gameplay boundary and refuses an unavailable conversation adapter', async () => {

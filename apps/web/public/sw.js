@@ -1,9 +1,11 @@
 /* global self, caches, URL, location, fetch, setTimeout */
 
-// Two caches keep app code deploy-specific while durable art survives deploys.
+// Two caches keep app code deploy-specific while durable art survives deploys. Two more belong to others: the
+// prototype's, and the games' files (packages/host/src/asset-cas.ts), which no deploy of the app may throw away.
 const BUILD = '__BUILD__',
   CACHE = 'ogm-' + BUILD,
-  ASSETS = 'ogm-assets';
+  ASSETS = 'ogm-assets',
+  OTHERS = /^ogm-(?:cas|proto)-/;
 
 // Safari's storage sometimes never answers, and a page that waited for it stayed empty. After two seconds the network
 // serves everything, until the storage answers again.
@@ -31,9 +33,7 @@ self.addEventListener('activate', (event) => {
         .then((keys) =>
           Promise.all(
             keys
-              .filter(
-                (key) => key.startsWith('ogm-') && !key.startsWith('ogm-proto-') && key !== CACHE && key !== ASSETS,
-              )
+              .filter((key) => key.startsWith('ogm-') && !OTHERS.test(key) && key !== CACHE && key !== ASSETS)
               .map((key) => caches.delete(key)),
           ),
         ),
