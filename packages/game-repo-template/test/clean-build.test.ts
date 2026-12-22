@@ -1,12 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 
 import { cleanBuild } from '../src/clean-build.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'clean-build-'));
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 it('leaves only what this build writes, and keeps the old files until it has', async () => {
   const path = (file: string) => join(dir, file);
@@ -34,4 +34,16 @@ it('leaves only what this build writes, and keeps the old files until it has', a
   expect(existsSync(path('dist/chunks/new.js'))).toBe(true);
   expect(existsSync(path('dist/removed.d.ts'))).toBe(false);
   expect(existsSync(path('dist/chunks/old.js'))).toBe(false);
+});
+
+it('keeps a file written the moment the build starts', async () => {
+  const instant = join(dir, 'instant');
+  const names = Array.from({ length: 200 }, (_, index) => `${index}.js`);
+  mkdirSync(join(instant, 'dist'), { recursive: true });
+  for (const name of names) {
+    // Rewritten and brand new files alternate. Each round lands on a different point of the file system's clock tick.
+    if (names.indexOf(name) % 2) writeFileSync(join(instant, 'dist', name), 'old');
+    await cleanBuild([{ dir: instant }], async () => writeFileSync(join(instant, 'dist', name), 'new'));
+    expect(existsSync(join(instant, 'dist', name)), name).toBe(true);
+  }
 });
