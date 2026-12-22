@@ -7,8 +7,9 @@ import { expect, it } from 'vitest';
  * Kevin 2026-12-21: "make sure the new game, catalogue, editor asset selection UI / UX is all shared code and works
  * exactly the same" and, of the thumbs, "don't introduce duplicate UX. this code should be shared in all places".
  *
- * So a component elsewhere fails here once it lists assets, draws one, or has thumbs of its own. Use the shared browser,
- * and give it what it lacks. A file below that no longer needs its exception fails too, so there can only be fewer.
+ * So a component elsewhere fails here once it lists assets, draws one, or rates with thumbs of its own. Use the shared
+ * browser, and give it what it lacks. A file below that no longer needs its exception fails too, so there can only be
+ * fewer.
  */
 const shared = /^components\/(?:glass\/)?asset-browser\//;
 
@@ -16,12 +17,12 @@ const listsAssets = /\b(?:browserPage|cataloguePage|useAllowlist)\(|\}\/(?:asset
 const assetPicture = /<(?:CatalogueTile\w*|BrowserImage|BrowserMosaic)\b/;
 const knowsAssets = /\bAssetBrowserItem\b|catalogue\/api'|\/api\/catalog\b|\}\/editor\/library\b/;
 const showsChoices = /<(?:img|video)\b|\baria-(?:pressed|selected)=|\brole="(?:option|radio|checkbox)"/;
-const thumbs = /\bname="thumb|[Tt]humbs (?:up|down)|'dislike'/;
+const thumb = /\bname="thumb|[Tt]humbs (?:up|down)|'dislike'/;
 
 const signs = {
   'lists assets': (code: string) => listsAssets.test(code),
   'draws assets': (code: string) => assetPicture.test(code) || (knowsAssets.test(code) && showsChoices.test(code)),
-  'has thumbs': (code: string) => thumbs.test(code),
+  'rates with thumbs': (code: string) => thumb.test(code) && /\baria-pressed=/.test(code),
 };
 
 const exceptions: Record<keyof typeof signs, string[]> = {
@@ -39,14 +40,10 @@ const exceptions: Record<keyof typeof signs, string[]> = {
     'routes/catalogue-detail/CatalogueDetailScreen.tsx', // The one asset that is open.
     'routes/new/FamilyStep.tsx', // Whole styles, each by its artwork.
   ],
-  'has thumbs': [
-    'components/glass/GlassChrome.tsx', // Shows how an asset in the chat was rated.
-    // The answers to an agent's options. #2956 brings those to one card.
-    'features/commands-inbox/ReviewDeck.tsx',
-    'features/commands-inbox/ReviewRows.tsx',
+  // The answers to an agent's options. #2956 brings those to one card.
+  'rates with thumbs': [
     'features/worker-builds/CommandReviewCard.tsx',
     'features/worker-builds/ReviewMatrix.tsx',
-    'features/worker-builds/SwipeVerdict.tsx',
     'routes/review/ReviewChoice.tsx',
   ],
 };

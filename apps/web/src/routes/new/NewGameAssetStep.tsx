@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { SelectionVoteContext } from '../../components/asset-browser/use-asset-selection';
+import { useSearchText } from '../../components/asset-browser/use-search-text';
 import { CatalogueSearch } from '../../components/glass';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
 import { newGameVisualRoot, NEW_GAME_VISUAL_KINDS, type StyleChoice } from './catalog';
@@ -26,14 +27,9 @@ export function NewGameAssetStep({
   previewId?: string;
   onPreview(id?: string): void;
 }) {
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const { query, field } = useSearchText();
   const browser = useRef<HTMLDivElement>(null);
   const root = sound ? SOUND_ROOT : newGameVisualRoot(selectedLook);
-  useEffect(() => {
-    const timeout = window.setTimeout(() => setQuery(search), 250);
-    return () => window.clearTimeout(timeout);
-  }, [search]);
   return (
     <>
       <div
@@ -41,7 +37,7 @@ export function NewGameAssetStep({
         ref={browser}
         hidden={!!previewId}
       >
-        {sound && <CatalogueSearch searchLabel="Search music and sound effects" value={search} onChange={setSearch} />}
+        {sound && <CatalogueSearch searchLabel="Search music and sound effects" {...field} />}
         <SelectionVoteContext.Provider
           value={sound ? [assets.soundVote, assets.setSoundVote] : [assets.assetVote, assets.setAssetVote]}
         >
@@ -52,7 +48,7 @@ export function NewGameAssetStep({
             rootPath={root}
             starterPicks={!sound}
             onPathChange={onPathChange}
-            query={sound ? query : undefined}
+            query={sound ? query : ''}
             kinds={sound ? SOUND_KINDS : selectedLook && NEW_GAME_VISUAL_KINDS}
             audioLayout={sound || undefined}
             soundRatings={sound ? assets.soundRatings : assets.assetRatings}

@@ -9,7 +9,12 @@ import { GlassButton } from '../glass';
 import type { BrowseParams } from './data';
 
 /** Numbered assets of one pack, as the catalogue lists them. */
-export const packAssets = (title: string, kind: 'music' | 'sprite', count: number, thumb?: string) =>
+export const packAssets = (
+  title: string,
+  kind: 'music' | 'sprite',
+  count: number,
+  previews: { thumb?: string; source?: string } = {},
+) =>
   Array.from({ length: count }, (_, index) => ({
     id: `${title.toLowerCase()}-${index + 1}`,
     title: `${title} ${index + 1}`,
@@ -17,7 +22,7 @@ export const packAssets = (title: string, kind: 'music' | 'sprite', count: numbe
     pack: { id: title.toLowerCase(), title },
     license: 'CC0-1.0',
     rights: { uses: ['in-game'], attribution: null },
-    previews: thumb ? { thumb } : {},
+    previews,
     usedIn: [],
   }));
 
@@ -38,6 +43,7 @@ export function stubCatalogue(
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/assets/allowlist') && !init?.body) return Response.json({ assets: [], dislikes: [] });
       if (url.endsWith('/packs')) return Response.json({ packs: assets.map(({ pack }) => pack) });
+      if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Goblin Cellar' });
       if (!init?.body) return Response.json([]);
       const body = JSON.parse(String(init.body)) as (typeof pages)[number];
       if (!url.endsWith('/browser')) {

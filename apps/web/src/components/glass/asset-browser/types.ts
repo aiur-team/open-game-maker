@@ -158,6 +158,7 @@ export type GlassAssetBrowserProps = {
   game?: { name: string; image?: string; comingSoonLogo?: boolean };
   scope?: AssetBrowserScope;
   onScopeChange?: (scope: AssetBrowserScope) => void;
+  search?: { value: string; onChange(value: string): void };
   breadcrumbs: readonly { id: string; label: string; onClick(): void }[];
   categories?: readonly AssetBrowserCategory[];
   groups?: readonly AssetBrowserGroup[];

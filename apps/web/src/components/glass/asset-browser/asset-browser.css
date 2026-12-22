@@ -24,9 +24,15 @@
 
 .asset-browser-context {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 0 14px 10px;
+}
+/* Under the game's name on a phone, beside it where there is room. */
+.asset-browser-context .catalogue-search {
+  order: 1;
+  flex: 1 0 100%;
 }
 .asset-browser-game {
   display: inline-flex;
@@ -620,6 +626,10 @@
 }
 
 @container (min-width: 650px) {
+  .asset-browser-game ~ .catalogue-search {
+    order: 0;
+    flex: 1 1 0;
+  }
   .asset-browser-results:has(.asset-browser-audio-rail) {
     display: grid;
     grid-template-columns: clamp(234px, 22cqw, 300px) minmax(0, 1fr);

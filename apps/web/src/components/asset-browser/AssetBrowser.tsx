@@ -29,10 +29,12 @@ import { useAssetRatings, type SoundRatings } from './use-asset-ratings';
 import { useAssetSelection, type AssetGroup } from './use-asset-selection';
 import { useBrowserThumbnails } from './use-browser-thumbnails';
 import { usePackFilter } from './use-pack-filter';
+import { useSearchText } from './use-search-text';
 
 type Props = {
   surface?: AssetBrowserSurface;
   game?: { id: string; name: string; image?: string; comingSoonLogo?: boolean };
+  /** What to search for, where the screen has the search field. Without it, the browser shows the field itself. */
   query?: string;
   use?: 'all' | 'in-game';
   kinds?: readonly string[];
@@ -108,7 +110,7 @@ const wholeView = '*';
 export function AssetBrowser({
   surface = 'catalogue',
   game,
-  query = '',
+  query: screenQuery,
   use = 'all',
   kinds,
   initialPath = emptyPath,
@@ -137,6 +139,8 @@ export function AssetBrowser({
 }: Props) {
   const session = useSession();
   const user = session.data?.user.id;
+  const search = useSearchText();
+  const query = screenQuery ?? search.query;
   const [localPath, setPath] = useState(initialPath);
   const requestedPath = onPathChange ? initialPath : localPath;
   const path = rootPath.every((id, index) => requestedPath[index] === id) ? requestedPath : rootPath;
@@ -533,6 +537,7 @@ export function AssetBrowser({
       game={game}
       scope={scope}
       onScopeChange={setScope}
+      search={screenQuery === undefined ? search.field : undefined}
       breadcrumbs={breadcrumbs}
       categories={categories}
       groups={[...groups.values()]}

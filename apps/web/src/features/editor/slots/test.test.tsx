@@ -131,7 +131,7 @@ describe('testing a card', () => {
 it('gives a card its own catalogue pick back when the creator takes theirs away', async () => {
   const [slash, roar] = ['slash', 'roar'].map((name) => `t1:pack/${name}@1`);
   const sound = { kind: 'sfx', previews: { source: '/api/catalog/media/sound.ogg' } };
-  stubAssets({ assets: [asset(slash!, 'Slash', sound), asset(roar!, 'Roar', sound)] });
+  stubAssets({ approved: [slash!, roar!], assets: [asset(slash!, 'Slash', sound), asset(roar!, 'Roar', sound)] });
   stubAudio();
   onTestFinished(() => void vi.restoreAllMocks());
   const attack = { id: slash };

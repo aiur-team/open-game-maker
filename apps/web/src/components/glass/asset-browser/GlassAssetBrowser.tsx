@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { apiMediaProps } from '../../../lib/api/origin';
 import { CatalogueIcon } from '../CatalogueIcon';
+import { CatalogueSearch } from '../CatalogueSearch';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
@@ -32,6 +33,7 @@ export function GlassAssetBrowser({
   game,
   scope = 'allowed',
   onScopeChange,
+  search,
   breadcrumbs,
   categories,
   groups,
@@ -101,19 +103,24 @@ export function GlassAssetBrowser({
       data-audio-layout={audioLayout || undefined}
       onKeyDown={activateGlassOnEnter}
     >
-      {game && (
+      {(game || search) && (
         <div className="asset-browser-context">
-          <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
-            {game.image && <img {...apiMediaProps(game.image)} alt="" />}
-            <span>{game.name}</span>
-          </span>
-          <GlassSegmented
-            label="Which assets"
-            value={scope}
-            options={scopeOptions}
-            disabled={!onScopeChange}
-            onValueChange={(value) => onScopeChange?.(value === 'all' ? 'all' : 'allowed')}
-          />
+          {game && (
+            <span className="asset-browser-game" data-coming-soon-logo={game.comingSoonLogo || undefined}>
+              {game.image && <img {...apiMediaProps(game.image)} alt="" />}
+              <span>{game.name}</span>
+            </span>
+          )}
+          {search && <CatalogueSearch {...search} />}
+          {game && (
+            <GlassSegmented
+              label="Which assets"
+              value={scope}
+              options={scopeOptions}
+              disabled={!onScopeChange}
+              onValueChange={(value) => onScopeChange?.(value === 'all' ? 'all' : 'allowed')}
+            />
+          )}
         </div>
       )}
       <div className="asset-browser-results">

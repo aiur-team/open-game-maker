@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ const music = {
 };
 
 const pictures = packAssets('Knight', 'sprite', 3);
-const sounds = packAssets('Rain', 'music', 3);
+const sounds = packAssets('Rain', 'music', 3, { source: '/api/catalog/media/rain.ogg' });
 const screens: [name: string, assets: typeof pictures, open: () => void][] = [
   ['New Game’s look step', pictures, () => openStep('visual', 'pixel')],
   ['New Game’s sound step', sounds, () => openStep('audio', 'music')],
@@ -101,5 +101,18 @@ it.each(screens)(
     fireEvent.click(button('Edit ratings, 0 thumbs up, 1 thumbs down, 1 note'));
     const ratings = within(screen.getByRole('dialog', { name: 'Ratings' }));
     expect(ratings.getByRole('textbox', { name: `Note on ${second}` })).toHaveValue('Too loud');
+  },
+);
+
+// New Game's look step has no search field: Kevin approved it that way (#3366).
+it.each(screens.slice(1))(
+  'searches the assets in %s as on every other screen',
+  { timeout: 30_000 },
+  async (_, assets, openScreen) => {
+    const { pages } = stubCatalogue(assets);
+    openScreen();
+    const field = await screen.findByRole('textbox', { name: /^Search/ }, { timeout: 5000 });
+    fireEvent.change(field, { target: { value: 'forest' } });
+    await waitFor(() => expect(pages).toContainEqual(expect.objectContaining({ q: 'forest' })), { timeout: 5000 });
   },
 );
