@@ -1,105 +1,100 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+import type { MemberJob } from '@ogm/contracts';
+import { GlassPlayButton, GlassTicketWindowHeader } from '../../components/glass';
+import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
 import { Conversation } from '../build-chat/Conversation';
-import { TicketModel } from '../energy/TicketModel';
-import { ConversationReviews } from './ConversationReviews';
-import { CoreMessages, Message } from './TicketConversationMessages';
-import { TICKET_STATUS, TicketMedia } from './TicketDetail';
-import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
-import { TicketComposerDock, type TicketReviewLayout } from './TicketReviewLayout';
-import { TicketWorkflow } from './TicketWorkflow';
-import { TicketHeading, TicketWindowSide } from './TicketWindow';
-import type { useTicketConversationData } from './useTicketConversationData';
-import { GlassStatus, GlassWorkCard } from '../../components/glass';
-import { GlassReviewDesktopHeading } from '../../components/glass/GlassReviewThread';
-import { useTicketReviewHeader } from './useTicketReviewHeader';
+import { JobChat } from '../build-chat/JobChat';
+import type { StreamedChatMessage } from '../build-chat/stream';
 import type { ConversationTarget } from './review-conversation-target';
-import type { TicketTaskDetails } from './TicketConversation';
-
-function TicketTabTask({
-  title,
-  image,
-  header,
-  onSelect,
-}: {
-  title: string;
-  image?: string;
-  header: ReturnType<typeof useTicketConversationData>['header'];
-  onSelect(): void;
-}) {
-  const { percent, detail } = header;
-  const tone = percent === 100 ? 'done' : 'work';
-  const status = detail?.status && TICKET_STATUS[detail.status];
-  return (
-    <GlassWorkCard
-      variant="activity"
-      className="ticket-review-task"
-      title={detail?.title ?? title}
-      image={image}
-      progress={percent}
-      onSelect={onSelect}
-      progressTone={tone}
-      status={status && <GlassStatus tone={tone}>{status}</GlassStatus>}
-      detail={detail?.summary ?? detail?.activity ?? undefined}
-    />
-  );
-}
+import { TaskDetails } from './TaskDetails';
+import { TaskLinks } from './TaskLinks';
+import { TaskScope } from './TaskScope';
+import { TaskThread } from './TaskThread';
+import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
+import { useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
+import { useRequestsElsewhere, useTaskPicture } from './useTaskHeader';
+import { useTaskDetail, useTaskRead } from './useTaskReads';
+import { useTicketConversationData } from './useTicketConversationData';
 
 export function TicketConversationBody({
   ticket,
   creatorId,
   showArtifacts,
+  initialTab,
   reviewVoice,
-  modal,
-  onClose,
   desktop,
-  tab,
-  setTab,
-  layout,
-  data,
-  id,
+  job,
+  ready,
+  settingsOpen,
+  settingsButton,
+  titleId,
+  onOpen,
+  onClose,
 }: {
   ticket: ConversationTarget;
   creatorId?: string;
   showArtifacts: boolean;
+  initialTab: TaskTab;
   reviewVoice?: ReactNode;
-  modal?: TicketTaskDetails;
-  onClose(): void;
   desktop: boolean;
-  tab: 'chat' | 'ticket' | 'reviews';
-  setTab(tab: 'chat' | 'ticket' | 'reviews'): void;
-  layout: TicketReviewLayout;
-  data: ReturnType<typeof useTicketConversationData>;
-  id: string;
+  job?: MemberJob;
+  /** Whether `job` is final: until then the message bar waits, since the build brings its own. */
+  ready: boolean;
+  settingsOpen: boolean;
+  settingsButton: ReactNode;
+  titleId: string;
+  onOpen(related: ConversationTarget): void;
+  onClose(): void;
 }) {
-  const {
-    header,
-    latestImage,
-    canReadReviews,
-    artifacts,
-    chat,
-    history,
-    messages,
-    composer,
-    conversation,
-    sending,
-    sendError,
-    resend,
-    showConversationError,
-  } = data;
-  const { game, count } = useTicketReviewHeader(ticket, creatorId);
-  const [showDetails, setShowDetails] = useState(false);
-  useEffect(() => {
-    if (
-      layout.jump &&
-      layout.tab === 'chat' &&
-      !document.getElementById(layout.sourceId(layout.jump)) &&
-      history.hasOlder &&
-      !history.loadingOlder
-    )
-      void history.loadOlder();
-  }, [layout.jump, layout.tab, layout.sourceId, history.hasOlder, history.loadingOlder, history.loadOlder]);
+  // Core tickets have messages only.
+  const task = 'source' in ticket ? undefined : ticket;
+  const [openTab, setTab] = useState<TaskTab>(ticket.reviewKey || ticket.replyTo ? 'chat' : initialTab);
+  const tab = desktop || !task ? 'chat' : openTab;
+  const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
+  const data = useTicketConversationData(ticket, creatorId);
+  const read = useTaskRead(task, creatorId, showArtifacts);
+  const detail = useTaskDetail(read);
+  const [rows, setRows] = useState<StreamedChatMessage[]>([]);
+  const keepRows = useCallback((_job: string, messages: StreamedChatMessage[]) => setRows(messages), []);
+  const count = useRequestsElsewhere(ticket, creatorId);
+  const picture = useTaskPicture(ticket, creatorId, { detail: detail.data, rows, canRead: data.canReadReviews });
+  const title = detail.data?.title ?? ticket.title;
+  const game = task && `/g/${encodeURIComponent(task.gameId)}`;
+  const links = task && <TaskLinks gameId={task.gameId} ticket={task.ticket} detail={detail.data} />;
+  const details = task && (
+    <TaskDetails
+      task={task}
+      creatorId={creatorId}
+      read={read}
+      detail={detail}
+      refused={data.failed && !data.canReadReviews}
+      onOpen={onOpen}
+    >
+      <div className="ogm-board ogm-task-links">
+        <GlassPlayButton href={game!} />
+        <a className="orb" href={`${game}?mode=edit`} aria-label="Open game conversation">
+          {/* TicketChat.dc.html line 25's own bubble. */}
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 5h16v11H9l-5 4V5z" />
+          </svg>
+        </a>
+        {settingsButton}
+        {!desktop && links}
+      </div>
+    </TaskDetails>
+  );
   return (
-    <>
+    <TaskScope layout={layout} thread={{ target: ticket, creatorId, data, inCall: reviewVoice != null }}>
       {/* TicketChatHistory.dc.html line 39; the desktop board has no glows. */}
       <div className="ogm-board history-part">
         <div className="glows" aria-hidden="true">
@@ -109,173 +104,39 @@ export function TicketConversationBody({
           <i />
         </div>
       </div>
-      {game ? (
-        desktop ? (
-          <GlassReviewDesktopHeading
-            title={game.title}
-            accessibleTitle={ticket.title}
-            titleId={id}
-            image={game.coverUrl ?? latestImage}
-            count={count}
-            onClose={onClose}
-          />
-        ) : (
-          <TicketChatHeader
-            title={game.title}
-            accessibleTitle={ticket.title}
-            titleId={id}
-            image={game.coverUrl ?? latestImage}
-            requestsElsewhere={count}
-            onBack={onClose}
-          />
-        )
-      ) : (
-        <TicketHeading
-          ticket={ticket}
-          titleId={id}
-          creatorId={creatorId}
-          header={header}
-          image={latestImage}
-          desktop={desktop}
+      {desktop ? (
+        <GlassTicketWindowHeader
+          titleId={titleId}
+          ticket={ticket.ticket}
+          title={title}
+          image={picture.image}
+          links={links}
+          menu={<GlassReviewMenuLink count={count} />}
           onClose={onClose}
         />
+      ) : (
+        <TicketChatHeader title={title} titleId={titleId} {...picture} requestsElsewhere={count} onBack={onClose} />
       )}
       {reviewVoice}
-      {!desktop && !('source' in ticket) && <TicketChatTabs tab={tab === 'chat' ? 'chat' : 'ticket'} onTab={setTab} />}
+      {!desktop && task && <TicketChatTabs tab={tab} onTab={setTab} />}
       {/* One tree on both sizes, so a rotated tablet keeps its draft. */}
       <div className={desktop ? 'tkm-b rvs' : 'ticket-window-flat'}>
-        {desktop && !('source' in ticket) && (
-          <aside className="tkm-side">
-            <TicketTabTask
-              title={ticket.title}
-              image={latestImage ?? game?.coverUrl ?? undefined}
-              header={header}
-              onSelect={() => setShowDetails((current) => !current)}
-            />
-            {showDetails && modal && (
-              <div className="activity-ticket-details">{modal(id + '-task', () => setShowDetails(false))}</div>
-            )}
-            {showDetails && !modal && game && (
-              <TicketHeading
-                ticket={ticket}
-                titleId={id + '-task'}
-                creatorId={creatorId}
-                header={header}
-                image={latestImage}
-                desktop
-                onClose={() => setShowDetails(false)}
-                closeLabel="Close ticket details"
-              />
-            )}
-            {showDetails && !modal && (
-              <>
-                {creatorId && <TicketModel {...ticket} activity={showArtifacts} />}
-                <TicketWindowSide gameId={ticket.gameId} ticket={ticket.ticket} creatorId={creatorId} header={header} />
-              </>
-            )}
-            <div ref={layout.setList} />
-          </aside>
-        )}
-        {!desktop && tab !== 'chat' && !('source' in ticket) && (
-          <div className="tab-list task-content">
-            <TicketTabTask
-              title={ticket.title}
-              image={latestImage ?? game?.coverUrl ?? undefined}
-              header={header}
-              onSelect={() => setShowDetails((current) => !current)}
-            />
-            {showConversationError && <p role="alert">Could not load this conversation.</p>}
-            {tab === 'ticket' && showDetails && game && (
-              <TicketHeading
-                ticket={ticket}
-                titleId={id + '-task'}
-                creatorId={creatorId}
-                header={header}
-                image={latestImage}
-                desktop={false}
-                onClose={() => setShowDetails(false)}
-                closeLabel="Close ticket details"
-              />
-            )}
-            {tab === 'ticket' && showDetails && (
-              <TicketWorkflow {...ticket} creatorId={creatorId} activity={showArtifacts} />
-            )}
-            <div ref={layout.setList} />
-            {showArtifacts &&
-              tab === 'reviews' &&
-              canReadReviews &&
-              artifacts.isFetchedAfterMount &&
-              artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
-          </div>
-        )}
+        {desktop && <aside className="tkm-side">{details}</aside>}
+        {!desktop && tab === 'ticket' && <div className="tab-list">{details}</div>}
         <div
           key="chat"
           hidden={!desktop && tab !== 'chat'}
           className={desktop ? 'tkm-chat chat' : 'ticket-chat-column'}
         >
-          <Conversation
-            firstKey={tab === 'chat' ? `${history.loadingOlder}:${messages[0]?.id}` : undefined}
-            latestRequest={layout.latestRequest}
-            jumpTarget={tab === 'chat' && layout.jump ? layout.sourceId(layout.jump) : undefined}
-            onJumpResolved={layout.clearJump}
-            onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
-            beforeComposer={<TicketComposerDock composer={composer} />}
-            logClassName="build-chat-messages thread history-thread"
-          >
-            {tab === 'chat' &&
-              chat &&
-              !('source' in ticket) &&
-              !canReadReviews &&
-              messages.map((message, index) => (
-                <Message
-                  key={message.id ?? index}
-                  message={message}
-                  sending={sending}
-                  onRetry={(failed) => void resend(failed)}
-                />
-              ))}
-            {tab === 'chat' && chat && 'source' in ticket && (
-              <CoreMessages
-                messages={messages}
-                ticket={ticket}
-                creatorId={creatorId}
-                sending={sending}
-                onRetry={(message) => void resend(message)}
-                onAnswered={() => void conversation.refetch()}
-              />
-            )}
-            {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
-            {tab === 'chat' && showConversationError && <p role="alert">Could not load this conversation.</p>}
-            {tab === 'chat' && history.loadingOlder && <p role="status">Loading earlier messages…</p>}
-            {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
-            {tab === 'chat' && chat && messages.length === 0 && <p>No messages yet.</p>}
-            {!('source' in ticket) && canReadReviews && (
-              <div style={{ display: 'contents' }}>
-                <ConversationReviews
-                  gameId={ticket.gameId}
-                  ticket={ticket.ticket}
-                  creatorId={creatorId}
-                  recentAnswer={ticket.recentAnswer}
-                  messages={messages}
-                  renderMessage={(message) => (
-                    <Message message={message} sending={sending} onRetry={(failed) => void resend(failed)} />
-                  )}
-                  onAnswered={() => {
-                    setTab('chat');
-                    void conversation.refetch();
-                  }}
-                  inline
-                  visible
-                  showEmpty={tab === 'reviews'}
-                />
-              </div>
-            )}
-          </Conversation>
+          {job ? (
+            <JobChat job={job} title={title} onClose={onClose} suspended={settingsOpen} onMessages={keepRows} />
+          ) : (
+            <Conversation composer={ready ? data.composer : undefined}>
+              <TaskThread />
+            </Conversation>
+          )}
         </div>
       </div>
-      {tab === 'chat' && !conversation.isError && sendError && (
-        <p role="alert">Message delivery could not be confirmed. Try again.</p>
-      )}
-    </>
+    </TaskScope>
   );
 }

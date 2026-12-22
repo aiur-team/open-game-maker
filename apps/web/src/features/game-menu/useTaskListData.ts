@@ -8,6 +8,7 @@ import { taskChatJob } from './taskChatJob';
 import { useDock } from '../build-chat/dock';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import { useWorkerReviews, type WorkerReview } from '../worker-builds/useWorkerReviews';
+import { usePastTickets } from '../worker-builds/usePastTickets';
 import { useWorkers } from '../worker-builds/useWorkers';
 import { type TaskContext, type TaskScope } from './taskScopes';
 import { useTaskImages, type Ticket } from './useTaskImages';
@@ -65,6 +66,7 @@ export function useTaskListData(input: Input) {
   ];
   const otherReviews = useWorkerReviews(needsOther ? taskGames : [], input.creatorId, input.taskFeed.tasks);
   const otherWorkers = useWorkers(needsOther ? input.ownedGames : [], undefined, input.creatorId);
+  const past = usePastTickets(listOpen ? pastGames(activeScope, input.ownedGames, context) : [], input.creatorId);
   const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
   const scope = useTaskScopeData(
     activeScope === 'chat'
@@ -90,6 +92,7 @@ export function useTaskListData(input: Input) {
     },
     props: {
       workers,
+      pastTasks: past.tickets,
       reviews,
       commands,
       targets: [],
@@ -125,6 +128,13 @@ export function useTaskListData(input: Input) {
       },
     },
   };
+}
+
+/** The games whose finished tasks a scope lists. One chat is one task, which has no list of its own. */
+function pastGames(scope: TaskScope, owned: readonly { id: string }[], context: TaskContext | undefined) {
+  if (scope === 'chat') return [];
+  if (scope === 'all') return owned;
+  return context ? [{ id: context.gameId }] : [];
 }
 
 function useTaskChatContext(

@@ -50,8 +50,19 @@ vi.mock('../../features/commands-inbox/commands', async (original) => ({
   useGameCommands: () => ({ commands: state.commands, isPending: false, isFetching: state.isFetching }),
 }));
 vi.mock('../../features/build-chat/jobs', () => ({
+  isTerminal: (value: string) => ['done', 'failed', 'cancelled'].includes(value),
   useMyJobs: () => ({
-    jobs: [{ id: 'j_1', gameId: 'g_1', aiurIssueNumber: 57, creatorId: 'u_1' }],
+    jobs: [
+      {
+        id: 'j_1',
+        gameId: 'g_1',
+        branchId: 'main',
+        aiurIssueNumber: 57,
+        creatorId: 'u_1',
+        state: 'running',
+        plan: { title: 'Pick a hero' },
+      },
+    ],
   }),
 }));
 // The voice call itself is covered in decision-voice.test.tsx; here it only reports a live call and whether it was
@@ -79,11 +90,26 @@ vi.mock('../../features/commands-inbox/decision-voice', () => ({
     controller.available ? <button aria-label="End voice" type="button" /> : null,
 }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u_1' } } }) }));
+vi.mock('../admin/api', async (original) => ({
+  ...(await original<typeof import('../admin/api')>()),
+  useAdminMe: () => ({
+    attested: true,
+    isFetchedAfterMount: true,
+    data: { user: { id: 'u_1' }, capability: 'creator', platformRole: 'none' },
+  }),
+}));
 vi.mock('../../features/build-chat/AiurComposer', () => ({
-  AiurComposer: ({ voiceTarget }: { voiceTarget?: VoiceTarget }) =>
-    voiceTarget?.kind === 'ticket' ? <button type="button">Talk about this ticket</button> : null,
+  AiurComposer: ({ voiceTarget }: { voiceTarget?: VoiceTarget }) => (
+    <div role="group" aria-label="Message bar">
+      {voiceTarget && <button type="button">Talk about this task</button>}
+    </div>
+  ),
 }));
 vi.mock('../../features/worker-builds/ConversationReviews', () => ({ ConversationReviews: () => null }));
+vi.mock('../../features/build-chat/stream', async (original) => ({
+  ...(await original<typeof import('../../features/build-chat/stream')>()),
+  subscribeChat: () => () => undefined,
+}));
 vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
   api: apiMock.mockResolvedValue({ drafts: [], messages: [], workerUnavailable: false }),

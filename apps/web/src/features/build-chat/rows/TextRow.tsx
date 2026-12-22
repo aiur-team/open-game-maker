@@ -11,15 +11,19 @@ export function TextRow({ message }: { message: StreamedChatMessage }) {
       data-optimistic={message.optimistic || undefined}
     >
       {message.text ? <p>{message.text}</p> : null}
-      {attachments.length > 0 ? (
-        <ul className="build-chat-attachments">
-          {attachments.map(({ id, name }) => (
-            <li key={id}>
-              <span>{name}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <AttachmentNames attachments={attachments} />
     </GlassChatMessage>
   );
+}
+
+export function AttachmentNames({ attachments = [] }: Pick<StreamedChatMessage, 'attachments'>) {
+  return attachments.length > 0 ? (
+    <ul className="build-chat-attachments">
+      {attachments.map(({ id, name }) => (
+        <li key={id}>
+          <span>{name}</span>
+        </li>
+      ))}
+    </ul>
+  ) : null;
 }

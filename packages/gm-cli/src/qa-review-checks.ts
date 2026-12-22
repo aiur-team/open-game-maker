@@ -86,6 +86,16 @@ export async function openClosedTicket(page: Page, title: string, timeout = 20_0
 }
 
 /**
+ * From a task's details to its messages: a tab of the task window on a phone, already beside the details on a desktop.
+ * A build deployed before that window opens them with its own Conversation button.
+ */
+export async function openTaskMessages(dialog: Locator, timeout = 20_000) {
+  const messages = dialog.getByRole('button', { name: /^(?:Messages|Conversation)$/u });
+  await messages.or(dialog.locator('.tkm-chat')).first().waitFor({ timeout });
+  if (await messages.count()) await messages.click({ timeout });
+}
+
+/**
  * Open Tasks (the reviews list) from the menu and select an item. The app's PR-CI spec
  * (apps/web/e2e/studio-menu.spec.ts) opens the deck through this same step, so a change to the path fails CI before it
  * reaches the prod E2E (#891).

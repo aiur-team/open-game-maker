@@ -32,8 +32,8 @@ export function recentReviewAnswer(review: WorkerReview, choice: string, session
     id: review.kind === 'standalone-preview' ? review.preview.buildId : review.round.id,
     title:
       review.kind === 'standalone-preview'
-        ? (review.preview.title ?? `Ticket ${ticket}`)
-        : (review.round.question ?? `Ticket ${ticket}`),
+        ? (review.preview.title ?? `Task ${ticket}`)
+        : (review.round.question ?? `Task ${ticket}`),
     choice,
     at: new Date().toISOString(),
     sessionId,
@@ -53,7 +53,7 @@ export function reviewConversation(
   return {
     gameId: review.gameId,
     ticket,
-    title: review.kind === 'standalone-preview' ? (review.preview.title ?? `Ticket ${ticket}`) : `Ticket ${ticket}`,
+    title: review.kind === 'standalone-preview' ? (review.preview.title ?? `Task ${ticket}`) : `Task ${ticket}`,
     ...(recentAnswer ? { recentAnswer } : {}),
   };
 }

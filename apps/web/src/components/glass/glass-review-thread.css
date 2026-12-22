@@ -46,12 +46,6 @@
 .review-ticket-dialog .history-thread .ogm-message-self {
   background: var(--ogm-role-chat);
 }
-.review-ticket-dialog .ticket-review-task {
-  min-height: 92px;
-}
-.review-ticket-dialog .ticket-request-list {
-  background: transparent;
-}
 .re {
   align-self: flex-end;
   max-width: 84%;
@@ -177,6 +171,9 @@
 }
 .cclip {
   min-height: 0;
+}
+/* Only a bar that folds clips: the message bar's own menus open above it. */
+.fixbar.on .cclip {
   overflow: hidden;
 }
 .fixbar.on .ogm-glass-composer {

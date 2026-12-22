@@ -29,7 +29,7 @@ it('shows the unchecked state without a Play link or slice', () => {
   );
   expect(screen.getByText('Not checked on iPhone')).toBeVisible();
   expect(screen.queryByRole('link', { name: /^Play\b/ })).toBeNull();
-  expect(screen.queryByTitle('Play the build for ticket 42')).toBeNull();
+  expect(screen.queryByTitle('Play the build for task 42')).toBeNull();
 });
 
 it('lets the creator play and answer a live gameplay round', async () => {
@@ -229,7 +229,7 @@ it('shows published prototype details and lets the creator submit a verdict', as
   /* Kevin, #1281: the card plays the reviewed slice in place, on the app's origin, past the title. */
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
-  expect(screen.getByTitle('Play the build for ticket publish')).toHaveAttribute(
+  expect(screen.getByTitle('Play the build for task publish')).toHaveAttribute(
     'src',
     '/g/game/play?build=build_1&scenario=wave-3',
   );
@@ -260,7 +260,7 @@ it('reports that the agent was sent the verdict only after the reconciler confir
   fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   expect(
-    await screen.findByText('Saved · sent to agent · New round ready · Next phase: build (ticket 42)'),
+    await screen.findByText('Saved · sent to agent · New round ready · Next phase: build (task 42)'),
   ).toBeVisible();
 });
 

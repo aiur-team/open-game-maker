@@ -115,7 +115,7 @@ export function taskHistory(
       })),
     ...changes.map((item) => ({
       id: `preview:${item.id}`,
-      title: context.title || `Ticket ${context.ticket}`,
+      title: context.title || `Task ${context.ticket}`,
       summary: 'Changed per notes',
       at: item.postedAt,
     })),

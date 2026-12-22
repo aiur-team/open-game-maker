@@ -8,7 +8,7 @@ import { AgentChoices, summary } from './AgentChoices';
 import './agent-defaults.css';
 
 /**
- * The Ticket tab's own Model, Class and Effort (#2158), ported from SettingsModels2158.dc.html `page="ticket"`
+ * The Task tab's own Model, Class and Effort (#2158), ported from SettingsModels2158.dc.html `page="ticket"`
  * (`.row.sm-pick.sm-ticket-pick`, lines 90-103). Saving sets the ticket's `model:` labels; aiur reads them when it next
  * dispatches the ticket.
  */
@@ -37,7 +37,7 @@ export function TicketModel({
     onSuccess: (next) => queryClient.setQueryData(key, next),
   });
   const options = view.data?.options;
-  // Nothing to choose from (aiur off, a QA ticket, or the routes unreadable): the Ticket tab shows its workflow alone.
+  // Nothing to choose from (aiur off, a QA ticket, or the routes unreadable): the Task tab shows its workflow alone.
   if (!options?.length) return null;
   const value = save.isPending ? save.variables : (view.data?.value ?? null);
   const fallback = view.data?.default ?? null;
@@ -45,7 +45,7 @@ export function TicketModel({
   const effort = view.data?.effort ?? null;
   return (
     <GlassRow className="agent-defaults ticket-model" data-part="ticket-inline">
-      <p className="agent-defaults-summary">This ticket</p>
+      <p className="agent-defaults-summary">This task</p>
       <AgentChoices
         value={value ?? (effort ? { backend: '', model: null, effort } : null)}
         options={options}
@@ -56,7 +56,7 @@ export function TicketModel({
         <p className="agent-defaults-summary" data-part="ticket-summary">
           {value && (
             <>
-              {title || 'This ticket'} runs on <b>{summary(value)}</b>.
+              {title || 'This task'} runs on <b>{summary(value)}</b>.
             </>
           )}
           {value && fallback && ' '}

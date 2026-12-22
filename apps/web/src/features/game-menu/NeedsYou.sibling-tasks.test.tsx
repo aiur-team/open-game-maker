@@ -108,7 +108,7 @@ it('keeps sibling reviews independently selectable and answers their own Command
   showTasks();
   const siblings = screen.getAllByRole('button', { name: /^How is it\?/ });
   expect(siblings[0]).toHaveTextContent('Round 2');
-  expect(siblings[0]).toHaveAccessibleName(/ticket 42/);
+  expect(siblings[0]).toHaveAccessibleName(/task 42/);
   for (const row of siblings) {
     expect(row).not.toHaveTextContent(/dec_000000000000000/);
     expect(row).not.toHaveAccessibleName(/dec_000000000000000/);

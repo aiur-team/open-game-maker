@@ -308,8 +308,8 @@ it('counts each queued question as a Command, not as a grouped session', () => {
   expect(trigger.querySelector('.studio-menu-badge')).toHaveTextContent('4');
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole('button', { name: 'Requests, 4 open' }));
-  expect(screen.getByRole('button', { name: /^Queued question.*ticket 7/i })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Below threshold.*ticket 7/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Queued question.*task 7/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Below threshold.*task 7/i })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Quick voice chat/ })).toBeNull();
 });
 

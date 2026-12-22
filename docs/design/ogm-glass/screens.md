@@ -47,10 +47,10 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Report a bug | [BugReport](../ux-canvas/project/BugReport.dc.html) | approved | `BugReportSheet` over Play, with selectable recent screenshots, logs, typed reports and authorized dictation | #2582 |
 | Review question | [Review](../ux-canvas/project/Review.dc.html) | existing | `/:slug/review/:number`, shared picture choices and note field, commands-inbox for rich reviews | #2584 |
 | Activity List, Board, Timeline and Build Order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build Order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity` puts the scope picker beside the icon-only view switch. Board shows five status columns on desktop and pages through up to two columns at a time on narrow screens. Timeline plots scoped work with `GlassTimelineSpan`. Build Order uses Aiur's published waves and dependency lines, with the critical path card at the bottom on desktop. | #2584 |
-| Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
-| Workflow progress: one request's stages and parallel lanes | [WorkflowProgress](../ux-canvas/project/WorkflowProgress.dc.html) | partial | Ticket tab reads scoped Aiur workflow state; review-gate links await an authoritative card association. | #2954; with #2159 |
+| Task window: messages, details and requests | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat), [TicketChatHistory](../ux-canvas/project/TicketChatHistory.dc.html), [TicketChatHistoryDesktop](../ux-canvas/project/TicketChatHistoryDesktop.dc.html) | shared | `TicketConversation`, the one window for a task from the chat, editor, menu, request lists and Activity; `TaskDetails`, `GlassTaskContext`, `GlassTaskSection` | #1451, #1417, #2537, #2956 |
+| Workflow progress: one request's stages and parallel lanes | [WorkflowProgress](../ux-canvas/project/WorkflowProgress.dc.html) | partial | The task window reads scoped Aiur workflow state; review-gate links await an authoritative card association. | #2954; with #2159 |
 | Visual updates with capture time (pass 2, awaiting review) | [VisualUpdates](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VisualUpdates) | future | none | #1663 |
-| Review in every location | #2956 round 2, approved 2026-12-20 | shared | TicketConversation, ticket tab, Requests across games and in the editor | #2956 |
+| Review in every location | #2956 round 2, approved 2026-12-20 | shared | TicketConversation, its Task tab, Requests across games and in the editor | #2956 |
 | Tasks scopes: this chat, one game, all games by section (pass 2, awaiting review) | [TasksScopeChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeChat), [TasksScopeGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeGame), [TasksScopeAll](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksScopeAll) | future | NeedsYou (one list today) | #1663; #1426, #2191 |
 | Settings | [Settings](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Settings) | existing | `/settings` | #1421 |
 | Minerals + Gas | [Resources](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Resources) | Monday | `/settings/energy` EnergyScreen | #1421, #1429, #1414 |
@@ -134,9 +134,13 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 
 ## Chat and Requests (Kevin 2026-12-20)
 
-The ticket pane has Messages and Ticket tabs. An open request stays fixed at the bottom of Messages. Collapse it to reveal the composer. The Ticket tab lists the task and its requests, including past answers with a Show in chat action. Replies to requests and agent messages retain a quoted source.
+A task opens in one window everywhere (Kevin 2026-12-22): from a chat, the editor, the menu, a request list or Activity. Its header is the task's title over the task's own screenshot. On a phone or tablet the window has Messages and Task tabs; on desktop the details sit beside the messages. An open request stays fixed at the bottom of Messages. Collapse it to reveal the composer. Replies to requests and agent messages retain a quoted source.
 
-The game editor shows requests for the game. The game-select menu gives access to all requests, grouped by game. Both share the expanded review card and show waiting counts. Requests outside the current context contribute to the menu count. An open request does not pause agent work unless the agent is blocked on it.
+The details run in one order: the context card (state, running time, one progress bar with its percent, latest activity), the requests that need an answer, Waits on, the workflow stages and timeline, Unblocks, then scenes and media. Waits on shows only while unfinished work blocks the task. Stages show only when the task has a workflow.
+
+The game editor shows requests for the game. The game-select menu gives access to all requests, grouped by game. Both share the expanded review card and show waiting counts. Only open requests and tasks are listed. Finished ones open in line from a Past Requests or Past Tasks button, and a past answer has a Show in chat action. A list that waits on the creator is one orange card with an orange glow. Requests outside the current context contribute to the menu count. An open request does not pause agent work unless the agent is blocked on it.
+
+The app says Task, never Ticket, in every word people see or hear.
 
 ## Approved and pending designs (2026-12-08)
 

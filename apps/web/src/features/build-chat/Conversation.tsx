@@ -2,27 +2,12 @@ import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode 
 
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { useTaskLog, useTaskThread } from '../worker-builds/TaskScope';
+import { TicketComposerDock, useReviewLayout } from '../worker-builds/TicketReviewLayout';
 import { AiurComposer } from './AiurComposer';
 import './chat.css';
 
-export function Conversation({
-  children,
-  composer,
-  beforeComposer,
-  composerVisible,
-  composerLocked,
-  logClassName = 'build-chat-messages',
-  firstKey,
-  latestRequest,
-  jumpTarget,
-  onJumpResolved,
-  onNearTop,
-}: {
-  children: ReactNode;
-  composer?: ComponentProps<typeof AiurComposer>;
-  beforeComposer?: ReactNode;
-  composerVisible?: boolean;
-  composerLocked?: boolean;
+type LogProps = {
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
@@ -33,7 +18,37 @@ export function Conversation({
   onJumpResolved?(): void;
   /** Called when the reader nears the top, or the lines do not fill the view, to load older lines. */
   onNearTop?(): void;
+};
+
+/** A chat's log and message bar. On a task the log follows the task's thread and its open request folds over the bar. */
+export function Conversation({
+  children,
+  composer: given,
+  beforeComposer,
+  composerVisible,
+  composerLocked,
+  ...logProps
+}: LogProps & {
+  children: ReactNode;
+  composer?: ComponentProps<typeof AiurComposer>;
+  beforeComposer?: ReactNode;
+  composerVisible?: boolean;
+  composerLocked?: boolean;
 }) {
+  const layout = useReviewLayout();
+  const inCall = useTaskThread()?.inCall;
+  const composer =
+    given && inCall
+      ? { ...given, voiceTarget: undefined, dictationTarget: given.dictationTarget ?? given.voiceTarget }
+      : given;
+  const {
+    logClassName = 'build-chat-messages',
+    firstKey,
+    latestRequest,
+    jumpTarget,
+    onJumpResolved,
+    onNearTop,
+  }: LogProps = { ...logProps, ...useTaskLog() };
   const log = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const [away, setAway] = useState(false);
@@ -143,14 +158,18 @@ export function Conversation({
         )}
       </div>
       {beforeComposer}
-      {composer &&
+      {layout ? (
+        <TicketComposerDock composer={composer} visible={composerVisible} locked={composerLocked} />
+      ) : (
+        composer &&
         (composerVisible === undefined && composerLocked === undefined ? (
           <AiurComposer {...composer} />
         ) : (
           <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
             <AiurComposer {...composer} isVisible={composerVisible} />
           </div>
-        ))}
+        ))
+      )}
     </>
   );
 }

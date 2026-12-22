@@ -4,7 +4,7 @@ import { AiurComposer } from '../build-chat/AiurComposer';
 import type { ReviewCardDraft } from './ReviewCard';
 import { encodeReply } from './ticket-reply';
 
-type Tab = 'chat' | 'ticket' | 'reviews';
+export type TaskTab = 'chat' | 'ticket';
 
 function useReviewDraftStore() {
   const drafts = useRef(new Map<string, ReviewCardDraft>());
@@ -36,8 +36,8 @@ function useReviewDraftStore() {
 }
 
 export function useTicketReviewLayout(
-  tab: Tab,
-  setTab: (tab: Tab) => void,
+  tab: TaskTab,
+  setTab: (tab: TaskTab) => void,
   initialKey?: string,
   initialReply?: GlassReplyQuote,
 ) {
@@ -134,9 +134,11 @@ function replyComposer(
       },
     };
   }
-  const { postText } = composer;
+  const { postText, onOptimistic } = composer;
   return {
     ...composer,
+    // The stored line carries the quote, so the line shown while it sends must too.
+    onOptimistic: onOptimistic && ((line) => onOptimistic({ ...line, text: textWithReply(line.text ?? '') })),
     postText: async (job, text, ids) => {
       const posted = await postText(job, textWithReply(text), ids);
       onSent();
@@ -145,7 +147,16 @@ function replyComposer(
   };
 }
 
-export function TicketComposerDock({ composer }: { composer?: ComponentProps<typeof AiurComposer> }) {
+/** The task's fixed bar: the open request, or the message bar it folds over. */
+export function TicketComposerDock({
+  composer,
+  visible = true,
+  locked,
+}: {
+  composer?: ComponentProps<typeof AiurComposer>;
+  visible?: boolean;
+  locked?: boolean;
+}) {
   const layout = useReviewLayout()!;
   const open = layout.requestCount > 0 && !layout.collapsed;
   const reply = layout.reply;
@@ -158,15 +169,17 @@ export function TicketComposerDock({ composer }: { composer?: ComponentProps<typ
     >
       {layout.reply && <GlassReplyDraft quote={layout.reply} onCancel={() => layout.setReply(undefined)} />}
       {composer && (
-        <AiurComposer
-          {...replyComposer(composer, reply, () => {
-            layout.setReply((current) => (current === reply ? undefined : current));
-            if (reply) layout.setExpandedPast((current) => (current === reply.key ? undefined : current));
-            layout.followLatest();
-          })}
-          isVisible={layout.tab === 'chat' && !open}
-          autoFocus={Boolean(layout.reply)}
-        />
+        <div style={{ display: 'contents' }} inert={locked}>
+          <AiurComposer
+            {...replyComposer(composer, reply, () => {
+              layout.setReply((current) => (current === reply ? undefined : current));
+              if (reply) layout.setExpandedPast((current) => (current === reply.key ? undefined : current));
+              layout.followLatest();
+            })}
+            isVisible={visible && layout.tab === 'chat' && !open}
+            autoFocus={Boolean(layout.reply)}
+          />
+        </div>
       )}
     </GlassReviewDock>
   );

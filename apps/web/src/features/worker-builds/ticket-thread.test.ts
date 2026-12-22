@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { askedByCommand, decisionImage, optionImage, orderThread } from './ticket-thread';
+import { askedByCommand, decisionImage, joinBuildChat, optionImage, orderThread } from './ticket-thread';
 import type { Round } from '../../routes/review/RoundReviews';
+import type { StreamedChatMessage } from '../build-chat/stream';
 
 const row = (kind: string, at: string, id: string) => ({ kind, at, item: { id } });
 const read = (entries: ReturnType<typeof orderThread>) =>
@@ -42,6 +43,63 @@ it('keeps only the creator’s words from a message whose decision has a row', (
     'Liked A\nDisliked B: too dark',
   ]);
   expect(read(orderThread(messages, []))).toEqual(messages.map(({ text }) => text));
+});
+
+const chatRow = (id: string, at: string, more: Partial<StreamedChatMessage> = {}): StreamedChatMessage => ({
+  id,
+  job_id: 'j',
+  at,
+  actor: 'agent',
+  kind: 'text',
+  text: id,
+  ...more,
+});
+
+// Both histories hold the agent's progress. Kevin 2026-12-22: one place to read what happened, not two that repeat.
+it('joins the build chat to the thread and says shared progress once', () => {
+  const at = '2026-12-16T00:00:00Z';
+  const joined = joinBuildChat(
+    [{ text: 'Laid the road', at }],
+    [
+      chatRow('p1', '2026-12-16T00:00:00.000Z', { kind: 'progress', text: 'Laid the road' }),
+      chatRow('p2', '2026-12-16T00:05:00Z', { kind: 'progress', text: 'Laid the road' }),
+      // The creator may say the agent's words; only the agent's own progress repeats.
+      chatRow('c1', at, { actor: 'creator', text: 'Laid the road' }),
+    ],
+    false,
+  );
+  expect(joined.map(({ id, actor }) => [id, actor])).toEqual([
+    [undefined, undefined],
+    ['p2', undefined],
+    ['c1', 'creator'],
+  ]);
+});
+
+it('holds build chat rows from before the oldest loaded line until older lines load', () => {
+  const messages = [{ text: 'Second day', at: '2026-12-17T00:00:00Z' }];
+  const rows = [chatRow('first day', '2026-12-16T00:00:00Z'), chatRow('third day', '2026-12-18T00:00:00Z')];
+  expect(joinBuildChat(messages, rows, true).map(({ text }) => text)).toEqual(['Second day', 'third day']);
+  expect(joinBuildChat(messages, rows, false).map(({ text }) => text)).toEqual([
+    'Second day',
+    'first day',
+    'third day',
+  ]);
+});
+
+it('shows a decision once: the task’s card, not the build chat’s copy of it', () => {
+  const at = '2026-12-16T00:00:00Z';
+  const asked = (id: string, decision_id: string) =>
+    chatRow(id, at, { kind: 'command', command: { decision_id } as StreamedChatMessage['command'] });
+  const messages = joinBuildChat([], [asked('cmd_a', 'bend'), asked('cmd_b', 'trees'), asked('cmd_c', 'signs')], false);
+  const shown = orderThread(messages, [
+    { kind: 'command', at, item: { command_id: 'cmd_a', decision_id: 'bend' } },
+    { kind: 'review', at, item: { kind: 'round', round: { id: 'r', decisionIds: ['trees'] } } },
+  ]);
+  expect(shown.map(({ kind, item }) => (kind === 'message' && 'id' in item ? item.id : kind))).toEqual([
+    'cmd_c',
+    'command',
+    'review',
+  ]);
 });
 
 it('shows representative round artwork, excluding a concept target', () => {

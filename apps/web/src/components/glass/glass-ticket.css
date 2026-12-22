@@ -1,6 +1,6 @@
 /* Ticket decision history, copied from docs/design/ux-canvas/project/TicketChatHistory.dc.html (CSS lines 17-30) and
-   TicketChatHistoryDesktop.dc.html (CSS line 16), with Activity.dc.html lines 152-181 (.tk-scrim, .tkm*, .prl, .wph,
-   .minirow) and glass.css's .h2, .num, .pane.strong and .pill. Inside .ogm-board (glass-board.css). */
+   TicketChatHistoryDesktop.dc.html (CSS line 16), with Activity.dc.html lines 152-181 (.tk-scrim, .tkm*, .prl) and
+   glass.css's .h2, .num, .pane.strong and .pill. Inside .ogm-board (glass-board.css). */
 
 /* A row or card in the app's thread: it takes the board's tokens and adds no box of its own. */
 .ogm-board.history-part {
@@ -243,17 +243,6 @@
   color: var(--muted);
   font-size: calc(18px * var(--ogm-text-scale, 1));
 }
-.tkm-h .meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font: 700 calc(13px * var(--ogm-text-scale, 1)) var(--body);
-}
-.tkm-h .meta .num {
-  color: var(--blue);
-  font-size: calc(16px * var(--ogm-text-scale, 1));
-}
 .tkm-h .tkm-act {
   display: flex;
   align-items: center;
@@ -287,67 +276,19 @@
 .tkm-side > * {
   flex: none;
 }
-.tkm-side .wph {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.wph li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 0 10px;
-  border-radius: 12px;
-}
-.wph li .n {
-  flex: 1;
-  min-width: 0;
-  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--body);
-}
-.wph li small {
-  color: var(--muted);
-  font: 700 calc(12px * var(--ogm-text-scale, 1)) var(--body);
-}
-.wph li.cur {
-  background: var(--ticket-art-5);
-}
-.wph li.todo .n {
-  color: var(--muted);
-}
-.wph .ic {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 11px;
-}
-.wph li.done .ic {
-  background: var(--ticket-art-6);
-  color: var(--green);
-}
-.wph li.cur .ic {
-  background: var(--blue);
-  box-shadow: 0 0 12px -2px var(--blue);
-}
-.wph li.todo .ic {
-  box-shadow: inset 0 0 0 2px var(--ticket-art-7);
-}
-.ogm-board .tkm-side .minirow {
-  gap: 10px;
-}
-.tkm-side .minirow .t {
-  font-size: calc(15px * var(--ogm-text-scale, 1));
-}
 .tkm-chat {
   position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+/* The same links at the end of the task's details on a phone, whose header has no room for them. */
+.ogm-board.ogm-task-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: visible;
+  background: transparent;
 }
 /* Activity.dc.html's `.tkm-chat .thread` and `.foot`, with TicketChatHistoryDesktop.dc.html line 16's scrolling. */
 .ogm-board.tkm .tkm-chat .history-thread {

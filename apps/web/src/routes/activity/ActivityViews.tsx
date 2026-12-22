@@ -25,7 +25,6 @@ export type ActivityEntry = {
   start?: number;
   end?: number;
   canPlay?: boolean;
-  review?: () => void;
   open(): void;
 };
 
@@ -149,7 +148,7 @@ export function ActivityWorkViews({
                         progressTone={entry.bucket === 'you' ? 'you' : 'work'}
                         status={showState ? <ActivityStatus entry={entry} /> : undefined}
                         blocked={entry.ticket != null && blocked.has(entry.ticket)}
-                        onSelect={entry.review ?? entry.open}
+                        onSelect={entry.open}
                         aria-label={[
                           entry.title,
                           status,
@@ -235,7 +234,7 @@ export function ActivityWorkViews({
                     progress={active ? entry.percent : undefined}
                     progressTone={entry.bucket === 'you' ? 'you' : 'work'}
                     status={<ActivityStatus entry={entry} />}
-                    onSelect={entry.review ?? entry.open}
+                    onSelect={entry.open}
                   />
                   <ActivityPlay entry={entry} />
                 </div>
@@ -290,7 +289,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
           <thead>
             <tr>
               <th scope="col" aria-label="Preview" />
-              {['#', 'Ticket', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
+              {['#', 'Task', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
                 <th scope="col" key={label}>
                   {label}
                 </th>
@@ -325,7 +324,7 @@ function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; tit
                           title={entry.title}
                           variant="table-action"
                           detail={entry.gameTitle}
-                          onSelect={entry.review ?? entry.open}
+                          onSelect={entry.open}
                         />
                         <ActivityPlay entry={entry} />
                       </div>

@@ -149,7 +149,9 @@ test('answered cards collapse to the title and the saved answer, and reopen to c
   await card.getByRole('button', { name: 'Send review' }).click();
   await expect.poll(() => api.answers.length).toBe(1);
   const list = page.getByRole('dialog', { name: 'Tasks' });
-  const answered = list.getByRole('button', { name: /^Open earlier request: Which HUD font/ });
+  // The answered card leaves the open ones for the past ones (Kevin 2026-12-22).
+  await list.getByRole('button', { name: /^Past Requests \d+$/ }).click();
+  const answered = list.getByRole('button', { name: /^Open past request: Which HUD font/ });
   await expect(answered).toBeVisible();
   await capture(page, testInfo, 'parity-collapsed');
   await answered.click();
@@ -162,7 +164,7 @@ test('answered cards collapse to the title and the saved answer, and reopen to c
   await matrix.getByLabel('Review note').fill('Keep the tall one only');
   await matrix.getByRole('button', { name: 'Send review' }).click();
   await expect.poll(() => api.answers.length).toBe(2);
-  await expect(list.getByRole('button', { name: /^Open earlier request: Which clone variants/ })).toBeVisible();
+  await expect(list.getByRole('button', { name: /^Open past request: Which clone variants/ })).toBeVisible();
 });
 
 // #1124: Kevin no longer types "move on to prototyping"; the card names the rung and approves it in one tap.

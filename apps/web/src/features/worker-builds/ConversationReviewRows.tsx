@@ -128,7 +128,7 @@ export function DecisionRow({
           )
         }
         age={[roundNumber ? `Round ${roundNumber}` : undefined, reviewAge(at)].filter(Boolean).join(' · ')}
-        openLabel={`Open request: ${title}${badge ? `, ${badge.icon === 'up' ? 'Thumbs up' : badge.label}` : ''}`}
+        openLabel={`Open past request: ${title}${badge ? `, ${badge.icon === 'up' ? 'Thumbs up' : badge.label}` : ''}`}
         onOpen={onToggle}
       />
     );
@@ -242,7 +242,7 @@ function ConversationReviewRow({
       <DecisionRow
         {...historyProps}
         key={`changed-preview:${entry.item.id}`}
-        title={`Ticket ${ticket}`}
+        title={`Task ${ticket}`}
         choice={choice && choiceLabel(choice)}
         facts={['Changed per notes']}
         at={entry.at}
@@ -427,7 +427,7 @@ function AnsweredRound({
   return (
     <DecisionRow
       {...props}
-      title={round.question ?? `Ticket ${ticket}`}
+      title={round.question ?? `Task ${ticket}`}
       choice={choice}
       facts={[
         round.round ? `Round ${round.round}` : undefined,

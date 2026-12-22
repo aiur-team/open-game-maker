@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ConversationReviews } from './ConversationReviews';
+import { ReviewLayoutContext, useTicketReviewLayout, type TaskTab } from './TicketReviewLayout';
 import { command } from './command-review-fixture';
 
 const active = vi.hoisted(() => ({ reviews: [] as import('./useWorkerReviews').WorkerReview[] }));
@@ -125,28 +126,37 @@ it('shows only this ticket’s reviews in chronological order', async () => {
   ]);
 });
 
-it('does not render review errors while the panel is hidden', async () => {
+// An empty list must not pass for "no requests": the reader is told on whichever tab lists them, and only once.
+it('says beside the requests when some could not be loaded', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('', { status: 500 })),
   );
+  function Example({ tab }: { tab: TaskTab }) {
+    const layout = useTicketReviewLayout(tab, () => {});
+    return (
+      <ReviewLayoutContext.Provider value={layout}>
+        <div hidden={tab !== 'chat'}>
+          <ConversationReviews gameId="game" ticket="12" creatorId="owner" />
+        </div>
+        {tab === 'ticket' && <div role="region" aria-label="Task" ref={layout.setList} />}
+      </ReviewLayoutContext.Provider>
+    );
+  }
   const client = new QueryClient();
-  const view = render(
+  const show = (tab: TaskTab) => (
     <QueryClientProvider client={client}>
-      <ConversationReviews gameId="game" ticket="12" creatorId="owner" visible={false} />
-    </QueryClientProvider>,
+      <Example tab={tab} />
+    </QueryClientProvider>
   );
-  await waitFor(
-    () => expect(client.getQueryState(['ticket-review-history', 'owner', 'game', '12'])?.status).toBe('error'),
-    { timeout: 30000 },
+  const view = render(show('chat'));
+  expect(await screen.findByRole('alert', {}, { timeout: 30000 })).toHaveTextContent(
+    'Some reviews could not be loaded.',
   );
-  expect(screen.queryByRole('alert')).toBeNull();
-  view.rerender(
-    <QueryClientProvider client={client}>
-      <ConversationReviews gameId="game" ticket="12" creatorId="owner" visible />
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByRole('alert')).toHaveTextContent('Some reviews could not be loaded.');
+  view.rerender(show('ticket'));
+  const task = screen.getByRole('region', { name: 'Task' });
+  expect(await within(task).findByRole('alert')).toBeVisible();
+  expect(screen.getAllByText('Some reviews could not be loaded.')).toHaveLength(1);
 });
 
 it('shows a standalone preview completion returned by history after reload', async () => {

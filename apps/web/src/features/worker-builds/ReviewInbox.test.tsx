@@ -162,7 +162,7 @@ it('answers a ledger round with a note and advances to the next review', async (
       }),
     { timeout: 7000 },
   );
-  expect(await screen.findByRole('dialog', { name: 'Ticket 12' })).toBeVisible();
+  expect(await screen.findByRole('dialog', { name: 'Task 12' })).toBeVisible();
 }, 10000);
 
 it('restores a saved Command answer and resends its still-live Command', async () => {
@@ -701,7 +701,7 @@ it('does not report a just-answered ticket as missing while its state catches up
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await act(async () => vi.advanceTimersByTimeAsync(5000));
   vi.useRealTimers();
-  await screen.findByRole('dialog', { name: 'Ticket 12' }, { timeout: 7000 });
+  await screen.findByRole('dialog', { name: 'Task 12' }, { timeout: 7000 });
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <ReviewInbox

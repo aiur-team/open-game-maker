@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TicketConversation } from './TicketConversation';
 
@@ -7,11 +8,17 @@ vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'owner' }, session: { id: 'session' } } }),
 }));
 vi.mock('./useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [], loading: false, error: false }) }));
-vi.mock('../build-chat/AiurComposer', () => ({ AiurComposer: () => <div>composer</div> }));
+vi.mock('../build-chat/AiurComposer', () => ({
+  AiurComposer: ({ voiceTarget, dictationTarget }: { voiceTarget?: object; dictationTarget?: object }) => (
+    <div>{voiceTarget ? 'calls and dictation' : dictationTarget ? 'dictation only' : 'text only'}</div>
+  ),
+}));
 
 let outage = false;
+let workers: object[] = [];
 afterEach(() => {
   outage = false;
+  workers = [];
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -56,7 +63,7 @@ const option = (id: string, label: string) => ({
   media: { url: `https://app.example.test/blobs/sha256/${hash}`, width: 480, height: 270, kind: 'image' },
 });
 
-function show(wide: boolean) {
+function show(wide: boolean, reviewVoice?: ReactNode) {
   vi.stubGlobal('matchMedia', () => ({ matches: wide, addEventListener: () => {}, removeEventListener: () => {} }));
   vi.stubGlobal(
     'fetch',
@@ -66,44 +73,59 @@ function show(wide: boolean) {
         return Response.json({ error: 'ticket_conversation_unavailable' }, { status: 503 });
       const body = path.includes('/conversation')
         ? { messages: [{ text: 'Round 2 is up.', at: '2026-12-16T00:00:00Z' }] }
-        : path.includes('/workflow')
-          ? {
-              workflow: {
-                title: 'Forest road',
-                stages: [work('mock', 'completed'), work('implementation', 'running')],
-              },
-            }
-          : path.includes('/detail')
-            ? {
-                status: 'working',
-                media: [{ id: 's', kind: 'image', blobId: `sha256:${hash}`, caption: null }],
-                issueUrl: 'https://github.com/owner/repo/issues/41',
-                pr: { number: 2168, url: 'https://github.com/owner/repo/pull/2168', state: 'open', ci: null },
-              }
-            : path.endsWith('/build-order/forest')
-              ? order
-              : path.endsWith('/build-order')
-                ? { features: ['forest'] }
-                : path.includes('/review-rounds')
-                  ? { rounds: [{ id: 'r3', round: 3, ticket: '41', question: null, media: [], decisionIds: ['bend'] }] }
-                  : path.includes('/commands')
-                    ? {
-                        commands: [
-                          {
-                            ticket: '41',
-                            job_id: null,
-                            command_id: 'c',
-                            decision_id: 'bend',
-                            version: 1,
-                            title: 'Bend',
-                            question: 'Which bend reads better?',
-                            blocking: false,
-                            opened_at: '2026-12-15T00:00:00Z',
-                            options: [option('a', 'Wide'), option('b', 'Tight')],
-                          },
-                        ],
-                      }
-                    : { reviews: [] };
+        : path.endsWith('/me')
+          ? { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' }
+          : path.endsWith('/v1/games')
+            ? { games: [] }
+            : path.includes('/workers')
+              ? { workers }
+              : path.includes('/workflow')
+                ? {
+                    workflow: {
+                      title: 'Forest road',
+                      stages: [work('mock', 'completed'), work('implementation', 'running')],
+                    },
+                  }
+                : path.includes('/detail')
+                  ? {
+                      title: 'Forest road',
+                      status: 'working',
+                      phase: 'implementation',
+                      running: true,
+                      activity: 'Placing tree clusters',
+                      timeline: [],
+                      media: [{ id: 's', kind: 'image', blobId: `sha256:${hash}`, caption: null }],
+                      issueUrl: 'https://github.com/owner/repo/issues/41',
+                      pr: { number: 2168, url: 'https://github.com/owner/repo/pull/2168', state: 'open', ci: null },
+                    }
+                  : path.endsWith('/build-order/forest')
+                    ? order
+                    : path.endsWith('/build-order')
+                      ? { features: ['forest'] }
+                      : path.includes('/review-rounds')
+                        ? {
+                            rounds: [
+                              { id: 'r3', round: 3, ticket: '41', question: null, media: [], decisionIds: ['bend'] },
+                            ],
+                          }
+                        : path.includes('/commands')
+                          ? {
+                              commands: [
+                                {
+                                  ticket: '41',
+                                  job_id: null,
+                                  command_id: 'c',
+                                  decision_id: 'bend',
+                                  version: 1,
+                                  title: 'Bend',
+                                  question: 'Which bend reads better?',
+                                  blocking: false,
+                                  opened_at: '2026-12-15T00:00:00Z',
+                                  options: [option('a', 'Wide'), option('b', 'Tight')],
+                                },
+                              ],
+                            }
+                          : { reviews: [] };
       return Response.json(body, { headers: { 'x-ogm-user-id': 'owner' } });
     }),
   );
@@ -113,6 +135,7 @@ function show(wide: boolean) {
       <TicketConversation
         ticket={{ gameId: 'g', ticket: '41', title: 'Forest road' }}
         creatorId="owner"
+        reviewVoice={reviewVoice}
         onClose={() => {}}
       />
     </QueryClientProvider>,
@@ -120,32 +143,69 @@ function show(wide: boolean) {
   return client;
 }
 
-it('opens a game ticket in the board’s desktop window with its phases and neighbours', async () => {
+/* Activity's own ticket card and the review window are one component now (Kevin 2026-12-22: "These should be a single
+   component so that any time a ticket is clicked on within any context, the same message, chat, and the same ticket
+   information with requests embedded, all of that exists in all locations"). */
+it('shows a task’s messages, details and requests side by side on desktop', async () => {
+  workers = [{ ticket: '41', title: 'Forest road', percent: 55, etaSeconds: null, elapsedSeconds: 7_800 }];
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   show(true);
-  const dialog = await screen.findByRole('dialog', { name: /Forest road/ });
+  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
   expect(dialog).toHaveClass('tkm');
   expect(dialog.parentElement).toHaveClass('history-desk', 'tk-scrim');
   expect(within(dialog).getByRole('log')).toHaveClass('thread', 'history-thread');
-  await waitFor(() => expect(dialog.querySelector('.tkm-h img')).toHaveAttribute('src', expect.stringContaining(hash)));
-  expect(await within(dialog).findByText('Working', { selector: '.pill.work' })).toBeVisible();
-  expect(await within(dialog).findByText('Wave 2')).toBeVisible();
-  expect(within(dialog).getByText('~4 h')).toBeVisible();
-  expect(within(dialog).getByRole('link', { name: 'Pull request 2168' })).toBeVisible();
-  fireEvent.click(within(dialog).getByRole('button', { name: /Forest road/ }));
-  expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
-  const phases = within(within(dialog).getByRole('list', { name: 'Work phases' })).getAllByRole('listitem');
-  expect(phases.map((phase) => [phase.className, phase.textContent])).toEqual([
-    ['done', 'Mock'],
-    ['cur', 'Buildnow'],
-  ]);
-  expect(within(dialog).getByText('Waits on').parentElement).toHaveTextContent('Roadside campDone');
-  expect(within(dialog).getByText('Unblocks').parentElement).toHaveTextContent('Merchant stallQueued');
+  expect(await within(dialog).findByText('calls and dictation')).toBeInTheDocument();
+  // Both columns are on screen, so there is nothing to switch and no way back but Close.
   expect(within(dialog).queryByRole('group', { name: 'Conversation' })).toBeNull();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }));
-  expect(await within(dialog).findByRole('button', { name: 'Link copied' })).toBeVisible();
-  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/all/activity?ticket=g%2341'));
+  expect(within(dialog).queryByRole('button', { name: 'Back' })).toBeNull();
+
+  const header = within(dialog).getByRole('banner');
+  await waitFor(() => expect(header.querySelector('img')).toHaveAttribute('src', expect.stringContaining(hash)));
+  expect(within(header).getByRole('link', { name: 'Issue on GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/owner/repo/issues/41',
+  );
+  expect(within(header).getByRole('link', { name: 'Pull request 2168, open' })).toHaveTextContent('#2168');
+  fireEvent.click(within(header).getByRole('button', { name: 'Copy link' }));
+  await waitFor(() => expect(within(header).getByRole('status')).toHaveTextContent('Link copied'));
+  expect(writeText).toHaveBeenCalledWith(`${location.origin}/all/activity?ticket=g%2341`);
+
+  const side = within(within(dialog).getByRole('complementary'));
+  const context = within(side.getByRole('region', { name: 'Task' }));
+  for (const fact of ['Working', 'Running 2 h 10 min', 'Wave 2', '~4 h', '55%', 'Placing tree clusters'])
+    expect(await context.findByText(fact)).toBeVisible();
+  // Kevin 2026-12-22, looking at the third one: "having yet a third progress bar is very unnecessary".
+  expect(side.getAllByRole('progressbar')).toHaveLength(1);
+  const stages = within(await side.findByRole('list', { name: 'Workflow stages' }));
+  expect(stages.getByLabelText('Mock: complete')).toBeVisible();
+  expect(stages.getByLabelText('Build: in progress')).toBeVisible();
+  expect(await side.findByRole('button', { name: /Which bend reads better\?/u })).toBeVisible();
+  // The camp it once waited on is done, so only what it unblocks is left.
+  expect(await side.findByRole('region', { name: 'Unblocks' })).toHaveTextContent('Merchant stall');
+  expect(side.queryByRole('region', { name: 'Waits on' })).toBeNull();
+});
+
+it('opens a related task over this one, and closing it returns here', async () => {
+  show(true);
+  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
+  const unblocks = within(await within(dialog).findByRole('region', { name: 'Unblocks' }));
+  fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
+  const related = await screen.findByRole('dialog', { name: /^#42/u });
+  fireEvent.click(within(related).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog', { name: /^#42/u })).toBeNull();
+  expect(screen.getByRole('dialog', { name: '#41Forest road' })).toBe(dialog);
+});
+
+it('keeps a review’s call the only one, here and in a related task opened over it', async () => {
+  show(true, <button type="button">End voice</button>);
+  const dialog = await screen.findByRole('dialog', { name: '#41Forest road' });
+  expect(await within(dialog).findByText('dictation only')).toBeInTheDocument();
+  const unblocks = within(await within(dialog).findByRole('region', { name: 'Unblocks' }));
+  fireEvent.click(unblocks.getByRole('button', { name: /Merchant stall/u }));
+  const related = await screen.findByRole('dialog', { name: /^#42/u });
+  expect(await within(related).findByText('dictation only')).toBeInTheDocument();
+  expect(within(related).getByRole('button', { name: 'End voice' })).toBeVisible();
 });
 
 it('asks the open decision last in the thread and carries its note into the review', async () => {
@@ -183,14 +243,14 @@ it('still asks the open decision while the chat service is down', async () => {
   expect(screen.getByText('Could not load this conversation.')).toBeVisible();
 });
 
-it('keeps a scoped selection and note while opening the same request from the Ticket tab', async () => {
+it('keeps a scoped selection and note while opening the same request from the Task tab', async () => {
   show(false);
   const request = await screen.findByRole('article', { name: 'Which bend reads better?' }, { timeout: 30_000 });
   fireEvent.click(within(request).getByRole('button', { name: 'B, thumbs up' }));
   fireEvent.change(within(request).getByRole('textbox', { name: 'Review note' }), {
     target: { value: 'Keep this note' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Ticket' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
   const collapsed = await screen.findByRole(
     'button',
     { name: 'Open request: Which bend reads better?' },
@@ -203,14 +263,14 @@ it('keeps a scoped selection and note while opening the same request from the Ti
   expect(within(inList).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(inList).getByRole('textbox', { name: 'Review note' })).toHaveValue('Keep this note');
   fireEvent.change(within(inList).getByRole('textbox', { name: 'Review note' }), {
-    target: { value: 'Updated in Ticket' },
+    target: { value: 'Updated in Task' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   const back = screen.getByRole('article', { name: 'Which bend reads better?' });
   expect(within(back).getByRole('button', { name: 'B, thumbs up' })).toHaveAttribute('aria-pressed', 'true');
-  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Ticket');
+  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Task');
   expect(screen.getAllByRole('article', { name: 'Which bend reads better?' })).toHaveLength(1);
   fireEvent.click(within(back).getByRole('button', { name: 'Collapse review' }));
   fireEvent.click(within(back).getByRole('button', { name: 'Open review' }));
-  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Ticket');
+  expect(within(back).getByRole('textbox', { name: 'Review note' })).toHaveValue('Updated in Task');
 }, 40_000);

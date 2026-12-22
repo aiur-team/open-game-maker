@@ -491,7 +491,8 @@ test('review choice and note reach the worker and open its conversation', async 
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]).toContain('More contrast');
       expect(answer).toHaveLength(1);
-      const answeredReview = page.getByRole('button', { name: /^Open earlier request: Which design/ });
+      await page.getByRole('button', { name: /^Past Requests \d+$/ }).click({ timeout: 30_000 });
+      const answeredReview = page.getByRole('button', { name: /^Open past request: Which design/ });
       await answeredReview.click({ timeout: 30_000 });
       await page.getByRole('button', { name: 'Show in chat' }).click();
       const conversation = page.getByRole('dialog', { name: 'Choose design' });

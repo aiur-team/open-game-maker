@@ -7,8 +7,9 @@ import {
   GlassReviewPlay,
   ReviewGlyph,
   GlassReplyButton,
+  GlassTaskContext,
+  GlassTaskLinks,
   GlassTicketWindowHeader,
-  GlassTicketWindowSide,
   GlassActivityBanner,
   GlassCover,
   GlassMenuItem,
@@ -20,6 +21,9 @@ import {
   GlassTaskCard,
   GlassTaskMenu,
   GlassTaskPast,
+  GlassTaskRows,
+  GlassTaskSection,
+  GlassWorkCard,
 } from '../../../../components/glass';
 import { EMPTY_STATE_ENTRY, WORK_CARD_ENTRY } from '../canvas-catalogue';
 import { lib, Row, type Collection } from './shared';
@@ -79,7 +83,7 @@ export const CARDS_COLLECTION: Collection = {
       id: 'glass-menu-card',
       name: 'GlassMenuItem as card',
       status: 'use',
-      rule: 'A card that opens a ticket. Pass a still when available, and use the attention rim for work that needs you.',
+      rule: 'A card that opens a task. Pass a still when available, and use the attention rim for work that needs you.',
       importLine: lib('GlassMenuItem'),
       exports: [],
       material: 'glass',
@@ -157,26 +161,83 @@ export const CARDS_COLLECTION: Collection = {
             onDismiss={() => {}}
           />
           <GlassTaskPast question="Which way should the road bend?" verdict="Picked B" when="Round 2 · 2d" />
-          <div className="task-list" data-scope="all">
-            <GlassTaskCard
-              kind="Image"
-              question="Which bend reads better?"
-              optionCount={3}
-              requestBadge="Round 3"
-              age="5m"
-              openLabel="Open request: Which bend reads better?"
-              onOpen={() => {}}
-            />
-            <GlassTaskCard
-              kind="Image"
-              question="Do the doors sit right now?"
-              optionCount={0}
-              requestPast
-              requestBadge={<GlassReviewOutcome verdict="up" />}
-              age="1h"
-              openLabel="Open earlier request: Do the doors sit right now?"
-              onOpen={() => {}}
-            />
+        </div>
+      ),
+    },
+    {
+      id: 'glass-task-section',
+      name: 'Request and task lists',
+      status: 'preferred',
+      rule: 'One list of requests or tasks: rows share one card, attention puts the orange glow on requests that wait on the creator, and finished rows open in line behind the button. Wrap it in .task-screen.',
+      importLine: lib('GlassTaskSection', 'GlassTaskRows'),
+      exports: ['GlassTaskSection', 'GlassTaskRows'],
+      material: 'glass',
+      demo: () => (
+        <div className="task-screen">
+          <div className="task-list">
+            <GlassTaskSection
+              label="Requests"
+              count={2}
+              past={{
+                label: 'Past Requests',
+                count: 1,
+                rows: [
+                  {
+                    key: 'doors',
+                    node: (
+                      <GlassTaskCard
+                        kind="Image"
+                        question="Do the doors sit right now?"
+                        optionCount={0}
+                        requestPast
+                        requestBadge={<GlassReviewOutcome verdict="up" />}
+                        age="1h"
+                        openLabel="Open past request: Do the doors sit right now?"
+                        onOpen={() => {}}
+                      />
+                    ),
+                  },
+                ],
+              }}
+            >
+              <GlassTaskRows
+                attention
+                rows={['Which bend reads better?', 'Which torch fits?'].map((question, index) => ({
+                  key: question,
+                  node: (
+                    <GlassTaskCard
+                      kind="Image"
+                      question={question}
+                      optionCount={3 - index}
+                      requestBadge="Round 1"
+                      age="5m"
+                      openLabel={`Open request: ${question}`}
+                      onOpen={() => {}}
+                    />
+                  ),
+                }))}
+              />
+            </GlassTaskSection>
+            <GlassTaskSection label="Tasks" count={1}>
+              <GlassTaskRows
+                rows={[
+                  {
+                    key: 'road',
+                    node: (
+                      <GlassWorkCard
+                        variant="activity"
+                        className="review-task"
+                        title="Forest road"
+                        fallbackKey="road"
+                        progress={55}
+                        status={<GlassStatus tone="work">Working</GlassStatus>}
+                        onSelect={() => {}}
+                      />
+                    ),
+                  },
+                ]}
+              />
+            </GlassTaskSection>
           </div>
         </div>
       ),
@@ -247,32 +308,33 @@ export const CARDS_COLLECTION: Collection = {
     },
     {
       id: 'glass-ticket-parts',
-      name: 'Ticket window',
+      name: 'Task window',
       status: 'use',
-      rule: 'The ticket window header and side column. Wrap them in .ogm-board.',
-      importLine: lib('GlassTicketWindowHeader', 'GlassTicketWindowSide'),
-      exports: ['GlassTicketWindowHeader', 'GlassTicketWindowSide'],
+      rule: 'The desktop header of a task’s window, the card with where the task stands, and its GitHub links. Wrap them in .ogm-board.',
+      importLine: lib('GlassTicketWindowHeader', 'GlassTaskContext', 'GlassTaskLinks'),
+      exports: ['GlassTicketWindowHeader', 'GlassTaskContext', 'GlassTaskLinks'],
       material: 'glass',
       demo: () => (
-        <div className="ogm-board ui-demo-row">
+        <div className="ogm-board">
           <GlassTicketWindowHeader
             ticket="41"
             title="Forest road"
-            status={{ tone: 'work', label: 'Working' }}
-            percent={55}
-            facts={['Wave 2', '~4 h']}
-            copied={false}
-            onCopy={() => {}}
+            image="/proto/art/goblin-play.webp"
+            links={
+              <GlassTaskLinks
+                issueUrl="https://github.com/example/games/issues/41"
+                pull={{ number: 66, url: 'https://github.com/example/games/pull/66', state: 'open' }}
+                copied={false}
+                onCopy={() => {}}
+              />
+            }
             onClose={() => {}}
           />
-          <GlassTicketWindowSide
+          <GlassTaskContext
+            status={{ tone: 'work', label: 'Working' }}
+            facts={['Running 35 min', 'Wave 2', '~4 h']}
             percent={55}
-            phases={[
-              { id: 'plan', name: 'Plan', state: 'done' },
-              { id: 'build', name: 'Build', state: 'cur', note: 'now' },
-              { id: 'check', name: 'Check', state: 'todo' },
-            ]}
-            links={[]}
+            note="Placing the bend"
           />
         </div>
       ),

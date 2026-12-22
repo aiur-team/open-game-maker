@@ -178,8 +178,11 @@ async function installLocalRoutes(page: Page) {
     if (url.pathname.endsWith('/build-activity/build-order') && game) return json(route, order(game));
     if (url.pathname.endsWith('/tickets/41/detail') && game === 'g_helm')
       return json(route, {
-        media: [{ kind: 'image', blobId: `sha256:${thumbnailHash}`, capturedAt: '2026-12-01T00:00:00Z' }],
+        title: 'Forest road',
+        status: 'working',
+        media: [{ id: 'road', kind: 'image', blobId: `sha256:${thumbnailHash}`, capturedAt: '2026-12-01T00:00:00Z' }],
         mediaPending: 0,
+        timeline: [],
       });
     if (url.pathname.endsWith('/previews')) return json(route, { previews: [] });
     if (url.pathname.endsWith('/workers')) return json(route, { workers: [] });
@@ -218,14 +221,17 @@ test('uses request scope from the current screen and keeps verdicts with the rig
   await expect(list.getByRole('group', { name: 'Tasks scope' })).toHaveCount(0);
   await expect(list.getByRole('button', { name: /^Which road/ })).toBeVisible();
   await expect(list.getByRole('button', { name: /^Which road/ })).toContainText('Round 2');
-  await expect(list.getByRole('button', { name: /^Which road/ })).toHaveAccessibleName(/ticket 41/);
+  await expect(list.getByRole('button', { name: /^Which road/ })).toHaveAccessibleName(/task 41/);
   await expect(list.getByRole('button', { name: /^Which road/ })).not.toContainText(taskCommandId(1));
   await expect(list.getByRole('button', { name: /^Which road/ }).locator('..')).toHaveClass(/request-card/);
   await expect(list.getByRole('button', { name: /^Which road/ }).locator(`img[src*="${thumbnailHash}"]`)).toBeVisible();
-  const earlier = list.getByRole('region', { name: 'Earlier rounds' });
-  await expect(earlier.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
-  await expect(earlier.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
-  const choice = earlier.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
+  // Kevin 2026-12-22: finished requests wait behind the button, so the active ones have the room.
+  await expect(list.getByText('Earlier road')).toHaveCount(0);
+  await list.getByRole('button', { name: 'Past Requests 2' }).click();
+  const past = list.getByRole('group', { name: 'Past Requests' });
+  await expect(past.locator('.past').filter({ hasText: 'Earlier road' }).locator('.past-icon svg')).toBeVisible();
+  await expect(past.getByText('Approved', { exact: true })).toHaveCSS('background-color', 'rgb(148, 215, 66)');
+  const choice = past.locator('.past').filter({ hasText: 'Road choice' }).getByText('Picked Golden path');
   await expect(choice).toBeVisible();
   await expect(choice).toHaveCSS('background-color', 'rgb(148, 215, 66)');
   await expect(list.getByText('Other answer')).toHaveCount(0);
@@ -321,7 +327,7 @@ test('shows the pending and answered states when a task decision is made', async
   const tasks = page.getByRole('dialog', { name: 'Tasks' });
   const row = tasks.getByRole('button', { name: /^Which forest/ });
   await expect(row).toHaveAccessibleName(/2 options/);
-  await expect(row).toHaveAccessibleName(/ticket 41/);
+  await expect(row).toHaveAccessibleName(/task 41/);
   await expect(row).not.toContainText(forestId);
   await expect(row).not.toHaveAttribute('aria-label', new RegExp(forestId));
   await expect(row.locator('..')).toHaveAttribute('data-decision-pending', '');

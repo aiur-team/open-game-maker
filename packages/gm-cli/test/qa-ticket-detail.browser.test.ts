@@ -8,20 +8,22 @@ import { detailFailures, summary } from '../src/qa-ticket-detail-e2e.js';
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Locator = Parameters<typeof detailFailures>[0];
 
-// The ticket detail's markup as the app renders it (TicketDetail.tsx) with the E2E's fixture media, so the check sees
+// The task window's details as the app renders them (TaskDetails.tsx) with the E2E's fixture media, so the check sees
 // what Kevin would on his phone: the summary, a picture, clip and sound that load, his verdict quoted, no sideways scroll.
 const MEDIA = new URL('../qa/review-e2e/', import.meta.url);
 const TYPES: Record<string, string> = { 'still.png': 'image/png', 'clip.mp4': 'video/mp4', 'sound.mp3': 'audio/mpeg' };
 const ORIGIN = 'http://detail.test';
 
-type Shape = { still?: string; quote?: boolean; wide?: boolean; summary?: boolean };
+/** `before` is the details dialog of a build deployed before the task window. */
+type Shape = { still?: string; quote?: boolean; wide?: boolean; summary?: boolean; before?: boolean };
 
-function html({ still = 'still.png', quote = true, wide = false, summary = true }: Shape) {
+function html({ still = 'still.png', quote = true, wide = false, summary = true, before = false }: Shape) {
   return `<!doctype html><body style="margin:0">
 <section role="dialog" aria-label="QA running ticket"><h2>QA running ticket</h2>
-  <div class="ticket-detail-body" style="overflow-x:hidden;overflow-y:auto;width:360px">
-    ${summary ? '<p class="ticket-detail-summary">QA: building the forest backdrop.</p>' : ''}
-    <ul>
+  ${before ? '' : '<img class="th" src="still.png" alt="">'}
+  <div class="${before ? 'ticket-detail-body' : 'task-details'}" style="overflow-x:hidden;overflow-y:auto;width:360px">
+    ${summary ? `<p class="${before ? 'ticket-detail-summary' : 'ogm-task-context-note'}">QA: building the forest backdrop.</p>` : ''}
+    <ul class="ticket-detail-media">
       <li><img src="${still}" alt="Forest still" style="width:100%"></li>
       <li><video src="clip.mp4" controls playsinline muted style="width:100%"></video></li>
       <li><audio src="sound.mp3" controls style="width:100%"></audio></li>
@@ -95,8 +97,8 @@ it('decodes real review media and rejects corrupt responses with plausible conte
 }, 60_000);
 
 describe('the ticket detail check', () => {
-  it('passes a detail with its summary, loaded media and the verdict quote', async () => {
-    expect(await failures({})).toEqual([]);
+  it.each([false, true])('passes a detail with its summary, loaded media and the verdict quote', async (before) => {
+    expect(await failures({ before })).toEqual([]);
   });
 
   it('fails on a broken picture, a missing quote, or a detail that scrolls sideways', async () => {

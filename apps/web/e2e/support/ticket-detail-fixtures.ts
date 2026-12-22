@@ -122,8 +122,12 @@ export async function installApi(page: Page, { hasFiledJob = true } = {}) {
           },
         ],
       });
-    if (path === `/api/v1/games/${gameId}/tickets/12/detail`) return json(route, detail('12', true));
-    if (path === `/api/v1/games/${gameId}/tickets/11/detail`) return json(route, detail('11', false));
+    const [, ticket, read] = /\/tickets\/(11|12)\/(detail|workflow|timeline)$/u.exec(path) ?? [];
+    if (ticket) {
+      const task = detail(ticket, ticket === '12');
+      if (read === 'workflow') return json(route, { workflow: null });
+      return json(route, read === 'timeline' ? { timeline: task.timeline } : task);
+    }
     if (/\/(commands|previews|review-rounds)$/.test(path))
       return json(route, { commands: [], previews: [], rounds: [] });
     if (path === '/api/v1/jobs')

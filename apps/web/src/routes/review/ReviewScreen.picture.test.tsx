@@ -3,16 +3,17 @@ import { expect, it, vi } from 'vitest';
 import { Dictation } from '@ogm/voice-client';
 import { reviewApiMock, command, state, voice, renderScreen, screenRoute } from './ReviewScreen.test.fixture';
 
-it('offers ticket voice only after the focused call is found unavailable', async () => {
+it('offers the build chat’s own call only after the review’s is found unavailable', async () => {
   state.commands = [{ ...command, pick: 'one' }];
   voice.availability = 'checking';
   const view = renderScreen();
   fireEvent.click(screen.getByRole('button', { name: 'Show in chat' }));
-  expect(screen.queryByRole('button', { name: 'Talk about this ticket' })).toBeNull();
+  expect(await screen.findByRole('group', { name: 'Message bar' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Talk about this task' })).toBeNull();
 
   voice.availability = 'unavailable';
   view.rerender(screenRoute());
-  expect(await screen.findByRole('button', { name: 'Talk about this ticket' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Talk about this task' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'End voice' })).toBeNull();
 });
 

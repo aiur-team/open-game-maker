@@ -45,13 +45,15 @@ function installResponses(data: {
       const body =
         answering && data.ledgerPending
           ? { error: 'review_ledger_pending' }
-          : path.includes('/conversation')
-            ? { messages: [], workerUnavailable: false }
-            : path.includes('review-rounds')
-              ? { rounds: data.rounds ?? [], previewChanges: data.previewChanges ?? [] }
-              : path.includes('/commands')
-                ? { commands: data.commands ?? [] }
-                : { reviews: data.reviews ?? [] };
+          : path.endsWith('/v1/me')
+            ? { user: { id: principal.id }, capability: 'creator', platformRole: 'none' }
+            : path.includes('/conversation')
+              ? { messages: [], workerUnavailable: false }
+              : path.includes('review-rounds')
+                ? { rounds: data.rounds ?? [], previewChanges: data.previewChanges ?? [] }
+                : path.includes('/commands')
+                  ? { commands: data.commands ?? [] }
+                  : { reviews: data.reviews ?? [] };
       return new Response(JSON.stringify(body), {
         status: answering && data.ledgerPending ? 503 : 200,
         headers: { 'content-type': 'application/json', 'x-ogm-user-id': 'owner' },

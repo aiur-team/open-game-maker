@@ -121,7 +121,7 @@ function classifyAnswerFailure(error: unknown) {
   return {
     pending,
     message: held
-      ? 'This ticket is on hold. Its review can advance after the hold is lifted.'
+      ? 'This task is on hold. Its review can advance after the hold is lifted.'
       : pending
         ? 'Answer saved. The review is still being recorded; you do not need to send it again.'
         : 'That answer did not send. Try again.',

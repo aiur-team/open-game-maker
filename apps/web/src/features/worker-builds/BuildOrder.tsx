@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
+import { GlassOrb, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
@@ -25,23 +25,14 @@ export function BuildOrder({
   presentation?: 'activity';
   activityMedia?: ActivityBuildMedia;
   activityDesktop?: boolean;
-  onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
+  onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
   const [conversation, setConversation] = useState<ConversationTarget>();
-  const [detail, setDetail] = useState<ConversationTarget>();
   const sectionRef = useRef<HTMLElement>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const focusedTicket = useRef<string | null>(null);
-  useEffect(() => {
-    const viewport = window.matchMedia?.('(min-width: 900px)');
-    const onChange = (event: MediaQueryListEvent) => {
-      if (!event.matches) setDetail(undefined);
-    };
-    viewport?.addEventListener?.('change', onChange);
-    return () => viewport?.removeEventListener?.('change', onChange);
-  }, []);
   let markup: string | undefined;
   if (parsedOrder && presentation !== 'activity') {
     // Replace upstream URLs with local, intercepted links to the app's chat.
@@ -52,15 +43,8 @@ export function BuildOrder({
         url: ticket.number == null ? null : `#ticket-${ticket.number}`,
       })),
     };
-    markup = renderReview(document, { compact: true, selectedTicket: detail?.ticket });
+    markup = renderReview(document, { compact: true });
   }
-  const detailTicket = parsedOrder?.tickets.find((ticket) => String(ticket.number) === detail?.ticket);
-  const detailProgress = parsedOrder?.progress.status === 'known' ? detailTicket?.progress_percent : null;
-  const related = (direction: 'after' | 'unblocks') =>
-    detailTicket?.edges
-      .filter((edge) => edge.kind === 'depends_on' && (direction === 'after' ? edge.from : edge.to) === detailTicket.id)
-      .map((edge) => parsedOrder?.byId.get(direction === 'after' ? edge.to : edge.from))
-      .filter((ticket) => ticket !== undefined) ?? [];
   useLayoutEffect(() => {
     if (focusedTicket.current && document.activeElement === document.body) {
       const link = [...(mapRef.current?.querySelectorAll<HTMLAnchorElement>('a[href^="#ticket-"]') ?? [])].find(
@@ -130,7 +114,7 @@ export function BuildOrder({
           desktop={activityDesktop}
           onOpen={(ticket) => {
             if (ticket.number == null) return;
-            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title, parsedOrder);
+            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);
             else setConversation({ gameId, ticket: String(ticket.number), title: ticket.title });
           }}
         />
@@ -144,9 +128,7 @@ export function BuildOrder({
             const ticket = parsedOrder?.tickets.find((row) => String(row.number) === number);
             if (ticket) {
               event.preventDefault();
-              const target = { gameId, ticket: number!, title: ticket.title };
-              if (window.matchMedia?.('(min-width: 900px)').matches) setDetail(target);
-              else setConversation(target);
+              setConversation({ gameId, ticket: number!, title: ticket.title });
             }
           }}
         >
@@ -168,30 +150,6 @@ export function BuildOrder({
             {markup && <div dangerouslySetInnerHTML={{ __html: markup }} />}
             {markup && parsedOrder && <BuildOrderConnections mapRef={mapRef} order={parsedOrder} markup={markup} />}
           </div>
-          {detail && detailTicket && markup && (
-            <GlassPane className="build-order-detail">
-              <span>#{detail.ticket}</span>
-              <h3>{detailTicket.title}</h3>
-              {detailProgress == null ? <span>—</span> : <GlassProgress value={detailProgress} label="Progress" />}
-              {(['after', 'unblocks'] as const).map((direction) => (
-                <section key={direction}>
-                  <h4>{direction === 'after' ? 'After' : 'Unblocks'}</h4>
-                  {related(direction).length === 0 ? (
-                    <span>—</span>
-                  ) : (
-                    related(direction).map((ticket) => (
-                      <p key={ticket.id}>
-                        #{ticket.number ?? ticket.id} {ticket.title}
-                      </p>
-                    ))
-                  )}
-                </section>
-              ))}
-              <GlassButton onClick={() => setConversation({ ...detail, title: detailTicket.title })}>
-                Open chat
-              </GlassButton>
-            </GlassPane>
-          )}
         </div>
       )}
       {conversation &&

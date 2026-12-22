@@ -276,7 +276,7 @@ it('explains when a ticket is held', async () => {
   render(card());
   note('Keep blue');
   send();
-  expect(await screen.findByRole('alert')).toHaveTextContent('This ticket is on hold');
+  expect(await screen.findByRole('alert')).toHaveTextContent('This task is on hold');
   expect(screen.getByLabelText('Review note')).toHaveValue('Keep blue');
 });
 

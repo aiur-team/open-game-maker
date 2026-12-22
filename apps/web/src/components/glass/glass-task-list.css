@@ -15,12 +15,13 @@
 }
 .task-screen .task-content {
   position: absolute;
-  left: max(14px, var(--safe-l));
-  right: max(14px, var(--safe-r));
+  left: 0;
+  right: 0;
   top: calc(var(--safe-t) + 80px);
   bottom: 0;
-  max-width: 732px;
+  max-width: 760px;
   margin: auto;
+  padding-inline: max(14px, var(--safe-l)) max(14px, var(--safe-r));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -36,7 +37,9 @@
   flex-direction: column;
   gap: 16px;
   overflow: auto;
-  padding: 3px 3px 24px;
+  /* The list scrolls edge to edge, so the glow of the requests that wait is not cut at the sides. */
+  margin-inline: -14px;
+  padding: 3px 17px 24px;
 }
 .task-screen .task-list > * {
   flex: none;
@@ -291,7 +294,7 @@
   font: 600 calc(17px * var(--ogm-text-scale, 1)) var(--display);
 }
 
-/* Beyond the board: the build's media, swipe-to-dismiss and stacked rounds of one ticket. */
+/* Beyond the board: the build's media and swipe-to-dismiss. */
 .task-screen .task-preview img,
 .task-screen .task-preview video {
   position: absolute;
@@ -311,10 +314,6 @@
 }
 .task-screen .task-card[data-swipe] .task-dismiss {
   visibility: hidden;
-}
-.task-screen .task-card[data-stack='middle'],
-.task-screen .task-card[data-stack='last'] {
-  margin-top: -6px;
 }
 .task-screen .task-dismiss:disabled,
 .task-screen .task-open:disabled {

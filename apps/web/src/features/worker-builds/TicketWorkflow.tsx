@@ -1,12 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { useId } from 'react';
-
-import { GlassButton } from '../../components/glass';
-import { api } from '../../lib/api/client';
-import { TicketModel } from '../energy/TicketModel';
-import { WorkflowProgress, type WorkflowView } from './WorkflowProgress';
-
-type Timeline = { at: string; kind: string; label: string | null; quote: string | null }[];
+import { GlassButton, GlassTaskSection } from '../../components/glass';
+import type { useTaskWorkflow } from './useTaskReads';
+import { hasWorkflow, WorkflowProgress } from './WorkflowProgress';
 
 const EVENT: Record<string, string> = {
   round_started: 'Round started',
@@ -20,6 +14,8 @@ const EVENT: Record<string, string> = {
   error: 'Stopped',
   closed: 'Closed',
 };
+export const eventLabel = ({ kind, label }: { kind: string; label: string | null }) =>
+  label ?? EVENT[kind] ?? kind.replaceAll('_', ' ');
 
 /* The board bolds the stage an event names: "<b>Prototype</b> approved" (WorkflowProgress.dc.html line 121). */
 function TimelineLabel({ text }: { text: string }) {
@@ -38,86 +34,34 @@ function TimelineLabel({ text }: { text: string }) {
   );
 }
 
-export function TicketWorkflow({
-  gameId,
-  ticket,
-  creatorId,
-  activity = false,
-  request,
-  title,
-}: {
-  gameId: string;
-  ticket: string;
-  creatorId?: string;
-  activity?: boolean;
-  request?: string;
-  title?: string;
-}) {
-  const viewId = useId();
-  const base = `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket)}`;
-  const query = activity ? '?activity=1' : '';
-  const options = {
-    enabled: Boolean(creatorId),
-    staleTime: 0,
-    retry: false as const,
-    refetchOnMount: 'always' as const,
-  };
-  const workflow = useQuery({
-    ...options,
-    queryKey: ['ticket-workflow', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ workflow: WorkflowView | null }>(`${base}/workflow${query}`, { signal }),
-    refetchInterval: 30_000,
-  });
-  const detail = useQuery({
-    ...options,
-    queryKey: ['ticket-workflow-timeline', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ timeline: Timeline }>(`${base}/timeline${query}`, { signal }),
-    refetchInterval: 30_000,
-  });
-  const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
-  const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
-  if (!creatorId) return <p role="status">Waiting for your session…</p>;
+/** The task's workflow stages, when it has a workflow, then what happened to it, newest first. */
+export function TicketWorkflow({ stages, timeline, failed, retry }: ReturnType<typeof useTaskWorkflow>) {
   return (
-    <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
-      {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
-      <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {!workflow.isFetchedAfterMount && (
-        <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
-          Loading workflow…
-        </div>
-      )}
-      {workflow.isFetchedAfterMount && workflow.isError && (
-        <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
+    <div className="ticket-workflow">
+      {hasWorkflow(stages) && <WorkflowProgress stages={stages!} />}
+      {failed.workflow && (
+        <div className="ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>
-          <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={() => void workflow.refetch()}>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry workflow" onClick={retry.workflow}>
             Retry
           </GlassButton>
         </div>
       )}
-      {loaded &&
-        (workflow.data.workflow ? (
-          <WorkflowProgress workflow={workflow.data.workflow} request={request} />
-        ) : (
-          <div className="ogm-glass-pane pane state-message">
-            <p>No workflow is available for this ticket yet.</p>
-          </div>
-        ))}
-      {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline">
-        <h3 className="section-title">Ticket timeline</h3>
-        {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
-        {detail.isFetchedAfterMount && detail.isError && (
+      {/* WorkflowProgress.dc.html line 121: the `.well.timeline` of `.event` rows. */}
+      <GlassTaskSection label="Task timeline">
+        {!timeline && !failed.timeline && <p role="status">Loading timeline…</p>}
+        {failed.timeline && (
           <div role="alert">
-            <p>Could not load the ticket timeline.</p>
-            <GlassButton size="sm" aria-label="Retry timeline" onClick={() => void detail.refetch()}>
+            <p>Could not load the task timeline.</p>
+            <GlassButton size="sm" aria-label="Retry timeline" onClick={retry.timeline}>
               Retry
             </GlassButton>
           </div>
         )}
-        {history?.length === 0 && <p>No activity yet.</p>}
-        {history && history.length > 0 && (
+        {timeline?.length === 0 && <p>No activity yet.</p>}
+        {timeline && timeline.length > 0 && (
           <ol className="well timeline">
-            {[...history].reverse().map((entry, index) => (
+            {[...timeline].reverse().map((entry, index) => (
               <li key={`${entry.at}:${index}`} className="event">
                 {/* The board's 48px column shows the time; the full date stays in the tooltip. */}
                 <time dateTime={entry.at} title={new Date(entry.at).toLocaleString()}>
@@ -127,13 +71,13 @@ export function TicketWorkflow({
                     hourCycle: 'h23',
                   })}
                 </time>
-                <TimelineLabel text={entry.label ?? EVENT[entry.kind] ?? entry.kind.replaceAll('_', ' ')} />
+                <TimelineLabel text={eventLabel(entry)} />
                 {entry.quote && <blockquote>{entry.quote}</blockquote>}
               </li>
             ))}
           </ol>
         )}
-      </section>
+      </GlassTaskSection>
     </div>
   );
 }

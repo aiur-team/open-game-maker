@@ -1,69 +1,84 @@
 import { useState, type ReactNode } from 'react';
-import { ReviewLayoutContext, useTicketReviewLayout } from './TicketReviewLayout';
+import type { MemberJob } from '@ogm/contracts';
+import { GlassDialog } from '../../components/glass';
+import { useAgentModelSettings } from '../build-chat/AgentModelSettings';
+import { useTaskJob } from '../build-chat/useTaskJob';
+import type { ConversationTarget } from './review-conversation-target';
+import { TicketConversationBody } from './TicketConversationBody';
+import type { TaskTab } from './TicketReviewLayout';
 import { useActivityDesktop } from './useActivityDesktop';
-import { useTicketConversationData } from './useTicketConversationData';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
-import { GlassDialog } from '../../components/glass';
-import { TicketConversationBody } from './TicketConversationBody';
-import type { ConversationTarget } from './review-conversation-target';
 export type { ConversationTarget } from './review-conversation-target';
 
-export type TicketTaskDetails = (titleId: string, onCloseDetails?: () => void) => ReactNode;
-
+/**
+ * The one window for a task, wherever it is opened (Kevin 2026-12-22): its messages, its requests and its details. The
+ * editor's own chat shows the same parts through useJobTicketViews.
+ */
 export function TicketConversation({
   ticket,
   creatorId,
   showArtifacts = false,
   initialTab = 'chat',
   reviewVoice,
-  modal,
+  job: given,
   onClose,
 }: {
   ticket: ConversationTarget;
   creatorId?: string;
+  /** Reads the task as Activity does, which also lets a maintainer open someone else's. */
   showArtifacts?: boolean;
-  initialTab?: 'chat' | 'reviews';
+  initialTab?: TaskTab;
   reviewVoice?: ReactNode;
-  /** Activity's ticket details, revealed through the review screen's existing task row. */
-  modal?: TicketTaskDetails;
+  /** The build behind the task, when the caller already has it. */
+  job?: MemberJob;
   onClose(): void;
 }) {
-  const [openTab, setTab] = useState<'chat' | 'ticket' | 'reviews'>(
-    ticket.reviewKey || ticket.replyTo ? 'chat' : initialTab,
-  );
-  // The approved desktop window (#3384) has no Ticket tab: its side column shows the ticket beside the messages.
-  const desktop = useActivityDesktop() && !('source' in ticket);
-  const tab = desktop && openTab === 'ticket' ? 'chat' : openTab;
-  const layout = useTicketReviewLayout(tab, setTab, ticket.reviewKey ?? ticket.replyTo?.key, ticket.replyTo);
-  const data = useTicketConversationData(ticket, creatorId, tab, showArtifacts, reviewVoice);
+  const core = 'source' in ticket;
+  // The approved desktop window (#3384) shows the details beside the messages, so it has no tabs.
+  const desktop = useActivityDesktop() && !core;
+  const { job, ready } = useTaskJob(core ? undefined : ticket, given);
+  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(job);
+  // A related task opens over this one, which keeps its place and any half-written message.
+  const [related, setRelated] = useState<ConversationTarget>();
   return (
-    <ReviewLayoutContext.Provider value={layout}>
+    <>
       <GlassDialog
         title={ticket.title}
-        className={`conversation-dialog ticket-conversation-dialog ticket-chat${'source' in ticket ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
+        className={`conversation-dialog ticket-conversation-dialog ticket-chat${core ? '' : ' review-ticket-dialog'}${desktop ? ' ogm-board tkm' : ''}`}
         backdropClassName={`job-conversation-backdrop${desktop ? ' wide history-desk tk-scrim' : ''}`}
         closeOnBackdrop={desktop}
+        inert={settingsOpen || related !== undefined}
         onClose={onClose}
-        renderHeading={(_heading, id) => (
+        renderHeading={(_title, titleId) => (
           <TicketConversationBody
-            {...{
-              ticket,
-              creatorId,
-              showArtifacts,
-              reviewVoice,
-              modal,
-              onClose,
-              desktop,
-              tab,
-              setTab,
-              layout,
-              data,
-              id,
-            }}
+            ticket={ticket}
+            creatorId={creatorId}
+            showArtifacts={showArtifacts}
+            initialTab={initialTab}
+            reviewVoice={reviewVoice}
+            desktop={desktop}
+            job={job}
+            ready={ready}
+            settingsOpen={settingsOpen}
+            settingsButton={settingsButton}
+            titleId={titleId}
+            onOpen={setRelated}
+            onClose={onClose}
           />
         )}
       />
-    </ReviewLayoutContext.Provider>
+      {settingsSheet}
+      {related && (
+        <TicketConversation
+          ticket={related}
+          creatorId={creatorId}
+          showArtifacts={showArtifacts}
+          initialTab="ticket"
+          reviewVoice={reviewVoice}
+          onClose={() => setRelated(undefined)}
+        />
+      )}
+    </>
   );
 }

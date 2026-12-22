@@ -6,7 +6,7 @@ test('plays a preview, sends a verdict and shows a newer push', async ({ page },
   const state = await installPreviewReview(page);
   await page.clock.install();
   await page.goto('/blobs/review');
-  const card = page.getByRole('region', { name: 'Preview for ticket 42' });
+  const card = page.getByRole('region', { name: 'Preview for task 42' });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(card.locator('iframe')).toBeVisible();

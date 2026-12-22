@@ -1,4 +1,4 @@
-import { GlassTaskCard } from '../../components/glass';
+import { GlassTaskCard, GlassTaskRows, GlassTaskSection } from '../../components/glass';
 import { withoutLinks } from '../commands-inbox/review';
 import { optionImage, roundImage } from './ticket-thread';
 import { isOriginal } from './review-matrix-rows';
@@ -10,27 +10,18 @@ import { useReviewLayout } from './TicketReviewLayout';
 import type { ComponentProps } from 'react';
 
 type Rows = ComponentProps<typeof ConversationReviewRows>;
+type Entry = Rows['entries'][number];
 
-function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] }) {
+/** An open request's row. In a chat with both columns on screen it opens beside the list, over the message bar. */
+function RequestRow({ entry, rounds, active }: { entry: Entry; rounds: Rows['rounds']; active: boolean }) {
   const layout = useReviewLayout()!;
   const key = reviewRowKey(entry);
-  if (entry.kind !== 'command' && entry.kind !== 'review') return null;
-  if (
-    layout.tab !== 'chat' &&
-    (layout.expandedList === key ||
-      (layout.tab === 'reviews' &&
-        !layout.expandedList &&
-        key === reviewRowKey(rows.entries.find(isOpenReview) ?? entry)))
-  )
-    return <ConversationReviewRows {...rows} mode="list" entries={[entry]} />;
   const command = entry.kind === 'command' ? entry.item : undefined;
   const round =
     entry.kind === 'review' && entry.item.kind !== 'standalone-preview'
       ? entry.item.round
       : command &&
-        rows.rounds.find(
-          (item) => item.id === command?.review_round_id || item.decisionIds?.includes(command.decision_id),
-        );
+        rounds.find((item) => item.id === command?.review_round_id || item.decisionIds?.includes(command.decision_id));
   const title =
     command?.question ??
     round?.question ??
@@ -49,9 +40,7 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
       optionCount={items?.length ?? (round?.media.filter((item) => item.role !== 'target').length || 1)}
       requestBadge={`Round ${command?.review_number ?? round?.round ?? 1}`}
       age={reviewAge(entry.at)}
-      selected={
-        layout.tab === 'chat' && key === (layout.activeKey ?? reviewRowKey(rows.entries.find(isOpenReview) ?? entry))
-      }
+      selected={active}
       openLabel={`Open request: ${withoutLinks(title)}`}
       onOpen={() => {
         if (layout.tab === 'chat') layout.selectOpen(key);
@@ -61,31 +50,41 @@ function RequestRow({ entry, ...rows }: Rows & { entry: Rows['entries'][number] 
   );
 }
 
+/** A task's requests: the ones that wait on the creator, with the answered ones behind "Past Requests". */
 export function TicketRequestList(rows: Rows) {
+  const layout = useReviewLayout()!;
   const open = rows.entries.filter(isOpenReview);
-  const earlier = rows.entries
+  const past = rows.entries
     .filter((entry) => entry.kind !== 'message' && entry.kind !== 'command' && entry.kind !== 'review')
     .sort((a, b) => b.at.localeCompare(a.at));
+  if (!open.length && !past.length) return null;
+  const chatting = layout.tab === 'chat';
+  const listRow = (entry: Entry) => <ConversationReviewRows {...rows} mode="list" entries={[entry]} />;
+  const activeKey = layout.activeKey ?? (open[0] && reviewRowKey(open[0]));
   return (
-    <div className="ticket-request-list task-list task-screen ogm-board" aria-label="Ticket requests">
-      {open.length > 0 && (
-        <section className="task-section" aria-label="Requests">
-          <h2 className="cap">
-            Requests <span className="cnt">{open.length}</span>
-          </h2>
-          {open.map((entry) => (
-            <RequestRow key={reviewRowKey(entry)} {...rows} entry={entry} />
-          ))}
-        </section>
-      )}
-      {earlier.length > 0 && (
-        <section className="task-section" aria-label="Earlier requests">
-          <h2 className="cap">
-            Earlier requests <span className="cnt">{earlier.length}</span>
-          </h2>
-          <ConversationReviewRows {...rows} mode="list" entries={earlier} />
-        </section>
-      )}
+    <div className="ticket-request-list task-list task-screen ogm-board">
+      <GlassTaskSection
+        label="Requests"
+        count={open.length}
+        past={{
+          label: 'Past Requests',
+          count: past.length,
+          rows: past.map((entry) => {
+            const key = reviewRowKey(entry);
+            return { key, open: layout.expandedList === key, node: listRow(entry) };
+          }),
+        }}
+      >
+        <GlassTaskRows
+          attention
+          rows={open.map((entry) => {
+            const key = reviewRowKey(entry);
+            return !chatting && layout.expandedList === key
+              ? { key, open: true, node: listRow(entry) }
+              : { key, node: <RequestRow entry={entry} rounds={rows.rounds} active={chatting && key === activeKey} /> };
+          })}
+        />
+      </GlassTaskSection>
     </div>
   );
 }

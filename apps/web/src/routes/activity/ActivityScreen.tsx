@@ -11,7 +11,8 @@ import { GlassButton, GlassEmptyState, GlassOrb, GlassPinnedNav } from '../../co
 import { activateGlassOnEnter } from '../../components/glass/activation';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
-import { ActivityTicketChat, type ConversationTarget } from './ActivityTicketModal';
+import { taskJob } from '../../features/build-chat/useTaskJob';
+import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
 import { parseTicketLink, ticketLinkTarget } from '../../features/worker-builds/ticket-link';
 import { BuildOrder } from '../../features/worker-builds/BuildOrder';
 import { usePastTickets } from '../../features/worker-builds/usePastTickets';
@@ -24,7 +25,6 @@ import { ActivityError } from './ActivityError';
 import { ActivityTimeline } from './ActivityTimeline';
 import { ActivityToolbar } from './ActivityToolbar';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
-import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import './activity.css';
 
 export function ActivityScreen() {
@@ -66,8 +66,6 @@ export function ActivityScreen() {
   const build = useBuildOrder(scopedGameId, creatorId, undefined);
   // Timeline and Build order report their own plan's loading and errors.
   const ownPlan = view === 'gantt' || view === 'build';
-  // The plan a Timeline or Build order ticket was opened from: those views pick their own game and feature.
-  const [openedPlan, setOpenedPlan] = useState<{ gameId: string; order: BuildOrderDocument }>();
   const workers = useWorkers(scopedGames, undefined, creatorId, true);
   const past = usePastTickets(scopedGames, creatorId);
   const [artifactPages, setArtifactPages] = useState(1);
@@ -87,11 +85,7 @@ export function ActivityScreen() {
     })),
   });
   const { adminJobs, list: activityJobs } = useActivityJobs(scopedGames, { session, creatorId, allGames, jobs });
-  const [picked, setConversation] = useState<{
-    owner: string;
-    target: ConversationTarget;
-    initialTab?: 'reviews';
-  }>();
+  const [picked, setConversation] = useState<{ owner: string; target: ConversationTarget }>();
   const scopedJobs = creatorId ? activityJobs.filter((job) => scopedGames.some((game) => game.id === job.gameId)) : [];
   const tickets = [
     ...workers.activity.map(({ gameId, worker }) => ({ gameId, ticket: worker.ticket })),
@@ -136,16 +130,8 @@ export function ActivityScreen() {
     setConversation(undefined);
     if (link) updateParams((next) => next.delete('ticket'));
   };
-  const openTicket = (gameId: string, ticket: string, title: string, initialTab?: 'reviews') => {
-    if (!creatorId) return;
-    const job =
-      initialTab === 'reviews'
-        ? undefined
-        : scopedJobs.find(
-            (job) => job.gameId === gameId && job.aiurIssueNumber != null && String(job.aiurIssueNumber) === ticket,
-          );
-    if (job) openConversation(job.id);
-    else setConversation({ owner: creatorId, target: { gameId, ticket, title }, initialTab });
+  const openTicket = (gameId: string, ticket: string, title: string) => {
+    if (creatorId) setConversation({ owner: creatorId, target: { gameId, ticket, title } });
   };
   const cardMedia = new Map<
     string,
@@ -153,7 +139,6 @@ export function ActivityScreen() {
       image?: string;
       time?: number;
       question?: string | null;
-      review?: boolean;
       issueUrl?: string | null;
       worker?: { state?: string; percent: number | null };
     }
@@ -162,7 +147,7 @@ export function ActivityScreen() {
     key: string,
     image: string | undefined,
     at: string | null | undefined,
-    detail: { question?: string | null; review?: boolean; issueUrl?: string | null },
+    detail: { question?: string | null; issueUrl?: string | null },
   ) => {
     const previous = cardMedia.get(key);
     const time = activityTime(at);
@@ -171,7 +156,6 @@ export function ActivityScreen() {
       image: useImage ? image : previous?.image,
       time: useImage ? time : previous?.time,
       question: detail.question ?? previous?.question,
-      review: detail.review || previous?.review,
       issueUrl: detail.issueUrl ?? previous?.issueUrl,
     });
   };
@@ -182,7 +166,6 @@ export function ActivityScreen() {
       const pending = !round.superseded && !round.verdict;
       const still = round.media.find((item) => item.kind === 'still' && item.role !== 'target');
       updateCardMedia(`${gameId}:${round.ticket}`, still?.id ? blobUrl(still.id) : still?.url, round.postedAt, {
-        review: pending,
         question: pending ? round.question : undefined,
       });
     }
@@ -238,10 +221,6 @@ export function ActivityScreen() {
           started === undefined || worker.elapsedSeconds === undefined
             ? undefined
             : started + worker.elapsedSeconds * 1000,
-        review:
-          bucket === 'you' && card?.review
-            ? () => openTicket(gameId, worker.ticket, worker.title, 'reviews')
-            : undefined,
         open: () => openTicket(gameId, worker.ticket, worker.title),
       };
     }),
@@ -286,7 +265,7 @@ export function ActivityScreen() {
     }
   }
   const order = build.document;
-  // The ticket modal needs the plan in every view; the Timeline schedules the plain work itself.
+  // The Timeline schedules the plain work itself.
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
   const presentEntry = (entry: ActivityEntry) => ({
     ...entry,
@@ -294,13 +273,6 @@ export function ActivityScreen() {
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   });
   const entries = orderedWork.map(presentEntry);
-  const modalActivity =
-    ownPlan && openedPlan
-      ? {
-          entries: activityWithPlan(work, openedPlan.order, openedPlan.gameId, openTicket).map(presentEntry),
-          order: openedPlan.order,
-        }
-      : { entries, order };
   const timelineHistory =
     view === 'gantt'
       ? allWork
@@ -367,7 +339,6 @@ export function ActivityScreen() {
               entries={[...work.map(presentEntry), ...timelineHistory]}
               media={cardMedia}
               openTicket={openTicket}
-              onPlan={setOpenedPlan}
             />
           ) : view === 'build' ? (
             scopedGameId ? (
@@ -378,10 +349,7 @@ export function ActivityScreen() {
                 presentation="activity"
                 activityMedia={cardMedia}
                 activityDesktop={desktop}
-                onActivityTicket={(gameId, ticket, title, order) => {
-                  setOpenedPlan({ gameId, order });
-                  openTicket(gameId, ticket, title);
-                }}
+                onActivityTicket={openTicket}
               />
             ) : (
               !loading && (
@@ -416,12 +384,12 @@ export function ActivityScreen() {
               scopedGames.some(
                 (game) => 'gameId' in conversation.target && game.id === conversation.target.gameId,
               )) && (
-              <ActivityTicketChat
+              <TicketConversation
                 key={`${'source' in conversation.target ? `core:${conversation.target.daemon ?? 'core'}` : conversation.target.gameId}:${conversation.target.ticket}`}
                 ticket={conversation.target}
                 creatorId={creatorId}
-                activity={desktop ? modalActivity : undefined}
-                initialTab={conversation.initialTab}
+                showArtifacts
+                job={'source' in conversation.target ? undefined : taskJob(scopedJobs, conversation.target)}
                 onClose={closeConversation}
               />
             )}

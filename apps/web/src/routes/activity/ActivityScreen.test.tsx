@@ -90,16 +90,16 @@ vi.mock('../../features/worker-builds/usePastTickets', () => ({
 vi.mock('../../features/worker-builds/TicketConversation', () => ({
   TicketConversation: ({
     ticket,
-    initialTab,
-    modal,
+    showArtifacts,
+    job,
     onClose,
   }: {
     ticket: { gameId?: string; source?: string; daemon?: string; ticket: string; title: string };
-    initialTab?: string;
-    modal?: object;
+    showArtifacts?: boolean;
+    job?: { id: string };
     onClose(): void;
   }) => (
-    <div role="dialog" aria-label={ticket.title} data-initial-tab={initialTab} data-modal={Boolean(modal)}>
+    <div role="dialog" aria-label={ticket.title} data-activity={showArtifacts} data-job={job?.id}>
       {ticket.gameId ?? `${ticket.source}${ticket.daemon ? `:${ticket.daemon}` : ''}`}:{ticket.ticket}
       <button type="button" onClick={onClose}>
         Close
@@ -229,10 +229,10 @@ describe('Activity', () => {
     expect(within(board).getByRole('region', { name: 'Backlog' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'In progress and In review' }));
     fireEvent.click(screen.getByRole('button', { name: /own ticket/i }));
-    expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveAttribute('data-modal', 'false');
+    expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveAttribute('data-activity', 'true');
   });
 
-  it.each(['list', 'kanban'])('opens the selected ticket’s reviews from the %s view', (view) => {
+  it.each(['list', 'kanban'])('opens a task that waits on a review from the %s view', (view) => {
     state.workerState = 'human-review';
     state.workerReview = true;
     try {
@@ -243,9 +243,7 @@ describe('Activity', () => {
       );
 
       fireEvent.click(screen.getByRole('button', { name: /^own ticket/i }));
-      const conversation = screen.getByRole('dialog', { name: 'own ticket' });
-      expect(conversation).toHaveTextContent('own:12');
-      expect(conversation).toHaveAttribute('data-initial-tab', 'reviews');
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
     } finally {
       state.workerState = undefined;
       state.workerReview = false;
@@ -269,7 +267,7 @@ describe('Activity', () => {
         within(table)
           .getAllByRole('columnheader')
           .map((header) => header.getAttribute('aria-label') ?? header.textContent),
-      ).toEqual(['Preview', '#', 'Ticket', 'State', 'Agent', 'Progress', 'Est']);
+      ).toEqual(['Preview', '#', 'Task', 'State', 'Agent', 'Progress', 'Est']);
       expect(within(table).getByRole('progressbar', { name: 'own ticket progress' })).toHaveClass('ogm-progress-lg');
       const gradient = table.querySelector('[data-fallback]')?.getAttribute('data-fallback');
       expect(gradient).toBeTruthy();
@@ -284,7 +282,7 @@ describe('Activity', () => {
       const ticket = within(board).getByRole('button', { name: /own ticket/i });
       expect(ticket.querySelector('[data-fallback]')).toHaveAttribute('data-fallback', gradient);
       fireEvent.click(ticket);
-      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveAttribute('data-modal', 'true');
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -608,7 +606,8 @@ describe('Activity', () => {
     expect(openConversation).toHaveBeenCalledWith('other-job');
     state.adminJobs = false;
   });
-  it('opens the filed job conversation from the deduplicated work card', () => {
+  // A maintainer keeps the live build chat of a task that is not theirs, inside the same window.
+  it('opens the filed job’s task window from the deduplicated work card', () => {
     state.capability = 'creator';
     state.admin = true;
     state.adminJobs = true;
@@ -622,7 +621,8 @@ describe('Activity', () => {
       );
       expect(screen.queryByRole('button', { name: /other conversation/i })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: /other ticket/i }));
-      expect(openConversation).toHaveBeenCalledExactlyOnceWith('other-job');
+      expect(screen.getByRole('dialog', { name: 'other ticket' })).toHaveAttribute('data-job', 'other-job');
+      expect(openConversation).not.toHaveBeenCalled();
     } finally {
       state.adminJobs = false;
       state.adminJobTicket = 13;

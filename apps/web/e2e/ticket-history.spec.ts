@@ -55,7 +55,9 @@ async function checkHistory(page: Page, info: TestInfo) {
   await installAuthRoutes(page, { signedIn: true });
   await mockGamesRoutes(page);
   await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
-  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) => route.fulfill({ json: { media: [] } }));
+  await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
+    route.fulfill({ json: { title: 'Jump task', status: 'working', media: [], timeline: [] } }),
+  );
   await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
   await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>
     route.fulfill({ json: { workers: [{ ticket: '1', title: 'Jump task', state: 'in-progress', percent: 50 }] } }),

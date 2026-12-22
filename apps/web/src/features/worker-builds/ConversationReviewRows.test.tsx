@@ -19,7 +19,7 @@ it.each([
   expect(view.container.querySelectorAll(`.pill.${tone}`)).toHaveLength(2);
   if (label) {
     expect(screen.getAllByRole('img', { name: new RegExp(label, 'i') })).toHaveLength(2);
-    expect(screen.getByRole('button', { name: `Open request: Earlier review, ${label}` })).toBeVisible();
+    expect(screen.getByRole('button', { name: `Open past request: Earlier review, ${label}` })).toBeVisible();
   } else expect(screen.getAllByText('Needs changes')).toHaveLength(2);
   expect(view.container.querySelector('.request-past img')).toHaveAttribute('src', '/still.png');
 });

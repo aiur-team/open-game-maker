@@ -99,7 +99,7 @@ export function ReviewCommandCard({
           {withoutLinks(command.options.find(({ id }) => id === command.recommend)?.label ?? '')}
         </p>
       )}
-      {sending.answer && <p role="status">Saved · sent to agent · Ticket state: {sending.ticketState}</p>}
+      {sending.answer && <p role="status">Saved · sent to agent · Task state: {sending.ticketState}</p>}
       {sending.advanceFailed && (
         <p role="alert">Answer saved. The phase advance is pending and will retry automatically.</p>
       )}

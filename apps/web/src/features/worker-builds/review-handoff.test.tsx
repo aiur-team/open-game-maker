@@ -28,7 +28,9 @@ it('sends the selected option and note together and opens its ticket conversatio
           workerState: 'running',
           workerUnavailable: false,
         }
-      : { status: 'answered', reviews: [] },
+      : path === '/me'
+        ? { user: { id: 'creator' }, capability: 'creator', platformRole: 'none' }
+        : { status: 'answered', reviews: [] },
   );
   const command = {
     game_id: 'g',

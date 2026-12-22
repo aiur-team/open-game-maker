@@ -19,11 +19,6 @@
   flex: none;
 }
 
-/* The board's conversation orb place in the Edit pane, which is that conversation: kept, with nothing shown. */
-.ticket-chat-header > .ticket-chat-orb-slot {
-  visibility: hidden;
-}
-
 /* TicketChat.dc.html lines 21-26: every header orb's svg is 18px. */
 .ticket-chat-header > .orb .icon,
 .ticket-chat-header > .orb .icon svg {
@@ -42,44 +37,35 @@
   mask-image: none;
 }
 
+/* The whole cover beside the title: 16:9 at the band's 86px, its faded sides under the gaps. */
+.ticket-chat-cover {
+  flex: none;
+  width: 153px;
+  height: 86px;
+  margin: -14px -10px 0 -24px;
+  background: var(--ticket-image) center / cover no-repeat;
+  -webkit-mask-image: var(--games-tags-fade);
+  mask-image: var(--games-tags-fade);
+}
+
+/* The task's title over the picture of its work, centred on the 40px orbs beside it. */
 .ticket-chat-title {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
+  align-items: center;
   min-width: 0;
-  min-height: 62px;
-  padding: 8px 0;
-}
-
-.ticket-chat-title > div {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.ticket-chat-title h2 {
-  flex: 1;
-  min-width: 0;
+  min-height: 40px;
   margin: 0;
-  overflow: hidden;
   color: var(--ogm-ink-ink);
-  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--display);
-  text-overflow: ellipsis;
+  font: 600 calc(18px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
   text-shadow: none;
-  white-space: nowrap;
 }
-
-/* TicketChatHistory.dc.html line 42: glass.css .num at 18px. */
-.ticket-chat-title b {
-  color: var(--ogm-role-working);
-  font: 700 calc(18px * var(--ogm-text-scale, 1))/1 var(--display);
-  font-variant-numeric: tabular-nums;
-}
-
-.ticket-chat-title .ogm-glass-progress {
-  height: 6px;
+.ticket-chat-title > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .ticket-chat-tabs {
@@ -125,11 +111,6 @@
   max-height: none;
   margin-bottom: 24px;
   padding: 0 14px;
-}
-
-/* The Ticket tab replaces the thread. */
-.ticket-chat:has(> .ticket-workflow) .build-chat-messages {
-  display: none;
 }
 
 /* The board's pane has a plain rule edge on wide screens and no edge on phones. */
@@ -189,14 +170,6 @@
 .ticket-chat .ogm-glass-composer,
 .ogm-board.tkm .ogm-glass-composer {
   --aiur-composer-bg: var(--access-art-30);
-}
-
-.ticket-chat .ticket-workflow {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
-  margin: 0 14px;
-  padding: 0 0 24px;
 }
 
 /* The Activity ticket dialog is the same pane: full screen on phones, the 420px right-hand pane from 700px up. */
@@ -304,7 +277,7 @@
   margin: 0 12px 10px;
   padding: 4px 2px 6px;
 }
-.ticket-chat-column .fixbar {
+.ticket-chat .fixbar {
   margin: 0 12px 18px;
 }
 .review-ticket-dialog:has(.ticket-chat-column:not([hidden])) .ticket-chat-tabs {
@@ -315,34 +288,34 @@
 .review-ticket-dialog .tkm-side {
   scrollbar-width: none;
 }
-.ticket-chat-column .fixbar .ogm-glass-composer {
+.ticket-chat .fixbar .ogm-glass-composer {
   margin: 0;
 }
 .tkm-chat .fixbar {
   margin: 0 16px 16px;
 }
-.ticket-chat .tab-list {
-  display: flex;
+/* The gutter is padding, so the glow of the requests that wait is not cut at the sides. */
+:is(.ticket-chat, .build-chat-chat) .tab-list {
   flex: 1;
-  flex-direction: column;
   overflow: auto;
   min-height: 0;
-  width: auto;
-  margin: 0 14px;
-  gap: 16px;
-  padding: 3px 3px 24px;
+  padding: 3px 17px 24px;
 }
-.ticket-chat .ticket-request-list {
+.task-details .ticket-request-list {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
 }
 .ticket-chat .tkm-side {
   min-height: 0;
   overflow: auto;
 }
 @media (max-height: 500px) {
-  .ticket-chat-column .fixbar {
+  .ticket-chat .fixbar {
     margin-bottom: 8px;
   }
 }
@@ -384,11 +357,15 @@
   }
   .ticket-chat:not(.review-ticket-dialog) .ticket-chat-tabs {
     position: absolute;
-    right: 66px;
+    right: 14px;
     top: 10px;
     width: 260px;
     margin: 0;
     z-index: 3;
+  }
+  .ticket-chat:not(.review-ticket-dialog) .ticket-chat-header::after {
+    flex: 0 0 260px;
+    content: '';
   }
 }
 @media (max-width: 999px) and (max-height: 500px) {
@@ -399,6 +376,14 @@
     width: 260px;
     margin: 0;
     z-index: 3;
+  }
+  .review-ticket-dialog .ticket-chat-header::after {
+    order: 1;
+    flex: 0 0 260px;
+    content: '';
+  }
+  .review-ticket-dialog .review-menu-link {
+    order: 2;
   }
   .review-ticket-dialog .ticket-chat-column {
     margin-top: -2px;

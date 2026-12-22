@@ -60,7 +60,7 @@ for (const screen of ['settings', 'activity'] as const) {
     if (screen === 'activity') {
       await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
       await page.route('**/api/v1/games/*/tickets/*/detail?activity=1', (route) =>
-        route.fulfill({ json: { media: [] } }),
+        route.fulfill({ json: { status: 'working', media: [], timeline: [] } }),
       );
       await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
       await page.route('**/api/v1/games/g_1/workers?activity=1', (route) =>

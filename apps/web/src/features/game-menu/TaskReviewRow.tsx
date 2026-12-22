@@ -41,21 +41,19 @@ function cardAge(card: ReviewCard, now: number) {
 
 function cardLabel(card: ReviewCard, age: string | undefined, game?: string) {
   const ticket = taskCardTicket(card);
-  return [card.title, game, card.sub, ticket ? `ticket ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
+  return [card.title, game, card.sub, ticket ? `task ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
     .filter(Boolean)
     .join(', ');
 }
 
 export function TaskReviewRow({
   card,
-  position,
   selected,
   onOpen,
   onDismiss,
   ...shared
 }: TaskRowShared & {
   card: ReviewCard;
-  position?: 'first' | 'middle' | 'last';
   selected: boolean;
   onOpen(card: ReviewCard, opener: HTMLButtonElement): void;
   onDismiss(card: ReviewCard): void;
@@ -80,7 +78,6 @@ export function TaskReviewRow({
       selected={selected}
       data-decision-pending={!shared.readOnlyReviewGames.includes(gameId) ? '' : undefined}
       data-task-row-key={card.key}
-      data-stack={position}
       data-swipe={swiping || undefined}
       {...(dismissable ? shared.inboxSwipe(card.key, () => onDismiss(card)) : {})}
       kind={cardKind(card, work)}

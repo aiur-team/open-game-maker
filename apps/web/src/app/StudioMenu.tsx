@@ -573,7 +573,6 @@ export function StudioMenu() {
           past={past.tickets}
           historyError={past.error}
           historyLoading={past.loading}
-          jobs={visibleJobs}
           finished={[
             ...new Map(
               [

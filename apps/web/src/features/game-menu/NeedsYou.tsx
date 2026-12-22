@@ -6,13 +6,13 @@ import { Icon } from '../../components/Icon';
 import { openTaskDecision, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
+import type { PastTicket } from '../worker-builds/usePastTickets';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 import { firstQuestion, reviewCards, type ReviewCard } from './model';
 import { useReviewDismissal } from './useReviewDismissal';
-import { RequestListRows } from './RequestListRows';
+import { RequestListRows, ScopedRequestRows } from './RequestListRows';
 import { RequestListFrame } from './RequestListFrame';
-import { RequestHistoryList } from './RequestHistoryList';
 import {
   groupRequests,
   taskCardContext,
@@ -31,6 +31,7 @@ import './game-menu.css';
 import { RequestWorkRows } from './RequestWorkRows';
 export function NeedsYou({
   workers,
+  pastTasks = [],
   reviews,
   commands,
   targets,
@@ -67,6 +68,7 @@ export function NeedsYou({
   menuBadge,
 }: {
   workers: WorkerBuild[];
+  pastTasks?: readonly PastTicket[];
   reviews: readonly WorkerReview[];
   commands: readonly ReviewCommand[];
   targets: readonly ReviewTarget[];
@@ -195,13 +197,14 @@ export function NeedsYou({
     ...groups.flatMap((group) =>
       group.decisions.flatMap((item) => (item.ticket ? [{ gameId: item.game_id, ticket: item.ticket }] : [])),
     ),
-    ...workers.flatMap(({ ticket: key }) => {
+    // Finished tasks ask for their own picture once their list is open.
+    ...workers.flatMap(({ ticket: key, percent }) => {
       const gameId = key.slice(0, key.lastIndexOf(':'));
       const ticket = key.slice(key.lastIndexOf(':') + 1);
       const included =
         (scope === 'all' && listKind === 'tasks') ||
         (gameId === scopeContext?.gameId && (scope === 'game' || ticket === scopeContext.ticket));
-      return included && ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
+      return included && percent !== 100 && ticket && !gameId.startsWith('core') ? [{ gameId, ticket }] : [];
     }),
     ...(scope === 'chat' && scopeContext?.ticket ? [{ gameId: scopeContext.gameId, ticket: scopeContext.ticket }] : []),
   ];
@@ -220,7 +223,6 @@ export function NeedsYou({
     (total, group) => total + group.cards.length + group.decisions.length + group.sessions.length,
     0,
   );
-  const earlier = scope === 'chat' ? history : [];
   const gameName = scopeContext ? gameTitles.get(scopeContext.gameId) || 'This game' : 'This game';
   const dismissCommand = (command: ReviewCommand, key: string, title: string) => {
     if (selected?.key === key) setSelected(undefined);
@@ -383,6 +385,7 @@ export function NeedsYou({
   const workRows = (
     <RequestWorkRows
       workers={workers}
+      pastTasks={pastTasks}
       cards={[...cards, ...reviewCards([], visibleDecisions, [])]}
       scope={scope}
       context={scopeContext}
@@ -443,6 +446,41 @@ export function NeedsYou({
       }}
     />
   );
+  const hasTasks =
+    scope === 'game' &&
+    (pastTasks.length > 0 || workers.some(({ ticket }) => ticket.startsWith(`${scopeContext?.gameId}:`)));
+  const requestRows = {
+    groups,
+    scope,
+    selected,
+    isReport: Boolean(isReport),
+    detail,
+    empty: !error && !incomplete && !hasTasks && (scope !== 'chat' || !historyLoading) && (
+      <GlassTaskMessage
+        title={
+          scope === 'chat'
+            ? 'No requests in this chat'
+            : scope === 'game'
+              ? `No requests for ${gameName}`
+              : 'No requests across your games'
+        }
+        detail={
+          scope === 'chat'
+            ? 'Reviews for this conversation will appear here.'
+            : scope === 'game'
+              ? 'Reviews for this game will appear here.'
+              : 'Reviews across your games will appear here.'
+        }
+      />
+    ),
+    rowShared,
+    openCard,
+    dismissCard,
+    openDecision,
+    dismissDecision,
+    onQuestions,
+    dismissSession,
+  };
   const close = () => {
     setSelected(undefined);
     setOpen(false);
@@ -492,72 +530,33 @@ export function NeedsYou({
                   <GlassTaskLoading label="Loading tasks…" />
                 ) : null}
                 {scope === 'chat' && workRows}
-                {listKind === 'requests' && (
-                  <RequestListRows
-                    groups={groups}
-                    scope={scope}
-                    selected={selected}
-                    isReport={!!isReport}
-                    detail={detail}
-                    rowShared={rowShared}
-                    openCard={openCard}
-                    dismissCard={dismissCard}
-                    openDecision={openDecision}
-                    dismissDecision={dismissDecision}
-                    onQuestions={onQuestions}
-                    dismissSession={dismissSession}
-                  />
-                )}
+                {listKind === 'requests' &&
+                  (scope === 'chat' ? (
+                    <RequestListRows
+                      {...requestRows}
+                      past={{
+                        label: 'Past Requests',
+                        count: history.length,
+                        rows: history.map((item) => ({ key: item.id, node: <TaskHistoryRow item={item} now={now} /> })),
+                      }}
+                    />
+                  ) : (
+                    <ScopedRequestRows {...requestRows} answerScope={historyScope} />
+                  ))}
                 {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && workRows}
-                {scope !== 'chat' && listKind === 'requests' && (
-                  <RequestHistoryList scope={historyScope} gameTitles={gameTitles} gameCovers={gameCovers} />
-                )}
                 {scope === 'chat' && historyLoading && (
                   <p className="sub" role="status">
-                    Loading earlier rounds…
+                    Loading past requests…
                   </p>
                 )}
                 {scope === 'chat' && historyError && (
                   <GlassTaskMessage
                     alert
-                    title="Could not load earlier rounds"
+                    title="Could not load past requests"
                     detail="Check your connection and try again."
                     onRetry={onRetryHistory}
                   />
                 )}
-                {earlier.length > 0 && (
-                  <section className="task-section" aria-label="Earlier rounds">
-                    <h2 className="cap">
-                      Earlier rounds <span className="cnt">{earlier.length}</span>
-                    </h2>
-                    {earlier.map((item) => (
-                      <TaskHistoryRow key={item.id} item={item} now={now} />
-                    ))}
-                  </section>
-                )}
-                {!error &&
-                  !incomplete &&
-                  listKind === 'requests' &&
-                  count === 0 &&
-                  earlier.length === 0 &&
-                  (scope !== 'chat' || !historyLoading) && (
-                    <GlassTaskMessage
-                      title={
-                        scope === 'chat'
-                          ? 'No tasks in this chat'
-                          : scope === 'game'
-                            ? `No tasks for ${gameName}`
-                            : 'No tasks across your games'
-                      }
-                      detail={
-                        scope === 'chat'
-                          ? 'Reviews for this conversation will appear here.'
-                          : scope === 'game'
-                            ? 'Reviews for this game will appear here.'
-                            : 'Reviews across your games will appear here.'
-                      }
-                    />
-                  )}
                 {dismissal.error && (
                   <p role="alert">
                     {dismissal.error === 'undo'

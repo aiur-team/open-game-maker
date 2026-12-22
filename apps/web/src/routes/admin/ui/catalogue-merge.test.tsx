@@ -29,6 +29,7 @@ it('keeps the newer catalogue entries in their original collections and order', 
     'glass-scroll-parallax',
     'glass-activity-banner',
     'glass-task-parts',
+    'glass-task-section',
     'glass-review-parts',
     'glass-ticket-parts',
   ]);

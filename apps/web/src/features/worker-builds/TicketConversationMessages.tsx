@@ -1,9 +1,12 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { GlassButton, GlassChatMessage, GlassChatStep, GlassStatus } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { blobUrl } from '../../lib/blob-url';
 import { apiMediaProps } from '../../lib/api/origin';
+import { rowFor } from '../build-chat/rows';
+import { AttachmentNames } from '../build-chat/rows/TextRow';
+import type { StreamedChatMessage } from '../build-chat/stream';
 import { useCoreReviewCommands } from '../commands-inbox/commands';
 import { withoutLinks } from '../commands-inbox/review';
 import { CoreAnswerRow } from './CoreAnswerRow';
@@ -12,7 +15,7 @@ import { HistoryCommandCard } from './HistoryCommandCard';
 import { commandSource, type CoreReviewCommand, type ReviewCommand } from './review-command';
 import type { ConversationTarget } from './review-conversation-target';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentReview } from './useAnsweredReviews';
-import { GlassReplyButton, GlassReplyMessage } from '../../components/glass/GlassReviewThread';
+import { GlassReplyButton, GlassReplyMessage, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
 import { decodeReply } from './ticket-reply';
 import { commandReviewKey } from './review-row-key';
@@ -30,6 +33,8 @@ export type TicketMessage = {
   at?: string;
   /** The decision this message repeats; its row replaces everything but the creator's own words. */
   decision?: { id: string; notes?: string };
+  /** The line of the task's build chat this message is, when it came from there. */
+  row?: StreamedChatMessage;
 };
 type CoreTicket = Extract<ConversationTarget, { source: 'core' }>;
 type MessageProps = {
@@ -153,25 +158,48 @@ function sameCommand(left: ReviewCommand, right: ReviewCommand): boolean {
   return commandSource(left) === commandSource(right) && sameDecision(left, right);
 }
 
+/** The creator's reply, under the message or request it quotes; a tap shows that source in the chat. */
+export function QuotedReply({ quote, children }: { quote: GlassReplyQuote; children: ReactNode }) {
+  const layout = useReviewLayout();
+  return (
+    <GlassReplyMessage quote={quote} onSource={() => layout?.showInChat(quote.key)}>
+      {children}
+    </GlassReplyMessage>
+  );
+}
+
 export function Message({
   message,
   choice,
   sending,
+  rows = [],
   onRetry,
-}: Omit<MessageProps, 'messages'> & { message: TicketMessage; choice?: string }) {
+}: Omit<MessageProps, 'messages'> & {
+  message: TicketMessage;
+  choice?: string;
+  /** The build chat this message's row came from: a request's row finds its pictures there. */
+  rows?: StreamedChatMessage[];
+}) {
   const layout = useReviewLayout();
+  const { row } = message;
+  const media = row?.media;
+  const Row = row && (row.kind !== 'text' || row.actor === 'system') ? rowFor(row.kind) : undefined;
   const reply = message.actor === 'creator' ? decodeReply(message.text) : undefined;
   const key = `message:${message.id ?? message.at ?? message.text}`;
+  if (Row && !media) return <Row message={row!} messages={rows} />;
   if (message.kind === 'step')
     return (
       <GlassChatStep state="done" className="build-chat-row step">
         {message.text}
       </GlassChatStep>
     );
-  const bubble = (
+  const bubble = Row ? (
+    <Row message={row!} messages={rows} />
+  ) : (
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : 'agent'}
       className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
+      data-optimistic={row?.optimistic || undefined}
     >
       {reply?.text ?? message.text}
       {choice && (
@@ -187,6 +215,7 @@ export function Message({
           alt={image.name}
         />
       ))}
+      <AttachmentNames attachments={row?.attachments} />
       {message.pending && (
         <>
           {' '}
@@ -201,19 +230,18 @@ export function Message({
     </GlassChatMessage>
   );
   if (!layout) return bubble;
-  if (message.actor === 'creator')
-    return reply ? (
-      <GlassReplyMessage quote={reply.quote} onSource={() => layout.showInChat(reply.quote.key)}>
-        {bubble}
-      </GlassReplyMessage>
-    ) : (
-      bubble
-    );
+  if (message.actor === 'creator') return reply ? <QuotedReply quote={reply.quote}>{bubble}</QuotedReply> : bubble;
   return (
     <div className="mrow" id={layout.sourceId(key)}>
       {bubble}
       <GlassReplyButton
-        onReply={() => layout.beginReply({ key, text: message.text, image: blobUrl(message.images?.[0]?.id) })}
+        onReply={() =>
+          layout.beginReply({
+            key,
+            text: message.text || 'Picture',
+            image: blobUrl(message.images?.[0]?.id ?? (row?.kind === 'clip' ? media?.poster_id : media?.id)),
+          })
+        }
       />
     </div>
   );

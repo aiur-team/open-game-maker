@@ -47,13 +47,11 @@
 /* A tall play capture keeps its lower controls visible in the compact row.
    Earlier requests show the upper portion so their selected artwork is legible. */
 .task-screen .request-card .task-preview img[data-portrait],
-.review-task .ogm-work-card-media[data-portrait],
-.ticket-review-task .ogm-work-card-media[data-portrait] {
+.review-task .ogm-work-card-media[data-portrait] {
   object-position: 50% 100%;
 }
 .task-screen .request-past .task-preview img[data-portrait],
-:is(.review-task, .ticket-review-task):has(.ogm-work-card-percent[data-tone='done'])
-  .ogm-work-card-media[data-portrait] {
+.review-task:has(.ogm-work-card-percent[data-tone='done']) .ogm-work-card-media[data-portrait] {
   object-position: 50% 12%;
 }
 .task-screen .task-list[data-scope] .request-card .task-copy,
@@ -214,20 +212,20 @@
   }
 }
 /* The task and request rows use the same Activity card arrangement at all widths. */
-:is(.review-task, .ticket-review-task).ogm-work-card-activity {
+.review-task.ogm-work-card-activity {
   min-height: 92px;
   padding-inline: 14px;
   --ogm-work-card-image-width: 46%;
 }
-:is(.review-task, .ticket-review-task).ogm-work-card-activity.ogm-work-card-illustrated .ogm-work-card-media {
+.review-task.ogm-work-card-activity.ogm-work-card-illustrated .ogm-work-card-media {
   inset: 0 0 0 auto;
   mask-image: var(--ogm-component-activity-card-image-mask);
 }
-:is(.review-task, .ticket-review-task).ogm-work-card-activity .ogm-work-card-copy {
+.review-task.ogm-work-card-activity .ogm-work-card-copy {
   text-align: start;
   max-width: calc(100% - var(--ogm-work-card-image-width) * 0.62);
 }
-:is(.review-task, .ticket-review-task).ogm-work-card-activity .ogm-work-card-percent {
+.review-task.ogm-work-card-activity .ogm-work-card-percent {
   position: absolute;
   inset: 50% 16px auto auto;
   transform: translateY(-50%);

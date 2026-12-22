@@ -30,7 +30,7 @@ test('a review card plays its slice inline, straight into the scenario', async (
   await installFrameAssetApi(page);
   await page.goto('/fall/review');
 
-  const card = page.getByRole('region', { name: 'Review for ticket publish' });
+  const card = page.getByRole('region', { name: 'Review for task publish' });
   await card.getByRole('button', { name: /Open .*: Playable build/ }).click();
   const viewer = page.getByRole('dialog', { name: 'Playable build' });
   await viewer.getByRole('button', { name: 'Play' }).click();

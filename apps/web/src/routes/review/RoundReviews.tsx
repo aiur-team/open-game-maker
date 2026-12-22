@@ -201,7 +201,7 @@ export function RoundCard({
             allow="autoplay; fullscreen; gamepad"
             className="review-slice"
             src={inAppPath(round.sliceUrl)}
-            title={`Play the build for ticket ${round.ticket}`}
+            title={`Play the build for task ${round.ticket}`}
           />
         </div>
       ),
@@ -243,7 +243,7 @@ export function RoundCard({
   return (
     <section
       className="review-deck"
-      aria-label={`Review for ticket ${round.ticket}`}
+      aria-label={`Review for task ${round.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
     >
       {isNew ? (
@@ -252,7 +252,7 @@ export function RoundCard({
         </p>
       ) : null}
       <ReviewCard
-        title={round.question || `Review for ticket ${round.ticket}`}
+        title={round.question || `Review for task ${round.ticket}`}
         round={round.round}
         items={items}
         answer={saved ?? stored}
@@ -299,7 +299,7 @@ export function RoundCard({
           Saved · {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
-            ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`
+            ? ` · Next phase: ${delivery.data.nextPhase.phase} (task ${delivery.data.nextPhase.ticket})`
             : ''}
           {promotion ? ` · ${promotion}` : ''}
         </p>

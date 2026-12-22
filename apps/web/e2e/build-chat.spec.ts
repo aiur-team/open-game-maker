@@ -70,7 +70,7 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(tabs).toHaveClass(/ogm-glass-segmented/);
   const selectedTab = tabs.getByRole('button', { name: 'Messages', exact: true });
   await expect(selectedTab).toHaveAttribute('aria-pressed', 'true');
-  await expect(tabs.getByRole('button', { name: 'Ticket', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(tabs.getByRole('button', { name: 'Task', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(selectedTab).toHaveCSS('background-color', 'rgb(242, 234, 214)');
   await expect(selectedTab).toHaveCSS('border-width', '0px');
   await expect(tabs).toHaveCSS('border-radius', '999px');

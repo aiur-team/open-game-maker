@@ -49,7 +49,7 @@ export function TaskDecisionRow({
         title,
         shared.multipleGames ? game : undefined,
         command.title,
-        command.ticket ? `ticket ${command.ticket}` : undefined,
+        command.ticket ? `task ${command.ticket}` : undefined,
         request ? decisionSub(command) : undefined,
       ]
         .filter(Boolean)

@@ -318,7 +318,7 @@ it('removes an open round when the same history round already has a verdict', as
   );
   showReviews();
   expect(await screen.findByRole('img', { name: /thumbs up/i })).toBeVisible();
-  expect(screen.queryByRole('region', { name: 'Review for ticket 12' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Review for task 12' })).toBeNull();
 });
 
 it('keeps an older decided round when a later ledger answer reuses its decision ID', async () => {

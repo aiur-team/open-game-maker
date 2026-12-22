@@ -37,7 +37,7 @@ it('answers the real linked Command when a creator gives a round verdict', async
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('region', { name: 'Review for ticket 42' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Review for task 42' })).toBeVisible();
   expect(document.body).not.toHaveTextContent(command.decision_id);
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Review this round' }));
   fireEvent.click(screen.getByRole('button', { name: 'Needs changes' }));

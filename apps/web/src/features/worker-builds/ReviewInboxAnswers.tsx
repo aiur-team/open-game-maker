@@ -102,8 +102,8 @@ export function ReviewInboxAnswers({
               : entry.kind === 'command'
                 ? entry.item.title
                 : entry.item.kind === 'standalone-preview'
-                  ? (entry.item.preview.title ?? `Ticket ${entry.item.preview.ticket}`)
-                  : (entry.item.round.question ?? `Ticket ${entry.item.round.ticket}`);
+                  ? (entry.item.preview.title ?? `Task ${entry.item.preview.ticket}`)
+                  : (entry.item.round.question ?? `Task ${entry.item.round.ticket}`);
         const answer =
           entry.kind === 'saved-command'
             ? ledgerSummary(entry.item.review)

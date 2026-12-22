@@ -1,102 +1,78 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
 import { api, ApiError } from '../../lib/api/client';
-import type { TicketDetailView } from './TicketDetail';
+import type { ConversationTarget } from './review-conversation-target';
+import { useTaskRead } from './useTaskReads';
+import { useTicketDictationTarget } from './useTicketDictationTarget';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketSend } from './useTicketSend';
-import { useTicketChatHeader } from './useTicketChatHeader';
-import { useTicketDictationTarget } from './useTicketDictationTarget';
-import { blobUrl } from '../../lib/blob-url';
-import type { ConversationTarget } from './review-conversation-target';
 
-export function useTicketConversationData(
-  ticket: ConversationTarget,
-  creatorId: string | undefined,
-  tab: 'chat' | 'ticket' | 'reviews',
-  showArtifacts: boolean,
-  reviewVoice: unknown,
-) {
+const conversationPath = (target: ConversationTarget | undefined) =>
+  !target
+    ? ''
+    : 'source' in target
+      ? `/core/tickets/${encodeURIComponent(target.ticket)}/conversation${target.daemon === 'pc' ? '?daemon=pc' : ''}`
+      : `/games/${encodeURIComponent(target.gameId)}/tickets/${encodeURIComponent(target.ticket)}/conversation`;
+
+/** A task's own thread and the message bar that writes to it. Without a target nothing is read. */
+export function useTicketConversationData(target: ConversationTarget | undefined, creatorId: string | undefined) {
   const queryClient = useQueryClient();
-  const source = 'source' in ticket ? `core:${ticket.daemon ?? 'core'}` : ticket.gameId;
-  const gameId = 'source' in ticket ? 'core' : ticket.gameId;
-  const dictationTarget = useTicketDictationTarget(ticket, creatorId);
-  const voiceTarget = reviewVoice == null ? dictationTarget : undefined;
-  const path =
-    'source' in ticket
-      ? `/core/tickets/${encodeURIComponent(ticket.ticket)}/conversation${ticket.daemon === 'pc' ? '?daemon=pc' : ''}`
-      : `/games/${encodeURIComponent(ticket.gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/conversation`;
+  const core = target && 'source' in target;
+  const gameId = target && ('source' in target ? `core:${target.daemon ?? 'core'}` : target.gameId);
+  const read = useTaskRead(target && { gameId: gameId!, ticket: target.ticket }, creatorId);
+  const dictationTarget = useTicketDictationTarget(target, creatorId);
+  const path = conversationPath(target);
+  const queryKey = ['ticket-conversation', ...read.key];
   const conversation = useQuery({
-    queryKey: ['ticket-conversation', creatorId, source, ticket.ticket],
+    queryKey,
     queryFn: () => api<TicketConversationPage>(path),
+    enabled: target !== undefined,
+    gcTime: 0,
     retry: false,
-    refetchOnMount: 'always',
     refetchInterval: 15_000,
   });
-  const [openedAt] = useState(() => Date.now());
-  const header = useTicketChatHeader(ticket, creatorId, showArtifacts);
-  const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
-  const errorBody = chatError?.body;
-  const chatUnavailable =
-    chatError?.status === 503 &&
-    errorBody !== null &&
-    typeof errorBody === 'object' &&
-    'error' in errorBody &&
-    errorBody.error === 'ticket_conversation_unavailable';
-  const canReviewWithoutChat = conversation.isFetchedAfterMount && chatUnavailable;
-  const showConversationError =
-    conversation.isFetchedAfterMount && conversation.isError && (tab === 'chat' || !canReviewWithoutChat);
-  // A previous visit's cached content must wait for the current ticket scope check.
-  // A failed poll keeps what this visit already loaded, with any half-written decision note; a refusal does not.
-  const held = (chatUnavailable || !chatError) && conversation.dataUpdatedAt >= openedAt;
-  const chat = conversation.isFetchedAfterMount && (conversation.isSuccess || held) ? conversation.data : undefined;
+  const refusal = conversation.error instanceof ApiError ? conversation.error : undefined;
+  const body = refusal?.body;
+  // The work service is away, so the thread cannot be read, but the task's requests still can.
+  const unavailable =
+    refusal?.status === 503 &&
+    body !== null &&
+    typeof body === 'object' &&
+    'error' in body &&
+    body.error === 'ticket_conversation_unavailable';
+  // A lost connection keeps what this visit already read, with any half-written note; a refusal does not.
+  const chat = refusal && !unavailable ? undefined : conversation.data;
   const history = useTicketHistory(path, chat);
-  const messages = chat ? history.messages : [];
-  const latestImage = blobUrl(
-    [...messages].reverse().find((message) => message.images?.length)?.images?.[0]?.id ?? header.image,
-  );
-  const canReadReviews = !('source' in ticket) && Boolean(creatorId) && (chat !== undefined || canReviewWithoutChat);
-  const artifacts = useQuery({
-    queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
-    enabled: showArtifacts && tab === 'reviews' && canReadReviews && Boolean(creatorId),
-    queryFn: () =>
-      api<TicketDetailView>(
-        `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/detail?activity=1`,
-      ),
-    staleTime: 0,
-    refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 30_000 : 300_000),
-    retry: false,
-  });
   const { sending, sendError, resend, upload, post } = useTicketSend(path, async () => {
-    await queryClient.cancelQueries({ queryKey: ['ticket-conversation', creatorId, source, ticket.ticket] });
+    await queryClient.cancelQueries({ queryKey });
     return () => conversation.refetch();
   });
-  const composer = conversation.isError
-    ? undefined
-    : {
-        dictationTarget,
-        placeholder: 'Message the agent',
-        jobId: ticket.ticket,
-        voiceTarget,
-        assetGame: 'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId },
-        taggedMessageLimit: 10_000,
-        inlineTextAttachments: true,
-        postText: post,
-        uploadAttachment: upload,
-        attachmentsEnabled: !('source' in ticket),
-      };
+  const composer =
+    !target || (conversation.isError && !chat)
+      ? undefined
+      : {
+          dictationTarget,
+          placeholder: 'Message the agent',
+          jobId: target.ticket,
+          voiceTarget: dictationTarget,
+          assetGame: 'source' in target ? undefined : { id: target.gameId, name: target.gameId },
+          taggedMessageLimit: 10_000,
+          inlineTextAttachments: true,
+          postText: post,
+          uploadAttachment: upload,
+          attachmentsEnabled: !core,
+        };
   return {
-    header,
-    latestImage,
-    canReadReviews,
-    artifacts,
+    loading: conversation.isPending,
+    failed: conversation.isError,
     chat,
     history,
-    messages,
+    messages: chat ? history.messages : [],
+    canReadReviews: Boolean(target && !core && creatorId && (chat || unavailable)),
     composer,
-    conversation,
+    refetch: () => void conversation.refetch(),
     sending,
-    sendError,
+    sendError: sendError && !conversation.isError,
     resend,
-    showConversationError,
   };
 }
+export type TicketConversationData = ReturnType<typeof useTicketConversationData>;

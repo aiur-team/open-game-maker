@@ -20,6 +20,7 @@ import { ConversationReviewRows } from './ConversationReviewRows';
 import { commandSource } from './review-command';
 import { readPreviewHistory, rememberPreviewHistory } from './preview-history';
 import { recentReviewAnswer, type RecentTicketAnswer } from './review-conversation-target';
+import { ticketRounds } from './ticket-rounds';
 import {
   readSessionCommands,
   rememberScopedAnswer,
@@ -41,9 +42,6 @@ export function ConversationReviews({
   ticket,
   creatorId,
   jobId,
-  inline = false,
-  showEmpty = false,
-  visible = true,
   recentAnswer,
   messages = [],
   renderMessage,
@@ -53,9 +51,6 @@ export function ConversationReviews({
   ticket: string;
   creatorId?: string;
   jobId?: string;
-  inline?: boolean;
-  showEmpty?: boolean;
-  visible?: boolean;
   recentAnswer?: RecentTicketAnswer;
   /** The ticket chat, shown between the decisions in time order. */
   messages?: readonly TicketMessage[];
@@ -146,8 +141,6 @@ export function ConversationReviews({
     recentReview?.kind === 'round'
       ? history.data?.rounds.some((round) => round.id === recentReview.id && Boolean(round.verdict))
       : history.data?.previewChanges?.some((change) => change.id === recentReview?.id);
-  const list = useRef<HTMLDivElement>(null);
-  const pinned = useRef(true);
   const commandEntries = commandHistoryEntries({
     commands: commands.data?.commands ?? [],
     sending,
@@ -226,10 +219,6 @@ export function ConversationReviews({
       )
       .map((item) => ({ kind: 'answered-round' as const, at: item.verdictAt ?? item.postedAt ?? '', item })),
   ]);
-  const entrySignature = entries.map((entry) => `${entry.kind}:${entry.at}`).join('|');
-  useEffect(() => {
-    if (visible && list.current && pinned.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [entrySignature, visible]);
   const rows = {
     entries,
     messages,
@@ -249,29 +238,11 @@ export function ConversationReviews({
     onAnswered,
   };
   return (
-    <div
-      className={inline ? 'conversation-inline-reviews' : 'build-chat-messages'}
-      ref={list}
-      aria-label="Reviews"
-      onScroll={(event) => {
-        const el = event.currentTarget;
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
-      }}
-    >
-      <ReviewRowsDisplay rows={rows} />
-      {(!inline || showEmpty) &&
-        !entries.length &&
-        !commands.isLoading &&
-        !reviews.loading &&
-        !ledger.isLoading &&
-        !history.isLoading &&
-        !commands.isError &&
-        !reviews.error &&
-        !ledger.isError &&
-        !history.isError && <p>No reviews yet.</p>}
-      {visible && (commands.isError || reviews.error || ledger.isError || history.isError) && (
-        <p role="alert">Some reviews could not be loaded.</p>
-      )}
+    <div className="conversation-inline-reviews" aria-label="Reviews">
+      <ReviewRowsDisplay
+        rows={rows}
+        incomplete={commands.isError || Boolean(reviews.error) || ledger.isError || history.isError}
+      />
     </div>
   );
 }
@@ -318,7 +289,13 @@ function showsRound(
   );
 }
 
-function ReviewRowsDisplay({ rows }: { rows: Parameters<typeof ConversationReviewRows>[0] }) {
+function ReviewRowsDisplay({
+  rows,
+  incomplete,
+}: {
+  rows: Parameters<typeof ConversationReviewRows>[0];
+  incomplete: boolean;
+}) {
   const layout = useReviewLayout();
   const entries = rows.entries.filter((entry) => entry.kind !== 'command' || !entry.hidden);
   const visibleOpen = entries.filter(isOpenReview);
@@ -328,7 +305,14 @@ function ReviewRowsDisplay({ rows }: { rows: Parameters<typeof ConversationRevie
     setCount?.(visibleOpen.length);
     return () => setCount?.(0);
   }, [setCount, visibleOpen.length]);
-  if (!layout) return <ConversationReviewRows {...rows} />;
+  const problem = incomplete && <p role="alert">Some reviews could not be loaded.</p>;
+  if (!layout)
+    return (
+      <>
+        <ConversationReviewRows {...rows} />
+        {problem}
+      </>
+    );
   return (
     <>
       {layout.tab === 'chat' && (
@@ -341,7 +325,16 @@ function ReviewRowsDisplay({ rows }: { rows: Parameters<typeof ConversationRevie
           <ConversationReviewRows {...rows} entries={[active]} mode="dock" pendingCount={visibleOpen.length} />,
           layout.dock,
         )}
-      {layout.list && createPortal(<TicketRequestList {...rows} />, layout.list)}
+      {/* Said once, beside the list it is about whenever that is on screen. */}
+      {layout.list
+        ? createPortal(
+            <>
+              <TicketRequestList {...rows} />
+              {problem}
+            </>,
+            layout.list,
+          )
+        : problem}
     </>
   );
 }
@@ -362,15 +355,6 @@ function useConversationReviewQueries(gameId: string, ticket: string, creatorId?
     refetchInterval: 30_000,
     retry: false,
   });
-  const history = useQuery({
-    queryKey: ['ticket-review-history', creatorId, gameId, ticket],
-    enabled: Boolean(creatorId),
-    queryFn: () =>
-      api<{ rounds: Round[]; previewChanges?: { id: string; postedAt: string; sha: string }[] }>(
-        `/games/${encodeURIComponent(gameId)}/review-rounds?includeGameplay=1&historyTicket=${encodeURIComponent(ticket)}`,
-      ),
-    refetchInterval: 30_000,
-    retry: false,
-  });
+  const history = useQuery(ticketRounds(gameId, ticket, creatorId));
   return { commands, reviews, ledger, history };
 }

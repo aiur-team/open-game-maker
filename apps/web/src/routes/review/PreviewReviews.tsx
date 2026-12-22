@@ -268,11 +268,11 @@ export function PreviewCard({
     <section
       id={`preview-${preview.buildId}`}
       className="review-deck"
-      aria-label={`Preview for ticket ${preview.ticket}`}
+      aria-label={`Preview for task ${preview.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
     >
       <ReviewCard
-        title={preview.question || preview.title || `Preview for ticket ${preview.ticket}`}
+        title={preview.question || preview.title || `Preview for task ${preview.ticket}`}
         items={items}
         actions={actions}
         collapsed={collapsed}
@@ -296,7 +296,7 @@ export function PreviewCard({
           {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
-            ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`
+            ? ` · Next phase: ${delivery.data.nextPhase.phase} (task ${delivery.data.nextPhase.ticket})`
             : ''}
         </p>
       )}

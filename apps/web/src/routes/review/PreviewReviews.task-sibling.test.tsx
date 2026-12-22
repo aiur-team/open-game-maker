@@ -46,7 +46,7 @@ it('answers a live sibling Command even if the shared preview has an earlier pen
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('region', { name: 'Preview for ticket 42' })).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Preview for task 42' })).toBeVisible();
   expect(document.body).not.toHaveTextContent(command.decision_id);
   expect(screen.getByRole('button', { name: 'A, thumbs up' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs up' }));

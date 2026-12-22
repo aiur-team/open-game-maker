@@ -1432,7 +1432,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('button', { name: 'Menu' }).querySelector('.studio-menu-badge')).toHaveTextContent('1');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Requests, 1 open' }));
-    const task = screen.getByRole('button', { name: /Which d1.*ticket 3/i });
+    const task = screen.getByRole('button', { name: /Which d1.*task 3/i });
     expect(task).toBeVisible();
     expect(task).not.toHaveAccessibleName(/dec_6431000000000000/);
     expect(screen.queryByText('Unlinked review')).toBeNull();
@@ -1459,7 +1459,7 @@ describe('StudioMenu', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
-    const entry = screen.getByRole('button', { name: /^Which castle.*ticket/i });
+    const entry = screen.getByRole('button', { name: /^Which castle.*task/i });
 
     fireEvent.click(entry);
 
@@ -1494,7 +1494,7 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Requests, 2 open' }));
     expect(screen.getByRole('button', { name: /^Which review/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Which report:123/ })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Which queued.*ticket/i })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Which queued.*task/i })).toBeVisible();
   });
 
   it('keeps a ticket without a Command out of the task badge', () => {
@@ -1528,7 +1528,7 @@ describe('StudioMenu', () => {
     view.rerender(menuAt('/games'));
     expect(screen.queryByRole('region', { name: 'Review' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
-    fireEvent.click(screen.getByRole('button', { name: /^Review this round.*ticket 3/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Review this round.*task 3/i }));
     expect(screen.getByRole('region', { name: 'Review' })).toBeVisible();
   });
 

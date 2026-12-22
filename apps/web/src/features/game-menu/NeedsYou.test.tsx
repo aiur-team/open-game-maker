@@ -60,7 +60,7 @@ it('shows the age of a round beside its question', () => {
   expect(screen.getByRole('button', { name: /^Does this work\?/ })).toHaveTextContent('3h');
 });
 
-it('keeps requests and earlier verdicts scoped to this conversation', () => {
+it('keeps requests and past verdicts scoped to this conversation', () => {
   const review = (gameId: string, ticket: string, question: string) => ({
     kind: 'round' as const,
     gameId,
@@ -120,8 +120,12 @@ it('keeps requests and earlier verdicts scoped to this conversation', () => {
   expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
   expect(within(within(list).getByRole('button', { name: /^Road construction/ })).getByText('2')).toBeVisible();
   expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
-  expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
-  expect(within(list).getByText('Picked Golden path')).toHaveClass('pill', 'done');
+  // Kevin 2026-12-22: only what is active stays open; finished requests wait behind "Past Requests".
+  expect(within(list).queryByText('Picked Golden path')).toBeNull();
+  fireEvent.click(within(list).getByRole('button', { name: 'Past Requests 1' }));
+  const past = within(list).getByRole('group', { name: 'Past Requests' });
+  expect(past).toHaveTextContent('Approved');
+  expect(within(past).getByText('Picked Golden path')).toHaveClass('pill', 'done');
   expect(within(list).queryByRole('button', { name: /Dungeon/ })).toBeNull();
 });
 

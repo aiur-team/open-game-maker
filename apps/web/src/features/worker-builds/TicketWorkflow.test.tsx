@@ -3,22 +3,34 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
-
-// The ticket's own model picker has its own tests (energy/TicketModel.test.tsx); these count workflow reads only.
-vi.mock('../energy/TicketModel', () => ({ TicketModel: () => null }));
+import { useTaskRead, useTaskWorkflow } from './useTaskReads';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
+/** The part and its reads, as the task's details join them. */
+function Workflow({ creatorId = 'owner' }: { creatorId?: string }) {
+  return <TicketWorkflow {...useTaskWorkflow(useTaskRead({ gameId: 'game', ticket: '12' }, creatorId))} />;
+}
+
 function view(client: QueryClient) {
   return render(
     <QueryClientProvider client={client}>
-      <TicketWorkflow gameId="game" ticket="12" creatorId="owner" />
+      <Workflow />
     </QueryClientProvider>,
   );
 }
+
+/** A workflow whose second stage carries a name to look for. */
+const workflowOf = (name: string) => ({
+  workflow: {
+    title: 'Forest road',
+    interpretation: null,
+    stages: ['mock', name].map((id) => ({ id, lane: 'request', needs: [], kind: 'work', status: 'running', round: 1 })),
+  },
+});
 
 it('keeps the timeline available when workflow fails, then retries it', async () => {
   let attempts = 0;
@@ -29,7 +41,7 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
         attempts += 1;
         return attempts === 1
           ? Response.json({ error: 'workflow_unavailable' }, { status: 503 })
-          : Response.json({ workflow: null });
+          : Response.json(workflowOf('prototype'));
       }
       return Response.json({
         timeline: [{ at: '2026-12-16T10:00:00Z', kind: 'round_started', label: 'Started', quote: null }],
@@ -41,7 +53,27 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(await screen.findByText('Started')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Retry workflow' }));
-  expect(await screen.findByText('No workflow is available for this ticket yet.')).toBeVisible();
+  expect(await screen.findByText('Prototype')).toBeVisible();
+  expect(screen.queryByText('Could not load workflow progress.')).toBeNull();
+});
+
+// Kevin 2026-12-22: stages belong in a task only when it has a workflow; its timeline always does.
+it('says nothing about a workflow the task does not have', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(
+        String(url).includes('/workflow')
+          ? { workflow: null }
+          : { timeline: [{ at: '2026-12-16T10:00:00Z', kind: 'pr_opened', label: null, quote: null }] },
+      ),
+    ),
+  );
+  view(new QueryClient());
+  expect(await screen.findByRole('listitem')).toHaveTextContent('Build opened');
+  expect(screen.getByRole('region', { name: 'Task timeline' })).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Workflow stages' })).toBeNull();
+  expect(screen.queryByText(/workflow/iu)).toBeNull();
 });
 
 it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {
@@ -68,6 +100,35 @@ it('bolds the stage a timeline event names, as the board does, in a flat well', 
   expect(stage.closest('ol')).toHaveClass('well', 'timeline');
 });
 
+it('shows the newest event first, with the creator’s own words quoted', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      Response.json(
+        String(url).includes('/workflow')
+          ? { workflow: null }
+          : {
+              timeline: [
+                { at: '2026-11-17T09:00:00Z', kind: 'round_started', label: null, quote: null },
+                {
+                  at: '2026-11-17T10:00:00Z',
+                  kind: 'creator_verdict',
+                  label: 'Needs changes',
+                  quote: 'trailers should loop',
+                },
+              ],
+            },
+      ),
+    ),
+  );
+  view(new QueryClient());
+  expect((await screen.findByText('trailers should loop')).tagName).toBe('BLOCKQUOTE');
+  expect(screen.getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent)).toEqual([
+    'Needs changes',
+    'Round started',
+  ]);
+});
+
 it('never displays a prior visit’s workflow or timeline before a fresh scope check', async () => {
   let finish!: (response: Response) => void;
   const pending = new Promise<Response>((resolve) => {
@@ -77,26 +138,26 @@ it('never displays a prior visit’s workflow or timeline before a fresh scope c
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
-      if (!firstVisit) return pending;
+      if (!firstVisit) return (await pending).clone();
       return Response.json(
         String(url).includes('/workflow')
-          ? { workflow: { title: 'Private', interpretation: null, stages: [] } }
+          ? workflowOf('private_plan')
           : { timeline: [{ at: '2026-12-16', kind: 'closed', label: 'Private activity', quote: null }] },
       );
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   const first = view(client);
-  expect(await screen.findByText('Private')).toBeVisible();
+  expect(await screen.findByText('Private plan')).toBeVisible();
   expect(await screen.findByText('Private activity')).toBeVisible();
   first.unmount();
   firstVisit = false;
   view(client);
-  expect(screen.queryByText('Private')).not.toBeInTheDocument();
+  expect(screen.queryByText('Private plan')).not.toBeInTheDocument();
   expect(screen.queryByText('Private activity')).not.toBeInTheDocument();
   finish(Response.json({ error: 'forbidden' }, { status: 403 }));
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
-  expect(screen.queryByText('Private')).not.toBeInTheDocument();
+  expect(screen.queryByText('Private plan')).not.toBeInTheDocument();
   expect(screen.queryByText('Private activity')).not.toBeInTheDocument();
 });
 
@@ -105,7 +166,8 @@ it('cancels in-flight reads before reopening so stale authorization cannot be re
   let calls = 0;
   vi.stubGlobal(
     'fetch',
-    vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+    vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes('/auth/')) return Promise.resolve(Response.json(null));
       calls += 1;
       if (calls > 2) return Promise.resolve(Response.json({ error: 'forbidden' }, { status: 403 }));
       const signal = init!.signal!;
@@ -125,12 +187,13 @@ it('cancels in-flight reads before reopening so stale authorization cannot be re
   expect(calls).toBe(4);
 });
 
-it('isolates fresh checks when two views of the same ticket coexist', async () => {
+it('isolates fresh checks when two views of the same task coexist', async () => {
   const signals: AbortSignal[] = [];
   let calls = 0;
   vi.stubGlobal(
     'fetch',
-    vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+    vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).includes('/auth/')) return Promise.resolve(Response.json(null));
       calls += 1;
       if (calls > 4) return Promise.resolve(Response.json({ error: 'forbidden' }, { status: 403 }));
       const signal = init!.signal!;
@@ -143,8 +206,8 @@ it('isolates fresh checks when two views of the same ticket coexist', async () =
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const both = (first: boolean) => (
     <QueryClientProvider client={client}>
-      {first && <TicketWorkflow key="first" gameId="game" ticket="12" creatorId="owner" />}
-      <TicketWorkflow key="second" gameId="game" ticket="12" creatorId="owner" />
+      {first && <Workflow key="first" />}
+      <Workflow key="second" />
     </QueryClientProvider>
   );
   const rendered = render(both(true));
@@ -166,17 +229,11 @@ it('hides a cached creator’s data while that same mounted view rechecks access
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
-      const workflow = String(url).includes('/workflow');
-      if (principal === 'owner' && ++ownerReads > 2) return pending;
+      if (String(url).includes('/auth/')) return Response.json(null);
+      if (principal === 'owner' && ++ownerReads > 2) return (await pending).clone();
       return Response.json(
-        workflow
-          ? {
-              workflow: {
-                title: principal === 'owner' ? 'Private owner request' : 'Other request',
-                interpretation: null,
-                stages: [],
-              },
-            }
+        String(url).includes('/workflow')
+          ? workflowOf(principal === 'owner' ? 'private_plan' : 'other_plan')
           : { timeline: [] },
       );
     }),
@@ -184,18 +241,38 @@ it('hides a cached creator’s data while that same mounted view rechecks access
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   const show = (creatorId: string) => (
     <QueryClientProvider client={client}>
-      <TicketWorkflow gameId="game" ticket="12" creatorId={creatorId} />
+      <Workflow creatorId={creatorId} />
     </QueryClientProvider>
   );
   const rendered = render(show('owner'));
-  expect(await screen.findByText('Private owner request')).toBeVisible();
+  expect(await screen.findByText('Private plan')).toBeVisible();
   principal = 'other';
   rendered.rerender(show('other'));
-  expect(await screen.findByText('Other request')).toBeVisible();
+  expect(await screen.findByText('Other plan')).toBeVisible();
   principal = 'owner';
   rendered.rerender(show('owner'));
-  expect(screen.queryByText('Private owner request')).toBeNull();
+  expect(screen.queryByText('Private plan')).toBeNull();
   rejectOwner(Response.json({ error: 'forbidden' }, { status: 403 }));
   expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
-  expect(screen.queryByText('Private owner request')).toBeNull();
+  expect(screen.queryByText('Private plan')).toBeNull();
+});
+
+it('keeps what it already read when the connection drops, and drops it when the read is refused', async () => {
+  let answer = () => Promise.resolve(Response.json(workflowOf('prototype')));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      String(url).includes('/workflow') ? answer() : Response.json({ timeline: [] }),
+    ),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  view(client);
+  expect(await screen.findByText('Prototype')).toBeVisible();
+  answer = () => Promise.reject(new TypeError('Failed to fetch'));
+  await client.refetchQueries({ queryKey: ['task-workflow'] });
+  expect(await screen.findByText('Could not load workflow progress.')).toBeVisible();
+  expect(screen.getByText('Prototype')).toBeVisible();
+  answer = () => Promise.resolve(Response.json({ error: 'forbidden' }, { status: 403 }));
+  await client.refetchQueries({ queryKey: ['task-workflow'] });
+  await waitFor(() => expect(screen.queryByText('Prototype')).toBeNull());
 });

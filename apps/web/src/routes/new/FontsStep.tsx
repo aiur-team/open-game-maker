@@ -25,7 +25,7 @@ import {
 } from './font-catalog';
 import { useFontPreview } from './useFontPreview';
 import { useFontWindow } from './useFontWindow';
-import { useVisibleFont } from './useVisibleFont';
+import { useNearViewport } from '../../lib/useNearViewport';
 
 type FontChoices = NonNullable<ScopeChoices['fonts']>;
 type Slot = 'title' | 'gameText';
@@ -276,7 +276,7 @@ function FontTile({
 }) {
   const choice = selection ?? selectFontGroup(group);
   const face: FontAsset | undefined = group.faces.find(({ id }) => id === choice?.assetId);
-  const { ref, visible } = useVisibleFont();
+  const { ref, visible } = useNearViewport();
   const family = useFontPreview(
     visible ? face?.previews.source : undefined,
     fontWeightRange(face),

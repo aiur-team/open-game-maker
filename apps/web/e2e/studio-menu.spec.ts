@@ -138,7 +138,7 @@ test('shows review ages and restores a dismissed card', async ({ page }, testInf
   const list = page.getByRole('dialog', { name: 'Tasks' });
   await expect(list).toContainText('3h');
   await expect(list).toContainText('2d');
-  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute('aria-label', /ticket 41/i);
+  await expect(list.getByRole('button', { name: /^Where should/ })).toHaveAttribute('aria-label', /task 41/i);
   await expect(list.getByRole('button', { name: /^Where should/ })).not.toContainText(taskCommandId(101));
   await expect(list).not.toContainText('#41');
   for (const viewport of [

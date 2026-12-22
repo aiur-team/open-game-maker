@@ -59,22 +59,15 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     const dialog = page.getByRole('dialog', { name: 'Forest backdrop' });
     await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
     if (size.width >= 1000) {
-      // The shared review window keeps the task and its requests beside the chat, with no tabs.
-      await expect(dialog.getByRole('button', { name: 'Ticket' })).toHaveCount(0);
-      const phases = dialog.getByRole('list', { name: 'Work phases' });
-      await expect(phases).toHaveCount(0);
-      await dialog.getByRole('button', { name: /^Forest backdrop/ }).click();
-      await expect(phases).toBeVisible();
-      await expect(phases.locator('[aria-current="step"]')).toContainText('Build');
-      await expect(dialog.getByText('The first forest still is ready.')).toBeVisible();
+      // The task window keeps the task and its requests beside the chat, with no tabs.
+      await expect(dialog.getByRole('button', { name: 'Task', exact: true })).toHaveCount(0);
+      await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
+      await expect(dialog.getByText('Build started')).toBeVisible();
       await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
       await dialog.getByRole('button', { name: 'Close', exact: true }).click();
       continue;
     }
-    await dialog.getByRole('button', { name: 'Ticket' }).click();
-    await expect(dialog.getByLabel('Ticket details', { exact: true })).toHaveCount(0);
-    await dialog.getByRole('button', { name: /^Forest backdrop/ }).click();
-    await expect(dialog.getByText('Widen the bend')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Task', exact: true }).click();
     await expect(dialog.getByLabel('Build: in progress')).toBeVisible();
     await expect(dialog.getByText('Build started')).toBeVisible();
     await expect(dialog.locator('[data-part="ticket-summary"]')).toContainText(
@@ -86,13 +79,13 @@ test('shows the workflow beside messages at phone, landscape and desktop sizes',
     });
     const bounds = await dialog.boundingBox();
     expect(bounds).not.toBeNull();
-    // The approved round-2 shared review screen fills the viewport below its 1000px desktop breakpoint.
+    // The task window fills the viewport below its 1000px desktop breakpoint.
     expect(bounds!.x).toBeCloseTo(0, 2);
     expect(bounds!.y).toBeCloseTo(0, 2);
     expect(bounds!.width).toBeCloseTo(size.width, 2);
     expect(bounds!.height).toBeCloseTo(size.height, 2);
-    const ticket = dialog.getByLabel('Ticket details', { exact: true });
-    expect(await ticket.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    const details = dialog.locator('.task-details');
+    expect(await details.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
     await page.screenshot({ path: info.outputPath(`workflow-${size.width}x${size.height}.png`) });
     if (size.width === 390) await pickTicketModel(dialog, picked);
     await dialog.getByRole('button', { name: 'Messages' }).click();
