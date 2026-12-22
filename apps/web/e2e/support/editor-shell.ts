@@ -31,20 +31,21 @@ export async function openShell(
   await installAuthRoutes(page, { signedIn: true });
   const api = await installGameApi(page, undefined, game);
   await page.route('**/api/v1/energy', (route) => route.fulfill({ json: energy }));
-  const shipped = async (route: Route) =>
-    (await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/design/design.json` })).json();
-  await page.route(`**/api/v1/games/game/builds/${buildId}/design`, async (route) =>
-    route.fulfill({ json: { rev: 4, buildId, doc: await shipped(route) } }),
+  /* Read once, up front: a page that reloads or closes while a handler still fetches would fail the test. */
+  const read = async (file: string) =>
+    (await page.request.get(`${bridgeOrigin}/g/game/${buildId}/${file}`)).json() as Promise<object>;
+  const [doc, fixture] = [await read('design/design.json'), await read('manifest.json')];
+  await page.route(`**/api/v1/games/game/builds/${buildId}/design`, (route) =>
+    route.fulfill({ json: { rev: 4, buildId, doc } }),
   );
-  await page.route('**/api/v1/games/game/branches/main/editor/baseline', async (route) =>
-    route.fulfill({ json: { rev: api.headRev, doc: await shipped(route), overrides: [] } }),
+  await page.route('**/api/v1/games/game/branches/main/editor/baseline', (route) =>
+    route.fulfill({ json: { rev: api.headRev, doc, overrides: [] } }),
   );
-  await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/manifest.json`, async (route) => {
-    const fixture = await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/manifest.json` });
-    const { categories, controls } = outlines[game];
-    const manifest = { ...((await fixture.json()) as object), editorCategories: categories, controls, ...extra };
-    await asset(route, JSON.stringify(manifest), 'application/json');
-  });
+  const { categories, controls } = outlines[game];
+  const manifest = JSON.stringify({ ...fixture, editorCategories: categories, controls, ...extra });
+  await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/manifest.json`, (route) =>
+    asset(route, manifest, 'application/json'),
+  );
   /* The category tiles are the build's own pictures. */
   await page.route(`**/api/v1/artifacts/media/d/game/${buildId}/media/editor/*`, (route) => {
     const name = /arena\.\w+$/u.test(route.request().url()) ? 'arena' : 'map';

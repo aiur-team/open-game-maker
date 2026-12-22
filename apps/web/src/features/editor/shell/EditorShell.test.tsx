@@ -215,6 +215,20 @@ describe('a link to a map scene', () => {
     expect(open()).toBe('Map');
   });
 
+  /* A category may show the running level and list its scenes in a chip; `level` joins the contract with #3677. */
+  const scenes = { id: 'scenes', label: 'Scenes', kind: 'scenes' as const };
+  const level = { ...map, canvas: 'level', subcategories: [...map.subcategories, scenes] } as unknown as typeof map;
+  it.each([
+    ['shows scenes on its canvas', map],
+    ['lists scenes in a chip', level],
+  ])('opens a category that %s, with the scene’s settings behind the gear', (_, category) => {
+    const slots = { sceneSettings: ({ scene }: { scene: string }) => <p>Settings of {scene}</p> };
+    renderEditor({ categories: [...testCategories, category], editorSearch: 'mode=edit&scene=crypt', slots });
+    expect(open()).toBe('Map');
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    expect(screen.getByText('Settings of crypt')).toBeVisible();
+  });
+
   it('opens it too while the editor is already open, and then leaves the choice to the creator', () => {
     const { update } = renderEditor({ categories, editorSearch: 'mode=edit' });
     expect(open()).toBe('Arena');

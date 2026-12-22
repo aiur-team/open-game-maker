@@ -10,7 +10,7 @@ const placeholder = vi.hoisted(() => vi.fn());
 vi.mock('./EditConversation', () => ({
   EditConversation: (props: { placeholder?: string }) => {
     placeholder(props.placeholder);
-    return null;
+    return <textarea aria-label="Message" />;
   },
 }));
 
@@ -30,6 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -101,4 +102,19 @@ it('words the shell’s bar as the boards do', () => {
   const conversation = { gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' };
   render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
   expect(placeholder).toHaveBeenLastCalledWith('Ask for a change');
+});
+
+it.each([
+  ['a task’s chat, which has a header of its own', '0', false],
+  ['the private conversation, which has none', '1', true],
+])('leaves no open chat without a way back: %s', (_, flag, minimises) => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', flag);
+  const conversation = {
+    ...{ gameId: 'game', branchId: 'main', title: 'Game', onAdmitted: vi.fn(), reading: 'inline' },
+    job: { aiurIssueNumber: 57 },
+  };
+  render(<GameEditWorkspace editing shell game={<div />} editor={shell} conversation={conversation as never} />);
+  fireEvent.click(screen.getByRole('textbox', { name: 'Message' }));
+  expect(sheet().classList.contains('ticket-chat')).toBe(!minimises);
+  expect(screen.queryAllByRole('button', { name: 'Minimise' })).toHaveLength(minimises ? 1 : 0);
 });

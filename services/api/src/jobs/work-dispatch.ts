@@ -11,7 +11,8 @@ import {
 import { ConfigError, loadEnv } from '@ogm/config';
 
 import type { AppDeps } from '../app/types.js';
-import { markRunning, markTerminal, type LifecycleDeps } from './spend-cap.js';
+import { markRunning, type LifecycleDeps } from './spend-cap.js';
+import { markJobTerminal } from './terminal.js';
 import { dispatchWorkVerdicts } from '../review-rounds/work-verdicts.js';
 import { startWorkPoller } from './work-poller.js';
 
@@ -78,14 +79,15 @@ export function createWorkDispatch(
       `${deps.config.instanceRepo.owner}/${deps.config.instanceRepo.name}`,
     ),
     // The label queue needs no daemon: intake files app jobs even with aiur off, or they are accepted but never filed.
-    start: (intake) => {
+    start: (intake, aiurOn) => {
       intake.start();
       const stopPoller = startWorkPoller({
         db: deps.db,
         runner,
+        aiurOn,
         markRunning: (jobId) => void markRunning(input.lifecycle, jobId),
-        // No aiur usage arrives to settle a deferred release, so the reservation is released at the terminal.
-        markTerminal: (jobId, state) => void markTerminal(input.lifecycle, jobId, state),
+        // A runner job releases its reservation here; an aiur job keeps it until aiur reports the cost.
+        markTerminal: (jobId, state) => markJobTerminal(input.lifecycle, jobId, state),
         log: input.log,
       });
       // Review verdicts on app-filed tickets: the aiur review sync runs only while aiur is on (#3432).

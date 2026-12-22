@@ -16,6 +16,7 @@ import { loadAuthorized } from './authorize.js';
 import { daemonRowForGame } from './daemons.js';
 import { findJob, findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
+import { cancelOpenTickets, recordTerminalSnapshot } from './ticket-lifecycle.js';
 import { cancelBeforeFiling } from './unfiled-cancellation.js';
 import { requireCommandOwner } from '../commands/owner.js';
 
@@ -76,6 +77,8 @@ function cancelled(deps: AppDeps, row: JobRow, now: () => Date) {
           'cancelled',
           row.aiurIssueNumber === null || row.state === 'queued' ? {} : { deferRelease: true },
         );
+  // The cancel ends the job's tickets too: a row left open keeps the creator's slot (#3666).
+  if (row.state !== 'cancelled') cancelOpenTickets(deps.db, row.id);
   return { ...job, stage: 'cancelled' as const, stageText: JOB_STAGE_WORDS.cancelled };
 }
 
@@ -191,11 +194,7 @@ export function createControlsRoutes(services: ControlsServices): Hono<ApiBindin
               deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, status });
               throw new HttpError(503, 'cancel_unconfirmed', undefined, { status });
             }
-            deps.db
-              .update(schema.jobTickets)
-              .set({ terminalState: 'cancelled' })
-              .where(and(eq(schema.jobTickets.jobId, row.id), eq(schema.jobTickets.issueNumber, linked.issueNumber)))
-              .run();
+            recordTerminalSnapshot(deps.db, row.id, linked.issueNumber, 'cancelled');
           }
           const current = findJobRow(deps.db, row.id);
           if (current.state === 'done' || current.state === 'failed') throw new HttpError(409, 'job_not_active');
