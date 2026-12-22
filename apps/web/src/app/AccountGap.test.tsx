@@ -13,6 +13,9 @@ const says =
   async () =>
     Response.json(body, { status });
 const lost: Answer = () => Promise.reject(new TypeError('Load failed'));
+const silent: Answer = () => new Promise(() => {});
+const givenUp = (signal?: AbortSignal | null) =>
+  new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
 const signedIn = says({ user: { id: 'kim' }, session: { id: 'session of kim' } });
 const nobody = says(null);
 
@@ -33,10 +36,10 @@ beforeEach(() => {
   start = Date.now();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: unknown) => {
+    vi.fn(async (input: unknown, init?: RequestInit) => {
       if (String(input).endsWith('/me')) return me();
       asked.push(Math.round((Date.now() - start) / 100) / 10);
-      return session();
+      return Promise.race([session(), givenUp(init?.signal)]);
     }),
   );
 });
@@ -59,6 +62,7 @@ async function open(address: string) {
     collectScreenRoutes({
       all: stub('/all', 'Your games', 'required'),
       join: stub('/join/:inviteToken?', 'Invite', 'required'),
+      welcome: stub('/welcome', 'Emailed invite', 'required'),
       game: stub('/g/:gameId', 'Game', 'required'),
       play: stub('/play/:ref', 'Game link', 'none'),
       title: stub('/', 'Title', 'none'),
@@ -96,6 +100,38 @@ it.each([
   expect(message()).toBeUndefined();
   expect(heading()).toBe(name);
   expect(at()).toBe(address);
+});
+
+it.each([
+  ['nobody answers', lost],
+  ['the question stays open', silent],
+])('tells a new friend with an invite when %s, and then lets them sign in', async (_, away) => {
+  session = away;
+  const at = await open('/welcome?invite=invite-1');
+  await wait(5_100);
+  expect(message()).toBe('Could not load your account.Try again');
+  expect(at()).toBe('/welcome?invite=invite-1');
+
+  session = nobody;
+  await wait(5_000);
+  expect(message()).toBeUndefined();
+  expect(heading()).toBe('Sign in');
+  expect(at()).toBe('/signin?next=%2Fwelcome%3Finvite%3Dinvite-1');
+});
+
+it('says nothing yet about an answer that takes a few seconds, and still takes one that comes later', async () => {
+  let answer: (response: Response) => void = () => {};
+  session = () => new Promise((resolve) => (answer = resolve));
+  await open('/all');
+  await wait(4_900);
+  expect(message()).toBeUndefined();
+  await wait(200);
+  expect(message()).toBe('Could not load your account.Try again');
+  answer(await signedIn());
+  await wait(50);
+  expect(message()).toBeUndefined();
+  expect(heading()).toBe('Your games');
+  expect(asked).toEqual([0]);
 });
 
 it('says that there is no connection, and opens the screen by itself once there is one', async () => {
@@ -156,6 +192,15 @@ it('asks soon, then more slowly', async () => {
   expect(asked).toEqual([0, 1, 2, 3, 5, 6, 10, 11, 19, 20, 35, 36, 51, 52]);
 });
 
+it('goes on asking when every question stays open', async () => {
+  session = silent;
+  await open('/all');
+  for (let second = 0; second < 50; second++) await wait(1_000);
+  // The second one comes a second after the message. From then on each gets 15 seconds before the next one.
+  expect(asked).toEqual([0, 6, 23, 42]);
+  expect(message()).toBe('Could not load your account.Try again');
+});
+
 it.each([
   ['the connection is back', () => window.dispatchEvent(new Event('online'))],
   ['the person is back in the tab', () => document.dispatchEvent(new Event('visibilitychange'))],
@@ -183,12 +228,14 @@ it('shows the sign-in page at once when another tab signs out', async () => {
 });
 
 it.each([
-  ['an open screen', signedIn, '/all', 'Your games'],
-  ['the sign-in form', nobody, '/signin', 'Sign in'],
-])('leaves %s alone when a later question gets no answer', async (_, first, address, name) => {
+  ['an open screen', 'gets no answer', signedIn, '/all', 'Your games', lost],
+  ['an open screen', 'stays open', signedIn, '/all', 'Your games', silent],
+  ['the sign-in form', 'gets no answer', nobody, '/signin', 'Sign in', lost],
+  ['the sign-in form', 'stays open', nobody, '/signin', 'Sign in', silent],
+])('leaves %s alone when a later question %s', async (_, __, first, address, name, away) => {
   session = first;
   await open(address);
-  session = lost;
+  session = away;
   act(() => void document.dispatchEvent(new Event('visibilitychange')));
   await wait(20_000);
   expect(asked.length).toBeGreaterThan(1);

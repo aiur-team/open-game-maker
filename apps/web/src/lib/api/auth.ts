@@ -8,6 +8,8 @@ import { clearViewAs } from './view-as';
 
 export const REPO_VISIBILITY_KEY = 'ogm.repoVisibility';
 export const AUTH_REQUEST_TIMEOUT_MS = 30_000;
+/** Shorter, because no page opens before it is known who is signed in. */
+export const SESSION_TIMEOUT_MS = 15_000;
 export const SESSION_RETRY_MS = 1_000;
 
 export const authClient = createAuthClient({
@@ -50,7 +52,7 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
     const controller = new AbortController();
     const timeout = window.setTimeout(
       () => controller.abort(new DOMException('Request timed out.', 'TimeoutError')),
-      AUTH_REQUEST_TIMEOUT_MS,
+      sessionCheck ? SESSION_TIMEOUT_MS : AUTH_REQUEST_TIMEOUT_MS,
     );
     const abort = () => controller.abort(init.signal?.reason);
     if (init.signal?.aborted) abort();

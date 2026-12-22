@@ -63,6 +63,26 @@ for (const { what, address, place } of [
   });
 }
 
+test('a new friend with an emailed invite is told when the server stays silent, and then gets the sign-in page', async ({
+  page,
+}) => {
+  await installAuthRoutes(page, { signedIn: false });
+  // The page itself comes, but the question who is signed in stays open.
+  let silent = true;
+  await page.route('**/auth/get-session', (route) => (silent ? undefined : route.fallback()));
+  await page.goto('/welcome?invite=invite-1');
+  const message = page.getByRole('alert');
+  await expect(message).toContainText('Could not load your account.', APP_BOOT);
+  await expect(message.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page).toHaveURL(/\/welcome\?invite=invite-1$/);
+
+  // It asks again by itself: nobody touches the page.
+  silent = false;
+  await expect(page.getByRole('button', { name: 'Send sign-in link' })).toBeVisible(APP_BOOT);
+  await expect(page).toHaveURL(/\/signin\?next=%2Fwelcome%3Finvite%3Dinvite-1$/);
+  await expect(message).toHaveCount(0);
+});
+
 test.describe('with the app stored on the device', () => {
   test.use({ serviceWorkers: 'allow' });
 
