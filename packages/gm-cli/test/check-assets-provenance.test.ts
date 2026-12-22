@@ -138,3 +138,33 @@ it('refuses real publish staging without a grant for the staged game folder', as
     'no rights grant covers',
   );
 });
+
+it('applies grants to a built release only for the game its caller names', async () => {
+  const { game, root } = provenanceGame([grant()]);
+  // The games host stores every release under its build ID, never the game's folder name (#3177).
+  const build = join(tempDir('provenance-release-'), 'build_01MADNQDQV0R4SVP159Q1XZTM0');
+  mkdirSync(join(build, 'a'), { recursive: true });
+  cpSync(join(game, 'assets.lock.json'), join(build, 'assets.lock.json'));
+
+  const named = await check(build, root, ['--publish', '--artifact', '--game', 'token-game']);
+  expect(named.code, named.err.join('\n')).toBe(0);
+  const unnamed = await check(build, root, ['--publish', '--artifact']);
+  expect(unnamed.code).toBe(1);
+  expect(unnamed.err.join('\n')).toContain('the game is unknown, so no rights grant can apply');
+});
+
+it('refuses a built release whose only grant was issued for a different game', async () => {
+  const { game, root } = provenanceGame([grant()]);
+  // The other game's own file holds the same grant, still naming token-game.
+  cpSync(join(root, 'provenance-grants', 'token-game.json'), join(root, 'provenance-grants', 'other-game.json'));
+  const build = join(tempDir('provenance-release-'), 'build_01MADNQDQV0R4SVP159Q1XZTM0');
+  mkdirSync(join(build, 'a'), { recursive: true });
+  cpSync(join(game, 'assets.lock.json'), join(build, 'assets.lock.json'));
+
+  const borrowed = await check(build, root, ['--publish', '--artifact', '--game', 'other-game']);
+  expect(borrowed.code).toBe(1);
+  expect(borrowed.err.join('\n')).toContain('the rights grant was issued for another game');
+  const source = await check(game, root, ['--game', 'token-game']);
+  expect(source.code).toBe(2);
+  expect(source.err.join('\n')).toContain('--game needs --artifact');
+});

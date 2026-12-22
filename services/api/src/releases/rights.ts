@@ -16,6 +16,13 @@ export class RightsCheckUnavailable extends Error {
   }
 }
 
+/** `gamePath` is the released game's registered folder; without it no rights grant applies. */
+export type RightsCheck = (
+  artifactPath: string,
+  visibility: 'public' | 'private',
+  gamePath?: string | null,
+) => Promise<RightsReason[]>;
+
 export type RightsRunner = (input: {
   cwd: string;
   args: string[];
@@ -53,11 +60,23 @@ const runGm = createGmRunner(gmBin);
 export async function checkPublishRights(
   artifactPath: string,
   visibility: 'public' | 'private',
+  gamePath?: string | null,
   run: RightsRunner = runGm,
 ): Promise<RightsReason[]> {
+  /* The artifact folder is named after its build; rights grants bind to the registered game folder (#3177). */
+  const game = /^games\/([a-z0-9][a-z0-9-]*)$/u.exec(gamePath ?? '')?.[1];
   const result = await run({
     cwd: artifactPath,
-    args: ['check', 'assets', '--publish', '--artifact', '--repo-visibility', visibility, '--json'],
+    args: [
+      'check',
+      'assets',
+      '--publish',
+      '--artifact',
+      '--repo-visibility',
+      visibility,
+      ...(game ? ['--game', game] : []),
+      '--json',
+    ],
   });
   if (result.code === 0) return [];
   if (result.code === 1) {

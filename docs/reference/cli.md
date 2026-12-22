@@ -448,7 +448,8 @@ redistribution rights. `--export personal` also allows private assets with recor
 copies. Both modes require rights for in-game use and apply the tighter rights from the lock, licence registry, and
 available current asset or source cards. Missing rights, unknown licences, and `redistribution: none` block both modes.
 Use `--artifact` in a built release directory with an `assets.lock.json`. A build without assets uses an empty asset
-list. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
+list. A release folder is named after its build, so pass `--game <folder>` to name the game whose rights grants apply;
+without it no grant does. The release gate passes the registered game folder. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
 
 `gm check images` validates creator-visible image slots against `@ogm/contracts`; `gm check` runs the same check for
 games with a manifest. It checks required viewport variants, display aspect ratios, layered safe areas, and phone text
