@@ -90,7 +90,7 @@
 .build-order-connections[data-direction='vertical'] [data-state='unknown'] {
   stroke-dasharray: 6 6;
 }
-.build-order-connections[data-direction='vertical'] marker path {
+.build-order-connections[data-direction='vertical'] marker path[data-state] {
   fill: currentColor;
   stroke: none;
 }

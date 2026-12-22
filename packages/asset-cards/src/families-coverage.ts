@@ -42,7 +42,7 @@ export function coverageTable(families: StyleFamily[]): string[] {
   ];
 }
 
-/** `families:coverage [--root <assets-local>] [--emit-ids]`: rewrites coverage; exit 1 (file untouched) when a creation choice lacks characters, environment or props. */
+/** `families:coverage [--root <assets-local>] [--emit-ids]`: rewrites coverage; exit 1 (file untouched) when an offered family loses required coverage. */
 async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,

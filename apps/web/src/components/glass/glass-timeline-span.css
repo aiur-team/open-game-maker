@@ -48,7 +48,4 @@
   .ogm-glass-timeline-track {
     height: 30px;
   }
-  .ogm-glass-timeline-track[data-selected='true'] {
-    outline: 2px solid var(--ogm-role-working);
-  }
 }

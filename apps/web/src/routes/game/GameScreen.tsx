@@ -2455,7 +2455,7 @@ export function GameScreen({
         overrideKeys={applicableOverrideKeys(sessionView.ephemeral, baselineReady, propertyBaseline.data?.overrides)}
         baselineReady={baselineReady}
         baselineError={
-          !sessionView.ephemeral && !sessionView.readOnly && propertyBaseline.isError
+          shippedDesign.isLoadingError || (!sessionView.ephemeral && !sessionView.readOnly && propertyBaseline.isError)
             ? 'Could not load editor defaults. Try reopening the editor.'
             : undefined
         }
@@ -2664,6 +2664,7 @@ export function GameScreen({
             accessUnavailable: game.isError,
             retryAccess: () => game.refetch(),
             jobBranch,
+            title: game.data?.title,
           }}
         />
       ) : null}

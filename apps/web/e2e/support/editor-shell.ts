@@ -15,17 +15,30 @@ export const boardAsset = (path: string) => readFileSync(new URL(path, board));
 export async function openShell(
   page: Page,
   game: keyof typeof outlines,
-  { stage, manifest: extra }: { stage?: string; manifest?: Record<string, unknown> } = {},
+  {
+    stage,
+    manifest: extra,
+    routes,
+  }: {
+    stage?: string;
+    manifest?: Record<string, unknown>;
+    /** Answers of the spec's own, which win over the ones here. */
+    routes?: (page: Page) => Promise<void>;
+  } = {},
 ) {
   /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
   await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
   await installAuthRoutes(page, { signedIn: true });
-  await installGameApi(page, undefined, game);
+  const api = await installGameApi(page, undefined, game);
   await page.route('**/api/v1/energy', (route) => route.fulfill({ json: energy }));
-  await page.route(`**/api/v1/games/game/builds/${buildId}/design`, async (route) => {
-    const fixture = await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/design/design.json` });
-    await route.fulfill({ json: { rev: 4, buildId, doc: await fixture.json() } });
-  });
+  const shipped = async (route: Route) =>
+    (await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/design/design.json` })).json();
+  await page.route(`**/api/v1/games/game/builds/${buildId}/design`, async (route) =>
+    route.fulfill({ json: { rev: 4, buildId, doc: await shipped(route) } }),
+  );
+  await page.route('**/api/v1/games/game/branches/main/editor/baseline', async (route) =>
+    route.fulfill({ json: { rev: api.headRev, doc: await shipped(route), overrides: [] } }),
+  );
   await page.route(`**/api/v1/artifacts/bytes/game/${buildId}/manifest.json`, async (route) => {
     const fixture = await route.fetch({ url: `${bridgeOrigin}/g/game/${buildId}/manifest.json` });
     const { categories, controls } = outlines[game];
@@ -51,9 +64,11 @@ export async function openShell(
       `data:image/jpeg;base64,${boardAsset(stage).toString('base64')}`,
     );
   }
+  await routes?.(page);
   await page.goto('/g/game?mode=edit&test');
   await expect(page.getByRole('group', { name: 'Mode' })).toBeVisible();
   await expect(page.locator('.ogm-board.ev')).toBeVisible();
+  return api;
 }
 
 /* The boards' bar shows Minerals 62 and Gas 40. */

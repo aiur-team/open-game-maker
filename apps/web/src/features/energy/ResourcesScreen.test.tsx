@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -128,7 +128,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function open(context: 'games' | 'admin', energy: EnergyView = view) {
+function LocationProbe() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+type Context = Parameters<typeof ResourcesScreen>[0];
+
+function open(shown: 'games' | 'admin' | Extract<Context, { context: 'editor' }>, energy: EnergyView = view) {
+  const props: Context = typeof shown === 'string' ? { context: shown } : shown;
   const replies: Record<string, unknown> = {
     '/energy': energy,
     '/energy/admin': adminView,
@@ -143,7 +151,8 @@ function open(context: 'games' | 'admin', energy: EnergyView = view) {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <ResourcesScreen context={context} />
+        <ResourcesScreen {...props} />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -183,6 +192,22 @@ describe('Resources by context (#3050)', () => {
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContainEqual(
       expect.stringContaining('/energy/admin'),
     );
+  });
+
+  it('opens from a game’s editor with only that game: its share, its tasks and its previous work', async () => {
+    const back = '/g/g_cellar?mode=edit&v=b_side';
+    open({ context: 'editor', game: { id: 'g_cellar', title: 'Goblin Cellar' }, back });
+    expect(await screen.findByText('This game, this period')).toBeVisible();
+    expect(screen.getByText('Goblin Cellar')).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Minerals' })).toHaveTextContent('62%left');
+    expect(screen.getByText('This game, this period').parentElement).toHaveTextContent('17.7%');
+    expect(screen.getByRole('region', { name: 'Working now' })).toHaveTextContent('Torch light flicker');
+    expect(screen.queryByText('Dusk Helm')).toBeNull();
+    expect(screen.queryByText('Health potion pickup')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Previous work/ }));
+    expect(screen.getByText('Health potion pickup')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(back);
   });
 
   it('scales game shares by the weekly Minerals window, not a fuller five-hour one', async () => {

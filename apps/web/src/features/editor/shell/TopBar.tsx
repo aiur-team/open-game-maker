@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 
 import { GlassBoardButton } from '../../../components/glass';
 import { useEnergy } from '../../energy/api';
@@ -105,17 +105,19 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
   const shown = collapsed ? categories.filter((entry) => entry === category) : categories;
   return (
     <nav className="catnav pane" data-editor-nav="top" aria-label="Categories">
-      {shown.map(({ id, label, icon, screenshot }) => (
-        <GlassBoardButton
-          key={id}
-          className={screenshot ? 'ctile shot' : 'ctile'}
-          aria-label={label}
-          aria-pressed={id === category?.id}
-          onClick={() => (collapsed ? onCollapse(false) : open(id))}
-        >
-          {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
-        </GlassBoardButton>
-      ))}
+      <div className="tiles-row">
+        {shown.map(({ id, label, icon, screenshot }) => (
+          <GlassBoardButton
+            key={id}
+            className={screenshot ? 'ctile shot' : 'ctile'}
+            aria-label={label}
+            aria-pressed={id === category?.id}
+            onClick={() => (collapsed ? onCollapse(false) : open(id))}
+          >
+            {screenshot ? <img src={screenshot} alt="" /> : <EditorIcon name={icon} />}
+          </GlassBoardButton>
+        ))}
+      </div>
       <GlassBoardButton
         className="navx"
         aria-label={collapsed ? 'Show the categories' : 'Collapse the categories'}
@@ -128,13 +130,20 @@ function CategoryNav({ collapsed, onCollapse }: { collapsed: boolean; onCollapse
   );
 }
 
+/** Resources for this game. The address keeps its search, so the editor behind it stays the same one. */
 function ResourcesLink() {
+  const { gameId } = useEditorShell();
+  const { search } = useLocation();
   const sources = useEnergy().data?.sources ?? [];
   const minerals = remainingPercent(resourceReadings(sources, 'minerals'));
   const gas = remainingPercent(resourceReadings(sources, 'gas'));
   const spoken = (value: number | null) => (value === null ? 'unknown' : `${value} percent`);
   return (
-    <Link className="res top48" to="/settings/energy" aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}>
+    <Link
+      className="res top48"
+      to={{ pathname: `/g/${encodeURIComponent(gameId)}/resources`, search }}
+      aria-label={`Minerals ${spoken(minerals)}, Gas ${spoken(gas)}`}
+    >
       <img src="/resources/minerals.svg" alt="" />
       {minerals ?? '–'}
       <span className="sep" />

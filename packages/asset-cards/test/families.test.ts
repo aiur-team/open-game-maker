@@ -68,20 +68,18 @@ beforeAll(async () => {
 });
 
 describe('style-families.json', () => {
-  it('holds the registered families, Synty ones not offered at creation', () => {
-    expect(loadFamilies().map((f) => f.id)).toEqual([
-      'chunky-low-poly',
-      'detailed-low-poly',
-      'simple-low-poly',
-      'photoreal',
-      'pixel-art',
-      'flat-cartoon',
-      'isometric-2d',
-      'sketch',
+  it('offers the eight approved looks, in order, with exact curated pack counts', () => {
+    expect(loadFamilies().map((f) => [f.id, f.label, packsOfFamily(f).length, f.creation_choice])).toEqual([
+      ['isometric-2d', 'Isometric', 53, true],
+      ['pixel-art', 'Pixel art', 60, true],
+      ['chunky-low-poly', 'Chunky low poly', 80, true],
+      ['detailed-low-poly', 'Detailed low poly', 14, true],
+      ['stylized-3d', 'Stylized 3D', 13, true],
+      ['photoreal', 'Realistic 3D', 28, true],
+      ['flat-cartoon', 'Flat cartoon', 100, true],
+      ['sketch', 'Sketch', 6, true],
     ]);
-    expect(isCreationChoice('detailed-low-poly')).toBe(false);
     expect(isCreationChoice('simple-low-poly')).toBe(false);
-    expect(isCreationChoice('chunky-low-poly')).toBe(true);
     expect(isCreationChoice('any')).toBe(false);
   });
 
@@ -188,7 +186,7 @@ describe('style-families.json', () => {
     expect(set?.packs.map((pack) => pack.id).sort()).toEqual(
       [...SMALLSCALEINT_PACKS, 'smallscaleint-2d-dinosaurs-pack-1', 'smallscaleint-2d-hd-zombie-city-tileset'].sort(),
     );
-    expect(set?.picker_families).toEqual(['pixel-art']);
+    expect(set?.picker_families).toBeUndefined();
     expect(set?.showcase_pack).toBe('smallscaleint-fantasy-tileset-2d-isometric');
     expect(set?.traits).toMatchObject({ perspective: 'isometric 2:1' });
     expect(set?.previews).toEqual({
@@ -207,23 +205,23 @@ describe('style-families.json', () => {
     });
   });
 
-  // Kevin 2026-11-28: every rendered 3D pack goes into one visual set (Athens and Glimvale count as liked),
-  // and Sourwood Trees gets a style set of its own; both reach New Game through Adjust, not as starting styles.
-  it('groups the rendered 3D packs into one realistic set and Sourwood Trees into its own', () => {
-    const photoreal = loadFamilies().find((f) => f.id === 'photoreal')!;
-    const realistic = photoreal.sets.find((set) => set.id === 'realistic-3d-fantasy');
-    expect(realistic?.packs).toHaveLength(18);
-    expect(realistic?.packs.map((pack) => pack.id)).toEqual(
-      expect.arrayContaining(['leartes-stylized-ancient-athens', 'hivemind-glimvale', 'leartes-gothic-cathedral']),
-    );
-    expect(realistic?.packs.map((pack) => pack.id)).not.toContain('leartes-sourwood-trees');
+  it('keeps realistic and stylized scenery in their approved families', () => {
+    const realistic = loadFamilies().find((f) => f.id === 'photoreal')!;
+    const stylized = loadFamilies().find((f) => f.id === 'stylized-3d')!;
+    expect(setFor('leartes-gothic-cathedral')?.id).toBe('realistic-3d-fantasy');
+    expect(setFor('leartes-stylized-ancient-athens')?.id).toBe('stylized-3d-fantasy');
+    expect(setFor('hivemind-glimvale')?.id).toBe('stylized-3d-fantasy');
     expect(setFor('leartes-sourwood-trees')?.id).toBe('stylized-nature');
     expect(setFor('leartes-favela')?.id).toBe('leartes-cosmos');
-    expect(photoreal.creation_choice).toBe(false);
+    expect(setFor('quaternius-universal-base-characters')?.id).toBe('quaternius-ual-fantasy');
+    expect(familyFor('synty-simple-buildings')).toBe('detailed-low-poly');
+    expect(familyFor('leartes-minipoly-modern-island-city')).toBe('detailed-low-poly');
+    expect(familyFor('quaternius-universal-base-characters')).toBe(stylized.id);
+    expect(realistic.coverage.characters).toBe(false);
+    expect(realistic.creation_choice).toBe(true);
   });
 
-  // The seeds (filename words, no images) call Kenney's 3D kits simple-low-poly; C2 §2 and this file call them
-  // chunky-low-poly and keep simple-low-poly for Synty SIMPLE. Any other seed/file split is a curation error.
+  // The collection seeds predate curated look classifications for the Kenney kits.
   it('agrees with the collection_tags.jsonl seeds except the known Kenney 3D split', () => {
     const seeds = readFileSync(SEEDS, 'utf8')
       .trim()
@@ -446,7 +444,7 @@ describe('families:coverage recompute', () => {
     writeFamilies(loadFamilies(), path);
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(loadFamilies());
 
-    expect(() => writeFamilies(loadFamilies().slice(1), path)).toThrow(/chunky-low-poly must appear once/);
+    expect(() => writeFamilies(loadFamilies().slice(1), path)).toThrow(/isometric-2d must appear once/);
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(loadFamilies());
   });
 });
@@ -458,6 +456,7 @@ it('keeps collection discovery style families aligned with the family registry',
   expect([...schema.properties.style_family.enum].sort()).toEqual(
     loadFamilies()
       .map((family) => family.id)
+      .concat('simple-low-poly')
       .sort(),
   );
 });

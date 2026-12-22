@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
@@ -5,6 +6,8 @@ import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 import { activityTicketModal } from './ActivityTicketModal';
 import type { ActivityEntry } from './ActivityViews';
 
+const api = vi.hoisted(() => vi.fn(async () => ({ pr: { number: 2168, url: 'https://github.example/pull/2168' } })));
+vi.mock('../../lib/api/client', () => ({ api }));
 vi.mock('../../features/worker-builds/TicketWorkflow', () => ({
   TicketWorkflow: ({ gameId, ticket, creatorId }: { gameId: string; ticket: string; creatorId?: string }) => (
     <section aria-label="Ticket timeline">{`${gameId}:${ticket}:${creatorId}`}</section>
@@ -59,11 +62,13 @@ const road: ActivityEntry = {
 
 const show = (modal: NonNullable<ReturnType<typeof activityTicketModal>>) =>
   render(
-    <MemoryRouter>
-      <div role="dialog" aria-labelledby="ticket-title">
-        {modal('ticket-title')}
-      </div>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <div role="dialog" aria-labelledby="ticket-title">
+          {modal('ticket-title')}
+        </div>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 
 /* Activity.dc.html lines 260-276: the header carries the number, title, state, progress, wave and estimate with icon
@@ -91,6 +96,10 @@ it('shows the ticket header and its build-order neighbours', async () => {
       'href',
       'https://github.example/issues/41',
     );
+    const pullRequest = await within(header).findByRole('link', { name: 'Pull request 2168' });
+    expect(pullRequest).toHaveAttribute('href', 'https://github.example/pull/2168');
+    expect(pullRequest).toHaveTextContent('#2168');
+    expect(api).toHaveBeenCalledWith('/games/game/tickets/41/detail?activity=1');
     fireEvent.click(within(header).getByRole('button', { name: 'Copy link' }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/all/activity?ticket=game%2341`);
     expect(await within(header).findByRole('status')).toHaveTextContent('Link copied');

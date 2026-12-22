@@ -54,7 +54,7 @@ export function packMetadata(options: {
       ? ['isometric', 'top-down', 'third-person', 'first-person', 'side']
       : spriteCameras;
   return {
-    ...(family && family !== 'isometric-2d' ? { style_family: family } : {}),
+    ...(family ? { style_family: family } : {}),
     cameras: options.cameras ?? cameras,
     settings,
     scenes: options.sceneSources.map((path) => ({
