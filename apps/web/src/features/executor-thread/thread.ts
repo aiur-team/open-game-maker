@@ -5,6 +5,7 @@ import { api, ApiError } from '../../lib/api/client';
 import { awakeTimeout } from '../../lib/awake';
 import { pollWithAccess } from '../../lib/api/poll-access';
 import { codedError } from '../build-chat/composer-errors';
+import { needsChatConfirmation } from '../build-chat/useChatConfirmation';
 
 // The creator's conversation with the Executor, through the API's owner-only proxy of aiur's thread
 // (aiur-team/aiur#8034). The thread is one conversation for the whole instance, so it lives in one store that the
@@ -195,7 +196,9 @@ export function useThreadPolling(creatorId: string | undefined, enabled: boolean
       try {
         await pull(creatorId, sessionId);
       } catch (error) {
-        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return;
+        const refused = error instanceof ApiError && (error.status === 401 || error.status === 403);
+        // The thread can read again once a missing sign-in is confirmed.
+        if (refused && !needsChatConfirmation(error)) return;
         // The next tick tries again; the thread keeps what it has.
       }
       if (!stopped) cancel = awakeTimeout(() => void tick(), voice ? VOICE_POLL_MS : POLL_MS);
@@ -282,7 +285,6 @@ export function useUnreadReplies(creatorId: string | undefined): number {
 export async function uploadThreadFile(file: File, type: string): Promise<{ upload_id: string }> {
   return api<{ upload_id: string }>('/me/executor/thread/uploads', {
     method: 'POST',
-    reauthenticate: true,
     headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
     body: file,
   });
@@ -309,7 +311,6 @@ export async function sendThreadMessage(
   try {
     const { message } = await api<{ message: ThreadMessage }>('/me/executor/thread/messages', {
       method: 'POST',
-      reauthenticate: true,
       json: {
         text,
         client_request_id: clientRequestId,

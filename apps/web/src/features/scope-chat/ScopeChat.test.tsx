@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('ScopeChat offers', () => {
-  it('offers a sign-in link when the scope session needs fresh proof', () => {
+  it('offers the sign-in step when the scope session needs fresh proof', () => {
     mocks.scopeSession.mockReturnValue({ status: 'reauthenticate', error: '', turns: [] });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -97,7 +97,7 @@ describe('ScopeChat offers', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole('link', { name: 'Sign in again' })).toHaveAttribute('href', '/signin?next=%2F&reauth=1');
+    expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
   it('submits the plan only once when activated twice before React rerenders', async () => {
     const retain = vi.fn();

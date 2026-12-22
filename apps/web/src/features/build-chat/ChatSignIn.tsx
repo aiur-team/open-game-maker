@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { GlassBoardButton, GlassBoardInput, GlassButton } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage } from '../../lib/api/auth';
+import { forgetRefusals } from '../../lib/api/poll-access';
 import '../../routes/signin/signin-board.css';
 import './chat-signin.css';
 
@@ -12,7 +14,17 @@ function checkAccount(userId: string | undefined, viewerId: string) {
 }
 
 /** The existing sign-in methods, scoped to the account that composed this message. */
-export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(confirmed: boolean): void }) {
+export function ChatSignIn({
+  viewerId,
+  sends,
+  onFinish,
+}: {
+  viewerId: string;
+  /** Confirming also sends the waiting message. */
+  sends: boolean;
+  onFinish(confirmed: boolean): void;
+}) {
+  const queryClient = useQueryClient();
   const codeId = useId();
   const heading = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -53,6 +65,9 @@ export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(
     checkAccount(userId, viewerId);
     if (!mounted.current) return;
     void refreshAssetPass();
+    // The session stays the same, so nothing reloads what it was refused until now.
+    forgetRefusals();
+    void queryClient.invalidateQueries();
     onFinish(true);
   }
 
@@ -114,7 +129,7 @@ export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(
             </>
           )}
           <GlassBoardButton className="btn go lg block" type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : email ? 'Confirm and send' : 'Send sign-in code'}
+            {busy ? 'Please wait…' : !email ? 'Send sign-in code' : sends ? 'Confirm and send' : 'Confirm'}
           </GlassBoardButton>
         </div>
         {email && (

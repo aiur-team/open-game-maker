@@ -1,0 +1,171 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { Chat } from './Chat';
+import {
+  chatComposer,
+  confirmSignIn,
+  draftText,
+  owner,
+  posts,
+  server,
+  signInStep,
+  stubApi,
+  tapMicrophone,
+} from './chat-confirmation.testing';
+import { enterComposerText } from './composer.testing';
+import { buildChatJob } from './test-fixtures';
+import type { StreamedChatMessage } from './stream';
+
+vi.mock('../../lib/api/auth', async (original) => ({
+  ...(await original<typeof import('../../lib/api/auth')>()),
+  ...(await import('./chat-confirmation.testing')).auth,
+}));
+const stream = vi.hoisted(() => ({ receive: undefined as ((message: StreamedChatMessage) => void) | undefined }));
+vi.mock('./stream', async (original) => ({
+  ...(await original<typeof import('./stream')>()),
+  subscribeChat: (_id: string, _since: number, receive: (message: StreamedChatMessage, sequence: number) => void) => {
+    stream.receive = (message) => receive(message, 1);
+    return () => {};
+  },
+}));
+
+const draft = 'Make the door creak';
+const job = buildChatJob({ id: 'j_1', gameId: 'g_1', creatorId: owner.id });
+const sent = { id: 'm_1', job_id: 'j_1', at: '2026-12-21T00:00:00Z', actor: 'creator', kind: 'text', text: draft };
+
+function openChat(props: Partial<Parameters<typeof Chat>[0]> = { job }) {
+  const chat = (next: typeof props) => (
+    <QueryClientProvider client={client}>
+      <Chat onBack={() => {}} {...next} />
+    </QueryClientProvider>
+  );
+  const client = new QueryClient();
+  const view = render(chat(props));
+  return { show: (next: typeof props) => view.rerender(chat(next)) };
+}
+
+beforeEach(() => {
+  stubApi(
+    ({ path }) => {
+      if (path === '/jobs/j_1/chat') return sent;
+      if (path === '/jobs/j_1/chat/attachments') return { id: 'a_1', kind: 'image', name: 'shot.png' };
+      if (path === '/jobs') return { jobId: 'j_1', state: 'admitted' };
+      return {};
+    },
+    { proof: false },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it('confirms in the running task chat, keeps the draft and then sends it', async () => {
+  openChat();
+  fireEvent.click(enterComposerText(draft));
+  expect(await screen.findByRole('heading', { name: 'Confirm your sign-in' })).toBeVisible();
+  expect(draftText()).toBe(draft);
+  // The message has not gone out, so the conversation does not show it as sent.
+  expect(screen.getByRole('log')).not.toHaveTextContent(draft);
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(screen.getByRole('log')).toHaveTextContent(draft));
+  expect(posts('/jobs/j_1/chat').map(({ body }) => body)).toEqual([{ text: draft }, { text: draft }]);
+  await waitFor(() => expect(draftText()).toBe(''));
+  expect(signInStep()).toBeNull();
+  expect(server.signInPage).toBe(0);
+});
+
+it('keeps an attached image through the confirmation', async () => {
+  openChat();
+  const file = new File(['png'], 'shot.png', { type: 'image/png' });
+  fireEvent.change(chatComposer().shadowRoot!.querySelector('input[type="file"]')!, { target: { files: [file] } });
+  await waitFor(() => expect(chatComposer().attachments).toHaveLength(1));
+  fireEvent.click(enterComposerText(draft));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  expect(chatComposer().attachments).toEqual([{ name: file.name, file }]);
+  expect(posts('/jobs/j_1/chat')).toHaveLength(0);
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(posts('/jobs/j_1/chat')).toHaveLength(1));
+  expect(posts('/jobs/j_1/chat')[0]!.body).toEqual({ text: draft, attachments: ['a_1'] });
+  expect(posts('/jobs/j_1/chat/attachments').map(({ body }) => body)).toEqual([file, file]);
+  await waitFor(() => expect(chatComposer().attachments).toHaveLength(0));
+  expect(server.signInPage).toBe(0);
+});
+
+it('keeps the draft unsent when the confirmation is cancelled', async () => {
+  openChat();
+  fireEvent.click(enterComposerText(draft));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(chatComposer().disabled).toBe(false));
+  expect(signInStep()).toBeNull();
+  expect(draftText()).toBe(draft);
+  expect(posts('/jobs/j_1/chat')).toHaveLength(1);
+});
+
+it('starts the task that a first message asks for once the sign-in is confirmed', async () => {
+  const onAdmitted = vi.fn();
+  openChat({ draft: { gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }, onAdmitted });
+  fireEvent.click(enterComposerText(draft));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  expect(draftText()).toBe(draft);
+  await confirmSignIn('Confirm and send');
+  await waitFor(() => expect(onAdmitted).toHaveBeenCalledExactlyOnceWith('j_1', expect.anything()));
+  // The retry is the same request, so a job the first one had started would be found rather than repeated.
+  const [refused, admitted] = posts('/jobs').map(({ body }) => body);
+  expect(admitted).toEqual(refused);
+  expect(server.signInPage).toBe(0);
+});
+
+it('hands the draft to the finished task chat when the task ends during the confirmation', async () => {
+  vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+  const { show } = openChat();
+  fireEvent.click(enterComposerText(draft));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  show({ job: { ...job, state: 'done' } });
+  await waitFor(() => expect(draftText()).toBe(draft));
+  expect(signInStep()).toBeNull();
+  expect(chatComposer().disabled).toBe(false);
+  expect(posts('/jobs/j_1/chat')).toHaveLength(1);
+});
+
+it('asks for a refused microphone in the chat, sends nothing and keeps the draft', async () => {
+  openChat();
+  await waitFor(() => expect(chatComposer().adapters.dictation).toBeDefined());
+  enterComposerText(draft);
+  tapMicrophone();
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  expect(draftText()).toBe(draft);
+  expect(screen.queryByText(/Voice unavailable/u)).toBeNull();
+  await confirmSignIn('Confirm');
+  await waitFor(() => expect(signInStep()).toBeNull());
+  expect(draftText()).toBe(draft);
+  expect(posts('/jobs/j_1/chat')).toHaveLength(0);
+  tapMicrophone();
+  await waitFor(() => expect(posts('/voice/dictation-token')).toHaveLength(2));
+  expect(signInStep()).toBeNull();
+  expect(server.signInPage).toBe(0);
+});
+
+it("confirms an answer to the agent's question without losing the draft", async () => {
+  openChat();
+  const command = {
+    decision_id: 'd_1',
+    question: 'Which door?',
+    options: [{ id: 'iron', label: 'Iron' }],
+    status: 'open',
+  };
+  act(() => stream.receive!({ ...sent, id: 'c_1', actor: 'agent', kind: 'command', command } as StreamedChatMessage));
+  enterComposerText(draft);
+  fireEvent.click(await screen.findByRole('button', { name: 'Iron' }));
+  await screen.findByRole('heading', { name: 'Confirm your sign-in' });
+  await confirmSignIn('Confirm and send');
+  const answers = () => posts('/jobs/j_1/commands/c_1/answer').map(({ body }) => body);
+  await waitFor(() => expect(answers()).toEqual([{ option_id: 'iron' }, { option_id: 'iron' }]));
+  expect(draftText()).toBe(draft);
+  expect(posts('/jobs/j_1/chat')).toHaveLength(0);
+  expect(server.signInPage).toBe(0);
+});

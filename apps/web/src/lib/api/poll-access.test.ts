@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { ApiError } from './client';
-import { pollWithAccess } from './poll-access';
+import { forgetRefusals, pollWithAccess } from './poll-access';
 
 it('suppresses refused endpoints for one session but lets a new session retry', async () => {
   const request = vi.fn().mockRejectedValueOnce(new ApiError(403, null)).mockResolvedValue('ok');
@@ -20,4 +20,11 @@ it('retries transient errors and does not suppress another endpoint', async () =
   ).rejects.toMatchObject({ status: 401 });
   const other = vi.fn().mockResolvedValue('other');
   await expect(pollWithAccess('session-d', '/me/commands', other)).resolves.toBe('other');
+});
+
+it('asks again in the same session once its sign-in was confirmed in place', async () => {
+  const request = vi.fn().mockRejectedValueOnce(new ApiError(401, null)).mockResolvedValue('ok');
+  await expect(pollWithAccess('session-e', '/jobs', request)).rejects.toMatchObject({ status: 401 });
+  forgetRefusals();
+  await expect(pollWithAccess('session-e', '/jobs', request)).resolves.toBe('ok');
 });

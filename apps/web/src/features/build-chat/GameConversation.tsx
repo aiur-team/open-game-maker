@@ -7,7 +7,6 @@ import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
-import { ChatSignIn } from './ChatSignIn';
 import {
   preflightFailureLine,
   refusalLine,
@@ -75,9 +74,8 @@ export function GameConversation({
   }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
   const queries = useQueryClient();
-  const { confirming, finish, withConfirmation } = useChatConfirmation(
-    JSON.stringify([viewerId, gameId, branchId, taskJobId]),
-  );
+  const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
+  const { confirming, withConfirmation } = confirmation;
   const { turns, loading, historyError, accessDenied, reload, send, sendDraft, observe } = useGameConversation({
     gameId,
     branchId,
@@ -149,8 +147,7 @@ export function GameConversation({
   const content = (
     <Conversation
       composerVisible={taskJobId ? active : composerVisible}
-      beforeComposer={confirming && <ChatSignIn viewerId={viewerId} onFinish={finish} />}
-      composerLocked={confirming}
+      confirmation={confirmation}
       composer={{
         jobId: conversationId,
         placeholder: 'Message the agent',
@@ -161,7 +158,7 @@ export function GameConversation({
         openGameVoice,
         maxLength: 16_000,
         draftRef,
-        sendDisabled: accessDenied || confirming,
+        sendDisabled: accessDenied,
         submitDraft,
         onSendingChange: (sending) => {
           if (sending) return;

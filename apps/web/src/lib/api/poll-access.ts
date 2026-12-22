@@ -23,3 +23,8 @@ export async function pollWithAccess<T>(
     throw error;
   }
 }
+
+/** Confirming a sign-in in place keeps the session, so what it was refused is worth asking again. */
+export function forgetRefusals(): void {
+  refused.clear();
+}

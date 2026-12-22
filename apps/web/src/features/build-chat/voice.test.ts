@@ -92,6 +92,22 @@ describe('connectDictation', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ target }) }),
     );
   });
+
+  it('opens the sign-in page only where no chat can confirm the sign-in', async () => {
+    const assign = vi.fn();
+    const ask = vi.fn();
+    vi.stubGlobal('window', { location: { pathname: '/all', search: '', hash: '', assign }, dispatchEvent: vi.fn() });
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 }));
+    await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
+    expect(ask).toHaveBeenCalledOnce();
+    expect(assign).not.toHaveBeenCalled();
+    await expect(connectDictation(target)).rejects.toMatchObject({ status: 401 });
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/signin?next=%2Fall&reauth=1');
+    // Signed out is not a missing confirmation: the chat has no account to confirm.
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'unauthenticated' }, { status: 401 }));
+    await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
+    expect(ask).toHaveBeenCalledOnce();
+  });
 });
 
 it('resumes only the original Executor session and reports an expired binding', async () => {
