@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import type { ScopeChoices } from '@ogm/contracts';
-import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
+import { GENRE_SUGGESTED_TAGS, suggestedTagsFor, type ScopeChoices } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassPickCapacity } from '../../components/glass';
