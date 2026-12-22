@@ -383,13 +383,14 @@ it('restarts with the player’s last save and holds the game until it is back',
   editorApi.getSave.mockResolvedValue(save);
   renderGame('/g/game');
   await readyPlayFrame(undefined, true);
+  expect(host.mountGameFrame.mock.lastCall?.[0]).not.toHaveProperty('restart');
   const mounts = host.mountGameFrame.mock.calls.length;
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Paused' })).getByRole('button', { name: 'Restart' }));
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
   // A frame that is given a startup restore keeps the game paused, and so unable to write, until the save is back.
   const restarted = host.mountGameFrame.mock.lastCall?.[0];
-  expect(restarted?.startupRestore).toBeTypeOf('function');
+  expect(restarted).toMatchObject({ restart: true, startupRestore: expect.any(Function) });
   await expect(restarted?.startupRestore?.({ saves: true })).resolves.toEqual(save);
   expect(restarted?.resumeAfterStartup?.()).toBe(true);
   expect(editorApi.putSave).not.toHaveBeenCalled();
