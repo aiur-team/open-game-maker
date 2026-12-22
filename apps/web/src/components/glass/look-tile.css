@@ -80,15 +80,7 @@
   object-fit: cover;
   display: block;
 }
-.cat .look .im img.px {
-  image-rendering: pixelated;
-  object-fit: contain;
-  padding: 10%;
-}
-.cat .look .im img.mdl {
-  object-fit: contain;
-  transform: scale(1.2);
-}
+/* Approved 3042 scene crops already use 4:3; all art fills the tile edge to edge. */
 .cat .look .im.other {
   color: var(--muted);
   background: var(--card-fill);
