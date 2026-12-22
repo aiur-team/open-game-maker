@@ -38,3 +38,11 @@ it('changes nothing in a browser that encodes WebP', () => {
   expect(canvas.toBlob).toBe(toBlob);
   expect(canvas.toDataURL).toBe(toDataURL);
 });
+
+it('leaves a canvas that cannot encode at all alone, however often it is installed', () => {
+  canvas.toDataURL = vi.fn(() => null as unknown as string);
+  const { toDataURL } = canvas;
+  installCanvasWebp();
+  installCanvasWebp();
+  expect(canvas.toDataURL).toBe(toDataURL);
+});

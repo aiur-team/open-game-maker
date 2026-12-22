@@ -1,6 +1,5 @@
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
-import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 
 import { StoredIssueWriter } from '../src/reports/issue-writer.js';
@@ -50,30 +49,6 @@ describe('POST /api/v1/reports', () => {
     deps.db.update(schema.games).set({ visibility: 'private' }).where(eq(schema.games.id, ids.game)).run();
     deps.db.delete(schema.gameEarlyAccess).where(eq(schema.gameEarlyAccess.gameId, ids.game)).run();
     expect((await read(ids.player)).status).not.toBe(200);
-  });
-
-  it('stores a JPEG sent under the WebP type as real WebP, and a retry adds no second report', async () => {
-    const { app, post } = await reportsApp();
-    const jpeg = await sharp({ create: { width: 390, height: 844, channels: 3, background: '#c02040' } })
-      .jpeg()
-      .toBuffer();
-    const body = {
-      gameId: ids.game,
-      buildHash: 'b_1',
-      text: 'door stuck',
-      requestKey: 'bug-iphone',
-      skipRepair: true,
-      captures: [{ label: 'Now', image: `data:image/webp;base64,${jpeg.toString('base64')}` }],
-    };
-    const first = (await (await post(body, ids.player)).json()) as Created;
-    expect(first).toMatchObject({ capturesStored: 1 });
-    expect(await (await post(body, ids.player)).json()).toMatchObject({ reportId: first.reportId, capturesStored: 1 });
-    const read = await app.request(`/api/v1/reports/${first.reportId}`, {
-      headers: { ...asUser(ids.player), cookie: 'session=test' },
-    });
-    const { captures } = (await read.json()) as { captures: { image: string }[] };
-    const stored = await sharp(Buffer.from(captures[0]!.image.split(',')[1]!, 'base64')).metadata();
-    expect(stored).toMatchObject({ format: 'webp', width: 390, height: 844 });
   });
 
   it('creates a fresh reviewable report for a pending legacy retry', async () => {

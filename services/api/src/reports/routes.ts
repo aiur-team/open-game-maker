@@ -200,7 +200,7 @@ const routes = new Hono<ApiBindings>()
       const principal = requirePrincipal(c, ['user']);
       const deps = c.get('deps');
       const actor = actorFromPrincipal(principal);
-      const body = await withWebpPictures(await parseBody(c, CreateReport));
+      const body = await parseBody(c, CreateReport);
       const round =
         body.liveTicket && body.skipRepair === true && !body.error && isReviewAdmin(deps, principal)
           ? latestRoundForTicket(deps.db, body.gameId, body.liveTicket)
@@ -247,9 +247,10 @@ const routes = new Hono<ApiBindings>()
         throw new HttpError(400, 'qa_energy_probe_invalid');
       }
       try {
+        const { screenshot, captures } = await withWebpPictures(body);
         // A client-supplied bundleKey is ignored: bundles arrive through POST /:id/bundle only.
         const intake = recordReport(deps, {
-          body: { ...body, bundleKey: undefined },
+          body: { ...body, screenshot, captures, bundleKey: undefined },
           reporterId: actor.userId,
           ...(canEdit ? {} : { approval: { reporterType: actor.capability } }),
           now: new Date(),
@@ -269,8 +270,8 @@ const routes = new Hono<ApiBindings>()
           reportId: report.id,
           signature: sig.signature,
           route: report.route,
-          ...(report.capturesJson && body.captures && report.capturesJson === JSON.stringify(body.captures)
-            ? { capturesStored: body.captures.length }
+          ...(report.capturesJson && captures && report.capturesJson === JSON.stringify(captures)
+            ? { capturesStored: captures.length }
             : {}),
         };
         if (intake.duplicate) {
