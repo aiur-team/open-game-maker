@@ -266,7 +266,7 @@ it('loads the already-read head when a saved scene replaces its same-ID scenario
   renderGame('/g/game?mode=edit&scene=room&scenario=room');
   await readyPlayFrame(undefined, false, ['select'], false, true);
   fireEvent.click(await screen.findByLabelText('Game editor'));
-  fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
   expect(host.controller.loadScene).not.toHaveBeenCalled();
 
   fireEvent.click(await screen.findByRole('button', { name: 'Scenes' }));
@@ -3049,7 +3049,7 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(await screen.findByLabelText('Game editor'));
-    fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
     expect(host.controller.menuResume).toHaveBeenCalledOnce();
