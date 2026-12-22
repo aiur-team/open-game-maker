@@ -1,4 +1,5 @@
 import { startCapture, type CaptureHandle } from './audio/capture.js';
+import { takeMicrophone } from './microphone.js';
 
 export type DictationTranscript =
   { kind: 'partial'; text: string; settled?: string; interim?: string } | { kind: 'final'; text: string };
@@ -69,6 +70,7 @@ export class Dictation {
       return;
     }
 
+    takeMicrophone(this.handleMicrophoneTaken);
     const generation = this.reset();
     this.watchVisibility();
     void this.beginCapture(generation);
@@ -289,10 +291,19 @@ export class Dictation {
     this.socket?.send(JSON.stringify(frame));
   }
 
-  private readonly handleVisibility = () => {
-    if (document.visibilityState !== 'hidden' || !this.started) return;
+  private interrupt(message: string): void {
+    if (!this.started) return;
     this.cancel();
-    this.emit('error', { code: 'dictation_interrupted', message: 'Dictation stopped when the page was hidden.' });
+    this.emit('error', { code: 'dictation_interrupted', message });
+  }
+
+  private readonly handleVisibility = () => {
+    if (document.visibilityState === 'hidden') this.interrupt('Dictation stopped when the page was hidden.');
+  };
+
+  private readonly handleMicrophoneTaken = () => {
+    // A released recording has let go of the microphone and is only waiting for its transcript.
+    if (!this.released) this.interrupt('Dictation stopped when the microphone was used elsewhere.');
   };
 
   private watchVisibility(): void {

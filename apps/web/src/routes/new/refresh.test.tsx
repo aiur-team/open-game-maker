@@ -3,6 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import {
+  packAssets,
+  press,
+  selectionBar,
+  stubCatalogue,
+} from '../../components/asset-browser/new-game-browser.testing';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { scopeTransport } from '../../features/scope-chat/transport';
 import { route } from './route';
@@ -89,6 +95,30 @@ it('keeps the first pick through a refresh on the page a New Game link opens', (
   refresh(wizard);
   expect(pick('Adventure')).toHaveAttribute('aria-pressed', 'true');
 });
+
+// What is checked is wanted, so without its thumb the game would be planned with what the creator turned down.
+it.each([
+  { step: 'adjust', assets: packAssets('Knight', 'sprite', 1), pick: 'Knight 1' },
+  { step: 'sound', assets: packAssets('Rain', 'music', 1), pick: 'Rain 1' },
+])(
+  'keeps a thumbs-down that still waits for its check mark in $step',
+  { timeout: 30_000 },
+  async ({ step, assets, pick }) => {
+    stubCatalogue(assets);
+    const wizard = open(`/new?step=${step}`);
+    await press(`Select ${pick}`);
+    fireEvent.click(selectionBar().getByRole('button', { name: 'Thumbs down on the selection' }));
+
+    await refresh(wizard).go('/new?step=talk');
+    const assetPreferences = [expect.objectContaining({ name: pick, review: 'avoid' })];
+    await waitFor(() =>
+      expect(scopeTransport.createSession).toHaveBeenCalledWith(
+        'new-draft',
+        expect.objectContaining({ assetPreferences }),
+      ),
+    );
+  },
+);
 
 it('starts empty when New Game is opened again after leaving it', async () => {
   const wizard = open('/new?step=genre');

@@ -47,7 +47,8 @@ The API also reads `OGM_COMMIT_INTERNAL_URL`, `OGM_COMMIT_SERVICE_TOKEN`, `OGM_G
 `OGM_AIUR_ENABLED` (default `false` until aiur V1) switches aiur off: the API builds no aiur client and starts no aiur
 poller, aiur-only reads (core Commands, the Executor thread, the new-ticket default, a ticket's workflow when the work
 runner has none) answer 200 with `source: "off"`, a game's workers list keeps its tracker half with `aiur: "off"`, a
-game's build orders are empty apart from `plan`, the steps its planner filed, and aiur-only writes answer 409 `aiur_off`.
+game's build orders are empty apart from `plan`, the steps its planner filed, `GET /me/tasks` leaves out aiur's tasks
+without calling itself `incomplete`, and aiur-only writes answer 409 `aiur_off`.
 Game creation installs the configured template's prebuilt draft before it returns. The API's `build` script builds
 those starters; a missing or invalid starter is logged and the game waits for its first agent build.
 Optional `OGM_ASSETS_ROOT` (the `assets-local/` library) gives `GET /api/catalog/style-families` its pack titles and
