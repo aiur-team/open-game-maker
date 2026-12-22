@@ -41,7 +41,7 @@ const pin = { gameId: 'game', branchId: 'main', buildId };
 export const seated = (room: Room) => [...room.state.seats].map(({ userId, forfeited }) => (forfeited ? '' : userId));
 export const lobbyOf = (page: Page) => page.getByRole('region', { name: 'Goblin Cellar room' });
 export const playersIn = (page: Page) => lobbyOf(page).getByRole('listitem');
-const menuOf = (page: Page) => page.getByRole('button', { name: 'Menu' });
+export const menuOf = (page: Page) => page.getByRole('button', { name: 'Menu' });
 
 /** In the game's own lobby: both ready, and the first of them starts. */
 export async function startMatch(room: Room, pages: readonly Page[]): Promise<void> {

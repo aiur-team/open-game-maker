@@ -25,9 +25,12 @@ export class KeptSeats {
     private readonly everybodyWaits: boolean,
   ) {}
 
-  /** A new seat would stop such a match until its page has loaded, and end it when that page closes (#3875). */
+  /**
+   * A new seat would stop such a match until its page has loaded, and end it when that page closes (#3875). The phase
+   * does not count: a match goes on while its host is in the editor.
+   */
   private get isClosed(): boolean {
-    return this.everybodyWaits && this.state.epoch !== '' && this.state.phase === 'playing';
+    return this.everybodyWaits && this.state.epoch !== '';
   }
 
   remember(seat: SeatState, left: boolean): void {
@@ -57,9 +60,13 @@ export class KeptSeats {
       return { why: { code: 'RULESET_MISMATCH', expected }, status: 409 };
     }
     const refused = this.refusal(userId, late);
-    if (refused !== undefined && refused.status !== FULL_STATUS) return refused;
-    if (claim.seat !== undefined && seatOfUser(this.state, userId)?.seat !== claim.seat) return seatTaken(claim.seat);
-    return mayWatch || this.state.spectators.includes(userId) ? undefined : refused;
+    const own = seatOfUser(this.state, userId)?.seat;
+    // Not with a seat of his own, even one he gave up: he would sit down on it again.
+    const noSeat = own === undefined && this.openSeat(userId, this.state.epoch === '') === undefined;
+    const watches = noSeat && (mayWatch || this.state.spectators.includes(userId));
+    if (!watches && refused !== undefined && refused.status !== FULL_STATUS) return refused;
+    if (claim.seat !== undefined && own !== claim.seat) return seatTaken(claim.seat);
+    return watches ? undefined : refused;
   }
 
   /** Why this account would get no seat now. `late` are the players a running match has already passed. */

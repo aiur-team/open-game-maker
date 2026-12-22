@@ -95,6 +95,18 @@ describe('somebody who opens the link during a match', () => {
     expect(room.state.epoch).not.toBe('');
   });
 
+  it('waits while the host is in the editor, where the match goes on, too', async () => {
+    const { room, clients, epoch } = await running(['owner', 'guest']);
+    clients[0].send('phase', { to: 'editing' });
+    await waitFor(() => room.state.phase === 'editing', 'editor open');
+    expect(await answer(room, 'friend')).toEqual(waits(room));
+    clients[0].send('phase', { to: 'playing' });
+    await waitFor(() => room.state.phase === 'playing', 'back in play');
+    await sleep(defaultTimings.seatReconnectSec * 1_000 + 100);
+    expect(room.state).toMatchObject({ epoch, pausedAt: 0 });
+    expect(seats(room)).toEqual(['owner', 'guest', '', '']);
+  });
+
   it('reads that the room is full where the players of the match leave no seat for the next one', async () => {
     const { room, clients, end } = await running(['owner', 'guest'], { maxPlayers: 2 });
     expect(await answer(room, 'friend')).toEqual(full(room));
@@ -108,9 +120,19 @@ describe('somebody who opens the link during a match', () => {
 
   it('may watch a full match where the room lets people watch, without a seat', async () => {
     const watched = await running(['owner', 'guest'], { maxPlayers: 2, spectators: 'on' });
-    await enter(watched.room, 'friend');
+    const friend = await enter(watched.room, 'friend');
     expect([...watched.room.state.spectators]).toEqual(['friend']);
     expect(seats(watched.room)).toEqual(['owner', 'guest']);
+
+    // Back after a short break, he watches on, although a player has given his seat up in the meantime.
+    await watched.clients[1].leave();
+    await waitFor(() => seatOf(watched.room, 'guest')?.forfeited === true, 'seat given up');
+    await friend.leave(false);
+    await waitFor(() => watched.room.state.spectators.length === 0, 'friend away');
+    await enter(watched.room, 'friend');
+    expect([...watched.room.state.spectators]).toEqual(['friend']);
+    expect(await answer(watched.room, 'guest')).toEqual(waits(watched.room));
+
     const open = await running(['owner', 'guest'], { spectators: 'on' });
     expect(await answer(open.room, 'friend')).toEqual(waits(open.room));
   });

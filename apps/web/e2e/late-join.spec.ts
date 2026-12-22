@@ -49,11 +49,14 @@ test('a late friend waits for the end of the match, which goes on without a stop
     await friend.page.close();
     await goesOn(room, players, epoch);
 
+    // By the link. While the game loads he looks at the chat again, which would open the pause menu over everything.
     const link = await friend.newPage();
-    await link.goto('/join/invite-1?test');
+    await link.goto('/join/invite-1?test', { waitUntil: 'commit' });
+    await setHidden(link, true);
     await expect(waiting(link)).toBeVisible({ timeout: 60_000 });
-    await expect(link.getByRole('button', { name: 'Back to games' })).toBeVisible();
-    await goesOn(room, players, epoch);
+    await setHidden(link, false);
+    await link.getByRole('button', { name: 'Back to games' }).click({ trial: true });
+    await standsStill(link, () => goesOn(room, players, epoch));
 
     await inGame(host.page, ({ net }) => net.requestEnd());
     await expect(playersIn(link)).toHaveText([/^owner/, /^guest/, /^friend/]);
@@ -83,7 +86,7 @@ test('a player who was away for too long waits for the next match, too', async (
     // Not the pause menu, in which he left his game: there is no match that he could resume.
     await expect(waiting(away.page)).toBeVisible();
     await expect(away.page.getByRole('button', { name: 'Resume' })).toBeHidden();
-    await goesOn(room, players, epoch);
+    await standsStill(away.page, () => goesOn(room, players, epoch));
 
     await inGame(host.page, ({ net }) => net.requestEnd());
     await expect(waiting(away.page)).toBeHidden();
@@ -99,8 +102,16 @@ async function goesOn(room: Room, players: readonly Page[], epoch: string): Prom
   expect(seated(room)).toEqual(['owner', 'guest', '']);
 }
 
+const ticks = (page: Page) => inGame(page, ({ clock }) => clock.tick);
+
 async function stepsOn(page: Page): Promise<void> {
-  const ticks = () => inGame(page, ({ clock }) => clock.tick);
-  const before = (await ticks())!;
-  await expect.poll(ticks).toBeGreaterThan(before + 60);
+  const before = (await ticks(page))!;
+  await expect.poll(() => ticks(page)).toBeGreaterThan(before + 60);
+}
+
+/** The game behind the card makes no move and no sound of its own. */
+async function standsStill(page: Page, meanwhile: () => Promise<void>): Promise<void> {
+  const before = await ticks(page);
+  await meanwhile();
+  expect(await ticks(page)).toBe(before);
 }

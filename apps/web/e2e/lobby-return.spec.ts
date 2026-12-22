@@ -7,6 +7,7 @@ import {
   joinByCode,
   lobbyOf,
   lookAway,
+  menuOf,
   names,
   openPlayer,
   playersIn,

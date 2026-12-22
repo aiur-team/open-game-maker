@@ -1073,7 +1073,7 @@ export function GameScreen({
   useEffect(() => {
     if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
   }, [frameController, frameState.bridgeState, roomId]);
-  const waits = useMatchWait(room.snapshot, setMenuOpen);
+  const waits = useMatchWait({ room, frame: frameController, frameShown, awayHold, setCloseLocked, setMenuOpen });
   useEarlyAwayHold(
     mode === 'play' && !isSlice && !waits,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
