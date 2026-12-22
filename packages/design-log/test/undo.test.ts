@@ -313,7 +313,7 @@ const reapplied = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}
 };
 const into = (...args: Parameters<typeof reapplied>) => reapplied(...args).rebased;
 
-describe('on a new build', () => {
+describe('things on a new build', () => {
   it('a moved thing stays where he put it, with the values the build gave it', () => {
     const props = { pose: at(2), 'enemy.speed': 3, 'enemy.health': 9 };
     const next = { ...base, entities: { ...base.entities, [goblin]: thing(goblin, 'goblin', props) } };
@@ -332,18 +332,6 @@ describe('on a new build', () => {
     const next = { ...base, entities: { ...base.entities, [goblin]: thing(goblin, 'goblin', move(5).props) } };
 
     expect(reapplied(next, entityOps, { arrived })).toMatchObject({ report: { carried: [], dropped: [] } });
-  });
-
-  it('a value taken back on a thing that he placed is gone, and not set to the default', () => {
-    const id = 'e_01BX5ZZKBKACTAV9WEVGEMMX01';
-    const edit = editor();
-    edit.place(thing(id, 'goblin', { pose: at(5) }, 'creator'));
-    const placed = edit.edits();
-    edit.set('enemy.speed', 4, id);
-
-    const { entries, entityOps } = into(edit.shipped(), placed.entityOps, { releases: [edit.edits()] });
-    expect(entries).toEqual({});
-    expect(entityOps).toEqual(placed.entityOps);
   });
 
   it('a thing that is as he published it follows a build that changed it, and one he changed since does not', () => {
@@ -384,6 +372,20 @@ describe('on a new build', () => {
     const empty = { ...base, entities: {} };
 
     expect(into(empty, { [goblin]: move(5) }, { from: empty }).entityOps).toEqual({ [goblin]: move(5) });
+  });
+});
+
+describe('values on a new build', () => {
+  it('a value taken back on a thing that he placed is gone, and not set to the default', () => {
+    const id = 'e_01BX5ZZKBKACTAV9WEVGEMMX01';
+    const edit = editor();
+    edit.place(thing(id, 'goblin', { pose: at(5) }, 'creator'));
+    const placed = edit.edits();
+    edit.set('enemy.speed', 4, id);
+
+    const { entries, entityOps } = into(edit.shipped(), placed.entityOps, { releases: [edit.edits()] });
+    expect(entries).toEqual({});
+    expect(entityOps).toEqual(placed.entityOps);
   });
 
   it('a value it no longer allows waits for a choice, and until then the build’s own ships', () => {
