@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 
 import { CreatorDecision, DecisionInventory, type DecisionInventory as Inventory } from '@ogm/contracts';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 
 import { CommandError, UsageError } from './command.js';
 import { AmbiguousGameError, gameDir, hasRootGame, workspaceRoot } from './outbox.js';
@@ -9,13 +10,24 @@ import { previewGame } from './preview-game.js';
 
 /** A standalone worker's checkout name can be a ticket number. Its preview claim supplies the local inventory slug. */
 export function inventoryGameSlug(root: string, game: string): string {
-  if (game === root && hasRootGame(root)) {
+  const overlay = overlayDirectory(root);
+  const overlayGame = overlay !== null && (game === root || game === overlay);
+  if (overlayGame || (game === root && hasRootGame(root))) {
     try {
       const context = JSON.parse(readFileSync(join(root, '.gm/context/preview.json'), 'utf8')) as { token?: unknown };
-      if (typeof context.token === 'string') return previewGame(root, game, context.token);
+      if (typeof context.token === 'string') return previewGame(root, root, context.token);
     } catch {
       // Local and unscoped checkouts can still resolve their inventory without a preview credential.
     }
+  }
+  if (overlayGame) {
+    try {
+      const manifest = JSON.parse(readFileSync(join(overlay, 'gm.manifest.json'), 'utf8')) as { id?: unknown };
+      if (typeof manifest.id === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(manifest.id)) return manifest.id;
+    } catch {
+      // An invalid manifest remains the responsibility of the manifest checks.
+    }
+    return basename(root);
   }
   return basename(game);
 }
@@ -35,6 +47,7 @@ export function inventoryCandidates(slug: string): [string, string] {
 
 /** Resolve a named game's layout; do not silently choose when a root game and a folder game both exist. */
 export function namedGameIsRoot(root: string, slug: string): boolean {
+  if (overlayDirectory(root)) return true;
   if (!hasRootGame(root)) return false;
   if (existsSync(join(root, '.ogm-build.json'))) return true;
   const folder = join(root, 'games', slug);
@@ -55,6 +68,8 @@ export function namedGameIsRoot(root: string, slug: string): boolean {
 export function inventoryFile(root: string, slug: string, rootGame?: boolean): string {
   const [local, shared] = inventoryCandidates(slug).map((path) => join(root, path)) as [string, string];
   const standalone = join(root, 'docs', 'decisions.json');
+  const overlay = overlayDirectory(root);
+  if (overlay) return join(overlay, 'docs', 'decisions.json');
   const isRootGame = rootGame ?? namedGameIsRoot(root, slug);
   if (isRootGame && hasRootGame(root)) return existsSync(standalone) || !existsSync(shared) ? standalone : shared;
   return existsSync(local) ? local : shared;
@@ -72,12 +87,11 @@ export function mergeInventory<T>(local: T[], shared: T[]): T[] {
 
 /** The merged inventory read leniently, each entry with the root-relative path that records it. */
 export function inventoryRecords(root: string, slug: string, rootGame?: boolean): { entry: unknown; path: string }[] {
-  const standalone = join(root, 'docs', 'decisions.json');
-  const isRootGame = rootGame ?? namedGameIsRoot(root, slug);
+  const isRootGame = overlayDirectory(root) !== null || (rootGame ?? namedGameIsRoot(root, slug));
   if (isRootGame && hasRootGame(root)) {
     const file = inventoryFile(root, slug, true);
     if (!existsSync(file)) return [];
-    const path = file === standalone ? 'docs/decisions.json' : inventoryCandidates(slug)[1];
+    const path = relative(root, file).replaceAll('\\', '/');
     const value = readInventoryJson(file);
     if (!Array.isArray(value)) throw new CommandError(`invalid decision inventory: ${path} is not an array`);
     return value.map((entry: unknown) => ({ entry, path }));
@@ -97,9 +111,11 @@ export function inventoryRecords(root: string, slug: string, rootGame?: boolean)
  * the game's PR cannot fix never fails a gate that `own` passes.
  */
 export function withSharedEntries(root: string, slug: string, own: Inventory, rootGame?: boolean): Inventory {
-  if (inventoryFile(root, slug, rootGame) === join(root, 'docs', 'decisions.json')) return own;
+  const target = inventoryFile(root, slug, rootGame);
+  if (target === join(root, 'docs', 'decisions.json') || target === join(root, 'ogm', 'docs', 'decisions.json'))
+    return own;
   const shared = join(root, inventoryCandidates(slug)[1]);
-  if (shared === inventoryFile(root, slug, rootGame) || !existsSync(shared)) return own;
+  if (shared === target || !existsSync(shared)) return own;
   try {
     return mergeInventory(
       own,
