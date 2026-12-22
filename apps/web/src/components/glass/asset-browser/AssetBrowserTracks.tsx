@@ -3,13 +3,8 @@ import { CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
-import {
-  BrowserImage,
-  BrowserMarker,
-  BrowserSelectionCircle,
-  browserStateLabels,
-  reviewLabel,
-} from './AssetBrowserCards';
+import { BrowserImage, BrowserSelectionCircle, browserStateLabels, itemArtKey, reviewLabel } from './AssetBrowserCards';
+import { SelectAllCircle } from './AssetBrowserSelectAll';
 import type {
   AssetBrowserAlbum,
   AssetBrowserItem,
@@ -178,6 +173,7 @@ export function AssetBrowserTracks({
           <BrowserImage
             image={item.image ? { src: item.image, mode: 'cover' } : undefined}
             icon={item.kind ?? 'audio'}
+            artKey={itemArtKey(item)}
           />
           {item.audio?.src && (
             <span>
@@ -286,7 +282,7 @@ function Album({
   const identity = (
     <>
       <span className="asset-browser-album-art">
-        <BrowserImage image={art ? { src: art } : undefined} icon="audio" />
+        <BrowserImage image={art ? { src: art } : undefined} icon="audio" artKey={album.id} />
       </span>
       <span className="asset-browser-album-name">
         <strong>{album.title}</strong>
@@ -319,29 +315,13 @@ function Album({
           {album.count}
         </span>
         {album.onToggle && (
-          <GlassOrb
-            className="asset-browser-review-circle asset-browser-album-select"
-            size="sm"
-            aria-label={`Select all of ${album.title}`}
-            aria-pressed={album.selected}
-            aria-busy={album.selecting || undefined}
-            disabled={album.selecting}
-            onClick={album.onToggle}
-          >
-            {album.selected === true ? (
-              <CatalogueIcon name="check" size={16} />
-            ) : album.selected === 'mixed' ? (
-              <CatalogueIcon name="minus" size={16} />
-            ) : (
-              review?.vote && (
-                <BrowserMarker
-                  item={{ id: album.id, name: album.title, state: review.vote === 'want' ? 'allowed' : 'disliked' }}
-                  selected={false}
-                />
-              )
-            )}
-            {review?.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
-          </GlassOrb>
+          <SelectAllCircle
+            title={album.title}
+            selected={album.selected}
+            selecting={album.selecting}
+            review={review}
+            onToggle={() => void album.onToggle?.()}
+          />
         )}
       </header>
       {album.tracks.map(renderTrack)}

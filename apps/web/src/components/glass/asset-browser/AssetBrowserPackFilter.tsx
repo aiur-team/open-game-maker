@@ -5,8 +5,9 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { GlassCheckbox } from '../GlassForms';
+import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
 import './asset-browser-filter.css';
-import type { AssetBrowserImage, AssetBrowserPackFilter, AssetBrowserPackOption } from './types';
+import type { AssetBrowserFacet, AssetBrowserImage, AssetBrowserPackFilter, AssetBrowserPackOption } from './types';
 
 type LoadImages = AssetBrowserPackFilter['loadImages'];
 
@@ -160,17 +161,19 @@ export function AssetBrowserPackRail({ filter }: { filter: AssetBrowserPackFilte
   );
 }
 
-/** Phone layouts: picks stay in the sheet until applied; closing it keeps the filter as it was. */
-export function AssetBrowserPackSheet({
-  filter,
+/** Phone layouts: the rail's own filters. Pack picks wait here until applied; closing keeps the filter as it was. */
+export function AssetBrowserFilterSheet({
+  packs,
+  siblings,
   trigger,
   onClose,
 }: {
-  filter: AssetBrowserPackFilter;
+  packs?: AssetBrowserPackFilter;
+  siblings?: AssetBrowserFacet;
   trigger: RefObject<HTMLElement | null>;
   onClose(): void;
 }) {
-  const [draft, setDraft] = useState<readonly string[]>(() => selectedPacks(filter));
+  const [draft, setDraft] = useState<readonly string[]>(() => (packs ? selectedPacks(packs) : []));
   useEffect(() => {
     // Turning the phone brings in the rail, which replaces this sheet along with the button that opened it.
     const close = () => {
@@ -181,7 +184,7 @@ export function AssetBrowserPackSheet({
   }, [onClose, trigger]);
   return (
     <GlassDialog
-      title="Filter by pack"
+      title="Filter"
       placement="bottom"
       className="asset-browser-filter-sheet"
       backdropClassName="asset-browser-filter-scrim"
@@ -196,30 +199,49 @@ export function AssetBrowserPackSheet({
         </div>
       )}
     >
-      <PackChecks
-        filter={filter}
-        selected={draft}
-        short
-        single={() => draft.length > 0}
-        className="asset-browser-filter-list"
-        onChange={setDraft}
-      />
-      <div className="asset-browser-filter-actions">
-        <GlassButton labelStyle="body" onClick={() => setDraft([])}>
-          Reset
-        </GlassButton>
-        <GlassButton
-          tone="info"
-          glow={false}
-          aria-label="Apply filters"
-          onClick={() => {
-            filter.onChange(draft);
-            onClose();
+      {siblings && (
+        <AssetBrowserFacetRow
+          categoryLabels
+          facet={{
+            ...siblings,
+            options: siblings.options.map((option) => ({
+              ...option,
+              onClick: () => {
+                option.onClick();
+                onClose();
+              },
+            })),
           }}
-        >
-          <CatalogueIcon name="check" size={22} />
-        </GlassButton>
-      </div>
+        />
+      )}
+      {packs && (
+        <>
+          <PackChecks
+            filter={packs}
+            selected={draft}
+            short
+            single={() => draft.length > 0}
+            className="asset-browser-filter-list"
+            onChange={setDraft}
+          />
+          <div className="asset-browser-filter-actions">
+            <GlassButton labelStyle="body" onClick={() => setDraft([])}>
+              Reset
+            </GlassButton>
+            <GlassButton
+              tone="info"
+              glow={false}
+              aria-label="Apply filters"
+              onClick={() => {
+                packs.onChange(draft);
+                onClose();
+              }}
+            >
+              <CatalogueIcon name="check" size={22} />
+            </GlassButton>
+          </div>
+        </>
+      )}
     </GlassDialog>
   );
 }

@@ -39,8 +39,8 @@ function Harness({ initial = [], ...filter }: Partial<AssetBrowserPackFilter> & 
 afterEach(() => vi.clearAllMocks());
 
 const openSheet = () => {
-  fireEvent.click(screen.getByRole('button', { name: /^Filter by pack/ }));
-  return within(screen.getByRole('dialog', { name: 'Filter by pack' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+  return within(screen.getByRole('dialog', { name: 'Filter' }));
 };
 const rail = () => within(screen.getByRole('complementary', { name: 'Asset filters' }));
 
@@ -57,7 +57,7 @@ it('keeps picks in the sheet until they are applied, and drops them when it clos
   fireEvent.click(sheet.getByRole('button', { name: 'Apply filters' }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith(['full']);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Filter by pack, 1 selected' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Filter, 1 selected' })).toBeVisible();
 
   sheet = openSheet();
   expect(sheet.getByRole('checkbox', { name: 'Full Pack' })).toBeChecked();

@@ -681,7 +681,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(within(review).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 selected' })).toBeNull());
     expect(button('Review Wilder, thumbs up, has a note')).toBeVisible();
-    fireEvent.click(button('Filter by pack'));
+    fireEvent.click(button('Filter'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Serenity' }));
     fireEvent.click(button('Apply filters'));
     await waitFor(() =>

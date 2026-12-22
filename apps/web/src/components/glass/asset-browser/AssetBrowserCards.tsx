@@ -3,6 +3,7 @@ import { CatalogueTileFrame, CatalogueTileImage, CatalogueWaveform } from '../Ca
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
+import { AssetBrowserAudioArt } from './AssetBrowserAudioArt';
 import { categoryTitle } from './category-title';
 import type {
   AssetBrowserCategory,
@@ -17,12 +18,17 @@ import './asset-browser-card-orbs.css';
 export function BrowserImage({
   image,
   icon = 'art',
+  artKey,
   onError,
 }: {
   image?: AssetBrowserImage;
   icon?: string;
+  /** Set for audio, which gets generated art when its cover is missing. */
+  artKey?: string;
   onError?: () => void;
 }) {
+  const [failed, setFailed] = useState<string>();
+  if (artKey && (!image || image.src === failed)) return <AssetBrowserAudioArt artKey={artKey} />;
   if (!image) {
     return (
       <span className="catalogue-image-fallback">
@@ -37,7 +43,10 @@ export function BrowserImage({
       src={image.src}
       srcSet={srcSet}
       className={`asset-browser-image-${image.mode ?? 'cover'}`}
-      onError={onError}
+      onError={() => {
+        setFailed(image.src);
+        onError?.();
+      }}
     />
   );
 }
@@ -103,6 +112,10 @@ export function itemImage(item: AssetBrowserItem): AssetBrowserImage | undefined
   return item.image ? { src: item.image, mode: item.imageMode } : undefined;
 }
 
+export function itemArtKey(item: AssetBrowserItem): string | undefined {
+  return item.audio || item.categoryPath?.[0] === 'audio' ? (item.packId ?? item.id) : undefined;
+}
+
 export function BrowserCategoryCard({
   category,
   onOpen,
@@ -151,7 +164,7 @@ export function BrowserCategoryCard({
                 onError={() => setFailedThumbnail(thumbnailKey)}
               />
             ) : category.thumbnailPending ? (
-              <BrowserImage icon={category.icon} />
+              <BrowserImage icon={category.icon} artKey={category.artKey} />
             ) : mosaic ? (
               <BrowserMosaic key={revision} images={images} onError={missing} />
             ) : (
@@ -159,6 +172,7 @@ export function BrowserCategoryCard({
                 key={`${revision}:${image?.src ?? ''}`}
                 image={image}
                 icon={category.icon}
+                artKey={category.artKey}
                 onError={image && (() => missing(image.src))}
               />
             )}
@@ -181,32 +195,33 @@ export function BrowserCategoryCard({
   );
 }
 
-export function reviewLabel(review: AssetBrowserReview) {
+export function reviewLabel(review: AssetBrowserReview, action = `Review ${review.title}`) {
   const result = review.vote === 'want' ? 'thumbs up' : review.vote === 'avoid' ? 'thumbs down' : undefined;
-  return [`Review ${review.title}`, result, review.note && 'has a note'].filter(Boolean).join(', ');
+  return [action, result, review.note && 'has a note'].filter(Boolean).join(', ');
 }
 
 export function BrowserReviewCircle({
+  id,
+  action,
   review,
-  selected,
   onOpen,
 }: {
+  id?: string;
+  /** What it does, where that is not reviewing the one thing it sits on. */
+  action?: string;
   review: AssetBrowserReview;
-  selected?: boolean;
   onOpen: AssetBrowserOpenReview;
 }) {
   return (
     <GlassOrb
+      id={id}
       className="asset-browser-review-circle"
-      aria-label={reviewLabel(review)}
+      aria-label={reviewLabel(review, action)}
       aria-haspopup="dialog"
       data-vote={review.vote}
-      data-selected={selected || undefined}
       onClick={(event) => onOpen(review, event.currentTarget)}
     >
-      {(selected || review.vote) && (
-        <CatalogueIcon name={selected ? 'check' : review.vote === 'want' ? 'like' : 'dislike'} size={16} />
-      )}
+      {review.vote && <CatalogueIcon name={review.vote === 'want' ? 'like' : 'dislike'} size={16} />}
       {review.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
     </GlassOrb>
   );
@@ -251,15 +266,6 @@ export function BrowserSelectionCircle({
   );
 }
 
-export function BrowserMarker({ item, selected }: { item: AssetBrowserItem; selected: boolean }) {
-  const status = selected ? 'selected' : (item.state ?? 'unallowed');
-  return (
-    <span className={`asset-browser-marker is-${status}`} aria-hidden="true">
-      <CatalogueIcon name={status === 'allowed' ? 'like' : status === 'disliked' ? 'dislike' : 'check'} size={16} />
-    </span>
-  );
-}
-
 export const browserStateLabels = { allowed: 'Allowed', unallowed: 'Not yet allowed', disliked: 'Disliked' };
 
 export function BrowserAssetCard({
@@ -299,7 +305,7 @@ export function BrowserAssetCard({
         }}
         media={
           <>
-            <BrowserImage image={itemImage(item)} icon={item.kind} />
+            <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
             {item.ours && <span className="asset-browser-ours">Ours</span>}
           </>
         }
@@ -329,7 +335,7 @@ export function BrowserDislikeSheet({
       title={
         <span className="asset-browser-dislike-heading">
           <span className="asset-browser-dislike-image">
-            <BrowserImage image={itemImage(item)} icon={item.kind} />
+            <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
           </span>
           <span>
             {item.name}

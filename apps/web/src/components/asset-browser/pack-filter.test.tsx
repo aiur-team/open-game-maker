@@ -65,8 +65,8 @@ function browse(path: readonly string[]) {
 }
 
 const openSheet = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /^Filter by pack/ }));
-  return within(screen.getByRole('dialog', { name: 'Filter by pack' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+  return within(screen.getByRole('dialog', { name: 'Filter' }));
 };
 
 const ssi = ['visual', 'pixel', 'smallscaleint', 'characters'];

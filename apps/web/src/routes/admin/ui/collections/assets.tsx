@@ -10,6 +10,7 @@ import {
   UsedInBadge,
   type AssetBrowserItem,
 } from '../../../../components/glass';
+import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EditorPickerDemo } from '../EditorPickerDemo';
 import { CatalogueSearchDemo } from '../search-catalogue';
 import { lib, Row, type Collection } from './shared';
@@ -81,7 +82,8 @@ const demoTrack: AssetBrowserItem = {
 
 function AudioBrowserDemo() {
   const [selected, setSelected] = useState(false);
-  const [vote, setVote] = useState<AssetBrowserItem['review']>();
+  const [marked, setMarked] = useState<AssetBrowserVote>();
+  const [rating, setRating] = useState<{ vote?: AssetBrowserVote; note?: string }>({});
   const toggle = () => setSelected((current) => !current);
   return (
     <GlassAssetBrowser
@@ -91,17 +93,30 @@ function AudioBrowserDemo() {
       breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
       tracks={[demoTrack]}
       albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
+      view={{ title: 'Music', count: 1, selected, onToggle: toggle }}
       selected={selected ? [demoTrack] : []}
-      reviewTotals={{ up: Number(vote === 'want'), down: Number(vote === 'avoid') }}
+      reviewTotals={{ up: Number(rating.vote === 'want'), down: Number(rating.vote === 'avoid') }}
+      ratings={{
+        entries: rating.vote || rating.note ? [{ item: demoTrack, ...rating }] : [],
+        onChange: (_, vote, note) =>
+          setRating((prior) => ({
+            vote: vote === undefined ? prior.vote : (vote ?? undefined),
+            note: note === undefined ? prior.note : note,
+          })),
+      }}
       onToggle={toggle}
       onClear={() => setSelected(false)}
-      onAllow={() => {
-        setVote('want');
-        setSelected(false);
-      }}
-      onDislike={() => {
-        setVote('avoid');
-        setSelected(false);
+      selectionVote={{
+        vote: marked,
+        canAllow: true,
+        onVote: (vote) => setMarked((current) => (current === vote ? undefined : vote)),
+        onDone:
+          marked &&
+          (() => {
+            setRating({ vote: marked });
+            setMarked(undefined);
+            setSelected(false);
+          }),
       }}
     />
   );

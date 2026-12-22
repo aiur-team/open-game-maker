@@ -1,5 +1,6 @@
 import { showcaseThumb } from '../../routes/catalogue/api';
 import type { CatalogFamily } from '../../routes/new/catalog';
+import { itemArtKey } from '../glass/asset-browser/AssetBrowserCards';
 import { categoryTitle } from '../glass/asset-browser/category-title';
 import type {
   AssetBrowserCategory,
@@ -20,6 +21,23 @@ const icons: Record<string, string> = {
   hd: 'model',
   flat2d: 'sprite',
 };
+
+/** A whole category, reviewed as one thing. */
+export function categoryItem(
+  categoryPath: readonly string[],
+  name: string,
+  sample?: AssetBrowserItem,
+): AssetBrowserItem {
+  return {
+    id: `category:${categoryPath.join('/')}`,
+    categoryPath,
+    name,
+    // The top categories show line icons, not pictures (#2538).
+    image: categoryPath.length > 1 ? sample?.image : undefined,
+    imageMode: sample?.imageMode,
+    kind: icons[categoryPath.at(-1)!] ?? sample?.kind,
+  };
+}
 
 type CategoryContext = {
   path: readonly string[];
@@ -45,13 +63,13 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
   const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
   const categoryPath = [...path, category.id];
   const label = categoryTitle(category.label);
-  // The top categories show line icons, not pictures (#2538).
+  const item = categoryItem(categoryPath, label, sample);
   const art = path.length > 0;
   const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
   return {
     ...category,
     label,
-    icon: icons[category.id] ?? sample?.kind,
+    icon: item.kind,
     subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
     thumb: art ? showcaseThumb(scene) : undefined,
     thumbnail:
@@ -65,19 +83,22 @@ export function browserCategory(category: BrowserCategory, context: CategoryCont
     images: samples.flatMap((item) => (art && item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
     varied: !art,
     waveform: art && sample?.audio ? (sample.audio.waveform ?? []) : undefined,
-    review: review?.({
-      id: `category:${categoryPath.join('/')}`,
-      categoryPath,
-      name: label,
-      image: art ? sample?.image : undefined,
-      kind: icons[category.id] ?? sample?.kind,
-    }),
+    artKey: art ? itemArtKey(item) : undefined,
+    review: review?.(item),
     onClick: () => open(categoryPath),
   };
 }
 
-/** Use the catalogue's own representative asset for each leading visual category. */
+/** More than the widest row holds; the grid shows as many as fill one. */
+const startingLimit = 16;
+
+/** The catalogue's own representative assets, taking turns so every leading category shows first. */
 export function startingAssets(categories: readonly BrowserCategory[]) {
-  const assets = new Map(categories.flatMap(({ samples }) => samples.slice(0, 1)).map((asset) => [asset.id, asset]));
-  return [...assets.values()].slice(0, 3);
+  const rounds = Math.max(0, ...categories.map(({ samples }) => samples.length));
+  const assets = new Map(
+    Array.from({ length: rounds }, (_, round) => categories.flatMap(({ samples }) => samples.slice(round, round + 1)))
+      .flat()
+      .map((asset) => [asset.id, asset]),
+  );
+  return [...assets.values()].slice(0, startingLimit);
 }

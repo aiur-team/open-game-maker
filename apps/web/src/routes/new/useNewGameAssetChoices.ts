@@ -44,10 +44,11 @@ export function useNewGameAssetChoices() {
     if (reviewSnapshot.current) return false;
     const updated = { ...(sound ? soundRatings : assetRatings) };
     const at = new Date().toISOString();
-    for (const { id, name, image, categoryPath, packId } of items) {
+    for (const item of items) {
+      const { id, name, image, categoryPath, packId } = item;
       const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
       const text = note === undefined ? updated[id]?.note : note;
-      if (kind || text) updated[id] = { id, name, image, categoryPath, kind, note: text, at, pending: false };
+      if (kind || text) updated[id] = { id, name, image, categoryPath, kind, note: text, at, pending: false, item };
       else delete updated[id];
       if (packId) assetPacks.current.set(id, packId);
     }

@@ -1,5 +1,3 @@
-import type { AssetBrowserItem } from '../../components/glass';
-import type { AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
 import { api, ApiError } from '../../lib/api/client';
 
@@ -43,32 +41,4 @@ export async function saveSoundDislikes(gameId: string, ratings: SoundRatings, s
       await saveDislikeBatch(path, ids.slice(start, start + 100), note, settled);
     }
   }
-}
-
-export function soundReviewNotes(ratings: SoundRatings): string[] {
-  const tracksByNote = new Map<string, string[]>();
-  for (const { id, name, note } of Object.values(ratings)) {
-    if (!note) continue;
-    const names = tracksByNote.get(note) ?? [];
-    names.push(`${name} [${id}]`);
-    tracksByNote.set(note, names);
-  }
-  return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
-}
-
-export function updatedSoundRatings(
-  ratings: SoundRatings,
-  items: readonly AssetBrowserItem[],
-  vote?: AssetBrowserVote | null,
-  note?: string,
-): SoundRatings {
-  const updated = { ...ratings };
-  const at = new Date().toISOString();
-  for (const { id, name, image } of items) {
-    const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
-    const text = note === undefined ? updated[id]?.note : note;
-    if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
-    else delete updated[id];
-  }
-  return updated;
 }

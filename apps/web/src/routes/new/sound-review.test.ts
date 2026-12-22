@@ -6,6 +6,7 @@ import { saveSoundDislikes } from './sound-review';
 const dislike = (id: string): SoundReview => ({
   id,
   name: id,
+  item: { id, name: id },
   kind: 'avoid',
   note: 'Too sharp',
   at: '2026-12-12T00:00:00Z',

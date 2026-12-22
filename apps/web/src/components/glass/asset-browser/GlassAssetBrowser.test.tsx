@@ -98,8 +98,8 @@ describe('shared Glass asset browser', () => {
     const rogue: AssetBrowserItem = { id: 'rogue', name: 'Rogue', state: 'unallowed' };
     const scopeChanged = vi.fn();
     const attach = vi.fn();
-    const allow = vi.fn();
-    const dislike = vi.fn();
+    const vote = vi.fn();
+    const done = vi.fn();
     function Browser() {
       const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
       return (
@@ -112,8 +112,7 @@ describe('shared Glass asset browser', () => {
           onToggle={(item) => setSelected([item])}
           onClear={() => setSelected([])}
           onAttach={attach}
-          onAllow={allow}
-          onDislike={dislike}
+          selectionVote={{ canAllow: true, onVote: vote, onDone: done }}
         />
       );
     }
@@ -131,11 +130,11 @@ describe('shared Glass asset browser', () => {
     fireEvent.click(select);
     expect(select).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Knight, Allowed' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thumbs down on the selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
     fireEvent.click(screen.getByRole('button', { name: 'Attach to chat' }));
-    expect(dislike).toHaveBeenCalledWith([knight]);
-    expect(allow).toHaveBeenCalledWith([knight]);
+    expect(vote).toHaveBeenCalledWith('avoid');
+    expect(done).toHaveBeenCalledOnce();
     expect(attach).toHaveBeenCalledWith([knight]);
     fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
     expect(select).toHaveAttribute('aria-pressed', 'false');
@@ -162,7 +161,7 @@ describe('shared Glass asset browser', () => {
           selected={[]}
           onToggle={onToggle}
           onClear={vi.fn()}
-          onAllow={onAllow}
+          onRestore={onAllow}
         />
       </GlassDialog>,
     );

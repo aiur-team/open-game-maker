@@ -187,8 +187,8 @@ it.each([
   );
   const router = renderAt(`/all/catalogue?browse=${category}&browse=lowpoly`, ['/all/catalogue']);
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
-  const filters = screen.getByRole('dialog', { name: 'Filter by pack' });
+  fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+  const filters = screen.getByRole('dialog', { name: 'Filter' });
   fireEvent.click(within(filters).getByRole('checkbox', { name: 'mini-dungeon' }));
   fireEvent.click(within(filters).getByRole('button', { name: 'Apply filters' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
@@ -314,7 +314,7 @@ it('keeps manual asset actions and returns to the copy without opening chat', as
   const tile = await screen.findByRole('button', { name: 'Select Orc' });
   await waitFor(() => expect(client.getQueryState(['games', 'game', 'branches'])?.status).toBe('success'));
   fireEvent.click(tile);
-  expect(screen.getByRole('button', { name: 'Allow the selection' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Thumbs up on the selection' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));

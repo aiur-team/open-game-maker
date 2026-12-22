@@ -1,0 +1,78 @@
+/* Colours are the work cards' approved cover gradients; each design draws over them. */
+.asset-browser-audio-art {
+  --asset-browser-art-light: color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent);
+  --asset-browser-art-faint: color-mix(in srgb, var(--ogm-ink-ink) 14%, transparent);
+  position: relative;
+  overflow: hidden;
+}
+.asset-browser-audio-art::before {
+  position: absolute;
+  inset: 0;
+  background: var(--asset-browser-art-design), var(--asset-browser-art-color);
+  content: '';
+}
+.asset-browser-audio-art[data-turn='1']::before {
+  scale: -1 1;
+}
+.asset-browser-audio-art[data-turn='2']::before {
+  scale: 1 -1;
+}
+.asset-browser-audio-art[data-turn='3']::before {
+  scale: -1 -1;
+}
+.asset-browser-audio-art[data-color='0'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-0);
+}
+.asset-browser-audio-art[data-color='1'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-1);
+}
+.asset-browser-audio-art[data-color='2'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-2);
+}
+.asset-browser-audio-art[data-color='3'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-3);
+}
+.asset-browser-audio-art[data-color='4'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-4);
+}
+.asset-browser-audio-art[data-color='5'] {
+  --asset-browser-art-color: var(--ogm-component-work-card-gradient-5);
+}
+/* Rings */
+.asset-browser-audio-art[data-design='0'] {
+  --asset-browser-art-design: repeating-radial-gradient(
+    circle at 82% 88%,
+    var(--asset-browser-art-light) 0 5%,
+    transparent 6% 14%
+  );
+}
+/* Rays */
+.asset-browser-audio-art[data-design='1'] {
+  --asset-browser-art-design: repeating-conic-gradient(
+    from 8deg at 14% 90%,
+    var(--asset-browser-art-light) 0 9deg,
+    transparent 10deg 20deg
+  );
+}
+/* Bands */
+.asset-browser-audio-art[data-design='2'] {
+  --asset-browser-art-design: linear-gradient(
+    155deg,
+    transparent 28%,
+    var(--asset-browser-art-light) 29% 42%,
+    transparent 43% 54%,
+    var(--asset-browser-art-faint) 55% 78%,
+    transparent 79%
+  );
+}
+/* Moons */
+.asset-browser-audio-art[data-design='3'] {
+  --asset-browser-art-design:
+    radial-gradient(circle at 70% 34%, var(--asset-browser-art-light) 0 24%, transparent 25%),
+    radial-gradient(circle at 22% 86%, var(--asset-browser-art-faint) 0 46%, transparent 47%);
+}
+/* Dots */
+.asset-browser-audio-art[data-design='4'] {
+  --asset-browser-art-design: radial-gradient(circle, var(--asset-browser-art-light) 0 30%, transparent 33%) 0 0 / 25%
+    25%;
+}

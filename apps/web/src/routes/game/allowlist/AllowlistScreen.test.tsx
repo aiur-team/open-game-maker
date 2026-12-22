@@ -123,7 +123,8 @@ it('keeps manual asset ratings available on a copy without opening chat', async 
   fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs down on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       '/api/v1/games/game/assets/allowlist/dislikes',
@@ -218,7 +219,8 @@ it('returns to the original editor slot after adding a music asset', async () =>
         url === '/api/catalog/browser' && !!init?.body && JSON.parse(String(init.body)).editorKind === 'music',
     ),
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   fireEvent.click(screen.getByRole('button', { name: 'Update room' }));
   finishSave(Response.json({ ok: true, sha: 'commit' }));
   const destination = new URL((await screen.findByTestId('destination')).textContent!, 'https://example.test');
@@ -337,7 +339,8 @@ it('shows only playable animations compatible with the returning editor slot', a
   expect(await screen.findByRole('button', { name: /^Own clips(?:,|$)/ }, { timeout: 15_000 })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Other model(?:,|$)/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Select Own clips' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   expect(await screen.findByTestId('returned')).toBeVisible();
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/game/assets/allowlist',

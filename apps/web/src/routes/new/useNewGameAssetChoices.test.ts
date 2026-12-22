@@ -1,28 +1,34 @@
 import { ScopeChoices } from '@ogm/contracts/browser';
 import { expect, it } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import type { SoundReview } from '../../components/asset-browser/AssetBrowser';
+import type { AssetBrowserItem } from '../../components/glass/asset-browser/types';
 import { newGameAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { assetPreferences, useNewGameAssetChoices } from './useNewGameAssetChoices';
 
 it('includes visual and sound choices, category reviews and note-only preferences in the planning brief', () => {
-  const at = '2026-12-20T07:49:36Z';
+  const rated = (item: AssetBrowserItem, review: Pick<SoundReview, 'kind' | 'note'>): SoundReview => ({
+    id: item.id,
+    name: item.name,
+    categoryPath: item.categoryPath,
+    ...review,
+    item,
+    at: '2026-12-20T07:49:36Z',
+    pending: false,
+  });
   const preferences = assetPreferences(
     [
       { id: 'hero', name: 'Hero' },
       { id: 'rain', name: 'Rain' },
     ],
     {
-      hero: { id: 'hero', name: 'Hero', kind: 'avoid', at, pending: false },
-      trees: {
-        id: 'category:visual/pixel/trees',
-        name: 'Trees',
-        categoryPath: ['visual', 'pixel', 'trees'],
-        kind: 'want',
-        at,
-        pending: false,
-      },
-      rain: { id: 'rain', name: 'Rain', note: 'For the forest', at, pending: false },
-      stone: { id: 'stone', name: 'Stone', note: 'Use for a bridge', at, pending: false },
+      hero: rated({ id: 'hero', name: 'Hero' }, { kind: 'avoid' }),
+      trees: rated(
+        { id: 'category:visual/pixel/trees', name: 'Trees', categoryPath: ['visual', 'pixel', 'trees'] },
+        { kind: 'want' },
+      ),
+      rain: rated({ id: 'rain', name: 'Rain' }, { note: 'For the forest' }),
+      stone: rated({ id: 'stone', name: 'Stone' }, { note: 'Use for a bridge' }),
     },
   );
   expect(preferences).toEqual([

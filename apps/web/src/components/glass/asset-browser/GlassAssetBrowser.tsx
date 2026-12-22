@@ -6,13 +6,15 @@ import { GlassToast } from '../GlassChrome';
 import { GlassSegmented } from '../GlassForms';
 import { activateGlassOnEnter } from '../activation';
 import { BrowserAssetCard, BrowserCategoryCard, BrowserDislikeSheet } from './AssetBrowserCards';
+import { AssetBrowserCardGroup } from './AssetBrowserCardGroup';
 import { AssetBrowserTracks } from './AssetBrowserTracks';
 import { AssetBrowserSelection } from './AssetBrowserSelection';
+import { AssetBrowserViewHead } from './AssetBrowserSelectAll';
 import { AssetBrowserReviewDialog } from './AssetBrowserReviewDialog';
-import { AssetBrowserFilterResults, AssetBrowserPackRail, AssetBrowserPackSheet } from './AssetBrowserPackFilter';
+import { AssetBrowserFacetRow } from './AssetBrowserFacetRow';
+import { AssetBrowserFilterResults, AssetBrowserFilterSheet, AssetBrowserPackRail } from './AssetBrowserPackFilter';
 import { AssetBrowserBreadcrumbs } from './AssetBrowserBreadcrumbs';
-import { categoryTitle } from './category-title';
-import type { AssetBrowserFacet, AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
+import type { AssetBrowserItem, AssetBrowserReview, GlassAssetBrowserProps } from './types';
 import './asset-browser.css';
 const scopeOptions = [
   { value: 'allowed', label: 'Allowed' },
@@ -24,23 +26,6 @@ const sortOptions = [
   { value: 'az', label: 'A–Z' },
   { value: 'za', label: 'Z–A' },
 ];
-
-function FacetRow({ facet, categoryLabels }: { facet: AssetBrowserFacet; categoryLabels?: boolean }) {
-  return (
-    <div
-      className="asset-browser-facets"
-      role="group"
-      aria-label={categoryLabels ? categoryTitle(facet.label) : facet.label}
-    >
-      {facet.icon && <CatalogueIcon name={facet.icon === 'view' ? 'layers' : 'camera'} size={20} />}
-      {facet.options.map((option) => (
-        <GlassButton key={option.id} size="sm" aria-pressed={option.selected} onClick={option.onClick}>
-          {categoryLabels ? categoryTitle(option.label) : option.label}
-        </GlassButton>
-      ))}
-    </div>
-  );
-}
 
 export function GlassAssetBrowser({
   surface = 'catalogue',
@@ -57,8 +42,10 @@ export function GlassAssetBrowser({
   siblings,
   trackReview,
   itemReview,
+  view,
   reviewQueue,
   reviewTotals,
+  ratings,
   draftReviews,
   onSelectionNote,
   onReviewOpen,
@@ -68,9 +55,8 @@ export function GlassAssetBrowser({
   selected,
   onToggle,
   onClear,
-  onAllow,
-  onRestore = onAllow,
-  onDislike,
+  selectionVote,
+  onRestore,
   onAttach,
   onOpenAsset,
   loadWaveform,
@@ -78,8 +64,8 @@ export function GlassAssetBrowser({
   notice,
   footer,
 }: GlassAssetBrowserProps) {
-  const [showPacks, setShowPacks] = useState(false);
-  const closePacks = useCallback(() => setShowPacks(false), []);
+  const [showFilter, setShowFilter] = useState(false);
+  const closeFilter = useCallback(() => setShowFilter(false), []);
   const filterRef = useRef<HTMLButtonElement>(null);
   const [disliked, setDisliked] = useState<AssetBrowserItem>();
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
@@ -93,7 +79,6 @@ export function GlassAssetBrowser({
   const focusBreadcrumb = useRef(false);
   const pathKey = breadcrumbs.map(({ id }) => id).join('/');
   const activePacks = packs?.options.filter((option) => option.selected).length ?? 0;
-  const attachPrimary = surface === 'drawer' || !onAllow || !!onSelectionNote;
   useLayoutEffect(() => {
     const nav = crumbRef.current;
     if (nav) {
@@ -104,29 +89,19 @@ export function GlassAssetBrowser({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [pathKey]);
 
-  const hasReviews = draftReviews && !!reviewTotals && !!(reviewTotals.up + reviewTotals.down);
-  const groupCards = (group: NonNullable<GlassAssetBrowserProps['featured']>) => (
-    <section key={group.id} className="asset-browser-group" aria-label={group.label}>
-      {group.label && (
-        <h3 className="asset-browser-pack">
-          {group.label} <span>{group.items.length}</span>
-        </h3>
-      )}
-      <div className="asset-browser-grid">
-        {group.items.map((item) => (
-          <BrowserAssetCard
-            key={item.id}
-            item={item}
-            selected={selectedIds.has(item.id)}
-            onToggle={() => onToggle(item)}
-            onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
-            onDisliked={() => setDisliked(item)}
-            review={itemReview?.(item)}
-            onReview={openReview}
-          />
-        ))}
-      </div>
-    </section>
+  const hasReviews =
+    draftReviews && !!reviewTotals && reviewTotals.up + reviewTotals.down + (reviewTotals.notes ?? 0) > 0;
+  const assetCard = (item: AssetBrowserItem) => (
+    <BrowserAssetCard
+      key={item.id}
+      item={item}
+      selected={selectedIds.has(item.id)}
+      onToggle={() => onToggle(item)}
+      onOpen={onOpenAsset ? () => onOpenAsset(item) : undefined}
+      onDisliked={() => setDisliked(item)}
+      review={itemReview?.(item)}
+      onReview={openReview}
+    />
   );
 
   return (
@@ -164,26 +139,26 @@ export function GlassAssetBrowser({
                 }}
               />
             )}
-            {siblings && <FacetRow facet={siblings} categoryLabels />}
-            {facet && <FacetRow facet={facet} />}
+            {siblings && <AssetBrowserFacetRow facet={siblings} categoryLabels />}
+            {facet && <AssetBrowserFacetRow facet={facet} />}
             {packs && <AssetBrowserPackRail filter={packs} />}
           </aside>
         )}
         <div className="asset-browser-column">
           <div className="asset-browser-nav">
             <AssetBrowserBreadcrumbs breadcrumbs={breadcrumbs} navRef={crumbRef} pathKey={pathKey} />
-            {(packs || sort) && (
+            {(packs || siblings || sort) && (
               <div className="asset-browser-tools">
-                {packs && (
+                {(packs || siblings) && (
                   <GlassOrb
                     ref={filterRef}
                     size="sm"
                     aria-haspopup="dialog"
-                    aria-label={activePacks ? `Filter by pack, ${activePacks} selected` : 'Filter by pack'}
-                    aria-expanded={showPacks}
-                    aria-pressed={showPacks}
-                    disabled={!packs.options.length}
-                    onClick={() => setShowPacks(true)}
+                    aria-label={activePacks ? `Filter, ${activePacks} selected` : 'Filter'}
+                    aria-expanded={showFilter}
+                    aria-pressed={showFilter}
+                    disabled={!siblings && !packs?.options.length}
+                    onClick={() => setShowFilter(true)}
                   >
                     <CatalogueIcon name="filter" />
                     {activePacks > 0 && <span className="asset-browser-filter-indicator" />}
@@ -207,15 +182,19 @@ export function GlassAssetBrowser({
               </div>
             )}
           </div>
-          {facet && <FacetRow facet={facet} />}
+          {facet && <AssetBrowserFacetRow facet={facet} />}
           <div
             className="asset-browser-body"
             ref={bodyRef}
             data-selection={!!(selected.length || reviewQueue?.count || hasReviews)}
           >
-            {packs && <AssetBrowserFilterResults filter={packs} />}
+            {view ? (
+              <AssetBrowserViewHead view={view} onReview={openReview} />
+            ) : (
+              packs && <AssetBrowserFilterResults filter={packs} />
+            )}
             {status}
-            {featured && groupCards(featured)}
+            {featured && <AssetBrowserCardGroup oneRow group={featured} renderCard={assetCard} />}
             {Boolean(categories?.length) && (
               <div className="asset-browser-grid">
                 {categories?.map((category) => (
@@ -231,7 +210,9 @@ export function GlassAssetBrowser({
                 ))}
               </div>
             )}
-            {groups?.map(groupCards)}
+            {groups?.map((group) => (
+              <AssetBrowserCardGroup key={group.id} group={group} renderCard={assetCard} />
+            ))}
             {Boolean(tracks?.length) && tracks && (
               <AssetBrowserTracks
                 key={pathKey}
@@ -255,14 +236,13 @@ export function GlassAssetBrowser({
           selected,
           reviewQueue,
           reviewTotals,
+          ratings,
           draftReviews,
           onClear,
-          onDislike,
-          onAllow,
+          selectionVote,
           onSelectionNote,
           onAttach,
           audioLayout,
-          attachPrimary,
           openReview,
         }}
       />
@@ -281,7 +261,9 @@ export function GlassAssetBrowser({
           }
         />
       )}
-      {showPacks && packs && <AssetBrowserPackSheet filter={packs} trigger={filterRef} onClose={closePacks} />}
+      {showFilter && (packs || siblings) && (
+        <AssetBrowserFilterSheet packs={packs} siblings={siblings} trigger={filterRef} onClose={closeFilter} />
+      )}
       {review && (
         <AssetBrowserReviewDialog review={review.details} anchor={review.anchor} onClose={() => setReview(undefined)} />
       )}
