@@ -8,11 +8,15 @@ import { bridgeState } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
-/* The two rows that share a line, and the last row (Kevin, 2026-12-22, #3827). */
-for (const [mode, half, last] of [
-  ['loading', 'Join', 'Sign out'],
-  ['play', 'Join', 'Invite'],
-  ['edit', 'Share this moment', 'Sign out'],
+/*
+ * The two rows that share a line, and the last row (Kevin, 2026-12-22, #3827). The game goes on running under its own
+ * pages, and there the button still opens the menu of the page.
+ */
+for (const [mode, path, half, last] of [
+  ['loading', '/g/game?test', 'Join', 'Sign out'],
+  ['play', '/g/game?test', 'Join', 'Invite'],
+  ['edit', '/g/game?mode=edit&test', 'Share this moment', 'Sign out'],
+  ['versions', '/g/game/versions?test', 'Join', 'Sign out'],
 ] as const) {
   test(`More opens downward and shows every row in ${mode}`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport itself');
@@ -23,8 +27,9 @@ for (const [mode, half, last] of [
     await installFrameAssetApi(page);
     await page.setViewportSize({ width: 390, height: 844 });
     if (mode === 'loading') await page.route('**/api/v1/artifacts/bytes/**', () => {});
-    await page.goto(mode === 'edit' ? '/g/game?mode=edit&test' : '/g/game?test');
-    if (mode === 'play') await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
+    await page.goto(path);
+    if (mode === 'play' || mode === 'versions')
+      await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     const panel = page.locator('.mf-panel:visible');
     const hidden = () =>
