@@ -12,6 +12,14 @@
     "./core-pin": {
       "types": "./dist/core-pin.d.ts",
       "default": "./dist/core-pin.js"
+    },
+    "./core-pin-build": {
+      "types": "./dist/core-pin-build.d.ts",
+      "default": "./dist/core-pin-build.js"
+    },
+    "./core-pin-record": {
+      "types": "./dist/core-pin-record.d.ts",
+      "default": "./dist/core-pin-record.js"
     }
   },
   "files": [

@@ -23,6 +23,7 @@ import { assertGameListable } from '../games/listing.js';
 import { registrationSlug } from '../games/register.js';
 import { validateRegistrationDescription } from '../games/registration-description.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
+import { hasPendingOperatorRelease } from './publish.js';
 
 type Plan = RepositoryRebindPlan;
 type Request = z.infer<typeof RepositoryRebindRequestSchema>;
@@ -100,7 +101,8 @@ function requireQuiescent(db: Db, gameId: string): void {
     .from(schema.builds)
     .where(and(eq(schema.builds.gameId, gameId), eq(schema.builds.status, 'building')))
     .get();
-  if (activeJob || draft || build) throw new HttpError(409, 'rebind_game_busy');
+  if (activeJob || draft || build || hasPendingOperatorRelease(db, eq(schema.games.id, gameId)))
+    throw new HttpError(409, 'rebind_game_busy');
 }
 
 function targetDaemon(db: Db, slug: string, target: Plan['target']) {

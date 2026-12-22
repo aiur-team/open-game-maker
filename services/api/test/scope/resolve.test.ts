@@ -1,12 +1,12 @@
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { ticketForScopeTarget } from '../../src/scope/resolve.js';
+import { migratedDb } from '../migrated-db.js';
 
 describe('ticketForScopeTarget', () => {
   it('returns the filed ticket for the matching scope target and null otherwise', () => {
-    const { db, sqlite } = openDb(':memory:');
-    migrate({ sqlite });
+    const { db } = migratedDb();
     const at = '2026-11-01T18:00:00.000Z';
     db.insert(schema.games)
       .values({
