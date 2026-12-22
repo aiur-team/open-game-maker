@@ -35,6 +35,6 @@ export const scopeTransport: ScopeTransport = {
       method: 'POST',
       json: { ...(text ? { text } : {}), ...(attachments ? { attachments } : {}) },
     }),
-  // A scope session always creates a fresh draft and chat job, so its initial greeting is new too.
+  // A page reads its whole conversation from the start, so even the initial greeting is new to it.
   subscribe: (jobId, onMessage) => subscribeChat(jobId, 0, (message) => onMessage(message, true)),
 };

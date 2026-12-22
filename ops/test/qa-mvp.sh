@@ -92,15 +92,19 @@ assert_grep 'skip qa-phone-performance: preview superseded' "$OGM_QA_ROOT/mvp/${
 if "$mvp" "$sha" --repo "$checkout" > "$scratch/run.out"; then fail 'failed and unchecked items must not exit 0'; fi
 report=$OGM_QA_ROOT/mvp/${sha:0:12}/report.md
 for line in '- pass session' '- unchecked catalogue: qa catalogue-check: deployment identity unavailable' '- unchecked blobs' '- fail goblin-cellar' '- pass chat-executor' \
-  '- pass chat-editor' '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
+  '- pass chat-editor' '- pass chat-game' '- pass chat-delayed-reply' '- pass chat-finished-task' '- pass chat-new-game' \
+  '- unchecked chat-ticket: set OGM_QA_MVP_CHAT_TICKET' '- pass voice-chromium' \
   '- pass voice-webkit' '- fail new-game: qa new-game-e2e: set OGM_INSTANCE_REPO' '- unchecked create-edit-play' \
-  '- pass voice-executor' '- unchecked chat-delayed-reply' '- unchecked blobs-online' '- unchecked first-playable' \
+  '- pass voice-executor' "- unchecked chat-open-task: by hand: ops/bin/ogm-qa-chat-session && gm qa chat-e2e ticket --sha $sha --open-job latest" '- unchecked blobs-online' '- unchecked first-playable' \
   '- fail post-deploy' 'exit=0 qa-phone-performance' 'exit=1 qa-paid-apis' 'exit=0 qa-app-routes' \
   'exit=0 qa-test-games' 'exit=0 qa-review-creator-e2e'; do
   assert_grep "$line" "$report"
 done
 assert_grep 'gm qa voice-e2e --browser webkit --origin https://host.tailnet.test:8444 --sha '"$sha" "$OGM_TEST_CALLS"
-assert_grep "gm qa chat-e2e editor --sha $sha --game g_qa" "$OGM_TEST_CALLS"
+for chat in "editor --sha $sha --game g_qa" "game --sha $sha --game g_qa" "editor --slow-reply --sha $sha --game g_qa" \
+  "ticket --terminal-job latest --sha $sha --game g_qa" "new-game --sha $sha"; do
+  assert_grep "gm qa chat-e2e $chat" "$OGM_TEST_CALLS"
+done
 assert_grep 'chat-session ' "$OGM_TEST_CALLS"
 assert_grep "gm qa new-game-e2e --preflight --sha $sha" "$OGM_TEST_CALLS"
 assert_grep "gm qa voice-e2e --target executor --origin https://host.tailnet.test:8444 --sha $sha" "$OGM_TEST_CALLS"

@@ -35,6 +35,8 @@ import {
   type ChatRow,
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
+import { answerTask } from '../game-conversation/task-turns.js';
+import { allowsMeteredDispatch } from '../gameplay/policy.js';
 import { getNarrationRenderer } from '../narration/render.js';
 import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
@@ -327,7 +329,13 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    return c.json(await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment)), 201);
+    // Playing never spends model time, so a message from a game's own page is delivered but gets no answer here.
+    const answering = allowsMeteredDispatch(c)
+      ? answerTask(deps, requirePrincipal(c, ['user']).userId, row)
+      : undefined;
+    const message = await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment));
+    // `answering` is the id of the reply on its way, so the chat can show one is coming.
+    return c.json({ ...message, ...(answering ? { answering } : {}) }, 201);
   });
 
 /**
