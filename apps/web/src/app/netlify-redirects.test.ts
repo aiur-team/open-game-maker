@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { RESERVED_GAME_SLUGS } from '@ogm/contracts/browser';
+
 import { BYTE_ROUTES, checkRedirects, renderRedirects } from '../../tools/redirects.mjs';
 
 describe('Netlify _redirects', () => {
@@ -19,12 +21,32 @@ describe('Netlify _redirects', () => {
         '/api/v1/artifacts/preview-bytes/*  /404  404!\n' +
         '/api/v1/artifacts/media/*  /404  404!\n' +
         '/api/v1/artifacts/blob/*  /404  404!\n' +
-        '/blobs/*  /404  404!\n' +
+        '/blobs/sha256/*  /404  404!\n' +
         '/api/*  https://api.example.test:8443/api/:splat  200\n' +
         '/auth/*  https://api.example.test:8443/auth/:splat  200\n' +
         '/*  /index.html  200\n',
     );
     expect(checkRedirects(rules)).toBe(rules);
+  });
+
+  it('leaves a game’s short address to the app, whatever the game is called', () => {
+    const rules = renderRedirects('https://app.example.test', [], 'https://api.example.test')
+      .split('\n')
+      .map((line) => line.split(/\s+/u))
+      .filter(([from]) => from!.startsWith('/'));
+    // Netlify's first matching rule wins, and its `/*` at the end also stands for nothing: `/blobs/*` takes `/blobs`.
+    const target = (path: string) =>
+      rules
+        .find(([from]) => `${path}/`.startsWith(from!.replace(/\*$/u, '')))!
+        .slice(1)
+        .join(' ');
+    // The first word of every rule is a name a later game could ask for, unless the API never hands it out.
+    const names = rules.map(([from]) => from!.split('/')[1]!).filter((name) => !RESERVED_GAME_SLUGS.has(name));
+    expect(names).toContain('blobs');
+    for (const name of [...names.filter((name) => name !== '*'), 'a-later-game'])
+      for (const path of [`/${name}`, `/${name}/play`, `/${name}/edit`, `/${name}/review/12`])
+        expect(target(path), path).toBe('/index.html 200');
+    expect(target('/blobs/sha256/0')).toBe('/404 404!');
   });
 
   it('refuses a _redirects file that would carry asset bytes or other paths through Netlify', () => {

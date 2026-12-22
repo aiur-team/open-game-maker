@@ -8,6 +8,9 @@ import { clearViewAs } from './view-as';
 
 export const REPO_VISIBILITY_KEY = 'ogm.repoVisibility';
 export const AUTH_REQUEST_TIMEOUT_MS = 30_000;
+/** Shorter, because no page opens before it is known who is signed in. */
+export const SESSION_TIMEOUT_MS = 15_000;
+export const SESSION_RETRY_MS = 1_000;
 
 export const authClient = createAuthClient({
   baseURL: apiOrigin || window.location.origin,
@@ -33,8 +36,12 @@ export async function getAuthCapabilities(): Promise<AuthCapabilities> {
 
 export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input.toString(), window.location.origin);
+  const own = url.origin === (apiOrigin || window.location.origin);
+  const method = input instanceof Request ? input.method : (init.method ?? 'GET');
+  // Who is signed in is asked once more after a second, as the app's other questions are: one lost request is not a gap.
+  const sessionCheck = own && url.pathname === '/auth/get-session' && method === 'GET';
   const retryable =
-    url.origin === (apiOrigin || window.location.origin) &&
+    own &&
     [
       '/auth/providers',
       '/auth/sign-in/magic-link',
@@ -45,32 +52,29 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
     const controller = new AbortController();
     const timeout = window.setTimeout(
       () => controller.abort(new DOMException('Request timed out.', 'TimeoutError')),
-      AUTH_REQUEST_TIMEOUT_MS,
+      sessionCheck ? SESSION_TIMEOUT_MS : AUTH_REQUEST_TIMEOUT_MS,
     );
     const abort = () => controller.abort(init.signal?.reason);
     if (init.signal?.aborted) abort();
     else init.signal?.addEventListener('abort', abort, { once: true });
     try {
-      return await fetch(input instanceof Request ? input.clone() : input, {
+      const response = await fetch(input instanceof Request ? input.clone() : input, {
         ...init,
         credentials: 'include',
         signal: controller.signal,
       });
+      if (attempt || !sessionCheck || response.status < 500) return response;
     } catch (error) {
-      if (
-        attempt ||
-        !retryable ||
-        init.signal?.aborted ||
-        !(
-          controller.signal.aborted ||
-          (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError')
-        )
-      )
-        throw error;
+      const tookTooLong = controller.signal.aborted;
+      const aborted =
+        tookTooLong || (typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError');
+      const askAgain = sessionCheck ? !tookTooLong : retryable && aborted;
+      if (attempt || init.signal?.aborted || !askAgain) throw error;
     } finally {
       window.clearTimeout(timeout);
       init.signal?.removeEventListener('abort', abort);
     }
+    if (sessionCheck) await new Promise((resolve) => window.setTimeout(resolve, SESSION_RETRY_MS));
   }
 }
 

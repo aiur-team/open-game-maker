@@ -31,6 +31,8 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
   });
   const data = feed.isFetchedAfterMount && feed.isSuccess ? feed.data : undefined;
   const loading = !feed.isFetchedAfterMount || (data?.stills.length === 0 && data.pending > 0);
+  // Without a still there is nothing to show, and the board has no card that says so.
+  if (!loading && data?.stills.length === 0) return null;
   return (
     <section className="ticket-section" aria-label="Visual updates">
       <h3 className="section-title">Visual updates</h3>
@@ -48,12 +50,6 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
           <GlassButton size="sm" className="btn sm" onClick={() => void feed.refetch()}>
             Try again
           </GlassButton>
-        </div>
-      )}
-      {!loading && data?.stills.length === 0 && (
-        <div className="ogm-glass-pane pane state-message">
-          <h4>No visual updates yet</h4>
-          <p>Stills from this request will appear here.</p>
         </div>
       )}
       {data && data.stills.length > 0 && (

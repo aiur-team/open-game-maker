@@ -126,8 +126,8 @@ it('keeps sibling reviews independently selectable and answers their own Command
     expect.objectContaining({ json: expect.objectContaining({ option_id: 'approved', version: 1 }) }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Close conversation' }));
+  // The answered review steps aside by itself: the sibling is up without a tap on Next.
   expect(screen.getByText('1 left')).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   fireEvent.click(screen.getByRole('button', { name: 'Looks good' }));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5000);
