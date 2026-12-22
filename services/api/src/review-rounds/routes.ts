@@ -37,26 +37,22 @@ export default new Hono<ApiBindings>()
     const raw = c.req.query('url') ?? '';
     if (raw.length > 2048 || !URL.canParse(raw)) throw new HttpError(400, 'invalid_play_url');
     const asked = new URL(raw);
-    if (!isTrustedAppOrigin(deps.config, asked.origin)) throw new HttpError(400, 'invalid_play_url');
+    if (!isTrustedAppOrigin(deps.config, asked.origin) || asked.username || asked.password || asked.hash)
+      throw new HttpError(400, 'invalid_play_url');
     /* The private preview is this app at its other address: a link stored there opens the same build. */
     const target = new URL(`${new URL(deps.config.appOrigin).origin}${asked.pathname}${asked.search}`);
     const gamePath = `/g/${encodeURIComponent(game.id)}`;
     const livePrefix = game.slug ? `/live/${encodeURIComponent(game.slug)}/` : '';
     const playPath = game.slug ? `/play/${encodeURIComponent(game.slug)}` : '';
-    if (
-      asked.username ||
-      asked.password ||
-      asked.hash ||
-      !(
-        target.pathname === gamePath ||
-        target.pathname === `${gamePath}/play` ||
-        target.pathname === `${gamePath}/review-play-test` ||
-        target.pathname === playPath ||
-        (livePrefix &&
-          target.pathname.startsWith(livePrefix) &&
-          /^[1-9]\d{0,15}$/u.test(target.pathname.slice(livePrefix.length)))
-      )
-    )
+    if (!(
+      target.pathname === gamePath ||
+      target.pathname === `${gamePath}/play` ||
+      target.pathname === `${gamePath}/review-play-test` ||
+      target.pathname === playPath ||
+      (livePrefix &&
+        target.pathname.startsWith(livePrefix) &&
+        /^[1-9]\d{0,15}$/u.test(target.pathname.slice(livePrefix.length)))
+    ))
       throw new HttpError(400, 'invalid_play_url');
     c.header('Cache-Control', 'no-store');
     if (livePrefix && target.pathname.startsWith(livePrefix)) {
