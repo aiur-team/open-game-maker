@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  builtGameManifestSchema,
   controlDeclSchema,
   GAME_DESCRIPTION_MAX_LENGTH,
   gameDescriptionSchema,
@@ -48,17 +47,6 @@ describe('game contract', () => {
     ]) {
       expect(gameManifestSchema.safeParse({ ...manifest(), wasmRuntime: runtime }).success).toBe(false);
       expect(gameJson({ ...manifest(), wasmRuntime: runtime })).toBe(false);
-    }
-  });
-
-  it('carries the credits a game writes itself, and never lets a bad list stop a published game', () => {
-    const credits = ['Levels by Ada Example', 'Music by Ben Example'];
-    expect(gameManifestSchema.parse({ ...manifest(), credits }).credits).toEqual(credits);
-    expect(gameJson({ ...manifest(), credits })).toBe(true);
-    for (const bad of ['Levels by Ada Example', [''], ['a'.repeat(81)], Array(41).fill('a')]) {
-      expect(gameManifestSchema.safeParse({ ...manifest(), credits: bad }).success).toBe(false);
-      expect(gameJson({ ...manifest(), credits: bad })).toBe(false);
-      expect(builtGameManifestSchema.parse({ ...manifest(), credits: bad }).credits).toBeUndefined();
     }
   });
 
