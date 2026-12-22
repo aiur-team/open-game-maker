@@ -8,9 +8,9 @@ export function TextRow({ message }: { message: StreamedChatMessage }) {
     <GlassChatMessage
       tone={message.actor === 'creator' ? 'self' : message.actor}
       className={`build-chat-row text ${message.actor}`}
+      text={message.text}
       data-optimistic={message.optimistic || undefined}
     >
-      {message.text ? <p>{message.text}</p> : null}
       {attachments.length > 0 ? (
         <ul className="build-chat-attachments">
           {attachments.map(({ id, name }) => (
