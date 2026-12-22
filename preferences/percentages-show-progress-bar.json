@@ -1,0 +1,15 @@
+{
+  "id": "percentages-show-progress-bar",
+  "date": "2026-12-16",
+  "quote": "i don’t like dollar button. percentages should always show a progress bar",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2158#issuecomment-7782944366",
+  "scope": "role:ui",
+  "topic": "ui-percentage-progress-bar",
+  "value": "what-is-left-in-percent-always-carries-its-bar",
+  "owner_ticket": 2158,
+  "check": {
+    "kind": "review-only",
+    "reason": "Which percentages a screen shows depends on its data, so a reviewer checks that each allowance on it has a bar."
+  },
+  "status": "active"
+}
