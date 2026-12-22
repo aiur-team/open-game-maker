@@ -1,5 +1,12 @@
 // `assetOrigin` alone is the proxied public app (#3305): /api and /auth through the app host, bytes on their own origin.
-export type DirectApiFixture = { origin?: string; cookieDomain?: string; previewOrigin?: string; assetOrigin?: string };
+export type DirectApiFixture = {
+  origin?: string;
+  cookieDomain?: string;
+  previewOrigin?: string;
+  assetOrigin?: string;
+  google?: boolean;
+};
+export const GOOGLE_CLIENT_ID = 'client-id.apps.googleusercontent.com';
 
 export function setBrowserSystemEnv(scratch: string, appOrigin: string, directApi?: DirectApiFixture): () => void {
   const overrides: Record<string, string> = {
@@ -9,8 +16,8 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
     OGM_WS_TOKEN_SECRET: 'local-test-websocket-secret-0123456789',
     OGM_ALLOWED_EMAILS: 'player@example.test,peer@example.test',
     OGM_MAINTAINER_EMAILS: '',
-    GOOGLE_CLIENT_ID: '',
-    GOOGLE_CLIENT_SECRET: '',
+    GOOGLE_CLIENT_ID: directApi?.google ? GOOGLE_CLIENT_ID : '',
+    GOOGLE_CLIENT_SECRET: directApi?.google ? 'client-secret' : '',
     SMTP_URL: '',
     SMTP_FROM: '',
     OGM_PUBLIC_API_ORIGIN: directApi?.origin ?? '',

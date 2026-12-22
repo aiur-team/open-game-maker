@@ -1,12 +1,15 @@
+import type { CSSProperties } from 'react';
+
 import { editorItems, type GameManifest } from '@ogm/contracts/browser';
 
 import type { PagePoint } from '../canvas-view';
 import { useEditorShell, type EditorShell } from '../shell';
 import { arenaThings } from './arena-things';
 import { levelThings } from './level-things';
+import { useScenePieces } from './scene-things';
 
-/** Something placed on the canvas, and which of the boards' two handles it has. */
-export type PlacedThing = { id: string; label: string; moves: boolean; turns: boolean };
+/** Something placed on the canvas, and which of the boards' two handles it has. A piece of a map scene is its asset. */
+export type PlacedThing = { id: string; label: string; moves: boolean; turns: boolean; asset?: string };
 
 /** Something in the creator's hand. */
 export type Held<Change> = {
@@ -29,6 +32,19 @@ export type PlacedThings = {
   turn(id: string): Held<number>;
 };
 
+/** The things with what is selected of them. */
+export type CanvasThings = PlacedThings & {
+  selection: readonly string[];
+  select(ids: readonly string[]): void;
+  readOnly: boolean;
+  /** An open map says itself which thing is at a page point, which are between two, and where one's `.ent` is. */
+  map?: {
+    at(point: PagePoint): string | undefined;
+    between(from: PagePoint, to: PagePoint): readonly string[];
+    box(id: string): CSSProperties | undefined;
+  };
+};
+
 const NOTHING: PlacedThings = {
   ids: [],
   thing: () => undefined,
@@ -37,11 +53,28 @@ const NOTHING: PlacedThings = {
   turn: () => ({ to: () => {}, drop: () => {}, cancel: () => {} }),
 };
 
-/** What the tools act on: the things in the open arena, which a level's test chip opens too, or the level's own. */
-export function usePlacedThings(): PlacedThings {
+/** Selects things, here and in the running game. */
+export function useSelect() {
+  const { editor, sessionStore } = useEditorShell();
+  return (ids: readonly string[]) => {
+    sessionStore.getState().setSelection(ids);
+    editor.frame?.select(ids);
+  };
+}
+
+/**
+ * What the tools act on: the pieces of the open map scene, the things in the open arena, which a level's test chip opens
+ * too, or the level's own.
+ */
+export function usePlacedThings(): CanvasThings {
   const shell = useEditorShell();
-  if (shell.editor.arena?.active) return arenaThings(shell);
-  return shell.category?.canvas === 'level' ? levelThings(shell) : NOTHING;
+  const pieces = useScenePieces();
+  const select = useSelect();
+  if (pieces) return pieces;
+  const { arena, session } = shell.editor;
+  const level = shell.category?.canvas === 'level' ? levelThings(shell) : NOTHING;
+  const things = arena?.active ? arenaThings(shell) : level;
+  return { ...things, select, selection: session.selection, readOnly: session.readOnly };
 }
 
 /** The label of the card a thing was placed from. An id is unique in its category only, so the open one goes first. */
