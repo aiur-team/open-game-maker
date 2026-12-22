@@ -11,6 +11,7 @@
 // printed. exit 0 it plays; 1 it does not; 64 bad usage.
 import { resolve } from 'node:path';
 import process from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL, URL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -19,6 +20,10 @@ import { chromium } from 'playwright';
 
 const OPEN_MS = 150_000;
 const STEP_MS = 30_000;
+/** The whole check. A deploy waits for it, so it may never hang. */
+const LIMIT_MS = 8 * 60_000;
+/** How long a file that has begun to arrive may still take before its size counts as zero. */
+const SETTLE_MS = 10_000;
 /** "Try again" stays this long before it counts: the app retries a slow start once by itself. */
 const FAILED_MS = 8_000;
 /** The least of the picture that one input has to change, and how far above the game's own movement. */
@@ -82,7 +87,7 @@ function watch(page) {
   return {
     files,
     async bytes() {
-      await Promise.all(settled);
+      await Promise.race([Promise.all(settled), delay(SETTLE_MS)]);
       return files.reduce((sum, file) => sum + file.bytes, 0);
     },
     failure(what) {
@@ -190,30 +195,44 @@ async function checkDelivery(seen, openAgain, say) {
 }
 
 /** Throws on the first thing a player would notice. `say` gets one line per step. */
-export async function checkGame({ origin, game, cookie, taps = [], delivery, launch, context: extra, openMs, say }) {
+export async function checkGame({ say, launch, limitMs = LIMIT_MS, ...options }) {
   const browser = await chromium.launch(launch);
+  let last = 'the start';
+  let stuck = false;
+  // Closing the browser ends whatever still waits for it.
+  const limit = setTimeout(() => {
+    stuck = true;
+    void browser.close();
+  }, limitMs);
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
-      serviceWorkers: 'block',
-      ...extra,
-    });
-    context.setDefaultTimeout(STEP_MS);
-    await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
-    const page = await context.newPage();
-    const seen = watch(page);
-    const open = () => openGame(page, `${origin}/g/${encodeURIComponent(game)}`, openMs ?? OPEN_MS, seen.failure);
-    say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
-    const picture = page.locator('.game-frame');
-    await pressTaps(page, picture, taps, seen.failure);
-    await playGame(page, picture, seen.failure, say);
-    const bytes = await seen.bytes();
-    const from = Object.entries(Object.groupBy(seen.files, ({ url }) => url.origin));
-    say(`files: ${from.map(([o, list]) => `${list.length} from ${o}`).join(', ') || 'none'} (${megabytes(bytes)})`);
-    if (delivery) await checkDelivery(seen, open, say);
+    await runCheck(browser, { ...options, say: (line) => say((last = line)) });
+  } catch (error) {
+    throw stuck ? new Error(`the check got stuck after "${last}"`) : error;
   } finally {
+    clearTimeout(limit);
     await browser.close();
   }
+}
+
+async function runCheck(browser, { origin, game, cookie, taps = [], delivery, context: extra, openMs, say }) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    serviceWorkers: 'block',
+    ...extra,
+  });
+  context.setDefaultTimeout(STEP_MS);
+  await context.addCookies([{ ...cookie, url: origin, httpOnly: true, secure: true, sameSite: 'Lax' }]);
+  const page = await context.newPage();
+  const seen = watch(page);
+  const open = () => openGame(page, `${origin}/g/${encodeURIComponent(game)}`, openMs ?? OPEN_MS, seen.failure);
+  say(`PASS the game opens (${Math.round((await open()) / 1000)} s)`);
+  const picture = page.locator('.game-frame');
+  await pressTaps(page, picture, taps, seen.failure);
+  await playGame(page, picture, seen.failure, say);
+  const bytes = await seen.bytes();
+  const from = Object.entries(Object.groupBy(seen.files, ({ url }) => url.origin));
+  say(`files: ${from.map(([o, list]) => `${list.length} from ${o}`).join(', ') || 'none'} (${megabytes(bytes)})`);
+  if (delivery) await checkDelivery(seen, open, say);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
