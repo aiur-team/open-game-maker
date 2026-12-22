@@ -17,28 +17,19 @@ import { usePlaceTarget } from '../place/target';
 import { EDITOR_TOOLS, useEditorShell } from '../shell';
 import { MoveHandle, TurnHandle } from './Handles';
 import { useHand, useSpaceHand } from './hand';
-import { usePlacedThings, type PlacedThings } from './placed-things';
+import { useMapTools } from './map-tools';
+import { usePlacedThings, type CanvasThings } from './placed-things';
 import { usePress, type Drag, type Press } from './press';
 
 const overTrash = ({ x, y }: PagePoint) =>
   document.elementFromPoint?.(x, y)?.closest('[data-editor-tool="trash"]') != null;
 
-/** Selects things, here and in the running game. */
-export function useSelect() {
-  const { editor, sessionStore } = useEditorShell();
-  return (ids: readonly string[]) => {
-    sessionStore.getState().setSelection(ids);
-    editor.frame?.select(ids);
-  };
-}
-
 /**
  * Properties are open for the one selected thing: on desktop for whatever is selected (V2CellarArenaDesktop), elsewhere
  * once Edit opened them. They close with it.
  */
-function useProperties({ thing: find }: PlacedThings) {
-  const { editor, openProperties, size, thing: open } = useEditorShell();
-  const { selection } = editor.session;
+function useProperties({ selection, thing: find }: CanvasThings) {
+  const { openProperties, size, thing: open } = useEditorShell();
   const selected = selection.length === 1 ? find(selection[0])?.id : undefined;
   const show = (id: string | undefined, edit = false) => {
     const thing = find(id);
@@ -51,31 +42,44 @@ function useProperties({ thing: find }: PlacedThings) {
   return show;
 }
 
-/** The four tools' work on the canvas, over the running game and under the navs. */
+/** The four tools' work on the canvas, over the running game or an open map scene and under the navs. */
 export function CanvasTools() {
   const { editor, tool } = useEditorShell();
   const things = usePlacedThings();
-  const { arena, frame, session } = editor;
+  const { arena, frame } = editor;
   useFollowed(frame, things.ids, arena?.watch);
   useSpaceHand();
-  const selected = session.selection.flatMap((id) => things.thing(id) ?? []);
+  const selected = things.selection.flatMap((id) => things.thing(id) ?? []);
   /* A card in hand has the canvas. A test's has no surface of its own. */
   const card = usePlaceTarget()?.card !== undefined;
   const only = selected.length === 1 && tool === 'select' && !card ? selected[0] : undefined;
   const carry = useCarry(things);
+  const focusable = !card && !arena?.focusSuspended;
+  const handles = only && (
+    <>
+      {only.moves ? <MoveHandle carry={(at) => carry([only.id], at)} /> : null}
+      {only.turns ? <TurnHandle turn={() => things.turn(only.id)} /> : null}
+    </>
+  );
   return (
     <FocusZone
       id={EDITOR_FOCUS_ZONES.things}
-      className="ogm-board cat ev-canvas"
-      focusable={!card && !arena?.focusSuspended}
+      className={things.map ? 'ogm-board cat ev-canvas on-map' : 'ogm-board cat ev-canvas'}
+      focusable={focusable}
     >
-      <Surface things={things} carry={carry} focusable={!card && !arena?.focusSuspended} />
-      {selected.map(({ id }) => (
-        <Ring key={id} id={id}>
-          {only?.moves ? <MoveHandle carry={(at) => carry([id], at)} /> : null}
-          {only?.turns ? <TurnHandle turn={() => things.turn(id)} /> : null}
-        </Ring>
-      ))}
+      <Surface things={things} carry={carry} focusable={focusable} />
+      {/* The map marks what is selected itself. A piece it moved can have another id, and keeps its handles. */}
+      {things.map
+        ? only && (
+            <div className="ent" style={things.map.box(only.id)}>
+              {handles}
+            </div>
+          )
+        : selected.map(({ id }) => (
+            <Ring key={id} id={id}>
+              {handles}
+            </Ring>
+          ))}
     </FocusZone>
   );
 }
@@ -91,7 +95,7 @@ function Ring({ id, children }: { id: string; children: ReactNode }) {
 }
 
 /** Drags things over the canvas: they move, or are deleted where they are let go on the Trash button. */
-function useCarry(things: PlacedThings) {
+function useCarry(things: CanvasThings) {
   return (ids: readonly string[], from: PagePoint): Drag => {
     const held = things.move(ids, from);
     const mark = (over: boolean) => useCanvasView.setState({ overTrash: over });
@@ -120,15 +124,15 @@ function Surface({
   carry,
   focusable,
 }: {
-  things: PlacedThings;
+  things: CanvasThings;
   carry: ReturnType<typeof useCarry>;
   focusable: boolean;
 }) {
   const { category, editor, size, tool } = useEditorShell();
-  const { arena, compareRoot, frame, session } = editor;
+  const { arena, compareRoot, frame } = editor;
+  const { map, readOnly, select, selection } = things;
   const { ref } = useFocusable({ focusable });
   const hand = useHand(ref);
-  const select = useSelect();
   const showProperties = useProperties(things);
   const [box, setBox] = useState<{ from: PagePoint; to: PagePoint }>();
   const [cursor, setCursor] = useState<NormalizedPoint>({ x: 0.5, y: 0.5 });
@@ -136,6 +140,7 @@ function Surface({
 
   /** The thing at a point: the game knows best, and a finger beside a small one still means it. */
   const find = (at: PagePoint) => {
+    if (map) return { found: { id: map.at(at) }, sure: Promise.resolve(map.at(at)) };
     const found = { id: compareRoot ? thingAt(compareRoot, at, size) : undefined };
     const spot = framePoint(compareRoot, at);
     const asked = (spot && frame?.pickAt(spot.x, spot.y).catch(() => [])) ?? Promise.resolve([]);
@@ -151,12 +156,12 @@ function Surface({
     move: (to) => setBox({ from, to }),
     end(to) {
       setBox(undefined);
-      if (compareRoot) select(thingsBetween(compareRoot, from, to, size));
+      if (compareRoot) select(map?.between(from, to) ?? thingsBetween(compareRoot, from, to, size));
     },
     cancel: () => setBox(undefined),
   });
   const begin = (at: PagePoint): Press => {
-    if (tool === 'hand') return hand.press(at);
+    if (tool === 'hand') return map ? {} : hand.press(at);
     if (arena?.selected !== undefined) {
       const spot = framePoint(compareRoot, at);
       return { tap: () => void (spot && arena.place(spot)) };
@@ -175,7 +180,6 @@ function Surface({
       drag() {
         const { id } = found;
         if (id === undefined) return boxSelect(at);
-        const { readOnly, selection } = session;
         const others = selection.includes(id) ? selection.filter((other) => other !== id) : [];
         if (!selection.includes(id)) select([id]);
         return readOnly ? undefined : carry([id, ...others], at);
@@ -183,9 +187,10 @@ function Surface({
     };
   };
   const press = usePress(begin, tool === 'hand' ? hand.pinch : undefined);
+  useMapTools(map !== undefined, begin);
   /** False where the key has nothing left to do, so that at an edge an arrow goes on to the next control. */
   const act = (key: string) => {
-    if (tool === 'hand') return hand.key(key);
+    if (tool === 'hand') return !map && hand.key(key);
     if (key === 'Enter' && compareRoot) {
       const { left, top, width, height } = compareRoot.getBoundingClientRect();
       begin({ x: left + cursor.x * width, y: top + cursor.y * height }).tap?.();
@@ -201,6 +206,7 @@ function Surface({
       <div
         ref={ref}
         className="surface"
+        style={map && { pointerEvents: 'none' }}
         data-tool={tool}
         role="application"
         aria-label={`${EDITOR_TOOLS.find(({ id }) => id === tool)?.label ?? 'Select'} on the canvas`}

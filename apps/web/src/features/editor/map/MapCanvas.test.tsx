@@ -43,7 +43,7 @@ it('places selected actions above the elevated sprite, not the ground cell', () 
       doc={doc}
       pack={pack}
       sprites={{}}
-      selected={{ layer: 'decor', cell: '1,1' }}
+      selected={[{ layer: 'decor', cell: '1,1' }]}
       inset={{ top: 0, bottom: 0 }}
       onPress={() => 'pan'}
       onDrag={() => {}}

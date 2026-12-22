@@ -1,0 +1,54 @@
+import { useLayoutEffect, useRef } from 'react';
+
+import type { PagePoint } from '../canvas-view';
+import type { MapPointer } from '../map/MapCanvas';
+import { pagePoint, useOpenMap, type MapPresses } from '../map/open-map';
+import { useEditorShell, type EditorSize } from '../shell';
+import { DRAG_PX, followed, useStopped, type Drag, type Press } from './press';
+
+/** What the editor's bars, its panel at its usual size and the map's own buttons cover, from the boards. */
+const INSET: Record<EditorSize, { top: number; bottom: number; left: number; right: number }> = {
+  portrait: { top: 188, bottom: 390, left: 0, right: 0 },
+  landscape: { top: 116, bottom: 62, left: 62, right: 316 },
+  desktop: { top: 116, bottom: 72, left: 72, right: 416 },
+};
+
+/** Gives the tools the presses on the open map. Two fingers move and zoom it as ever, and one where nothing is dragged. */
+export function useMapTools(active: boolean, begin: (at: PagePoint) => Press): void {
+  const { category, settings, size } = useEditorShell();
+  const latest = useRef(begin);
+  latest.current = begin;
+  const going = useRef<Drag>(undefined);
+  const tap = useRef<Press['tap']>(undefined);
+  const stop = () => {
+    const press = going.current;
+    going.current = undefined;
+    press?.cancel();
+  };
+  useStopped(going, stop);
+  /* A category's settings, and one without a canvas, change the game and not the scene. */
+  const undoes = category?.canvas !== undefined && settings !== 'category';
+  useLayoutEffect(() => {
+    if (!active) return;
+    const onPage = ({ point }: MapPointer) => pagePoint(useOpenMap.getState().map!, point);
+    const presses: MapPresses = {
+      onPress(at) {
+        const press = latest.current(onPage(at));
+        tap.current = press.tap;
+        if (press.drag) going.current = followed(press, onPage(at), DRAG_PX.touch);
+        return press.drag ? 'drag' : press.tap ? 'tap' : 'pan';
+      },
+      onDrag: (at) => going.current?.move(onPage(at)),
+      onRelease(at) {
+        const press = going.current;
+        going.current = undefined;
+        if (press) press.end(onPage(at));
+        else tap.current?.();
+      },
+      onCancel: stop,
+      onHover: () => {},
+    };
+    useOpenMap.setState({ tools: { presses, inset: INSET[size], undoes } });
+  }, [active, size, undoes]);
+  useLayoutEffect(() => (active ? () => useOpenMap.setState({ tools: undefined }) : undefined), [active]);
+}

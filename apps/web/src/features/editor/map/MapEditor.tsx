@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { SceneDoc, SceneHead } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
-import { GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
+import { GlassOrb, GlassPane } from '../../../components/glass';
 import { apiMediaProps } from '../../../lib/api/origin';
 import {
   isDrawingSaved,
@@ -21,26 +21,26 @@ import {
   erase,
   move,
   parseCell,
+  pieceOf,
   put,
   record,
   redo,
   rotate,
   tileAt,
   undo,
+  unitOf,
   type Cell,
   type TileRef,
 } from './edit';
 import { MapCanvas, type MapPointer, type PressResult } from './MapCanvas';
-import { useOpenMap, useSelectedPiece } from './open-map';
+import { layerName, MapLayers } from './MapLayers';
+import { selectPieces, useOpenMap, useSelectedPieces } from './open-map';
 import { assetLabels, canDraw, packFor, type MapPack, type Point, type Sprites } from './pack';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
 
-const layerName = (id: string) => {
-  const words = id.replace(/-(\d+)$/, ' $1');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
+const setSelection = (piece?: TileRef) => selectPieces(piece ? [piece] : []);
 
 type MapEditorProps = {
   gameId: string;
@@ -123,8 +123,11 @@ function MapEditorReady({
   const [tool, setTool] = useState<Tool>('select');
   const [group, setGroup] = useState<string>(pack.groups[0] ?? '');
   const [armed, setArmed] = useState<string>();
-  const [selection, setSelection] = useSelectedPiece();
+  const selection = useSelectedPieces();
   const hand = useOpenMap((open) => open.hand);
+  const held = useOpenMap((open) => open.held);
+  /** Editor v2's tools, in place of the map's own and of what goes with them. */
+  const shellTools = useOpenMap((open) => open.tools);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [layersOpen, setLayersOpen] = useState(false);
   const [hover, setHover] = useState<Cell>();
@@ -169,7 +172,7 @@ function MapEditorReady({
 
   const activePack = pack;
   const adapter = pack.adapter;
-  const shown = strokeDoc ?? doc;
+  const shown = strokeDoc ?? held?.doc ?? doc;
   const view: SceneDoc = {
     ...shown,
     layers: Object.fromEntries(
@@ -183,12 +186,9 @@ function MapEditorReady({
     setTool(next);
     if (next !== 'select') setSelection(undefined);
   };
-  let selected = selection;
-  if (selection?.objectId) {
-    const object = doc.objects[selection.objectId];
-    selected = object ? { layer: object.layer, cell: cellKey(object.pose), objectId: selection.objectId } : undefined;
-  }
-  const selectedTile = selected ? tileAt(doc, selected) : undefined;
+  const marked = (held?.refs ?? selection).flatMap((ref) => pieceOf(shown, unitOf(ref)) ?? []);
+  const selected = marked.length === 1 ? marked[0] : undefined;
+  const selectedTile = selected && tileAt(shown, selected);
 
   function onPress(at: MapPointer): PressResult {
     if (tool === 'select') {
@@ -303,10 +303,10 @@ function MapEditorReady({
         doc={view}
         pack={pack}
         sprites={draft.sprites}
-        {...(selected && selectedTile ? { selected } : {})}
+        selected={marked}
         {...(ghost ? { ghost } : {})}
         {...(hover && tool !== 'select' ? { hover } : {})}
-        inset={{ top: 72, bottom: trayHeight + 16 }}
+        inset={shellTools?.inset ?? { top: 72, bottom: trayHeight + 16 }}
         onPress={onPress}
         onDrag={applyStroke}
         onRelease={onRelease}
@@ -317,9 +317,9 @@ function MapEditorReady({
           setDragTo(undefined);
         }}
         onHover={(at) => setHover(at?.cell)}
-        {...hand?.presses}
+        {...(hand ?? shellTools)?.presses}
       >
-        {tool === 'select' && !hand && selected && selectedTile && !dragTo ? (
+        {tool === 'select' && !hand && !shellTools && selected && selectedTile && !dragTo ? (
           <GlassPane strong className="map-selection" role="toolbar" aria-label="Selected piece">
             <GlassOrb
               aria-label="Turn"
@@ -359,7 +359,14 @@ function MapEditorReady({
       </MapCanvas>
 
       <div className="map-topbar">
-        <GlassPane strong className="map-pill">
+        {shellTools ? (
+          <GlassPane strong className="map-pill">
+            <GlassOrb aria-label="Layers" pressed={layersOpen} onClick={() => setLayersOpen((open) => !open)}>
+              <Icon name="layers" />
+            </GlassOrb>
+          </GlassPane>
+        ) : null}
+        <GlassPane strong className="map-pill" hidden={shellTools !== undefined}>
           <GlassOrb
             aria-label="Undo"
             disabled={draft.history.past.length === 0}
@@ -393,9 +400,14 @@ function MapEditorReady({
             <Icon name="check" />
           </GlassOrb>
         </GlassPane>
+        {shellTools && layersOpen ? (
+          <GlassPane strong className="map-shell-layers">
+            <MapLayers doc={doc} hidden={hidden} onHide={setHidden} />
+          </GlassPane>
+        ) : null}
       </div>
 
-      <GlassPane strong className="map-tray" ref={tray}>
+      <GlassPane strong className="map-tray" ref={tray} hidden={shellTools !== undefined}>
         <GlassPane strong className="map-pill map-tools" role="toolbar" aria-label="Tools">
           {tools.map((entry) => (
             <GlassOrb
@@ -412,29 +424,7 @@ function MapEditorReady({
           ))}
         </GlassPane>
         {layersOpen ? (
-          <ul className="map-layers" aria-label="Layers">
-            {Object.entries(doc.layers)
-              .filter(([, layer]) => layer.kind === 'tiles' || layer.kind === 'objects')
-              .sort(([, a], [, b]) => b.order - a.order)
-              .map(([id]) => (
-                <li key={id}>
-                  <GlassMenuItem
-                    aria-pressed={!hidden.has(id)}
-                    onClick={() =>
-                      setHidden((current) => {
-                        const next = new Set(current);
-                        if (next.has(id)) next.delete(id);
-                        else next.add(id);
-                        return next;
-                      })
-                    }
-                  >
-                    <Icon name={hidden.has(id) ? 'eyeOff' : 'eye'} />
-                    {layerName(id)}
-                  </GlassMenuItem>
-                </li>
-              ))}
-          </ul>
+          <MapLayers doc={doc} hidden={hidden} onHide={setHidden} />
         ) : (
           <>
             <div className="map-groups" role="tablist" aria-label="Kinds">

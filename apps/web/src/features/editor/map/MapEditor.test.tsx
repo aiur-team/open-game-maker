@@ -54,7 +54,7 @@ vi.mock('./pack', async (actual) => ({
 }));
 vi.mock('../sfx', () => ({ editorSfx: vi.fn() }));
 import { MapEditor } from './MapEditor';
-import { selectPiece, useOpenMap } from './open-map';
+import { selectPieces, useOpenMap } from './open-map';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 
 afterEach(() => {
@@ -228,11 +228,11 @@ it('gives its presses to a card in hand, until one of its own tools is taken', a
   expect(steps()).toBe(false);
   // The piece that a card became is selected like one that was pressed, for as long as its scene is open.
   fireEvent.click(screen.getByRole('button', { name: 'Select and move' }));
-  act(() => selectPiece({ layer: 'floor', cell: '0,0' }));
+  act(() => selectPieces([{ layer: 'floor', cell: '0,0' }]));
   expect(screen.getByRole('toolbar', { name: 'Selected piece' })).toBeInTheDocument();
   act(() => useOpenMap.setState({ hand: { presses, putDown } }));
   expect(screen.queryByRole('toolbar', { name: 'Selected piece' })).toBeNull();
   act(() => useOpenMap.setState({ hand: undefined }));
   cleanup();
-  expect(useOpenMap.getState().selection).toBeUndefined();
+  expect(useOpenMap.getState().selection).toEqual([]);
 });

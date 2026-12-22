@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
 import { useStore } from 'zustand';
 
-import type { ArenaUpdate, EditorCategory } from '@ogm/contracts/browser';
+import type { ArenaUpdate, EditorCategory, SceneDoc } from '@ogm/contracts/browser';
 
 import { useArena, type ArenaControls } from '../arena';
 import type { GameFrameController } from '../frame';
@@ -64,8 +64,9 @@ type Assets = {
   /** Requests whose path ends like this fail. */
   failing?: string[];
   nextCursor?: string | null;
-  /** The models of a map scene of 6 by 6 cells, by asset. */
+  /** The models of a map scene of 6 by 6 cells, by asset, and what is in it. */
   models?: Record<string, string>;
+  drawn?: Partial<SceneDoc>;
 };
 
 /** The approved assets, the asset scope, the catalogue and any scene, as the API has them. Returns the browse requests. */
@@ -90,7 +91,7 @@ export function stubAssets(answers: Assets = {}) {
           author: null,
           doc: {
             ...{ schemaVersion: 1, game: 'game', scene, packAdapter: 'models-3d', bounds: { width: 6, height: 6 } },
-            ...{ layers: {}, objects: {}, hd2d: {} },
+            ...{ layers: {}, objects: {}, hd2d: {}, ...answers.drawn },
           },
           sprites: {},
           models: answers.models ?? {},
@@ -125,6 +126,7 @@ export function openEditor({
   project = vi.fn(async (): Promise<[number, number, number] | null> => [2, 0, 3]),
   validatePlacement = vi.fn(async () => ({ ok: true as const })),
   scene,
+  slots = { assets: AssetCards, layers: [PlaceLayer] },
   ...props
 }: Parameters<typeof renderEditor>[0] & {
   project?: (x: number, y: number, prefab?: string) => Promise<[number, number, number] | null>;
@@ -170,7 +172,7 @@ export function openEditor({
       <>
         <EditorShell
           {...shell}
-          slots={{ assets: AssetCards, layers: [PlaceLayer] }}
+          slots={slots}
           bar={{ ...shell.bar, playing }}
           session={session}
           arena={arena}

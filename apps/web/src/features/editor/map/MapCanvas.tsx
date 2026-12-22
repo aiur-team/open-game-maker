@@ -142,7 +142,7 @@ export function MapCanvas({
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
   /** Screen space the editor's own bars cover, kept clear when the map is fitted. */
-  inset: { top: number; bottom: number };
+  inset: { top: number; bottom: number; left?: number; right?: number };
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
   onRelease(pointer: MapPointer): void;
@@ -164,7 +164,7 @@ export function MapCanvas({
     { kind: PressResult; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
   >(undefined);
   const pieces = pack.draw(doc);
-  useMapOnPage(canvas, pack, view, (point) => pick(point, pack.cellAt(doc, point)).pick);
+  useMapOnPage(canvas, pack, view, { pieces, pick: (point) => pick(point, pack.cellAt(doc, point)).pick });
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -195,16 +195,17 @@ export function MapCanvas({
   }, []);
 
   /* Fit the whole map between the bars when it opens and whenever the space changes shape. */
-  const fitKey = `${doc.game}/${doc.scene}:${size.width}x${size.height}:${inset.top}:${inset.bottom}`;
+  const { top, bottom, left = 0, right = 0 } = inset;
+  const fitKey = [doc.game, doc.scene, size.width, size.height, top, bottom, left, right].join();
   useLayoutEffect(() => {
     if (size.width === 0 || size.height === 0) return;
     const extent = pack.extent(doc);
-    const room = { width: size.width - 24, height: Math.max(80, size.height - inset.top - inset.bottom - 24) };
+    const room = { width: size.width - left - right - 24, height: Math.max(80, size.height - top - bottom - 24) };
     const scale = Math.min(room.width / extent.width, room.height / extent.height, 1.5);
     setView({
       scale,
-      x: (size.width - extent.width * scale) / 2 - extent.left * scale,
-      y: inset.top + 12 + (room.height - extent.height * scale) / 2 - extent.top * scale,
+      x: left + 12 + (room.width - extent.width * scale) / 2 - extent.left * scale,
+      y: top + 12 + (room.height - extent.height * scale) / 2 - extent.top * scale,
     });
     /* refit only when the scene or the space changes */
   }, [fitKey]);

@@ -6,22 +6,24 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 import type { PagePoint } from '../canvas-view';
 import type { TileRef } from './edit';
 import type { MapCanvas } from './MapCanvas';
-import type { MapPack, Point } from './pack';
+import type { MapPack, Point, SceneDrawPiece } from './pack';
 
 /** Map pixel → screen pixel: `screen = map * scale + offset`. */
 export type View = { scale: number; x: number; y: number };
-export type MapOnPage = {
-  canvas: HTMLCanvasElement;
-  pack: MapPack;
-  view: View;
-  /** The piece on top at a point of the map. */
-  pick(point: Point): TileRef | undefined;
-};
+/** What is drawn now, back to front, and the piece on top at a point of the map. */
+type Drawn = { pieces: readonly SceneDrawPiece[]; pick(point: Point): TileRef | undefined };
+export type MapOnPage = { canvas: HTMLCanvasElement; pack: MapPack; view: View; drawn(): Drawn };
+
+type Canvas = ComponentProps<typeof MapCanvas>;
 /** What takes the presses on the map from its own tools. */
-export type MapPresses = Pick<
-  ComponentProps<typeof MapCanvas>,
-  'onPress' | 'onDrag' | 'onRelease' | 'onCancel' | 'onHover'
->;
+export type MapPresses = Pick<Canvas, 'onPress' | 'onDrag' | 'onRelease' | 'onCancel' | 'onHover'>;
+/** The editor's own tools on the map. */
+export type MapTools = {
+  presses: MapPresses;
+  inset: Canvas['inset'];
+  /** The editor's Undo and Redo are for the steps of the scene. */
+  undoes: boolean;
+};
 
 type OpenMap = {
   /** The map as it is on the page now. Without it no map is open. */
@@ -29,8 +31,7 @@ type OpenMap = {
   selection: readonly TileRef[];
   /** The scene as it would be with the pieces in the creator's hand, and those. */
   held?: { doc: SceneDoc; refs: readonly TileRef[] };
-  /** The editor's tools, where they are on the map. Undo and Redo are for the scene's steps then, unless it says no. */
-  tools?: { presses: MapPresses; undoes: boolean };
+  tools?: MapTools;
   /** The card in the creator's hand. */
   hand?: { presses: MapPresses; putDown(): void };
 };
@@ -46,20 +47,20 @@ export function useSelectedPieces() {
   return useOpenMap((open) => open.selection);
 }
 
-/** Keeps where the map is on the page. */
+/** Keeps where the map is on the page, and what is on it. */
 export function useMapOnPage(
   canvas: RefObject<HTMLCanvasElement | null>,
   pack: MapPack,
   view: View | undefined,
-  pick: MapOnPage['pick'],
+  drawn: Drawn,
 ): void {
-  const latest = useRef(pick);
-  latest.current = pick;
+  const latest = useRef(drawn);
+  latest.current = drawn;
   useEffect(() => {
     if (!canvas.current || !view) return;
-    useOpenMap.setState({ map: { canvas: canvas.current, pack, view, pick: (point) => latest.current(point) } });
+    useOpenMap.setState({ map: { canvas: canvas.current, pack, view, drawn: () => latest.current } });
   }, [canvas, pack, view]);
-  useEffect(() => () => useOpenMap.setState({ map: undefined }), []);
+  useEffect(() => () => useOpenMap.setState({ map: undefined, held: undefined }), []);
 }
 
 export function mapPoint(canvas: HTMLCanvasElement, view: View, { x, y }: PagePoint): Point {
@@ -67,7 +68,7 @@ export function mapPoint(canvas: HTMLCanvasElement, view: View, { x, y }: PagePo
   return { x: (x - left - view.x) / view.scale, y: (y - top - view.y) / view.scale };
 }
 
-export function pagePoint({ canvas, view }: MapOnPage, { x, y }: Point): PagePoint {
+export function pagePoint({ canvas, view }: Pick<MapOnPage, 'canvas' | 'view'>, { x, y }: Point): PagePoint {
   const { left, top } = canvas.getBoundingClientRect();
   return { x: left + view.x + x * view.scale, y: top + view.y + y * view.scale };
 }

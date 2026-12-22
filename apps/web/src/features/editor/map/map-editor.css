@@ -161,8 +161,25 @@
   }
 }
 
-/* Editor v2's bars, drawer and message bar lie over the map. The map's own bar and tray stand clear of them until its
-   tools and cards draw on a scene (tickets 3015 and 3016). */
+/* Editor v2 has its own tools for the map, and the layer switches open under their button. */
+.map-editor .ogm-glass-pane[hidden] {
+  display: none;
+}
+
+.map-shell-layers {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  width: max-content;
+  max-height: 40dvh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 20px;
+  transform: translateX(-50%);
+}
+
+/* Its bars, drawer and message bar lie over the map. The map's own bar stands clear of them, and so does the tray in a
+   game whose categories have no canvas. */
 .edit-workspace:has(> .ogm-board.ev) .map-editor > .map-tray {
   bottom: calc(var(--safe-b) + 76px);
 }

@@ -4,7 +4,7 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 
 import type { PagePoint } from '../canvas-view';
 import { put, record, type Cell } from '../map/edit';
-import { mapPoint, pagePoint, selectPiece, useOpenMap } from '../map/open-map';
+import { mapPoint, pagePoint, selectPieces, useOpenMap } from '../map/open-map';
 import { canDraw, cellCorners } from '../map/pack';
 import { sceneWork, setSceneDrawing, useSceneWork } from '../scenes/scene-work';
 import { editorSfx } from '../sfx';
@@ -105,7 +105,7 @@ export function useSceneCanvas(): CardCanvas {
           const { drawing, next } = drawn;
           setSceneDrawing(gameId, scene, { ...drawing, history: record(drawing.history, next.doc) });
           editorSfx('drop');
-          return () => selectPiece(next.ref);
+          return () => selectPieces([next.ref]);
         },
       };
     },
