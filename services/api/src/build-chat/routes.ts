@@ -147,8 +147,7 @@ function allow(window: Map<string, number[]>, key: string, limit: number, now = 
   return true;
 }
 
-// Creator rows carry their attachments; other rows never do, so they skip the lookup.
-/** The app's own key for a message, so that sending it again is not a second message. */
+/** The app's own key for a message, so that sending it again is not a second message (#3890). */
 function messageIdFrom(c: Context<ApiBindings>): string {
   const key = c.req.header('idempotency-key');
   if (key === undefined) return newMessageId();
@@ -157,6 +156,7 @@ function messageIdFrom(c: Context<ApiBindings>): string {
   return id.data;
 }
 
+// Creator rows carry their attachments; other rows never do, so they skip the lookup.
 function messageOf(deps: AppDeps, row: ChatRow, origin: string) {
   const attachments = row.actor === 'creator' ? messageAttachments(deps.sqlite, row.id).map(toChatAttachment) : [];
   return toMessage(row, origin, attachments);
@@ -300,7 +300,7 @@ export default new Hono<ApiBindings>()
     const id = messageIdFrom(c);
     const known = getChatRow(deps.sqlite, id);
     if (known) {
-      // The app sends it again because the answer got lost. It is stored and on its way already (#3890).
+      // Sent again because the answer got lost. It is stored and on its way already.
       if (known.jobId !== job.jobId || known.actor !== 'creator') throw new HttpError(409, 'message_exists');
       return c.json(await messageOf(deps, known, resourceOrigin(deps.config, c.req.raw)));
     }
