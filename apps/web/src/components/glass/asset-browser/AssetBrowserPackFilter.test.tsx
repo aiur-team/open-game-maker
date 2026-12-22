@@ -39,8 +39,8 @@ function Harness({ initial = [], ...filter }: Partial<AssetBrowserPackFilter> & 
 afterEach(() => vi.clearAllMocks());
 
 const openSheet = () => {
-  fireEvent.click(screen.getByRole('button', { name: /^Filter by pack/ }));
-  return within(screen.getByRole('dialog', { name: 'Filter by pack' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }));
+  return within(screen.getByRole('dialog', { name: 'Filter' }));
 };
 const rail = () => within(screen.getByRole('complementary', { name: 'Asset filters' }));
 
@@ -57,7 +57,7 @@ it('keeps picks in the sheet until they are applied, and drops them when it clos
   fireEvent.click(sheet.getByRole('button', { name: 'Apply filters' }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith(['full']);
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Filter by pack, 1 selected' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Filter, 1 selected' })).toBeVisible();
 
   sheet = openSheet();
   expect(sheet.getByRole('checkbox', { name: 'Full Pack' })).toBeChecked();
@@ -134,4 +134,33 @@ it('stops taking picks at the limit', () => {
   fireEvent.click(sheet.getByRole('checkbox', { name: 'Full Pack' }));
   expect(sheet.getByRole('checkbox', { name: 'Single' })).toBeDisabled();
   expect(sheet.getByRole('checkbox', { name: 'Full Pack' })).toBeEnabled();
+});
+
+it('offers the same neighbouring categories in the sheet as in the rail', () => {
+  const open = vi.fn();
+  render(
+    <GlassAssetBrowser
+      breadcrumbs={[{ id: 'assets', label: 'Assets', onClick: vi.fn() }]}
+      selected={[]}
+      onToggle={vi.fn()}
+      onClear={vi.fn()}
+      siblings={{
+        label: 'music',
+        options: [
+          { id: 'jazz', label: 'jazz', selected: true, onClick: vi.fn() },
+          { id: 'folk', label: 'folk', selected: false, onClick: open },
+        ],
+      }}
+    />,
+  );
+  const names = (place: ReturnType<typeof within>) =>
+    within(place.getByRole('group', { name: 'Music' }))
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+  const sheet = openSheet();
+  expect(names(sheet)).toEqual(['Jazz', 'Folk']);
+  fireEvent.click(sheet.getByRole('button', { name: 'Folk' }));
+  expect(open).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(names(rail())).toEqual(['Jazz', 'Folk']);
 });

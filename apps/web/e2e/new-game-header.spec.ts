@@ -33,6 +33,9 @@ for (const { step, title } of [
       expect(backBox!.x).toBeCloseTo(14, 0);
       expect(backBox!.width).toBe(44);
       expect(Math.abs(backBox!.y + backBox!.height / 2 - headingBox!.y - headingBox!.height / 2)).toBeLessThan(16);
+      if (step === 'sound' && viewport.name === 'landscape') {
+        expect(backBox!.y).toBeCloseTo(12, 0);
+      }
       if (step === 'genre' || (viewport.name === 'portrait' && step !== 'adjust')) {
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCSS(
           'background-color',
@@ -93,8 +96,8 @@ test('sound effects, pack filters, and review retain their controls', async ({ p
   await page.goto('/new?test&step=sound', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
   await expect(page.locator('.studio-logo:visible, .studio-menu-control:visible')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Filter by pack' }).click();
-  const filters = page.getByRole('dialog', { name: 'Filter by pack' });
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filters = page.getByRole('dialog', { name: 'Filter' });
   const pack = filters.getByRole('checkbox', { name: 'Arcade FX', exact: true });
   await pack.check();
   await expect(pack).toBeChecked();

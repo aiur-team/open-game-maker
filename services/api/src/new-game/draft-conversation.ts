@@ -37,14 +37,15 @@ const SCOPE_SHAPE =
   '"tickets": [{"key": "short-id", "title": "...", "skills": [], "dependsOn": [], "acceptanceCriteria": ["..."]}], ' +
   '"complexity": 1-5, "open_questions": [], "ideas": []}';
 
-/** The saved choices keep every preference; bound each model turn's copy, prioritizing category-level direction. */
+/** The most telling preferences first: whole categories, then notes and dislikes, then plain likes. */
+const preferenceRank = ({ categoryPath, note, review }: NonNullable<ScopeChoices['assetPreferences']>[number]) =>
+  categoryPath ? 0 : note || review === 'avoid' ? 1 : 2;
+
+/** The saved choices keep every preference; bound each model turn's copy. */
 function draftChoicesContext(choices: ScopeChoices): string {
   const { assetPreferences, ...remainingChoices } = choices;
   if (!assetPreferences?.length) return JSON.stringify(choices);
-  const ordered = [
-    ...assetPreferences.filter(({ categoryPath }) => categoryPath),
-    ...assetPreferences.filter(({ categoryPath }) => !categoryPath),
-  ];
+  const ordered = [...assetPreferences].sort((a, b) => preferenceRank(a) - preferenceRank(b));
   const visible: typeof ordered = [];
   let used = 2; // Array delimiters.
   for (const preference of ordered) {

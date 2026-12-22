@@ -36,8 +36,13 @@ export const assetPhaseSchema = z.string().regex(/^(?:boot|lazy:[a-z0-9]+(?:[._-
  * streamed music and budget it under `assetBudgets.lazy.music` when the game tracks one.
  */
 export const SLOT_MUSIC_PHASE = 'lazy:music-slots';
-/** Stream budget in bytes recorded for {@link SLOT_MUSIC_PHASE} when a game tracks none: half the stream-only ceiling. */
+/**
+ * Largest song in bytes that {@link SLOT_MUSIC_PHASE} takes, recorded when a game tracks no budget for it: half the
+ * stream-only ceiling. It holds for each song, because the game downloads one when it plays, never the whole group.
+ */
 export const SLOT_MUSIC_BUDGET = { mobile: 16 * 1024 * 1024, desktop: 32 * 1024 * 1024 } as const;
+/** Most assets one editor change can add to a game's slots. One commit locks them, so all of them get in or none. */
+export const SLOT_ASSET_LIMIT = 100;
 
 export const cacheEntryKindSchema = z.enum([
   'code',
@@ -235,6 +240,7 @@ export const styleFamilyIdSchema = z.enum([
   'chunky-low-poly',
   'detailed-low-poly',
   'simple-low-poly',
+  'stylized-3d',
   'pixel-art',
   'flat-cartoon',
   'isometric-2d',
@@ -243,6 +249,11 @@ export const styleFamilyIdSchema = z.enum([
   'any',
 ]);
 export type StyleFamilyId = z.infer<typeof styleFamilyIdSchema>;
+
+/** Simple low poly's packs now belong to Detailed low poly; keep existing lockfiles readable. */
+export function canonicalStyleFamily(id: string): string {
+  return id === 'simple-low-poly' ? 'detailed-low-poly' : id;
+}
 
 export const povIdSchema = z.enum(['iso', 'topdown', 'side', 'follow', 'fps', 'orbit', 'fixed']);
 export type PovId = z.infer<typeof povIdSchema>;

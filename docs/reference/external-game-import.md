@@ -94,6 +94,28 @@ digests. Host paths, command output and credentials stay on the host.
 Use the existing [release workflow](../ops/external-game-release-proof.md) for publication and the
 [supported catalog workflow](supported-games.md) for a catalog candidate.
 
+## Overlay-based forks
+
+For a fork that preserves the upstream project layout, call `renderStandaloneTemplate` from `@ogm/game-repo-template`
+with `layout: "overlay"` and `upstream: { repository, revision, path, license, files }`. `files` maps every path below
+the upstream game directory to its SHA-256 digest, and `revision` is the complete upstream commit SHA.
+The generated OGM package, manifest, assets lock, inventory, source pin and adapter live in `ogm/`. The OGM CI
+workflow runs its package commands from `ogm/`. Keep the upstream files in place and pin their repository-relative
+paths and SHA-256 values in `ogm/source.json`. Vendored lock paths remain relative to the repository root.
+
+Install and build using the locked toolchain from `ogm/`. Register the fork with `gm games register <slug> --folder .`
+and the usual repository, title and checkout flags. The installed daemon configuration remains at the repository root. Keep that host-local file untracked with the
+checkout’s local Git exclusions if the upstream ignore file does not cover it.
+`gm check`, `gm build assets` and `gm publish <slug> --sha <commit> --checkout <checkout>` resolve the overlay's metadata;
+the registration and commit boundary still cover the entire repository. `gm run`, `gm live-build`, `gm verify profile`,
+`gm qa`, `gm look` and `gm images compose` work on the overlay from anywhere in the fork: default output goes to
+`ogm/shots/`, while live builds and queued captures stay in the root `.gm/`, where the host reads them. Verify publication on the private preview
+using the standalone exact-commit proof in [#2698](https://github.com/its-everdred/open-game-maker/issues/2698).
+Pin a commit that is on core main: the host must [record its own build of that core](../ops/external-game-release-proof.md#vendored-core-packages)
+before the release gate accepts the rendered archives. Leave `vendor/core.json` and `vendor/core/` exactly as rendered.
+If the publish checks refuse files that a private game's original project ships, its host can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
+
 ## Recipe-based fork workflow
 
 The fork workflow prepares a reviewed pinned build. Registration, publication and catalog entry are separate operations.

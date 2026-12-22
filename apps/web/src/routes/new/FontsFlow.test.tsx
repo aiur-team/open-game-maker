@@ -9,7 +9,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }))
 vi.mock('./catalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
-  lookThumbnail: () => undefined,
+  lookThumbnail: () => '/api/catalog/style-sets/look.webp',
   styleChoices: () => [],
   adjustStyleChoices: () => [],
 }));
@@ -48,6 +48,8 @@ it('retains one game text font when moving back and sends it into the scope draf
     </QueryClientProvider>,
   );
   const text = await screen.findByRole('region', { name: 'Game text font' });
+  const picture = document.querySelector('.fprev img');
+  expect(picture).toHaveAttribute('src', expect.stringContaining('/api/catalog/style-sets/look.webp'));
   fireEvent.click(within(text).getByRole('button', { name: 'Beryl' }));
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();

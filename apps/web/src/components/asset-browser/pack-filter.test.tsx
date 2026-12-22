@@ -46,7 +46,7 @@ function serve(library: ReturnType<typeof asset>[], { categories = false, tablet
           listed && matches.length
             ? [{ id: 'things', label: 'Things', count: matches.length, packs: 1, samples: [] }]
             : [],
-        assets: listed || body.facetsOnly ? [] : matches,
+        assets: listed || body.facetsOnly ? [] : matches.slice(0, body.limit),
         packs,
         tags: tabletop ? { 'use:tabletop': 1 } : {},
         nextCursor: null,
@@ -65,8 +65,8 @@ function browse(path: readonly string[]) {
 }
 
 const openSheet = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: /^Filter by pack/ }));
-  return within(screen.getByRole('dialog', { name: 'Filter by pack' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Filter/ }));
+  return within(screen.getByRole('dialog', { name: 'Filter' }));
 };
 
 const ssi = ['visual', 'pixel', 'smallscaleint', 'characters'];
@@ -110,7 +110,13 @@ it('pictures each pack from its own matches in the open category', async () => {
       '/api/catalog/dame.webp',
     ]),
   );
-  expect(requests).toContainEqual({ path: ssi, packs: ['knights'], results: true, includeWaveforms: false });
+  expect(requests).toContainEqual({
+    path: ssi,
+    packs: ['knights'],
+    results: true,
+    includeWaveforms: false,
+    limit: 2,
+  });
 });
 
 it('shows an album cover once, not stacked on itself', async () => {

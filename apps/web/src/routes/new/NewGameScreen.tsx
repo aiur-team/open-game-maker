@@ -7,7 +7,7 @@ import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassPickCapacity } from '../../components/glass';
 import { FontsStep } from './FontsStep';
 import { LogoStep } from './LogoStep';
-import { adjustStyleChoices, lookThumbnail, styleChoices, useCatalog } from './catalog';
+import { adjustStyleChoices, lookThumbnail, pickedLook, styleChoices, useCatalog } from './catalog';
 import { NewGameActions, NewGameFrame } from './NewGameFrame';
 import { newGameLogoLook, useNewGameImages } from './new-game-images';
 import { OptionTile } from './OptionTile';
@@ -74,11 +74,7 @@ export function NewGameScreen({
   const assetStep = step === 'adjust' || soundStep;
   const picks = soundStep ? assets.soundPicks : assets.assetPicks;
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
-  const alternateLook =
-    lookPickerFamilyId && lookPickerFamilyId !== selectedFamily?.familyId
-      ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
-      : undefined;
-  const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
+  const lookLabel = pickedLook(catalog.data ?? [], choices.family?.picks[0], lookPickerFamilyId)?.label;
   const titleSuggestion = suggestedGameTitle(choices);
   const logoLook = newGameLogoLook(choices, assets.visualWants);
   const logo = useNewGameImages(step === 'logo' && visible, titleSuggestion, logoLook);
@@ -298,6 +294,7 @@ export function NewGameScreen({
             ) : step === 'family' ? (
               <StyleStep
                 families={catalog.data ?? []}
+                catalogRevision={catalog.dataUpdatedAt}
                 selected={selected?.picks ?? []}
                 selectedPickerFamilyId={lookPickerFamilyId}
                 other={selected?.other}

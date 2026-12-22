@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
+  FontsBoardList,
   FontsBoardPreview,
+  FontsBoardRow,
   FontsBoardScreen,
   FontsBoardSearch,
   FontsBoardSection,
   FontsBoardStyles,
   FontsBoardTabs,
-  FontsBoardTile,
 } from '../../../components/glass';
 import type { Entry } from './catalogue';
 
@@ -48,9 +49,9 @@ function FontsBoardDemo() {
             value={category}
             onChange={setCategory}
           />
-          <div className="tiles">
+          <FontsBoardList label="Game text choices">
             {faces.map((name) => (
-              <FontsBoardTile
+              <FontsBoardRow
                 key={name}
                 name={name}
                 sample="Quest updated"
@@ -59,7 +60,7 @@ function FontsBoardDemo() {
                 onSelect={() => setFace(name)}
               />
             ))}
-          </div>
+          </FontsBoardList>
         </FontsBoardSection>
       </FontsBoardScreen>
     </div>
@@ -73,7 +74,8 @@ const exports: [string, ...string[]] = [
   'FontsBoardStyles',
   'FontsBoardSearch',
   'FontsBoardTabs',
-  'FontsBoardTile',
+  'FontsBoardList',
+  'FontsBoardRow',
 ];
 
 export const FONTS_BOARD_ENTRY: Entry = {

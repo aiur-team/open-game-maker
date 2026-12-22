@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
 import {
+  FontsBoardList,
   FontsBoardPreview,
+  FontsBoardRow,
   FontsBoardScreen,
   FontsBoardSearch,
   FontsBoardSection,
   FontsBoardStyles,
   FontsBoardTabs,
-  FontsBoardTile,
   GlassButton,
 } from '../../components/glass';
 import {
@@ -78,9 +79,12 @@ export function FontsStep({
   const textFace = assets?.find(({ id }) => id === value.gameText?.assetId);
   const textFamily = useFontPreview(textFace?.previews.source, fontWeightRange(textFace), fontFaceStyle(textFace));
   const complete = !fonts.isFetching;
-  // Preserve the board's game text default. Skip clears the choice so the planner can choose one.
+  // Start from the board's game text default, once: Skip clears the choice so the planner can choose one.
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return;
     const gameText = value.gameText ?? defaultFontSelection(groups, complete);
+    started.current = !!gameText;
     if (gameText !== value.gameText) onChange({ gameText });
   }, [groups, complete, value, onChange]);
   return (
@@ -181,18 +185,21 @@ function FontSection({
         onChange={setCategory}
       />
       {filtered.length ? (
-        <div
-          className="tiles"
-          role="region"
-          aria-label={`${label} choices`}
+        <FontsBoardList
+          label={`${label} choices`}
           aria-busy={loadingMore}
           aria-description={`Showing ${visible.length + pinned.length} of ${filtered.length} loaded fonts${
             loadingMore ? '; more fonts are loading' : ''
           }${count < filtered.length ? '; scroll to show more' : ''}.`}
           tabIndex={0}
+          more={
+            count < filtered.length && (
+              <span ref={sentinel} aria-hidden="true" data-font-more="" style={{ display: 'block', height: 1 }} />
+            )
+          }
         >
           {[...visible, ...pinned].map((item) => (
-            <FontTile
+            <FontRow
               key={item.key}
               group={item}
               sample={sample}
@@ -201,10 +208,7 @@ function FontSection({
               onFocus={() => setFocused(item.key)}
             />
           ))}
-          {count < filtered.length && (
-            <span ref={sentinel} aria-hidden="true" data-font-more="" style={{ height: 1 }} />
-          )}
-        </div>
+        </FontsBoardList>
       ) : (
         <p className="ngf-state" role="status">
           {loadingMore ? 'Loading more fonts…' : 'No fonts match this search.'}
@@ -214,7 +218,7 @@ function FontSection({
   );
 }
 
-function FontTile({
+function FontRow({
   group,
   sample,
   selection,
@@ -236,7 +240,7 @@ function FontTile({
     fontFaceStyle(face),
   );
   return (
-    <FontsBoardTile
+    <FontsBoardRow
       ref={ref}
       name={group.family}
       sample={family === null ? 'No preview' : sample}

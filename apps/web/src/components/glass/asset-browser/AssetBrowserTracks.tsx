@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { CatalogueWaveform } from '../Catalogue';
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
 import {
   BrowserImage,
-  BrowserMarker,
+  BrowserReviewCircle,
   BrowserSelectionCircle,
   browserStateLabels,
+  itemArtKey,
   reviewLabel,
 } from './AssetBrowserCards';
+import { SelectAllCircle } from './AssetBrowserSelectAll';
+import { AssetBrowserWaveform } from './AssetBrowserWaveform';
 import type {
   AssetBrowserAlbum,
   AssetBrowserItem,
@@ -17,8 +19,6 @@ import type {
   AssetBrowserReview,
   AssetBrowserWaveformLoader,
 } from './types';
-
-const emptyWaveform: readonly number[] = [];
 
 function trackTime(duration: number | undefined, shortEffect: boolean) {
   if (duration === undefined || !Number.isFinite(duration) || duration < 0) return undefined;
@@ -28,62 +28,6 @@ function trackTime(duration: number | undefined, shortEffect: boolean) {
 
 type Playback = { id: string; progress: number; playing: boolean; failed: boolean };
 
-function RemoteTrackWaveform({
-  url,
-  load,
-  progress,
-  playing,
-}: {
-  url: string;
-  load: AssetBrowserWaveformLoader;
-  progress?: number;
-  playing?: boolean;
-}) {
-  const row = useRef<HTMLSpanElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [peaks, setPeaks] = useState<readonly number[]>();
-  useEffect(() => {
-    const element = row.current;
-    if (!element) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)), {
-      rootMargin: '100px',
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  const shouldLoad = (visible || playing) && !peaks;
-  useEffect(() => {
-    if (!shouldLoad) return;
-    const controller = new AbortController();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const fetchPeaks = () => {
-      void load(url, controller.signal)
-        .then((result) => {
-          if (controller.signal.aborted) return;
-          if (result.pending) timeout = setTimeout(fetchPeaks, result.retryAfterMs ?? 3000);
-          else setPeaks(result.peaks ?? emptyWaveform);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setPeaks(emptyWaveform);
-        });
-    };
-    fetchPeaks();
-    return () => {
-      controller.abort();
-      clearTimeout(timeout);
-    };
-  }, [load, shouldLoad, url]);
-  return (
-    <span ref={row}>
-      <CatalogueWaveform peaks={peaks ?? emptyWaveform} progress={progress} className="asset-browser-track-wave" />
-    </span>
-  );
-}
-
 export function AssetBrowserTracks({
   tracks,
   albums,
@@ -92,7 +36,7 @@ export function AssetBrowserTracks({
   onOpenAsset,
   onDisliked,
   onReview,
-  trackReview,
+  itemReview,
   loadWaveform,
 }: {
   tracks: readonly AssetBrowserItem[];
@@ -102,7 +46,7 @@ export function AssetBrowserTracks({
   onOpenAsset?: (item: AssetBrowserItem) => void;
   onDisliked(item: AssetBrowserItem): void;
   onReview?: AssetBrowserOpenReview;
-  trackReview?(item: AssetBrowserItem): AssetBrowserReview;
+  itemReview?(item: AssetBrowserItem): AssetBrowserReview;
   loadWaveform?: AssetBrowserWaveformLoader;
 }) {
   const player = useRef<HTMLAudioElement>(null);
@@ -156,7 +100,7 @@ export function AssetBrowserTracks({
     const durationId = `${durationPrefix}-${encodeURIComponent(item.id)}`;
     const isSelected = selected.has(item.id);
     const isDisliked = item.state === 'disliked';
-    const review = trackReview?.(item);
+    const review = itemReview?.(item);
     const reviewing = !!review && !!onReview;
     const actionable = reviewing || !!onOpenAsset || isDisliked;
     const Content = actionable ? GlassButton : 'div';
@@ -178,6 +122,7 @@ export function AssetBrowserTracks({
           <BrowserImage
             image={item.image ? { src: item.image, mode: 'cover' } : undefined}
             icon={item.kind ?? 'audio'}
+            artKey={itemArtKey(item)}
           />
           {item.audio?.src && (
             <span>
@@ -209,21 +154,13 @@ export function AssetBrowserTracks({
             : {})}
         >
           <span className="asset-browser-track-name">{item.name}</span>
-          {!item.audio?.waveform && item.audio?.waveformUrl && loadWaveform ? (
-            <RemoteTrackWaveform
-              key={item.audio.waveformUrl}
-              url={item.audio.waveformUrl}
-              load={loadWaveform}
-              progress={active?.progress}
-              playing={active?.playing}
-            />
-          ) : (
-            <CatalogueWaveform
-              peaks={item.audio?.waveform ?? emptyWaveform}
-              progress={active?.progress}
-              className="asset-browser-track-wave"
-            />
-          )}
+          <AssetBrowserWaveform
+            audio={item.audio}
+            load={loadWaveform}
+            progress={active?.progress}
+            playing={active?.playing}
+            className="asset-browser-track-wave"
+          />
           <span className="asset-browser-track-sub">
             {!albums && item.pack && <span>{item.pack}</span>}
             {duration && <span id={durationId}>{duration}</span>}
@@ -272,6 +209,23 @@ export function AssetBrowserTracks({
   );
 }
 
+const albumGap = 14;
+/** `grid-auto-rows` of the wide album grid. */
+const albumRow = 4;
+
+/** Albums hold from one track to dozens. Each takes the rows its height needs, so the next one starts right under it. */
+function fitAlbum(album: HTMLElement | null) {
+  if (!album || typeof ResizeObserver === 'undefined') return;
+  const fit = () => {
+    const rows = Math.ceil((album.offsetHeight + albumGap) / albumRow);
+    album.style.setProperty('--asset-browser-album-rows', String(rows));
+  };
+  fit();
+  const observer = new ResizeObserver(fit);
+  observer.observe(album);
+  return () => observer.disconnect();
+}
+
 function Album({
   album,
   renderTrack,
@@ -286,7 +240,7 @@ function Album({
   const identity = (
     <>
       <span className="asset-browser-album-art">
-        <BrowserImage image={art ? { src: art } : undefined} icon="audio" />
+        <BrowserImage image={art ? { src: art } : undefined} icon="audio" artKey={album.id} />
       </span>
       <span className="asset-browser-album-name">
         <strong>{album.title}</strong>
@@ -295,7 +249,7 @@ function Album({
     </>
   );
   return (
-    <GlassPane className="asset-browser-album" role="group" aria-label={album.title}>
+    <GlassPane ref={fitAlbum} className="asset-browser-album" role="group" aria-label={album.title}>
       <header className="asset-browser-album-head">
         {album.onOpen || (review && onReview) ? (
           <GlassButton
@@ -318,30 +272,17 @@ function Album({
         <span className="asset-browser-album-count" aria-label={`${album.count} tracks`}>
           {album.count}
         </span>
-        {album.onToggle && (
-          <GlassOrb
-            className="asset-browser-review-circle asset-browser-album-select"
-            size="sm"
-            aria-label={`Select all of ${album.title}`}
-            aria-pressed={album.selected}
-            aria-busy={album.selecting || undefined}
-            disabled={album.selecting}
-            onClick={album.onToggle}
-          >
-            {album.selected === true ? (
-              <CatalogueIcon name="check" size={16} />
-            ) : album.selected === 'mixed' ? (
-              <CatalogueIcon name="minus" size={16} />
-            ) : (
-              review?.vote && (
-                <BrowserMarker
-                  item={{ id: album.id, name: album.title, state: review.vote === 'want' ? 'allowed' : 'disliked' }}
-                  selected={false}
-                />
-              )
-            )}
-            {review?.note && <span className="asset-browser-review-note-dot" aria-hidden="true" />}
-          </GlassOrb>
+        {album.onToggle ? (
+          <SelectAllCircle
+            title={album.title}
+            selected={album.selected}
+            selecting={album.selecting}
+            review={review}
+            onToggle={() => void album.onToggle?.()}
+          />
+        ) : (
+          review &&
+          onReview && <BrowserReviewCircle action={`Rate all of ${album.title}`} review={review} onOpen={onReview} />
         )}
       </header>
       {album.tracks.map(renderTrack)}

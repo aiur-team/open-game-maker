@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
 
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { GitHubRequest } from '../types.js';
 import { normalizeGamePath } from '../paths.js';
 import { createBlocklistLoader } from './blocklist.js';
+import { withCoreEvidence, type CoreEvidence } from './core-pin.js';
 import { evaluateBoundary } from './evaluate.js';
 import { BoundaryInputError, buildTreeInput } from './inputs.js';
 import { piiRule } from './rules/pii.js';
@@ -53,18 +55,21 @@ export function sensitiveLocalDiagnostic(text: string, profileNames: string[]): 
   return diagnosticHasSecret(content) || piiRule(input).length > 0;
 }
 
-/** Evaluate the same committed tree and rules as a release, without GitHub or network access. */
-export async function checkLocalBoundary(options: {
-  checkout: string;
-  ref: string;
-  gamePath: string;
-  visibility: 'public' | 'private';
-  blocklistFile: string;
-  profileNames: string[];
-  gitSettings?: GitSettings;
-  assetsRoot?: string | null;
-  privateInstance?: boolean;
-}): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean; libraryUnavailable: boolean }> {
+/** Evaluate the same committed tree and rules as a release, without GitHub. A standalone lock is checked against npm. */
+export async function checkLocalBoundary(
+  options: {
+    checkout: string;
+    ref: string;
+    gamePath: string;
+    visibility: 'public' | 'private';
+    blocklistFile: string;
+    profileNames: string[];
+    gitSettings?: GitSettings;
+    assetsRoot?: string | null;
+    privateInstance?: boolean;
+    fileGrants?: HostFileGrant[] | undefined;
+  } & CoreEvidence,
+): Promise<{ verdict: BoundaryVerdict; blocklistUnavailable: boolean; libraryUnavailable: boolean }> {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', options.checkout, ...args], {
       maxBuffer: 256 * 1024 * 1024,
@@ -73,7 +78,7 @@ export async function checkLocalBoundary(options: {
     });
   const commit = git('rev-parse', '--verify', '--end-of-options', `${options.ref}^{commit}`).toString().trim();
   const gamePath = normalizeGamePath(options.gamePath);
-  const entries = git('ls-tree', '-r', '-z', '--full-tree', commit, ...(gamePath ? ['--', `${gamePath}/`] : []))
+  const entries = git('ls-tree', '-r', '-t', '-z', '--full-tree', commit, ...(gamePath ? ['--', `${gamePath}/`] : []))
     .toString('utf8')
     .split('\0')
     .filter(Boolean)
@@ -96,7 +101,7 @@ export async function checkLocalBoundary(options: {
   };
   const blocklist = await createBlocklistLoader(options.blocklistFile).load();
   try {
-    const input = await buildTreeInput({
+    const tree = await buildTreeInput({
       request,
       repository: { owner: 'local', name: 'checkout', visibility: options.visibility },
       sha: commit,
@@ -104,7 +109,8 @@ export async function checkLocalBoundary(options: {
       blocklist,
       profileNames: options.profileNames,
     });
-    const verified = await withVerifiedSources(input, options.assetsRoot, { requireHost: true });
+    const evidence = await withCoreEvidence({ ...tree, fileGrants: options.fileGrants }, options);
+    const verified = await withVerifiedSources(evidence, options.assetsRoot, { requireHost: true });
     const verdict = evaluateBoundary({
       ...verified,
       ...(options.privateInstance ? { privateInstance: true } : {}),
@@ -127,3 +133,4 @@ export async function checkLocalBoundary(options: {
 }
 
 export { scopedLockfile } from './lockfile-scope.js';
+export { holdsStreetAddress } from './rules/pii.js';

@@ -182,7 +182,6 @@ export function PlatformHud({
   const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-
   const saveModel = usePlatformSaves({
     frame,
     gameId,
@@ -469,6 +468,7 @@ export function PlatformHud({
       ) : visible && page === 'controls' ? (
         <GameControlsSheet
           frame={frame}
+          gameId={gameId}
           settings={settings}
           onChange={update}
           actions={actions ?? {}}

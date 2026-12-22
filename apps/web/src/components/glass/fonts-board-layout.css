@@ -1,6 +1,7 @@
 /* NgFonts board layout: the boards' inline styles per viewport (see fonts-board.css). */
 /* Screen: the board frame fills the viewport over the app chrome; its .glows replace the shared backdrop here. */
 .ngf.g {
+  --ngf-font-column: 144px;
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -59,14 +60,6 @@
   align-items: center;
   gap: 6px;
   padding: 0 4px;
-}
-.ngf.cat .tiles {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.ngf.cat .ngf-body .tiles {
-  /* Allow the selected tile's 3px ring to remain visible at the edge of the grid. */
-  padding: 3px 3px 0;
-  margin: -3px -3px 0;
 }
 .ngf .ngf-fade {
   position: absolute;
@@ -187,6 +180,9 @@
 /* Kevin 12-21: on horizontal screens the game preview shares the upper controls' space,
    leaving the entire lower area available to font rows. */
 @media (orientation: landscape), (min-width: 1024px) and (min-height: 541px) {
+  .ngf.g {
+    --ngf-font-column: 200px;
+  }
   .ngf {
     --ngf-edge: 28px;
     --ngf-picker-top: 108px;
@@ -230,14 +226,11 @@
   .ngf .ngf-body > .ngf-state {
     margin-right: calc(var(--ngf-preview-width) + 16px);
   }
-  .ngf.cat .ngf-body .tiles {
+  .ngf .fonts {
     grid-column: 1 / -1;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    align-content: start;
     overflow: auto;
     scrollbar-width: none;
-    padding: 3px;
-    margin: -3px;
+    border-radius: var(--ogm-radius-lg);
   }
   .ngf .ngf-fade {
     display: none;
@@ -245,6 +238,9 @@
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
+  .ngf.g {
+    --ngf-font-column: 160px;
+  }
   .ngf {
     --ngf-edge: 14px;
     --ngf-picker-top: 64px;
@@ -252,13 +248,9 @@
     --ngf-search-height: 48px;
     --ngf-row-gap: 8px;
   }
-  .ngf.cat .ftile {
-    gap: 4px;
-  }
-  .ngf.cat .ftile .im {
-    height: 52px;
-    aspect-ratio: auto;
-    padding: 4px 8px;
+  .ngf.cat .flist > .frow {
+    min-height: 44px;
+    padding-block: 3px;
   }
   .ngf.cat .fprev .tx {
     left: 12px;

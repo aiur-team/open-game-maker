@@ -38,7 +38,10 @@ export type AssetBrowserCategory = {
   thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;
-  waveform?: readonly number[];
+  /** Shows the wave of the category's first sound. */
+  audio?: AssetBrowserItem['audio'];
+  /** Picks the generated art for audio without a cover. */
+  artKey?: string;
   review?: AssetBrowserReview;
   onClick(): void;
 };
@@ -66,8 +69,8 @@ export type AssetBrowserReview = {
   canAllow: boolean;
   readOnly?: boolean;
   /** The reviewed assets' pictures: one shows in full, several show as previews. */
-  previews?: readonly { id: string; image?: AssetBrowserImage; icon?: string }[];
-  selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
+  previews?: readonly { id: string; image?: AssetBrowserImage; icon?: string; artKey?: string }[];
+  selection?: { label: string; pressed: boolean | 'mixed'; onToggle(select: boolean): void | Promise<boolean> };
   onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;
   onDetails?(): void;
@@ -82,7 +85,34 @@ export type AssetBrowserReviewQueue = {
   onSend(): void;
 };
 export type AssetBrowserOpenReview = (review: AssetBrowserReview, anchor: HTMLElement) => void;
-export type AssetBrowserReviewTotals = Pick<AssetBrowserReviewQueue, 'up' | 'down'>;
+export type AssetBrowserReviewTotals = Pick<AssetBrowserReviewQueue, 'up' | 'down'> &
+  Partial<Pick<AssetBrowserReviewQueue, 'notes'>>;
+
+/** Thumbs for everything selected. Choosing one only marks it; Done applies it and ends the selection. */
+export type AssetBrowserSelectionVote = {
+  vote?: AssetBrowserVote;
+  canAllow: boolean;
+  onVote(vote: AssetBrowserVote): void;
+  /** Missing until there is a vote to finish with. */
+  onDone?(): void;
+};
+export type AssetBrowserRating = { item: AssetBrowserItem; vote?: AssetBrowserVote; note?: string };
+/** The ratings behind the totals. One with neither a vote nor a note is gone. */
+export type AssetBrowserRatings = {
+  entries: readonly AssetBrowserRating[];
+  readOnly?: boolean;
+  onChange(item: AssetBrowserItem, vote: AssetBrowserVote | null | undefined, note?: string): void;
+};
+/** Everything the open view lists, for the one control that selects it all. */
+export type AssetBrowserView = {
+  title: string;
+  count: number;
+  selected: boolean | 'mixed';
+  selecting?: boolean;
+  onToggle(): void;
+  /** Rates the whole category instead, where it holds too many assets to select one by one. */
+  review?: AssetBrowserReview;
+};
 
 export type AssetBrowserFacet = {
   label: string;
@@ -99,6 +129,8 @@ export type AssetBrowserPackOption = {
   selected: boolean;
   /** Set false for an option that is not a pack, so it keeps its icon. */
   preview?: boolean;
+  /** Set for an audio pack, which gets the same generated art as its album when it has no cover. */
+  artKey?: string;
 };
 export type AssetBrowserPackFilter = {
   label: string;
@@ -130,23 +162,22 @@ export type GlassAssetBrowserProps = {
   albums?: readonly AssetBrowserAlbum[];
   audioLayout?: boolean;
   siblings?: AssetBrowserFacet;
-  trackReview?: (item: AssetBrowserItem) => AssetBrowserReview;
   itemReview?: (item: AssetBrowserItem) => AssetBrowserReview;
+  view?: AssetBrowserView;
   reviewQueue?: AssetBrowserReviewQueue;
   reviewTotals?: AssetBrowserReviewTotals;
+  ratings?: AssetBrowserRatings;
   /** Show draft vote totals with direct thumbs in the selection bar. */
   draftReviews?: boolean;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
-  onReviewOpen?: () => void;
   packs?: AssetBrowserPackFilter;
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
   selected: readonly AssetBrowserItem[];
   onToggle: (item: AssetBrowserItem) => void;
   onClear: () => void;
-  onAllow?: (items: readonly AssetBrowserItem[]) => void;
+  selectionVote?: AssetBrowserSelectionVote;
   onRestore?: (items: readonly AssetBrowserItem[]) => void;
-  onDislike?: (items: readonly AssetBrowserItem[]) => void;
   onAttach?: (items: readonly AssetBrowserItem[]) => void;
   onOpenAsset?: (item: AssetBrowserItem) => void;
   loadWaveform?: AssetBrowserWaveformLoader;

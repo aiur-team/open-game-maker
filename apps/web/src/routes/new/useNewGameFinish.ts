@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router';
 import type { AgreedScope } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
 import { admissionRefusal, admitNewGame, type AdmissionResult } from '../../features/scope-chat/admit';
-import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { saveSoundDislikes } from './sound-review';
 import type { StyleChoice } from './catalog';
@@ -39,9 +38,7 @@ export function useNewGameFinish(
     const logoSelection = await logo.finishSelection(title);
     try {
       gameId = await ensureGame(choices, { title, logo: logoSelection, draftId: sessionId, draftRevision });
-      const inventory = await loadAdjustInventory(assets.adjust, adjustStyles, true, {
-        assetPacks: assets.assetPacks.current,
-      });
+      const inventory = Object.keys(assets.adjust.asset).map((id) => ({ id, packId: '', setIds: [] }));
       await saveAdjustSelection(gameId, assets.adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(assets.ratings).some(({ kind, categoryPath }) => kind === 'avoid' && !categoryPath)) {
         await saveSoundDislikes(gameId, assets.lockReviews(), settledDislikes.current);

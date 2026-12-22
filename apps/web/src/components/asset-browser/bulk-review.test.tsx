@@ -53,8 +53,8 @@ it('reviews a selection in one window and folds it into the totals', { timeout: 
   for (const name of ['Knight', 'Mage'])
     fireEvent.click(await screen.findByRole('button', { name: `Select ${name}` }, { timeout: 5000 }));
   const bar = screen.getByRole('group', { name: 'Asset selection' });
-  expect(within(bar).queryByRole('button', { name: 'Allow the selection' })).toBeNull();
-  expect(within(bar).queryByRole('button', { name: 'Dislike the selection' })).toBeNull();
+  expect(within(bar).queryByRole('button', { name: 'Thumbs up on the selection' })).toBeNull();
+  expect(within(bar).queryByRole('button', { name: 'Thumbs down on the selection' })).toBeNull();
   fireEvent.click(within(bar).getByRole('button', { name: 'Add a note to the selection' }));
 
   const dialog = screen.getByRole('dialog', { name: '2 selected' });

@@ -65,7 +65,10 @@ function mount() {
           setRatings((current) => ({
             ...current,
             ...Object.fromEntries(
-              items.map((item) => [item.id, { ...item, kind: kind ?? undefined, note, pending: false, at: 'now' }]),
+              items.map((item) => [
+                item.id,
+                { ...item, item, kind: kind ?? undefined, note, pending: false, at: 'now' },
+              ]),
             ),
           }));
         }}
@@ -87,7 +90,8 @@ it(
     const { requests, rated } = mount();
     const starting = await screen.findByRole('region', { name: 'Starting picks' }, { timeout: 5000 });
     fireEvent.click(within(starting).getByRole('button', { name: 'Select Knight' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
     expect(screen.getByRole('status', { name: '1 thumbs up, 0 thumbs down' })).toBeVisible();
     expect(rated).toHaveBeenCalledWith([expect.objectContaining({ id: 'knight' })], 'want', undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Review Characters' }));
@@ -137,6 +141,11 @@ it('keeps a checked asset selected when an individual review records a dislike',
 it('uses the exact selected set path and leaves an unchosen look at the visual root', () => {
   const look: StyleChoice = { id: 'smallscaleint', label: 'SSI', familyId: 'isometric-2d', views: [], packs: [] };
   expect(newGameVisualRoot(look)).toEqual(root);
+  expect(newGameVisualRoot({ ...look, id: 'leartes-stylized', familyId: 'stylized-3d' })).toEqual([
+    'visual',
+    'hd',
+    'leartes-stylized',
+  ]);
   expect(newGameVisualRoot()).toEqual(['visual']);
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('animation');
   expect(NEW_GAME_VISUAL_KINDS).not.toContain('map');

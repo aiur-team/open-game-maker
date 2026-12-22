@@ -1,0 +1,208 @@
+/* Controller designer (ticket 3402): a phone canvas with a + for sets, and a list of placed controls. */
+.ogm-designer {
+  position: relative;
+}
+
+/* Hide keeps the designer mounted with its work; the editor's flex display would otherwise outrank [hidden]. */
+.ogm-controller-editor.ogm-designer[hidden] {
+  display: none;
+}
+
+/* The canvas and its + below it; outranks the editor's `> :last-child` width rule, which the stage is whenever nothing is selected. */
+.ogm-controller-editor.ogm-designer > .ogm-design-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: center;
+  gap: var(--ogm-space-2);
+  inline-size: min(100%, calc(56svh * var(--ratio)));
+}
+
+.ogm-design-canvas {
+  align-self: center;
+  inline-size: min(100%, calc(56svh * var(--ratio)));
+}
+
+.ogm-design-canvas {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--ogm-glass-edge);
+  border-radius: var(--ogm-radius-lg);
+  background: var(--ogm-ground-night);
+  container-type: size;
+  touch-action: none;
+}
+
+.ogm-design-canvas[data-marking] {
+  cursor: crosshair;
+}
+
+.ogm-design-control {
+  position: absolute;
+  display: grid;
+  /* --d is the control's size in screen pixels times 100; the canvas is the screen scaled to its width. */
+  width: calc(var(--d) / var(--frame) * 1cqw);
+  height: calc(var(--d) / var(--frame) * 1cqw);
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--ogm-ink-ink);
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-glass-fill);
+  cursor: grab;
+  transform: translate(-50%, -50%);
+}
+
+.ogm-design-control[data-type='stick'] {
+  border-width: 1px;
+  border-color: var(--ogm-ink-muted);
+}
+
+.ogm-design-control[data-float] {
+  border-style: dashed;
+}
+
+.ogm-design-control[data-selected] {
+  outline: 3px solid var(--ogm-role-focus);
+  outline-offset: 4px;
+}
+
+.ogm-design-knob {
+  grid-area: 1 / 1;
+  width: 42%;
+  height: 42%;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-ink-muted);
+}
+
+.ogm-design-icon {
+  grid-area: 1 / 1;
+  display: block;
+  width: 46%;
+  height: 46%;
+}
+
+.ogm-design-control[data-type='stick'] .ogm-design-icon {
+  width: 26%;
+  height: 26%;
+  color: var(--ogm-ground-night);
+}
+
+.ogm-design-handle {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 2px solid var(--ogm-role-focus);
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-role-focus);
+  background: var(--ogm-ground-night);
+  cursor: move;
+  transform: translate(-50%, -50%);
+}
+
+/* The handle takes taps over 44px while it looks 30px. */
+.ogm-design-handle::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.ogm-design-handle svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ogm-design-zone {
+  position: absolute;
+  border: 2px dashed var(--ogm-role-focus);
+  border-radius: var(--ogm-radius-md);
+  pointer-events: none;
+}
+
+.ogm-design-no-icon {
+  display: block;
+  width: 16px;
+  height: 2px;
+  border-radius: var(--ogm-radius-pill);
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+/* The + sits just below the canvas's bottom right, so it never covers a control; its sets open upward over the canvas. */
+.ogm-design-add {
+  position: relative;
+  align-self: flex-end;
+}
+
+.ogm-glass-menu.ogm-design-add-menu {
+  position: absolute;
+  inset-block-end: calc(100% + var(--ogm-space-2));
+  inset-inline-end: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ogm-space-2);
+  padding: var(--ogm-space-2);
+  border-radius: var(--ogm-radius-pill);
+}
+
+.ogm-design-add svg {
+  width: 26px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.ogm-design-add svg.ogm-design-plus {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.ogm-design-list .ogm-glass-menu-item {
+  gap: var(--ogm-space-3);
+}
+
+.ogm-design-list-mark {
+  display: grid;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: var(--ogm-radius-pill);
+}
+
+.ogm-design-list-mark[data-type='stick'] {
+  border-width: 1px;
+  border-style: dashed;
+}
+
+.ogm-design-list-mark > span {
+  display: block;
+  width: 60%;
+  height: 60%;
+}
+
+.ogm-design-list-value {
+  margin-inline-start: auto;
+  color: var(--ogm-ink-muted);
+}
+
+/* The Edit row's game list sits beside its label, sized like the segments in the rows above it. */
+.on-screen-controls-row > .ogm-glass-select.ogm-design-source {
+  flex: 1 1 176px;
+  width: auto;
+  min-width: 0;
+}

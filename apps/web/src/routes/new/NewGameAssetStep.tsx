@@ -49,7 +49,7 @@ export function NewGameAssetStep({
           starterPicks={!sound}
           onPathChange={onPathChange}
           query={sound ? query : undefined}
-          kinds={sound ? SOUND_KINDS : NEW_GAME_VISUAL_KINDS}
+          kinds={sound ? SOUND_KINDS : selectedLook && NEW_GAME_VISUAL_KINDS}
           audioLayout={sound || undefined}
           soundRatings={sound ? assets.soundRatings : assets.assetRatings}
           onSoundRate={(items, vote, note) => assets.rate(sound, items, vote, note)}
@@ -61,7 +61,6 @@ export function NewGameAssetStep({
               preview.pause();
             onPreview(asset.id);
           }}
-          onAttach={(items) => assets.attach(sound, items)}
         />
       </div>
       {previewId && (

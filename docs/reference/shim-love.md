@@ -41,13 +41,51 @@ import { bootLoveGame } from '@gm/sdk/shim-emscripten/love/runtime';
 const runtime = await bootLoveGame({ config: stagedConfig, manifest, build: 'draft', textInput: loveConfig.textInput });
 ```
 
-The game's manifest supplies key defaults and controls. For host-mediated game-area touch, declare a named pointer
-control set with `touchEvents: true`, the five distinct pointer action IDs and their matching action kinds.
-The host must advertise both `host.pointerControls.v1` and `host.pointerTouch.v1`; older hosts fail before gameplay
-instead of silently reducing a multi-touch gesture to one cursor. The pointer overlay batches ordered contact samples
-to leave room under the bridge's rate limit, then carries each contact's ID and position to the game canvas, so SDL
-can observe two-finger pinch and twist as well as drag.
-Mouse and gamepad pointer controls still use the shared DOM pointer sink.
+## Keys, touch and typing
+
+`keys` names the engine key each action presses. A button presses one key. A stick names four and presses two of them
+on a diagonal:
+
+```ts
+const arrow = (name: string, keyCode: number) => ({ code: name, key: name, keyCode });
+
+keys: {
+  move: {
+    up: arrow('ArrowUp', 38),
+    down: arrow('ArrowDown', 40),
+    left: arrow('ArrowLeft', 37),
+    right: arrow('ArrowRight', 39),
+  },
+  confirm: { code: 'Enter', key: 'Enter', keyCode: 13 },
+  back: { code: 'Escape', key: 'Escape', keyCode: 27 },
+},
+```
+
+The manifest's `controlBindings` give the player's keyboard defaults, naming a stick's directions `move.up`,
+`move.down`, `move.left` and `move.right`. The physical Escape always opens the host's pause and never reaches the
+game, so a game whose Back is Escape needs a host button for it, and another key in `controlBindings`.
+
+A control set gives a controller only its own buttons. Name the other keys a controller player needs there in the set's
+`padButtons`, for example a yes key whose button phone players tap in the game itself.
+
+Set `touchEvents: true` on a control set to pass touch contacts to the game, so SDL observes taps, drags and two-finger
+pinch and twist. The host batches the contacts to stay under the bridge's rate limit and keeps each contact's ID and
+position:
+
+- A pointer set forwards the whole game area. It also needs the five distinct pointer action IDs and their matching
+  action kinds. Mouse and gamepad pointer controls still use the shared DOM pointer sink.
+- Any other set forwards the contacts beside its controls, so one finger can hold the stick while others touch the
+  game. A short tap on the stick's area that does not steer goes to the game too, because the game's own buttons may
+  lie there. A mouse reaches the canvas directly, unless the game also has a pointer set: while such a game runs, the
+  canvas takes its mouse and touches from the host alone.
+
+The host must advertise `host.pointerControls.v1` and `host.pointerTouch.v1`, and `host.touchSurface.v1` for a set
+without a pointer. An older host fails before gameplay with a message instead of dropping touches.
+
+A physical keyboard types on the focused canvas, so `love.textinput` works as on a desktop. Between
+`love.keyboard.setTextInput(true)` and `setTextInput(false)`, the typed keys, Return and Backspace do not also press the
+actions bound to them. Ctrl, Alt and Meta combinations are never typed. An IME and pasted text are not supported on a
+physical keyboard.
 
 ## Runtime patches and guards
 
@@ -57,8 +95,12 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   `beforeunload` sync: the host owns persistence and restores the declared files before main.
 - Replace `_emscripten_run_script`'s `eval` with a no-op and remove the version-mismatch alert, keeping dynamic script
   execution and modal alerts out of the frame.
-- Set `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT` to the private prebuilt keyboard target. The prebuilt profile masks physical
-  gamepads and their connection events while the game runs. Host action edges are sent to the private target.
+- Set `SDL_EMSCRIPTEN_KEYBOARD_ELEMENT` to the private prebuilt keyboard target and resolve that name to it, because the
+  target is not in the document. The prebuilt profile masks physical gamepads and their connection events while the
+  game runs. Host action edges are sent to the private target.
+- Return false from the SDL fullscreen capability check. The app host owns fullscreen and denies it inside the game
+  frame to keep its controls accessible. WebKit emits a permission-policy error even when SDL only reads the denied
+  fullscreen capability properties.
 - Resolve upstream's hard-coded `#canvas` event target to the configured canvas. When a pointer set is active, ignore
   trusted native mouse and touch events there and deliver the host's synthetic pointer and touch events instead.
 - Expose lifecycle hooks that run the Lua boot layer's control step. Pause calls `love.focus(false)` before stopping the
@@ -66,10 +108,18 @@ Patches use unique exact anchors and staging fails if an anchor is absent or rep
   removes the runtime's event listeners.
 - Replace the upstream `window.open` call with an in-frame request event. The preset forwards HTTP(S) URLs and text-input
   activation and rectangle requests over the validated host bridge. `GameFrameOptions.onExternalRequest` lets the
-  embedding host decide how to present them; without a handler no navigation or keyboard is opened. Text entry UI and
-  feeding typed text back to SDL are separate work in LV9. Owned-data frames do not forward these requests.
+  embedding host decide how to present them; without a handler no navigation is opened. In coarse-pointer game
+  frames, `love.keyboard.setTextInput(true, x, y, width, height)` also focuses a visually hidden native input low in
+  the frame to summon the device keyboard. The game draws its own prompt and typed text. Committed text, Return and
+  Backspace flow to SDL through the private synthetic keyboard target. Disabling text input, pausing or disposing
+  removes the input. While the touch input is active, layouts that forward touches temporarily yield the game area so a
+  trusted tap can focus the input on mobile browsers. The latest requested control layout is restored afterwards.
+  Owned-data frames do not forward the host requests.
 - Web Audio constructors are captured by the existing prebuilt audio controller, which applies host volume, mute and
-  pause policies. No additional audio implementation is installed by this preset.
+  pause policies. No additional audio implementation is installed by this preset. Sound starts with the first tap, click
+  or key press in the game frame. A press the host passes on (its buttons, its touch layer, a controller) starts it too
+  when the browser agrees: the player has tapped the page around the frame, and that page allows it `autoplay`. The
+  press itself can be that tap, and then the sound starts when the finger lifts.
 
 The Lua boot layer makes missing `love.filesystem.read` and `load` calls return `nil` and an error message, uses a
 pure-Lua polygon triangulator that returns an empty list for degenerate or untriangulable input, and substitutes a
@@ -78,4 +128,5 @@ block. This prevents crashes but does not emulate threaded work. Games depending
 adapter or a threaded runtime.
 
 The sandboxed Chromium test builds its own small game and checks the guards, real frame startup, host key delivery,
-native input isolation, two touch contacts, host requests and pause/resume/disposal. It uses no upstream game assets.
+native input isolation, two touch contacts, host requests and pause/resume/disposal. A second one plays another small
+game in the real host frame: stick, Back, touches beside the stick, typing and pause. They use no upstream game assets.

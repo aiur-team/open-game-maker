@@ -96,6 +96,11 @@
   height: 44px;
   background: transparent;
 }
+.asset-browser-filter-sheet .asset-browser-audio-art {
+  justify-self: start;
+  width: 44px;
+  border-radius: 10px;
+}
 .asset-browser-filter-sheet .asset-browser-pack-thumb img {
   inset: 0 auto auto 0;
   width: 44px;
@@ -129,6 +134,7 @@
   backdrop-filter: none;
 }
 .asset-browser-filter-sheet.ogm-dialog {
+  --asset-browser-accent: var(--ogm-role-working);
   gap: 12px;
   /* The owner's chat bar floats above every dialog, so the sheet ends clear of it. */
   padding: 25px 16px max(16px, var(--safe-b, 0px), var(--executor-chat-clearance, 0px));
@@ -159,6 +165,10 @@
 .asset-browser-filter-head .ogm-glass-orb {
   width: 40px;
   height: 40px;
+}
+.asset-browser-filter-sheet .asset-browser-facets {
+  flex-wrap: wrap;
+  padding: 0;
 }
 .asset-browser-filter-list {
   min-height: 0;

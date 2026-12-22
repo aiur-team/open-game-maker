@@ -21,6 +21,7 @@ export function EditConversation({
   retryJobs,
   onAdmitted,
   reading,
+  placeholder,
   suspendEditorPortals = false,
   onMessages,
   onReply,
@@ -36,10 +37,12 @@ export function EditConversation({
   admittedJobId?: string;
   completedJobId?: string;
   checkingJobs?: boolean;
-  jobsError?: boolean;
+  jobsError?: boolean | 'sign_in';
   retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
+  /** The private conversation's message field; the job chat words its own. */
+  placeholder?: string;
   suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   onReply?(at: string): void;
@@ -50,7 +53,7 @@ export function EditConversation({
   historyWhileClosed?: boolean;
 }) {
   const { data: session } = useSession();
-  const { chatOpen } = usePanelNavigation();
+  const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
   const privateConversation = privateGameConversationEnabled();
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
@@ -84,8 +87,10 @@ export function EditConversation({
           branchId={branchId}
           viewerId={viewerId}
           title={title}
-          active={(chatOpen || historyWhileClosed) && !suspendEditorPortals}
+          active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
+          composerVisible={chatVisible && !suspendEditorPortals}
           composerReading={reading}
+          placeholder={placeholder}
           dictationTarget={dictationTarget}
           onOpenJob={(id) => useDock.getState().openChat(id, [])}
           onReply={onReply}

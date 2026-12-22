@@ -73,6 +73,8 @@ function inputSets(inputs: Inputs, legacy: boolean, add: ProfileFinding): InputS
     const buttons: ControlButton[] = [...set.buttons];
     const tap = set.layout === 'two-stick' ? set.secondStickTap : undefined;
     if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
+    for (const extra of set.padButtons ?? [])
+      if (!buttons.some(({ action }) => action === extra)) buttons.push({ action: extra });
     for (const { action } of buttons) assign(action, 'button');
     sets.push({ name, actions, buttons });
   }

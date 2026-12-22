@@ -9,7 +9,7 @@ import {
   type CardSource,
   type ResolvedCard,
 } from '@ogm/asset-cards';
-import { defaultProcessing, LOGO_OPTION_COUNT } from '@ogm/contracts';
+import { canonicalStyleFamily, defaultProcessing, LOGO_OPTION_COUNT } from '@ogm/contracts';
 import sharp from 'sharp';
 import { z } from 'zod';
 import { HttpError } from '../app/errors.js';
@@ -65,7 +65,8 @@ type LogoDirection = { look?: string; vibe?: string; messages?: string[]; [choic
 
 export function logoLookDirection(lookId: string): string | undefined {
   for (const family of loadFamilies()) {
-    if (family.id === lookId && family.creation_choice) return `${family.label}, ${family.fidelity}`;
+    if (family.id === canonicalStyleFamily(lookId) && family.creation_choice)
+      return `${family.label}, ${family.fidelity}`;
     const set = family.sets.find(({ id }) => id === lookId);
     if (set) return [set.label, ...Object.values(set.traits)].join(', ');
   }
@@ -143,7 +144,7 @@ async function packReferences(
 export async function logoLookReferences(assetsRoot: string, lookId: string): Promise<LogoReferences> {
   const families = loadFamilies();
   const set = families.flatMap(({ sets }) => sets).find(({ id }) => id === lookId);
-  const family = families.find(({ id, creation_choice }) => id === lookId && creation_choice);
+  const family = families.find(({ id, creation_choice }) => id === canonicalStyleFamily(lookId) && creation_choice);
   const packs = set?.packs.map(({ id }) => id) ?? (family ? packsOfFamily(family) : []);
   return packReferences(
     assetsRoot,

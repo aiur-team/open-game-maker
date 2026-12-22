@@ -5,10 +5,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 
 const dirs: string[] = [];
-const pendingTickets = [
-  'a play-only guest can ready and start a published room from a shell invite',
-  'Summary groups wanted and unwanted choices on the dark canvas',
-];
+const pendingTickets = ['a play-only guest can ready and start a published room from a shell invite'];
 afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 it('runs quarantine separately without masking failures in the blocking suite', () => {
@@ -28,8 +25,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
   execFileSync(process.execPath, [runner], { env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '1' } });
   const report = readFileSync(summary, 'utf8');
   expect(report).toContain('failed (exit 1)');
-  expect(report).not.toContain('#3351');
-  expect(report).toContain('#3383');
+  for (const issue of [3351, 3383]) expect(report).not.toContain(`#${issue}`);
   for (const title of pendingTickets) expect(report).toContain(`- desktop: ${title} (flake ticket pending)`);
   const [blockingCall, quarantineCall] = readFileSync(calls, 'utf8').trim().split('\n');
   const pattern = blockingCall!.split('--grep-invert ')[1]!;
@@ -50,6 +46,7 @@ it('runs quarantine separately without masking failures in the blocking suite', 
         'e2e/app-switch-pause.spec.ts',
         'e2e/asset-scope.spec.ts',
         'e2e/chat-bar.spec.ts',
+        'e2e/games-background.spec.ts',
         'e2e/handheld-app.spec.ts',
         'e2e/multiplayer-pause.spec.ts',
         'e2e/ui-library.spec.ts',
@@ -75,6 +72,8 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     'phone: admin.spec.ts: walks Settings, Admin and Users across portrait and landscape',
     'phone: chat-bar.spec.ts: dictates a message and speaks the Executor reply to a pointed live voice turn',
     'desktop: asset-scope.spec.ts: artist cards still share a row above the compact breakpoint',
+    'desktop: games-background.spec.ts: resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
+    'phone: games-background.spec.ts: resumes three games-list glows after closing a spotlight, restoring motion, and reloading',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 640',
     'desktop: handheld-app.spec.ts: sign-in keyboard works with keyboard and gamepad at 752',
     'desktop: multiplayer-pause.spec.ts: two SDK clients stop and resume on the same per-seat tick',
@@ -91,7 +90,6 @@ it('runs quarantine separately without masking failures in the blocking suite', 
     env: { ...env, BLOCKING_STATUS: '0', QUARANTINE_STATUS: '0', GITHUB_STEP_SUMMARY: dir },
   });
   expect(success.status).toBe(0);
-  expect(report).toContain('- phone: resumes three games-list glows after closing a spotlight, restoring motion');
   const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
   expect(manifest.scripts['test:browser']).toContain('node e2e/support/run-browser-tests.mjs');
 }, 120_000);

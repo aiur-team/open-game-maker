@@ -77,8 +77,8 @@ async function run(
       contentType: 'text/html',
       body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <nav aria-label="Breadcrumbs"><button>Assets</button></nav>
-        <button id="filter" aria-label="Filter by pack" hidden>Filter</button>
-        <div role="dialog" aria-label="Filter by pack" hidden><label><input type="checkbox">${packLabel}</label><button>Apply filters</button></div>
+        <button id="filter" aria-label="Filter" hidden>Filter</button>
+        <div role="dialog" aria-label="Filter" hidden><label><input type="checkbox">${packLabel}</label><button>Apply filters</button></div>
         <div class="asset-browser-body"></div>
         <script>
           const body = document.querySelector('.asset-browser-body');

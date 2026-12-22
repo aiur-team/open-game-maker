@@ -14,7 +14,9 @@ export function frameRoutes(app: Hono, appOrigin: string, runtimeSource = '', ga
       gamesOrigin && new URL(gamesOrigin).origin,
     ),
   );
-  app.get('/frame-runtime/:file', (context) => frameRuntimeResponse(runtimeSource, new URL(context.req.url).pathname));
+  app.get('/frame-runtime/:file', (context) =>
+    frameRuntimeResponse(runtimeSource, new URL(context.req.url).pathname, context.req.header('if-none-match')),
+  );
 }
 
 let runtimeFile: { source: string; path: string; integrity: string } | undefined;
@@ -31,11 +33,16 @@ export function frameRuntimeFile(source: string): { path: string; integrity: str
   return runtimeFile;
 }
 
-export function frameRuntimeResponse(source: string, path: string): Response {
+/** Browsers reuse it without asking; the QA checks ask every time, and a 304 saves them the body (#3033). */
+export function frameRuntimeResponse(source: string, path: string, ifNoneMatch?: string): Response {
   if (!source.trim() || path !== frameRuntimeFile(source).path)
     return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-  return new Response(source, {
+  const etag = `"${path.slice('/frame-runtime/'.length, -'.js'.length)}"`;
+  const unchanged = ifNoneMatch === etag;
+  return new Response(unchanged ? null : source, {
+    status: unchanged ? 304 : 200,
     headers: {
+      ETag: etag,
       'Access-Control-Allow-Origin': '*',
       'Cache-Control': 'public, max-age=31536000, immutable',
       'Content-Type': 'text/javascript; charset=utf-8',

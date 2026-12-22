@@ -150,6 +150,12 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 `gm publish <slug> --check` checks the committed tree against the CLI source rules and hosted release boundary without
 publishing. Findings, including legacy asset-rights findings, fail the check; unavailable host policy causes a retry.
+For a standalone game it also confirms every package in `pnpm-lock.yaml` with the npm registry, and accepts a vendored
+core only after `gm games core-pin --checkout <path> [--sha <ref>]` has recorded this host's own build of it. See
+[the release proof](../ops/external-game-release-proof.md#vendored-core-packages).
+Some refusals of a private imported game's own files end with the kind of host grant that is missing. The operator can
+[let exact files through](../ops/external-game-release-proof.md#files-that-keep-a-game-private), which keeps the game
+private.
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
@@ -206,6 +212,8 @@ creator and explicitly report owner verdicts unchecked; omit the flag for the fu
 `gm qa chat-e2e editor|game|ticket --sha <deployed sha>` checks a real preview reply, reloaded history and zero new
 jobs or tickets using the fixed QA maker. `game` opens Ask for a change from a published QA game's play menu.
 For a finished task, use `ticket --terminal-job <job-id>` to check the Activity card and its own chat history.
+Add `editor --voice` to check the private editor's Talk live call, completed speech of the saved reply and retained
+conversation after reload.
 See the [chat reply runbook](../ops/runbook.md#check-real-chat-replies-on-the-preview) for the required arguments and setup.
 `gm qa app-routes` opens Activity, Resources and the QA review inbox with the provisioned QA session; it fails when a
 required read fails, a screen shows an error, or a screen never finishes loading.
@@ -446,7 +454,11 @@ redistribution rights. `--export personal` also allows private assets with recor
 copies. Both modes require rights for in-game use and apply the tighter rights from the lock, licence registry, and
 available current asset or source cards. Missing rights, unknown licences, and `redistribution: none` block both modes.
 Use `--artifact` in a built release directory with an `assets.lock.json`. A build without assets uses an empty asset
-list. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
+list. A release folder is named after its build, so pass `--game <folder>` to name the game whose rights grants apply;
+without it no grant does. The release gate passes the registered game folder. Use `--json` for a structured verdict. A
+refused check exits with status 1 and identifies blocked assets and packs.
+Both export modes also refuse a private game while the host grants it files or it serves a build that may hold some; see
+[files that keep a game private](../ops/external-game-release-proof.md#files-that-keep-a-game-private).
 
 `gm check images` validates creator-visible image slots against `@ogm/contracts`; `gm check` runs the same check for
 games with a manifest. It checks required viewport variants, display aspect ratios, layered safe areas, and phone text
@@ -974,7 +986,9 @@ and the selected build budget fails when a group exceeds its limit.
 An audio entry in a `lazy:music` or `lazy:music-<name>` group builds as streamed music whatever its file is named. A
 `lazy:<group>-<name>` group with no budget of its own uses `assetBudgets.lazy.<group>`. A music card picked in the editor
 is locked into `lazy:music-slots`; the commit records 16 MiB mobile and 32 MiB desktop for that group when the game
-tracks neither `music-slots` nor `music`.
+tracks neither `music-slots` nor `music`. In that group the limit is for each song, not the total, because the game
+downloads a song when it plays: a creator can add whole albums. For the same reason that group may hold more than the 48
+files of every other group. The build prints the total and names a song that is too big.
 
 A sprite card that lists several sheets — a SmallScaleInt character's action sheets, for instance — publishes every
 sheet its `meta.sprite` names, not only the primary file. Each one appears in the manifest's `files` record and in the

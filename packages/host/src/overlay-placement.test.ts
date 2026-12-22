@@ -100,6 +100,14 @@ describe('controller layout placement', () => {
     expect(control('[data-action="attack"]')).toBeNull();
   });
 
+  it('keeps what only the game decides, its touches and its controller-only actions, in a layout’s set', () => {
+    const own = { touchEvents: true, padButtons: ['attack'] };
+    const game = { ...inputs, controls: { gameplay: { ...inputs.controls!.gameplay!, ...own } } };
+    const set = { layout: 'stick' as const, stick: 'move', buttons: [] };
+    expect(withLayoutSet(game, { version: 1, set }).controls!.gameplay).toEqual({ ...set, ...own });
+    expect(withLayoutSet(inputs, { version: 1, set }).controls!.gameplay).toEqual(set);
+  });
+
   it('ignores a set naming an action the game no longer declares, so the game’s own controls show', () => {
     const stale: ControllerLayout = { version: 1, set: { layout: 'stick', stick: 'walk', buttons: [] } };
     expect(withLayoutSet(inputs, stale)).toBe(inputs);
@@ -171,5 +179,82 @@ describe('controller layout on a turning screen', () => {
     expect(layer.querySelector<HTMLElement>('[data-action="block"]')!.style.getPropertyValue('left')).toBe('50%');
     overlay.dispose();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('controller layout icons and floating areas', () => {
+  it('draws a placed button with the layout’s icon, or blank, and back to its own when the icon goes', () => {
+    const { overlay, control } = mount();
+    const block = () => control('[data-action="block"] [data-icon]');
+    overlay.setControllerLayout({ version: 1, portrait: { 'button:block': { x: 0.5, y: 0.5, icon: 'heart' } } });
+    expect(block().dataset.icon).toBe('heart');
+    expect(block().innerHTML).toContain('<svg');
+    overlay.setControllerLayout({ version: 1, portrait: { 'button:block': { x: 0.5, y: 0.5, icon: 'none' } } });
+    expect(block().dataset.icon).toBe('none');
+    expect(block().innerHTML).toBe('');
+    overlay.setControllerLayout({ version: 1, portrait: { 'button:block': { x: 0.5, y: 0.5 } } });
+    expect(block().dataset.icon).toBe('block');
+  });
+
+  it('puts the layout’s icon on a stick’s nub', () => {
+    const { overlay, control } = mount();
+    overlay.setControllerLayout({ version: 1, portrait: { 'stick:move': { x: 0.2, y: 0.8, icon: 'run' } } });
+    expect(control('[data-stick="move"] [data-icon]').dataset.icon).toBe('run');
+  });
+
+  it('moves a floating stick’s area anywhere on screen, and plays from a touch inside it', () => {
+    const onFrame = vi.fn();
+    const layer = document.createElement('div');
+    Object.defineProperty(layer, 'clientWidth', { value: 390 });
+    Object.defineProperty(layer, 'clientHeight', { value: 844 });
+    document.body.append(layer);
+    const overlay = new TouchOverlay({
+      layer,
+      inputs,
+      touch: 'stick',
+      playerIndex: 0,
+      onFrame,
+      coarsePointer: () => true,
+    });
+    overlay.setOnScreenControls('show');
+    const zone = { x: 0.1, y: 0.2, width: 0.4, height: 0.3 };
+    overlay.setControllerLayout({ version: 1, portrait: { 'stick:move': { x: 0.3, y: 0.35, zone } } });
+    const area = layer.querySelector<HTMLElement>('[data-ogm-stick-zone="move"]')!;
+    expect([area.style.left, area.style.top, area.style.width, area.style.height]).toEqual([
+      '10%',
+      '20%',
+      '40%',
+      '30%',
+    ]);
+    expect([area.style.bottom, area.style.getPropertyPriority('top')]).toEqual(['auto', 'important']);
+    area.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, clientX: 100, clientY: 250, bubbles: true }));
+    area.dispatchEvent(new PointerEvent('pointermove', { pointerId: 3, clientX: 140, clientY: 250, bubbles: true }));
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: expect.objectContaining({ move: { x: expect.any(Number), y: 0 } }) }),
+    );
+    overlay.dispose();
+  });
+
+  it('draws again when a place drops its icon or floating area', () => {
+    const place = { x: 0.5, y: 0.5 };
+    const zone = { x: 0, y: 0, width: 0.5, height: 0.5 };
+    expect(
+      needsRedraw(
+        { version: 1, portrait: { 'button:a': { ...place, icon: 'heart' } } },
+        { version: 1, portrait: { 'button:a': place } },
+      ),
+    ).toBe(true);
+    expect(
+      needsRedraw(
+        { version: 1, portrait: { 'stick:m': { ...place, zone } } },
+        { version: 1, portrait: { 'stick:m': place } },
+      ),
+    ).toBe(true);
+    expect(
+      needsRedraw(
+        { version: 1, portrait: { 'button:a': { ...place, icon: 'heart' } } },
+        { version: 1, portrait: { 'button:a': { x: 0.2, y: 0.2, icon: 'heart' } } },
+      ),
+    ).toBe(false);
   });
 });

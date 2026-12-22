@@ -26,7 +26,7 @@ it.each([
   const response = await publish(app);
   expect(response.status).toBe(row.status);
   if (row.status === 201) {
-    expect(checkRights).toHaveBeenCalledWith(artifact(deps), 'private');
+    expect(checkRights).toHaveBeenCalledWith(artifact(deps), 'private', 'games/castle-game');
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({ kind: 'release', privateInstance: true }));
     expect(deps.db.select().from(schema.games).get()?.repoVisibility).toBe('public');
   } else {

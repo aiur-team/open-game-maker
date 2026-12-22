@@ -1,6 +1,7 @@
 import { apiUrl } from '../../lib/api/origin';
 import { useQuery } from '@tanstack/react-query';
 import type { StyleShowcase } from '@ogm/contracts';
+import { canonicalStyleFamily } from '@ogm/contracts/browser';
 import { blobUrl } from '../../lib/blob-url';
 
 export type CatalogPack = {
@@ -35,6 +36,7 @@ export type CatalogFamily = {
   label: string;
   views: string[];
   creationChoice: boolean;
+  thumbnail?: { url: string; aiGenerated: boolean };
   packs: CatalogPack[];
   sets: CatalogSet[];
 };
@@ -43,20 +45,26 @@ export type StyleChoice = {
   id: string;
   label: string;
   familyId: string;
-  familyLabel?: string;
   views: string[];
   packs: CatalogPack[];
+  /** The still shown for its look on the Look step. */
+  lookImage?: string;
   showcase?: CatalogShowcase;
   showcasePack?: string;
   perspective?: string;
 };
 
-export type PickerFamily = Pick<CatalogFamily, 'id' | 'label'> & { suggested: boolean };
+export type PickerFamily = Pick<CatalogFamily, 'id' | 'label' | 'thumbnail'> & {
+  suggested: boolean;
+  packCount: number;
+};
 
 export function initialVisualPath(familyId?: string): string[] {
   if (!familyId || familyId === 'pixel-art' || familyId === 'isometric-2d') return ['visual', 'pixel'];
   if (familyId.endsWith('-low-poly')) return ['visual', 'lowpoly'];
   if (familyId === 'photoreal') return ['visual', 'hd'];
+  // Stylized 3D spans both existing low-poly and HD browser buckets.
+  if (familyId === 'stylized-3d') return ['visual'];
   if (familyId === 'flat-cartoon' || familyId === 'sketch') return ['visual', 'flat2d'];
   return ['visual'];
 }
@@ -66,6 +74,8 @@ export const NEW_GAME_VISUAL_KINDS = ['sprite', 'sheet', 'texture', 'model', 'ti
 
 export function newGameVisualRoot(look?: StyleChoice): string[] {
   if (!look) return ['visual'];
+  // Every Stylized 3D set a new game can start from sits in the HD branch.
+  if (look.familyId === 'stylized-3d' && look.id !== look.familyId) return ['visual', 'hd', look.id];
   const path = initialVisualPath(look.familyId);
   return path.length === 2 && look.id !== look.familyId ? [...path, look.id] : path;
 }
@@ -81,7 +91,9 @@ export function useCatalog() {
 
 /** The board always shows an asset still: the chosen look's, else the first look that has one. */
 export function lookThumbnail(looks: readonly (StyleChoice | undefined)[]): string | null | undefined {
-  return looks.flatMap((look) => look?.packs ?? []).find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+  return looks
+    .map((look) => look?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl ?? look?.lookImage)
+    .find(Boolean);
 }
 
 export function styleChoices(families: CatalogFamily[]): StyleChoice[] {
@@ -104,16 +116,36 @@ export function pickerFamilies(families: CatalogFamily[], suggestedTags: readonl
   const suggested = (id: string) => setsForFamily(families, id, suggestedTags).some(isSuggested(suggestedTags));
   return families
     .filter((family) => family.creationChoice && setsForFamily(families, family.id).length > 0)
-    .sort((a, b) => Number(suggested(b.id)) - Number(suggested(a.id)))
     .map((family) => ({
       id: family.id,
       label: familyLabel(family),
+      thumbnail: family.thumbnail,
       suggested: suggested(family.id),
+      packCount: new Set([...family.packs, ...family.sets.flatMap((set) => set.packs)].map((pack) => pack.id)).size,
     }));
 }
 
+/** Resolve an old picker alias against today's set memberships before displaying the selected look. */
+export function pickedLook(families: CatalogFamily[], selected?: string, preferred?: string) {
+  if (!selected) return undefined;
+  const alias =
+    preferred && setsForFamily(families, preferred).some((set) => set.id === selected)
+      ? families.find((family) => family.id === preferred)
+      : undefined;
+  const family =
+    alias ??
+    families.find(
+      (candidate) =>
+        candidate.creationChoice &&
+        (candidate.id === canonicalStyleFamily(selected) || candidate.sets.some((set) => set.id === selected)),
+    );
+  return family && { id: family.id, label: familyLabel(family) };
+}
+
 function familyLabel(family: CatalogFamily): string {
-  return family.id === 'isometric-2d' ? 'Isometric' : family.label;
+  if (family.id === 'isometric-2d') return 'Isometric';
+  if (family.id === 'photoreal') return 'Realistic 3D';
+  return family.label;
 }
 
 export function setsForFamily(
@@ -149,7 +181,7 @@ const packSuggested = (tags: readonly string[]) => (pack: CatalogPack) =>
 
 export const isSuggested = (tags: readonly string[]) => (choice: StyleChoice) => choice.packs.some(packSuggested(tags));
 
-/** The picked genre's suggested packs first (#1540): tagged packs lead each style, and styles holding them lead. */
+/** The picked genre's suggested packs first (#1540): tagged packs lead each set, and sets holding them lead. */
 function suggestFirst(choices: StyleChoice[], tags: readonly string[]): StyleChoice[] {
   if (tags.length === 0) return choices;
   const rank =
@@ -166,9 +198,9 @@ function choiceForFamily(family: CatalogFamily): StyleChoice {
     id: family.id,
     label: family.label,
     familyId: family.id,
-    familyLabel: familyLabel(family),
     views: family.views,
     packs: family.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(family.dimension === '3d' ? { perspective: '3d' } : {}),
   };
 }
@@ -178,9 +210,9 @@ function choiceFor(family: CatalogFamily, set: CatalogSet): StyleChoice {
     id: set.id,
     label: set.label,
     familyId: family.id,
-    familyLabel: familyLabel(family),
     views: family.views,
     packs: set.packs,
+    ...(family.thumbnail ? { lookImage: family.thumbnail.url } : {}),
     ...(set.showcase
       ? { showcase: set.showcase, ...(set.showcasePack ? { showcasePack: set.showcasePack } : {}) }
       : {}),

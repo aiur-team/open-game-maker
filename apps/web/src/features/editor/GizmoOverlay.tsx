@@ -127,7 +127,7 @@ export function GizmoOverlay({
     const stopPicked = frame.onPicked((targets) => {
       receivePicked(targets, session, frame, setAnchor);
     });
-    const stopScreen = frame.onScreen((position) => {
+    const stopScreen = frame.onScreen?.((position) => {
       if ('offscreen' in position) {
         setAnchor((current) => (current?.id === position.id ? undefined : current));
       } else {
@@ -136,7 +136,7 @@ export function GizmoOverlay({
     });
     return () => {
       stopPicked();
-      stopScreen();
+      stopScreen?.();
     };
   }, [frame, manifest, session]);
 
@@ -166,7 +166,7 @@ export function GizmoOverlay({
           requestPathRef.current = [];
           requestInterruptedRef.current = false;
         }
-        if (hadTransform) frame.applyDesign(state.headRev, state.doc, []);
+        if (hadTransform) frame.applyDesign(state.headRev, state.doc, [], () => undefined);
       }),
     [allowReadOnlyRequests, frame, session],
   );
@@ -281,7 +281,7 @@ export function GizmoOverlay({
         if (touchesRef.current.size === 2 && entity?.prefab.startsWith('scenery:')) {
           if (dragRef.current?.projection) dragRef.current.projection.cancelled = true;
           dragRef.current = undefined;
-          frame.applyDesign(state.headRev, state.doc, []);
+          frame.applyDesign(state.headRev, state.doc, [], () => undefined);
           const ids = [...touchesRef.current.keys()] as [number, number];
           const first = touchesRef.current.get(ids[0])!;
           const second = touchesRef.current.get(ids[1])!;
@@ -398,7 +398,7 @@ export function GizmoOverlay({
       );
       pinch.intents.push(intent);
       pinch.doc = intent.doc;
-      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
       frame.select([pinch.entity.id]);
       return;
     }
@@ -471,7 +471,7 @@ export function GizmoOverlay({
               const intent = updateEntityPoseIntent(drag.doc, drag.entity.id, pose, `Moved ${drag.entity.prefab}`);
               drag.intents.push(intent);
               drag.doc = intent.doc;
-              frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+              frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
               frame.select([drag.entity.id]);
             }
             if (projection.released && drag.intents.length > 0) {
@@ -500,7 +500,7 @@ export function GizmoOverlay({
       const intent = updateEntityPoseIntent(drag.doc, drag.entity.id, pose, `Moved ${drag.entity.prefab}`);
       drag.intents.push(intent);
       drag.doc = intent.doc;
-      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches);
+      frame.applyDesign(session.getState().headRev, intent.doc, intent.patches, () => undefined);
       frame.select([drag.entity.id]);
       return;
     }
@@ -583,7 +583,7 @@ export function GizmoOverlay({
     if (pinchRef.current?.ids.includes(event.pointerId)) {
       pinchRef.current = undefined;
       const state = session.getState();
-      frame.applyDesign(state.headRev, state.doc, []);
+      frame.applyDesign(state.headRev, state.doc, [], () => undefined);
     }
     if (holdRef.current?.pointerId === event.pointerId) {
       clearTimeout(holdRef.current.timer);
@@ -594,7 +594,7 @@ export function GizmoOverlay({
       dragRef.current = undefined;
       if (drag.projection) drag.projection.cancelled = true;
       const state = session.getState();
-      frame.applyDesign(state.headRev, state.doc, []);
+      frame.applyDesign(state.headRev, state.doc, [], () => undefined);
     }
     dropRequestedRef.current = false;
     projectionSequence.current += 1;

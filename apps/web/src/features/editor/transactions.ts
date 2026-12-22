@@ -135,7 +135,7 @@ export function deleteEntityIntent(doc: DesignDoc, entityId: string, label: stri
   const patches: Patch[] = [{ op: 'remove', path: ['entities', entityId] }];
   const inverse: Patch[] = [{ op: 'add', path: ['entities', entityId], value: entity }];
   validateIntentPatches(patches, inverse);
-  return { label, commands: [command], patches, inverse, doc: apply(doc, patches) };
+  return { label, beforeDoc: doc, commands: [command], patches, inverse, doc: apply(doc, patches) };
 }
 
 export function updateEntityPoseIntent(doc: DesignDoc, entityId: string, pose: Pose, label: string): EditorIntent {

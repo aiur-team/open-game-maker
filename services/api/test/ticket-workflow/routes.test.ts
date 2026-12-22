@@ -1,4 +1,5 @@
 import { AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
+import type { WorkRunner, WorkWorkflow } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { expect, it, vi } from 'vitest';
 
@@ -33,8 +34,11 @@ const instance = {
 async function setup(
   result: unknown = instance,
   timelineUrl: string | null = 'https://github.com/fixture/shared/issues/12',
+  options: { runner?: WorkRunner; aiurEnabled?: false } = {},
 ) {
   const deps = makeDeps();
+  deps.config.aiurEnabled = options.aiurEnabled;
+  deps.registry.workRunner = options.runner ?? null;
   deps.config.instanceOwnerId = user;
   deps.db
     .insert(schema.games)
@@ -90,7 +94,7 @@ async function setup(
     ],
     media: [{ url: '/private/media' }],
   }));
-  deps.aiurClientForGame = async () => ({ workflow, ticketDetail }) as unknown as AiurClient;
+  deps.aiurClientForGame = vi.fn(async () => ({ workflow, ticketDetail }) as unknown as AiurClient);
   const { app } = await makeApp(deps);
   const get = (ticket: string, principal = user, activity = false) =>
     app.request(`/api/v1/games/${game}/tickets/${ticket}/workflow${activity ? '?activity=1' : ''}`, {
@@ -102,6 +106,99 @@ async function setup(
     });
   return { get, timeline, workflow, ticketDetail, deps };
 }
+
+const ref = { repo: 'fixture/shared', issue: 12 };
+const workWorkflow = {
+  ref: { repo: 'Fixture/Shared', issue: 12 },
+  title: 'Forest road',
+  interpretation: null,
+  etaSeconds: 120,
+  stages: [
+    { id: 'mock', lane: 'request', needs: [], kind: 'work', status: 'completed', round: 1 },
+    {
+      id: 'mock_review',
+      lane: 'request',
+      needs: ['mock'],
+      kind: 'gate',
+      status: 'waiting',
+      round: 2,
+      review: { id: 'review-1', verdict: null },
+    },
+  ],
+} satisfies WorkWorkflow;
+
+function fakeRunner(work: Partial<WorkRunner> = {}): WorkRunner {
+  return { file: vi.fn(), start: vi.fn(), message: vi.fn(), cancel: vi.fn(), read: vi.fn(), ...work };
+}
+
+const setupOff = (runner?: WorkRunner) => setup(undefined, undefined, { runner, aiurEnabled: false });
+
+it('reads scoped structured workflow and lifecycle timeline with aiur off', async () => {
+  const workflow = vi.fn(async () => ({ ...workWorkflow, internal: 'private' }));
+  const timeline = vi.fn(async () => [
+    { at, kind: 'ticket.started', label: 'Work started', quote: null, internal: 'private' },
+    { at: 'undated', kind: 'ticket.closed', label: 'Undated', quote: null },
+  ]);
+  const off = await setupOff(fakeRunner({ workflow, timeline }));
+  const progressResponse = await off.get('12');
+  expect(progressResponse.status).toBe(200);
+  expect(await progressResponse.json()).toEqual({
+    workflow: {
+      title: workWorkflow.title,
+      interpretation: null,
+      etaSeconds: workWorkflow.etaSeconds,
+      stages: workWorkflow.stages,
+      request: null,
+    },
+  });
+  const timelineResponse = await off.timeline('12');
+  expect(timelineResponse.status).toBe(200);
+  expect(await timelineResponse.json()).toEqual({
+    timeline: [{ at, kind: 'ticket.started', label: 'Work started', quote: null }],
+  });
+  expect(workflow).toHaveBeenCalledWith(ref);
+  expect(timeline).toHaveBeenCalledWith(ref);
+  expect(off.deps.aiurClientForGame).not.toHaveBeenCalled();
+});
+
+it('does not invent a workflow or timeline when the runner lacks structured reads', async () => {
+  for (const runner of [undefined, fakeRunner(), fakeRunner({ workflow: async () => null })]) {
+    const off = await setupOff(runner);
+    expect(await (await off.get('12')).json()).toEqual({ workflow: null });
+    expect(await (await off.timeline('12')).json()).toEqual({ timeline: [] });
+    expect(off.deps.aiurClientForGame).not.toHaveBeenCalled();
+  }
+});
+
+it('rejects mismatched runner workflow identities and omits invalid estimates', async () => {
+  const workflow = vi.fn(async () => workWorkflow);
+  const off = await setupOff(fakeRunner({ workflow }));
+  for (const incorrect of [
+    { ...ref, repo: 'other/repo' },
+    { ...ref, issue: 99 },
+  ]) {
+    workflow.mockResolvedValueOnce({ ...workWorkflow, ref: incorrect });
+    expect((await off.get('12')).status).toBe(503);
+  }
+  workflow.mockResolvedValueOnce({ ...workWorkflow, etaSeconds: -1 });
+  expect((await (await off.get('12')).json()).workflow).not.toHaveProperty('etaSeconds');
+  expect(off.deps.aiurClientForGame).not.toHaveBeenCalled();
+});
+
+it('checks ownership before reading the runner and distinguishes read errors from unavailable data', async () => {
+  const failed = vi.fn(async () => {
+    throw new Error('offline');
+  });
+  const off = await setupOff(fakeRunner({ workflow: failed, timeline: failed }));
+  for (const read of [off.get, off.timeline]) {
+    expect((await read('99')).status).toBe(404);
+    expect((await read('12', outsider)).status).toBe(404);
+  }
+  expect(failed).not.toHaveBeenCalled();
+  expect((await off.get('12')).status).toBe(503);
+  expect((await off.timeline('12')).status).toBe(503);
+  expect(off.deps.aiurClientForGame).not.toHaveBeenCalled();
+});
 
 it('projects the current attempt, skips skipped stages, and hides an agent review', async () => {
   const changed = {

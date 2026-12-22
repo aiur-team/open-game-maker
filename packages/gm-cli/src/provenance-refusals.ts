@@ -88,8 +88,9 @@ export function assetCheckProvenance(
   visibility: 'public' | 'private',
   exportMode: 'personal' | 'shareable' | undefined,
   skipFiles: boolean,
+  folder: string = basename(resolve(ctx.cwd)),
 ): Promise<Refusal[]> {
   if (skipFiles) return Promise.resolve([]);
   const destination = provenanceDestination(lock, visibility, exportMode);
-  return provenanceRefusals(ctx.assetsRoot, basename(resolve(ctx.cwd)), lock, destination);
+  return provenanceRefusals(ctx.assetsRoot, folder, lock, destination);
 }

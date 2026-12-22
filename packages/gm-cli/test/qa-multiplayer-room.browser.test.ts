@@ -10,6 +10,7 @@ import { launch } from '@ogm/gm-verify';
 import { expect, it, vi } from 'vitest';
 
 import { startMultiplayerProxy } from '../src/qa-multiplayer-proxy.js';
+import { PHONE_SCALE } from '../src/qa-multiplayer-record.js';
 import { qaMultiplayer } from '../src/qa-multiplayer.js';
 import type { MultiplayerJourney } from '../src/qa-multiplayer-types.js';
 
@@ -62,9 +63,13 @@ function storage(dir: string, role: string) {
 
 function mediaInfo(path: string) {
   return JSON.parse(
-    execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_name,width,height', '-of', 'json', path], {
-      encoding: 'utf8',
-    }),
+    execFileSync(
+      'ffprobe',
+      ['-v', 'error', '-show_entries', 'stream=codec_name,width,height,avg_frame_rate', '-of', 'json', path],
+      {
+        encoding: 'utf8',
+      },
+    ),
   ) as { streams: { codec_name: string; width: number; height: number }[] };
 }
 
@@ -126,6 +131,7 @@ async function exerciseRoom(keepInviteDialog: boolean) {
       '--proxy-bypass-list=<-loopback>',
       '--disable-quic',
       '--disable-http2',
+      `--force-device-scale-factor=${PHONE_SCALE}`,
     ]);
     if (keepInviteDialog) delaySecondPage(browser);
     const dir = mkdtempSync(join(tmpdir(), 'multiplayer-browser-fixture-'));
@@ -145,9 +151,10 @@ async function exerciseRoom(keepInviteDialog: boolean) {
         return { attacks: [attack, attack], ended: [true, true] };
       },
     };
-    const run = qaMultiplayer(browser, {
+    const run = qaMultiplayer([browser, browser], {
       origin: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
       slug: 'blobs',
+      roles: ['maker', 'player'],
       states: [storage(dir, 'maker'), storage(dir, 'player')],
       out: dir,
       journey,
@@ -164,7 +171,13 @@ async function exerciseRoom(keepInviteDialog: boolean) {
     expect(result.verdict, JSON.stringify(result.checks, null, 2)).toBe('pass');
     expect(statSync(join(result.out, 'match.mp4')).size).toBeGreaterThan(0);
     const media = mediaInfo(join(result.out, 'match.mp4'));
-    expect(media.streams[0]).toMatchObject({ codec_name: 'h264', width: 1920, height: 720 });
+    expect(media.streams[0]).toMatchObject({ codec_name: 'h264', height: 720 });
+    for (const player of ['player-1.webm', 'player-2.webm'])
+      expect(mediaInfo(join(result.out, player)).streams[0]).toMatchObject({
+        width: 780,
+        height: 1688,
+        avg_frame_rate: '60/1',
+      });
     expect(statSync(join(result.out, 'player-1.png')).size).toBeGreaterThan(0);
     expect(readFileSync(join(result.out, 'report.json'), 'utf8')).not.toContain('fixture-token');
     expect(blocked.count).toBe(0);

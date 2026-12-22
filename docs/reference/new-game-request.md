@@ -3,7 +3,11 @@
 When the New Game flow finishes in the scope chat, Open Game Maker files a parent issue and queues a separate planner
 ticket. The parent is the root of the game's Build Order and no worker claims it. Everything raw — the scope
 conversation, voice transcripts as text, pastes, attachments and the agreed spec — stays in the app's private storage
-and reaches an authorised agent through the internal API described below. Nothing raw reaches GitHub.
+and reaches an authorised agent through the internal API described below. None of it reaches the parent issue.
+
+The game's repository does get one thing the creator typed: the note on a thumbs-down asset, saved with that dislike in
+`docs/<slug>/assets.dislikes.json` and `docs/<slug>/assets.decisions.json`. When the repository's privacy check refuses a
+note, the dislike is saved without it.
 
 ## The parent issue
 
@@ -16,7 +20,9 @@ filing:
 - **Title:** the agreed title, at most 120 characters.
 - **Body:** the creation choices as short labelled lines, one paraphrased brief sentence, the game id and the request's
   opaque reference, then a fixed note that the private context is not in the issue. Asset preferences appear only as
-  counts of likes, dislikes and notes. Every address-shaped value is redacted and the brief is cut at 400 characters. The body ends with the job's markers
+  counts of likes, dislikes and notes. Where the title, the brief or another choice repeats a note or the name of a rated
+  asset or pack, that part is redacted, as is every address-shaped value. The brief is cut at 400 characters. The body
+  ends with the job's markers
   (`<!-- gm-job:<id> gm-ticket:new-game gm-sig:<sha256> -->`), so a retried create is found instead of filed twice.
 - The parent itself has no spend cap or aiur nudge. The separate planner ticket receives a spend cap and is queued;
   the request remains active while its worker plans.
@@ -54,7 +60,8 @@ The form saves a single optional game text font (`choices.fonts.gameText`) with 
 style. A skipped font lets the designer choose a readable face and name it in the agreed plan. The visual and sound
 steps save individual and category preferences, including notes, in `choices.assetPreferences`. Draft creation accepts
 up to 1 MB of serialized preferences; every saved choice reaches the private planner context. The conversational
-designer receives a category-first copy limited to 24,000 characters, with an explicit omitted count for large selections.
+designer receives a copy limited to 24,000 characters: categories first, then notes and dislikes, then plain likes, with
+an explicit omitted count for large selections.
 
 A pasted file or an image's bytes are served one at a time from
 `GET /internal/new-game/requests/:requestId/attachments/:attachmentId`, with the row's content type. An attachment id

@@ -149,7 +149,7 @@ for (const viewport of [
         await tap('Next');
         await tap('Cozy');
         await tap('Next');
-        await tap('Pixel art');
+        await tap('Isometric');
         await tap('SmallScaleInt');
         await tap('Select SmallScaleInt');
         await tap('Next');

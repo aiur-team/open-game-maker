@@ -60,7 +60,8 @@ function fits(grid, cols, rows, cells, x, y) {
   });
 }
 
-function grade(grid, cols, rows, cleared) {
+/* Only two lines or more at once send garbage, so the bot keeps the last column open and waits for a multi-line clear. */
+function grade(grid, cols, rows, cleared, inWell) {
   const heights = [];
   let holes = 0;
   for (let col = 0; col < cols; col += 1) {
@@ -71,9 +72,11 @@ function grade(grid, cols, rows, cleared) {
     }
     heights.push(rows - top);
   }
-  const height = heights.reduce((sum, n) => sum + n, 0);
-  const bump = heights.slice(1).reduce((sum, n, index) => sum + Math.abs(n - heights[index]), 0);
-  return cleared * 8 - holes * 7.5 - height * 0.5 - bump * 0.35;
+  const height = Math.max(...heights);
+  const high = height > rows / 2;
+  const bump = heights.slice(1, -1).reduce((sum, n, index) => sum + Math.abs(n - heights[index]), 0);
+  const clears = cleared > 1 ? cleared * 30 : cleared * (high ? 10 : -6);
+  return clears - holes * 8 - height * (high ? 3 : 0.6) - bump * 0.4 - inWell * 12;
 }
 
 /** Choose a real piece placement from the board snapshot. No game state is modified. */
@@ -102,7 +105,8 @@ export function blocksTarget(board) {
         cleared += 1;
         row += 1;
       }
-      const score = grade(next, cols, rows, cleared);
+      const inWell = cleared > 1 ? 0 : cells.filter(([dx]) => x + dx === cols - 1).length;
+      const score = grade(next, cols, rows, cleared, inWell);
       if (!best || score > best.score) best = { orientation, x, score };
     }
   }

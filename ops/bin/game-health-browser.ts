@@ -10,7 +10,8 @@ export function runHealthBrowser(gm: string[], command: string[], repo: string) 
     {
       cwd: repo,
       encoding: 'utf8',
-      env: { ...process.env, OGM_QA_SINGLE_BROWSER: '1' },
+      // Host runs keep each QA account's HTTP cache (#3033); OGM_QA_BROWSER_CACHE=0 turns it off.
+      env: { OGM_QA_BROWSER_CACHE: '1', ...process.env, OGM_QA_SINGLE_BROWSER: '1' },
     },
   );
 }

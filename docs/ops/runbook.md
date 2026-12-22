@@ -103,15 +103,28 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
 app tickets with `gm work ingest --ready-only --json` after processing fleet requeues and gives them first place in the
-launch queue. Creator work uses a load15 threshold of 60, with the existing worker cap, freeze, ownership, dependency,
-memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which the tick strips before
-launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their existing options. Parked
-planner children wait for their build order to be released.
+launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
+ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
+the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
+existing options.
+
+After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
+the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
+job slot; the tick holds a child while that link exists, even after the request closes. A test game's children stay
+`agent:parked` and never start.
+
+Stop in the app closes the ticket and labels it `agent:cancelled`. Each tick stops a worker still running on such a
+ticket, including one that was still starting when Stop was pressed.
+
+The API decides who may ask before a ticket exists. It files work only for the game's owner, a maker with Edit access or
+a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,
+which only repository collaborators can set, and drops a ticket another coordinator claimed with an `own:` label.
 
 After the core deploy, verify the host's `gm help work ingest` lists `--ready-only`. From the trusted core checkout,
 apply the [fleet tick integration patch](../../ops/patches/fleet-tick-app-intake.patch) once. The timer's Python script
 lives in the Executor's scratch directory. Stop the timer and acquire the tick's lock to let in-flight work finish before
-changing the file. If the dry run fails, reconcile the patch with the current host script before installing it.
+changing the file. If the dry run says the patch was previously applied, it is already installed. If it fails for another
+reason, reconcile the patch with the current host script before installing it.
 
 ```sh
 fleet_state="$HOME/.local/state/ogm/scratch"
@@ -607,7 +620,7 @@ uploads use (`ops/bin/ogm-publish` is a thin wrapper that runs it with the
 same arguments):
 
 ```
-gm publish [<game-slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--json]
+gm publish [<game-slug>] [--sha <ref>] [--checkout <path>] [--api <url>] [--keep] [--dry-run] [--json] [--expected-binding <receipt>]
 ```
 
 Run from a game folder, the slug defaults to that game (the folder of the nearest `gm.manifest.json`). It reads the
@@ -621,6 +634,11 @@ relative base (`--base=./`, so the build works under `/g/<gameId>/<buildId>/`) a
 `dist/` with the repository's `manifest.json`, `design/design.json` and `achievements.json` and posts it to the API's
 internal route. The build lands as the next tested build on the game's `main` branch;
 the command prints the build id and the game's play link.
+
+The [standalone release workflow](external-game-release-proof.md#executor-host-verification) supplies
+`--expected-binding` to check the verified registration again at build upload. A bound pnpm publish uses a private
+copy of the same repository and slug cache as local CI. It refuses an already serving commit or a commit that
+precedes the latest tested or serving build in the repository's history.
 
 It needs the host's `~/.config/ogm/env/api.env`, so run it on the host as the API's user:
 
@@ -775,11 +793,22 @@ and New Game preflight. Release checklist cases with no check yet (create, edit 
 online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
 for the ticket chat item.
 
+When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
+`ogm-qa-review-hook <have> <want> --preview`. It records phone performance, paid API refusal, app routes and test-game
+visibility every deploy. Changes to matching paths additionally check creator review, creator ticket-chat delivery,
+rooms, games cache and boot, Executor notifications, catalogue playback and published game play. Blobs and Goblin Cellar
+get their device and role play matrix from the MVP checks. The hook reports checks delegated to MVP and paths that did
+not change as skipped. In normal mode the service deploy hook owns these checks and the preview report records that skip.
+The hourly game health and catalogue audit timers are independent of this run.
+
 It writes `~/.local/state/ogm/qa/mvp/<sha12>/report.md` (one line per item, logs beside it, stills under
-`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing item
-comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`. Runs
-take turns; a run whose SHA the preview has already replaced stops without a report. Rerun by hand with
-`ops/bin/ogm-qa-mvp <sha>` after deleting that SHA's report. Follow a run with
+`assets-local/review/app/mvp/<sha12>/`) and appends one summary line to the Executor attention file. Each failing MVP item
+comments on its open `MVP preview check fails: <item>` issue or files one with `needs-triage` and `agent:parked`.
+Supplemental hook failures use the existing hook attention messages and are included in the report. Runs
+take turns; a run whose SHA the preview has already replaced records a skip. The next preview-only run checks the
+changes since the last completed preview hook, including ranges missed by superseded runs. The hook's per-check exits
+and skips are retained with the MVP report. Rerun by hand with `OGM_PREVIEW_ONLY=1 ops/bin/ogm-qa-mvp <sha>` after
+deleting that SHA's report. Follow a run with
 `journalctl --user -u 'ogm-qa-mvp-*' -n 50`.
 
 ## Deploy main to Railway prod
@@ -960,6 +989,15 @@ ogm-qa-new-game.timer` and `journalctl --user -u ogm-qa-new-game.service`.
 --after-publish <buildId> --json`; this compares the files by content hash and reports transferred bytes without expecting a cache hit.
    The publish comparison uses the QA account, game origin and internal operator credential.
 
+   The host's timers and hooks set `OGM_QA_BROWSER_CACHE=1`. The Chromium runs of `gm qa health-check`, `review-e2e` and
+   `app-routes` then keep their HTTP cache in `~/.cache/ogm/qa-browser/chromium-<account>` (at most 512 MB each).
+   Everything else in the profile is deleted before and after each run, so the check still opens as a new player, and
+   every kept file is confirmed with the server before use, so a new deploy or a missing file shows at once. Each check
+   reports the bytes it downloaded as `transfer` in its JSON, or on a `network:` line. Checks in WebKit, checks that
+   intercept requests (`voice-e2e`, `new-game-e2e`) and checks that time a cold load (`games-cache`,
+   `ogm-qa-phone-performance`) start empty. Game files are not kept: the API sends them as `no-store`. Set
+   `OGM_QA_BROWSER_CACHE=0` to turn the cache off; deleting the directory is always safe.
+
    `ops/bin/ogm-host-setup.sh` also installs `ogm-qa-publish-review.timer`, which runs `gm qa publish-review-check
 --all` every minute. It retries queued submissions and reports each pending post or published-build gap once until it
    clears; explicit `Prototype review: none` results are recorded as complete and
@@ -1084,6 +1122,7 @@ session is reported as unchecked, as is a game conversation whose answerer is ex
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
@@ -1100,6 +1139,12 @@ page to check that the question and answer persist. For game and ticket conversa
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
+and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's
+saved reply and the browser to finish speaking that reply, ends the call, and reloads to verify the spoken turn persists.
+Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require the
+owner's iPhone check in the editor chat.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.

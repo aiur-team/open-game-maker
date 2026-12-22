@@ -23,7 +23,7 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
-  SceneHead,
+  SceneOpening,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
@@ -37,9 +37,11 @@ import {
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { ROOM_REQUESTS } from '../../net/room-requests';
 import { breadcrumb } from '../telemetry/telemetry';
+import { FrameDesigns, type DesignRefused } from './frame-designs';
 import { frameControls, type FrameControls, type FrameControlSource } from './frame-controls';
 import { FrameSceneWork } from './frame-scenes';
 import { frameLiveMode } from './live-mode';
+import { declaredPanelState } from './panel-reports';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings'> & {
   bridge: Pick<GameFrame['bridge'], 'dropped'>;
@@ -107,10 +109,11 @@ export type GameFrameController = FrameControls & {
   switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
-  applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
+  /** Without `refused`, a design the game refuses puts the frame in its error state. */
+  applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[], refused?: DesignRefused): void;
   editorAction?(id: string): void;
-  /** Loads a saved scene in a game that implements the scene-loading hook. */
-  loadScene?(head: SceneHead): Promise<void>;
+  /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
+  loadScene?(opening: SceneOpening): Promise<string | undefined>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
@@ -126,7 +129,8 @@ export type GameFrameController = FrameControls & {
   applyHd2d?(doc: unknown, weather?: string): void;
   validatePlacement(prefab: string, pose: Pose, timeoutMs?: number): Promise<PlacementResult>;
   onPicked(callback: (targets: TargetRef[]) => void): () => void;
-  onScreen(
+  /** Only the still previews report this, in pixels. A running game answers `editor.track`, for several things. */
+  onScreen?(
     callback: (position: { id: string; x: number; y: number } | { id: string; offscreen: true }) => void,
   ): () => void;
   /** Send Back to a running game; static editor previews do not implement it. */
@@ -256,34 +260,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let wrongOriginDrops = 0;
   let disposed = false;
   let current: Omit<GameFrameState, 'dropped'> = { bridgeState: 'connecting' };
-  type FrameDesign = { rev: number; doc: DesignDoc };
-  type PendingDesign = { design: FrameDesign; id?: string };
-  let appliedDesign: FrameDesign | undefined;
-  let pendingDesign: PendingDesign | undefined;
-  let sentDesignCount = 0;
   let frame!: FrameLike;
+  const designs = new FrameDesigns(() => frame);
+  const sendDesign: GameFrameController['applyDesign'] = (...design) => designs.send(...design);
   let pauseHolds = 0;
   let startupRestorePending = options.startupRestore !== undefined;
   const resumeFrame = () => {
     if (!disposed && !startupRestorePending && pauseHolds === 0 && options.canResume?.() !== false)
       frame.send('lifecycle.resume', {});
-  };
-  const sendDesign = (rev: number, doc: DesignDoc, patches: readonly Patch[]) => {
-    const prior = pendingDesign;
-    const pending: PendingDesign = { design: { rev, doc } };
-    pendingDesign = pending;
-    sentDesignCount += 1;
-    try {
-      if (frame.sendTracked) {
-        pending.id = frame.sendTracked('design.apply', { rev, doc, patches: [...patches] });
-        if (!pending.id) throw new Error('Design update was not sent');
-      } else if ((frame.send('design.apply', { rev, doc, patches: [...patches] }) as unknown) === false) {
-        throw new Error('Design update was not sent');
-      }
-    } catch (error) {
-      if (pendingDesign === pending) pendingDesign = prior;
-      throw error;
-    }
   };
   let stopEntryVolume: (() => void) | undefined;
   let entryReleased = false;
@@ -565,7 +549,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
               frame.restoreSave!(save, { allowLegacyAck: !manifest.asyncSaves }).then(() => resolve(), reject);
             });
             if (restoring && !timedOut && !disposed && (currentMode === 'play' || options.onStartupRestored)) {
-              if (options.onStartupRestored && (!appliedDesign || pendingDesign)) {
+              if (options.onStartupRestored && !designs.confirmed) {
                 throw new Error('startup design was not confirmed');
               }
               await options.onStartupRestoreSuccess?.();
@@ -633,8 +617,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         /* The game declined an optional command and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
         if (failure.code === 'apply_failed') {
-          appliedDesign = undefined;
-          pendingDesign = undefined;
+          if (designs.refuse(failure.message, failure.replyTo)) return;
+          designs.lose();
           pendingStartupRestore?.reject(new Error(failure.message));
           pendingStartupRestore = undefined;
         }
@@ -688,12 +672,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   }
   if (options.gateEntryAudio) frame.iframe?.addEventListener('load', onEntryLoad);
 
-  const stopDesignApplied = frame.on('design.applied', ({ rev }, replyTo) => {
-    if (!pendingDesign || pendingDesign.design.rev !== rev) return;
-    if (pendingDesign.id !== replyTo && (replyTo || sentDesignCount !== 1)) return;
-    appliedDesign = pendingDesign.design;
-    pendingDesign = undefined;
-  });
+  const stopDesignApplied = frame.on('design.applied', ({ rev }, replyTo) => designs.accept(rev, replyTo));
   const stopStartupWrites = frame.on('save.write', (save) => {
     const migration = (save as { reason?: string }).reason === 'migration';
     if (
@@ -755,23 +734,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   const stopEditorPanels = frame.on('editor.panels.set', ({ panels }) => {
     if (current.manifest) {
-      const declared = new Map<string, NonNullable<GameManifest['editorPanels']>[number]>(
-        current.manifest.editorPanels?.map((panel) => [panel.id, panel]) ?? [],
-      );
-      current = {
-        ...current,
-        editorPanels: Object.fromEntries(
-          panels.flatMap(({ id, visible, values }) => {
-            const panel = declared.get(id);
-            if (!panel) return [];
-            const controls = new Set(panel.controls);
-            const currentValues = Object.fromEntries(
-              Object.entries(values ?? {}).filter(([controlId]) => controls.has(controlId)),
-            );
-            return [[id, { visible, values: currentValues }]];
-          }),
-        ),
-      };
+      current = { ...current, editorPanels: declaredPanelState(current.manifest, panels) };
       publish();
     }
   });
@@ -808,10 +771,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     captureReport: () => frame.captureReport?.() ?? Promise.resolve(undefined),
     captureSave: (payload) => frame.captureSave?.(payload) ?? Promise.reject(new Error('Snapshot capture unavailable')),
     captureDesign: () => {
-      if (!appliedDesign || pendingDesign) throw new Error('Design update is not confirmed');
-      return structuredClone({ ...appliedDesign, buildId: options.buildId });
+      if (!designs.confirmed) throw new Error('Design update is not confirmed');
+      return structuredClone({ ...designs.confirmed, buildId: options.buildId });
     },
-    captureDesignVersion: () => sentDesignCount,
+    captureDesignVersion: () => designs.sent,
     captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
     seekReplay: async (replay, targetTick) => {
       if (!frame.request) throw new Error('game frame does not support replay');
@@ -929,7 +892,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.send('run.options.closed', { play });
     },
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
-    onScreen: (callback) => frame.on('editor.screen', callback),
     pause: () => {
       if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});

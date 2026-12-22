@@ -197,6 +197,22 @@ it('keeps the existing mGBA editor through startup restore, edits and actions', 
   await vi.waitFor(() => expect(removeListener).toHaveBeenCalledWith('visibilitychange', expect.any(Function)));
 });
 
+it('applies an edit that the host keeps under its control id', async () => {
+  const { adapter, manifest, edits } = editorFixture();
+  const runtime = await launch(adapter, false, manifest);
+  try {
+    message('design.apply', {
+      rev: 1,
+      doc: { schemaVersion: 1, globals: { 'tuning.enabled': true }, entities: {} },
+      patches: [{ op: 'add', path: ['globals', 'tuning.enabled'], value: true }],
+    });
+    expect(edits).toHaveBeenLastCalledWith(true);
+  } finally {
+    runtime.dispose();
+    document.body.replaceChildren();
+  }
+});
+
 it('rejects an editor change queued behind an asynchronous save restore', async () => {
   const { adapter, manifest, edits, action, removeListener } = editorFixture();
   const runtime = await launch(adapter, true, manifest);

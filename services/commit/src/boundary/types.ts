@@ -1,6 +1,7 @@
 import type { AssetsLock, BoundaryVerdict } from '@ogm/contracts';
 import type { DerivativeSource } from '@ogm/game-repo-template';
 import type { LibraryVerification, PinnedSource, ProvenanceGrant } from '@ogm/asset-cards';
+import type { HostFileGrant } from '@ogm/asset-cards/host-grants';
 
 export type BoundaryReason = BoundaryVerdict['reasons'][number];
 export type BoundaryMode = 'diff' | 'tree';
@@ -26,11 +27,15 @@ export type BoundaryInput = {
   privateInstance?: true;
   draft: boolean;
   files: BoundaryFile[];
+  /** Set when the commit service itself writes `files` and nothing else. A pull request's list can be incomplete. */
+  exactFiles?: true;
   lockfile: AssetsLock | null;
   blocklist: ReadonlySet<string> | null;
   profileNames: string[];
   // Set for a change inside the instance monorepo: every touched path must sit in this game's folder.
   gamePath?: string;
+  /** A root game may store its tool metadata in ogm/ while retaining repository-relative asset paths. */
+  ogmDir?: 'ogm' | undefined;
   // Only a change the executor approved as a promotion may also touch `packages/`.
   promotion?: boolean;
   /** The checker verified this PR's root lockfile against its base and selected game. */
@@ -38,6 +43,13 @@ export type BoundaryInput = {
   /** Registry-verified integrity values and public contact lines for this scoped lockfile. */
   verifiedLockfileIntegrities?: ReadonlySet<string>;
   publicLockfileEmailMatches?: ReadonlySet<string>;
+  /** The whole vendored core at the head of a diff that touches it. A tree already lists it in `files`. */
+  coreFiles?: BoundaryFile[];
+  /** Paths whose bytes equal this host's own build of a core main commit. */
+  verifiedCoreFiles?: ReadonlySet<string>;
+  /** The verified files' SHA-512 integrity by path, for the lockfile entries that name them. */
+  coreArchives?: ReadonlyMap<string, string>;
+  corePinFailure?: string | undefined;
   /** Source rights independently resolved from the host library catalogue. */
   verifiedSources?: ReadonlyMap<string, DerivativeSource>;
   libraryVerification?: LibraryVerification;
@@ -56,6 +68,10 @@ export type BoundaryInput = {
     sources: ReadonlyMap<string, PinnedSource>;
     grants: readonly ProvenanceGrant[] | undefined;
   };
+  /** Exact files the host lets this private game ship; undefined when the game cannot have grants (#3660). */
+  fileGrants?: HostFileGrant[] | undefined;
+  /** The granted library copies that the host library's own cards offer for free redistribution. */
+  freeLibraryCopies?: ReadonlySet<string>;
   /** Publish checks return every finding so one run can diagnose the whole game. */
   reportAllFindings?: boolean;
 };

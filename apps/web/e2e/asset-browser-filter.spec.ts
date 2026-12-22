@@ -96,9 +96,9 @@ test('phone: the filter sheet shows pack pictures and narrows the results only w
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
   await expect(cards(page)).toHaveCount(5);
   await imagesLoaded(page, '.asset-browser-asset img');
-  const trigger = page.getByRole('button', { name: 'Filter by pack', exact: true });
+  const trigger = page.getByRole('button', { name: 'Filter', exact: true });
   await trigger.click();
-  const sheet = page.getByRole('dialog', { name: 'Filter by pack' });
+  const sheet = page.getByRole('dialog', { name: 'Filter' });
   const pack = sheet.getByRole('checkbox', { name: '2D Character Pack 2', exact: true });
   await expect(sheet.locator('.asset-browser-pack-thumb img')).toHaveCount(5);
   await expect(sheet.locator('.asset-browser-pack-thumb[data-stack]')).toHaveCount(1);
@@ -126,7 +126,7 @@ test('phone: the filter sheet shows pack pictures and narrows the results only w
   await expect(page.getByText('2 assets', { exact: true })).toBeVisible();
   await attachState(page, testInfo, 'filtered');
 
-  await page.getByRole('button', { name: 'Filter by pack, 1 selected' }).click();
+  await page.getByRole('button', { name: 'Filter, 1 selected' }).click();
   await expect(pack).toBeChecked();
   await expect(sheet.getByRole('checkbox')).toHaveCount(4);
   await attachState(page, testInfo, 'reopened');
@@ -141,7 +141,7 @@ test('wide: the rail lists the packs with pictures and narrows the results at on
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
   await expect(cards(page)).toHaveCount(5);
   const rail = page.getByRole('complementary', { name: 'Asset filters' });
-  await expect(page.getByRole('button', { name: /^Filter by pack/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Filter/ })).toHaveCount(0);
   await expect(rail.locator('.asset-browser-pack-thumb img')).toHaveCount(5);
   await imagesLoaded(page, '.glass-asset-browser img');
   await attachState(page, testInfo, 'rail');
@@ -159,7 +159,7 @@ test("phone: the sheet's buttons stay clear of the owner's chat bar", async ({ p
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
   const bar = page.locator('.executor-chat-bar');
   await expect(bar).toBeVisible();
-  await page.getByRole('button', { name: 'Filter by pack', exact: true }).click();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
   const apply = page.getByRole('button', { name: 'Apply filters' });
   await expect
     .poll(async () => (await apply.boundingBox())!.y + (await apply.boundingBox())!.height)
@@ -173,10 +173,10 @@ test('turning the phone swaps the open sheet for the rail', async ({ page }, tes
   await page.setViewportSize({ width: 390, height: 844 });
   await installCatalogue(page);
   await page.goto(catalogue, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Filter by pack', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Filter by pack' })).toBeVisible();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Filter' })).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.getByRole('dialog', { name: 'Filter by pack' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Filter' })).toHaveCount(0);
   await expect(page.getByRole('checkbox', { name: 'SSI 2D Character Pack 2' })).toBeAttached();
   await attachState(page, testInfo, 'landscape');
 });

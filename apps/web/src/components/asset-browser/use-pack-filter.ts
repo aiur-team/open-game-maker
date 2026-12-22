@@ -57,7 +57,7 @@ export function usePackFilter({
         queryKey: ['asset-browser-pack-images', previewKey, id],
         queryFn: async () => {
           const page = await browserPage(
-            { ...scope, packs: [id], results: true, includeWaveforms: false },
+            { ...scope, packs: [id], results: true, includeWaveforms: false, limit: previewLimit },
             undefined,
             signal,
           );
@@ -65,7 +65,7 @@ export function usePackFilter({
           for (const asset of page.assets) {
             const { image, imageMode } = asBrowserItem(asset);
             // Tracks of one album share its cover, so a stack only holds different pictures.
-            if (image && images.size < previewLimit) images.set(image, { src: image, mode: imageMode });
+            if (image) images.set(image, { src: image, mode: imageMode });
           }
           return [...images.values()];
         },
@@ -93,6 +93,7 @@ export function usePackFilter({
         shortLabel: shorten ? packShortLabel(title(id)) : undefined,
         count: counts[id],
         selected: packs.includes(id),
+        artKey: browse.path[0] === 'audio' ? id : undefined,
       })),
       ...(withTag ? [{ id: tabletop, label: 'Tabletop assets', selected: tagged, preview: false }] : []),
     ],

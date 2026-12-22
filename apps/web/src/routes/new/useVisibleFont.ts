@@ -12,9 +12,9 @@ function stopObserving(element: Element): void {
   }
 }
 
-/** Load a tile's font once it approaches the viewport, sharing one observer across the grid. */
+/** Load a row's font once it approaches the viewport, sharing one observer across the list. */
 export function useVisibleFont() {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     const element = ref.current;

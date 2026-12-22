@@ -1,0 +1,17 @@
+{
+  "id": "AdminCostsNear.dc.html",
+  "order": [
+    "135648",
+    "24466162040096879009814151254056604839127700802399596"
+  ],
+  "board": {
+    "x": 482,
+    "y": 4640,
+    "w": 402,
+    "h": 874,
+    "title": "Admin: costs, voice near its limit (#3721)",
+    "page": "settings",
+    "radius": 38,
+    "is_interactive": true
+  }
+}

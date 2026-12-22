@@ -1,5 +1,8 @@
-import { useSyncExternalStore, type CSSProperties, type ReactNode, type Ref } from 'react';
+import { useSyncExternalStore, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from 'react';
+import { apiMediaProps } from '../../lib/api/origin';
+import { CatalogueIcon } from './CatalogueIcon';
 import { CatalogueSearch } from './CatalogueSearch';
+import { GlassMenu, GlassMenuItem } from './GlassChrome';
 import './fonts-board.css';
 import './fonts-board-layout.css';
 
@@ -103,7 +106,7 @@ export function FontsBoardPreview({
 }) {
   return (
     <div className="cover fprev" role="img" aria-label={sample}>
-      {image && <img src={image} alt="" />}
+      {image && <img {...apiMediaProps(image)} alt="" />}
       <div className="shade" />
       <div className="tx">
         <span className="sb" style={sampleStyle}>
@@ -215,7 +218,24 @@ export function FontsBoardTabs({
   );
 }
 
-export function FontsBoardTile({
+/** One connected list, like the music rows, in as many columns as fit. `more` follows it in the same scroll area. */
+export function FontsBoardList({
+  label,
+  more,
+  children,
+  ...region
+}: HTMLAttributes<HTMLDivElement> & { label: string; more?: ReactNode }) {
+  return (
+    <div {...region} className="fonts" role="region" aria-label={label}>
+      <GlassMenu label="Fonts" layout="list" className="flist">
+        {children}
+      </GlassMenu>
+      {more}
+    </div>
+  );
+}
+
+export function FontsBoardRow({
   ref,
   name,
   sample,
@@ -226,7 +246,7 @@ export function FontsBoardTile({
   onSelect,
   onFocus,
 }: {
-  ref?: Ref<HTMLDivElement>;
+  ref?: Ref<HTMLButtonElement>;
   name: string;
   sample: string;
   detail: string;
@@ -237,22 +257,29 @@ export function FontsBoardTile({
   onFocus?(): void;
 }) {
   return (
-    <div ref={ref} className={selected ? 'tile ftile sel' : 'tile ftile'} onFocus={onFocus}>
-      <button
-        type="button"
-        className="im"
-        aria-label={name}
-        aria-description={restriction}
-        aria-pressed={selected}
-        title={restriction}
-        onClick={onSelect}
-      >
+    <GlassMenuItem
+      ref={ref}
+      className="frow"
+      aria-label={name}
+      aria-description={restriction}
+      aria-pressed={selected}
+      title={restriction}
+      onClick={onSelect}
+      onFocus={onFocus}
+    >
+      <span className="ftx">
         <span className="smp" style={sampleStyle}>
           {sample}
         </span>
-      </button>
-      <span className="nm">{name}</span>
-      <span className="pk">{detail}</span>
-    </div>
+        <span className="nm">
+          {name} <span className="pk">{detail}</span>
+        </span>
+      </span>
+      {selected && (
+        <span className="fck">
+          <CatalogueIcon name="check" size={16} />
+        </span>
+      )}
+    </GlassMenuItem>
   );
 }

@@ -1,5 +1,5 @@
 import { gameToHostSchema, hostToGameSchema, type HostToGame } from '@ogm/contracts/bridge';
-import { SceneDocSchema, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
+import { SceneDocSchema, type SceneDoc, type SceneOpening } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 import type { HostBridge } from './bridge.js';
 import { createLiveEditTransport, type LiveEditBridgeOptions } from './live-edit-transport.js';
@@ -74,14 +74,14 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
         throw error;
       }
     },
-    async loadScene(head: SceneHead): Promise<void> {
-      if (!switching && mode === 'play') return options.loadScene(head);
+    async loadScene(opening: SceneOpening): Promise<string | undefined> {
+      if (!switching && mode === 'play') return options.loadScene(opening);
       requireEditing();
       return scenes.run(async () => {
         scenes.assertConfirmed();
         requireAccess();
         try {
-          await options.loadScene(head);
+          return await options.loadScene(opening);
         } catch (error) {
           if ((error instanceof BridgeError && error.code !== 'too_large') || error instanceof TypeError)
             unconfirmed('scene load was not confirmed');
@@ -93,6 +93,8 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
 }
 
 export interface LiveEditFrame {
+  /** Ask for `editor.screen` about these things from now on, instead of the last ones. False if the build cannot. */
+  track(ids: readonly string[]): boolean;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   applyScene(doc: SceneDoc): Promise<void>;
   applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
@@ -102,11 +104,16 @@ export function liveEditFrameControls(
   bridge: HostBridge,
   changed: () => void,
   setMode: (mode: 'play' | 'edit') => void,
-): LiveEditFrame & { loadScene(head: SceneHead): Promise<void> } {
+): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
+  let canTrack = false;
+  bridge.on('ready', ({ screenTracking }) => {
+    canTrack = screenTracking === true;
+  });
   return {
-    loadScene: (head) => {
+    track: (ids) => canTrack && bridge.send('editor.track', { ids: [...ids] }),
+    loadScene: (opening) => {
       changed();
-      return bridge.liveEdit.loadScene(head);
+      return bridge.liveEdit.loadScene(opening);
     },
     changeLiveMode: async (mode) => {
       await bridge.liveEdit.changeMode(mode);

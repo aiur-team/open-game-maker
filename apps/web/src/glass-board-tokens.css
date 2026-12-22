@@ -8,6 +8,7 @@
   --resources-art-5: var(--rim-grad,linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45)));
   --resources-art-6: rgba(0,0,0,.9);
   --resources-art-7: rgba(15,14,22,.85);
+  --board-track: rgba(15,14,22,.6);
   --resources-art-8: linear-gradient(90deg,transparent 18%,rgba(15,14,22,.6) 42%,rgba(15,14,22,.3) 70%,transparent 90%);
   --resources-art-9: linear-gradient(135deg,color-mix(in srgb,var(--purple) 80%,var(--night)),color-mix(in srgb,var(--blue) 64%,var(--night)));
   --resources-art-10: radial-gradient(120% 140% at 22% 28%,color-mix(in srgb,var(--orange) 86%,var(--night)) 0,color-mix(in srgb,var(--pink) 66%,var(--night)) 46%,color-mix(in srgb,var(--pink) 30%,var(--night)) 100%);
@@ -30,4 +31,42 @@
   --catalogue-art-7: linear-gradient(to bottom,var(--lt),var(--dk) 50%,var(--dk) 50%,var(--lt));
   --catalogue-art-8: linear-gradient(to bottom,var(--lt),var(--dk) 24px,var(--dk) calc(100% - 24px),var(--lt));
   --catalogue-art-9: 0 6px 18px rgba(0,0,0,.3);
+  --editor-art-1: rgba(24,22,32,.6);
+  --editor-art-2: rgba(242,234,214,.25);
+  --editor-art-3: rgba(242,234,214,.1);
+  --editor-art-4: rgba(242,234,214,.4);
+  --editor-art-5: 0 4px 12px rgba(0,0,0,.25);
+  --editor-art-6: 0 2px 8px rgba(0,0,0,.5);
+  --editor-art-7: 0 8px 20px -8px rgba(242,234,214,.6);
+  --editor-art-8: rgba(255,255,255,.16) rgba(0,0,0,.4) rgba(255,255,255,.12) rgba(0,0,0,.4);
+  --editor-art-9: rgba(255,255,255,.26);
+  --editor-art-10: rgba(40,36,52,.55);
+  --editor-art-11: inset 0 1px 0 rgba(255,255,255,.35);
+  --editor-art-12: linear-gradient(#000 calc(100% - 44px),transparent);
+  --canvas-art-1: 0 4px 12px rgba(0,0,0,.4);
+  --place-art-1: 0 14px 12px rgba(0,0,0,.45);
+  --place-art-2: rgba(15,14,22,.75);
+}
+/* prettier-ignore */
+.ogm-work-card-media, .asset-browser-audio-art {
+  --ogm-work-card-gradient-0: linear-gradient(135deg, color-mix(in srgb, var(--ogm-role-agents) 80%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-working) 64%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-1: radial-gradient(120% 140% at 22% 28%, color-mix(in srgb, var(--ogm-role-needs-you) 86%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 46%, color-mix(in srgb, var(--ogm-component-work-card-pink) 30%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-2: radial-gradient(90% 120% at 0 0, color-mix(in srgb, var(--ogm-role-focus) 82%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 100% 100%, color-mix(in srgb, var(--ogm-resource-minerals-2) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-resource-minerals-3) 34%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-3: linear-gradient(60deg, color-mix(in srgb, var(--ogm-role-go) 74%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-focus) 62%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-4: radial-gradient(130% 150% at 72% 82%, color-mix(in srgb, var(--ogm-role-create) 84%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-role-needs-you) 70%, var(--ogm-ground-night)) 42%, color-mix(in srgb, var(--ogm-role-needs-you) 26%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-5: linear-gradient(200deg, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-role-agents) 60%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-6: radial-gradient(90% 120% at 82% 12%, color-mix(in srgb, var(--ogm-role-working) 84%, var(--ogm-ground-night)), transparent 64%), radial-gradient(100% 130% at 12% 90%, color-mix(in srgb, var(--ogm-role-agents) 80%, var(--ogm-ground-night)), transparent 68%), color-mix(in srgb, var(--ogm-resource-minerals-3) 30%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-7: linear-gradient(160deg, color-mix(in srgb, var(--ogm-resource-minerals-1) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-resource-minerals-3) 66%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-8: radial-gradient(90% 120% at 8% 18%, color-mix(in srgb, var(--ogm-role-needs-you) 86%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 92% 76%, color-mix(in srgb, var(--ogm-role-create) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-danger) 34%, var(--ogm-ground-night));
+  --ogm-work-card-gradient-9: radial-gradient(120% 150% at 30% 70%, color-mix(in srgb, var(--ogm-resource-gas-1) 82%, var(--ogm-ground-night)) 0, color-mix(in srgb, var(--ogm-resource-gas-2) 62%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-resource-gas-3) 40%, var(--ogm-ground-night)) 100%);
+  --ogm-work-card-gradient-10: linear-gradient(105deg, color-mix(in srgb, var(--ogm-role-danger) 76%, var(--ogm-ground-night)), color-mix(in srgb, var(--ogm-component-work-card-pink) 66%, var(--ogm-ground-night)) 48%, color-mix(in srgb, var(--ogm-role-agents) 56%, var(--ogm-ground-night)));
+  --ogm-work-card-gradient-11: radial-gradient(90% 120% at 18% 84%, color-mix(in srgb, var(--ogm-role-focus) 84%, var(--ogm-ground-night)), transparent 62%), radial-gradient(100% 130% at 86% 22%, color-mix(in srgb, var(--ogm-component-work-card-pink) 80%, var(--ogm-ground-night)), transparent 66%), color-mix(in srgb, var(--ogm-role-agents) 34%, var(--ogm-ground-night));
+}
+/* prettier-ignore */
+.asset-browser-audio-art {
+  --ogm-audio-art-rings: repeating-radial-gradient(circle at 82% 88%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 5%, transparent 6% 14%);
+  --ogm-audio-art-rays: repeating-conic-gradient(from 8deg at 14% 90%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 9deg, transparent 10deg 20deg);
+  --ogm-audio-art-bands: linear-gradient(155deg, transparent 28%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 29% 42%, transparent 43% 54%, color-mix(in srgb, var(--ogm-ink-ink) 14%, transparent) 55% 78%, transparent 79%);
+  --ogm-audio-art-moons: radial-gradient(circle at 70% 34%, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 24%, transparent 25%), radial-gradient(circle at 22% 86%, color-mix(in srgb, var(--ogm-ink-ink) 14%, transparent) 0 46%, transparent 47%);
+  --ogm-audio-art-dots: radial-gradient(circle, color-mix(in srgb, var(--ogm-ink-ink) 34%, transparent) 0 30%, transparent 33%) 0 0 / 25% 25%;
 }

@@ -45,7 +45,7 @@ test('Assets preserves a selection from phone to desktop and back from Music and
   await expect(selection).toContainText('1 selected');
 });
 
-async function installReviewChoices(page: Page) {
+async function installReviewChoices(page: Page, extras = 0) {
   const asset = (id: string, title: string, kind: 'sprite' | 'music') => ({
     id: `e2e:${id}`,
     title,
@@ -57,7 +57,11 @@ async function installReviewChoices(page: Page) {
     previews: { thumb: `/api/catalog/assets/${encodeURIComponent(`e2e:${id}`)}/media/thumb` },
     usedIn: [],
   });
-  const visual = [asset('knight', 'Knight', 'sprite'), asset('wizard', 'Wizard', 'sprite')];
+  const visual = [
+    asset('knight', 'Knight', 'sprite'),
+    asset('wizard', 'Wizard', 'sprite'),
+    ...Array.from({ length: extras }, (_, index) => asset(`extra-${index}`, `Extra ${index}`, 'sprite')),
+  ];
   const sounds = [asset('rain', 'Rain', 'music'), asset('wind', 'Wind', 'music')];
   await page.route('**/api/catalog/browser', (route) => {
     const { path } = route.request().postDataJSON() as { path: string[] };
@@ -91,6 +95,72 @@ async function installReviewChoices(page: Page) {
     }),
   );
 }
+
+test('assets that scroll under the selection bar never take its taps', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  await installReviewChoices(page, 60);
+  await page.goto('/new?step=adjust');
+  for (const name of [/^Pixel Art,/, /^SSI \(SmallScaleInt\),/, /^Characters,/]) {
+    await page.getByRole('button', { name }).click();
+  }
+  await page.getByRole('button', { name: 'Select Knight', exact: true }).click();
+  const taken = await page.getByRole('group', { name: 'Asset selection' }).evaluate((bar) => {
+    const list = document.querySelector('.asset-browser-body')!;
+    const { left, right, top, height } = bar.getBoundingClientRect();
+    for (let scrollTop = 0; scrollTop < 240; scrollTop += 8) {
+      list.scrollTop = scrollTop;
+      if (Math.abs(list.scrollTop - scrollTop) > 1) return 'the list did not scroll';
+      for (let x = left + 20; x < right - 20; x += 8)
+        if (!bar.contains(document.elementFromPoint(x, top + height / 2))) return 'an asset is on top';
+    }
+    return undefined;
+  });
+  expect(taken).toBeUndefined();
+});
+
+test('short albums leave no hole beside long ones, and the last pack clears the totals', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+  await installNewRoutes(page);
+  const packs = { Short: 2, Long: 12, Next: 3 } as Record<string, number>;
+  for (let index = 1; index <= 24; index++) packs[`Single ${index}`] = 1;
+  const assets = Object.entries(packs).flatMap(([pack, count]) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `e2e:${pack}-${index + 1}`,
+      title: `${pack} track ${index + 1}`,
+      kind: 'music',
+      pack: { id: pack, title: pack },
+      license: 'CC0',
+      rights: { uses: ['in-game'], attribution: null },
+      aiGenerated: false,
+      previews: {},
+      usedIn: [],
+    })),
+  );
+  await page.route('**/api/catalog/browser', (route) =>
+    route.fulfill({ json: { trail: [], categories: [], packs, assets, nextCursor: null } }),
+  );
+  await page.goto('/new?step=sound');
+
+  const albumBox = async (name: string) => (await page.getByRole('group', { name, exact: true }).boundingBox())!;
+  await expect(page.getByRole('group', { name: 'Next', exact: true })).toBeVisible();
+  const [short, long, next] = [await albumBox('Short'), await albumBox('Long'), await albumBox('Next')];
+  expect(long.x).toBeGreaterThan(short.x + short.width);
+  expect(next.x).toBe(short.x);
+  expect(next.y).toBeGreaterThan(short.y + short.height);
+  expect(next.y - short.y - short.height).toBeLessThan(24);
+
+  await page.getByRole('button', { name: 'Review Short track 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Thumbs up', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const filters = page.getByRole('complementary', { name: 'Sound filters' });
+  await filters.evaluate((rail) => (rail.scrollTop = rail.scrollHeight));
+  const lastPack = (await filters.getByRole('checkbox').last().boundingBox())!;
+  const totals = (await page.getByRole('group', { name: 'Sound reviews' }).boundingBox())!;
+  expect(lastPack.y + lastPack.height).toBeLessThan(totals.y);
+});
 
 test('Assets and Music and sound retain independent review choices', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets the viewport');
@@ -218,21 +288,21 @@ test('one game text picker retains its selection from landscape to desktop', asy
     { width: 1440, height: 900 },
   ]) {
     await page.setViewportSize(viewport);
-    const grid = text.locator('.tiles');
-    await expect(grid).toBeVisible();
+    const list = text.locator('.fonts');
+    await expect(list).toBeVisible();
     const previewBox = (await preview.boundingBox())!;
-    const gridBox = (await grid.boundingBox())!;
+    const listBox = (await list.boundingBox())!;
     expect(previewBox.x).toBeGreaterThan(viewport.width * 0.6);
     expect(previewBox.width).toBeLessThan(viewport.width * 0.3);
-    expect(previewBox.y + previewBox.height).toBeLessThan(gridBox.y);
-    expect(gridBox.width).toBeGreaterThan(viewport.width * 0.9);
-    const fullyVisibleRows = await grid.evaluate((element) => {
+    expect(previewBox.y + previewBox.height).toBeLessThan(listBox.y);
+    expect(listBox.width).toBeGreaterThan(viewport.width * 0.9);
+    // Connected rows fit far more fonts on a screen than cards did.
+    const fullyVisible = await list.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
-      const rows = Array.from(element.querySelectorAll('.ftile'), (tile) => tile.getBoundingClientRect());
-      return new Set(rows.filter((row) => row.top >= bounds.top && row.bottom <= bounds.bottom).map((row) => row.top))
-        .size;
+      const rows = Array.from(element.querySelectorAll('.frow'), (row) => row.getBoundingClientRect());
+      return rows.filter((row) => row.top >= bounds.top && row.bottom <= bounds.bottom).length;
     });
-    expect(fullyVisibleRows).toBeGreaterThanOrEqual(2);
+    expect(fullyVisible).toBeGreaterThanOrEqual(viewport.height < 480 ? 15 : 26);
     await expect(page.getByRole('button', { name: 'Next' })).toBeInViewport({ ratio: 1 });
   }
   const laterFont = text.getByRole('button', { name: 'Sample 9', exact: true });

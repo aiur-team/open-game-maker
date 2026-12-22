@@ -8,6 +8,8 @@ export { HOST_BUTTONS, type HostButton } from './host-buttons.js';
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
 export const TOUCH_CONTROLS_CAPABILITY = 'host.pointerTouch.v1';
+/** The host forwards touches on the game from any control set, not only from a pointer set. */
+export const TOUCH_SURFACE_CAPABILITY = 'host.touchSurface.v1';
 export const MAX_TOUCH_CONTACTS = 10;
 export const MAX_TOUCH_ID = 2147483647;
 export const MAX_TOUCH_BATCH = 256;
@@ -63,7 +65,7 @@ export const actionFrameSchema = z.looseObject({
   cancelPending: z.boolean().optional(),
   /** The named action carrying relative mouse motion for this input sample. */
   relativeLook: z.string().min(1).max(32).optional(),
-  /** Ordered contacts from an opted-in pointer surface. */
+  /** Ordered contacts from a control set with `touchEvents`. */
   touches: z.array(touchContactSchema).min(1).max(MAX_TOUCH_BATCH).optional(),
   actions: z
     .record(z.string().min(1).max(32), actionValueSchema)
@@ -250,8 +252,10 @@ const controlSetShape = {
   /** A pointer set keeps the tap layout so hosts predating pointer support can still read it. */
   kind: z.literal('pointer').optional(),
   pointer: pointerControlsSchema.optional(),
-  /** Forward real touch contacts instead of interpreting touch as a single trackpad. */
+  /** Forward real touch contacts: a pointer set's instead of its trackpad, any other set's from behind its controls. */
   touchEvents: z.boolean().optional(),
+  /** Button actions with no on-screen button in this set; a controller gives them its free buttons, in this order. */
+  padButtons: z.array(z.string().min(1).max(32)).max(8).optional(),
   /** Desktop pointer sets can use named walk and relative look actions. */
   pc: pcPointerControlsSchema.optional(),
   stick: z.string().min(1).max(32).optional(),
@@ -271,17 +275,18 @@ const controlSetShape = {
 };
 
 function validatePointerSet(
-  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls; touchEvents?: boolean },
+  set: { layout: string; kind?: 'pointer'; pointer?: PointerControls; pc?: PcPointerControls; padButtons?: string[] },
   ctx: z.RefinementCtx,
 ): void {
+  if (set.pointer && set.padButtons) {
+    ctx.addIssue({ code: 'custom', path: ['padButtons'], message: 'A pointer set has a fixed controller map' });
+  }
   if ((set.kind === 'pointer') !== !!set.pointer) {
     ctx.addIssue({ code: 'custom', path: ['pointer'], message: 'Pointer metadata and kind must be declared together' });
   }
   if (set.kind === 'pointer' && set.layout !== 'tap') {
     ctx.addIssue({ code: 'custom', path: ['layout'], message: 'Pointer controls require the tap layout' });
   }
-  if (set.touchEvents && !set.pointer)
-    ctx.addIssue({ code: 'custom', path: ['touchEvents'], message: 'Touch events require a pointer set' });
   if (set.pc) {
     if (!set.pointer) ctx.addIssue({ code: 'custom', path: ['pc'], message: 'PC controls require a pointer set' });
     else if (new Set([...Object.values(set.pointer), set.pc.walk, set.pc.look]).size !== 7)
@@ -312,8 +317,8 @@ function validateDiamond(
 const touchPointerJson = {
   allOf: [
     {
-      if: { properties: { touchEvents: { const: true } }, required: ['touchEvents'] },
-      then: { properties: { pointer: {}, kind: { const: 'pointer' } }, required: ['pointer', 'kind'] },
+      if: { properties: { touchEvents: { const: true }, pointer: {} }, required: ['touchEvents', 'pointer'] },
+      then: { properties: { kind: { const: 'pointer' } }, required: ['kind'] },
     },
   ],
 };

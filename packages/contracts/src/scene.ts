@@ -136,11 +136,33 @@ export const SceneRefSchema = z.strictObject({
 });
 export type SceneRef = z.infer<typeof SceneRefSchema>;
 
+/**
+ * The creator's values for the `fields` a game declares for its scenes (`editorCategories`, kind `scenes`), by field
+ * id. A value nobody set is absent, and the game plays its own default.
+ */
+export const SceneFieldsSchema = z.record(z.string().min(1).max(64), z.unknown());
+export type SceneFields = z.infer<typeof SceneFieldsSchema>;
+const fields = SceneFieldsSchema.optional();
+
+/*
+ * Every build carries its own copy of these strict schemas and drops a message with a key it doesn't know. So `fields`
+ * and `try` go only to a build that asked for them: `scenes.request` with `fields`, `ready` with `sceneFields` or
+ * `sceneTry`.
+ */
+
+/** A scene in the running game's pool: the revision to read and how the creator wants it used. */
+export const SceneEntrySchema = SceneRefSchema.extend({ fields });
+export type SceneEntry = z.infer<typeof SceneEntrySchema>;
+
+/** A scene the editor opens in the running game, or with `try` starts a run that holds it. */
+export const SceneOpeningSchema = SceneHeadSchema.extend({ fields, try: z.literal(true).optional() });
+export type SceneOpening = z.infer<typeof SceneOpeningSchema>;
+
 /** The scene heads a game explicitly includes in a published build for players. */
 export const ScenePoolSchema = z
   .strictObject({
     version: z.literal(1),
-    scenes: z.array(SceneHeadSchema.extend({ rev: z.number().int().positive() })).max(1000),
+    scenes: z.array(SceneHeadSchema.extend({ rev: z.number().int().positive(), fields })).max(1000),
   })
   .superRefine(({ scenes }, ctx) => {
     const seen = new Set<string>();

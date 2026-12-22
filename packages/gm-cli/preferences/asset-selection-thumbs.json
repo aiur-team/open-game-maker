@@ -1,0 +1,15 @@
+{
+  "id": "asset-selection-thumbs",
+  "date": "2026-12-21",
+  "quote": "since these aren't selected, red and green thumb backgrounds should match. i forget if we've previously done colored line or colored backgruond to indicate choice here but they should be the same. i think only color background to indicate selected state and then give them a way to check off to complete bulk select.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "asset-selection-thumbs",
+  "value": "colour-marks-only-the-chosen-thumb",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared selection bar tests cover matching thumbs, the coloured chosen thumb and the check that applies it. Review any other control that rates several assets."
+  },
+  "status": "active"
+}

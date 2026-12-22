@@ -109,9 +109,11 @@ describe('NewGameScreen', () => {
     expect((atom as unknown as { active?: boolean }).active).toBe(true);
     unsubscribe();
   });
+
   it('releases the session atom between tests', () => {
     expect((authClient.$store.atoms.session as unknown as { active?: boolean }).active).toBeFalsy();
   });
+
   it('uses the prototype three-part wizard header without extra navigation copy', () => {
     const { container } = renderScreen();
 
@@ -132,6 +134,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Back'));
     expect(button('Adventure')).toHaveAttribute('aria-pressed', 'false');
   });
+
   it('draws genre choices as the board option tiles', () => {
     renderScreen();
     expect(button('Shooter')).toHaveClass('qt');
@@ -139,6 +142,7 @@ describe('NewGameScreen', () => {
     expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 24 24');
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
   });
+
   it('starts each wizard step at the top while keeping earlier picks', () => {
     const { container } = renderScreen();
     const body = () => container.querySelector<HTMLElement>('.new-game-body')!;
@@ -152,17 +156,16 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Back'));
     expect(button('Adventure')).toHaveAttribute('aria-pressed', 'true');
   });
+
   it('draws the RPG sword and Craft pickaxe as the board option glyphs', () => {
     renderScreen();
 
-    for (const [name, icon] of [
-      ['RPG', 'ng-rpg'],
-      ['Craft', 'ng-craft'],
-    ] as const) {
+    for (const [name, icon] of Object.entries({ RPG: 'ng-rpg', Craft: 'ng-craft' })) {
       const expected = new DOMParser().parseFromString(ICONS[icon]!, 'text/html').querySelector('path');
       expect(button(name).querySelector('path')).toHaveAttribute('d', expected!.getAttribute('d'));
     }
   });
+
   it('reports an unavailable shared asset catalogue and retries it', async () => {
     let attempts = 0;
     vi.stubGlobal(
@@ -191,6 +194,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('button', { name: 'SmallScaleInt, 1 assets' })).toBeVisible();
   });
+
   it('shows the three genre slots above Next and disables unpicked options at capacity', () => {
     renderScreen();
 
@@ -222,6 +226,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Sports'));
     expect(button('Sports')).toHaveAttribute('aria-pressed', 'true');
   });
+
   it('counts a typed genre toward the three picks as soon as it is entered', () => {
     renderScreen();
 
@@ -235,9 +240,11 @@ describe('NewGameScreen', () => {
     fireEvent.change(input, { target: { value: '' } });
     expect(button('RPG')).toBeEnabled();
     fireEvent.click(button('RPG'));
+
     expect(input).not.toBeInTheDocument();
     expect(button('Other')).toBeDisabled();
   });
+
   it('opens a text-only Other and retains typed genre on Back without Add', () => {
     renderScreen();
 
@@ -249,6 +256,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Back'));
     expect(screen.getByRole('textbox', { name: 'Your own genre' })).toHaveValue('Delivery racing');
   }, 20_000);
+
   it('selects from a catalog family detail and proceeds through the prototype steps', async () => {
     renderScreen();
 
@@ -283,6 +291,7 @@ describe('NewGameScreen', () => {
     skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
   });
+
   it('limits World to three answers and lets Players replace a choice', () => {
     renderScreen('/new?step=world');
     for (const name of ['Castle', 'Space', 'Ocean']) fireEvent.click(button(name));
@@ -307,6 +316,7 @@ describe('NewGameScreen', () => {
     expect(button('Multiplayer')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('“Hot seat”')).toBeVisible();
   });
+
   it('keeps the World limit when saving and editing a custom choice', () => {
     renderScreen('/new?step=world');
     fireEvent.click(button('Other'));
@@ -329,6 +339,7 @@ describe('NewGameScreen', () => {
     expect(screen.getByText('“Moon base”')).toBeVisible();
     expect(screen.getByRole('img', { name: '3 of 3 picked' })).toBeVisible();
   });
+
   it('keeps custom answers within the combined draft request limit', async () => {
     const originalFetch = vi.mocked(fetch).getMockImplementation()!;
     let draftChoices: unknown;
@@ -373,7 +384,8 @@ describe('NewGameScreen', () => {
     expect(parsed.data?.other).toHaveLength(2000);
     expect(parsed.data?.other?.startsWith(`vibe: ${vibe}\nworld: w`)).toBe(true);
   });
-  it('leads the Art step with tabletop styles once Tabletop is the genre', async () => {
+
+  it('marks tabletop styles without changing the curated Look order', async () => {
     const tabletop = {
       ...catalog[0]!,
       id: 'chunky-low-poly',
@@ -426,9 +438,10 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Skip'));
     const badge = await screen.findByRole('img', { name: 'Suggested for Tabletop' }, { timeout: 10_000 });
     expect(badge.closest('[data-style-family]')).toHaveAttribute('data-style-family', 'chunky-low-poly');
-    expect(styleOrder()).toEqual(['chunky-low-poly', 'isometric-2d']);
+    expect(styleOrder()).toEqual(['isometric-2d', 'chunky-low-poly']);
     expect(screen.getAllByRole('img', { name: 'Suggested for Tabletop' })).toHaveLength(1);
   });
+
   it('replaces an Other style with the selected catalog set', async () => {
     renderScreen('/new?step=family');
 
@@ -445,6 +458,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Isometric' }));
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toHaveAttribute('aria-pressed', 'true');
   });
+
   it('keeps the Look card used to select an aliased set across wizard steps', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('min-width: 1024px'),
@@ -487,6 +501,7 @@ describe('NewGameScreen', () => {
       pov: 'isometric',
     });
   });
+
   it('keeps the games API untouched while the creator talks through scope', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
@@ -536,6 +551,7 @@ describe('NewGameScreen', () => {
     expect(calls.some((path) => path.endsWith('/api/v1/game-drafts'))).toBe(true);
     expect(calls.some((path) => path.includes('/api/v1/games'))).toBe(false);
   });
+
   it('retains the draft before waiting for game provisioning after Finish', async () => {
     const calls: string[] = [];
     let resolveGame!: (response: Response) => void;
@@ -598,6 +614,7 @@ describe('NewGameScreen', () => {
       await gameProvisioning;
     });
   });
+
   it('browses sound albums, plays a track and sends its review note into the brief', async () => {
     const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
@@ -681,7 +698,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(within(review).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 selected' })).toBeNull());
     expect(button('Review Wilder, thumbs up, has a note')).toBeVisible();
-    fireEvent.click(button('Filter by pack'));
+    fireEvent.click(button('Filter'));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Serenity' }));
     fireEvent.click(button('Apply filters'));
     await waitFor(() =>

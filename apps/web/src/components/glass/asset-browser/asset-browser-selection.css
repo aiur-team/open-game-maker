@@ -1,5 +1,6 @@
 .asset-browser-review-totals,
-.asset-browser-review-totals > span {
+.asset-browser-review-totals > .ogm-glass-button,
+.asset-browser-review-totals [data-rating] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9,13 +10,26 @@
   flex: 1;
   padding-inline-start: 8px;
 }
-.asset-browser-review-totals > span:first-child {
+/* The whole pill opens the ratings, not only the numbers. */
+.asset-browser-review-totals > .ogm-glass-button {
+  --asset-browser-totals-inset: 12px;
+  min-height: var(--asset-browser-bar-height);
+  margin-inline-start: calc(-1 * var(--asset-browser-totals-inset));
+  padding: 0 0 0 var(--asset-browser-totals-inset);
+  color: inherit;
+  font: inherit;
+}
+.asset-browser-review-totals:only-child > .ogm-glass-button {
+  margin-inline-end: calc(-1 * var(--asset-browser-totals-inset));
+  padding-inline-end: var(--asset-browser-totals-inset);
+}
+.asset-browser-review-totals [data-rating='up'] {
   color: var(--ogm-role-go);
 }
-.asset-browser-review-totals > span:nth-child(2) {
+.asset-browser-review-totals [data-rating='down'] {
   color: var(--ogm-role-danger);
 }
-.asset-browser-review-totals > span:nth-child(3) {
+.asset-browser-review-totals [data-rating='notes'] {
   color: var(--ogm-role-working);
 }
 .glass-asset-browser .asset-browser-selection-frame {
@@ -52,25 +66,27 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
   padding-inline: 14px;
   border-radius: var(--ogm-radius-pill);
   font: 800 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   font-variant-numeric: tabular-nums;
 }
-.asset-browser-so-far > span {
-  display: flex;
-  align-items: center;
+.asset-browser-so-far .asset-browser-review-totals {
+  padding: 0;
+}
+.asset-browser-so-far :is(.asset-browser-review-totals, .ogm-glass-button) {
+  --asset-browser-totals-inset: 14px;
+  gap: 10px;
+}
+.asset-browser-so-far [data-rating] {
   gap: 5px;
-  color: var(--ogm-role-go);
 }
-.asset-browser-so-far > span:last-child {
-  color: var(--ogm-role-danger);
-}
-.asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection {
+.asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true']) .asset-browser-selection {
   gap: 4px;
 }
-.asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection .ogm-glass-orb {
+.asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true'])
+  .asset-browser-selection
+  .ogm-glass-orb {
   width: 38px;
   min-width: 38px;
   height: 38px;
@@ -90,10 +106,15 @@
     --asset-browser-bar-width: 304px;
     --asset-browser-bar-action: 36px;
   }
+  .glass-asset-browser .asset-browser-selection-frame[data-votes='true'] {
+    --asset-browser-bar-width: 346px;
+  }
   .glass-asset-browser .asset-browser-so-far {
     display: none;
   }
-  .asset-browser-selection-frame:has(.asset-browser-so-far) .asset-browser-selection .ogm-glass-orb {
+  .asset-browser-selection-frame:is(:has(.asset-browser-so-far), [data-votes='true'])
+    .asset-browser-selection
+    .ogm-glass-orb {
     width: var(--asset-browser-bar-action);
     min-width: var(--asset-browser-bar-action);
     height: var(--asset-browser-bar-action);
@@ -111,6 +132,9 @@
     --asset-browser-bar-height: 52px;
     --asset-browser-bar-width: 392px;
     --asset-browser-bar-action: 40px;
+  }
+  .glass-asset-browser .asset-browser-selection-frame[data-votes='true'] {
+    --asset-browser-bar-width: 438px;
   }
   .asset-browser-selection {
     padding: 0 6px 0 10px;
@@ -157,7 +181,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-@container (min-width: 600px) {
+@container (min-width: 600px) or (max-width: 345px) {
   .asset-browser-selection-count > span {
     position: absolute;
     width: 1px;
@@ -173,20 +197,6 @@
     margin-left: -10px;
   }
 }
-.asset-browser-selection .ogm-tone-glass.asset-browser-action-dislike {
-  color: var(--ogm-ink-dark);
-  background: var(--ogm-glass-gloss), var(--ogm-role-danger);
-}
-.asset-browser-selection .asset-browser-action-allow {
-  --asset-browser-action: var(--ogm-role-go);
-}
-.asset-browser-selection .asset-browser-action-attach {
-  --asset-browser-action: var(--asset-browser-accent);
-}
-.asset-browser-selection .ogm-tone-glass:is(.asset-browser-action-allow, .asset-browser-action-attach) {
-  color: var(--asset-browser-action);
-}
-
 @container (max-width: 335px) {
   .glass-asset-browser .asset-browser-so-far {
     padding-inline: 8px;

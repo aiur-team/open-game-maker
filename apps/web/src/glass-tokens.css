@@ -292,36 +292,8 @@
     transparent 92%
   );
   --ogm-component-work-card-pink: #eca2b8;
-  --ogm-component-work-card-gradient-0: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-agents) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-working) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-1: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-needs-you) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-2: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-focus) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-resource-minerals-2) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-3: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-go) 70%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-focus) 58%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-4: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-create) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-needs-you) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-5: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 76%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-agents) 62%, var(--ogm-ground-night))
-  );
+  --ogm-component-count-fill: #393643;
+  --ogm-component-two-row-nav-fade: linear-gradient(to bottom, black 88%, transparent);
   --ogm-component-activity-scope-fill: rgba(26, 24, 36, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.03);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.02);
@@ -400,6 +372,7 @@
   --ogm-ink-muted: #36273b;
   --ogm-ink-rule: rgba(43, 31, 51, 0.16);
   --ogm-role-danger-ink: #89231f;
+  --ogm-component-count-fill: var(--ogm-component-row-fill);
   --ogm-role-focus: #04473a;
   --ogm-glow-1: rgb(255 92 150 / 0.7);
   --ogm-glow-2: rgb(255 206 64 / 0.8);
@@ -440,7 +413,7 @@
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-segment-fill: rgba(43, 31, 51, 0.1);
-  --ogm-component-slider-shadow: inset 0 0 0 1px var(--ogm-component-state-edge), 0 2px 8px rgba(120, 52, 40, 0.3);
+  --ogm-component-slider-shadow: inset 0 0 0 1px #482c40, 0 2px 8px rgba(120, 52, 40, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.4);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.55);
   --ogm-component-option-catalogue-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);
@@ -548,36 +521,6 @@
     color-mix(in srgb, var(--ogm-ground-night) 30%, transparent) 70%,
     transparent 90%
   );
-  --ogm-component-work-card-gradient-0: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-agents) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-working) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-1: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-needs-you) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-2: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-focus) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-resource-minerals-2) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-3: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-go) 70%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-focus) 58%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-4: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-create) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-needs-you) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-5: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 76%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-agents) 62%, var(--ogm-ground-night))
-  );
   --ogm-component-option-font: 700 calc(13px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-body);
   --ogm-component-option-catalogue-edge: var(--ogm-component-rim);
   --ogm-component-option-catalogue-font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
@@ -608,6 +551,7 @@
   --ogm-ink-muted: #36273b;
   --ogm-ink-rule: rgba(43, 31, 51, 0.16);
   --ogm-role-danger-ink: #89231f;
+  --ogm-component-count-fill: var(--ogm-component-row-fill);
   --ogm-role-focus: #04473a;
   --ogm-glow-1: rgb(255 159 113 / 0.65);
   --ogm-glow-2: rgb(244 121 201 / 0.68);
@@ -648,7 +592,7 @@
   --ogm-component-message-agent-fill: rgba(255, 255, 255, 0.88);
   --ogm-component-composer-placeholder: rgba(43, 31, 51, 0.7);
   --ogm-component-segment-fill: rgba(43, 31, 51, 0.1);
-  --ogm-component-slider-shadow: inset 0 0 0 1px var(--ogm-component-state-edge), 0 2px 8px rgba(120, 52, 40, 0.3);
+  --ogm-component-slider-shadow: inset 0 0 0 1px #482c40, 0 2px 8px rgba(120, 52, 40, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.4);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.55);
   --ogm-component-option-catalogue-shadow: 0 6px 18px rgba(120, 52, 40, 0.18);
@@ -755,36 +699,6 @@
     color-mix(in srgb, var(--ogm-ground-night) 60%, transparent) 42%,
     color-mix(in srgb, var(--ogm-ground-night) 30%, transparent) 70%,
     transparent 90%
-  );
-  --ogm-component-work-card-gradient-0: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-agents) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-working) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-1: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-needs-you) 78%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-2: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-focus) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-resource-minerals-2) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-3: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-go) 70%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-focus) 58%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-4: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-role-create) 74%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-needs-you) 62%, var(--ogm-ground-night))
-  );
-  --ogm-component-work-card-gradient-5: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--ogm-component-work-card-pink) 76%, var(--ogm-ground-night)),
-    color-mix(in srgb, var(--ogm-role-agents) 62%, var(--ogm-ground-night))
   );
   --ogm-component-option-font: 700 calc(13px * var(--ogm-text-scale, 1))/1.1 var(--ogm-font-body);
   --ogm-component-option-catalogue-edge: var(--ogm-component-rim);

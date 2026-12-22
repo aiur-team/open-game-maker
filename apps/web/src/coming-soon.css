@@ -2,6 +2,12 @@
   --ogm-coming-soon-logo-saturation: 0.5;
 }
 
+/* Cover art is grey. The trailer and badge keep their colour, and a separate logo keeps half. */
+.game-cover[data-coming-soon] > :not([data-cover-slot], .game-new-badge, .game-logo, :has(.game-logo)),
+.game-cover[data-coming-soon] [data-cover-slot] :is(img, .game-cover-placeholder, .game-showcase-canvas) {
+  filter: grayscale(1);
+}
+
 .games-screen .game-cover[data-coming-soon] .game-logo {
   filter: saturate(var(--ogm-coming-soon-logo-saturation)) drop-shadow(0 6px 14px var(--shadow-color-strong));
 }
@@ -28,18 +34,16 @@ img[data-coming-soon-logo],
   color: var(--text);
 }
 
-/*
- * A game still being created: a hammer strikes an anvil above the badge (Kevin approved the mock, 2026-12-20, issue 3499).
- * The sheet is 24 frames of a 1.2 s loop, 6 across and 4 down, rendered from KayKit RPG Tools Bits (CC0).
- */
+/* 24 frames across six columns and four rows. The strike marker's first iteration lands at frame 10 (500 ms). */
 .game-loading-forge {
   height: min(230px, 26vh);
   aspect-ratio: 300 / 230;
   margin-top: auto;
-  background: url('/coming-soon/hammer-anvil.webp') 0 0 / 600% 400% no-repeat;
+  background: url('/coming-soon/hammer-anvil-flat-cartoon.webp') 0 0 / 600% 400% no-repeat;
   animation:
     game-loading-forge-frame 0.3s steps(6, jump-none) infinite,
-    game-loading-forge-row 1.2s steps(4, jump-none) infinite;
+    game-loading-forge-row 1.2s steps(4, jump-none) infinite,
+    game-loading-forge-strike 1.2s linear -0.7s infinite;
 }
 
 .game-loading-glass .game-loading-forge + .game-loading-coming-soon {
@@ -56,6 +60,17 @@ img[data-coming-soon-logo],
   to {
     background-position-y: 100%;
   }
+}
+
+@keyframes game-loading-forge-strike {
+  to {
+    --game-loading-forge-strike: 1;
+  }
+}
+
+.game-loading-forge[data-reduced-motion] {
+  animation: none;
+  background-position: 80% 33.333%;
 }
 
 @media (prefers-reduced-motion: reduce) {

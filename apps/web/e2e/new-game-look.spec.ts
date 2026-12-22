@@ -1,92 +1,84 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
 
-type Pack = { id: string; name: string; thumbnailId: string | null; aiGenerated: boolean };
-type Family = { id: string; packs: Pack[]; sets: { packs: Pack[] }[] };
+type RegistryFamily = {
+  id: string;
+  label: string;
+  dimension: string;
+  views: string[];
+  creation_choice: boolean;
+  packs: { primary: string[]; extras: string[] };
+  sets: { id: string; label: string; creation_choice?: boolean; picker_families?: string[]; packs: { id: string }[] }[];
+};
 
-const art = [
+const approved = [
+  { id: 'isometric-2d', label: 'Isometric', file: 'look-isometric.png', count: 53 },
+  { id: 'pixel-art', label: 'Pixel art', file: 'look-pixel-art.png', count: 60 },
+  { id: 'chunky-low-poly', label: 'Chunky low poly', file: 'look-chunky-low-poly.png', count: 80, aiGenerated: true },
   {
-    family: 'isometric-2d',
-    branch: 'pixel-art',
-    pack: 'smallscaleint-knight',
-    id: 'a',
-    file: 'ea050f349c381e13fd18f91eef34fe1c',
-    mime: 'image/jpeg',
+    id: 'detailed-low-poly',
+    label: 'Detailed low poly',
+    file: 'look-detailed-low-poly.png',
+    count: 14,
+    aiGenerated: true,
   },
-  {
-    family: 'pixel-art',
-    branch: 'pixel-art',
-    pack: 'pixel-town',
-    id: 'b',
-    file: '809544ab3918ea74706c715480763b72',
-    mime: 'image/png',
-  },
-  {
-    family: 'chunky-low-poly',
-    branch: 'low-poly',
-    pack: 'chunky',
-    id: 'c',
-    file: '7bf7f1b74ce8842e594ea7e98e34007a',
-    mime: 'image/png',
-  },
-  {
-    family: 'flat-cartoon',
-    branch: '2d',
-    pack: 'flat-pack',
-    id: 'd',
-    file: 'a131695640ad1f3d6bef0ab38ad78371',
-    mime: 'image/jpeg',
-  },
-  {
-    family: 'sketch',
-    branch: '2d',
-    pack: 'sketch-pack',
-    id: 'e',
-    file: '951704ea5396212aaf4a733f08f22ece',
-    mime: 'image/jpeg',
-  },
+  { id: 'stylized-3d', label: 'Stylized 3D', file: 'look-stylized-3d.png', count: 13 },
+  { id: 'photoreal', label: 'Realistic 3D', file: 'look-realistic-3d.png', count: 28 },
+  { id: 'flat-cartoon', label: 'Flat cartoon', file: 'look-flat-cartoon.png', count: 100 },
+  { id: 'sketch', label: 'Sketch', file: 'look-sketch.png', count: 6 },
 ];
 
-async function installLookRoutes(page: Page, hasArt: () => boolean) {
+function thumbnailUrl(id: string) {
+  return `/api/catalog/style-families/${id}/thumbnail`;
+}
+
+/** Use the registered pack classifications even when the test API is stubbed. */
+function familyRecords() {
   const families = JSON.parse(
-    readFileSync(new URL('./fixtures/style-families.json', import.meta.url), 'utf8'),
-  ) as Family[];
-  for (const family of families) {
-    const entry = art.find((item) => item.family === family.id);
-    for (const set of family.sets) for (const pack of set.packs) pack.thumbnailId = null;
-    if (entry && !family.sets.length) {
-      family.packs = [{ id: entry.pack, name: entry.pack, thumbnailId: null, aiGenerated: false }];
-    }
-  }
-  await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: families }));
-  await page.route('**/api/catalog/usage?*', (route) => route.fulfill({ json: { count: 2 } }));
-  await page.route('**/api/catalog/taxonomy/thumbnails', (route) =>
-    route.fulfill({
-      json: {
-        version: 1,
-        thumbnails: hasArt()
-          ? Object.fromEntries(
-              art.map(({ branch, pack, id }) => [
-                JSON.stringify(['visual', branch, 'artist', 'environment', pack]),
-                { url: `/api/catalog/taxonomy/thumbnails/${id.repeat(64)}` },
-              ]),
-            )
-          : {},
-      },
-    }),
-  );
-  await page.route('**/api/catalog/taxonomy/thumbnails/*', (route) => {
-    const digest = new URL(route.request().url()).pathname.split('/').at(-1);
-    const entry = art.find(({ id }) => digest === id.repeat(64));
+    readFileSync(new URL('../../../packages/asset-cards/data/style-families.json', import.meta.url), 'utf8'),
+  ) as RegistryFamily[];
+  const pack = (id: string) => ({ id, name: id, thumbnailId: null, aiGenerated: false });
+  return families.map((family) => ({
+    ...family,
+    creationChoice: family.creation_choice,
+    thumbnail: {
+      url: thumbnailUrl(family.id),
+      aiGenerated: !!approved.find(({ id }) => id === family.id)?.aiGenerated,
+    },
+    packs: [
+      ...family.packs.primary,
+      ...family.packs.extras,
+      ...family.sets.flatMap((set) => set.packs.map(({ id }) => id)),
+    ].map(pack),
+    sets: family.sets.map((set) => ({
+      ...set,
+      creationChoice: set.creation_choice,
+      pickerFamilies: set.picker_families ?? [],
+      traits: {},
+      packs: set.packs.map(({ id }) => pack(id)),
+    })),
+  }));
+}
+
+async function installLookRoutes(page: Page, hasArt: () => boolean) {
+  await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: familyRecords() }));
+  await page.route('**/api/catalog/taxonomy/thumbnails', (route) => route.fulfill({ status: 503 }));
+  await page.route('**/api/catalog/style-families/*/thumbnail', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const entry = approved.find(({ id }) => thumbnailUrl(id) === path);
     if (!entry || !hasArt()) return route.fulfill({ status: 404 });
-    return route.fulfill({
-      path: new URL(`../../../docs/design/ux-canvas/_blob/${entry.file}`, import.meta.url).pathname,
-      contentType: entry.mime,
-    });
+    const approvedFile = fileURLToPath(
+      new URL(`../../../assets-local/review/pr-looks/core-3042-looks-round/${entry.file}`, import.meta.url),
+    );
+    // Local visual evidence uses the exact approved files. CI has no private assets-local library.
+    return existsSync(approvedFile)
+      ? route.fulfill({ path: approvedFile, contentType: 'image/png' })
+      : route.fallback();
   });
 }
 
@@ -96,7 +88,7 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
 ]) {
-  test(`Look shows catalogue art, pack counts and fallbacks at ${viewport.width}x${viewport.height}`, async ({
+  test(`Look shows eight approved scenes and family pack counts at ${viewport.width}x${viewport.height}`, async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop', 'this test sets the viewport');
@@ -113,8 +105,9 @@ for (const viewport of [
     await expect(page.getByRole('heading', { name: 'Look' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
     const tiles = page.locator('[data-style-family]');
-    await expect(tiles).toHaveCount(5);
-    await expect(tiles.locator('img')).toHaveCount(5);
+    await expect(tiles).toHaveCount(approved.length);
+    await expect(tiles.locator('.nm')).toHaveText(approved.map(({ label }) => label));
+    await expect(tiles.locator('img')).toHaveCount(approved.length);
     await expect
       .poll(() =>
         tiles
@@ -122,36 +115,32 @@ for (const viewport of [
           .evaluateAll((images) => images.every((image) => (image as HTMLImageElement).naturalWidth > 0)),
       )
       .toBe(true);
-    for (const entry of art) {
-      await expect(page.locator(`[data-style-family="${entry.family}"] img`)).toHaveAttribute(
-        'src',
-        `/api/catalog/taxonomy/thumbnails/${entry.id.repeat(64)}`,
-      );
-    }
-    const iso = page.getByRole('button', { name: 'Isometric' });
-    await expect(iso).toHaveAccessibleDescription('1 pack');
-    await expect(iso.getByLabel('1 pack')).toHaveClass('ngames');
-    for (const tile of await tiles.all()) {
+    for (const entry of approved) {
+      const tile = page.getByRole('button', { name: entry.label, exact: true });
+      await expect(tile.locator('img')).toHaveAttribute('src', thumbnailUrl(entry.id));
+      await expect(tile.locator('img')).toHaveCSS('object-fit', 'cover');
+      await expect(tile.locator('img')).toHaveCSS('padding', '0px');
+      await expect(tile).toHaveAccessibleDescription(`${entry.count} packs`);
+      await expect(tile.getByLabel(`${entry.count} packs`)).toHaveClass('ngames');
       await expect(tile.locator('.ngames')).toHaveCount(1);
-      await expect(tile.locator('.ogm-adjust-drill-count')).toHaveCount(0);
     }
-    await expect(iso.getByLabel('Used in 2 games')).toHaveCount(0);
     await expect(page.getByRole('switch', { name: /AI-generated/i })).toHaveCount(0);
+    await expect(page.getByLabel('AI-generated')).toHaveCount(0);
     await info.attach(`look-art-${viewport.width}x${viewport.height}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    if (viewport.width === 1440) {
-      await page.locator('.new-game-body').evaluate((body) => {
-        body.scrollTop = body.scrollHeight;
-      });
-      await info.attach(`look-art-scrolled-${viewport.width}x${viewport.height}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    }
+    await page.locator('.new-game-body').evaluate((body) => {
+      body.scrollTop = body.scrollHeight;
+    });
+    await info.attach(`look-art-scrolled-${viewport.width}x${viewport.height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
 
+    const iso = page.getByRole('button', { name: 'Isometric' });
     await iso.click();
+    await page.getByRole('button', { name: 'SmallScaleInt', exact: true }).click();
     await page.getByRole('button', { name: 'Select SmallScaleInt' }).click();
     await expect(iso).toHaveAttribute('aria-pressed', 'true');
     await info.attach(`look-selected-${viewport.width}x${viewport.height}`, {
@@ -161,13 +150,9 @@ for (const viewport of [
 
     available = false;
     await page.reload();
-    await expect(tiles).toHaveCount(5);
+    await expect(tiles).toHaveCount(approved.length);
     await expect(tiles.locator('img')).toHaveCount(0);
-    await expect(tiles.locator('.im > .icon')).toHaveCount(5);
-    await expect(page.getByRole('button', { name: 'Isometric' })).toHaveAccessibleDescription('1 pack');
-    await info.attach(`look-placeholder-${viewport.width}x${viewport.height}`, {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    });
+    await expect(tiles.locator('.im > .icon')).toHaveCount(approved.length);
+    await expect(iso).toHaveAccessibleDescription('53 packs');
   });
 }

@@ -153,23 +153,38 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-/** A model may echo private catalogue choices in an otherwise public summary. Mask literal matches here. */
+// How deep in the catalogue's tree a pack or set sits. Everything above and below it is a plain category.
+const PACK_DEPTH: Record<string, number> = { visual: 3, animation: 3, audio: 4, tools: 2 };
+const loose = (value: string) => value.toLowerCase().replace(/[\s_*-]+/g, ' ');
+
+/**
+ * A model may echo private catalogue choices in an otherwise public summary. Mask them here as whole terms, also in the
+ * plural or joined by hyphens. Category names, numbers and single plain words, such as "Knight", say nothing private and
+ * would blank out ordinary titles.
+ */
 function publicChoiceFormatter(choices: ScopeChoices | null) {
   const terms = new Set(
     (choices?.assetPreferences ?? [])
-      .flatMap(({ id, name, note }) => [id, name, note])
+      .flatMap(({ id, name, note, categoryPath }) => {
+        if (!categoryPath) return [id, name, note];
+        const isPack = categoryPath.length === PACK_DEPTH[categoryPath[0]!];
+        return isPack ? [categoryPath.at(-1), name, note] : [note];
+      })
       .map(text)
-      .filter(Boolean),
+      .filter((term) => /\p{L}/u.test(term) && !/^[a-z]+$/i.test(term)),
   );
   return (value: unknown, max: number): string => {
     const normalized = text(value);
-    const lower = normalized.toLowerCase();
+    const found = loose(normalized);
     const matches = [...terms]
-      .filter((term) => lower.includes(term.toLowerCase()))
+      .filter((term) => found.includes(loose(term)))
       .sort((a, b) => b.length - a.length)
-      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[\s_-]+/g, '[\\s_*-]+'));
     const redacted = matches.length
-      ? normalized.replace(new RegExp(matches.join('|'), 'giu'), '[redacted]')
+      ? normalized.replace(
+          new RegExp(`(?<![a-z0-9])(?:${matches.join('|')})(?:['’]?s|es)?(?![a-z0-9])`, 'giu'),
+          '[redacted]',
+        )
       : normalized;
     return truncate(redacted.replace(EMAIL, '[redacted]'), max);
   };
