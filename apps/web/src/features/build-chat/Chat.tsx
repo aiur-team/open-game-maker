@@ -8,20 +8,21 @@ import { GlassComposerCost } from '../../components/glass';
 import { ChatHead } from './ChatHead';
 import { ChatAdmissionStatus } from './ChatAdmissionStatus';
 import { api } from '../../lib/api/client';
-import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
+import type { AdmissionResult, SupportedOffer } from '../scope-chat/admit';
 import { clearSavedRequest, readSavedRequest, saveRefusedRequest, type SavedRequest } from '../energy/saved-request';
 import { Conversation } from './Conversation';
 import { FinishedTaskConversation } from './FinishedTaskConversation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
-import { editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
+import { admitFromChat, editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
 import { useJobTicketViews } from './JobTicketViews';
 import type { StreamedChatMessage } from './stream';
 import { postChatText, useBuildChatMessages } from './useBuildChatMessages';
+import { useChatConfirmation } from './useChatConfirmation';
 import { useEditComposerEstimate } from './useEditComposerEstimate';
 import { useFinishedTaskDraft } from './useFinishedTaskDraft';
 import './chat.css';
@@ -57,7 +58,7 @@ export function Chat({
   draft?: EditDraft;
   openingRequest?: { text: string; summary: string; expectedUserId: string };
   awaitingAdmittedJob?: boolean;
-  jobReadError?: boolean;
+  jobReadError?: boolean | 'sign_in';
   onRetryJobRead?(): void;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
@@ -83,7 +84,8 @@ export function Chat({
   const terminalJob = job && job.id === streamId && isTerminal(job.state) ? job : undefined;
   const canPost = streamId !== undefined && !terminalJob;
   const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId, draft?.scopeKey);
-  const { composerRef, restoreDraft } = useFinishedTaskDraft(job, streamId);
+  const { viewerId, composerRef, restoreDraft } = useFinishedTaskDraft(job, streamId);
+  const confirmation = useChatConfirmation(viewerId, JSON.stringify([streamId, assetDraftKey, terminalJob?.id]));
   const canStart = !canPost && !terminalJob && !awaitingAdmittedJob;
   const estimateGameId = showEditEstimate && canStart && target.branchId === 'main' ? target.gameId : undefined;
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
@@ -141,11 +143,7 @@ export function Chat({
       admissionKeyRef.current = { text, key: editAdmissionKey(draft, editTarget) };
     try {
       const request = editJobRequest(target, text, start, admissionKeyRef.current.key, openingRequest?.summary);
-      const result = openingRequest
-        ? await admitJob(request, (path, init) =>
-            api(path, { ...init, expectedUserId: openingRequest.expectedUserId, signal: AbortSignal.timeout(30_000) }),
-          )
-        : await admitJob(request);
+      const result = await admitFromChat(request, openingRequest?.expectedUserId);
       if (result.kind === 'refused') {
         setPendingDraft({ text, assets });
         if (waitingForAdmin && result.error !== 'energy_limit_reached') {
@@ -184,7 +182,7 @@ export function Chat({
   const retry = async (start: 'now' | 'at_reset') => {
     if (!pendingDraft) return;
     try {
-      const id = await admit(pendingDraft.text, start, pendingDraft.assets);
+      const id = await confirmation.withConfirmation(() => admit(pendingDraft.text, start, pendingDraft.assets));
       if (id && !admissionReused.current) removeChatAssets(assetDraftKey, pendingDraft.assets);
     } catch {
       setAdmissionError('The build could not be started. Try again.');
@@ -192,7 +190,8 @@ export function Chat({
   };
   const sendOpening = useEffectEvent((text: string) => {
     setPendingDraft({ text, assets: [] });
-    void admit(text, 'now').catch(() => setAdmissionError('The build could not be started. Try again.'));
+    const opening = confirmation.withConfirmation(() => admit(text, 'now'));
+    void opening.catch(() => setAdmissionError('The build could not be started. Try again.'));
   });
   useEffect(() => {
     if (!openingRequest || streamId || awaitingAdmittedJob || openingStarted.current) return;
@@ -213,7 +212,7 @@ export function Chat({
     <ChatAdmissionStatus
       awaitingAdmittedJob={awaitingAdmittedJob}
       jobReadError={jobReadError}
-      onRetryJobRead={onRetryJobRead}
+      onRetryJobRead={jobReadError === 'sign_in' ? () => void confirmation.ask() : onRetryJobRead}
       limit={
         suspendLimitSheet ? undefined : limit && openingRequest ? { ...limit, text: openingRequest.summary } : limit
       }
@@ -222,7 +221,7 @@ export function Chat({
       refusal={refusal}
       waitingForAdmin={waitingForAdmin}
       budget={budget.data}
-      submitting={submitting}
+      submitting={submitting || confirmation.confirming}
       choose={(offer) => void choose(offer)}
       retry={() => void retry('now')}
       admissionError={admissionError}
@@ -257,6 +256,7 @@ export function Chat({
         ) : (
           <Conversation
             composerVisible={ticketViews.showChat}
+            confirmation={confirmation}
             beforeComposer={admissionStatus}
             composer={{
               reading: composerReading,

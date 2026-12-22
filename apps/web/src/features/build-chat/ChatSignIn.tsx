@@ -1,9 +1,12 @@
+import { useQueryClient, type Query } from '@tanstack/react-query';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 
 import { GlassBoardButton, GlassBoardInput, GlassButton } from '../../components/glass';
 import { refreshAssetPass } from '../../lib/api/asset-pass';
 import { authClient, authErrorMessage } from '../../lib/api/auth';
+import { forgetRefusals } from '../../lib/api/poll-access';
 import '../../routes/signin/signin-board.css';
+import { needsChatConfirmation } from './useChatConfirmation';
 import './chat-signin.css';
 
 function checkAccount(userId: string | undefined, viewerId: string) {
@@ -11,8 +14,24 @@ function checkAccount(userId: string | undefined, viewerId: string) {
     throw new Error('The signed-in account changed. Confirm with the account that wrote the message.');
 }
 
+/** What the missing sign-in refused. Some polled reads keep that as data (`denied`, or no job) instead of an error. */
+function wasRefused({ state }: Query): boolean {
+  const data = state.data as { denied?: boolean } | null | undefined;
+  return needsChatConfirmation(state.error) || data === null || data?.denied === true;
+}
+
 /** The existing sign-in methods, scoped to the account that composed this message. */
-export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(confirmed: boolean): void }) {
+export function ChatSignIn({
+  viewerId,
+  sends,
+  onFinish,
+}: {
+  viewerId: string;
+  /** Confirming also sends the waiting message. */
+  sends: boolean;
+  onFinish(confirmed: boolean): void;
+}) {
+  const queryClient = useQueryClient();
   const codeId = useId();
   const heading = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -53,6 +72,10 @@ export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(
     checkAccount(userId, viewerId);
     if (!mounted.current) return;
     void refreshAssetPass();
+    // The session stays the same, so nothing reloads what it was refused until now. The rest stays as it is: reading
+    // the design again would restart the game behind the chat.
+    forgetRefusals();
+    void queryClient.invalidateQueries({ predicate: wasRefused });
     onFinish(true);
   }
 
@@ -114,7 +137,7 @@ export function ChatSignIn({ viewerId, onFinish }: { viewerId: string; onFinish(
             </>
           )}
           <GlassBoardButton className="btn go lg block" type="submit" disabled={busy}>
-            {busy ? 'Please wait…' : email ? 'Confirm and send' : 'Send sign-in code'}
+            {busy ? 'Please wait…' : !email ? 'Send sign-in code' : sends ? 'Confirm and send' : 'Confirm'}
           </GlassBoardButton>
         </div>
         {email && (

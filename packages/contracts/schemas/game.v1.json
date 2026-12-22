@@ -174,7 +174,8 @@
             "type": "string",
             "enum": [
               "arena",
-              "scene"
+              "scene",
+              "level"
             ]
           },
           "subcategories": {

@@ -97,3 +97,20 @@ describe('host scene pool', () => {
     expect((await settled).map((result) => result.status)).toEqual(Array(5).fill('rejected'));
   });
 });
+
+it("asks for the creator's values only from a host that knows them, and reads a scene listed with them", async () => {
+  const send = vi.fn();
+  const host = new SdkHostApi(send, vi.fn());
+  host.setCapabilities(['scenes', 'scenes.fields']);
+  const list = host.scenes.list();
+  expect(send).toHaveBeenLastCalledWith('scenes.request', { requestId: 'scene-1', kind: 'list', fields: true });
+  const ref = { scene: 'room', rev: 2, hash };
+  const entry = { ...ref, fields: { theme: 'crypt', floors: [2, 3], chance: 35 } };
+  host.receiveScenes({ requestId: 'scene-1', ok: true, kind: 'list', scenes: [entry] });
+  expect(await list).toEqual([entry]);
+  void host.scenes.read(entry).catch(() => undefined);
+  await vi.waitFor(() =>
+    expect(send).toHaveBeenLastCalledWith('scenes.request', { requestId: 'scene-2', kind: 'read', ref }),
+  );
+  host.dispose();
+});

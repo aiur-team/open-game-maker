@@ -3,23 +3,26 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type
 import { GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { AiurComposer } from './AiurComposer';
+import { ChatSignIn } from './ChatSignIn';
+import { ChatConfirmationContext, type ChatConfirmation } from './useChatConfirmation';
 import './chat.css';
 
 export function Conversation({
   children,
   composer,
+  confirmation,
   beforeComposer,
-  composerVisible,
-  composerLocked,
+  composerVisible = true,
   logClassName = 'build-chat-messages',
   firstKey,
   onNearTop,
 }: {
   children: ReactNode;
   composer?: ComponentProps<typeof AiurComposer>;
+  /** The chat's sign-in step: it sits above the composer, which keeps its draft and waits for it. */
+  confirmation?: ChatConfirmation;
   beforeComposer?: ReactNode;
   composerVisible?: boolean;
-  composerLocked?: boolean;
   logClassName?: string;
   /** The oldest line's key: when it changes, older lines were added above and the reader's place is kept. */
   firstKey?: string;
@@ -73,7 +76,7 @@ export function Conversation({
           if (onNearTop && list.scrollTop < 200) onNearTop();
         }}
       >
-        {children}
+        <ChatConfirmationContext value={confirmation}>{children}</ChatConfirmationContext>
         {/* Kevin (#2954 r3): scrolled above the latest message, a centred down arrow returns to it. */}
         {away && (
           <GlassOrb
@@ -91,14 +94,21 @@ export function Conversation({
         )}
       </div>
       {beforeComposer}
-      {composer &&
-        (composerVisible === undefined && composerLocked === undefined ? (
-          <AiurComposer {...composer} />
-        ) : (
-          <div style={{ display: composerVisible === false ? 'none' : 'contents' }} inert={composerLocked}>
-            <AiurComposer {...composer} isVisible={composerVisible} />
+      <div style={{ display: composerVisible ? 'contents' : 'none' }}>
+        {confirmation?.confirming && (
+          <ChatSignIn viewerId={confirmation.viewerId!} sends={confirmation.sends} onFinish={confirmation.finish} />
+        )}
+        {composer && (
+          <div style={{ display: 'contents' }} inert={confirmation?.confirming}>
+            <AiurComposer
+              {...composer}
+              confirmation={confirmation}
+              sendDisabled={composer.sendDisabled || confirmation?.confirming}
+              isVisible={composerVisible}
+            />
           </div>
-        ))}
+        )}
+      </div>
     </>
   );
 }

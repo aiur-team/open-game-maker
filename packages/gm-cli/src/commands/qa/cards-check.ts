@@ -83,15 +83,14 @@ export const command: GmCommand = {
       await browser.close();
     }
     const failures = cardFailures(run.parts, loadMs, games.length, run.inconclusive);
-    writeFileSync(
-      join(out, 'cards-check.json'),
-      `${JSON.stringify({ viewport: '390x844', failures, parts: run.parts, errors }, null, 2)}\n`,
-    );
+    const { parts, transfer } = run;
+    const report = { viewport: '390x844', failures, parts, errors, transfer };
+    writeFileSync(join(out, 'cards-check.json'), `${JSON.stringify(report, null, 2)}\n`);
     const shown = relative(ctx.cwd, out) || '.';
-    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures });
+    if (ctx.json) printJson(ctx, { verdict: failures.length ? 'fail' : 'pass', out: shown, failures, transfer });
     else {
       for (const line of failures) ctx.out(`fail: ${line}`);
-      ctx.out(`${failures.length ? 'fail' : 'pass'}: ${run.parts.length} card images; report in ${shown}`);
+      ctx.out(`${failures.length ? 'fail' : 'pass'}: ${parts.length} card images; report in ${shown}`);
     }
     return failures.length ? EXIT.failed : EXIT.ok;
   },
