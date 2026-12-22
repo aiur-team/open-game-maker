@@ -15,7 +15,8 @@ import {
 import { getChatRuntime } from '../build-chat/routes.js';
 import { getChatRow, insertChatRow, markMirror } from '../build-chat/store.js';
 import { findGame } from '../games/games.js';
-import { findReport, reportCaptures } from './store.js';
+import { reportCaptures } from './stills.js';
+import { findReport } from './store.js';
 
 // One message per report, even if approval or recovery is retried after a lost response.
 function messageId(reportId: string): string {

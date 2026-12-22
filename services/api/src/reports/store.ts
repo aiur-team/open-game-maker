@@ -173,11 +173,6 @@ export function findReport(db: Db, id: string): ReportRow {
   return row;
 }
 
-/** The stills stored with a report, in the order the game sent them: newest first. */
-export function reportCaptures(report: Pick<ReportRow, 'capturesJson'>): { label: string; image: string }[] {
-  return report.capturesJson ? (JSON.parse(report.capturesJson) as { label: string; image: string }[]) : [];
-}
-
 export function setReportJob(db: Db, reportId: string, sig: string, jobId: string): void {
   db.transaction((tx) => {
     tx.update(schema.reports).set({ jobId }).where(eq(schema.reports.id, reportId)).run();

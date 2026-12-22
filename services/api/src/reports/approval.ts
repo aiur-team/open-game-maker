@@ -9,7 +9,8 @@ import { reviewNumbers } from '../reviews/numbers.js';
 import { routeRepair } from './routes.js';
 import { scheduleReportCaptures } from './capture-delivery.js';
 import { hiddenReporters } from './qa-reporters.js';
-import { findReport, reportCaptures, setReportRoute, signatureRow } from './store.js';
+import { findReport, setReportRoute, signatureRow } from './store.js';
+import { reportCaptures } from './stills.js';
 import { reportDescription, reportDevice } from './report-display.js';
 import { sessionDisplayName } from '../auth/principal.js';
 

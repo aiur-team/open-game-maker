@@ -10,7 +10,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { putCreatorImage } from '../build-chat/media.js';
 import { insertChatRow, getChatRow } from '../build-chat/store.js';
-import { reportCaptures } from './store.js';
+import { reportCaptures } from './stills.js';
 
 // Prepare private blobs before admission, then bind them in the admission transaction before dispatch.
 export async function prepareOwnerCaptures(deps: AppDeps, gameId: string, ownerId: string, key?: string) {

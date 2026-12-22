@@ -1,4 +1,4 @@
-import { Hono, type Context } from 'hono';
+import { Hono } from 'hono';
 import { Readable } from 'node:stream';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -8,15 +8,13 @@ import {
   CompleteTriage,
   Id,
   IsoTime,
-  REPORT_CAPTURE_MAX_CHARS,
-  REPORT_STILL_OFFSETS_MS,
   type CreateReportResponse,
   type IssueWriter,
   type ReportError,
   type ReportRoute,
 } from '@ogm/contracts';
 import { schema } from '@ogm/db';
-import { authorize, type Actor } from '@ogm/policy';
+import { authorize } from '@ogm/policy';
 import { serveAuthorizedBlob, type BlobHash } from '@ogm/blob-store';
 import { and, countDistinct, eq } from 'drizzle-orm';
 
@@ -44,7 +42,6 @@ import {
   listPlatformQueue,
   listReports,
   recordReport,
-  reportCaptures,
   releasePlatformFiling,
   setBundleKey,
   setPlatformRef,
@@ -56,10 +53,9 @@ import { completeTriage, DIAGNOSTICS_MAX_BYTES, storeDiagnostics } from './triag
 import { activeEnergyProbe, isEnergyProbe } from '../qa/energy-probe.js';
 import { cleanupEnergyProbeReport } from '../qa/energy-report.js';
 import { allowJobCreate } from '../jobs/rate-limit.js';
-import { playableReportGame } from './viewer.js';
+import { REPORT_MAX_BYTES, reportCaptures, serveStill } from './stills.js';
+import { playableReportGame, requireViewer } from './viewer.js';
 
-// Every still at its largest, plus room for the words, the error and the envelope.
-const REPORT_MAX_BYTES = REPORT_STILL_OFFSETS_MS.length * REPORT_CAPTURE_MAX_CHARS + 1024 * 1024;
 const BUNDLE_TYPES = new Set(['application/octet-stream', 'application/json', 'application/gzip']);
 
 type ReportsContext = { perUser: ReturnType<typeof createRateLimiter>; issueWriter: IssueWriter };
@@ -77,19 +73,6 @@ function context(deps: AppDeps): ReportsContext {
   const found = contexts.get(deps);
   if (!found) throw new Error('reports routes used before setup');
   return found;
-}
-
-function requireViewer(actor: Actor, game: { ownerId: string }): void {
-  if (game.ownerId === actor.userId) return;
-  requireAuthorization(authorize(actor, 'report.view', {}));
-}
-
-function stillResponse(c: Context<ApiBindings>, image: string | null | undefined) {
-  if (!image) throw new HttpError(404, 'screenshot_not_found');
-  c.header('Cache-Control', 'private, no-store');
-  c.header('Content-Type', 'image/webp');
-  c.header('X-Content-Type-Options', 'nosniff');
-  return c.body(Buffer.from(image.split(',')[1]!, 'base64'));
 }
 
 // Only redacted, normalised error metadata; never the reporter's text or bundle.
@@ -429,19 +412,9 @@ const routes = new Hono<ApiBindings>()
     if (report.bundleKey === null) throw new HttpError(404, 'bundle_not_found');
     return c.redirect(`/blobs/sha256/${report.bundleKey.slice(7)}`, 302);
   })
-  .get('/:id/screenshot', (c) => {
-    const principal = requirePrincipal(c, ['user']);
-    const deps = c.get('deps');
-    const report = findReport(deps.db, c.req.param('id'));
-    requireViewer(actorFromPrincipal(principal), findGame(deps.db, report.gameId));
-    return stillResponse(c, report.screenshot);
-  })
-  .get('/:id/stills/:index', (c) => {
-    const principal = requirePrincipal(c, ['user']);
-    const deps = c.get('deps');
-    const report = findReport(deps.db, c.req.param('id'));
-    requireViewer(actorFromPrincipal(principal), findGame(deps.db, report.gameId));
-    return stillResponse(c, reportCaptures(report)[Number(c.req.param('index'))]?.image);
-  });
+  .get('/:id/screenshot', (c) => serveStill(c, (report) => report.screenshot))
+  .get('/:id/stills/:index', (c) =>
+    serveStill(c, (report) => reportCaptures(report)[Number(c.req.param('index'))]?.image),
+  );
 
 export default routes;

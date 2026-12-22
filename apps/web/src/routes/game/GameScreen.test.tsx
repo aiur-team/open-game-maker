@@ -964,8 +964,8 @@ describe('GameScreen', () => {
       await readyPublishedPlayFrame();
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
-      fireEvent.click(screen.getByRole('button', { name: 'Screenshot 5 seconds ago', pressed: true }));
+      const included = await screen.findAllByRole('button', { name: /^Screenshot /, pressed: true });
+      for (const still of included) fireEvent.click(still);
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
         target: { value: 'The door is stuck' },
       });

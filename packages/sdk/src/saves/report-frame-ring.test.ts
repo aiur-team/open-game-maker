@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { REPORT_STILL_OFFSETS_MS } from '@ogm/contracts/bridge';
 import { createReportFrameRing } from './report-frame-ring.js';
 
 describe('report frame ring', () => {
@@ -128,10 +129,7 @@ describe('report frame ring', () => {
       await Promise.resolve();
     }
     now = 19_999;
-    expect(ring.atOffset(0)?.image).toBe(images[3]);
-    expect(ring.atOffset(5_000)?.image).toBe(images[2]);
-    expect(ring.atOffset(10_000)?.image).toBe(images[1]);
-    expect(ring.atOffset(15_000)?.image).toBe(images[0]);
+    expect(REPORT_STILL_OFFSETS_MS.map((offset) => images.indexOf(ring.atOffset(offset)!.image))).toEqual([3, 2, 1, 0]);
     ring.dispose();
   });
 
@@ -156,10 +154,7 @@ describe('report frame ring', () => {
     }
     now = 20_400;
     ring.pause();
-    expect(ring.atOffset(0)?.image).toBe(images[3]);
-    expect(ring.atOffset(5_000)?.image).toBe(images[2]);
-    expect(ring.atOffset(10_000)?.image).toBe(images[1]);
-    expect(ring.atOffset(15_000)?.image).toBe(images[0]);
+    expect(REPORT_STILL_OFFSETS_MS.map((offset) => images.indexOf(ring.atOffset(offset)!.image))).toEqual([3, 2, 1, 0]);
     ring.dispose();
   });
 
