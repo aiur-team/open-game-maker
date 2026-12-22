@@ -429,7 +429,9 @@ Every screen but the title and live play shows the host Back. An open `createMen
 
 ### Host text entry
 
-Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+Use the host's text entry for initials, player names and codes. Players type into one field with their own keyboard, on a
+phone with the phone's. Somebody on a controller gets a grid of letters. The host follows what was used last, also in the
+middle of a name.
 
 ```ts
 const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
@@ -437,14 +439,16 @@ if (initials != null) saveInitials(initials);
 ```
 
 Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
-names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
-entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. The heading
-says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the text is
-for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in `portable.text`.
+names use a QWERTY grid with Shift and Space. A typed name keeps its case and can have hyphens and apostrophes; initials
+and codes come in capitals. An accented letter becomes its plain one, and anything else the kind doesn't take is dropped.
+Code entry includes a number row. Pass `charset` to set the available characters and `initial` to prefill the entry. The
+heading says what the kind asks for ("Your name"); pass `title` (up to 60 characters, a longer one is ignored) when the
+text is for someone or something else, such as "Your ship's name". Declare the kinds your portable game uses in
+`portable.text`.
 
-Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
-game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
-leave `host.textEntry` undefined.
+On a controller, Back deletes the last character and cancels an empty entry, and Start accepts the current value. With
+fingers and keys, Done or Enter accepts, and Cancel or Escape cancels. The host suspends the game's menu input while the
+entry is open. Cancellation resolves to `null`. Hosts that lack text-entry support leave `host.textEntry` undefined.
 
 ### Editor developer panels
 

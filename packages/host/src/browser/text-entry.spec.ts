@@ -31,18 +31,32 @@ async function pressPad(page: Page, button: keyof typeof PAD) {
   await setPadButton(page, button, false);
 }
 
-async function openFixture(page: Page, text: 'initials' | 'name' = 'initials') {
-  await page.goto(`/?template=menu&textEntry=${text === 'name' ? 'name' : '1'}`);
+interface FixtureOptions {
+  text?: 'initials' | 'name';
+  /** The Mini has nothing but its buttons. Everything else follows what the player used last. */
+  tier?: 'mini' | 'web';
+  /** `script` opens the entry without a press or a tap, as a game does that asks by itself. */
+  by?: 'mouse' | 'touch' | 'script';
+}
+
+async function openFixture(page: Page, { text = 'initials', tier = 'mini', by = 'mouse' }: FixtureOptions = {}) {
+  await page.goto(`/?template=menu&tier=${tier}&textEntry=${text === 'name' ? 'name' : '1'}`);
   await expect.poll(() => page.evaluate(() => window.__host.ready[0]?.id)).toBe('menu-fixture');
   const game = page.frameLocator('iframe[title="Game"]');
   const play = game.locator('#play[data-gm-focus]');
   const entry = game.getByRole('button', { name: `Enter ${text}` });
   const result = game.locator('#initials-result');
-  const dialog = page.getByRole('dialog', { name: text === 'name' ? "Your ship's name" : 'Your initials' });
+  const title = text === 'name' ? "Your ship's name" : 'Your initials';
+  const dialog = page.getByRole('dialog', { name: title });
+  const open = async (way: FixtureOptions['by']) => {
+    if (way === 'mouse') await entry.click();
+    else if (way === 'touch') await entry.tap();
+    else await entry.evaluate((button: HTMLButtonElement) => button.click());
+    await expect(dialog).toBeVisible();
+  };
   await expect(play).toBeVisible();
-  await entry.click();
-  await expect(dialog).toBeVisible();
-  return { dialog, entry, play, result };
+  await open(by);
+  return { dialog, entry, field: dialog.getByRole('textbox', { name: title }), open, play, result };
 }
 
 test('enters initials on the 640×480 Mini layout while the game menu is suspended', async ({ page }, testInfo) => {
@@ -50,8 +64,15 @@ test('enters initials on the 640×480 Mini layout while the game menu is suspend
   const { dialog, entry, play, result } = await openFixture(page);
   const key = (name: string) => dialog.getByRole('button', { name, exact: true });
 
-  // PlayerName640 centers the grid and slots between the title and controller hints.
-  expect((await dialog.locator('.ogm-text-entry-slots').boundingBox())?.y).toBe(107);
+  // PlayerName640, with one field for its slots and the keys at the bottom: 16px above the 44px of controller hints.
+  const done = (await key('Done').boundingBox())!;
+  expect(done.y + done.height).toBe(480 - 44 - 16);
+  expect(await dialog.locator('.ogm-text-entry-field').boundingBox()).toEqual({
+    x: 235,
+    y: 104,
+    width: 170,
+    height: 58,
+  });
   await expect(key('Q')).toBeFocused();
   await pressPad(page, 'down');
   for (let steps = 0; steps < 7; steps += 1) await pressPad(page, 'right');
@@ -90,17 +111,42 @@ test('enters initials on the 640×480 Mini layout while the game menu is suspend
   await expect(result).toHaveAttribute('data-attacked', 'true');
 });
 
-test('accepts keyboard input and touch on the same grid', async ({ page }) => {
-  const { dialog, result } = await openFixture(page);
-  await page.keyboard.press('ArrowDown');
-  for (let steps = 0; steps < 7; steps += 1) await page.keyboard.press('ArrowRight');
-  await expect(dialog.getByRole('button', { name: 'K', exact: true })).toBeFocused();
+test('follows what the player used last, in the middle of a name', async ({ page }) => {
+  await injectPad(page);
+  const { dialog, field, open, result } = await openFixture(page, { text: 'name', tier: 'web' });
+  const q = dialog.getByRole('button', { name: 'Q', exact: true });
+  await expect(q).toBeHidden();
+  // The given name is selected on a computer, so the first letter replaces it.
+  await expect(field).toBeFocused();
+  await page.keyboard.type('Ke');
+  await expect(field).toHaveValue('Ke');
+
+  // Start would accept the name. The first press only brings the letters.
+  await pressPad(page, 'start');
+  await expect(q).toBeFocused();
+  await pressPad(page, 'south');
+  await expect(dialog.getByRole('status')).toHaveText('Entered text: KeQ');
+  // The letter that brings the field lands in it, and so does a paste.
+  await page.keyboard.press('x');
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('KeQx');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Delete');
   await page.keyboard.press('Enter');
-  await dialog.getByRole('button', { name: 'E', exact: true }).tap();
-  await page.keyboard.press('Backspace');
-  await dialog.getByRole('button', { name: 'V', exact: true }).tap();
-  await dialog.getByRole('button', { name: 'Done' }).tap();
-  await expect(result).toHaveText('KV');
+  await expect(result).toHaveText('eQx');
+
+  // The next entry that opens by itself still knows about the keyboard, and then about the controller.
+  await open('script');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(result).toHaveText('Cancelled');
+  await pressPad(page, 'up');
+  await open('script');
+  await expect(q).toBeFocused();
+  await dialog.getByRole('button', { name: 'W', exact: true }).click();
+  await expect(field).toHaveValue('MarigoldW');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(result).toHaveText('Cancelled');
 });
 
 test('returns the result to SDK mount before the game signals Ready', async ({ page }) => {
@@ -115,19 +161,60 @@ test('returns the result to SDK mount before the game signals Ready', async ({ p
   await expect(game.locator('#initials-result')).toHaveText('Q');
 });
 
-/** The letters a player can read: the whole slot is inside the row, and the letter is no wider than its slot. */
-function visibleLetters(dialog: Locator) {
-  return dialog.locator('.ogm-text-entry-slots').evaluate((row) => {
-    const { left, right } = row.getBoundingClientRect();
-    const readable = [...row.children].filter((slot) => {
-      const box = slot.getBoundingClientRect();
-      return box.left >= left - 0.5 && box.right <= right + 0.5 && slot.scrollWidth <= slot.clientWidth;
-    });
-    return readable.map((slot) => slot.textContent).join('');
-  });
+// Most phone keyboards send every word in steps. A field that changes it in between gets the word again with each step.
+test('takes a word that a phone keyboard composes once, and in plain letters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { dialog, field, result } = await openFixture(page, { text: 'name', tier: 'web', by: 'touch' });
+  const phone = await page.context().newCDPSession(page);
+  await field.tap();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  for (const text of ['Z', 'Zo', 'Zo\u00eb', 'Zo\u00ebbellas', 'Zo\u00ebbellastar']) {
+    await phone.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+  }
+  await expect(field).toHaveValue('Zo\u00ebbellastar');
+  await expect(dialog.locator('.ogm-text-entry-echo')).toBeVisible();
+  await expect(dialog.locator('.ogm-text-entry-echo')).toHaveText('Zoebellast');
+  await phone.send('Input.insertText', { text: 'Zo\u00ebbellastar' });
+  await expect(field).toHaveValue('Zoebellast');
+  await expect(dialog.locator('.ogm-text-entry-echo')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Done' }).tap();
+  await expect(result).toHaveText('Zoebellast');
+});
+
+/** What a phone does when its keyboard opens: less of the page is left to see. */
+async function openPhoneKeyboard(page: Page, height: number) {
+  await page.evaluate((height) => {
+    Object.defineProperty(visualViewport!, 'height', { configurable: true, get: () => height });
+    visualViewport!.dispatchEvent(new Event('resize'));
+  }, height);
 }
 
-// #3650: WebKit gave the row the width of its letters, so a phone showed only the last three of a name.
+/** Whether all of the text can be read where it stands, and all parts of the entry stand in the visible room. */
+function readable(dialog: Locator, height: number) {
+  return dialog.evaluate((root, height) => {
+    const parts = [...root.querySelectorAll('h2, .ogm-text-entry-field, button')].filter((part) =>
+      part.checkVisibility(),
+    );
+    const boxes = parts.map((part) => part.getBoundingClientRect());
+    const inside = boxes.every(
+      (box) => box.top >= 0 && box.left >= 0 && box.right <= innerWidth && box.bottom <= height,
+    );
+    const apart = boxes.every((box, index) =>
+      boxes
+        .slice(index + 1)
+        .every(
+          (other) =>
+            box.right <= other.left || other.right <= box.left || box.bottom <= other.top || other.bottom <= box.top,
+        ),
+    );
+    const input = root.querySelector('input')!;
+    const echo = root.querySelector('.ogm-text-entry-echo')!;
+    const whole = [input, echo].every((line) => line.scrollWidth <= line.clientWidth);
+    return { apart, inside, whole };
+  }, height);
+}
+
 for (const engine of [chromium, webkit]) {
   test(`${engine.name()} shows a ten-letter name in full on a phone`, async ({ baseURL }, testInfo) => {
     // CI installs WebKit for this suite, so a missing browser there is a failure, not a skip.
@@ -141,43 +228,47 @@ for (const engine of [chromium, webkit]) {
     try {
       const page = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, hasTouch: true });
       await injectPad(page);
-      const { dialog, result } = await openFixture(page, 'name');
-      const letters = () => visibleLetters(dialog);
+      const { dialog, field, result } = await openFixture(page, { text: 'name', tier: 'web', by: 'touch' });
+      const shot = async (name: string) => {
+        const path = testInfo.outputPath(`${name}-${engine.name()}.png`);
+        await page.screenshot({ path });
+        await testInfo.attach(name, { path, contentType: 'image/png' });
+      };
+      const good = { apart: true, inside: true, whole: true };
       await expect(dialog.getByRole('heading')).toHaveText("Your ship's name");
 
-      // The name comes back in full from a save, while typing the widest letters, and after each way to delete one.
-      expect(await letters()).toBe('Marigold');
+      // The field blinks until the phone's keyboard is there. A tap anywhere brings it.
+      const waiting = dialog.locator('[data-waiting]');
+      await expect(waiting).toBeVisible();
+      await page.touchscreen.tap(195, 600);
+      await expect(waiting).toHaveCount(0);
+      await expect(field).toBeFocused();
+      await openPhoneKeyboard(page, 480);
       await page.keyboard.type('WM');
-      expect(await letters()).toBe('MarigoldWM');
-      const screenshot = testInfo.outputPath(`player-name-390x844-${engine.name()}.png`);
-      await page.screenshot({ path: screenshot });
-      await testInfo.attach('PlayerName', { path: screenshot, contentType: 'image/png' });
+      await expect(field).toHaveValue('MarigoldWM');
+      expect(await readable(dialog, 480)).toEqual(good);
+      await shot('phone');
+
+      // Sideways the keyboard leaves room for two rows, or only for one.
+      await page.setViewportSize({ width: 844, height: 390 });
+      for (const height of [136, 104]) {
+        await openPhoneKeyboard(page, height);
+        expect(await readable(dialog, height)).toEqual(good);
+        await shot(`sideways-${height}`);
+      }
+
+      // A controller brings the letters, and the phone's keyboard goes.
+      await page.setViewportSize({ width: 390, height: 844 });
       await pressPad(page, 'south');
-      expect(await letters()).toBe('MarigoldW');
+      await openPhoneKeyboard(page, 844);
+      expect(await readable(dialog, 844)).toEqual(good);
+      await shot('phone-letters');
+      await pressPad(page, 'east');
+      await expect(dialog.getByRole('status')).toHaveText('Entered text: MarigoldW');
       await dialog.getByRole('button', { name: 'Backspace' }).tap();
-      expect(await letters()).toBe('Marigold');
-      await page.keyboard.press('Backspace');
-      expect(await letters()).toBe('Marigol');
-
-      // Narrower than ten readable slots, the row follows the next letter in both directions.
-      await page.setViewportSize({ width: 240, height: 844 });
-      await page.keyboard.type('WMW');
-      expect(await letters()).toMatch(/^.+WMW$/);
-      for (let count = 0; count < 5; count += 1) await page.keyboard.press('Backspace');
-      expect(await letters()).toBe('Marig');
-
-      // The handheld keeps its 50px slots with 10px between them.
-      await page.setViewportSize({ width: 640, height: 480 });
-      const slots = await dialog.locator('.ogm-text-entry-slot').evaluateAll((all) =>
-        all.map((slot) => {
-          const { x, y, width, height } = slot.getBoundingClientRect();
-          return [x, y, width, height].map(Math.round);
-        }),
-      );
-      expect(slots).toEqual(Array.from({ length: 10 }, (_, index) => [25 + index * 60, 107, 50, 58]));
-
+      await expect(field).toHaveValue('Marigold');
       await dialog.getByRole('button', { name: 'Done' }).tap();
-      await expect(result).toHaveText('Marig');
+      await expect(result).toHaveText('Marigold');
     } finally {
       await browser.close();
     }
