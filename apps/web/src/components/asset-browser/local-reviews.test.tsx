@@ -201,6 +201,39 @@ it('shows what the game has again once an unsent rating is removed', { timeout: 
   expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
 });
 
+it('shows the saved thumb again when only the unsent thumb is taken back', { timeout: 30_000 }, async () => {
+  stubApi(['knight']);
+  openDrawer(vi.fn());
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 }));
+  const review = within(screen.getByRole('dialog', { name: 'Knight' }));
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs down' }));
+  fireEvent.change(review.getByRole('textbox'), { target: { value: 'Too shiny' } });
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Edit ratings/ }));
+  fireEvent.click(ratings().getByRole('button', { name: 'Thumbs down on Knight' }));
+  fireEvent.click(ratings().getByRole('button', { name: 'Close ratings' }));
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up, has a note' })).toBeVisible();
+});
+
+it('sends a checked asset without a rating that was removed after it was checked', { timeout: 30_000 }, async () => {
+  stubApi();
+  const onAttach = vi.fn();
+  openDrawer(onAttach);
+  await review('Knight', 'Thumbs up', 'Lead hero');
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up, has a note' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Knight' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Thumbs up' }));
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: '' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Done' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add a note to the selection' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
+
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
+  const [sent] = onAttach.mock.calls[0]![0] as { id: string; review?: string; note?: string }[];
+  expect([sent?.id, sent?.review, sent?.note]).toEqual(['knight', undefined, undefined]);
+});
+
 it('keeps the totals in place while the last rating is being changed', { timeout: 30_000 }, async () => {
   stubApi();
   openDrawer(vi.fn());

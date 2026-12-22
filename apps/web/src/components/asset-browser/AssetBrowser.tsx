@@ -317,7 +317,7 @@ export function AssetBrowser({
     if (onSoundRate) return { vote: soundRatings?.[item.id]?.kind, note: soundRatings?.[item.id]?.note };
     const { vote, note } = reviews[item.id] ?? {};
     const saved = item.state === 'allowed' ? 'want' : item.state === 'disliked' ? 'avoid' : undefined;
-    return { vote: vote === undefined ? saved : (vote ?? undefined), note: note ?? item.dislike?.note };
+    return { vote: vote ?? saved, note: note ?? item.dislike?.note };
   };
   function describeReview(items: readonly AssetBrowserItem[], title: string): AssetBrowserReview {
     const ratings = items.map(ratingOf);
@@ -420,11 +420,6 @@ export function AssetBrowser({
   const groups = new Map<string, AssetBrowserGroup & { items: AssetBrowserItem[] }>();
   for (const asset of assets.values()) {
     const item = asBrowserItem(asset, approved, dislikes);
-    const localReview = reviews[item.id];
-    if (localReview) {
-      item.review = localReview.vote;
-      item.note = localReview.note;
-    }
     if (item.audio) {
       const rating = soundRatings?.[item.id];
       if (rating?.kind === 'want') item.state = 'allowed';

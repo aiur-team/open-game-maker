@@ -61,11 +61,8 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
 
   const withReview = (item: AssetBrowserItem): AssetBrowserItem => {
     const review = reviews[item.id];
-    if (!review) return item;
     // A sent review already reached the agent; a later pick of the same asset goes without it.
-    return review.pending
-      ? { ...item, review: review.vote, note: review.note }
-      : { ...item, review: undefined, note: undefined };
+    return review?.pending ? { ...item, review: review.vote, note: review.note } : item;
   };
 
   /** Save the unsent reviews to the game, then attach them with any picks as one message. */
