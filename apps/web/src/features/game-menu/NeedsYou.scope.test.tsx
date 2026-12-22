@@ -3,6 +3,16 @@ import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { NeedsYou } from './NeedsYou';
 
+vi.mock('../worker-builds/ReviewInbox', () => ({
+  ReviewInbox: ({ commands }: { commands: CreatorCommand[] }) => (
+    <section aria-label="Review">
+      {commands.map(({ question }) => (
+        <p key={question}>{question}</p>
+      ))}
+    </section>
+  ),
+}));
+
 it('keeps a keyboard-focused task focused when its build-order section arrives', () => {
   const review = {
     kind: 'round' as const,
@@ -25,13 +35,13 @@ it('keeps a keyboard-focused task focused when its build-order section arrives',
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   screen.getByRole('button', { name: /^A road/ }).focus();
   view.rerender(<NeedsYou {...props} sections={new Map([['g1:1', { section: 'World' }]])} />);
   expect(screen.getByRole('button', { name: /^A road/ })).toHaveFocus();
 });
 
-it('sends only decisions in the selected scope to the decision deck and records its context', () => {
+it('expands only decisions in the conversation and records its context', () => {
   const make = (game_id: string, ticket: string) =>
     ({
       game_id,
@@ -69,8 +79,10 @@ it('sends only decisions in the selected scope to the decision deck and records 
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 2 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Pick g1/ }));
-  expect(onDecision).toHaveBeenCalledWith(first, ['g1:g1']);
-  expect(onContextChange).toHaveBeenCalledWith({ gameId: 'g1', ticket: '1', jobId: 'j', title: 'Pick' });
+  expect(screen.getByRole('region', { name: 'Review' })).toHaveTextContent('Pick g1');
+  expect(screen.getByRole('region', { name: 'Review' })).not.toHaveTextContent('Pick g2');
+  expect(onDecision).not.toHaveBeenCalled();
+  expect(onContextChange).toHaveBeenCalledWith({ gameId: 'g1', ticket: '1' });
 });

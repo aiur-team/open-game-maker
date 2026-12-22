@@ -202,10 +202,6 @@
   min-height: 0;
 }
 
-.review-screen-deck .review-deck-stage {
-  flex: 1 1 auto;
-}
-
 /* A phone on its side has height to spare only for the card: the controls stand beside it. */
 @media (orientation: landscape) and (max-height: 540px) {
   .review-screen-deck {
@@ -217,42 +213,14 @@
     width: 100%;
   }
 
-  .review-screen-deck .review-deck-side {
-    align-content: center;
-  }
-
   .review-screen-deck .review-deck-actions {
     flex-direction: column;
     gap: 10px;
   }
 }
 
-.review-screen-body > .review-deck .review-deck-playable {
-  aspect-ratio: 16 / 9;
-  height: auto;
-  overflow: hidden;
-  border-radius: var(--r);
-}
-
 .review-screen-body > .review-deck {
   margin-bottom: 24px;
-}
-
-.review-screen-body > .review-deck .review-deck-playable-frame {
-  position: absolute;
-  inset: 0;
-}
-
-.review-choice {
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-}
-
-.review-choice-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .app-chrome:has(.review-screen) .studio-menu-control {

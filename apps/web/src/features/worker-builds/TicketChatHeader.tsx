@@ -1,90 +1,54 @@
 import type { CSSProperties } from 'react';
 
-import { GlassOrb, GlassPinnedNav, GlassProgress, GlassSegmented } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassOrb, GlassPinnedNav, GlassSegmented } from '../../components/glass';
+import { GlassReviewMenuLink } from '../../components/glass/GlassReviewThread';
+import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
+import type { TaskTab } from './TicketReviewLayout';
 import './ticket-chat.css';
 
 /**
- * The approved #3149 ticket chat header (docs/design/ux-canvas/project/TicketChat.dc.html lines 20-28): back, the
- * request's title with its progress, the game conversation and the issue link, over the request image when there is one.
+ * A task's chat header (TicketChat.dc.html lines 20-28; Kevin 2026-12-22): back, the task's title over the picture of its
+ * work and, outside the editor, the menu with the requests that wait elsewhere. The game's cover stands beside the title
+ * instead, since its logo is words too.
  */
 export function TicketChatHeader({
   title,
   titleId,
-  percent,
   image,
-  conversationUrl,
-  conversationSlot = false,
-  issueUrl,
+  cover,
+  requestsElsewhere,
   onBack,
 }: {
   title: string;
   titleId?: string;
-  percent?: number;
   image?: string;
-  conversationUrl?: string;
-  /** Keep the conversation orb's place with nothing in it: the Edit pane is that conversation. */
-  conversationSlot?: boolean;
-  issueUrl?: string;
+  /** `image` is the game's cover. */
+  cover?: boolean;
+  requestsElsewhere?: number;
   onBack(): void;
 }) {
-  const issue = issueUrl && /^https?:\/\//iu.test(issueUrl) ? issueUrl : undefined;
   return (
     <GlassPinnedNav
       className="ticket-chat-header top pinned-nav ticket-image-nav"
-      data-image={image ? '' : undefined}
+      data-image={image && !cover ? '' : undefined}
       style={image ? ({ '--ticket-image': `url(${JSON.stringify(image)})` } as CSSProperties) : undefined}
     >
-      <GlassOrb size="sm" className="orb sm" aria-label="Back" onClick={onBack}>
-        <Icon name="back" />
+      <GlassOrb size="sm" material="canvas" className="orb sm" aria-label="Back" onClick={onBack}>
+        <ReviewGlyph name="back" />
       </GlassOrb>
-      <div className="ticket-chat-title ticket-title request-card">
-        <div className="wk-t">
-          <h2 id={titleId} className="h3 t">
-            {title}
-          </h2>
-          {percent !== undefined && <b className="num">{percent}%</b>}
-        </div>
-        {percent !== undefined && <GlassProgress className="bar thin" value={percent} label="Task progress" />}
-      </div>
-      {conversationUrl && (
-        <a
-          className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm"
-          href={conversationUrl}
-          aria-label="Open game conversation"
-        >
-          {/* TicketChat.dc.html line 25's own bubble. */}
-          <svg
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M4 5h16v11H9l-5 4V5z" />
-          </svg>
-        </a>
-      )}
-      {!conversationUrl && conversationSlot && (
-        <span className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm ticket-chat-orb-slot" aria-hidden="true" />
-      )}
-      {issue && (
-        <a className="orb sm ogm-glass-orb ogm-tone-glass ogm-size-sm" href={issue} aria-label="Open the issue">
-          <Icon name="activityExternal" />
-        </a>
-      )}
+      <h2 id={titleId} className="ticket-chat-title h3">
+        <span>{title}</span>
+      </h2>
+      {image && cover && <span className="ticket-chat-cover" />}
+      {requestsElsewhere !== undefined && <GlassReviewMenuLink count={requestsElsewhere} compact />}
     </GlassPinnedNav>
   );
 }
 
-/** The board's full-width Messages/Task switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
-export function TicketChatTabs({ tab, onTab }: { tab: 'chat' | 'ticket'; onTab(tab: 'chat' | 'ticket'): void }) {
+/** The board's full-width switch under the header (TicketChat.dc.html line 29, `.chat-switch`). */
+export function TicketChatTabs({ tab, onTab }: { tab: TaskTab; onTab(tab: TaskTab): void }) {
   return (
-    <div className="ticket-chat-tabs">
+    <div className="ticket-chat-tabs chat-switch">
       <GlassSegmented
         label="Conversation"
         value={tab}

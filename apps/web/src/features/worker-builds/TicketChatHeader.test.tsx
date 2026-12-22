@@ -1,53 +1,43 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
-import { TicketChatHeader } from './TicketChatHeader';
+import { TicketChatHeader, TicketChatTabs } from './TicketChatHeader';
 
-it('draws the PR 3149 board header: back, title, progress, issue link over the request image', () => {
+// Kevin 2026-12-22: the header says which task the chat is about, by its title over the picture of its work.
+it('names the task over the picture of its work', () => {
   const back = vi.fn();
   const { container } = render(
-    <TicketChatHeader
-      title="Forest road"
-      percent={55}
-      image="/blobs/sha256/abc"
-      issueUrl="https://github.com/o/r/issues/1"
-      onBack={back}
-    />,
+    <TicketChatHeader title="Fix door angles" image="/blobs/sha256/abc" requestsElsewhere={2} onBack={back} />,
   );
   const header = container.querySelector('header.ticket-chat-header') as HTMLElement;
   expect(header).toHaveAttribute('data-image');
+  expect(header.querySelector('.ticket-chat-cover')).toBeNull();
   expect(header.style.getPropertyValue('--ticket-image')).toBe('url("/blobs/sha256/abc")');
-  expect(screen.getByRole('heading', { name: 'Forest road' })).toBeVisible();
-  expect(screen.getByText('55%')).toBeVisible();
-  expect(screen.getByRole('progressbar', { name: 'Task progress' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Open the issue' })).toHaveAttribute(
-    'href',
-    'https://github.com/o/r/issues/1',
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(within(header).getByRole('heading', { name: 'Fix door angles' })).toBeVisible();
+  // The state and percent live in the Task tab, so the header never repeats them.
+  expect(within(header).queryByRole('progressbar')).toBeNull();
+  expect(within(header).getByRole('link', { name: 'Menu, 2 requests' })).toHaveAttribute('href', '/all?menu=reviews');
+  fireEvent.click(within(header).getByRole('button', { name: 'Back' }));
   expect(back).toHaveBeenCalledOnce();
 });
 
-it('leaves out progress, image and unsafe issue links it does not have', () => {
-  const { container } = render(
-    <TicketChatHeader title="Forest road" issueUrl="javascript:alert(1)" onBack={() => {}} />,
-  );
+// "if we load the logo in the header, we can remove the text game name": a logo is words, so no words go over it.
+it('sets the game’s cover beside the title, never behind it', () => {
+  const { container } = render(<TicketChatHeader title="Fix door angles" image="/cover.png" cover onBack={() => {}} />);
   expect(container.querySelector('header')).not.toHaveAttribute('data-image');
-  expect(screen.queryByRole('progressbar')).toBeNull();
+  expect(screen.getByRole('heading').nextElementSibling).toHaveClass('ticket-chat-cover');
+});
+
+it('leaves out the picture until there is one, and the menu inside the editor, which has its own', () => {
+  const { container } = render(<TicketChatHeader title="Fix door angles" onBack={() => {}} />);
+  expect(container.querySelector('header')).not.toHaveAttribute('data-image');
   expect(screen.queryByRole('link')).toBeNull();
 });
 
-it('keeps the conversation orb place, empty and hidden, in the pane that is that conversation', () => {
-  const { container } = render(
-    <TicketChatHeader
-      title="Forest road"
-      conversationSlot
-      issueUrl="https://github.com/o/r/issues/1"
-      onBack={() => {}}
-    />,
-  );
-  const slot = container.querySelector('.ticket-chat-orb-slot');
-  expect(slot).toHaveAttribute('aria-hidden', 'true');
-  expect(slot?.nextElementSibling).toHaveAccessibleName('Open the issue');
-  expect(screen.queryByRole('link', { name: 'Open game conversation' })).toBeNull();
+it('switches between the messages and the task', () => {
+  const onTab = vi.fn();
+  render(<TicketChatTabs tab="chat" onTab={onTab} />);
+  expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Task' }));
+  expect(onTab).toHaveBeenCalledWith('ticket');
 });

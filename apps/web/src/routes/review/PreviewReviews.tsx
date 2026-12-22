@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
@@ -7,13 +7,13 @@ import { answerCommand } from '../../features/commands-inbox/commands';
 
 import { queryClient } from '../../app/query';
 import { mountGameFrame, type GameFrameState } from '../../features/editor/frame';
-import { FrameCover } from '../../features/live-preview/FrameCover';
+import { FrameCover, UnreachableLine } from '../../features/live-preview/FrameCover';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
-import { ReReviewCheckbox, ReviewAlert, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
-import { GlassButton, GlassStatus } from '../../components/glass';
-import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
-import { RoundMedia } from './RoundMedia';
+import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
+import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
+import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
+import { legacyRoundAnswer, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
 import type { Round } from './RoundReviews';
 
@@ -90,6 +90,13 @@ export function PreviewCard({
   readOnly = false,
   creatorId,
   taskCommand,
+  actions,
+  collapsed,
+  onToggleCollapsed,
+  pendingCount,
+  initialDraft,
+  onDraftChange,
+  disabled,
 }: {
   gameId: string;
   preview: Preview;
@@ -101,17 +108,25 @@ export function PreviewCard({
   readOnly?: boolean;
   creatorId?: string;
   taskCommand?: CreatorCommand;
+  actions?: ReactNode;
+  collapsed?: boolean;
+  onToggleCollapsed?(): void;
+  pendingCount?: number;
+  initialDraft?: Partial<ReviewCardDraft>;
+  onDraftChange?(draft: ReviewCardDraft): void;
+  disabled?: boolean;
 }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [note, setNote] = useState('');
-  const [reReview, setReReview] = useState(false);
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [saved, setSaved] = useState<ReviewCardDraft>();
+  const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const pending = /^Preview review of preview-[0-9a-f-]{36}: (looks right|needs work)\.(?:\n([\s\S]*))?$/u.exec(
     taskCommand ? '' : (preview.pendingMessage ?? ''),
   );
   const pendingNote = pending?.[2] ?? '';
   const suffix = /\n?Re-review: (required|unchecked; use discretion)\.$/u.exec(pendingNote);
-  const actualNote = pending ? (suffix ? pendingNote.slice(0, suffix.index) : pendingNote) : note;
-  const actualReReview = pending ? suffix?.[1] === 'required' : reReview;
+  const actualNote = suffix ? pendingNote.slice(0, suffix.index) : pendingNote;
+  const actualReReview = suffix?.[1] === 'required';
   const swipeControls = swipe && !pending;
   const [frame, setFrame] = useState<GameFrameState['bridgeState']>('connecting');
   const [frameReady, setFrameReady] = useState(false);
@@ -173,7 +188,7 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: key(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
-      onAnswered?.(variables.verdict === 'looks right' ? 'Looks right' : 'Needs work');
+      onAnswered?.(variables.verdict === 'looks right' ? 'Approved' : 'Needs changes');
     },
     onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
   });
@@ -188,11 +203,11 @@ export function PreviewCard({
     retry: false,
   });
   useEffect(() => {
-    if (!container.current || !design.data || !gate.checked) return;
+    if (!container || !design.data || !gate.checked) return;
     setFrameReady(false);
     setFrame('connecting');
     const controller = mountGameFrame({
-      container: container.current,
+      container,
       gamesOrigin: import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000',
       gameId,
       buildId: preview.buildId,
@@ -207,106 +222,104 @@ export function PreviewCard({
       },
     });
     return () => controller.dispose();
-  }, [design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
-  const content = (
-    <>
-      {taskCommand?.ticket && <p>Ticket {taskCommand.ticket}</p>}
-      <RoundMedia
-        media={media}
-        playable={
-          <div
-            className="review-deck-playable"
-            data-qa-preview-state={
-              design.isError || gate.failed || frame === 'error'
-                ? 'error'
-                : gate.pending || (gate.checked && !frameReady)
-                  ? 'loading'
-                  : gate.checked
-                    ? 'ready'
-                    : 'unchecked'
-            }
-          >
-            <div className="review-deck-playable-frame" ref={container} />
-            <FrameCover
-              gameId={gameId}
-              state={design.isError ? 'error' : frame}
-              words={design.isError ? undefined : gate.words}
-            />
-          </div>
-        }
+  }, [container, design.data, gameId, preview.buildId, preview.ticket, swipeControls, gate.checked]);
+  // `gm qa app-routes` reads this: a build that says playable has not been started yet.
+  const qaState =
+    design.isError || gate.failed || frame === 'error'
+      ? 'error'
+      : gate.pending || (gate.checked && playing && !frameReady)
+        ? 'loading'
+        : !gate.checked
+          ? 'unchecked'
+          : playing
+            ? 'ready'
+            : 'playable';
+  // The game stands under the card's options, which can be past the edge of the chat. The effect must return nothing:
+  // Chromium answers a scroll with a promise, which React would call as the cleanup when the card goes away.
+  useEffect(() => {
+    container?.scrollIntoView?.({ block: 'nearest' });
+  }, [container]);
+  const playable = (
+    <div className="review-deck-playable">
+      <div className="review-deck-playable-frame" ref={setContainer} />
+      <FrameCover
+        gameId={gameId}
+        state={design.isError ? 'error' : frame}
+        words={design.isError ? undefined : gate.words}
       />
-      {preview.question ? <p>{preview.question}</p> : null}
-    </>
+    </div>
   );
+  const items = roundCardItems(media);
+  if (!items.some((item) => !item.original))
+    items.push({ id: 'preview', label: 'Playable build', group: items[0]?.group });
+  const pendingDraft: ReviewCardDraft | undefined = pending
+    ? {
+        note: actualNote,
+        again: actualReReview,
+        notes: {},
+        votes: { [items.find((item) => !item.original)!.id]: pending[1] === 'looks right' ? 'up' : 'changes' },
+      }
+    : undefined;
+  const submit = async (draft: ReviewCardDraft) => {
+    const data = legacyRoundAnswer(draft, items);
+    if (data.verdict === 'kill' && !pending) throw new Error('This legacy preview does not support rejection.');
+    const verdict = pending
+      ? (pending[1] as 'looks right' | 'needs work')
+      : data.verdict === 'approved'
+        ? 'looks right'
+        : 'needs work';
+    onPendingChange?.(true);
+    try {
+      await answer.mutateAsync({
+        verdict,
+        answerNote: pending ? actualNote : data.note,
+        reReview: pending ? actualReReview : data.reReview,
+      });
+      setSaved(pendingDraft ?? draft);
+    } finally {
+      onPendingChange?.(false);
+    }
+  };
   return (
     <section
       id={`preview-${preview.buildId}`}
       className="review-deck"
-      aria-label={`Preview for ticket ${preview.ticket}`}
+      aria-label={`Preview for task ${preview.ticket}`}
       data-decision-pending={!readOnly && !answer.isSuccess ? '' : undefined}
+      data-qa-preview-state={qaState}
     >
-      {readOnly ? (
-        content
-      ) : swipeControls ? (
-        <SwipeVerdict
-          disabled={answer.isPending || answer.isSuccess}
-          onPendingChange={onPendingChange}
-          onSend={async (verdict, answerNote, requested) => {
-            await answer.mutateAsync({
-              verdict: verdict === 'approved' ? 'looks right' : 'needs work',
-              answerNote,
-              reReview: requested,
-            });
-          }}
-        >
-          {content}
-        </SwipeVerdict>
-      ) : (
-        <>
-          {content}
-          <ReviewNoteField
-            value={actualNote}
-            readOnly={pending !== null}
-            disabled={answer.isPending || answer.isSuccess}
-            maxLength={3900}
-            onChange={setNote}
-          >
-            <ReReviewCheckbox
-              checked={actualReReview}
-              onChange={setReReview}
-              disabled={pending !== null || answer.isPending || answer.isSuccess}
-            />
-          </ReviewNoteField>
-          <div className="review-deck-actions">
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || (pending !== null && pending[1] !== 'looks right')}
-              onClick={() => answer.mutate({ verdict: 'looks right', answerNote: actualNote, reReview })}
-            >
-              Looks right
-            </GlassButton>
-            <GlassButton
-              disabled={answer.isPending || answer.isSuccess || (pending !== null && pending[1] !== 'needs work')}
-              onClick={() => answer.mutate({ verdict: 'needs work', answerNote: actualNote, reReview })}
-            >
-              Needs work
-            </GlassButton>
-          </div>
-        </>
-      )}
+      <ReviewCard
+        title={preview.question || preview.title || `Preview for task ${preview.ticket}`}
+        items={items}
+        actions={actions}
+        collapsed={collapsed}
+        onToggleCollapsed={onToggleCollapsed}
+        pendingCount={pendingCount}
+        answer={saved}
+        onSubmit={readOnly ? undefined : submit}
+        disabled={disabled || answer.isPending}
+        draftLocked={Boolean(pending)}
+        onDraftChange={onDraftChange}
+        dictationTarget={dictationTarget}
+        onPlay={gate.checked ? () => setPlaying(true) : undefined}
+        version={pending ? 2 : 1}
+        initialDraft={pendingDraft ?? initialDraft}
+        playing={playing && playable}
+      >
+        {playing ? null : gate.words ? <p role="status">{gate.words}</p> : <UnreachableLine published={false} />}
+      </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
-          <GlassStatus tone="done">
-            {answer.variables.verdict === 'looks right' ? 'Looks right' : 'Needs work'}
-          </GlassStatus>{' '}
-          Saved · {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
+          <GlassReviewOutcome verdict={answer.variables.verdict === 'looks right' ? 'up' : 'changes'} /> Saved ·{' '}
+          {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
-            ? ` · Next phase: ${delivery.data.nextPhase.phase} (ticket ${delivery.data.nextPhase.ticket})`
+            ? ` · Next phase: ${delivery.data.nextPhase.phase} (task ${delivery.data.nextPhase.ticket})`
             : ''}
         </p>
       )}
       {answer.isError || pending ? (
-        <ReviewAlert>The review may not have sent. Tap the same verdict to retry.</ReviewAlert>
+        <p role="alert">The review may not have sent. Tap the same verdict to retry.</p>
       ) : null}
     </section>
   );

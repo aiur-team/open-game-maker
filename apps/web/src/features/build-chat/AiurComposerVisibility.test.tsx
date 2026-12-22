@@ -85,12 +85,15 @@ it('ends hidden dictation and lets the same draft start recording again', async 
   await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
 });
 
-it('stops a filed job’s microphone when opening Ticket while preserving its draft', async () => {
+it('stops a filed job’s microphone when opening Task while preserving its draft', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: RequestInfo | URL) =>
-      Response.json(String(url).includes('/workflow') ? { workflow: null } : { timeline: [] }),
-    ),
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/workflow')) return Response.json({ workflow: null });
+      if (path.includes('/conversation')) return Response.json({ messages: [] });
+      return Response.json({ title: 'Forest', status: 'working', media: [], timeline: [] });
+    }),
   );
   const target = { kind: 'ticket' as const, game_id: 'game', ticket: '57', creator_id: 'owner' };
   const job = buildChatJob();

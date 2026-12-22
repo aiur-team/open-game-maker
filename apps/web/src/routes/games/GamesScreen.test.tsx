@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryRouter, MemoryRouter, useLocation, useNavigate, type InitialEntry } from 'react-router';
 
@@ -1138,19 +1138,18 @@ describe('GamesScreen', () => {
   });
 
   // The game-level Commands inbox (M3) sits in the spotlight for the selected game, not on every tile.
-  it('lists the selected game’s open Commands in its spotlight and answers them', async () => {
+  it('links the selected game’s open Command in its spotlight to the shared review', async () => {
     commandsResponse = [commandFixture({ job_id: 'j_1', title: 'Moon gate' })];
     setGridColumns(3);
     renderGames('/games?test&spotlight=g_1');
 
-    const option = await screen.findByRole('button', { name: 'Stone arch' }, { timeout: 3000 });
-    expect(screen.getByText('Which gate should the courtyard use?')).toBeVisible();
-    expect(screen.getByRole('region', { name: /Midnight Crumbs spotlight/ })).toContainElement(option);
+    const spotlight = await screen.findByRole('region', { name: /Midnight Crumbs spotlight/ });
+    const request = await within(spotlight).findByRole('link', { name: /Moon gate/ }, { timeout: 15_000 });
+    expect(request).toHaveAttribute('href', '/game/g_1/review/m_3');
 
-    fireEvent.click(option);
-
-    await waitFor(() =>
-      expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).endsWith('/commands/m_3/answer'))).toBe(true),
-    );
+    fireEvent.click(request);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/game/g_1/review/m_3'));
+    // The shared deck owns the explicit answer flow (covered by CommandsInbox.test.tsx).
+    expect(vi.mocked(fetch).mock.calls.some(([input]) => String(input).endsWith('/commands/m_3/answer'))).toBe(false);
   });
 });

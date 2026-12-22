@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 
-// #3661: aiur is switched off on purpose. After "Make the plan" a new game has one parked task, and its Ticket tab and
-// Build order are where the creator reads that plan, so neither may answer with an error there.
+// #3661: aiur is switched off on purpose. After "Make the plan" a new game has one parked task, and its Task tab and
+// Build order are where the creator looks for it, so neither may answer with an error there.
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 const step = 'First playable: light five fireflies';
@@ -48,6 +48,7 @@ const answers: Record<string, unknown> = {
     ],
   },
   '/games/firefly/workers': { workers: [{ ticket: '62', title: step, state: 'parked', percent: null }] },
+  '/games/firefly/tickets/62/conversation': { messages: [] },
   '/games/firefly/tickets/62/workflow': { workflow: null, source: 'off' },
   '/games/firefly/tickets/62/timeline': { timeline: [] },
   '/games/firefly/tickets/62/stills': { stills: [], pending: 0 },
@@ -67,7 +68,7 @@ const answers: Record<string, unknown> = {
   '/games/blobs/build-order': { features: [], source: 'off' },
 };
 
-test('a new game’s parked task shows its state alone, and Build order lists it', async ({ page }, info) => {
+test('a new game’s parked task shows where it stands, and Build order lists it', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'this case reads the phone screens');
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
@@ -81,20 +82,20 @@ test('a new game’s parked task shows its state alone, and Build order lists it
   await page.goto('/all/activity');
   await page.getByText(step, { exact: true }).first().click();
   const dialog = page.getByRole('dialog').first();
+  await expect(dialog.getByRole('heading', { name: step })).toBeInViewport();
   await dialog.getByRole('button', { name: 'Task', exact: true }).click();
-  const details = dialog.getByLabel('Task details');
-  // The board starts the tab 12px under its tabs (WorkflowProgress.dc.html lines 36 and 41).
+  const details = dialog.locator('.task-details');
+  // The approved window starts its first card 15px under its tabs (#2956 round 2).
   const tabs = (await dialog.getByRole('group', { name: 'Conversation' }).boundingBox())!;
-  expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(12);
-  await expect(details.getByText(step, { exact: true })).toBeInViewport();
+  expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(15);
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
-  // Kevin, 2026-12-22: "remove all other info, we already landed on an approved claude design".
-  await expect(details.getByRole('listitem')).toHaveCount(0);
-  await expect(details.getByText('Visual updates')).toHaveCount(0);
+  // The approved window has no place for what the task asks for (Kevin 2026-12-22, #3913).
+  for (const line of [...scope.included, ...scope.excluded, ...acceptance])
+    await expect(dialog.getByText(line)).toHaveCount(0);
   await expect(details.getByRole('alert')).toHaveCount(0);
   await expect(details.getByRole('button', { name: /Retry/ })).toHaveCount(0);
-  await expect(details.getByText('Task timeline')).toBeHidden();
-  await page.screenshot({ path: info.outputPath('ticket.png') });
+  await expect(details.getByRole('region', { name: 'Task timeline' })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('task.png') });
 
   await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByLabel('Game', { exact: true }).selectOption({ label: 'Firefly Night' });

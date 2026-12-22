@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../lib/api/client';
-import type { TicketMessage } from './TicketMessages';
+import type { TicketMessage } from './TicketConversationMessages';
 
 export type TicketConversationPage = {
   messages: TicketMessage[];

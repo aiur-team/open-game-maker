@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { GlassPlayButton } from '../../components/glass';
+import { GlassPlayButton, GlassReviewPlay } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { playCheckWords } from './play-check-words';
@@ -40,8 +40,16 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
   return { checked: true as const, pending: false, failed: false, words: undefined, url: target.href };
 }
 
-export function CheckedPlayLink({ gameId, url }: { gameId: string; url: string }) {
+export function CheckedPlayLink({
+  gameId,
+  url,
+  reviewCard = false,
+}: {
+  gameId: string;
+  url: string;
+  reviewCard?: boolean;
+}) {
   const gate = useReviewPlayGate(gameId, url);
-  if (gate.checked) return <GlassPlayButton href={gate.url} />;
+  if (gate.checked) return reviewCard ? <GlassReviewPlay href={gate.url} /> : <GlassPlayButton href={gate.url} />;
   return gate.words ? <p role="status">{gate.words}</p> : null;
 }

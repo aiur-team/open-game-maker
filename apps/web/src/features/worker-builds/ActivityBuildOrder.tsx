@@ -24,33 +24,26 @@ const incompleteDependency = (state: string | null) => state === 'blocking' || s
 const LIVE = new Set(['human-review', 'ci-wait', 'error', 'parked']);
 const estimate = (hours: number | null) => (hours == null ? undefined : `~${hours} h`);
 
+const BUILD_STATUS: Record<string, { tone: 'work' | 'you' | 'done' | 'fail' | 'wait'; label: string }> = {
+  'human-review': { tone: 'you', label: 'Waiting on you' },
+  'ci-wait': { tone: 'wait', label: 'Waiting for checks' },
+  error: { tone: 'fail', label: 'Stopped' },
+  done: { tone: 'done', label: 'Done' },
+  closed: { tone: 'done', label: 'Done' },
+  running: { tone: 'work', label: 'Working' },
+  failed: { tone: 'fail', label: 'Failed' },
+  not_planned: { tone: 'wait', label: 'Not planned' },
+  queued: { tone: 'wait', label: 'Queued' },
+  parked: { tone: 'wait', label: 'Parked' },
+  planned: { tone: 'wait', label: 'Planned' },
+  open: { tone: 'wait', label: 'Planned' },
+};
+export const buildStatus = (status: string) =>
+  BUILD_STATUS[status] ?? { tone: 'wait' as const, label: 'Status unknown' };
+
 function TicketState({ status }: { status: string }) {
-  switch (status) {
-    case 'human-review':
-      return <GlassStatus tone="you">Waiting on you</GlassStatus>;
-    case 'ci-wait':
-      return <GlassStatus tone="wait">Waiting for checks</GlassStatus>;
-    case 'error':
-      return <GlassStatus tone="fail">Stopped</GlassStatus>;
-    case 'done':
-    case 'closed':
-      return <GlassStatus tone="done">Done</GlassStatus>;
-    case 'running':
-      return <GlassStatus tone="work">Working</GlassStatus>;
-    case 'failed':
-      return <GlassStatus tone="fail">Failed</GlassStatus>;
-    case 'not_planned':
-      return <GlassStatus tone="wait">Not planned</GlassStatus>;
-    case 'queued':
-      return <GlassStatus tone="wait">Queued</GlassStatus>;
-    case 'parked':
-      return <GlassStatus tone="wait">Parked</GlassStatus>;
-    case 'planned':
-    case 'open':
-      return <GlassStatus tone="wait">Planned</GlassStatus>;
-    default:
-      return <GlassStatus tone="wait">Status unknown</GlassStatus>;
-  }
+  const { tone, label } = buildStatus(status);
+  return <GlassStatus tone={tone}>{label}</GlassStatus>;
 }
 
 export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Props) {

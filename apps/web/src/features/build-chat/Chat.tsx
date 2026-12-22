@@ -15,10 +15,11 @@ import { FinishedTaskConversation } from './FinishedTaskConversation';
 import { useChatVoiceTarget } from './useChatVoiceTarget';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
-import { admitFromChat, editAdmissionKey, editJobRequest, savedRequestScope } from './edit';
+import { admitFromChat, editAdmissionKey, editJobRequest, ownWords, savedRequestScope } from './edit';
 import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
-import { MessageRows } from './MessageList';
+import { TaskScope } from '../worker-builds/TaskScope';
+import { TaskThread } from '../worker-builds/TaskThread';
 import { useJobTicketViews } from './JobTicketViews';
 import type { StreamedChatMessage } from './stream';
 import { postChatText, useBuildChatMessages } from './useBuildChatMessages';
@@ -149,7 +150,7 @@ export function Chat({
         }
         setWaitingForAdmin(false);
         if (result.error === 'energy_limit_reached') {
-          const saved = { text, resetsAt: result.resetsAt };
+          const saved = { text: ownWords(text), resetsAt: result.resetsAt };
           saveRefusedRequest(limitScope, saved);
           setLimit(saved);
           setRefusal(undefined);
@@ -229,66 +230,64 @@ export function Chat({
   );
 
   return (
-    <section className="build-chat-chat" aria-label={`${title} build chat`}>
-      {heading ? (
-        <ChatHead title={title} onBack={onBack} costPills={costPills} />
-      ) : (
-        costPills && <div className="build-chat-edit-cost">{costPills}</div>
-      )}
-      {ticketViews.navigation}
-      {paused && (
-        <p className="build-chat-paused" role="status">
-          {paused}
-        </p>
-      )}
-      {ticketViews.content}
-      <div style={{ display: ticketViews.showChat ? 'contents' : 'none' }}>
-        {terminalJob && !draft?.scopeKey ? (
-          <FinishedTaskConversation
-            job={terminalJob}
-            messages={messages}
-            visible={ticketViews.showChat}
-            reading={composerReading}
-            restoreDraft={restoreDraft}
-          />
-        ) : (
-          <Conversation
-            composerVisible={ticketViews.showChat}
-            confirmation={confirmation}
-            beforeComposer={admissionStatus}
-            composer={{
-              reading: composerReading,
-              publishedChat: messages,
-              placeholder:
-                ticketViews.ticketChat || draft?.scopeKey
-                  ? 'Message the agent'
-                  : draft
-                    ? 'Ask for a change'
-                    : undefined,
-              initialDraft:
-                streamId || openingRequest ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
-              dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
-              sendDisabled:
-                awaitingAdmittedJob ||
-                Boolean(openingRequest && !streamId) ||
-                Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
-              jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
-              voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
-              assetDraftKey,
-              assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
-              postText: postChatText,
-              draftRef: composerRef,
-              startJob: terminalJob || (canPost && !draft?.scopeKey) ? undefined : start,
-              wasAdmissionReused: () => admissionReused.current,
-              onOptimistic: addMessage,
-              onPosted: addMessage,
-              onFailed: removeMessage,
-            }}
-          >
-            <MessageRows messages={messages} thinking={thinking} />
-          </Conversation>
+    <TaskScope layout={ticketViews.layout} thread={ticketViews.thread}>
+      <section className="build-chat-chat" aria-label={`${title} build chat`}>
+        <ChatHead title={title} onBack={onBack} costPills={costPills} heading={heading} />
+        {ticketViews.navigation}
+        {paused && (
+          <p className="build-chat-paused" role="status">
+            {paused}
+          </p>
         )}
-      </div>
-    </section>
+        {ticketViews.content}
+        <div style={{ display: ticketViews.showChat ? 'contents' : 'none' }}>
+          {terminalJob && !draft?.scopeKey ? (
+            <FinishedTaskConversation
+              job={terminalJob}
+              messages={messages}
+              visible={ticketViews.showChat}
+              reading={composerReading}
+              restoreDraft={restoreDraft}
+            />
+          ) : (
+            <Conversation
+              composerVisible={ticketViews.showChat}
+              confirmation={confirmation}
+              beforeComposer={admissionStatus}
+              composer={{
+                reading: composerReading,
+                publishedChat: messages,
+                placeholder:
+                  ticketViews.ticketChat || draft?.scopeKey
+                    ? 'Message the agent'
+                    : draft
+                      ? 'Ask for a change'
+                      : undefined,
+                initialDraft:
+                  streamId || openingRequest ? undefined : savedReady ? savedRequest?.text : draft?.initialDraft,
+                dictationTarget: dictationTarget ?? (draft?.scopeKey ? voiceTarget : undefined),
+                sendDisabled:
+                  awaitingAdmittedJob ||
+                  Boolean(openingRequest && !streamId) ||
+                  Boolean(draft?.scopeKey && streamId && (!job || isTerminal(job.state))),
+                jobId: streamId ?? `edit-${target.gameId}-${target.branchId}`,
+                voiceTarget: draft?.scopeKey || awaitingAdmittedJob ? undefined : voiceTarget,
+                assetDraftKey,
+                assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
+                postText: postChatText,
+                draftRef: composerRef,
+                startJob: terminalJob || (canPost && !draft?.scopeKey) ? undefined : start,
+                wasAdmissionReused: () => admissionReused.current,
+                onOptimistic: addMessage,
+                onPosted: addMessage,
+                onFailed: removeMessage,
+              }}
+            >
+              <TaskThread jobId={job?.id} rows={messages} thinking={thinking} />
+            </Conversation>
+          )}
+        </div>
+      </section>
+    </TaskScope>
   );
 }

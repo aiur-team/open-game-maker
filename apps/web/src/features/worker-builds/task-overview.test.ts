@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
+import { duration, taskFacts, taskNeighbours, taskPercent, taskStatus } from './task-overview';
+import type { WorkflowStage } from './WorkflowProgress';
+
+const stage = (id: string, status: WorkflowStage['status']): WorkflowStage => ({
+  id,
+  lane: 'request',
+  needs: [],
+  kind: 'work',
+  status,
+  round: 1,
+});
+const detail = { status: 'working', phase: 'implementation', running: true };
+const plan = { wave: null, estimate_hours: null, progress_percent: null };
+
+describe('task facts', () => {
+  // Kevin 2026-12-22: "it could potentially be how long the ticket's been running or the state, if it's in review".
+  it('says how long the agent has run and what the plan expects', () => {
+    const item = { ...plan, wave: 2, estimate_hours: 4 };
+    expect(taskFacts({ detail, worker: { percent: 55, elapsedSeconds: 7_800 }, item })).toEqual([
+      'Implementation',
+      'Running 2 h 10 min',
+      'Wave 2',
+      '~4 h',
+    ]);
+  });
+
+  it('counts from the start time when the worker sends no elapsed time', () => {
+    const now = Date.parse('2026-12-22T02:35:00Z');
+    expect(taskFacts({ detail, worker: { percent: null, startedAt: '2026-12-22T02:00:00Z' } }, now)).toContain(
+      'Running 35 min',
+    );
+  });
+
+  it('gives no running time to a task that is not running', () => {
+    const waiting = { ...detail, running: false };
+    expect(taskFacts({ detail: waiting, worker: { percent: 100, elapsedSeconds: 7_800 } })).toEqual(['Implementation']);
+  });
+
+  it('leaves the phase to the stages when the task has a workflow', () => {
+    expect(taskFacts({ detail, stages: [stage('mock', 'completed'), stage('implementation', 'running')] })).toEqual([]);
+  });
+
+  // #2954: the runner's own remaining time. It replaces the plan's guess, and goes when the runner no longer gives one.
+  it('says how long is left while the runner reports it and the work goes on', () => {
+    const building = [stage('implementation', 'running')];
+    const facts = (etaSeconds?: number | null, stages: WorkflowStage[] = building, status = 'working') =>
+      taskFacts({
+        detail: { status, phase: null, running: false },
+        item: { ...plan, estimate_hours: 4 },
+        stages,
+        etaSeconds,
+      });
+    expect(facts(7_200)).toEqual(['About 2 h left']);
+    expect(facts(185)).toEqual(['About 4 min left']);
+    for (const missing of [undefined, null, -1, Number.NaN]) expect(facts(missing)).toEqual(['~4 h']);
+    // A review waits on the creator, not on the clock, and finished work has nothing left.
+    expect(facts(7_200, [...building, { ...stage('implementation_review', 'waiting'), kind: 'gate' }])).toEqual([
+      '~4 h',
+    ]);
+    expect(facts(7_200, [stage('implementation', 'completed')])).toEqual(['~4 h']);
+    expect(facts(7_200, building, 'done')).toEqual(['~4 h']);
+  });
+
+  it.each([
+    [20, '1 min'],
+    [3_600, '1 h'],
+    [7_800, '2 h 10 min'],
+    [86_400, '1 d'],
+    [97_200, '1 d 3 h'],
+  ])('writes %i seconds as %s', (seconds, text) => expect(duration(seconds)).toBe(text));
+
+  it('gives an unknown state its own words, never a blank', () => {
+    expect(taskStatus('waiting_on_creator')).toEqual({ tone: 'you', label: 'Needs review' });
+    expect(taskStatus('new_state')).toEqual({ tone: 'wait', label: 'New state' });
+    // The API sends this rather than guess when it reads a task and not its labels (#3661).
+    expect(taskStatus('unknown').label).toBe('Status unknown');
+  });
+});
+
+// Kevin 2026-12-22: one progress bar. It must agree with the bar on the row that opened the task.
+describe('task percent', () => {
+  const stages = [stage('mock', 'completed'), stage('implementation', 'running')];
+
+  it('takes the list row’s number first, then the workflow’s, then the plan’s', () => {
+    const item = { ...plan, progress_percent: 30 };
+    expect(taskPercent({ detail, worker: { percent: 55 }, stages, item })).toBe(55);
+    expect(taskPercent({ detail, worker: { percent: null }, stages, item })).toBe(50);
+    expect(taskPercent({ detail, item })).toBe(30);
+    expect(taskPercent({ detail })).toBeNull();
+  });
+
+  it('is full when done and empty before the work starts', () => {
+    expect(taskPercent({ detail: { ...detail, status: 'done' }, worker: { percent: 80 } })).toBe(100);
+    expect(taskPercent({ detail: { ...detail, status: 'queued' } })).toBe(0);
+    expect(taskPercent({ detail: { ...detail, status: 'parked' } })).toBe(0);
+  });
+});
+
+describe('task neighbours', () => {
+  const order = (state: string, blocker: string) => {
+    const parsed = parseBuildOrder({
+      contract: 'aiur.build_order',
+      contract_version: 1,
+      build_order_id: 'roads',
+      title: 'Roads',
+      generated_at: '2026-12-01T00:00:00Z',
+      sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'unknown' } },
+      progress: { status: 'unknown' },
+      epics: [],
+      features: [],
+      lanes: [],
+      gates: [],
+      waves: [{ index: 1, tickets: ['camp', 'road', 'stall'] }],
+      critical_path: { status: 'unknown' },
+      tickets: [
+        { id: 'camp', number: 9, title: 'Roadside camp', status: blocker },
+        { id: 'road', number: 41, title: 'Forest road', status: 'running' },
+        { id: 'stall', number: 44, title: 'Merchant stall', status: 'queued' },
+      ],
+      edges: [
+        { kind: 'depends_on', from: 'road', to: 'camp', state },
+        { kind: 'depends_on', from: 'stall', to: 'road', state: 'blocking' },
+      ],
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.document;
+  };
+  const read = (document: ReturnType<typeof order>, done?: boolean) => {
+    const { waitsOn, unblocks } = taskNeighbours(document, document.byId.get('road'), done);
+    return [waitsOn.map(({ title }) => title), unblocks.map(({ title }) => title)];
+  };
+
+  // Kevin 2026-12-22: "If the 'waits on' ticket is already done, we could remove that completely. I like the 'unblocks.'"
+  it.each([
+    ['blocking', 'running', ['Roadside camp']],
+    ['cleared', 'done', []],
+    // The edge and the task's own state are separate reads; either one saying it is over is enough.
+    ['blocking', 'done', []],
+    ['cleared', 'running', []],
+  ])('with an edge that is %s and a blocker that is %s, waits on %j', (state, blocker, waitsOn) => {
+    expect(read(order(state, blocker))).toEqual([waitsOn, ['Merchant stall']]);
+  });
+
+  it('waits on nothing once the task itself is done', () => {
+    expect(read(order('blocking', 'running'), true)).toEqual([[], ['Merchant stall']]);
+  });
+
+  it('has none without a plan', () => {
+    expect(taskNeighbours(undefined, undefined)).toEqual({ waitsOn: [], unblocks: [] });
+  });
+});

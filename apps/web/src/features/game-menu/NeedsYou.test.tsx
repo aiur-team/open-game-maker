@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { NeedsYou } from './NeedsYou';
@@ -56,11 +56,11 @@ it('shows the age of a round beside its question', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   expect(screen.getByRole('button', { name: /^Does this work\?/ })).toHaveTextContent('3h');
 });
 
-it('switches from this conversation to its game and all games, keeping earlier verdicts in the conversation', () => {
+it('keeps requests and past verdicts scoped to this conversation', () => {
   const review = (gameId: string, ticket: string, question: string) => ({
     kind: 'round' as const,
     gameId,
@@ -68,11 +68,26 @@ it('switches from this conversation to its game and all games, keeping earlier v
   });
   render(
     <NeedsYou
-      workers={[]}
+      workers={[{ ticket: 'g1:1', title: 'Road construction', percent: 40, etaSeconds: null }]}
       reviews={[review('g1', '1', 'Forest road'), review('g1', '2', 'Knight'), review('g2', '1', 'Dungeon')]}
       commands={[]}
       targets={[]}
-      decisions={[]}
+      decisions={[
+        {
+          game_id: 'g1',
+          game_title: 'Helm',
+          decision_id: 'road-detail',
+          command_id: 'road-detail',
+          version: 1,
+          job_id: null,
+          ticket: '1',
+          title: 'Road detail',
+          question: 'How wide?',
+          blocking: false,
+          text_only: true,
+          options: [{ id: 'a', label: 'Wide' }],
+        } as CreatorCommand,
+      ]}
       directCommands={[]}
       sessions={[]}
       scopeContext={{ gameId: 'g1', ticket: '1', title: 'Road' }}
@@ -99,21 +114,19 @@ it('switches from this conversation to its game and all games, keeping earlier v
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 3 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 4 open/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
-  expect(within(list).getByRole('button', { name: 'This chat' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(list).queryByRole('group', { name: 'Tasks scope' })).toBeNull();
   expect(within(list).getByRole('button', { name: /^Forest road/ })).toBeVisible();
+  expect(within(within(list).getByRole('button', { name: /^Road construction/ })).getByText('2')).toBeVisible();
   expect(within(list).queryByRole('button', { name: /^Knight/ })).toBeNull();
-  expect(within(list).getByRole('region', { name: 'Earlier rounds' })).toHaveTextContent('Approved');
-  expect(within(list).getByText('Picked Golden path')).toHaveClass('pill', 'done');
-  fireEvent.click(within(list).getByRole('button', { name: 'Helm' }));
-  expect(within(list).getByRole('region', { name: 'World' })).toHaveTextContent('Forest road');
-  expect(within(list).getByRole('region', { name: 'Characters' })).toHaveTextContent('Knight');
-  expect(within(list).queryByText('Earlier road')).toBeNull();
-  fireEvent.click(within(list).getByRole('button', { name: 'All games' }));
-  const looks = within(list).getByRole('region', { name: 'Looks' });
-  expect(within(looks).getByRole('button', { name: /Dungeon, Cellar/ })).toBeVisible();
-  expect(within(looks).getByRole('button', { name: /Forest road, Helm/ })).toBeVisible();
+  // Kevin 2026-12-22: only what is active stays open; finished requests wait behind "Past Requests".
+  expect(within(list).queryByText('Picked Golden path')).toBeNull();
+  fireEvent.click(within(list).getByRole('button', { name: 'Past Requests 1' }));
+  const past = within(list).getByRole('group', { name: 'Past Requests' });
+  expect(past).toHaveTextContent('Approved');
+  expect(within(past).getByText('Picked Golden path')).toHaveClass('pill', 'done');
+  expect(within(list).queryByRole('button', { name: /Dungeon/ })).toBeNull();
 });
 
 it('dismisses and restores a voice session', async () => {
@@ -142,8 +155,8 @@ it('dismisses and restores a voice session', async () => {
       onQuestions={vi.fn()}
     />,
   );
-  expect(screen.getByRole('button', { name: /Tasks, 1 open/ })).toHaveClass('ogm-glass-menu-item');
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  expect(screen.getByRole('button', { name: /Requests, 1 open/ })).toHaveClass('ogm-glass-menu-item');
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   expect(screen.getByRole('button', { name: /Quick voice chat.*questions/ })).toHaveTextContent('1h');
   // The Tasks screen's controls are the GlassTasks library parts, ported from the AppTaskScopes board's markup.
   expect(screen.getByRole('button', { name: 'Back to menu' })).toHaveClass('orb');
@@ -177,7 +190,7 @@ it('shows a new voice session when its question snapshot changes', async () => {
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} />);
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Quick voice chat' }));
   await screen.findByRole('button', { name: 'Undo' });
   view.rerender(<NeedsYou {...props} sessions={[{ ...session, count: 6, snapshot: 'new' }]} />);
@@ -216,7 +229,7 @@ it('dismisses and restores a standalone command', async () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Ready?' }));
   expect(screen.queryByRole('button', { name: /^Ready\?/ })).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -241,7 +254,7 @@ it('dismisses a round by swiping and restores it on undo', async () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   const card = screen.getByRole('button', { name: /^Ready\?/ });
   const row = card.parentElement!;
   fireEvent.touchStart(row, { touches: [{ clientX: 200, clientY: 100 }] });
@@ -254,7 +267,7 @@ it('dismisses a round by swiping and restores it on undo', async () => {
   expect(await screen.findByRole('button', { name: /^Ready\?/ })).toBeVisible();
 });
 
-it('opens grouped reviews from the counted menu entry', () => {
+it('opens grouped reviews from the counted menu entry', async () => {
   render(
     <NeedsYou
       workers={[]}
@@ -272,20 +285,20 @@ it('opens grouped reviews from the counted menu entry', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 2 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 2 open/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(list.parentElement).toBe(document.body);
   expect(list).toHaveAttribute('data-studio-menu-boundary');
   expect(list).toHaveAttribute('data-gm-overlay-allowed');
   expect(within(list).getByRole('button', { name: 'Back to menu' })).toHaveFocus();
   fireEvent.keyDown(within(list).getByRole('button', { name: 'Back to menu' }), { key: 'Tab', shiftKey: true });
-  expect(within(list).getByRole('button', { name: 'Dismiss: Quick voice chat' })).toHaveFocus();
-  expect(within(list).getByRole('region', { name: 'Other' })).toHaveTextContent('Blobs');
-  expect(within(list).getByRole('region', { name: 'Other' })).toHaveTextContent('4 questions');
+  expect(within(list).getByRole('button', { name: /Menu prototype/ })).toHaveFocus();
+  expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('Blobs');
+  expect(within(list).getByRole('region', { name: 'Blobs' })).toHaveTextContent('4 questions');
   fireEvent.click(within(list).getByRole('button', { name: /Menu prototype/ }));
   expect(screen.getByText('Opened Menu prototype')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
-  expect(within(list).getByRole('button', { name: /Menu prototype/ })).toHaveFocus();
+  await waitFor(() => expect(within(list).getByRole('button', { name: /Menu prototype/ })).toHaveFocus());
   fireEvent.click(within(list).getByRole('button', { name: /Menu prototype/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Send' }));
   expect(within(list).getByRole('button', { name: 'Back to menu' })).toBeDisabled();
@@ -308,10 +321,9 @@ it('returns focus to Back if the selected review disappears', () => {
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} targets={[{ source: 'core', ticket: '42', title: 'Menu prototype' }]} />);
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /Menu prototype/ }));
   view.rerender(<NeedsYou {...props} targets={[]} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
   expect(screen.getByRole('button', { name: 'Back to menu' })).toHaveFocus();
 });
 
@@ -343,13 +355,13 @@ it('opens audio-only choices in the review player', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Voice choices/ }));
   expect(screen.getByText('Opened Voice choices')).toBeVisible();
   expect(onDecision).not.toHaveBeenCalled();
 });
 
-it('opens ordinary creator questions in their decision deck', () => {
+it('opens ordinary creator questions using the shared review inset', () => {
   const command = {
     game_id: 'g1',
     game_title: 'Blobs',
@@ -377,9 +389,10 @@ it('opens ordinary creator questions in their decision deck', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Question/ }));
-  expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
+  expect(onDecision).not.toHaveBeenCalled();
+  expect(screen.getByText('Opened Question')).toBeVisible();
 });
 
 it('opens a text question omitted from the direct feed while keeping other games read-only', () => {
@@ -409,12 +422,14 @@ it('opens a text question omitted from the direct feed while keeping other games
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} readOnlyReviewGames={[]} />);
-  fireEvent.click(screen.getByRole('button', { name: /Tasks, 1 open/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.task-card')).toHaveAttribute(
     'data-decision-pending',
   );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
-  expect(onDecision).toHaveBeenCalledWith(command, ['g1:d1']);
+  expect(onDecision).not.toHaveBeenCalled();
+  expect(screen.getByText('Opened Queued question')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
   onDecision.mockClear();
   view.rerender(<NeedsYou {...props} readOnlyReviewGames={['g1']} />);
   expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.task-card')).not.toHaveAttribute(
@@ -443,7 +458,7 @@ it('shows the tasks list without any Executor bar', () => {
       onQuestions={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Tasks, 1 open' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Requests, 1 open' }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(within(list).getByRole('button', { name: /Menu prototype/ })).toBeVisible();
   expect(within(list).queryByRole('button', { name: 'Open the Executor chat' })).toBeNull();

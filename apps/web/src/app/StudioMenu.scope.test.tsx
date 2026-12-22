@@ -188,10 +188,11 @@ it("shows only the edited game's work, reviews and badge in its editor", () => {
   // The menu's own Sound control is the only one: More must not carry a second (#2155).
   expect(within(dialog).queryByRole('button', { name: /^(Mute|Unmute)$/, hidden: true })).toBeNull();
   const review = within(dialog).getByRole('region', { name: 'Tasks' });
-  fireEvent.click(within(review).getByRole('button', { name: /Tasks/ }));
+  fireEvent.click(within(review).getByRole('button', { name: /Requests/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   fireEvent.pointerDown(list);
   expect(list).toBeVisible();
+  expect(document.querySelector('.studio-menu-button .studio-menu-badge')).toHaveTextContent('1');
   expect(within(list).getByText('Helm sky')).toBeTruthy();
   expect(within(list).queryByText('Blobs colours')).toBeNull();
   expect(within(list).queryByText('Review the published blobs build')).toBeNull();
@@ -206,7 +207,7 @@ it("shows only the edited game's work, reviews and badge in its editor", () => {
 it('shows both games and leaves an unlinked core target out of Tasks', () => {
   const { panel, needsYou, badge } = openBuilds('/all');
   expect(badge).toBe('2');
-  fireEvent.click(within(needsYou).getByRole('button', { name: /Tasks/ }));
+  fireEvent.click(within(needsYou).getByRole('button', { name: /Requests/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(within(list).getByText('Helm sky')).toBeTruthy();
   expect(within(list).getByText('Blobs colours')).toBeTruthy();
@@ -223,7 +224,7 @@ it('keeps waiting tickets without Commands in Activity rather than Tasks', () =>
   expect(badge).toBe('2');
   expect(within(panel).getByText('g_00000000-0000-4000-8000-000000000001 build')).toBeVisible();
   expect(within(panel).getByText('g_00000000-0000-4000-8000-000000000002 build')).toBeVisible();
-  fireEvent.click(within(needsYou).getByRole('button', { name: /Tasks, 2 open/ }));
+  fireEvent.click(within(needsYou).getByRole('button', { name: /Requests, 2 open/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
   expect(within(list).queryByText('g_00000000-0000-4000-8000-000000000001 build')).toBeNull();
   expect(within(list).queryByText('g_00000000-0000-4000-8000-000000000002 build')).toBeNull();
@@ -234,7 +235,7 @@ it('keeps what loaded in the editor menu when a source failed', () => {
   workerState.error = true;
   const { dialog } = openEditor('/g/g_00000000-0000-4000-8000-000000000001?mode=edit');
   const review = within(dialog).getByRole('region', { name: 'Tasks' });
-  fireEvent.click(within(review).getByRole('button', { name: /Tasks/ }));
+  fireEvent.click(within(review).getByRole('button', { name: /Requests/ }));
   expect(within(screen.getByRole('dialog', { name: 'Tasks' })).getByText('Helm sky')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Activity/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Build history' }));
@@ -306,9 +307,9 @@ it('counts each queued question as a Command, not as a grouped session', () => {
   const trigger = screen.getByRole('button', { name: 'Menu' });
   expect(trigger.querySelector('.studio-menu-badge')).toHaveTextContent('4');
   fireEvent.click(trigger);
-  fireEvent.click(screen.getByRole('button', { name: 'Tasks, 4 open' }));
-  expect(screen.getByRole('button', { name: /^Queued question.*ticket 7/i })).toBeVisible();
-  expect(screen.getByRole('button', { name: /^Below threshold.*ticket 7/i })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Requests, 4 open' }));
+  expect(screen.getByRole('button', { name: /^Queued question.*task 7/i })).toBeVisible();
+  expect(screen.getByRole('button', { name: /^Below threshold.*task 7/i })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Quick voice chat/ })).toBeNull();
 });
 
@@ -474,10 +475,9 @@ it('keeps game scope for a verified collaborator and clears it when edit access 
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-  fireEvent.click(screen.getByRole('button', { name: /Tasks,/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Requests,/ }));
   const list = screen.getByRole('dialog', { name: 'Tasks' });
-  expect(within(list).getByRole('button', { name: 'This game' })).toHaveAttribute('aria-pressed', 'true');
+  expect(list).toHaveAttribute('data-task-scope', 'game');
   fireEvent.click(screen.getByRole('button', { name: 'Revoke edit' }));
-  expect(within(list).getByRole('button', { name: 'This game' })).toBeDisabled();
-  expect(within(list).getByRole('button', { name: 'All games' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('dialog', { name: 'Tasks' })).toHaveAttribute('data-task-scope', 'all');
 });

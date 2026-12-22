@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }, info) => {
   await installAuthRoutes(page, { signedIn: true });
 });
 
-test("a task's chat from Activity names the task and keeps messages out of its header", async ({ page }) => {
+test("a task's chat from Activity names the task and keeps messages out of its header", async ({ page }, info) => {
   await installTaskChat(page);
   await page.route('**/api/v1/games/*/workers?activity=1', (route) => route.fulfill({ json: { workers: [] } }));
   await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
@@ -29,7 +29,10 @@ test("a task's chat from Activity names the task and keeps messages out of its h
   const card = page.getByRole('button', { name: new RegExp(job.plan.title) });
   await card.first().click();
   const chat = page.getByRole('dialog', { name: job.plan.title });
-  await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-tabs', job.plan.title);
+  // A phone pins the title and tabs over the messages. The wide window has room for the number, and no tabs.
+  if (info.project.name === 'phone')
+    await expectClearHeader(chat, '.ticket-chat-header', '.ticket-chat-tabs', job.plan.title);
+  else await expectClearHeader(chat, '.tkm-h', '.tkm-h', `#${job.aiurIssueNumber} ${job.plan.title}`);
 });
 
 test('the in-play chat names the task and keeps messages out of its header', async ({ page }) => {
@@ -42,12 +45,16 @@ test('the in-play chat names the task and keeps messages out of its header', asy
 
 // Kevin, 2026-12-22: "pin message chats to the bottom in all contexts", and the switch "to take up full width".
 for (const place of ['Activity', 'the in-play menu'])
-  test(`a short chat from ${place} has its message box at the bottom and a full-width switch`, async ({ page }) => {
+  test(`a short chat from ${place} has its message box at the bottom and a full-width switch`, async ({
+    page,
+  }, info) => {
     await installTaskChat(page, 2);
     await page.route('**/api/v1/games/*/workers?activity=1', (route) => route.fulfill({ json: { workers: [] } }));
     await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
     await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
     const inPlay = place !== 'Activity';
+    // The wide window shows the details beside the messages, so it has no switch.
+    const wide = !inPlay && info.project.name !== 'phone';
     await page.goto(inPlay ? '/all?test' : `/all/activity?game=${job.gameId}`);
     if (inPlay) await openBuildChat(page);
     else
@@ -60,17 +67,17 @@ for (const place of ['Activity', 'the in-play menu'])
     await expect(chat.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
     const height = page.viewportSize()!.height;
     const box = async (part: Locator) => (await part.boundingBox())!;
-    const [composer, tabs] = [chat.locator('aiur-composer'), chat.getByRole('group', { name: 'Conversation' })];
     await expect.poll(async () => (await box(chat)).height).toBeGreaterThan(height * 0.85);
-    const [frame, field, last, choice] = [
+    const [frame, field, last] = [
       await box(chat),
-      await box(composer),
+      await box(chat.locator('aiur-composer')),
       await box(chat.getByText(lines[1]!)),
-      await box(tabs),
     ];
     expect(frame.y + frame.height - (field.y + field.height)).toBeLessThan(30);
     expect(field.y - (last.y + last.height)).toBeLessThan(70);
-    expect(choice.width).toBeGreaterThan(frame.width - 40);
+    const tabs = chat.getByRole('group', { name: 'Conversation' });
+    if (wide) await expect(tabs).toHaveCount(0);
+    else expect((await box(tabs)).width).toBeGreaterThan(frame.width - 40);
   });
 
 test('Ask for a change while playing keeps messages out of its header', async ({ page }) => {
@@ -191,6 +198,9 @@ async function expectClearHeader(chat: Locator, header: string, last: string, na
 
 async function installTaskChat(page: Page, count = lines.length) {
   await installBuildRoutes(page);
+  await page.route('**/api/v1/games/*/tickets/*/detail*', (route) =>
+    route.fulfill({ json: { title: job.plan.title, status: 'working', media: [], timeline: [] } }),
+  );
   const events = lines.slice(0, count).map((text, index) => {
     const id = `m_${String(index).padStart(2, '0')}`;
     const value = message(id, 'text', { actor: index % 2 ? 'agent' : 'creator', text });

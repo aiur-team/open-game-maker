@@ -229,7 +229,7 @@ export async function workDetail(
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
-    title: row?.title ?? `Ticket #${ticket}`,
+    title: row?.title ?? `Task #${ticket}`,
     status: DETAIL_STATUS[status] ?? status,
     phase: null,
     running: facts.state === 'in_progress',

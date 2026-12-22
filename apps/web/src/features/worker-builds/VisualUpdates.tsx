@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassTaskSection } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { blobUrl } from '../../lib/blob-url';
@@ -17,7 +17,7 @@ function age(at: string, now: number) {
   return hours < 24 ? `${hours} h ago` : `${Math.floor(hours / 24)} d ago`;
 }
 
-/* WorkflowProgress.dc.html `.ticket-section` "Visual updates": the stills its workers took, newest first. */
+/* WorkflowProgress.dc.html "Visual updates": the stills its workers took, newest first. No stills, no section. */
 export function VisualUpdates({ path, scope }: { path: string; scope: readonly unknown[] }) {
   const viewId = useId();
   const feed = useQuery({
@@ -31,11 +31,9 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
   });
   const data = feed.isFetchedAfterMount && feed.isSuccess ? feed.data : undefined;
   const loading = !feed.isFetchedAfterMount || (data?.stills.length === 0 && data.pending > 0);
-  // Without a still there is nothing to show, and the board has no card that says so.
   if (!loading && data?.stills.length === 0) return null;
   return (
-    <section className="ticket-section" aria-label="Visual updates">
-      <h3 className="section-title">Visual updates</h3>
+    <GlassTaskSection label="Visual updates">
       {loading && (
         <div className="ogm-glass-pane pane skeleton" role="status" aria-label="Loading visual updates">
           <i />
@@ -75,6 +73,6 @@ export function VisualUpdates({ path, scope }: { path: string; scope: readonly u
           ))}
         </div>
       )}
-    </section>
+    </GlassTaskSection>
   );
 }

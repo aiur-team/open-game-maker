@@ -75,7 +75,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
     return {
       id: String(issue),
       number: issue,
-      title: row?.title ?? `Ticket #${issue}`,
+      title: row?.title ?? `Task #${issue}`,
       url: row?.url ?? null,
       kind: 'executable',
       feature: PLAN_FEATURE,

@@ -5,13 +5,27 @@ import { expectNoStandingSoundControl } from '../build-chat/expect-no-sound-cont
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { TicketConversation } from './TicketConversation';
 
-vi.mock('./CommandReviewCard', () => ({ CommandReviewCard: () => <input aria-label="Review note" /> }));
+vi.mock('./HistoryCommandCard', () => ({ HistoryCommandCard: () => <input aria-label="Review note" /> }));
+vi.mock('../../routes/games/useGames', () => ({ useGames: () => ({ data: undefined }) }));
+// The stubs below answer every address alike, which is no sign-in at all.
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: undefined }) }));
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+const detail = { title: 'Build', status: 'working', media: [], timeline: [] };
+const pastReview = {
+  id: 'r1',
+  ticket: '12',
+  title: 'Past review',
+  notes: 'Done',
+  likes: [],
+  dislikes: [],
+  at: '2026-01-01',
+};
 
 it('retries an unconfirmed message with its original ID after reopening', async () => {
   const fetcher = vi.fn(
@@ -55,42 +69,32 @@ it('opens as a library dialog sheet', () => {
   expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
-// Activity.dc.html lines 258-290: on desktop Activity the ticket opens as the full modal, its header and side column
-// around the same chat, with no phone header or Messages/Ticket switch.
-it('lays the chat out inside the Activity ticket modal when one is given', async () => {
+// The approved desktop window shows both columns, so nothing is behind a tab and a click outside closes it.
+it('shows the details beside the messages on desktop', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 1000px)',
+    addEventListener() {},
+    removeEventListener() {},
+  }));
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async () =>
-        new Response(JSON.stringify({ messages: [{ text: 'Placing tree clusters', id: 'm1' }] }), {
-          headers: { 'content-type': 'application/json' },
-        }),
-    ),
+    vi.fn(async () => Response.json({ messages: [{ text: 'Placing tree clusters', id: 'm1' }] })),
   );
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <TicketConversation
-        ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }}
-        modal={(titleId) => (
-          <>
-            <h2 id={titleId}>#41 Forest road</h2>
-            <aside aria-label="Task details" />
-          </>
-        )}
-        onClose={onClose}
-      />
+      <TicketConversation ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }} onClose={onClose} />
     </QueryClientProvider>,
   );
   const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
-  expect(dialog).toHaveClass('activity-ticket-modal');
-  expect(dialog).not.toHaveClass('ticket-conversation-dialog');
-  expect(within(dialog).getByRole('complementary', { name: 'Task details' })).toBeInTheDocument();
+  expect(dialog).toHaveClass('ticket-conversation-dialog', 'tkm');
   expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
+  expect(within(dialog).getByRole('region', { name: 'Task timeline' })).toBeVisible();
   expect(dialog.querySelector('aiur-composer')).not.toBeNull();
   expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
   expect(within(dialog).queryByRole('group', { name: 'Conversation' })).not.toBeInTheDocument();
-  fireEvent.click(document.querySelector('.activity-ticket-scrim')!);
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(document.querySelector('.history-desk.tk-scrim')!);
   expect(onClose).toHaveBeenCalled();
 });
 
@@ -208,32 +212,22 @@ it('sends an image to the ticket and shows it in the thread', async () => {
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ text: 'Like this', attachments: ['a_1'] });
 });
 
-it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', async (initialTab) => {
+it.each([undefined, 'ticket'] as const)('switches conversation tabs from %s', async (initialTab) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
       const body = path.includes('/conversation')
         ? { messages: [{ text: 'Chat message' }] }
-        : path.includes('/reviews')
-          ? {
-              reviews: [
-                {
-                  id: 'r1',
-                  ticket: '12',
-                  title: 'Past review',
-                  notes: 'Done',
-                  likes: [],
-                  dislikes: [],
-                  at: '2026-01-01T00:00:00Z',
-                },
-              ],
-            }
-          : path.includes('/commands')
-            ? { commands: [] }
-            : path.includes('/previews')
-              ? { previews: [] }
-              : { rounds: [] };
+        : path.includes('/detail')
+          ? detail
+          : path.includes('/reviews')
+            ? { reviews: [pastReview] }
+            : path.includes('/commands')
+              ? { commands: [] }
+              : path.includes('/previews')
+                ? { previews: [] }
+                : { rounds: [], stills: [], pending: 0 };
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
     }),
   );
@@ -247,10 +241,10 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
       />
     </QueryClientProvider>,
   );
-  // Messages and Ticket use the UI library's segmented control.
+  // Messages and Task use the UI library's segmented control.
   const sections = screen.getByRole('group', { name: 'Conversation' });
   expect(sections).toHaveClass('ogm-glass-segmented');
-  if (initialTab === 'reviews') {
+  if (initialTab === 'ticket') {
     expect(within(sections).getByRole('button', { name: 'Task' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   }
@@ -258,29 +252,28 @@ it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', a
   expect(within(sections).getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(sections).getByRole('button', { name: 'Task' }));
   expect(await screen.findByText('Task timeline')).toBeVisible();
-  // Kevin (#2954 r3): "remove reviews". The Ticket tab is the board's, with no Reviews control.
+  // Kevin (#2954 r3): "remove reviews". The Task tab is the board's, with no Reviews control.
   expect(screen.queryByRole('button', { name: 'Reviews' })).toBeNull();
   expect(screen.queryByText('Chat message')).toBeNull();
   fireEvent.click(within(sections).getByRole('button', { name: 'Messages' }));
   expect(screen.getByText('Chat message')).toBeVisible();
 });
 
-it('opens on a review from Activity', async () => {
+// Kevin 2026-12-22: only what is active stays open; finished requests sit behind "Past Requests", in line underneath.
+it('opens a task’s past requests in line under its open ones', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
       const body = path.includes('/conversation')
         ? { messages: [] }
-        : path.includes('/reviews')
-          ? {
-              reviews: [
-                { id: 'r1', ticket: '12', title: 'Past review', notes: '', likes: [], dislikes: [], at: '2026-01-01' },
-              ],
-            }
-          : path.includes('/commands')
-            ? { commands: [] }
-            : { rounds: [], previews: [] };
+        : path.includes('/detail')
+          ? detail
+          : path.includes('/reviews')
+            ? { reviews: [pastReview] }
+            : path.includes('/commands')
+              ? { commands: [] }
+              : { rounds: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -289,15 +282,22 @@ it('opens on a review from Activity', async () => {
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
         creatorId="owner"
-        initialTab="reviews"
+        initialTab="ticket"
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Past review', {}, { timeout: 30000 })).toBeVisible();
+  const past = await screen.findByRole('button', { name: 'Past Requests 1' }, { timeout: 30000 });
+  expect(past).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('Past review')).toBeNull();
+  fireEvent.click(past);
+  expect(past).toHaveAttribute('aria-expanded', 'true');
+  expect(within(screen.getByRole('group', { name: 'Past Requests' })).getByText('Past review')).toBeVisible();
+  fireEvent.click(past);
+  expect(screen.queryByText('Past review')).toBeNull();
 });
 
-it('opens Reviews when the conversation service is unavailable', async () => {
+it('still lists a task’s requests when the conversation service is unavailable', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
@@ -307,7 +307,9 @@ it('opens Reviews when the conversation service is unavailable', async () => {
       }
       const body = path.includes('/commands')
         ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
-        : { rounds: [], reviews: [], previews: [] };
+        : path.includes('/detail')
+          ? detail
+          : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -316,13 +318,15 @@ it('opens Reviews when the conversation service is unavailable', async () => {
       <TicketConversation
         creatorId="owner"
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
-        initialTab="reviews"
+        initialTab="ticket"
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByLabelText('Review note', {}, { timeout: 30000 })).toBeVisible();
-  expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: /^Open request/u }, { timeout: 30000 }));
+  expect(screen.getByLabelText('Review note')).toBeVisible();
+  expect(screen.getByText('Could not load this conversation.')).not.toBeVisible();
+  expect(screen.queryByText('Could not load requests.')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
 });
@@ -330,54 +334,64 @@ it('opens Reviews when the conversation service is unavailable', async () => {
 it.each([
   { status: 403, error: 'forbidden' },
   { status: 503, error: 'ticket_scope_unavailable' },
-])('hides cached messages and reviews when conversation returns $error', async ({ status, error }) => {
-  let finishConversation!: (response: Response) => void;
-  const conversation = new Promise<Response>((resolve) => {
-    finishConversation = resolve;
+])('shows nothing from an earlier visit when the conversation returns $error', async ({ status, error }) => {
+  let refused = false;
+  let refuse!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    refuse = resolve;
   });
+  const still = { id: 'still', kind: 'image', blobId: `sha256:${'a'.repeat(64)}`, caption: 'Task still' };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
-      if (path.includes('/conversation')) return conversation;
-      const body = path.includes('/commands')
-        ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
-        : { rounds: [], reviews: [], previews: [] };
-      return Response.json(body);
+      if (refused && /\/(?:conversation|detail)(?:\?|$)/u.test(path)) {
+        await gate;
+        return Response.json({ error }, { status });
+      }
+      return Response.json(
+        path.includes('/conversation')
+          ? { messages: [{ text: 'Private worker message' }] }
+          : path.includes('/detail')
+            ? { title: 'Build', status: 'working', media: [still], timeline: [] }
+            : path.includes('/commands')
+              ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
+              : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 },
+      );
     }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
-  client.setQueryData(['ticket-conversation', 'owner', 'game', '12'], {
-    messages: [{ text: 'Private worker message' }],
-    workerUnavailable: false,
-    workerState: 'running',
-  });
-  client.setQueryData(['conversation-commands', 'owner', 'game'], {
-    commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }],
-  });
-  client.setQueryData(['activity-ticket-detail', 'owner', 'game', '12'], {
-    media: [{ id: 'still', kind: 'image', blobId: 'still-hash', caption: 'Ticket still' }],
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <TicketConversation
-        creatorId="owner"
-        ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
-        initialTab="reviews"
-        showArtifacts
-        onClose={() => {}}
-      />
-    </QueryClientProvider>,
-  );
-  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
-  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  const open = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <TicketConversation
+          creatorId="owner"
+          ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+          initialTab="ticket"
+          showArtifacts
+          onClose={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+  const request = () => screen.queryByRole('button', { name: /^Open request/u });
+  const first = open();
+  expect(await screen.findByRole('img', { name: 'Task still' }, { timeout: 30000 })).toBeVisible();
+  await waitFor(() => expect(request()).toBeVisible(), { timeout: 30000 });
+  first.unmount();
 
-  finishConversation(Response.json({ error }, { status }));
-  await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
-  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
-  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
+  refused = true;
+  open();
+  const hidden = () => {
+    expect(screen.queryByRole('img', { name: 'Task still' })).not.toBeInTheDocument();
+    expect(request()).not.toBeInTheDocument();
+    expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
+  };
+  hidden();
+  refuse();
+  expect(await screen.findByText('Could not load requests.', {}, { timeout: 30000 })).toBeVisible();
+  hidden();
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
-  expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
+  hidden();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Could not load this conversation.');
 });
@@ -417,11 +431,17 @@ it("gives the composer two-way voice with the ticket's Conversation", async () =
   expectNoStandingSoundControl();
 });
 
-it('keeps an unsent message when switching to Ticket and back', async () => {
+it('keeps an unsent message when switching to Task and back', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) =>
-      Response.json(String(url).includes('/conversation') ? { messages: [] } : { workflow: null, timeline: [] }),
+      Response.json(
+        String(url).includes('/conversation')
+          ? { messages: [] }
+          : String(url).includes('/detail')
+            ? detail
+            : { workflow: null, timeline: [], stills: [], pending: 0 },
+      ),
     ),
   );
   render(
@@ -440,4 +460,29 @@ it('keeps an unsent message when switching to Ticket and back', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
   expect(document.querySelector('aiur-composer')).toBe(draft);
   expect(draft.value).toBe('Do not lose this');
+});
+
+it('opens the chat with a quoted reply from an earlier request', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ messages: [] })),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        ticket={{
+          gameId: 'game',
+          ticket: '12',
+          title: 'Build',
+          replyTo: { key: 'answered:answer:old', text: 'Earlier direction', image: '/still.png' },
+        }}
+        initialTab="ticket"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('button', { name: 'Messages' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('Earlier direction')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel reply' }));
+  expect(screen.queryByText('Earlier direction')).toBeNull();
 });
