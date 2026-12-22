@@ -19,28 +19,39 @@ export type Widget =
   | { kind: 'color'; palette?: string[] }
   | { kind: 'count'; min: number; max: number; semantics: 'param' | 'instances'; prefab?: string }
   | { kind: 'text'; maxLength: number }
-  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string }
+  | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string; list?: boolean }
   | { kind: 'place'; prefab: string }
   | { kind: 'path' }
   | { kind: 'tilemap'; tileset: string }
   | { kind: 'rule'; template: string; slots: Record<string, Widget> }
   | { kind: 'custom'; renderer: 'game-overlay'; id: string };
 
+export const sliderWidgetSchema = z.looseObject({
+  kind: z.literal('slider'),
+  min: z.number(),
+  max: z.number(),
+  step: z.number().positive().optional(),
+  unit: z.string().max(16).optional(),
+});
+export const toggleWidgetSchema = z.looseObject({ kind: z.literal('toggle') });
+export const choiceWidgetSchema = z.looseObject({
+  kind: z.literal('choice'),
+  options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
+});
+export const assetWidgetSchema = z.looseObject({
+  kind: z.literal('asset'),
+  assetKind: z.enum(['animation', 'music', 'sfx']),
+  rigId: z.string().min(1).max(200).optional(),
+  /** The value is a list of picks, such as the songs a floor shuffles, instead of one. */
+  list: z.boolean().optional(),
+});
+
 /** A4 §6 widget vocabulary plus B7 §3 `count.semantics`. */
 export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
   z.discriminatedUnion('kind', [
-    z.looseObject({
-      kind: z.literal('slider'),
-      min: z.number(),
-      max: z.number(),
-      step: z.number().positive().optional(),
-      unit: z.string().max(16).optional(),
-    }),
-    z.looseObject({ kind: z.literal('toggle') }),
-    z.looseObject({
-      kind: z.literal('choice'),
-      options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
-    }),
+    sliderWidgetSchema,
+    toggleWidgetSchema,
+    choiceWidgetSchema,
     z.looseObject({ kind: z.literal('color'), palette: z.array(z.string()).optional() }),
     z.looseObject({
       kind: z.literal('count'),
@@ -50,11 +61,7 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
       prefab: z.string().min(1).max(200).optional(),
     }),
     z.looseObject({ kind: z.literal('text'), maxLength: z.number().int().positive() }),
-    z.looseObject({
-      kind: z.literal('asset'),
-      assetKind: z.enum(['animation', 'music', 'sfx']),
-      rigId: z.string().min(1).max(200).optional(),
-    }),
+    assetWidgetSchema,
     z.looseObject({ kind: z.literal('place'), prefab: z.string().min(1) }),
     z.looseObject({ kind: z.literal('path') }),
     z.looseObject({ kind: z.literal('tilemap'), tileset: z.string().min(1) }),

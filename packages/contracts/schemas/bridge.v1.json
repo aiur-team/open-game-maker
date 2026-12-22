@@ -5279,6 +5279,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "editorCategories": {},
                     "id": {
                       "type": "string",
                       "minLength": 1,
