@@ -49,6 +49,28 @@ export function styleHostButton(button: HTMLButtonElement, label: string, surfac
   });
 }
 
+/** The corner a floating stick answers in. */
+export function createStickZone(
+  document: Document,
+  action: string,
+  side: 'left' | 'right',
+  zone: { width: number; height: number },
+): HTMLElement {
+  const area = document.createElement('div');
+  area.dataset.ogmStickZone = action;
+  Object.assign(area.style, {
+    position: 'absolute',
+    left: side === 'left' ? '0' : 'auto',
+    right: side === 'right' ? '0' : 'auto',
+    bottom: '0',
+    width: `${zone.width * 100}%`,
+    height: `${zone.height * 100}%`,
+    pointerEvents: 'auto',
+    touchAction: 'none',
+  });
+  return area;
+}
+
 /** The count drawn on a button's corner (potions left); the caller sets its text. */
 export function createBadge(document: Document, rim: string, ink: string): HTMLElement {
   const badge = document.createElement('span');

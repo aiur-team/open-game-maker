@@ -72,3 +72,30 @@ it('keeps the latest reply visible through a resize unless the reader scrolled a
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps following when a scroll event arrives after the view shrank', () => {
+  let resize: () => void = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  try {
+    render(<Conversation>Message</Conversation>);
+    const log = screen.getByRole('log');
+    scrollable(log, 600);
+    fireEvent.scroll(log);
+    Object.defineProperty(log, 'clientHeight', { configurable: true, value: 200 });
+    fireEvent.scroll(log);
+    expect(screen.queryByRole('button', { name: 'Scroll to latest message' })).toBeNull();
+    resize();
+    expect(log.scrollTop).toBe(1000);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

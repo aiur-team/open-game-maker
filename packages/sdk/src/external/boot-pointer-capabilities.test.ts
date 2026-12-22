@@ -48,7 +48,7 @@ it('refuses to start an external pointer game when the host lacks pointer contro
   expect(restoreNative).toHaveBeenCalledOnce();
   expect(bridge.close).toHaveBeenCalledOnce();
   expect(bridge.send).toHaveBeenCalledWith(
-    expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'runtime_failed' }) }),
+    expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'runtime-unsupported' }) }),
   );
 });
 

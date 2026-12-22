@@ -27,7 +27,10 @@ export function withLayoutSet(inputs: Inputs, layout: ControllerLayout | undefin
   const valid =
     sticks.every((action) => !action || kinds[action] === 'stick') &&
     buttons.every((action) => kinds[action] === 'button');
-  return valid ? { ...inputs, controls: { ...inputs.controls, gameplay: set } } : inputs;
+  if (!valid) return inputs;
+  /* Which touches the game reads is its own, never part of a layout. */
+  const touchEvents = inputs.controls?.gameplay?.touchEvents;
+  return { ...inputs, controls: { ...inputs.controls, gameplay: touchEvents ? { ...set, touchEvents } : set } };
 }
 
 /**

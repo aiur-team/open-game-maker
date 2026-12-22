@@ -2,7 +2,7 @@ import type { GameManifest } from '@ogm/contracts';
 
 import type { EmptyDesign, ExternalGameAdapter, ExternalGameEditor } from '../external/boot.js';
 import { createExternalShim, type ShimAdapterV1 } from '../shim-core/index.js';
-import { STICK_DEADZONE } from './keypad.js';
+import { STICK_DEADZONE } from '../shim-core/web/stick.js';
 import { withGbaKeypad } from './manifest.js';
 import { createMgbaModule, MGBA_SAVE_SCHEMA_VERSION, type MgbaGameConfig, type MgbaSave } from './module.js';
 import { bootMgbaV1, type MgbaV1Config, type MgbaV1Runtime } from './prebuilt.js';
