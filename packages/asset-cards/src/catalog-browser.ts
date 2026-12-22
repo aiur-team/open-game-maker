@@ -1,7 +1,7 @@
 import type { CatalogAsset } from './catalog.js';
 import { ATLAS_COLLECTION_ID } from './atlas-identity.js';
 import { catalogTaxonomy, catalogTaxonomyEvidence } from './catalog-taxonomy.js';
-import { loadFamilies, packsOfFamily, type StyleSet } from './families.js';
+import { curatedStyleFamily, loadFamilies, type StyleSet } from './families.js';
 
 export type BrowserNode = { id: string; label: string };
 export type BrowserQuery = {
@@ -23,7 +23,6 @@ const families = loadFamilies();
 const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
 const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
 const taxonomySets = new Map([...packSets].map(([id, set]) => [id, set.id]));
-const packFamilies = new Map(families.flatMap((family) => packsOfFamily(family).map((id) => [id, family.id] as const)));
 const node = (id: string, label: string): BrowserNode => ({ id, label });
 const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
 const cache = new WeakMap<CatalogAsset, BrowserNode[]>();
@@ -33,10 +32,12 @@ function unclassifiedLook(asset: CatalogAsset): BrowserNode {
 }
 
 function styleOf(asset: CatalogAsset, set: StyleSet | undefined): BrowserNode {
-  const style = asset.style && asset.style !== 'any' ? asset.style : packFamilies.get(asset.pack.id);
+  const style = curatedStyleFamily(asset.pack.id, asset.style === 'any' ? undefined : asset.style);
   if (style === 'pixel-art' || style === 'isometric-2d' || set?.picker_families?.includes('pixel-art')) return pixel;
-  if (style?.endsWith('-low-poly')) return lowPoly;
-  return style === 'photoreal' ? hd : unclassifiedLook(asset);
+  // These packs remain low-poly geometry in the browser's broader taxonomy.
+  if (style?.endsWith('-low-poly') || set?.legacy_families?.some((family) => family.endsWith('-low-poly')))
+    return lowPoly;
+  return style === 'photoreal' || style === 'stylized-3d' ? hd : unclassifiedLook(asset);
 }
 
 function visualCategory(asset: CatalogAsset): BrowserNode {

@@ -1,19 +1,24 @@
 import type { HostApi, TextEntryOptions } from '@ogm/contracts';
-import { externalTextInputSchema, externalUrlRequestSchema } from '@ogm/contracts/external-game';
+import {
+  externalTextInputSchema,
+  externalUrlRequestSchema,
+  type ExternalTextInputRequest,
+} from '@ogm/contracts/external-game';
 import { loveMessageEvent } from './config.js';
 
 /** Translate the pinned engine's Lua requests to the host bridge. */
 export function listenLoveRequests(
   page: Window,
-  host: NonNullable<HostApi['external']>,
+  host: HostApi['external'],
   options?: TextEntryOptions,
+  receiveTextInput?: (request: ExternalTextInputRequest) => void,
 ): () => void {
   const receive = (event: Event) => {
     const detail: unknown = (event as CustomEvent<unknown>).detail;
     if (typeof detail !== 'string') return;
     if (detail.startsWith('ogm-url:')) {
       const result = externalUrlRequestSchema.safeParse({ url: detail.slice('ogm-url:'.length) });
-      if (result.success) host.openURL(result.data.url);
+      if (result.success) host?.openURL(result.data.url);
       return;
     }
     if (!detail.startsWith('ogm-text:')) return;
@@ -25,7 +30,10 @@ export function listenLoveRequests(
       rect: { x, y, width, height },
       ...(options ? { options } : {}),
     });
-    if (result.success) host.textInput(result.data);
+    if (result.success) {
+      host?.textInput(result.data);
+      receiveTextInput?.(result.data);
+    }
   };
   page.addEventListener(loveMessageEvent, receive);
   return () => page.removeEventListener(loveMessageEvent, receive);

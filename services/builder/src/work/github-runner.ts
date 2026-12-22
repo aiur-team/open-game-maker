@@ -30,6 +30,8 @@ export type GitHubWorkRunnerDeps = {
   history?: (ref: WorkRef) => Promise<WorkLogEntry[]>;
   /** Only a workflow engine can supply a definition and attempts; GitHub's queue labels don't describe them (#2159). */
   workflow?: WorkRunner['workflow'];
+  /** Stops the ticket's running worker; it must not throw, because the ticket is already cancelled by then. */
+  stopWorker?: (ref: WorkRef) => Promise<void>;
 };
 
 const labelNames = (value: unknown): string[] =>
@@ -189,6 +191,8 @@ export function createGitHubWorkRunner(deps: GitHubWorkRunnerDeps): WorkRunner {
             state: 'closed',
             state_reason: 'not_planned',
           });
+          // After the close, so the launcher cannot start the ticket again.
+          await deps.stopWorker?.(ref);
           return true;
         },
         { reason },

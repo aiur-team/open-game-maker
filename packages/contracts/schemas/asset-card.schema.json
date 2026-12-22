@@ -41,7 +41,7 @@
     "map": { "$ref": "#/$defs/map" },
     "tool": { "$ref": "#/$defs/tool" },
     "collection_info": { "$ref": "#/$defs/collectionInfo" },
-    "style_family": { "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "pixel-art", "flat-cartoon", "isometric-2d", "sketch", "photoreal"] },
+    "style_family": { "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "stylized-3d", "pixel-art", "flat-cartoon", "isometric-2d", "sketch", "photoreal"] },
     "cameras": { "type": "array", "items": { "enum": ["isometric", "top-down", "third-person", "first-person", "side"] }, "uniqueItems": true },
     "settings": { "$ref": "#/$defs/packSettings" },
     "scenes": { "type": "array", "items": { "$ref": "#/$defs/packScene" } },
@@ -381,8 +381,8 @@
       "audience": { "enum": ["private", "public"] },
       "redistribution": { "enum": ["none", "in-build", "free"] },
       "styleFamily": {
-        "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "pixel-art", "flat-cartoon", "isometric-2d", "sketch", "photoreal", "any"],
-        "description": "C2 §2 starter families, plus photoreal (ambientCG/Poly Haven textures; not a creation choice yet) and any (style-neutral: most audio, UI sounds, particle masks, fonts)."
+        "enum": ["chunky-low-poly", "detailed-low-poly", "simple-low-poly", "stylized-3d", "pixel-art", "flat-cartoon", "isometric-2d", "sketch", "photoreal", "any"],
+        "description": "Current Look families, plus simple-low-poly for legacy cards and any for style-neutral assets such as audio, UI sounds, particle masks and fonts."
       },
       "pov": {
         "enum": ["iso", "topdown", "side", "follow", "fps", "orbit", "fixed"],

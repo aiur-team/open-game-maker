@@ -35,6 +35,7 @@ import { bindExecutorCall, executorClient } from './executor.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { voiceActor } from './access.js';
 import { requireCommandOwner } from '../commands/owner.js';
+import { authorizeConversationVoice, rejectConversationCallback } from './game-conversation.js';
 
 export const prefix = '/';
 
@@ -98,6 +99,10 @@ async function authorizedTarget(c: Context<ApiBindings>, coreDictation = false) 
     throw new HttpError(400, 'invalid_request');
   }
   if (target.kind === 'questions') requireCommandOwner(c);
+  if (target.kind === 'game_conversation') {
+    authorizeConversationVoice(c, principal, target);
+    return { principal, target };
+  }
   const { db } = c.get('deps');
   if (target.creator_id !== principal.userId) throw new HttpError(403, 'not_target_creator');
   // A ticket's Conversation (#2275): a core ticket is the instance owner's, a game's needs the right to edit the game;
@@ -232,6 +237,7 @@ routes.post('/internal/voice/instruct', async (c) => {
     throw new HttpError(401, 'unauthorized');
   }
   const request = await parseBody(c, InstructRequest);
+  rejectConversationCallback(request.target);
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId))
     throw new HttpError(403, 'voice_access_revoked');
   if (request.target.kind === 'executor') throw new HttpError(409, 'voice_target_uses_transcript');
@@ -245,6 +251,7 @@ routes.post('/internal/voice/transcript', async (c) => {
     throw new HttpError(401, 'unauthorized');
   }
   const request = await parseBody(c, VoiceTranscriptRequest);
+  rejectConversationCallback(request.target);
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId))
     throw new HttpError(403, 'voice_access_revoked');
   const response = await appendVoiceTranscript(deps, request);
@@ -258,6 +265,7 @@ routes.post('/internal/voice/command-answer', async (c) => {
     throw new HttpError(401, 'unauthorized');
   }
   const request = await parseBody(c, VoiceCommandAnswerRequest);
+  rejectConversationCallback(request.target);
   if (!voiceActor(deps.db, request.target, deps.config.instanceOwnerId))
     throw new HttpError(403, 'voice_access_revoked');
   const response = await answerVoiceCommand(deps, request);

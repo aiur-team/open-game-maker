@@ -143,7 +143,8 @@ test('Talk keeps its pinned headings clear on opening, scrolling and returning',
   await adventure.dispatchEvent('click');
   await expect(adventure).toHaveAttribute('aria-pressed', 'true');
   await page.evaluate(() => window.__ogmHost?.navigate('/new?test&step=family'));
-  for (const name of ['Pixel art', 'Pixel Town', 'Select Pixel Town']) {
+  // With SmallScaleInt under Isometric, Pixel Town is the only Pixel art set in this fixture.
+  for (const name of ['Pixel art', 'Select Pixel Town']) {
     const option = page.getByRole('button', { name, exact: true });
     await expect(option).toBeVisible();
     await option.dispatchEvent('click');

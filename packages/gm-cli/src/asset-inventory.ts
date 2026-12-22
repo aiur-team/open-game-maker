@@ -226,8 +226,15 @@ export async function hostGameAssets(
 /**
  * Publish checks its pinned snapshot freshly against the real host, even for a previously verified scan. A game
  * without a snapshot is checked against the host directly (hostGameCheck), with its vendored files read from `filesRoot`.
+ * All `assets` are checked; the digest names only `gameAssets`, because the build reads assets.lock.json alone (#3537).
  */
-export async function checkedPublishInventory(cwd: string, root: string | null, assets: LockEntry[], filesRoot = cwd) {
+export async function checkedPublishInventory(
+  cwd: string,
+  root: string | null,
+  assets: LockEntry[],
+  filesRoot = cwd,
+  gameAssets = assets,
+) {
   const vendored = assets.filter(isVendored);
   const hasSnapshot = await hasGameInventory(cwd);
   if (!vendored.length && !hasSnapshot) return undefined;
@@ -237,7 +244,7 @@ export async function checkedPublishInventory(cwd: string, root: string | null, 
     const failures = derivativeFailures(assets, [], sources);
     if (failures.length) throw new Error(failures[0]!.detail);
     if (matches.size) throw new Error('vendored file matches a library asset');
-    return hostCheckDigest(assets);
+    return hostCheckDigest(gameAssets);
   }
   const { inventory, digest } = await checkedGameInventory(cwd, root, { fresh: true, requireHost: true, pinned: true });
   const failures = derivativeFailures(assets, [], inventorySources(inventory));

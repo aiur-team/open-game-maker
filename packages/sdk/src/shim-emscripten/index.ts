@@ -24,7 +24,14 @@ export const emscriptenAdapter = {
     const actions = Object.fromEntries(
       Object.entries(config.input).map(
         ([action, binding]) =>
-          [action, binding.kind === 'pad-axis' ? 'axis' : binding.kind === 'pad-stick' ? 'stick' : 'button'] as const,
+          [
+            action,
+            binding.kind === 'pad-axis'
+              ? 'axis'
+              : binding.kind === 'pad-stick' || binding.kind === 'stick'
+                ? 'stick'
+                : 'button',
+          ] as const,
       ),
     );
     return {
@@ -38,8 +45,12 @@ export const emscriptenAdapter = {
 } satisfies ShimAdapterV1<EmscriptenRuntimeDirectConfigV1, never, typeof emscriptenCapabilities>;
 
 /** Use the configured manifest with bootExternalGame for the hosted lifecycle and optional persistent files. */
-export function createEmscriptenGameAdapter(config: EmscriptenRuntimeConfigV1, manifest: GameManifest) {
-  const adapter = createEmscriptenExternalAdapter(config);
+export function createEmscriptenGameAdapter(
+  config: EmscriptenRuntimeConfigV1,
+  manifest: GameManifest,
+  boot = bootEmscripten,
+) {
+  const adapter = createEmscriptenExternalAdapter(config, boot);
   const unusedActions = Object.fromEntries(
     Object.keys(manifest.inputs.actions).map((action) => [action, () => undefined]),
   );
