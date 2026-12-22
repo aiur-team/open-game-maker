@@ -48,6 +48,15 @@ it.each([
   });
 });
 
+it('gives the actions without an on-screen button the free buttons, only in a set that names them', () => {
+  const actions = { ...menuActions, newGame: 'button', yes: 'button', credits: 'button' } as const;
+  const set = { ...menu, padButtons: ['newGame', 'yes', 'ok', 'move', 'gone'] };
+  const bound = bindControlSet({ set, actions, profile: profileById('steam-deck') });
+  expect(bound.mapping).toEqual({ move: 'leftStick', ok: 'south', cancel: 'east', newGame: 'west', yes: 'north' });
+  expect(bound.actions).toEqual({ ...menuActions, newGame: 'button', yes: 'button' });
+  expect(bindControlSet({ set: menu, actions, profile: profileById('steam-deck') }).actions).toEqual(menuActions);
+});
+
 it('keeps an explicit position and assigns the remaining actions without double-binding', () => {
   const bound = bindControlSet({ set: menu, actions: menuActions, profile: miyoo, explicit: { cancel: 'east' } });
   expect(bound.mapping).toEqual({ move: 'leftStick', cancel: 'east', ok: 'south' });
@@ -85,6 +94,14 @@ it('moves buttons to the shoulders while face positions drive the second stick',
     charge: 'l2',
     guard: 'r2',
   });
+  expect(degraded).toEqual([]);
+});
+
+it('keeps the face positions for the second stick when a set names controller-only actions', () => {
+  const buttons = ['dodge', 'heal', 'charge', 'guard'].map(button);
+  const set = { ...twoStick, buttons, padButtons: ['attack'] };
+  const { mapping, degraded } = bindControlSet({ set, actions: twoStickActions, profile: miyoo });
+  expect(mapping).toMatchObject({ aim: 'faceDiamond', dodge: 'l1', heal: 'r1', charge: 'l2', guard: 'r2' });
   expect(degraded).toEqual([]);
 });
 

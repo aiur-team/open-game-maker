@@ -294,3 +294,127 @@ it('settles resume when the host audio mirror reports running after its promise 
     Reflect.deleteProperty(window, '__ogmAudioOutput');
   }
 });
+
+/** A context as a browser hands it to a frame: whether it may start is the browser's decision. */
+class HeldContext extends EventTarget {
+  state: AudioContextState = 'suspended';
+  destination = {};
+  master = { gain: { value: -1 }, connect() {}, disconnect() {} };
+  constructor(public allowed: boolean) {
+    super();
+  }
+  createGain() {
+    return this.master;
+  }
+  resume = vi.fn(() => (this.allowed ? this.become('running') : new Promise<void>(() => undefined)));
+  suspend = vi.fn(() => this.become('suspended'));
+  close = vi.fn(() => this.become('closed'));
+  private async become(state: AudioContextState) {
+    this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+
+function heldSound(allowed: boolean) {
+  const activation = { isActive: false };
+  vi.stubGlobal('navigator', { userActivation: activation });
+  const context = new HeldContext(allowed);
+  const native = { resume: context.resume, suspend: context.suspend };
+  const audio = createAudioContextController(window);
+  audio.setVolume({ mute: false, volume: 0.4, textScale: 1, reduceMotion: false });
+  audio.setPaused(false);
+  const end = () => {
+    audio.dispose();
+    vi.unstubAllGlobals();
+  };
+  return { activation, context, native, audio, end, volume: () => context.master.gain.value };
+}
+
+it('starts held-back sound on a press the host passes on, when the browser allows it', async () => {
+  const { context, native, audio, end, volume } = heldSound(true);
+  try {
+    audio.hostPress();
+    audio.register(context as unknown as AudioContext);
+    expect(native.resume).not.toHaveBeenCalled();
+    expect(volume()).toBe(0);
+    audio.hostPress();
+    await Promise.resolve();
+    expect(context.state).toBe('running');
+    expect(volume()).toBe(0.4);
+    audio.hostPress();
+    expect(native.resume).toHaveBeenCalledOnce();
+  } finally {
+    end();
+  }
+});
+
+it('stays silent when the browser refuses a host press, until the player acts in the frame', async () => {
+  const { activation, context, audio, end, volume } = heldSound(false);
+  try {
+    audio.register(context as unknown as AudioContext);
+    audio.hostPress();
+    audio.hostPress();
+    await Promise.resolve();
+    expect(context.state).toBe('suspended');
+    expect(volume()).toBe(0);
+    context.allowed = true;
+    activation.isActive = true;
+    window.dispatchEvent(new Event('pointerdown'));
+    await Promise.resolve();
+    expect(context.state).toBe('running');
+    expect(volume()).toBe(0.4);
+  } finally {
+    end();
+  }
+});
+
+it('leaves a muted game silent when a host press starts its sound', async () => {
+  const { context, audio, end, volume } = heldSound(true);
+  try {
+    audio.setVolume({ mute: true, volume: 0.4, textScale: 1, reduceMotion: false });
+    audio.register(context as unknown as AudioContext);
+    audio.hostPress();
+    await Promise.resolve();
+    expect(volume()).toBe(0);
+    audio.setVolume({ mute: false, volume: 0.4, textScale: 1, reduceMotion: false });
+    expect(volume()).toBe(0.4);
+  } finally {
+    end();
+  }
+});
+
+it('never starts sound for a host press while the host has the game paused', async () => {
+  const { context, native, audio, end, volume } = heldSound(true);
+  try {
+    audio.register(context as unknown as AudioContext);
+    audio.setPaused(true);
+    audio.hostPress();
+    await Promise.resolve();
+    expect(native.resume).not.toHaveBeenCalled();
+    audio.setPaused(false);
+    expect(context.state).toBe('suspended');
+    /* The host pauses while the browser is still starting the sound. */
+    let start = () => {};
+    native.resume.mockImplementationOnce(
+      () =>
+        new Promise<void>(
+          (resolve) =>
+            (start = () => {
+              context.dispatchEvent(new Event('statechange'));
+              resolve();
+            }),
+        ),
+    );
+    audio.hostPress();
+    audio.setPaused(true);
+    context.state = 'running';
+    start();
+    expect(context.state).toBe('suspended');
+    expect(volume()).toBe(0);
+    audio.setPaused(false);
+    await Promise.resolve();
+    expect(context.state).toBe('running');
+  } finally {
+    end();
+  }
+});

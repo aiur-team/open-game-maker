@@ -3,6 +3,8 @@ import { createGameFrame } from '../../../../host/src/index.js';
 
 const query = new URLSearchParams(location.search);
 const seen = { drawn: false, pauses: 0, rawKeys: [], errors: [] };
+/* The app's title screen takes a tap before it loads the game. */
+if (query.has('tap')) await new Promise((resolve) => addEventListener('pointerup', resolve, { once: true }));
 const frame = createGameFrame({
   container: document.querySelector('#game'),
   gamesOrigin: query.get('games'),

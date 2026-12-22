@@ -7,6 +7,7 @@ import {
   type TouchContact,
 } from '@ogm/contracts/input';
 
+import { TAP_PULSE_MS } from './overlay-style.js';
 import { normalizePointer, type CursorState, type PointerRect } from './pointer-cursor.js';
 
 export function touchFrame(
@@ -35,6 +36,7 @@ export function touchFrame(
 /** Captures an opted-in game's contacts in the host overlay without collapsing their identities. */
 export class PointerTouch {
   private readonly contacts = new Map<number, TouchContact['position']>();
+  private readonly taps = new Map<number, ReturnType<typeof setTimeout>>();
   private readonly pending: TouchContact[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -53,6 +55,8 @@ export class PointerTouch {
   }
 
   cancel(): void {
+    for (const timer of this.taps.values()) clearTimeout(timer);
+    this.taps.clear();
     const pending = [...this.contacts];
     this.contacts.clear();
     for (const [id, position] of pending) this.enqueue({ kind: 'cancel', id, position });
@@ -71,6 +75,27 @@ export class PointerTouch {
     return this.pending.splice(0);
   }
 
+  /** Send a touch that another control took and let go as a short tap. */
+  tap({ pointerId: id, clientX, clientY }: PointerEvent): void {
+    this.endTap(id);
+    if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
+    const position = normalizePointer(clientX, clientY, this.rect());
+    this.contacts.set(id, position);
+    this.enqueue({ kind: 'start', id, position });
+    const timer = setTimeout(() => this.endTap(id), TAP_PULSE_MS);
+    this.taps.set(id, timer);
+  }
+
+  /** Browsers may reuse the id of a finger that has lifted, so its tap ends before another touch takes that id. */
+  private endTap(id: number): void {
+    const position = this.contacts.get(id);
+    if (!this.taps.has(id) || !position) return;
+    clearTimeout(this.taps.get(id));
+    this.taps.delete(id);
+    this.contacts.delete(id);
+    this.enqueue({ kind: 'end', id, position });
+  }
+
   private enqueue(contact: TouchContact): void {
     this.pending.push(contact);
     if (this.pending.length >= MAX_TOUCH_BATCH) this.flush();
@@ -84,6 +109,7 @@ export class PointerTouch {
     const id = event.pointerId;
     if (!Number.isSafeInteger(id) || id < 0 || id > MAX_TOUCH_ID) return;
     if (event.type === 'pointerdown') {
+      this.endTap(id);
       if (this.contacts.has(id) || this.contacts.size >= MAX_TOUCH_CONTACTS) return;
       if (!this.contacts.size) {
         this.begin();
