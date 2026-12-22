@@ -153,11 +153,8 @@ export function useScenePieces(): ScenePieces | undefined {
         return ref && unitOf(ref);
       },
       between(from, to) {
-        const { pieces } = map.drawn();
-        return meant(
-          categories,
-          pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to)),
-        );
+        const boxed = map.drawn().pieces.filter(({ center }) => isBetween(pagePoint(map, center), from, to));
+        return meant(categories, boxed);
       },
       box(unit) {
         const shown = held?.doc ?? doc;
