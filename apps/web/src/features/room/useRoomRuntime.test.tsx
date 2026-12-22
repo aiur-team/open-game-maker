@@ -87,9 +87,8 @@ it('waits for the network after a reload, and says why when the API refuses', as
     .mockRejectedValueOnce(new TypeError('Load failed'))
     .mockRejectedValueOnce(new TypeError('Load failed'))
     .mockRejectedValueOnce(new ApiError(410, { error: 'room_ended' }));
-  const { result } = renderHook(() =>
-    useRoomRuntime({ frame: { sendRoomMessage: vi.fn() }, roomId: 'room-1', testMode: false }),
-  );
+  const frame = { sendRoomMessage: vi.fn() };
+  const { result } = renderHook(() => useRoomRuntime({ frame, roomId: 'room-1', testMode: false }));
   await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
   expect(result.current.snapshot).toMatchObject({ status: 'connecting' });
   await waitFor(() =>

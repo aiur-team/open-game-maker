@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { LIMITS } from '@ogm/contracts';
 
-import { INTERNAL_SECRET, connect, type Harness, startHarness, waitFor } from './helpers.js';
+import { INTERNAL_SECRET, connect, type Harness, newRoom, startHarness, waitFor } from './helpers.js';
 
 describe('rooms internal API', () => {
   let harness: Harness;
@@ -100,17 +100,7 @@ describe('rooms internal API', () => {
   });
 
   it('tells the API to stop reusing a room for a host who left its match while its guest still plays', async () => {
-    const created = await createRoom({
-      gameId: 'g_test',
-      branchId: 'main',
-      buildId: 'build',
-      ownerId: 'owner',
-      maxPlayers: 2,
-      protocol: 2,
-      initialPhase: 'playing',
-    });
-    const { roomId } = (await created.json()) as { roomId: string };
-    const room = harness.testServer.getRoomById(roomId);
+    const room = await newRoom(harness.testServer, { maxPlayers: 2, protocol: 2, initialPhase: 'playing' });
     const owner = await connect(harness.testServer, room, 'owner', 'owner');
     await connect(harness.testServer, room, 'player', 'player');
     owner.send('net.start.request', { force: true });
@@ -118,7 +108,7 @@ describe('rooms internal API', () => {
     await owner.leave();
     await waitFor(() => room.state.seats[0]?.forfeited === true, 'owner forfeited');
 
-    const response = await harness.app.request(`/internal/rooms/${roomId}/options`, {
+    const response = await harness.app.request(`/internal/rooms/${room.roomId}/options`, {
       headers: { authorization: `Bearer ${INTERNAL_SECRET}` },
     });
     expect(response.status).toBe(200);
