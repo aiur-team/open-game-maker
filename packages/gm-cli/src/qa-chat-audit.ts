@@ -65,6 +65,16 @@ export function qaChatGameOwner(database: string, gameId: string): string {
   }
 }
 
+/** Every question of the chat check has its own marker, so its words alone find it. */
+export function isQuestionStored(database: string, question: string): boolean {
+  const db = new DatabaseSync(database, { readOnly: true });
+  try {
+    return db.prepare('SELECT 1 FROM game_conversation_turns WHERE message = ?').get(question) !== undefined;
+  } finally {
+    db.close();
+  }
+}
+
 /** Talk has no game yet, so a plain question must not give its maker a game, a job or a ticket. */
 export function talkWorkSnapshot(database: string, ownerId: string): ChatWork {
   const db = new DatabaseSync(database, { readOnly: true });

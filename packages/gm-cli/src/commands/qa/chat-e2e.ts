@@ -13,7 +13,13 @@ import {
   resolveOpenTask,
   resolveTerminalChat,
 } from '../../qa-chat-access.js';
-import { chatWorkSnapshot, qaChatGameOwner, talkWorkSnapshot, withChatAuditLocks } from '../../qa-chat-audit.js';
+import {
+  chatWorkSnapshot,
+  isQuestionStored,
+  qaChatGameOwner,
+  talkWorkSnapshot,
+  withChatAuditLocks,
+} from '../../qa-chat-audit.js';
 import { chatE2e, PROXY_LIMIT_MS } from '../../qa-chat-e2e.js';
 import type { ChatTarget } from '../../qa-chat-surfaces.js';
 import { CheckUnavailable } from '../../qa-executor-access.js';
@@ -100,6 +106,12 @@ async function workSnapshot(target: ChatTarget, db: string, repos: string[], gam
   if (target.surface === 'new-game' || 'openJob' in target) return talkWorkSnapshot(db, ownerId);
   return chatWorkSnapshot(db, repos, target.surface === 'executor' ? undefined : gameId);
 }
+
+/** Cuts the send like the public app's proxy, once the API has the question. */
+const slowReply = (db: string) => ({
+  proxyLimitMs: PROXY_LIMIT_MS,
+  stored: (question: string) => isQuestionStored(db, question),
+});
 
 export const command: GmCommand = {
   name: 'qa chat-e2e',
@@ -199,7 +211,7 @@ export const command: GmCommand = {
             cookie: { name, value },
             out,
             publicOrigins,
-            ...(flags['slow-reply'] ? { proxyLimitMs: PROXY_LIMIT_MS } : {}),
+            ...(flags['slow-reply'] ? slowReply(db) : {}),
             closeDraft: (draftId) => closeQaDraft(origin, draftId, qa, request),
             snapshot: () => workSnapshot(target, db, repos, gameId, ownerId),
             checkDeployment: () => requireCatalogueDeployment(origin, sha, request),

@@ -6,16 +6,19 @@ import { EXIT, type GmContext } from '../src/command.js';
 import { command } from '../src/commands/qa/chat-e2e.js';
 import { tempDir } from './helpers.js';
 
-const { qaChatGameOwner, chatWorkSnapshot, talkWorkSnapshot, lockedWith, chatE2e, withWebkit } = vi.hoisted(() => ({
-  qaChatGameOwner: vi.fn(),
-  chatWorkSnapshot: vi.fn(),
-  talkWorkSnapshot: vi.fn(),
-  lockedWith: vi.fn(),
-  chatE2e: vi.fn(),
-  withWebkit: vi.fn(),
-}));
+const { qaChatGameOwner, isQuestionStored, chatWorkSnapshot, talkWorkSnapshot, lockedWith, chatE2e, withWebkit } =
+  vi.hoisted(() => ({
+    qaChatGameOwner: vi.fn(),
+    isQuestionStored: vi.fn(() => true),
+    chatWorkSnapshot: vi.fn(),
+    talkWorkSnapshot: vi.fn(),
+    lockedWith: vi.fn(),
+    chatE2e: vi.fn(),
+    withWebkit: vi.fn(),
+  }));
 vi.mock('../src/qa-chat-audit.js', () => ({
   qaChatGameOwner,
+  isQuestionStored,
   chatWorkSnapshot,
   talkWorkSnapshot,
   withChatAuditLocks: (_dir: string, _wait: number, run: () => unknown, extra: string[]) => {
@@ -144,11 +147,14 @@ it('asks about an unfinished task in any game of the QA maker, and audits all of
 
 it('cuts only a slow-reply check, at the public proxy limit', async () => {
   serveChat(Response.json({ messages: [] }));
-  const { run, runWith } = setup();
+  const { ctx, run, runWith } = setup();
   await run();
   expect(chatE2e.mock.calls[0]![1]).not.toHaveProperty('proxyLimitMs');
   await runWith('editor', { game: 'g_qa', 'slow-reply': true });
-  expect(chatE2e.mock.calls[1]![1]).toMatchObject({ proxyLimitMs: 26_000 });
+  const [, config] = chatE2e.mock.calls[1]!;
+  expect(config).toMatchObject({ proxyLimitMs: 26_000 });
+  expect(config.stored('Can you read this?')).toBe(true);
+  expect(isQuestionStored).toHaveBeenCalledWith(join(ctx.cwd, 'qa.sqlite'), 'Can you read this?');
   const refused = 'only for typed editor or game chat';
   await expect(runWith('executor', { 'slow-reply': true })).rejects.toThrow(refused);
   await expect(runWith('editor', { game: 'g_qa', 'slow-reply': true, voice: true })).rejects.toThrow(refused);

@@ -1151,9 +1151,9 @@ fails the check. The standard post-deploy ticket fixture still checks message an
 
 `new-game` opens Talk with no picks, waits for the agent's greeting, asks its question and checks that a refresh keeps
 the same conversation. It compares the QA maker's games, jobs and tickets, then closes the draft it opened. The
-`--slow-reply` check sends the question to the API 25 seconds after Send and gives the browser a 504 a second later, as
-the public app's proxy does to a slow answer. The reply must still reach the same turn, and the app must not call the
-message lost while the agent is answering.
+`--slow-reply` check sends the question to the API 25 seconds after Send and gives the browser a 504 a second later, or
+once a busy API has stored it, as the public app's proxy does to a slow answer. The reply must still reach the same
+turn, and the app must not call the message lost while the agent is answering.
 
 The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
 and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's

@@ -434,6 +434,12 @@ describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required f
     expect(result.replyMs).toBeGreaterThan(2_000);
   });
 
+  it('cuts a send only after a busy API has stored the question, as it has long before the real limit', async () => {
+    const { serve, stored } = editorApi(editorPage(false), 1_800, 1_500);
+    const result = await check(editor, serve, { proxyLimitMs: 2_000, stored });
+    expect(result).toMatchObject({ ok: true, failures: [] });
+  });
+
   it('fails an app that calls the message lost while the agent is still answering', async () => {
     const { serve } = editorApi(editorPage(true), 1_800);
     const result = await check(editor, serve, { proxyLimitMs: 2_000 });

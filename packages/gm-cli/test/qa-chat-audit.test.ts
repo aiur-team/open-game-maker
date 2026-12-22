@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { testTempDir } from '../../../scripts/test/temp-directories.js';
 import {
   chatWorkSnapshot,
+  isQuestionStored,
   newChatWork,
   qaChatGameOwner,
   talkWorkSnapshot,
@@ -138,6 +139,18 @@ it("counts any game, job or ticket New Game Talk gives its maker, and nobody els
            INSERT INTO job_tickets VALUES ('new-job', 'owner/games', 21);`),
   ).toEqual({ jobs: 2, tickets: 1 });
   expect(added(`INSERT INTO game_drafts VALUES ('qa-user', 'owner/games', 22);`)).toEqual({ jobs: 2, tickets: 2 });
+});
+
+it('knows whether the API has stored a question', () => {
+  const database = fixture();
+  const question = "Can you read this message? Please reply with just QA-1. Don't change anything.";
+  execute(
+    database,
+    "CREATE TABLE game_conversation_turns (message TEXT); INSERT INTO game_conversation_turns VALUES ('An older one')",
+  );
+  expect(isQuestionStored(database, question)).toBe(false);
+  execute(database, `INSERT INTO game_conversation_turns VALUES ('${question.replaceAll("'", "''")}')`);
+  expect(isQuestionStored(database, question)).toBe(true);
 });
 
 it('holds both fixture locks for the entire audit and releases them on failure', async () => {

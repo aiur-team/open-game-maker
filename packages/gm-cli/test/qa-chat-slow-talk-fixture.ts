@@ -17,7 +17,7 @@ const line = `function line(name, text, role) {
   return row;
 }`;
 
-/** The editor chat: the turn stays on screen and polls when its request is cut. */
+/** The editor chat: when its request is cut, the turn stays on screen and polls if the API has the question. */
 export const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
   <button aria-controls="edit-chat">Chat</button>
   <section id="edit-chat"><div role="log"></div>${composer}</section>
@@ -34,7 +34,8 @@ export const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
       const mine = line('ogm-message-self', prompt);
       const sent = await fetch(path, { method: 'POST', headers: ${json}, body: JSON.stringify({ message: prompt }) });
       if (sent.ok) return line('ogm-message-agent', (await sent.json()).reply);
-      const lost = ${callsItLost} && line('ogm-message-agent', 'Message not confirmed.', 'alert');
+      const lost = (${callsItLost} || (await read())?.prompt !== prompt)
+        && line('ogm-message-agent', 'Message not confirmed.', 'alert');
       for (;;) {
         const turn = await read();
         if (turn?.reply) return lost && lost.remove(), mine.after(line('ogm-message-agent', turn.reply));
@@ -108,8 +109,8 @@ const answer = (prompt: string) => `Yes. ${prompt.match(/QA-[a-f0-9-]+/u)![0]}`;
 /** Like the real New Game designer: it turns back to the game when asked for a code, but knows what the game is called. */
 const design = (said: string) => `What will ${/calling this game (QA-[a-f0-9-]+)/u.exec(said)?.[1] ?? 'it'} play like?`;
 
-/** Answers `answerMs` after the question arrives, whether or not the caller is still connected. */
-export function editorApi(page: string, answerMs: number) {
+/** Answers `answerMs` after it has stored the question, whether or not the caller is still connected. */
+export function editorApi(page: string, answerMs: number, storeMs = 0) {
   let turn: { prompt: string; reply?: string } | null = null;
   const seen = { cut: 0 };
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
@@ -118,6 +119,7 @@ export function editorApi(page: string, answerMs: number) {
       return void response.writeHead(404).end();
     if (request.method === 'POST') {
       const asked: { prompt: string; reply?: string } = { prompt: (await readJson(request)).message! };
+      await new Promise((resolve) => setTimeout(resolve, storeMs));
       turn = asked;
       response.on('close', () => (seen.cut += Number(!response.writableFinished)));
       await new Promise((resolve) => setTimeout(resolve, answerMs));
@@ -125,7 +127,7 @@ export function editorApi(page: string, answerMs: number) {
     }
     response.setHeader('content-type', 'application/json').end(JSON.stringify(turn));
   };
-  return { serve, seen };
+  return { serve, seen, stored: (question: string) => turn?.prompt === question };
 }
 
 export function talkApi(page: string) {

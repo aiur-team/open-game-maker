@@ -52,6 +52,8 @@ type Config = {
   voice?: boolean;
   /** Cut the send after this long, as the public app's proxy does to a slow answer. */
   proxyLimitMs?: number;
+  /** Whether the API has stored the question. A cut waits for this. */
+  stored?: (question: string) => boolean;
   /** Release the draft that New Game Talk opened. */
   closeDraft?: (draftId: string) => Promise<void>;
   snapshot: () => Promise<ChatWork>;
@@ -93,6 +95,7 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
     get draftId() {
       return draftId;
     },
+    prompt,
     blocked: new Set<string>(),
     arm() {
       armed = true;
@@ -160,9 +163,13 @@ export function chatWriteGuard(origin: string, target: ChatTarget, prompt: strin
 }
 
 /** The API receives the question just before the limit, so its answer comes after the browser has lost the request. */
-async function cutLikeProxy(route: Route, limitMs: number) {
+async function cutLikeProxy(route: Route, limitMs: number, stored: () => boolean) {
   await sleep(limitMs - STORE_MS);
-  await Promise.all([route.fetch({ maxRedirects: 0, timeout: STORE_MS }).catch(() => undefined), sleep(STORE_MS)]);
+  // A busy API can need longer to store it. A repeat carries the same request ID, so it asks nothing twice.
+  for (let tries = 0; tries < 10; tries++) {
+    await Promise.all([route.fetch({ maxRedirects: 0, timeout: STORE_MS }).catch(() => undefined), sleep(STORE_MS)]);
+    if (stored()) break;
+  }
   return route.fulfill({ status: 504 });
 }
 
@@ -205,7 +212,7 @@ async function protectPreview(context: BrowserContext, config: Config, guard: Re
     }
     if (previewRead || guard.allow(method, url, body, await request.headerValue('x-ogm-web-build'))) {
       if (config.proxyLimitMs && method === 'POST' && url.pathname === guard.path)
-        return cutLikeProxy(route, config.proxyLimitMs);
+        return cutLikeProxy(route, config.proxyLimitMs, () => config.stored?.(guard.prompt) ?? true);
       // Playwright only routes the first request in a redirect chain.
       const response = await route.fetch({ maxRedirects: 0, timeout: REPLY_TIMEOUT_MS }).catch(() => undefined);
       if (response && (response.status() < 300 || response.status() >= 400)) {
