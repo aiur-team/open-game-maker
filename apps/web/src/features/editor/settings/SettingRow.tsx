@@ -4,8 +4,7 @@ import { GlassDevSwatches } from '../../../components/glass';
 import { AssetField } from '../fields/AssetField';
 import { ControlWidget, type ControlContext } from '../Inspector';
 import { useEditorShell } from '../shell';
-import { createIntent } from '../transactions';
-import { countAsSlider, heldValues } from './control-inputs';
+import { countAsSlider, heldValues, withValue } from './control-inputs';
 import { InstanceCountRow } from './InstanceCountRow';
 import { SettingFrame, type SettingRowProps } from './SettingFrame';
 import { useDraft } from './use-draft';
@@ -26,8 +25,9 @@ function ValueRow({ context, disabled, ...frame }: SettingRowProps) {
   const set = (value: unknown): EditorCommand => ({ op: 'set', control: control.id, targets, value });
   const { draft, move, pick, row } = useDraft({
     isSaved: (value) => heldValues(context, doc).every((held) => Object.is(held, value)),
+    isShown: (value) => Object.is(context.value, value),
     save: (value) => editor.onCommand(set(value)),
-    preview: (value) => createIntent(doc, [set(value)], control.label),
+    preview: (value) => withValue(context, doc, value),
     restMs: kind === 'text' || kind === 'color' ? 1_000 : undefined,
   });
   return (
