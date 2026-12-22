@@ -255,7 +255,7 @@ jobs:
             args+=(--baseline-since "$SOURCE_SIZE_BASE" --history-head "$SOURCE_SIZE_PR_HEAD")
           fi
           node scripts/source-size.mjs "${args[@]}"
-      - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
+      - run: pnpm --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
       - run: node .github/scripts/check-host-names.mjs
