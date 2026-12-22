@@ -42,9 +42,17 @@ export async function scanUsedIn(games: Game[], sha?: string | null): Promise<Re
 export type MainScan = { games: Record<string, UsedInGame>; sha: string; source: string };
 
 /** Scan main's games before the build runs their code; a failure is reported and leaves the index alone. */
-export async function scanMain(work: string, sha: string, source: string, warn: (line: string) => void) {
+export async function scanMain(
+  work: string,
+  sha: string,
+  source: string,
+  warn: (line: string) => void,
+  standaloneId?: string,
+) {
   try {
-    return { games: await scanUsedIn(await usedInGames(work), sha), sha, source } satisfies MainScan;
+    const games = await usedInGames(work);
+    if (standaloneId && games.length === 1) games[0]!.id = standaloneId;
+    return { games: await scanUsedIn(games, sha), sha, source } satisfies MainScan;
   } catch (error) {
     warn(`used-in index not rebuilt: ${error instanceof Error ? error.message : String(error)}`);
     return null;

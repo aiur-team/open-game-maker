@@ -1,3 +1,4 @@
+import { dependencyLockPath } from '../overlay.js';
 import { posix } from 'node:path';
 
 import type { BoundaryReason, BoundaryRule } from '../types.js';
@@ -126,7 +127,7 @@ export const secretRule: BoundaryRule = (input) => {
           !knownHash(
             line,
             token,
-            file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile === true
+            file.path === dependencyLockPath(input) && input.scopedRootLockfile === true
               ? input.verifiedLockfileIntegrities
               : undefined,
           ) &&

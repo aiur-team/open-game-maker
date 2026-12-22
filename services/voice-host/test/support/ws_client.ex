@@ -3,11 +3,11 @@ defmodule OgmVoice.Test.WsClient do
 
   @timeout 2_000
 
-  @spec connect(:inet.port_number(), String.t()) :: {:ok, map()} | {:error, term()}
-  def connect(port, path) do
+  @spec connect(:inet.port_number(), String.t(), timeout()) :: {:ok, map()} | {:error, term()}
+  def connect(port, path, timeout \\ @timeout) do
     {:ok, conn} = Mint.HTTP.connect(:http, "127.0.0.1", port, protocols: [:http1])
     {:ok, conn, ref} = Mint.WebSocket.upgrade(:ws, conn, path, [])
-    {conn, responses} = receive_responses(conn, ref, [])
+    {conn, responses} = receive_responses(conn, ref, [], timeout)
 
     status =
       Enum.find_value(responses, fn
@@ -41,18 +41,18 @@ defmodule OgmVoice.Test.WsClient do
   end
 
   @doc "Reads frames until one matches `fun`; returns it with the client. Earlier frames are dropped."
-  @spec await(map(), (term() -> boolean())) :: {term(), map()}
-  def await(client, fun) do
+  @spec await(map(), (term() -> boolean()), timeout()) :: {term(), map()}
+  def await(client, fun, timeout \\ @timeout) do
     case Enum.split_while(client.buffer, &(not fun.(&1))) do
       {_skipped, [frame | rest]} ->
         {frame, %{client | buffer: rest}}
 
       {_skipped, []} ->
         receive do
-          {tag, _socket, _data} = message when tag in [:tcp, :tcp_error] -> await(stream(client, message), fun)
-          {:tcp_closed, _socket} = message -> await(stream(client, message), fun)
+          {tag, _socket, _data} = message when tag in [:tcp, :tcp_error] -> await(stream(client, message), fun, timeout)
+          {:tcp_closed, _socket} = message -> await(stream(client, message), fun, timeout)
         after
-          @timeout -> raise "no matching WebSocket frame within #{@timeout} ms"
+          timeout -> raise "no matching WebSocket frame within #{timeout} ms"
         end
     end
   end
@@ -77,14 +77,14 @@ defmodule OgmVoice.Test.WsClient do
   defp decode({:text, json}), do: Jason.decode!(json)
   defp decode(frame), do: frame
 
-  defp receive_responses(conn, ref, acc) do
+  defp receive_responses(conn, ref, acc, timeout) do
     receive do
       {:tcp, _socket, _data} = message ->
         {:ok, conn, responses} = Mint.WebSocket.stream(conn, message)
         acc = acc ++ responses
-        if Enum.any?(acc, &match?({:done, ^ref}, &1)), do: {conn, acc}, else: receive_responses(conn, ref, acc)
+        if Enum.any?(acc, &match?({:done, ^ref}, &1)), do: {conn, acc}, else: receive_responses(conn, ref, acc, timeout)
     after
-      @timeout -> raise "no WebSocket upgrade response within #{@timeout} ms"
+      timeout -> raise "no WebSocket upgrade response within #{timeout} ms"
     end
   end
 end
