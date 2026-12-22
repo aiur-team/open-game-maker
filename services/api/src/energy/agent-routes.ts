@@ -15,7 +15,7 @@ export type AgentRoute = {
   ranked: boolean;
 };
 
-const ROUTE = /^([a-z0-9][a-z0-9.-]*)(?:@([A-Za-z0-9._-]+))?(?::([a-z0-9][a-z0-9.-]*))?$/u;
+const ROUTE = /^([a-z0-9][a-z0-9.-]*)(?:@([A-Za-z0-9._-]+))?(?::([A-Za-z0-9][A-Za-z0-9._/-]*))?$/u;
 
 // OGM_AGENT_ROUTES: comma-separated `backend[@account][:class]` in priority order, as aiur writes `agent.priority`.
 export function parseAgentRoutes(value: string | undefined): AgentRoute[] | null {

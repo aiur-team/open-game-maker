@@ -49,9 +49,10 @@ async function app(config: { aiurEnabled?: boolean; agentRoutes?: string }, clie
 describe("the host's own routes (OGM_AGENT_ROUTES)", () => {
   it('reads backends, logins and classes in order, and refuses to start on one it cannot read', () => {
     expect(parseAgentRoutes(undefined)).toBeNull();
-    expect(parseAgentRoutes(' claude@login-a:opus-5-6 , codex')).toEqual([
+    expect(parseAgentRoutes(' claude@login-a:opus-5-6 , codex,openrouter:anthropic/claude-sonnet-5')).toEqual([
       { backend: 'claude', account: 'login-a', model: 'opus-5-6', ranked: true },
       { backend: 'codex', account: null, model: null, ranked: true },
+      { backend: 'openrouter', account: null, model: 'anthropic/claude-sonnet-5', ranked: true },
     ]);
     for (const bad of ['', 'claude,', 'claude:', '@login-a', 'claude opus'])
       expect(() => parseAgentRoutes(bad), bad).toThrow(/OGM_AGENT_ROUTES/u);
