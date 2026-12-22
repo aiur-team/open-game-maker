@@ -79,6 +79,14 @@ it('shows the connected login and remembers the New games visibility selection',
   expect(screen.getByRole('button', { name: 'Private', pressed: true })).toBeInTheDocument();
 });
 
+it('says that GitHub cannot be connected yet instead of leading to a dead end (#3876)', async () => {
+  github = () => Response.json({ connected: false, available: false });
+  open();
+  expect(await screen.findByText('Connecting GitHub isn’t available yet.')).toBeVisible();
+  expect(screen.queryByRole('link', { name: /GitHub/ })).toBeNull();
+  expect(screen.queryByRole('group', { name: 'New games' })).toBeNull();
+});
+
 it.each([
   ['player', 'none'],
   ['creator', 'qa'],
