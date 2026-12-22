@@ -7,6 +7,8 @@ export const PanelNavigationContext = createContext<{
   closeChat(): void;
   map(): void;
   closeMap(): void;
+  /** Shows a task's chat in the panel. Without it, one opens in a window of its own. */
+  openTask?(jobId: string): void;
   chatOpen: boolean;
   chatVisible?: boolean;
 }>({
