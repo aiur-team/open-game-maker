@@ -175,9 +175,10 @@
   padding-bottom: 12px;
 }
 .ev[data-size='desktop'] .rp {
+  --panel-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
   right: max(16px, var(--safe-r));
   top: calc(var(--safe-t) + 84px);
-  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  max-height: var(--panel-height);
   width: 400px;
 }
 /* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
@@ -187,13 +188,22 @@
 .ev[data-size='landscape'][data-shows='test'] .rp {
   width: 360px;
 }
+/*
+ * A picked thing's settings scroll, so that a row of cards and the start of the next stay in view above them. 276px is
+ * that much and the header. On a low screen the settings still get half the panel.
+ */
 .ev .rp .sect {
+  flex: none;
+  max-height: max(var(--panel-height) / 2, var(--panel-height) - 276px);
   border-top: 1px solid var(--rule);
-  margin-top: 4px;
+  margin: 4px 0 -12px;
   padding-top: 6px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+/* Its padding is the gap to the name and the panel's own edge, and leaves room for rings and glows. */
+.ev .rp .sect > .scr {
+  padding: 8px 0 12px;
 }
 .ev .rp .hd {
   display: flex;

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { WorkWorkflow, WorkWorkflowStage, WorkStageStatus } from '@ogm/contracts';
 
 import { GlassProgress } from '../../components/glass';
 import './workflow-progress.css';
@@ -30,24 +31,11 @@ const EYE = svg(
   </>,
 );
 
-type StageStatus = 'pending' | 'ready' | 'running' | 'waiting' | 'completed' | 'returned' | 'superseded' | 'skipped';
-export type WorkflowStage = {
-  id: string;
-  lane: string;
-  needs: string[];
-  kind: 'work' | 'gate';
-  status: StageStatus;
-  round: number | null;
-};
-export type WorkflowView = {
-  title: string;
-  interpretation: string | null;
-  request?: string | null;
-  stages: WorkflowStage[];
-};
+export type WorkflowStage = WorkWorkflowStage;
+export type WorkflowView = Omit<WorkWorkflow, 'ref'> & { request?: string | null };
 
 const NAMES: Record<string, string> = { implementation: 'Build', verification: 'Check' };
-const STATUS: Record<StageStatus, string> = {
+const STATUS: Record<WorkStageStatus, string> = {
   pending: 'waiting to start',
   ready: 'ready to start',
   running: 'in progress',
@@ -57,7 +45,7 @@ const STATUS: Record<StageStatus, string> = {
   superseded: 'superseded',
   skipped: 'skipped',
 };
-const NODE: Record<StageStatus, 'done' | 'current' | 'future'> = {
+const NODE: Record<WorkStageStatus, 'done' | 'current' | 'future'> = {
   completed: 'done',
   running: 'current',
   ready: 'current',
@@ -68,6 +56,15 @@ const NODE: Record<StageStatus, 'done' | 'current' | 'future'> = {
   skipped: 'future',
 };
 const name = (value: string) => NAMES[value] ?? value.replaceAll(/[_-]+/g, ' ').replace(/^./, (s) => s.toUpperCase());
+
+function timeEstimate(seconds: number | null | undefined) {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return undefined;
+  const minutes = Math.ceil(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  const duration = hours ? `${hours} h${remainder ? ` ${remainder} min` : ''}` : `${minutes} min`;
+  return `About ${duration}`;
+}
 
 export function workflowPercent(stages: WorkflowStage[]) {
   const counted = stages.filter((stage) => stage.status !== 'skipped');
@@ -189,7 +186,8 @@ export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView
     waiting ??
     stages.find((stage) => stage.kind === 'gate' && (stage.status === 'pending' || stage.status === 'ready'));
   const after = next && stages.find((stage) => stage.kind === 'work' && next.needs.includes(stage.id));
-  const estimate = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
+  const status = finished ? 'Workflow complete' : waiting ? 'Ready for your review' : undefined;
+  const estimate = !status && timeEstimate(workflow.etaSeconds);
   return (
     <div className={`workflow-state ${finished ? 'state-complete' : waiting ? 'state-review' : 'state-progress'}`}>
       <section className="ogm-glass-pane pane request" aria-label="Request progress">
@@ -200,9 +198,8 @@ export function WorkflowProgress({ workflow, request }: { workflow: WorkflowView
             <b className="percent">{percent}%</b>
           </div>
         )}
-        {/* ponytail: no time estimate exists in the workflow or build-queue data, so "About 2 h" has no source;
-            the empty line keeps the board's spacing. Fill it when aiur reports one. */}
-        <div className="estimate">{estimate}</div>
+        {status && <div className="workflow-status">{status}</div>}
+        {estimate && <div className="estimate">{estimate}</div>}
       </section>
       <WorkflowStages stages={stages} lane={primary} />
       <WorkflowLanes stages={stages} primary={primary} finished={finished} />
