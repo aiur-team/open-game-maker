@@ -82,11 +82,11 @@ it('opens the unsaved steps in the next page, on the revision they started from'
   expect(api.saveEditorScene.mock.calls).toEqual([['game', 'hall', { baseRev: 1, doc: doc(3), label: 'Map maker' }]]);
 });
 
-it.each([
+it.each<['save' | 'undo', () => void]>([
   ['save', () => undefined],
   ['undo', () => undefined],
   ['save', full],
-] as const)('ends the draft after %s', async (end, storage) => {
+])('ends the draft after %s', async (end, storage) => {
   (await openPage()).draw(3);
   storage();
   const next = await openPage();
