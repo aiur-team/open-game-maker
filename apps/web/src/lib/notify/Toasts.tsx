@@ -51,7 +51,9 @@ function ToastLine({ toast, playActions }: { toast: Toast; playActions: boolean 
       {toast.text}
     </GlassToast>
   ) : (
-    <GlassToast announce={false}>{toast.text}</GlassToast>
+    <GlassToast announce={false} className={toast.stays ? 'notify-stays' : undefined}>
+      {toast.text}
+    </GlassToast>
   );
 }
 

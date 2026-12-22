@@ -30,3 +30,18 @@
 .notify-playable {
   pointer-events: auto;
 }
+
+/* A toast that stays must not lie on the editor's bars. Where they reach the middle, it goes under them. */
+@media (max-width: 819px) {
+  .notify-stack:has(.notify-stays) {
+    top: calc(max(12px, var(--safe-t)) + var(--ogm-orb-md) + 8px);
+  }
+}
+
+.app-chrome:has(.ogm-board.ev) > .notify-stack:has(.notify-stays) {
+  top: calc(var(--safe-t) + 76px);
+}
+
+.app-chrome:has(.ogm-board.ev[data-size='portrait']) > .notify-stack:has(.notify-stays) {
+  top: calc(var(--safe-t) + 134px);
+}

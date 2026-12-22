@@ -31,6 +31,8 @@ type Options = {
   previewOnly?: boolean;
   source?: ScenerySource;
   frameRef: RefObject<GameFrameController | undefined>;
+  /** Holds the session that runs. */
+  editing: RefObject<StoreApi<EditorSessionState> | undefined>;
   setAdopted: Dispatch<SetStateAction<Adoption | undefined>>;
 };
 
@@ -44,6 +46,7 @@ export function useEditorSession({
   previewOnly = false,
   source,
   frameRef,
+  editing,
   setAdopted,
 }: Options) {
   const [sessionStore, setSessionStore] = useState<StoreApi<EditorSessionState>>();
@@ -165,13 +168,10 @@ export function useEditorSession({
   }, [activeSnapshot, requestOnlySnapshot, previewOnly, branch, gameId, mode, role, source, frameRef, setAdopted]);
 
   useEffect(() => {
-    if (sessionStore === undefined) {
-      setSessionView(undefined);
-      return;
-    }
-    setSessionView(sessionStore.getState());
-    return sessionStore.subscribe((state) => setSessionView(state));
-  }, [sessionStore]);
+    editing.current = sessionStore;
+    setSessionView(sessionStore?.getState());
+    return sessionStore?.subscribe((state) => setSessionView(state));
+  }, [editing, sessionStore]);
 
   return { sessionStore, sessionView, editStartup };
 }

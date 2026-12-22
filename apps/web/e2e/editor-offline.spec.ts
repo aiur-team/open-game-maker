@@ -1,17 +1,62 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { openShell } from './support/editor-shell';
 import { installGameApi } from './support/mock-game-api';
 import { bridgeState } from './support/visibility';
 
 test.use({ serviceWorkers: 'block' });
 
-/** From now on no request reaches the API. The result brings the connection back. */
+/** From now on no request reaches the API, and the browser says so. The result brings the connection back. */
 async function goOffline(page: Page) {
   const offline = (route: Route) => route.abort('internetdisconnected');
   await page.route('**/api/v1/**', offline);
-  return () => page.unroute('**/api/v1/**', offline);
+  await page.context().setOffline(true);
+  return async () => {
+    await page.unroute('**/api/v1/**', offline);
+    await page.context().setOffline(false);
+  };
 }
+
+/** The controls that the words lie on. */
+const covered = (words: Locator) =>
+  words.evaluate((toast) => {
+    const over = toast.getBoundingClientRect();
+    return [...document.querySelectorAll('button, a, input')]
+      .filter((control) => {
+        const under = control.getBoundingClientRect();
+        const isOutside =
+          under.right <= over.left || under.left >= over.right || under.bottom <= over.top || under.top >= over.bottom;
+        return !isOutside && control.checkVisibility({ visibilityProperty: true, opacityProperty: true });
+      })
+      .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+  });
+
+for (const editor of ['today’s', 'the new'])
+  test(`says so on none of the controls of ${editor} editor`, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'sets its own viewports');
+    await page.setViewportSize({ width: 390, height: 844 });
+    if (editor === 'the new') await openShell(page, 'The House of Loki');
+    else {
+      await installAuthRoutes(page, { signedIn: true });
+      await installGameApi(page);
+      await page.goto('/g/game?mode=edit&test');
+    }
+    await expect.poll(() => bridgeState(page)).toBe('ready');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await goOffline(page);
+    await page.getByRole('switch').first().click();
+    const words = page.locator('.notify-stays');
+    await expect(words).toHaveText('Not saved yet');
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1440, 900],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(() => covered(words), { message: `${width}x${height}` }).toEqual([]);
+    }
+  });
 
 test('keeps the changes made while the server is away, says that they are not saved, and saves them later', async ({
   page,
@@ -23,31 +68,32 @@ test('keeps the changes made while the server is away, says that they are not sa
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const dark = page.getByRole('switch', { name: 'Dark' });
   const notSaved = page.locator('.notify-stack').getByText('Not saved yet', { exact: true });
+  const values = () =>
+    api.transactions.map(({ commands: [command] }) => (command?.op === 'set' ? command.value : command?.op));
   await button('Settings').click();
-  await expect(dark).not.toBeChecked();
+  await dark.click();
+  await expect.poll(values).toEqual([true]);
 
   const comeBack = await goOffline(page);
   await dark.click();
   await expect(notSaved).toBeVisible();
-  /* Longer than a few quick tries take. */
-  await page.waitForTimeout(4_000);
+  /* After that long the page reads the design again once it is back online, and it has changed since it was loaded. */
+  await page.waitForTimeout(10_000);
   await expect(notSaved).toBeVisible();
-  await expect(dark).toBeChecked();
-  await button('Undo').click();
   await expect(dark).not.toBeChecked();
-  await button('Redo').click();
+  await button('Undo').click();
   await expect(dark).toBeChecked();
-  expect(api.transactions).toEqual([]);
+  await button('Redo').click();
+  await expect(dark).not.toBeChecked();
+  expect(values()).toEqual([true]);
 
   await comeBack();
-  const values = () =>
-    api.transactions.map(({ commands: [command] }) => (command?.op === 'set' ? command.value : command?.op));
-  await expect.poll(values, { timeout: 15_000 }).toEqual([true, 'reset', true]);
-  expect(api.transactions.map(({ baseRev }) => baseRev)).toEqual([4, 5, 6]);
+  await expect.poll(values, { timeout: 15_000 }).toEqual([true, false, true, false]);
+  expect(api.transactions.map(({ baseRev }) => baseRev)).toEqual([4, 5, 6, 7]);
   await expect(notSaved).toHaveCount(0);
 
   await page.reload();
   await expect.poll(() => bridgeState(page)).toBe('ready');
   await button('Settings').click();
-  await expect(dark).toBeChecked();
+  await expect(dark).not.toBeChecked();
 });
