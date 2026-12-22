@@ -1,10 +1,6 @@
 import type { TouchIcon } from '@ogm/contracts/input';
 import { TOUCH_ICON_SVG } from '@ogm/contracts/touch-icons';
 
-/* The overlay's one look: a dark glass disc, a light rim, and dark ink on the light nub or a count badge. */
-export const SURFACE = 'rgba(0, 0, 0, 0.35)';
-export const RIM = 'rgba(255, 255, 255, 0.6)';
-export const INK = 'rgba(0, 0, 0, 0.7)';
 export const STICK_SIZE = 100;
 export const STICK_TRAVEL = STICK_SIZE / 2;
 export const STICK_NUB_SIZE = 44;
@@ -37,8 +33,7 @@ export function observeClusterClear(
   return observer;
 }
 
-export function createHostButton(document: Document, label: string): HTMLButtonElement {
-  const button = document.createElement('button');
+export function styleHostButton(button: HTMLButtonElement, label: string, surface: string, rim: string): void {
   button.type = 'button';
   button.setAttribute('aria-label', label);
   Object.assign(button.style, {
@@ -47,21 +42,33 @@ export function createHostButton(document: Document, label: string): HTMLButtonE
     padding: '0',
     color: 'white',
     borderRadius: '50%',
-    background: SURFACE,
-    border: `1px solid ${RIM}`,
+    background: surface,
+    border: `1px solid ${rim}`,
     pointerEvents: 'auto',
     touchAction: 'none',
   });
-  return button;
 }
 
-/** One style element per page, however many frames it plays. */
-export function installLandscapeStyle(document: Document): void {
-  if (document.getElementById('ogm-touch-landscape-style')) return;
-  const element = document.createElement('style');
-  element.id = 'ogm-touch-landscape-style';
-  element.textContent = LANDSCAPE_CSS;
-  document.head.append(element);
+/** The corner a floating stick answers in. */
+export function createStickZone(
+  document: Document,
+  action: string,
+  side: 'left' | 'right',
+  zone: { width: number; height: number },
+): HTMLElement {
+  const area = document.createElement('div');
+  area.dataset.ogmStickZone = action;
+  Object.assign(area.style, {
+    position: 'absolute',
+    left: side === 'left' ? '0' : 'auto',
+    right: side === 'right' ? '0' : 'auto',
+    bottom: '0',
+    width: `${zone.width * 100}%`,
+    height: `${zone.height * 100}%`,
+    pointerEvents: 'auto',
+    touchAction: 'none',
+  });
+  return area;
 }
 
 /** The count drawn on a button's corner (potions left); the caller sets its text. */
@@ -91,7 +98,7 @@ export function applyLayout(controls: HTMLElement[], layout: string): void {
   for (const control of controls) control.style.visibility = layout === 'menu' ? 'hidden' : '';
 }
 
-const LANDSCAPE_CSS = `
+export const LANDSCAPE_CSS = `
 [data-ogm-mid-controls] {
   --ogm-mid-ceiling: calc(100% - ${MID_SIZE + MID_TOP_CLEARANCE}px - env(safe-area-inset-top, 0px));
 }

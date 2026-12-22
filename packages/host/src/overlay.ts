@@ -24,8 +24,16 @@ export { actionIcon, actionLabel };
 
 type TouchMode = RigInputMapping['touch'];
 
-const { SURFACE, RIM, INK } = style;
+/* The overlay's one look: a dark glass disc, a light rim, and dark ink on the light nub or a count badge. */
+const SURFACE = 'rgba(0, 0, 0, 0.35)';
+const RIM = 'rgba(255, 255, 255, 0.6)';
+const INK = 'rgba(0, 0, 0, 0.7)';
 
+function createHostButton(document: Document, label: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  style.styleHostButton(button, label, SURFACE, RIM);
+  return button;
+}
 export interface TouchOverlayOptions {
   layer: HTMLElement;
   inputs: GameManifest['inputs'];
@@ -84,13 +92,13 @@ export class TouchOverlay {
       options.coarsePointer ?? (() => this.hostWindow.matchMedia?.('(pointer: coarse)').matches ?? false);
     const refresh = () => this.refreshVisibility();
     this.modality = new OverlayModality(this.now, this.coarsePointer, () => this.deactivate(true), refresh);
-    this.touches = new TouchSurface({
-      layer: options.layer,
-      rect: options.pointerRect ?? (() => options.layer.getBoundingClientRect()),
-      send: (contacts) => this.emit(false, contacts),
-      onOther: () => this.noteKeyboardInput(),
-    });
-    style.installLandscapeStyle(this.hostDocument);
+    this.touches = new TouchSurface(options, this, (contacts) => this.emit(false, contacts));
+    if (!this.hostDocument.getElementById('ogm-touch-landscape-style')) {
+      const styleElement = this.hostDocument.createElement('style');
+      styleElement.id = 'ogm-touch-landscape-style';
+      styleElement.textContent = style.LANDSCAPE_CSS;
+      this.hostDocument.head.append(styleElement);
+    }
     Object.assign(options.layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
     this.hostWindow.addEventListener('keydown', this.onKeydown);
     this.hostDocument.addEventListener('gesturestart', this.preventGesture, { passive: false });
@@ -370,7 +378,7 @@ export class TouchOverlay {
       coarse: this.coarsePointer,
       surface: SURFACE,
       rim: RIM,
-      createButton: (label) => style.createHostButton(this.hostDocument, label),
+      createButton: (label) => createHostButton(this.hostDocument, label),
       track: (button, action, label, onDisabled) => this.trackButtonState(button, action, label, onDisabled),
     });
     this.pointer.setSide(this.touchSide);
@@ -563,18 +571,7 @@ export class TouchOverlay {
     /* Hiding the controls mid-drag drops the capture without a pointerup; the stick still goes back to rest. */
     stick.addEventListener('lostpointercapture', release);
     /* Behind the stick and every button, so a button in the zone still takes its touch first. */
-    const area = this.hostDocument.createElement('div');
-    area.dataset.ogmStickZone = action;
-    Object.assign(area.style, {
-      position: 'absolute',
-      left: side === 'left' ? '0' : 'auto',
-      right: side === 'right' ? '0' : 'auto',
-      bottom: '0',
-      width: `${zone.width * 100}%`,
-      height: `${zone.height * 100}%`,
-      pointerEvents: 'auto',
-      touchAction: 'none',
-    });
+    const area = style.createStickZone(this.hostDocument, action, side, zone);
     area.addEventListener('pointerdown', (event) => start(event, area));
     area.addEventListener('pointermove', (event) => {
       if (event.pointerId === pointerId && this.shown(stick)) move(event);
@@ -690,7 +687,7 @@ export class TouchOverlay {
     declaration?: NonNullable<GameManifest['inputs']['controls']>[string]['buttons'][number],
   ): HTMLButtonElement {
     const label = declaration?.label ?? actionLabel(action);
-    const button = style.createHostButton(this.hostDocument, label);
+    const button = createHostButton(this.hostDocument, label);
     button.dataset.action = action;
     if (declaration) {
       button.dataset.behavior = declaration.behavior;
