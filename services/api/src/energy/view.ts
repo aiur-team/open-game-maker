@@ -157,6 +157,23 @@ export function energyLevel(snapshot: EnergySnapshot): EnergyLevel {
   return ring(snapshot).level;
 }
 
+// Players see which provider a reading is from, never which host login: `claude:kim` is `claude:1` to them.
+export function withoutLogins(snapshot: EnergySnapshot): EnergySnapshot {
+  const seen = new Map<string, number>();
+  const readings = snapshot.readings.map((reading) => {
+    const { provider, account, label } = reading;
+    if (!account) return reading;
+    const n = (seen.get(provider) ?? 0) + 1;
+    seen.set(provider, n);
+    return {
+      ...reading,
+      id: `${provider}:${n}`,
+      label: label.endsWith(` ${account}`) ? `${label.slice(0, -account.length)}${n}` : label,
+    };
+  });
+  return { ...snapshot, readings };
+}
+
 export function playerView(snapshot: EnergySnapshot, preference: EnergyPreference): EnergyView {
   return {
     level: energyLevel(snapshot),
@@ -183,7 +200,7 @@ export function playerView(snapshot: EnergySnapshot, preference: EnergyPreferenc
     }),
     sources: snapshot.readings
       .filter(({ kind }) => kind !== 'cap')
-      .map(({ id, label, usedPercent, resetsAt, basis, observedAt, stale }) => ({
+      .map(({ id, label, usedPercent, resetsAt, basis, observedAt, stale, window }) => ({
         id,
         label,
         usedPercent,
@@ -191,6 +208,7 @@ export function playerView(snapshot: EnergySnapshot, preference: EnergyPreferenc
         basis,
         observedAt,
         stale,
+        ...(window ? { window } : {}),
       })),
   };
 }
@@ -198,6 +216,7 @@ export function playerView(snapshot: EnergySnapshot, preference: EnergyPreferenc
 // Old workers parse the v1 bundle strictly. Encode the reason as a reserved source rather than changing its shape.
 export function jobEnergyView(snapshot: EnergySnapshot, preference: EnergyPreference): EnergyView {
   const view = playerView(snapshot, preference);
+  for (const source of view.sources) delete source.window;
   const binding = ring(snapshot).binding;
   if (binding) {
     view.sources.push({

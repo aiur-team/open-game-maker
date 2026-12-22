@@ -20,9 +20,13 @@ const options = [
   { backend: 'codex', models: ['gpt-6.1-terra'], efforts },
 ];
 
-async function setup(labels: string[], routesRead: () => Promise<unknown> = async () => ({ observed_at: at, routes })) {
+async function setup(
+  labels: string[],
+  routesRead: () => Promise<unknown> = async () => ({ observed_at: at, routes }),
+  config: Partial<ReturnType<typeof makeDeps>['config']> = {},
+) {
   const deps = makeDeps();
-  deps.config.instanceOwnerId = owner;
+  Object.assign(deps.config, { instanceOwnerId: owner, ...config });
   deps.db
     .insert(schema.games)
     .values({
@@ -115,6 +119,26 @@ it('fails closed when the labels cannot be written or the routes read', async ()
   expect((await unread.put(value)).status).toBe(503);
   expect(await (await unread.get()).json()).toMatchObject({ value: null, options: null });
   expect(unread.ticketModelWriter).not.toHaveBeenCalled();
+});
+
+// aiur is off in production, and the Ticket tab hid the control for as long as only aiur could list the models.
+it("sets the ticket's model from this host's own routes while aiur is off, and stays off without any", async () => {
+  const aiur = async () => {
+    throw new Error('aiur called');
+  };
+  const agentRoutes = [{ backend: 'claude', account: 'login-a', model: 'opus-5-6', ranked: true }];
+  const { get, put, ticketModelWriter } = await setup(['model:low'], aiur, { aiurEnabled: false, agentRoutes });
+  const value = { backend: 'claude', model: 'opus-5-6', effort: 'high' };
+  expect((await put(value)).status).toBe(200);
+  expect(ticketModelWriter).toHaveBeenCalledWith('fixture/shared', '12', ['model:claude-opus-5-6', 'model:high']);
+  const text = await (await get()).text();
+  expect(JSON.parse(text)).toMatchObject({ value, editable: true, options: [{ models: ['opus-5-6'] }] });
+  expect(text).not.toContain('login-a');
+
+  const off = await setup(['model:low'], aiur, { aiurEnabled: false });
+  expect(await (await off.get()).json()).toMatchObject({ source: 'off', options: null, editable: false });
+  expect((await off.put(value)).status).toBe(409);
+  expect(off.ticketModelWriter).not.toHaveBeenCalled();
 });
 
 it('replaces the ticket model labels with the pick, and refuses one aiur does not list', async () => {

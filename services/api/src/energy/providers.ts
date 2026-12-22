@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import type { EnergyBasis, EnergyResource } from '@ogm/contracts';
+import type { EnergyBasis, EnergyResource, EnergyWindowName } from '@ogm/contracts';
 import { CapacityViewSchema, type CapacityView } from '@ogm/aiur-client';
 
 import { safeMicro, usdToMicro } from '../budget/micro.js';
@@ -21,11 +21,11 @@ export type ProviderReading = {
   spentMicroUsd: number | null;
   capMicroUsd: number | null;
   falCalls?: FalCall[]; // fal's booked calls, for Resources by context (#3050)
-  // The player-facing service this reading stands for, if any.
-  service?: 'voice';
+  service?: 'voice'; // The player-facing service this reading stands for, if any.
   // A quota's raw count, for admins (ElevenLabs characters).
   amount?: { unit: 'characters'; used: number; limit: number };
   account?: string | null;
+  window?: EnergyWindowName;
   reason?: string | null;
   detail?: string | null;
   capacityState?: EnergyResource['state'];

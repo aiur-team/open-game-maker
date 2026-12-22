@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 import { readEnergySnapshot } from '../../src/energy/source.js';
-import { energyLevel, playerView } from '../../src/energy/view.js';
+import { energyLevel, jobEnergyView, playerView } from '../../src/energy/view.js';
 import { hostProviderReadings, usageWatchReadings } from '../../src/energy/usage-watch.js';
-import { worked, ZONE } from '../budget/fixture.js';
+import { asUser, makeApp } from '../helpers.js';
+import { ids, worked, ZONE } from '../budget/fixture.js';
 
 // With aiur's daemons stopped, Resources showed every Codex and Claude source as unknown (2026-12-18). The host's
 // hourly usage watch already reads both Claude logins and Codex; Resources reads its state file instead of aiur.
@@ -88,6 +89,46 @@ describe('usage watch readings', () => {
       usageWatchReadings(stateFile({ codex: { used: 1, reset: null, at: '2026-12-18T19:00:02Z' } }), at),
     ).toBeNull();
   });
+});
+
+// The readings name their account, not their window (`claude:login-a`), so Resources could not tell they are weekly: the
+// cards lost their period and every game's Minerals share read as unknown (#2158).
+it('says each reading is a weekly one, except to old workers, whose bundle takes no new field', async () => {
+  const readings = { read: async () => usageWatchReadings(stateFile(state), at)! };
+  const snapshot = await readEnergySnapshot({ db: worked().db, zone: ZONE, readings, netlifyLog: null }, at);
+  expect(playerView(snapshot, 'balanced').sources.map(({ window }) => window)).toEqual(['week', 'week', 'week']);
+  expect(snapshot.resources.find(({ id }) => id === 'claude/login-a')).toMatchObject({ window: 'week' });
+  const job = jobEnergyView(snapshot, 'balanced').sources;
+  expect(job.filter((source) => 'window' in source)).toEqual([]);
+  // The bundle still names the login its binding names, so a worker can match the two.
+  expect(job.map(({ id }) => id)).toContain('claude:login-b');
+});
+
+// The logins are the operator's own accounts; any signed-in player can read their Energy.
+it('never names a host login to a player, on a read or a save, and still names it to an admin', async () => {
+  const deps = worked();
+  deps.registry.energyReadings = { read: async () => usageWatchReadings(stateFile(state), at)! };
+  const { app } = await makeApp(deps);
+  const saved = {
+    method: 'PUT',
+    headers: { ...asUser(ids.creator), 'content-type': 'application/json' },
+    body: JSON.stringify({ preference: 'best' }),
+  };
+  for (const response of [
+    await app.request('/api/v1/energy', { headers: asUser(ids.creator) }),
+    await app.request('/api/v1/energy/preference', saved),
+  ]) {
+    const text = await response.text();
+    expect(response.status).toBe(200);
+    expect(text).not.toContain('login-');
+    expect(JSON.parse(text).sources.map((source: { id: string; label: string }) => [source.id, source.label])).toEqual([
+      ['codex:1', 'Codex'],
+      ['claude:1', 'Claude 1'],
+      ['claude:2', 'Claude 2'],
+    ]);
+  }
+  const admin = await app.request('/api/v1/energy/admin', { headers: asUser(ids.admin) });
+  expect(await admin.text()).toContain('claude/login-a');
 });
 
 describe('provider readings with the usage watch', () => {

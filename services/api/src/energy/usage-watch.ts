@@ -64,6 +64,8 @@ export function usageWatchReadings(path: string, now: Date): ProviderReading[] |
       spentMicroUsd: null,
       capMicroUsd: null,
       account,
+      // The job reads each login's seven-day window and Codex's weekly one.
+      window: 'week',
     };
   });
 }

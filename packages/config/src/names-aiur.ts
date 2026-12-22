@@ -10,4 +10,10 @@ export const OGM_AIUR_ENV_NAMES: readonly EnvName[] = [
     kind: 'bool',
     doc: 'talk to the aiur daemons (default false until aiur V1; off starts no aiur poller)',
   },
+  {
+    name: 'OGM_AGENT_ROUTES',
+    unit: 'api',
+    kind: 'string',
+    doc: "models a launcher that follows a ticket's model labels can run while aiur is off: backend[@account][:class],...",
+  },
 ];

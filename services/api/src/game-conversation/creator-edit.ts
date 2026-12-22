@@ -1,3 +1,4 @@
+import { creatorDefaultLabels } from '@ogm/builder';
 import { and, eq } from 'drizzle-orm';
 import { schema, type Db } from '@ogm/db';
 import { z } from 'zod';
@@ -120,7 +121,8 @@ export async function fileCreatorEdit(
     const filing = {
       title: title.slice(0, 200),
       body: issueBody(turn, view, origin),
-      labels: [`game:${game.slug}`, ...LABELS],
+      // The creator's Settings default (#2158), as the builder files it on a job's tickets.
+      labels: [`game:${game.slug}`, ...LABELS, ...creatorDefaultLabels(deps.db, { creatorId: turn.userId }, LABELS)],
     };
     // The runner files once per turn: a create whose acknowledgment was lost is found by its marker on the retry,
     // never posted twice (#3432).

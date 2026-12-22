@@ -36,8 +36,9 @@ export const AgentDefaultsView = z
     value: AgentDefault.nullable(),
     // null: aiur's configured routes could not be read, so no choice can be offered.
     options: z.array(AgentOption).nullable(),
-    // 'off': aiur is switched off, so no new-ticket default applies and the row is hidden.
-    source: z.literal('off').optional(),
+    // Where the options come from: unset is aiur's config, 'host' this host's OGM_AGENT_ROUTES while aiur is off. 'off'
+    // is aiur off with no such list: no new-ticket default applies and the row is hidden.
+    source: z.enum(['off', 'host']).optional(),
   })
   .strict();
 
@@ -53,6 +54,30 @@ export const TicketAgentView = z
     // false for a reader who may see the ticket but not change it (a review admin who is not the game's editor).
     editable: z.boolean(),
     source: z.literal('off').optional(),
+  })
+  .strict();
+
+// Admins only: the routes work runs on, in order, each with what is left of its login (#2158).
+export const AgentPriorityView = z
+  .object({
+    // null: nothing could list the routes.
+    routes: z
+      .array(
+        z
+          .object({
+            backend: z.string().min(1),
+            account: z.string().min(1).nullable(),
+            // The class the route is pinned to; null when it takes any.
+            model: z.string().min(1).nullable(),
+            leftPercent: z.number().min(0).max(100).nullable(),
+            // The monthly plan an admin entered for this provider; null until one is.
+            planUsdPerMonth: z.number().min(0).nullable(),
+          })
+          .strict(),
+      )
+      .nullable(),
+    // Who owns the order: aiur's config, this host's OGM_AGENT_ROUTES, or nobody (aiur off and no list set).
+    source: z.enum(['aiur', 'host', 'off']),
   })
   .strict();
 
@@ -97,3 +122,4 @@ export type AgentDefault = z.infer<typeof AgentDefault>;
 export type AgentOption = z.infer<typeof AgentOption>;
 export type AgentDefaultsView = z.infer<typeof AgentDefaultsView>;
 export type TicketAgentView = z.infer<typeof TicketAgentView>;
+export type AgentPriorityView = z.infer<typeof AgentPriorityView>;

@@ -19,11 +19,12 @@ import { listCurrentGameEditorGames } from '../games/authorize.js';
 import { adminResources, memberResources } from './contexts.js';
 import { AIUR_OFF, aiurOff, refuseAiurOff } from '../app/aiur-switch.js';
 import { agentOptions, offered, readAgentDefault, writeAgentDefault } from './agent-defaults.js';
+import { agentPriority, agentRoutesOff } from './agent-routes.js';
 import { scheduleEnergyReminder } from './reminders.js';
 import { readHistory } from './samples.js';
 import { readEnergySnapshot } from './source.js';
 import { readPreference, writeCaps, writeLimits, writePreference } from './store.js';
-import { adminView, playerView } from './view.js';
+import { adminView, playerView, withoutLogins } from './view.js';
 import { weeklyJobs } from '../budget/weekly-jobs.js';
 
 function snapshot(c: Context<ApiBindings>) {
@@ -43,7 +44,7 @@ async function admin(c: Context<ApiBindings>, userId: string) {
 async function creatorView(c: Context<ApiBindings>, userId: string, preference: Parameters<typeof playerView>[1]) {
   const deps = c.get('deps');
   const weekly = weeklyJobs(deps.db, userId, new Date(), deps.config.resetZoneDefault);
-  const view = playerView(await snapshot(c), preference);
+  const view = playerView(withoutLogins(await snapshot(c)), preference);
   const remaining = weekly.remaining;
   return {
     ...view,
@@ -61,6 +62,8 @@ function platformAdmin(c: Context<ApiBindings>) {
   requireAuthorization(authorize(actor, 'admin.budget.set'));
   return actor;
 }
+
+const listedBy = (deps: Parameters<typeof aiurOff>[0]) => (aiurOff(deps) ? { source: 'host' as const } : {});
 
 const routes = new Hono<ApiBindings>()
   .get('/', async (c) => {
@@ -114,23 +117,29 @@ const routes = new Hono<ApiBindings>()
   // The model, class and effort a creator's new tickets run on (#2158), with what aiur's config offers.
   .get('/agent-defaults', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
-    const { db, registry } = c.get('deps');
+    const deps = c.get('deps');
     c.header('Cache-Control', 'private, no-store');
-    const value = readAgentDefault(db, actor.userId);
-    // With aiur off nothing lists the model routes, so the web hides the row.
-    if (aiurOff(c.get('deps'))) return c.json({ value, options: null, ...AIUR_OFF });
-    return c.json({ value, options: await agentOptions(registry.coreAiurClient) });
+    const value = readAgentDefault(deps.db, actor.userId);
+    // Nothing lists the model routes, so the web hides the row.
+    if (agentRoutesOff(deps)) return c.json({ value, options: null, ...AIUR_OFF });
+    return c.json({ value, options: await agentOptions(deps), ...listedBy(deps) });
   })
   .put('/agent-defaults', async (c) => {
     const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
     const value = await parseBody(c, AgentDefault);
-    const { db, registry } = c.get('deps');
-    refuseAiurOff(c.get('deps'));
-    const options = await agentOptions(registry.coreAiurClient);
+    const deps = c.get('deps');
+    if (agentRoutesOff(deps)) refuseAiurOff(deps);
+    const options = await agentOptions(deps);
     if (options === null) throw new HttpError(503, 'model_routes_unavailable');
     if (!offered(options, value)) throw new HttpError(422, 'model_not_offered');
-    writeAgentDefault(db, actor.userId, value, new Date());
-    return c.json({ value, options });
+    writeAgentDefault(deps.db, actor.userId, value, new Date());
+    return c.json({ value, options, ...listedBy(deps) });
+  })
+  // The order work picks its model in, for admins: it names host logins and plan costs (#2158).
+  .get('/agent-priority', async (c) => {
+    platformAdmin(c);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(await agentPriority(c.get('deps'), await snapshot(c)));
   })
   // Remind me on the Limit reached sheet (#2255): one inbox and push notice at the reset the refusal named.
   .post('/reminders', async (c) => {

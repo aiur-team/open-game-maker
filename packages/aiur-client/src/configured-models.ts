@@ -11,6 +11,8 @@ export const ConfiguredModelRoutesSchema = z.object({
       model: z.string().nullable(),
       effort: z.string().nullable(),
       source: z.string(),
+      // The host logins behind the route, in order. For admins only: a creator's view must drop them.
+      accounts: z.array(z.object({ name: z.string().min(1) })).optional(),
     }),
   ),
 });

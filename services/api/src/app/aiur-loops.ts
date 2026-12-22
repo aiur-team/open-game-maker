@@ -1,7 +1,15 @@
 // The API's aiur loops (feed consumers, decision waits, review delivery, Executor notify, usage reconciler). Intake
 // starts through the work dispatch, which runs it in github mode even with aiur off (#3428).
 // With aiur switched off none of them starts, so a stopped daemon logs no poll error (#3427).
+import { parseAgentRoutes } from '../energy/agent-routes.js';
+
 type Loop = { stop(): unknown };
+
+// The switch, and what this host's launcher runs while it is off (#2158).
+export const aiurConfig = (env: { OGM_AIUR_ENABLED: boolean; OGM_AGENT_ROUTES?: string }) => ({
+  aiurEnabled: env.OGM_AIUR_ENABLED,
+  agentRoutes: parseAgentRoutes(env.OGM_AGENT_ROUTES),
+});
 
 export function startAiurLoops<T extends Record<string, () => Loop>>(
   enabled: boolean,

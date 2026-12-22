@@ -74,6 +74,8 @@ export interface AppDeps {
     commandPollMs?: number;
     // false: aiur is switched off (OGM_AIUR_ENABLED); unset keeps the aiur paths, as tests build deps without it.
     aiurEnabled?: boolean;
+    // The routes the work launcher follows while aiur is off (OGM_AGENT_ROUTES); null or unset offers no model choice.
+    agentRoutes?: import('../energy/agent-routes.js').AgentRoute[] | null;
     // How long an open design Command waits for the player before its provisional default answers it.
     designDefaultMs: number;
     // How many queued product questions put a voice-session entry in the creator's inbox (#612); 5 when unset.

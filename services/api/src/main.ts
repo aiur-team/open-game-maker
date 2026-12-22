@@ -19,7 +19,7 @@ import { migrate, openDb } from '@ogm/db';
 import { skillPack } from '@ogm/game-repo-template';
 
 import { createApp } from './app/app.js';
-import { aiurEndpoint, aiurFleet, every, startAiurLoops } from './app/aiur-loops.js';
+import { aiurConfig, aiurEndpoint, aiurFleet, every, startAiurLoops } from './app/aiur-loops.js';
 import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
 import { identitySyncConfig, loadApiEnv } from './app/env.js';
@@ -151,7 +151,7 @@ const deps: AppDeps = {
     builderWorkspacesRoot: env.OGM_BUILDER_WORKSPACES_ROOT,
     chatPollMs: env.OGM_CHAT_POLL_MS,
     commandPollMs: env.OGM_COMMAND_POLL_MS,
-    aiurEnabled: aiurOn,
+    ...aiurConfig(env),
     designDefaultMs: env.OGM_DESIGN_DEFAULT_MS,
     voiceQuestionsAt: env.OGM_VOICE_QUESTIONS_AT,
     analyticsRetentionDays: env.OGM_ANALYTICS_RETENTION_DAYS,

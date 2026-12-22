@@ -167,6 +167,22 @@ it("files one ticket for the owner's change request with his words, the view and
   expect((create.mock.calls[1] as unknown as [string, { body: string }])[1].body).not.toContain('Still:');
 });
 
+// Chat files most tickets while aiur is off, and it filed them without the model its creator picked (#2158).
+it("files the ticket with the creator's Settings model, keeping the mock's own effort", async () => {
+  const { deps, post, create } = await setup();
+  deps.db
+    .insert(schema.agentDefaults)
+    .values({ userId: owner, backend: 'claude', model: 'opus-5-6', effort: 'high', updatedAt: '2026-12-22T00:00:00Z' })
+    .run();
+  await post(conversation, { requestId: 'ask-1', message: 'Change this map' });
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    'example/games',
+    expect.objectContaining({
+      labels: ['game:demo', 'lane:creator-edit', 'phase:mock', 'model:low', 'model:claude-opus-5-6'],
+    }),
+  );
+});
+
 it('raises one card per live generation with a still and the live link, and a newer generation supersedes it', async () => {
   const { app, deps, post, generate, capture, deliver, notify, live } = await setup();
   await post(conversation, { requestId: 'ask-1', message: 'Change this map' });

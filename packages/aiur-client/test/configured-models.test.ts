@@ -32,7 +32,14 @@ describe('configured model routes', () => {
     expect(result).toEqual({
       observed_at: snapshot.observed_at,
       routes: [
-        { position: 1, backend: 'codex', model: 'gpt-5.5', effort: 'high', source: 'agent.priority' },
+        {
+          position: 1,
+          backend: 'codex',
+          model: 'gpt-5.5',
+          effort: 'high',
+          source: 'agent.priority',
+          accounts: [{ name: 'private-account' }],
+        },
         { position: 2, backend: 'claude', model: 'sonnet', effort: null, source: 'agent.priority' },
         { position: 3, backend: 'other', model: null, effort: null, source: 'agent.routing' },
       ],

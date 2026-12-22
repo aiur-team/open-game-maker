@@ -1,7 +1,8 @@
 import { AgentEffort, AgentName, type AgentDefault, type AgentOption } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import type { AiurClient } from '@ogm/aiur-client';
 import { eq } from 'drizzle-orm';
+
+import { agentRoutes } from './agent-routes.js';
 
 // A creator's account-wide model, class and effort for new tickets (#2158); null until they pick one.
 export function readAgentDefault(db: Db, userId: string): AgentDefault | null {
@@ -17,18 +18,13 @@ export function writeAgentDefault(db: Db, userId: string, value: AgentDefault, n
     .run();
 }
 
-// What aiur's config lists, per backend in priority order: its classes, and the effort labels aiur accepts for any
-// backend. null when no aiur is configured or it cannot answer.
-export async function agentOptions(client: AiurClient | null): Promise<AgentOption[] | null> {
-  if (!client) return null;
-  let routes;
-  try {
-    ({ routes } = await client.configuredModelRoutes(AbortSignal.timeout(5000)));
-  } catch {
-    return null;
-  }
+// What the configured routes offer, per backend in priority order: its classes, and the effort labels any backend
+// accepts. null when the routes cannot be read.
+export async function agentOptions(deps: Parameters<typeof agentRoutes>[0]): Promise<AgentOption[] | null> {
+  const routes = await agentRoutes(deps);
+  if (!routes) return null;
   const byBackend = new Map<string, AgentOption>();
-  for (const route of [...routes].sort((a, b) => a.position - b.position)) {
+  for (const route of routes) {
     // A name aiur could not take back as a label is not offered.
     if (!AgentName.safeParse(route.backend).success) continue;
     const option = byBackend.get(route.backend) ?? {

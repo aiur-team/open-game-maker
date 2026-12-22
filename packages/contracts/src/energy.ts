@@ -43,6 +43,8 @@ export const EnergySource = z
     // When the provider last measured it; with `stale` the age is shown and the share is unknown.
     observedAt: IsoTime.nullable(),
     stale: z.boolean(),
+    // The allowance window it covers, when the reader knows it; aiur's readings name theirs in the id.
+    window: EnergyWindowName.optional(),
   })
   .strict();
 
@@ -122,6 +124,7 @@ export const EnergyResource = z
     openHolds: z.number().int().nonnegative().optional(),
     reservePercent: Percent.optional(),
     projectedPercent: Percent.optional(),
+    window: EnergyWindowName.optional(),
   })
   .strict();
 

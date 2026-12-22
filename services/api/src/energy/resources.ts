@@ -40,7 +40,15 @@ type Fields = Omit<EnergyResource, 'left' | 'ageMs' | 'state' | 'range' | 'accou
   Partial<
     Pick<
       EnergyResource,
-      'range' | 'account' | 'state' | 'reason' | 'detail' | 'openHolds' | 'reservePercent' | 'projectedPercent'
+      | 'range'
+      | 'account'
+      | 'state'
+      | 'reason'
+      | 'detail'
+      | 'openHolds'
+      | 'reservePercent'
+      | 'projectedPercent'
+      | 'window'
     >
   >;
 
@@ -107,6 +115,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
     resetsAt: reading.resetsAt,
     observedAt: reading.observedAt,
     freshness: reading.capacityFreshness === 'partial' ? 'fresh' : freshness(reading),
+    ...(reading.window ? { window: reading.window } : {}),
   };
   const capacityFields = reading.capacityState
     ? {
