@@ -64,6 +64,8 @@ export function useTrackPlayer(tracks: readonly AssetBrowserItem[]) {
     });
   };
 
+  const stop = () => player.current?.pause();
+
   const update = (patch: Partial<TrackPlayback>) => {
     setPlayback((current) => current && { ...current, ...patch });
   };
@@ -84,7 +86,7 @@ export function useTrackPlayer(tracks: readonly AssetBrowserItem[]) {
       }}
     />
   );
-  return { audio, playback, toggle };
+  return { audio, playback, toggle, stop };
 }
 
 /** A track's waveform, coloured up to where it is playing. One that isn't in the item loads when the row shows. */
@@ -92,10 +94,12 @@ export function TrackWaveform({
   item,
   playback,
   loadWaveform,
+  className = 'asset-browser-track-wave',
 }: {
   item: AssetBrowserItem;
   playback?: TrackPlayback;
   loadWaveform?: AssetBrowserWaveformLoader;
+  className?: string;
 }) {
   const { waveform, waveformUrl } = item.audio ?? {};
   return !waveform && waveformUrl && loadWaveform ? (
@@ -105,13 +109,10 @@ export function TrackWaveform({
       load={loadWaveform}
       progress={playback?.progress}
       playing={playback?.playing}
+      className={className}
     />
   ) : (
-    <CatalogueWaveform
-      peaks={waveform ?? emptyWaveform}
-      progress={playback?.progress}
-      className="asset-browser-track-wave"
-    />
+    <CatalogueWaveform peaks={waveform ?? emptyWaveform} progress={playback?.progress} className={className} />
   );
 }
 
@@ -120,11 +121,13 @@ function RemoteTrackWaveform({
   load,
   progress,
   playing,
+  className,
 }: {
   url: string;
   load: AssetBrowserWaveformLoader;
   progress?: number;
   playing?: boolean;
+  className: string;
 }) {
   const row = useRef<HTMLSpanElement>(null);
   const [visible, setVisible] = useState(false);
@@ -166,7 +169,7 @@ function RemoteTrackWaveform({
   }, [load, shouldLoad, url]);
   return (
     <span ref={row}>
-      <CatalogueWaveform peaks={peaks ?? emptyWaveform} progress={progress} className="asset-browser-track-wave" />
+      <CatalogueWaveform peaks={peaks ?? emptyWaveform} progress={progress} className={className} />
     </span>
   );
 }

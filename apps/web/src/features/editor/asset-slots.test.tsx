@@ -2,13 +2,10 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ControlDecl, DesignDoc } from '@ogm/contracts/browser';
-import { apply } from '@ogm/design-log/browser';
 
-import type { TransactionBody } from './api';
 import { controlContext, Inspector } from './Inspector';
 import { panelChanges } from './panel-changes';
-import { createEditorSession } from './session';
-import { snapshot } from './session-test-fixtures';
+import { designServer } from './session-test-fixtures';
 import { createIntent } from './transactions';
 
 afterEach(cleanup);
@@ -52,33 +49,9 @@ describe('the value of an asset slot', () => {
 describe('undo and Revert for a pool', () => {
   const shipped = design({ 'music.floors': [night], 'music.boss': night });
 
-  /** A session on a server that applies each change and answers with its undo, as the design API does. */
   function editor() {
-    let saved = shipped;
-    let rev = 4;
-    const overrides = new Map<string, unknown>();
-    const postTransaction = vi.fn(async (body: TransactionBody) => {
-      const inverseCommands = body.commands.map((command) => {
-        if (command.op === 'invoke') throw new Error('unexpected invoke');
-        const { control, targets } = command;
-        const inverse = overrides.has(control)
-          ? { op: 'set' as const, control, targets, value: overrides.get(control) }
-          : { op: 'reset' as const, control, targets };
-        if (command.op === 'set') overrides.set(control, command.value);
-        else overrides.delete(control);
-        return inverse;
-      });
-      saved = apply(saved, body.patches);
-      return { ok: true as const, rev: ++rev, inverseCommands };
-    });
-    const applyDesign = vi.fn();
-    const store = createEditorSession({
-      sessionId: 'session-a',
-      leaseToken: 8,
-      snapshot: { ...snapshot(), doc: shipped },
-      api: { postTransaction, getSnapshot: async () => ({ ...snapshot(rev), doc: saved }) },
-      applyDesign,
-    });
+    const server = designServer(shipped);
+    const { store } = server;
     const pool = () => store.getState().doc.globals['music.floors'];
     const set = (value: unknown) =>
       store
@@ -90,7 +63,7 @@ describe('undo and Revert for a pool', () => {
             'Change music',
           ),
         );
-    return { store, applyDesign, pool, set, saved: () => saved.globals['music.floors'] };
+    return { ...server, pool, set, saved: () => server.saved().globals['music.floors'] };
   }
 
   it('takes back an added album and an emptied pool one change at a time', async () => {
