@@ -1,12 +1,16 @@
 """Kevin, 2026-11-21: every trailer must be exciting and dynamic and show the game's full variety. These tests pin the
 rules that make the scripts enforce that, without needing ffmpeg."""
+import contextlib
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from assemble import CutError, check_frame, overlay_filter, timeline, video_filter  # noqa: E402
-from selfcheck import cuts_seen, frozen_spans, plan_report  # noqa: E402
+import assemble  # noqa: E402
+from selfcheck import cuts_seen, frozen_spans, plan_report, video_report  # noqa: E402
 from trailer_music import music_segments  # noqa: E402
 
 
@@ -79,6 +83,95 @@ class Framing(unittest.TestCase):
     def test_a_pan_keeps_its_size(self):
         with self.assertRaises(CutError):
             check_frame({"id": "x", "crop": [0, 0, 960, 540], "crop_to": [0, 0, 640, 360]}, (1280, 720))
+
+
+@contextlib.contextmanager
+def mocked_assembly(**extra):
+    """Run assemble() with every ffmpeg call and finished-file step stubbed; yields (run mock, output path)."""
+    with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as stack:
+        run = stack.enter_context(patch.object(assemble, "run"))
+        for name in ("render_bed", "check_music_duration"):
+            stack.enter_context(patch.object(assemble, name))
+        for name in ("music_record", "frame_record"):
+            stack.enter_context(patch.object(assemble, name, return_value={}))
+        stack.enter_context(patch.object(assemble.Path, "replace"))
+        mocks = {name: stack.enter_context(patch.object(assemble, name, **kw)) for name, kw in extra.items()}
+        yield run, Path(tmp) / "trailer-test.mp4", mocks
+
+
+class Transitions(unittest.TestCase):
+    def test_dissolves_keep_the_beat_grid_and_request_outgoing_handles(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}, shot(2, 4)])
+        frames = assemble.frame_plan(p, timeline(p), 30)
+        self.assertEqual(frames, [
+            {"start": 0, "length": 60, "tail": 9, "transition": 0},
+            {"start": 60, "length": 60, "tail": 0, "transition": 9},
+            {"start": 120, "length": 60, "tail": 0, "transition": 0},
+        ])
+        graph = assemble.transition_filter(frames, 30)
+        self.assertIn("xfade=transition=fade:duration=0.300000:offset=2.000000", graph)
+        self.assertIn("concat=n=2:v=1:a=0", graph)
+
+    def test_transition_frames_must_fit_the_incoming_shot(self):
+        for value in (-1, 1, 1.5, True, 60, 61):
+            with self.subTest(value=value):
+                p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": value}])
+                with self.assertRaises(CutError):
+                    assemble.frame_plan(p, timeline(p), 30)
+        p = plan([{**shot(0, 4), "transition_frames": 2}, shot(1, 4)])
+        with self.assertRaises(CutError):
+            assemble.frame_plan(p, timeline(p), 30)
+
+    def test_short_source_is_rejected_instead_of_truncating_the_edit(self):
+        with patch.object(assemble.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stdout = '{"streams":[{"nb_read_frames":"68"}]}'
+            with self.assertRaisesRegex(CutError, "68.*69"):
+                assemble.check_segment_frames(Path("take.mp4"), 69)
+
+    def test_assembler_uses_the_transition_and_keeps_nominal_duration(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}])
+        with mocked_assembly(check_segment_frames={}) as (run, out, mocks):
+            result = assemble.assemble(p, Path("."), out)
+        commands = [call.args[0] for call in run.call_args_list]
+        transition = next(cmd for cmd in commands if "-filter_complex" in cmd and "[vout]" in cmd)
+        self.assertIn("duration=0.300000:offset=2.000000", transition[transition.index("-filter_complex") + 1])
+        self.assertEqual([call.args[1] for call in mocks["check_segment_frames"].call_args_list], [69, 60, 120])
+        self.assertTrue(transition[-1].endswith("finished.mp4"))
+        self.assertIn("2:a", transition)
+        self.assertEqual(result["seconds"], 4.0)
+        self.assertEqual(result["cuts"], [2.0])
+
+    def test_pan_reaches_its_end_before_the_extra_frames(self):
+        p = plan([{**shot(0, 4), "crop": [0, 0, 960, 540], "crop_to": [20, 0, 960, 540]},
+                  {**shot(1, 4), "transition_frames": 9}])
+        with mocked_assembly(check_segment_frames={}) as (run, out, _):
+            assemble.assemble(p, Path("."), out)
+        first = run.call_args_list[0].args[0]
+        crop = first[first.index("-vf") + 1]
+        self.assertTrue(crop.startswith("fps=30,crop="))
+        self.assertIn("min(n\\,59)/59", crop)
+        self.assertEqual(first[first.index("-frames:v") + 1], "69")
+
+    def test_short_source_stops_before_the_join(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}])
+        with mocked_assembly(check_segment_frames={"side_effect": CutError("short")}) as (run, out, _):
+            with self.assertRaises(CutError):
+                assemble.assemble(p, Path("."), out)
+        self.assertEqual(run.call_count, 1)
+
+    def test_transitions_do_not_move_cue_delays(self):
+        incoming = {**shot(1, 3), "cues": [{"t": 0.25, "file": "cue.wav"}]}
+        music = [{"file": "m.wav", "bpm": 137, "beats": 7}]
+        graphs = []
+        for transition in (0, 9):
+            p = plan([shot(0, 4), {**incoming, "transition_frames": transition}], music=music)
+            with mocked_assembly(check_segment_frames={}) as (run, out, _):
+                assemble.assemble(p, Path("."), out)
+            command = next(call.args[0] for call in run.call_args_list if "[aout]" in call.args[0])
+            graphs.append(command[command.index("-filter_complex") + 1])
+        self.assertEqual(graphs[0], graphs[1])
+        self.assertIn(f"adelay={round((53 / 30 + 0.25) * assemble.SAMPLE_RATE)}S", graphs[0])
 
 
 class Variety(unittest.TestCase):
@@ -196,6 +289,67 @@ class Video(unittest.TestCase):
     def test_a_cut_must_change_the_picture(self):
         self.assertEqual(cuts_seen([1.0, 2.0], [1.02], 30), 0.5)
         self.assertEqual(cuts_seen([1.0, 2.0], [1.0, 2.05], 30), 1.0)
+
+    def test_only_hard_cuts_are_required_in_the_scene_detector(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}, shot(2, 4)])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stderr = "showinfo pts_time:4.0"
+            report, failures = video_report(Path("trailer.mp4"), p)
+        self.assertEqual(report["cuts_seen"], 1.0)
+        self.assertEqual(failures, [])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stderr = "showinfo pts_time:2.0"
+            report, failures = video_report(Path("trailer.mp4"), p)
+        self.assertEqual(report["cuts_seen"], 0.0)
+        self.assertTrue(any("4.0" in failure for failure in failures))
+
+    def test_dissolve_only_has_no_hard_cut_percentage(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stderr = ""
+            report, failures = video_report(Path("trailer.mp4"), p)
+        self.assertIsNone(report["cuts_seen"])
+        self.assertEqual(report["dissolves_to_inspect"], [2.0])
+        self.assertEqual(failures, [])
+
+    def test_selfcheck_rejects_invalid_transitions_before_inspecting(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 1}])
+        with self.assertRaises(CutError):
+            plan_report(p)
+        with patch("selfcheck.subprocess.run") as run:
+            with self.assertRaises(CutError):
+                video_report(Path("trailer.mp4"), p)
+        run.assert_not_called()
+
+    def test_dissolve_inspection_uses_the_encoded_frame_time(self):
+        p = plan([shot(0, 4), {**shot(1, 3), "transition_frames": 9}],
+                 music=[{"file": "m.wav", "bpm": 137, "beats": 7}])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stderr = ""
+            report, _ = video_report(Path("trailer.mp4"), p)
+        self.assertAlmostEqual(report["dissolves_to_inspect"][0], 53 / 30)
+
+    def test_failed_detector_cannot_pass_an_all_dissolve_edit(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 9}])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 1
+            run.return_value.stderr = "filter failed"
+            with self.assertRaisesRegex(CutError, "filter failed"):
+                video_report(Path("trailer.mp4"), p)
+        self.assertEqual(run.call_count, 1)
+
+    def test_contact_sheet_samples_after_incoming_dissolve(self):
+        p = plan([shot(0, 4), {**shot(1, 4), "transition_frames": 50}])
+        with patch("selfcheck.subprocess.run") as run:
+            run.return_value.returncode = 0
+            run.return_value.stderr = ""
+            video_report(Path("trailer.mp4"), p)
+        contact_command = run.call_args_list[1].args[0]
+        self.assertIn("eq(n\\,115)", contact_command[contact_command.index("-vf") + 1])
 
 
 if __name__ == "__main__":
