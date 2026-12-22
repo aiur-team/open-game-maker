@@ -184,6 +184,25 @@ it('opens Talk live and speaks the exact saved private reply while ignoring repe
   expect(fake.cancelSpeech).toHaveBeenCalledTimes(1);
 });
 
+// Voice elsewhere on the page stops this dictation. The creator finishes those words; the chat never sends them alone.
+it('keeps the words of a dictation that something else stopped, and sends nothing', async () => {
+  prepareReply(async (body) => fixtureReply(body));
+  render(renderChat(<GameConversation {...owner} />));
+  const composer = document.querySelector<ComposerElement>('aiur-composer')!;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  fireEvent.click(composer.shadowRoot!.querySelector('[part="mic"]')!);
+  await waitFor(() => expect(fake.listeners.has('transcript')).toBe(true));
+  act(() => fake.listeners.get('transcript')?.({ kind: 'partial', text: 'Add a door' }));
+  await act(async () => fake.listeners.get('error')?.({ code: 'dictation_interrupted', message: 'Stopped' }));
+  expect(await screen.findByText(/^Dictation stopped. Review the draft./)).toBeVisible();
+  expect(composer).not.toHaveAttribute('data-recording');
+  expect(composer.value).toBe('Add a door');
+  expect(fake.api).not.toHaveBeenCalledWith(
+    expect.stringContaining(messagePath),
+    expect.objectContaining({ method: 'POST' }),
+  );
+});
+
 it('keeps listening until work passes preflight and speaks the actual refusal when startup fails', async () => {
   prepareReply(async (body) => ({
     ...fixtureReply(body),

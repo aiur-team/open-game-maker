@@ -15,6 +15,7 @@ export function useReviewDictation(
   const [error, setError] = useState('');
   const transcript = useRef(onTranscript);
   transcript.current = onTranscript;
+  const heard = useRef('');
   const dictation = useMemo(
     () =>
       creatorId && Dictation.isSupported()
@@ -28,15 +29,19 @@ export function useReviewDictation(
 
   useEffect(() => {
     if (!dictation) return;
+    const finish = () => {
+      if (heard.current) transcript.current(heard.current);
+      heard.current = '';
+      setPhase('idle');
+    };
     const offTranscript = dictation.on('transcript', ({ kind, text }) => {
-      if (kind !== 'final') return;
-      const words = text.trim();
-      if (words) transcript.current(words);
-      setPhase('idle');
+      heard.current = text.trim();
+      if (kind === 'final') finish();
     });
-    const offError = dictation.on('error', () => {
-      setError(TRANSCRIPTION_ERROR);
-      setPhase('idle');
+    const offError = dictation.on('error', ({ code }) => {
+      // Something else took the microphone, or the page was hidden: nothing is wrong with the microphone.
+      if (code !== 'dictation_interrupted') setError(TRANSCRIPTION_ERROR);
+      finish();
     });
     const resetWhenHidden = () => {
       if (document.visibilityState === 'hidden') setPhase('idle');
@@ -70,6 +75,7 @@ export function useReviewDictation(
         setPhase('transcribing');
         dictation.pressEnd();
       } else {
+        heard.current = '';
         setError('');
         setPhase('recording');
         dictation.pressStart();
