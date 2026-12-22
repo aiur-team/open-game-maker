@@ -184,6 +184,21 @@ describe('a page that nobody looks at, but that stays connected', () => {
     expect(await rejectionCode(enter(room, 'guest'))).toBe('ROOM_FULL');
   });
 
+  it('gets no more time when it loses its connection meanwhile and comes back unseen', async () => {
+    const { room, host, guest } = await newMatch();
+    answers(host, guest);
+    const stop = host.waitForMessage('net.pause.prepare');
+    guest.send('match.pause.request', { away: true });
+    host.send('net.pause.ack', await stop);
+    await passes(40);
+    await drops(room, guest);
+    const unseen = await enter(room, 'guest');
+    unseen.send('match.pause.request', { away: true });
+    await sleep(60);
+    await passes(31);
+    await waitFor(() => seatOf(room, 'guest')?.connected === false, 'sent away');
+  });
+
   it('has all of that time from the start of the match on, however long he was away in the lobby before', async () => {
     const room = await newLobby();
     const host = await enter(room, 'owner');

@@ -707,7 +707,8 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       return this.resumeMatchWhenPrepared();
     }
     if (away) {
-      this.matchAwayHolds.set(seat.userId, Date.now());
+      // Not again: a page that nobody looks at also says so each time it has lost its connection.
+      if (!this.matchAwayHolds.has(seat.userId)) this.matchAwayHolds.set(seat.userId, Date.now());
       this.matchResumeRequested = false;
       this.cancelMatchResume();
     }
