@@ -23,6 +23,9 @@
 
 set -uo pipefail
 
+# The checks keep each QA account's HTTP cache between runs (#3033); 0 turns it off.
+export OGM_QA_BROWSER_CACHE=${OGM_QA_BROWSER_CACHE:-1}
+
 usage() {
   printf 'usage: ogm-qa-mvp <sha> [--repo <checkout>] [--have <sha>] [--attention <file>]\n' >&2
   exit 64

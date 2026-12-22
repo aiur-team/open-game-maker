@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 
+import type { HostFileGrant, PublishBlobGrant } from '@ogm/asset-cards/host-grants';
+
 import { CommandError } from './command.js';
 import { committedOverlayDirectory } from './publish-overlay.js';
 import { legacyBlobGrants, stagePublishAssets, stagingError } from './publish-assets.js';
@@ -109,6 +111,8 @@ async function checkSnapshot(
     visibility: 'public' | 'private';
     assetsRoot: string | null;
     blobRoot: string | null;
+    standaloneGrants: ReadonlyMap<string, PublishBlobGrant> | undefined;
+    fileGrants?: readonly HostFileGrant[] | undefined;
     standalone: boolean;
     overlay: '' | 'ogm';
     gamePath: string;
@@ -142,8 +146,7 @@ async function checkSnapshot(
     assets.some(({ source }) => source === 'library')
   )
     requireHostRoot(options.assetsRoot, 'asset library');
-  if (!options.standalone && assets.some(({ source }) => source === 'blob'))
-    requireHostRoot(options.blobRoot, 'blob store');
+  if (assets.some(({ source }) => source === 'blob')) requireHostRoot(options.blobRoot, 'blob store');
   const pinned = new Set(
     assets
       .filter((entry) => (entry.source ?? 'vendored') === 'vendored')
@@ -163,11 +166,12 @@ async function checkSnapshot(
       snapshot,
       null,
       options.assetsRoot,
-      options.standalone ? null : options.blobRoot,
+      options.blobRoot,
       privateDelivery ? 'private' : options.visibility,
-      options.standalone ? undefined : await legacyBlobGrants(metadataRoot),
+      options.standalone ? options.standaloneGrants : await legacyBlobGrants(metadataRoot),
       null,
       metadataRoot,
+      options.fileGrants,
     );
   } catch (error) {
     if (error instanceof Error && 'code' in error && typeof error.code === 'string') throw error;
@@ -191,6 +195,8 @@ export async function checkCommittedSource(options: {
   visibility: 'public' | 'private';
   assetsRoot: string | null;
   blobRoot: string | null;
+  standaloneGrants: ReadonlyMap<string, PublishBlobGrant> | undefined;
+  fileGrants?: readonly HostFileGrant[] | undefined;
 }): Promise<SourceRefusal | undefined> {
   const git: Git = (args, input) =>
     execFileSync('git', ['-C', options.checkout, ...args], {

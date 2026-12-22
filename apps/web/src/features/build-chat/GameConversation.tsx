@@ -7,7 +7,6 @@ import { ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
 import { GlassButton, GlassChatMessage, GlassChatStep } from '../../components/glass';
 import { ChatHead } from './ChatHead';
-import { ChatSignIn } from './ChatSignIn';
 import {
   preflightFailureLine,
   refusalLine,
@@ -34,6 +33,7 @@ type GameConversationProps = {
   composerVisible?: boolean;
   onBack?(): void;
   composerReading?: 'inline' | 'stacked';
+  placeholder?: string;
   composerDraftRef?: RefObject<ComposerElement | null>;
   initialDraft?: string;
   dictationTarget?: VoiceTarget;
@@ -56,6 +56,7 @@ export function GameConversation({
   composerVisible = true,
   onBack,
   composerReading,
+  placeholder = 'Message the agent',
   composerDraftRef,
   initialDraft,
   dictationTarget,
@@ -75,9 +76,8 @@ export function GameConversation({
   }>(undefined);
   const [ownerOnly, setOwnerOnly] = useState(false);
   const queries = useQueryClient();
-  const { confirming, finish, withConfirmation } = useChatConfirmation(
-    JSON.stringify([viewerId, gameId, branchId, taskJobId]),
-  );
+  const confirmation = useChatConfirmation(viewerId, JSON.stringify([gameId, branchId, taskJobId]));
+  const { confirming, withConfirmation } = confirmation;
   const { turns, loading, historyError, accessDenied, reload, send, sendDraft, observe } = useGameConversation({
     gameId,
     branchId,
@@ -149,11 +149,10 @@ export function GameConversation({
   const content = (
     <Conversation
       composerVisible={taskJobId ? active : composerVisible}
-      beforeComposer={confirming && <ChatSignIn viewerId={viewerId} onFinish={finish} />}
-      composerLocked={confirming}
+      confirmation={confirmation}
       composer={{
         jobId: conversationId,
-        placeholder: 'Message the agent',
+        placeholder,
         reading: composerReading,
         initialDraft,
         dictationTarget,
@@ -161,7 +160,7 @@ export function GameConversation({
         openGameVoice,
         maxLength: 16_000,
         draftRef,
-        sendDisabled: accessDenied || confirming,
+        sendDisabled: accessDenied,
         submitDraft,
         onSendingChange: (sending) => {
           if (sending) return;

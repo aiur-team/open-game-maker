@@ -12,6 +12,7 @@ import { assertNoSymlinks } from '../build/assets/files.js';
 import { createExportCheck, librarySourceIds } from './assets/export-check.js';
 import { includeRefusal, readAssetLibrary } from './assets/library.js';
 import { collectAssetReferences } from './assets/references.js';
+import { releaseFlags, releaseGameFolder } from './assets/release-game.js';
 import {
   invalidLockRefusals,
   missingLock,
@@ -25,17 +26,14 @@ import {
 export const command: GmCommand = {
   name: 'check assets',
   summary: 'verify asset files, lock integrity, publish or export rights, and that the code uses only listed assets',
-  usage: '[--publish] [--export personal|shareable] [--artifact] [--repo-visibility public|private] [--json]',
+  usage:
+    '[--publish] [--export personal|shareable] [--artifact [--game <folder>]] [--repo-visibility public|private] [--json]',
   example: 'check assets --publish --repo-visibility public',
   flags: {
     publish: { type: 'boolean', default: false, help: 'apply publish-time rights rules' },
     export: { type: 'string', help: 'personal or shareable: apply export rights rules' },
     'repo-visibility': { type: 'string', help: 'public or private repository visibility' },
-    artifact: {
-      type: 'boolean',
-      default: false,
-      help: "check a built release (its assets.lock.json and a/ files) instead of a game's source",
-    },
+    ...releaseFlags,
   },
   async run(ctx, _args, flags) {
     const exportMode = flags.export;
@@ -44,6 +42,9 @@ export const command: GmCommand = {
     }
     const artifact = flags.artifact === true;
     const publish = flags.publish === true;
+    const releaseGame = releaseGameFolder(flags.game, artifact);
+    const granted = exportMode ? (await import('../../export-grants.js')).grantedExportRefusals(ctx) : [];
+    if (granted.length > 0) return finishCheck(ctx, publish, granted);
     const { metadata, files: filesRoot } = artifact ? { metadata: ctx.cwd, files: ctx.cwd } : assetGamePaths(ctx.cwd);
     ctx = { ...ctx, cwd: metadata };
     const { files, references } = await collectAssetReferences(ctx.cwd, artifact, metadata === filesRoot ? '' : 'ogm/');
@@ -118,15 +119,14 @@ export const command: GmCommand = {
         currentVisibility,
         exportMode,
         flags.skipFiles === true,
+        releaseGame,
       )),
     );
 
     const lockedPaths = new Set(lock.assets.flatMap((entry) => repoPaths(entry, library.cachedCard(entry.id))));
     for (const refusal of untrackedFileRefusals(files, lockedPaths)) refusals.push(refusal);
     refusals.push(...unlistedRefusals(directIds, references));
-    if (artifact) {
-      refusals.push(...(await shippedRefusals(ctx.cwd, new Set(directIds), exportMode !== undefined)));
-    }
+    if (artifact) refusals.push(...(await shippedRefusals(ctx.cwd, new Set(directIds), exportMode !== undefined)));
     return finishCheck(ctx, publish, refusals);
   },
 };

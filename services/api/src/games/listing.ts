@@ -8,6 +8,7 @@ import { isImportedGame } from '../external-games/imported.js';
 import type { AppDeps } from '../app/types.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { releaseCheckPrefix } from '../releases/release-check-store.js';
+import { needsFileGrants } from './file-grants.js';
 import { gameResponse, type GameRow } from './games.js';
 
 /* Every manifest `gm publish` stages. */
@@ -63,6 +64,15 @@ function restrictedIn(manifest: AssetManifest | null, access: CatalogueAccess): 
     .map((entry) => String(entry?.id));
 }
 
+/** The folder that holds a registered game's asset lock: `ogm/` for a standalone overlay game. */
+export function lockDir(checkout: string, githubPath: string): string {
+  try {
+    return githubPath === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, githubPath);
+  } catch {
+    throw new HttpError(409, 'assets_lock_unreadable', 'invalid standalone game layout');
+  }
+}
+
 /** Checks the source and any live build against the audience they would reach when listed. */
 export function assertListable(audience: InstanceAudience, ...dirs: Array<string | undefined>): void {
   const access = catalogueAssetAccess(audience);
@@ -91,6 +101,12 @@ export function assertGameListable(
   },
   checkoutPath?: string,
 ): void {
+  if (needsFileGrants(db, game.id))
+    throw new HttpError(
+      409,
+      'private_assets_locked',
+      'the host grants this game files that must stay private, or it serves a build that may hold some. Remove those files from the game and its host grant file, run gm publish, then list it',
+    );
   const checkout = checkoutPath ?? daemonRowForGame(db, game.id)?.checkoutPath;
   const live = game.publishedReleaseId
     ? db
@@ -126,13 +142,7 @@ export function assertGameListable(
           ),
         )
         .get();
-  let source: string | undefined;
-  try {
-    if (checkout && game.githubPath !== null)
-      source = game.githubPath === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, game.githubPath);
-  } catch {
-    throw new HttpError(409, 'assets_lock_unreadable', 'invalid standalone game layout');
-  }
+  const source = checkout && game.githubPath !== null ? lockDir(checkout, game.githubPath) : undefined;
   assertListable(config.instanceAudience, source, live?.artifactPath, legacy?.artifactPath);
 }
 

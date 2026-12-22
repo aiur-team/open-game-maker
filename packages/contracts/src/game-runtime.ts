@@ -9,7 +9,7 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { vec3Schema } from './input.js';
 import type { TextEntryOptions } from './portable.js';
 import type { ExternalTextInputRequest } from './external-game.js';
-import type { SceneDoc, SceneHead, SceneRef } from './scene.js';
+import type { SceneDoc, SceneEntry, SceneFields, SceneHead, SceneRef } from './scene.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
 export type Pose = z.infer<typeof poseSchema>;
@@ -25,6 +25,11 @@ export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: stri
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
 export type ScenarioStart = { name: string; seed: number };
 export type PlacementResult = { ok: true } | { ok: false; reason: string };
+/**
+ * The game's own check of a scene. Nothing means it may play. `refused` keeps it out of the pool and is what the creator
+ * reads on it after "Draft: ", so a few plain words, such as "door not connected".
+ */
+export type SceneVerdict = { refused: string } | undefined;
 
 export interface GameModule<D, S> {
   manifest: GameManifest;
@@ -52,8 +57,18 @@ export interface GameInstance<D, S> {
     setMode(mode: 'play' | 'edit'): void | Promise<void>;
     applyScene(doc: SceneDoc): void | Promise<void>;
   };
-  /** Open the map maker's saved scene in edit mode. Apply it synchronously, or throw before changing the current scene. */
-  loadScene?(head: SceneHead): undefined;
+  /**
+   * Open the map maker's saved scene in edit mode, synchronously. Show a scene that is unfinished and say what it lacks
+   * (`refused`); throw, before changing the current scene, only for one that can't be shown.
+   * The host always sends `fields`; they are optional for callers from before scenes had any.
+   */
+  loadScene?(head: SceneHead, fields?: SceneFields): SceneVerdict;
+  /**
+   * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
+   * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene
+   * last opened shows again.
+   */
+  tryScene?(head: SceneHead, fields: SceneFields): SceneVerdict;
   /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
   editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */
@@ -79,6 +94,10 @@ export interface GameInstance<D, S> {
   pick?(nx: number, ny: number): TargetRef[];
   /** Project a normalized frame point onto the editable surface, or return null when it misses. */
   screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
+  /**
+   * Where a placed thing is on screen, as 0..1 of the frame, or null when it is gone or out of view. `id` names a design
+   * entity or an arena placement. The editor selects, moves and deletes placed things by it.
+   */
   worldToScreen?(id: string): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
   setSelection?(ids: string[]): void;
@@ -177,9 +196,12 @@ export interface GameWorker {
 /** A4 §6 host surface plus test-hook registration. */
 export interface HostApi {
   capabilities: ReadonlySet<string>;
-  /** Enumerate saved heads and read exactly a listed revision. A changed or unavailable head rejects. */
+  /**
+   * The game's scene pool: enumerate it, each scene with the creator's values for the game's declared `fields`, and read
+   * exactly a listed revision. A changed or unavailable head rejects.
+   */
   scenes?: {
-    list(): Promise<readonly SceneRef[]>;
+    list(): Promise<readonly SceneEntry[]>;
     read(ref: SceneRef): Promise<SceneHead>;
   };
   /** Available on hosts that provide an isolated worker realm. */

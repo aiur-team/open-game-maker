@@ -1,12 +1,20 @@
-import { editorControlSets, editorItems } from '@ogm/contracts/browser';
-import type { GameManifest } from '@ogm/contracts/game';
+import { editorControlSets, editorItems, editorSubcategories } from '@ogm/contracts/browser';
+import type { ArenaPlacement, GameManifest } from '@ogm/contracts/game';
 
-/** What the arena may place: `editorPanels` enemies and the items of arena categories. Undefined without an arena. */
-export function declaredArenaIds({ editorPanels, editorCategories }: GameManifest): Set<string> | undefined {
+/**
+ * Whether the arena may hold a placement: an `editorPanels` enemy, an item of an arena category, or a catalogue asset
+ * in one of its subcategories that has a catalogue. Undefined without an arena.
+ */
+export function arenaDeclares({ editorPanels, editorCategories }: GameManifest) {
   const panel = editorPanels?.find(({ id }) => id === 'arena')?.arena;
   const categories = editorCategories?.filter(({ canvas }) => canvas === 'arena') ?? [];
   if (!panel && !categories.length) return undefined;
-  return new Set([...(panel?.enemies ?? []), ...categories.flatMap(editorItems)].map(({ id }) => id));
+  const catalogues = categories
+    .flatMap(editorSubcategories)
+    .filter((entry) => entry.kind === 'assets' && entry.catalogue !== undefined);
+  const items = [...(panel?.enemies ?? []), ...categories.flatMap(editorItems)];
+  return ({ enemy, asset }: ArenaPlacement) =>
+    (asset === undefined ? items : catalogues).some(({ id }) => id === enemy);
 }
 
 export function declaresEditorAction({ editorPanels, editorCategories }: GameManifest, id: string): boolean {
