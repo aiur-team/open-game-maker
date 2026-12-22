@@ -22,7 +22,7 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
   });
   const objects = new Map(Object.values(files).map((text) => [`${sha(text)}.bin`, text]));
   const asked: string[] = [];
-  const state = { list, token: 'token-1', refuse: 0 };
+  const state = { list, token: 'token-1', refuse: 0, hold: Promise.resolve() };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -41,6 +41,7 @@ function worker(files: Record<string, string>, rewritten: Record<string, string>
         return url.searchParams.get('have') === sha(state.list)
           ? new Response(null, { status: 204 })
           : new Response(state.list);
+      await state.hold;
       const text = objects.get(name);
       return text === undefined
         ? new Response(null, { status: 404 })
@@ -192,6 +193,32 @@ it('lets a running game go on from the games host when the Worker stops giving f
   const hero = `${sha('enemy')}.bin`;
   expect(asked).toEqual([hero, hero, 'API frame-bindings', 'API hero.png', 'API song.mp3']);
   stop();
+});
+
+// #3800: on a slow line the broker ends a request that is silent for 30 s, also one that waits for another's download.
+it.each([
+  ['the whole file, asked for later', undefined, true],
+  ['the whole file, asked for at once', undefined, false],
+  ['a range, asked for later', 'bytes=1-2', true],
+  ['a range, asked for at once', 'bytes=1-2', false],
+])('shows a sign of life while another request downloads the same file: %s', async (name, range, later) => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  const { asked, state } = worker({ 'slow.bin': `slow ${name}` });
+  let arrive = () => undefined as void;
+  state.hold = new Promise((resolve) => (arrive = resolve));
+  const progress = vi.fn();
+  const [first, second] = [await open(), await open(token, progress)];
+  const one = first('slow.bin');
+  if (later) await vi.waitFor(() => expect(asked).toHaveLength(3));
+  const two = second('slow.bin', range);
+  await settle();
+  vi.advanceTimersByTime(29_000);
+  expect(progress).toHaveBeenCalledTimes(5);
+  arrive();
+  expect(await (await one).text()).toBe(`slow ${name}`);
+  expect(await (await two).text()).toBe(range ? 'lo' : `slow ${name}`);
+  expect(asked.filter((file) => file !== 'files.json')).toHaveLength(1);
+  vi.useRealTimers();
 });
 
 it('refuses bytes that are not the listed hash', async () => {

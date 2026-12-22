@@ -14,9 +14,20 @@ import { readCdnBlob } from './asset-cdn-read.js';
 type FileList = Record<string, { key: string; bytes: number; integrity?: string }>;
 
 const LIST_TIMEOUT_MS = 8_000;
+const WAIT_PROGRESS_MS = 5_000;
 
 /** Files on their way to the device now, by hash, for every frame: a second request gets the first one's bytes. */
 const inflight = new Map<string, Promise<CachedBlob | null>>();
+
+/** Waiting on another request's download is not silence: that request has the idle timeout. */
+async function waitFor<T>(pending: Promise<T>, progress: () => void): Promise<T> {
+  const timer = setInterval(progress, WAIT_PROGRESS_MS);
+  try {
+    return await pending;
+  } finally {
+    clearInterval(timer);
+  }
+}
 
 /**
  * Every file of one published build from the games Worker (#3324), so that a game needs neither the games host nor the
@@ -66,10 +77,11 @@ export async function cdnFrameFiles(
     // The frame asks again with a higher limit.
     if (file.bytes > limit) return refuse(413);
     const hash = file.key.slice(0, 64);
-    let blob = (await inflight.get(hash)) ?? (await readBlob(hash));
+    const running = inflight.get(hash);
+    let blob = (running && (await waitFor(running, progress))) ?? (await readBlob(hash));
     // The other request may stop before its file is complete; then this one asks for itself.
     const pending = blob ? undefined : inflight.get(hash);
-    if (pending) blob = await pending;
+    if (pending) blob = await waitFor(pending, progress);
     if (!blob && !failed && !signal.aborted) {
       const want = { hash, maxBytes: limit, size: file.bytes };
       const download = read(file.key, async (url) =>
@@ -84,6 +96,8 @@ export async function cdnFrameFiles(
     }
     if (!blob) {
       failed ||= !signal.aborted;
+      // The games host gets its full time too.
+      progress();
       return {};
     }
     const response = blobResponse(blob, range);
