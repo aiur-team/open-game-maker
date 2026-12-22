@@ -166,8 +166,10 @@ it('sorts and filters what fits a slot, although that list starts above every ca
     { editorKind: 'animation', initialPath: [], pick: { label: 'Use for Attack', single: true, onPick: vi.fn() } },
     [track('slash', 'swords', 'animation'), track('thrust', 'spears', 'animation')],
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Sort: pack order' }));
+  expect(await screen.findByRole('button', { name: 'Select slash' })).toBeVisible();
+  fireEvent.click(button('Sort: pack order'));
   await waitFor(() => expect(browsed.at(-1)).toMatchObject({ sort: 'az' }));
+  // The list and its filters stay while the sorted one loads.
   fireEvent.click(button('Filter'));
   const filter = within(screen.getByRole('dialog', { name: 'Filter' }));
   fireEvent.click(await filter.findByRole('checkbox', { name: 'spears' }));
