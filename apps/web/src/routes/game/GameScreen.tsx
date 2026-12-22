@@ -2325,15 +2325,7 @@ export function GameScreen({
               )
             }
             onMoreHost={setMoreHost}
-            onFileBug={fileBug}
-            captureBugStills={capturePlayBugStills}
-            captureBugReplay={captureBugReplay}
-            unsentBug={unsentBug}
-            bugLog={readBugLog}
-            bugVersion={bugVersion}
-            bugPrivateIssue={bugControls.privateIssue}
-            bugErrorCount={bugControls.errorCount}
-            bugDictationOwner={bugDictationOwner}
+            bug={bugControls}
             onResume={() => {
               if (roomHeld || checkpointInProgress.current) return;
               setCloseLocked(false);

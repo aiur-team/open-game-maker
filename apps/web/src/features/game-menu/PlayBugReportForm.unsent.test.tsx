@@ -69,7 +69,9 @@ describe('a bug report the player closes before it is confirmed', () => {
     render(<BugReportSheet {...props} />);
     expect(screen.queryByText('Frozen goblin')).not.toBeInTheDocument();
   });
+});
 
+describe('a kept bug report', () => {
   it('can be sent again without the pictures after the API refused them', async () => {
     const fileBug = vi
       .fn()

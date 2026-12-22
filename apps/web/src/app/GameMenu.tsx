@@ -36,7 +36,7 @@ export type GameMenuControls = {
   bug?: {
     file: FileBug;
     readLog(): string;
-    captureStills(): Promise<BugCapture[]>;
+    captureStills?(): Promise<BugCapture[]>;
     captureReplay?(): Promise<BugReplay | undefined>;
     unsent?: UnsentSlot;
     gameTitle?: string;

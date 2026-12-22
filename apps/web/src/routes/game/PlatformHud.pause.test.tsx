@@ -258,7 +258,7 @@ describe('PlatformHud pause panel', () => {
   // Ticket 2155 (approved design): a player gets the same menu; only the edit pencil needs edit access.
   it('gives players the same menu without the edit pencil', () => {
     const onLeave = vi.fn();
-    renderPaused({ playerOnly: true, onLeave, onFileBug: vi.fn() });
+    renderPaused({ playerOnly: true, onLeave, bug: { file: vi.fn(), readLog: () => '' } });
     const panel = screen.getByRole('dialog', { name: 'Paused' });
     expect(
       within(panel)
@@ -272,7 +272,7 @@ describe('PlatformHud pause panel', () => {
   // Ticket 2155: Resume, Restart and Leave are direct; everything else is a quiet circle. No sign-out, admin or studio
   // settings in play, and saves and credits wait behind More.
   it('shows only the play actions, with save slots and credits off the panel', async () => {
-    const { list } = renderPaused({ onFileBug: vi.fn() });
+    const { list } = renderPaused({ bug: { file: vi.fn(), readLog: () => '' } });
     await waitFor(() => expect(list).toHaveBeenCalled());
     const panel = screen.getByRole('dialog', { name: 'Paused' });
 
@@ -356,8 +356,8 @@ describe('PlatformHud pause panel', () => {
   });
 
   it('files a bug with the host log and goes back to the menu', async () => {
-    const onFileBug = vi.fn().mockResolvedValue({});
-    renderPaused({ onFileBug, bugLog: () => 'game game' });
+    const file = vi.fn().mockResolvedValue({});
+    renderPaused({ bug: { file, readLog: () => 'game game' } });
 
     fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
     const page = screen.getByRole('dialog', { name: 'Report a bug' });
@@ -368,7 +368,7 @@ describe('PlatformHud pause panel', () => {
     fireEvent.click(within(page).getByRole('button', { name: 'Send' }));
 
     await waitFor(() =>
-      expect(onFileBug).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), [], undefined, {
+      expect(file).toHaveBeenCalledWith('Frozen goblin', 'game game', expect.any(String), [], undefined, {
         signal: expect.any(AbortSignal),
       }),
     );
