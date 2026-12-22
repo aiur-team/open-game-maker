@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import {
-  controlDeclSchema,
-  type ControlDecl,
-  type EditorCommand,
-  type DesignDoc,
-  type GameManifest,
-  type PlacementResult,
-} from '@ogm/contracts/browser';
+import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
 import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
-import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import { DevPanelHost } from './DevPanelHost';
+import { manifestControls } from './manifest-controls';
+import type { PanelChange } from './panel-changes';
 import { uiLibraryGallery, type EditorGame } from './UiLibraryPanel';
 import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
@@ -30,7 +25,7 @@ import { Tools } from './Tools';
 import { createIntent, sceneryLightIntent } from './transactions';
 import './editor.css';
 
-type EditorChromeProps = {
+export type EditorChromeProps = {
   gameId: string;
   game?: EditorGame;
   manifest: GameManifest;
@@ -475,16 +470,4 @@ export function EditorChrome({
       <HintStrip hint={picked?.hint} />
     </div>
   );
-}
-
-function manifestControls(manifest: GameManifest): ControlDecl[] {
-  const value = (manifest as GameManifest & { controls?: unknown }).controls;
-  if (!Array.isArray(value)) return [];
-  const seen = new Set<string>();
-  return value.flatMap((candidate) => {
-    const parsed = controlDeclSchema.safeParse(candidate);
-    if (!parsed.success || seen.has(parsed.data.id)) return [];
-    seen.add(parsed.data.id);
-    return [parsed.data];
-  });
 }

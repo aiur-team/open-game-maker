@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { Journey } from '@ogm/gm-verify';
 import { z } from 'zod';
 
+import { captureFolders } from './capture-folders.js';
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
 import { readLedger } from './ledger/index.js';
 import { gameDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
@@ -43,7 +44,7 @@ export function buildUrl(flags: Record<string, unknown>, command: string): strin
 }
 
 export function outDir(ctx: GmContext, flags: Record<string, unknown>): string {
-  return resolve(ctx.cwd, typeof flags.out === 'string' ? flags.out : QA_OUT);
+  return captureFolders(ctx.cwd, typeof flags.out === 'string' ? flags.out : QA_OUT, QA_OUT).out;
 }
 
 export async function readJourneyFlag(

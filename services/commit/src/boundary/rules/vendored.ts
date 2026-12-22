@@ -27,7 +27,7 @@ function vendorable(entry: LockEntry): boolean {
 }
 
 /** Lock entries written before `source` existed already point at repo-owned bytes. */
-function isVendored(entry: LockEntry): boolean {
+export function isVendored(entry: LockEntry): boolean {
   return (entry.source ?? 'vendored') === 'vendored';
 }
 
@@ -107,7 +107,8 @@ export const vendoredRule: BoundaryRule = (input) => {
   }
   for (const file of input.files) {
     const path = gameRelative(file.path, input.gamePath);
-    if (!isAssetBytes(file, path) && !vendoredPaths.has(path)) continue;
+    const asset = isAssetBytes(file, path) && !input.verifiedCoreFiles?.has(file.path);
+    if (!asset && !vendoredPaths.has(path)) continue;
     if (file.status === 'removed') {
       reasons.push({ code: 'rights', path: file.path, detail: 'locked asset file is missing' });
       continue;

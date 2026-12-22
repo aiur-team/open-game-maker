@@ -21,6 +21,7 @@ export function EditConversation({
   retryJobs,
   onAdmitted,
   reading,
+  placeholder,
   suspendEditorPortals = false,
   onMessages,
   onReply,
@@ -40,6 +41,8 @@ export function EditConversation({
   retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
+  /** The private conversation's message field; the job chat words its own. */
+  placeholder?: string;
   suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   onReply?(at: string): void;
@@ -87,6 +90,7 @@ export function EditConversation({
           active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
           composerVisible={chatVisible && !suspendEditorPortals}
           composerReading={reading}
+          placeholder={placeholder}
           dictationTarget={dictationTarget}
           onOpenJob={(id) => useDock.getState().openChat(id, [])}
           onReply={onReply}

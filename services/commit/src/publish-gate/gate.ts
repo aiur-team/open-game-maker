@@ -2,6 +2,7 @@ import { GitHubRateLimitError } from '../github-request.js';
 import type { BoundaryVerdict } from '@ogm/contracts';
 
 import type { BoundaryApi } from '../boundary/api-client.js';
+import { withCoreEvidence, type CoreEvidence } from '../boundary/core-pin.js';
 import { withVerifiedSources } from '../boundary/verified-sources.js';
 import type { BlocklistLoader } from '../boundary/blocklist.js';
 import { evaluateBoundary } from '../boundary/evaluate.js';
@@ -52,16 +53,21 @@ export class RealBoundaryGate implements BoundaryGate {
   readonly #api: BoundaryApi;
   readonly #blocklist: BlocklistLoader;
   readonly #assetsRoot: string | undefined;
+  readonly #core: CoreEvidence;
 
-  constructor(options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader; assetsRoot?: string }) {
+  constructor(
+    options: { app: GitHubApp; api: BoundaryApi; blocklist: BlocklistLoader; assetsRoot?: string } & CoreEvidence,
+  ) {
     this.#app = options.app;
     this.#api = options.api;
     this.#blocklist = options.blocklist;
     this.#assetsRoot = options.assetsRoot;
+    this.#core = options;
   }
 
   async #evaluate(input: BoundaryInput, requireHost = false): Promise<BoundaryVerdict> {
-    return evaluateBoundary(await withVerifiedSources(input, this.#assetsRoot, { requireHost }));
+    const evidence = await withCoreEvidence(input, this.#core);
+    return evaluateBoundary(await withVerifiedSources(evidence, this.#assetsRoot, { requireHost }));
   }
 
   async evaluate(input: GateInput): Promise<BoundaryVerdict> {
@@ -71,7 +77,7 @@ export class RealBoundaryGate implements BoundaryGate {
     try {
       const [blocklist, profileNames] = await Promise.all([this.#blocklist.load(), this.#api.piiTerms(input.gameId)]);
       if (input.kind === 'set_visibility' && input.files !== undefined) {
-        return this.#evaluate(
+        return await this.#evaluate(
           buildInlineTreeInput({
             files: input.files,
             visibility: 'public',
@@ -89,7 +95,7 @@ export class RealBoundaryGate implements BoundaryGate {
         input.kind === 'update_asset_allowlist' ||
         input.kind === 'lock_slot_assets'
       ) {
-        return this.#evaluate(
+        return await this.#evaluate(
           await buildInlineDiffInput({
             request: github.request,
             repository: input.repository,
@@ -120,7 +126,7 @@ export class RealBoundaryGate implements BoundaryGate {
             reasons: [{ code: 'denylist', detail: 'pull request head changed during boundary check' }],
           };
         }
-        return this.#evaluate(built.input);
+        return await this.#evaluate(built.input);
       }
 
       const sha =
@@ -136,7 +142,7 @@ export class RealBoundaryGate implements BoundaryGate {
         profileNames,
         ...(input.gamePath === undefined ? {} : { gamePath: input.gamePath }),
       });
-      return this.#evaluate(
+      return await this.#evaluate(
         {
           ...tree,
           ...(input.kind === 'release' && input.privateInstance === true ? { privateInstance: true } : {}),

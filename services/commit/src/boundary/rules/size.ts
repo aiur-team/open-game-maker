@@ -68,7 +68,7 @@ export const sizeRule: BoundaryRule = (input) => {
       reasons.push(reason(file.path, `file is larger than ${limit / MIB} MiB`));
     }
     const extension = posix.extname(file.path).slice(1).toLocaleLowerCase();
-    if (file.binary && !BINARY_EXTENSIONS.has(extension)) {
+    if (file.binary && !BINARY_EXTENSIONS.has(extension) && !input.verifiedCoreFiles?.has(file.path)) {
       reasons.push(reason(file.path, 'file type not allowed in a game repository'));
     }
     if (
