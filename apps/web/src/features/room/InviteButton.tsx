@@ -113,7 +113,7 @@ export function InviteButton({
       </GlassOrb>
       {invitation ? (
         <GlassDialog title="Invite" onClose={() => setInvitation(undefined)} closeOnBackdrop>
-          <p>
+          <p style={{ marginInline: 'var(--ogm-space-4)' }}>
             Room code <strong>{invitation.code}</strong>
           </p>
           <GlassButton tone="go" onClick={() => void share(invitation.url)}>
