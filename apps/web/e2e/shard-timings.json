@@ -47,6 +47,7 @@
   "e2e/handheld-app.spec.ts": 21,
   "e2e/host-pause.spec.ts": 8,
   "e2e/limit-reached.spec.ts": 5,
+  "e2e/live-preview-origins.spec.ts": 75,
   "e2e/live-preview.spec.ts": 4,
   "e2e/loading-cold.spec.ts": 2,
   "e2e/loading-logo-layout.spec.ts": 1,

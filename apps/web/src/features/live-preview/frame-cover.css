@@ -1,4 +1,4 @@
-/* Over a preview's frame until its game answers: the picture under the slice's own scrim, and one line. */
+/* Over a preview's frame until its game answers: a darkened picture, and one line. */
 .frame-cover {
   position: absolute;
   inset: 0;
@@ -15,7 +15,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.45;
+  /* Dark enough to read the line on a white picture (4.5:1). */
+  opacity: 0.35;
 }
 
 .frame-cover p {
