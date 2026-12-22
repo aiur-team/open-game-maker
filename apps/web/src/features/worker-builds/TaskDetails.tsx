@@ -53,11 +53,12 @@ export function TaskDetails({
   const { gameId, ticket } = task;
   const workflow = useTaskWorkflow(read);
   const { order, item } = useTaskOrder(gameId, ticket, creatorId);
-  const { activity } = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
+  const { activity, loading } = useWorkers([{ id: gameId }], gameId, creatorId, read.activity);
   const worker = activity.find((entry) => entry.worker.ticket === ticket)?.worker;
   const { data, failed, retry } = detail;
   const { waitsOn, unblocks } = taskNeighbours(order, item, data && data.status === 'done');
   const facts = { detail: data, worker, item, stages: workflow.stages, etaSeconds: workflow.etaSeconds };
+  const reading = loading || !(workflow.stages || workflow.failed.workflow);
   const related = { gameId, creatorId, onOpen };
   return (
     <div className="task-details task-screen">
@@ -72,7 +73,7 @@ export function TaskDetails({
         <GlassTaskContext
           status={data && taskStatus(data.status)}
           facts={data ? contextFacts(data, taskFacts(facts)) : ['Loading task…']}
-          percent={data && taskPercent(facts)}
+          percent={data && (taskPercent(facts) ?? (reading ? undefined : null))}
           {...(data && latest(data))}
         />
       )}

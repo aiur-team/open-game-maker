@@ -88,12 +88,13 @@ describe('task percent', () => {
     expect(taskPercent({ detail, worker: { percent: 55 }, stages, item })).toBe(55);
     expect(taskPercent({ detail, worker: { percent: null }, stages, item })).toBe(50);
     expect(taskPercent({ detail, item })).toBe(30);
-    expect(taskPercent({ detail })).toBeUndefined();
+    expect(taskPercent({ detail })).toBeNull();
   });
 
-  it('is full when done and empty while queued', () => {
+  it('is full when done and empty before the work starts', () => {
     expect(taskPercent({ detail: { ...detail, status: 'done' }, worker: { percent: 80 } })).toBe(100);
     expect(taskPercent({ detail: { ...detail, status: 'queued' } })).toBe(0);
+    expect(taskPercent({ detail: { ...detail, status: 'parked' } })).toBe(0);
   });
 });
 

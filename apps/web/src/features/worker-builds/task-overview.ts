@@ -62,12 +62,12 @@ export function taskFacts({ detail, worker, item, stages, etaSeconds }: TaskFact
   ].filter(Boolean);
 }
 
-/** One percent for the task: the number its list row shows, then the workflow's, then the plan's. */
+/** One percent for the task: the number its list row shows, then the workflow's, then the plan's, else null. */
 export function taskPercent({ detail, worker, item, stages }: TaskFacts) {
   if (detail?.status === 'done') return 100;
   if (worker?.percent != null) return worker.percent;
   if (stages?.some((stage) => stage.status !== 'skipped')) return workflowPercent(stages);
-  return item?.progress_percent ?? (detail?.status === 'queued' ? 0 : undefined);
+  return item?.progress_percent ?? (detail?.status === 'queued' || detail?.status === 'parked' ? 0 : null);
 }
 
 const FINISHED = new Set(['done', 'closed']);

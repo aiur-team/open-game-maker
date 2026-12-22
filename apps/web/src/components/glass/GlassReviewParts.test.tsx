@@ -195,17 +195,20 @@ it('leads from a reply to what it answers, only where the chat holds it', () => 
   expect(screen.getByText('The doors sit now.')).toBeVisible();
 });
 
-// Kevin 2026-12-22: one progress bar, with its percent beside it.
-it('shows one bar with its percent, and none while the progress is unknown', () => {
-  const card = (percent?: number) => (
+// Kevin 2026-12-22: one progress bar with its percent beside it, "always", and "N/A if an error occurred".
+it('shows one bar with its percent, N/A when that is not known, and neither while it loads', () => {
+  const card = (percent?: number | null) => (
     <GlassTaskContext status={{ tone: 'work', label: 'Working' }} facts={['Running 35 min']} percent={percent} />
   );
   const { rerender } = render(card(54.6));
   expect(screen.getAllByRole('progressbar', { name: 'Task progress' })).toHaveLength(1);
   expect(screen.getByText('55%')).toBeVisible();
+  rerender(card(null));
+  expect(screen.getByRole('progressbar', { name: 'Task progress' })).toHaveAttribute('aria-valuetext', 'N/A');
+  expect(screen.getByText('N/A')).toBeVisible();
   rerender(card());
   expect(screen.queryByRole('progressbar')).toBeNull();
-  expect(screen.queryByText(/%$/u)).toBeNull();
+  expect(screen.queryByText(/%$|N\/A/u)).toBeNull();
 });
 
 // Loading the app again would lose the chat behind the game, so only a page the server answers is a plain link.
