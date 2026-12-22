@@ -94,6 +94,24 @@ digests. Host paths, command output and credentials stay on the host.
 Use the existing [release workflow](../ops/external-game-release-proof.md) for publication and the
 [supported catalog workflow](supported-games.md) for a catalog candidate.
 
+## Overlay-based forks
+
+For a fork that preserves the upstream project layout, call `renderStandaloneTemplate` from `@ogm/game-repo-template`
+with `layout: "overlay"` and `upstream: { repository, revision, path, license, files }`. `files` maps every path below
+the upstream game directory to its SHA-256 digest, and `revision` is the complete upstream commit SHA.
+The generated OGM package, manifest, assets lock, inventory, source pin and adapter live in `ogm/`. The OGM CI
+workflow runs its package commands from `ogm/`. Keep the upstream files in place and pin their repository-relative
+paths and SHA-256 values in `ogm/source.json`. Vendored lock paths remain relative to the repository root.
+
+Install and build using the locked toolchain from `ogm/`. Register the fork with `gm games register <slug> --folder .`
+and the usual repository, title and checkout flags. The installed daemon configuration remains at the repository root. Keep that host-local file untracked with the
+checkout’s local Git exclusions if the upstream ignore file does not cover it.
+`gm check`, `gm build assets` and `gm publish <slug> --sha <commit> --checkout <checkout>` resolve the overlay's metadata;
+the registration and commit boundary still cover the entire repository. Verify publication on the private preview
+using the standalone exact-commit proof in [#2698](https://github.com/its-everdred/open-game-maker/issues/2698).
+The rendered core-package archives currently require the existing standalone release proof to validate their trusted
+provenance before a full release gate can accept them.
+
 ## Recipe-based fork workflow
 
 The fork workflow prepares a reviewed pinned build. Registration, publication and catalog entry are separate operations.

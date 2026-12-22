@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import type { EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
 
 import { useEditorShell, type EditorCrumb, type EditorShell } from './context';
+import { GridSettings } from './GridSettings';
 import { panelSlot, type EditorPanelProps, type EditorSlots } from './slots';
 import { standIns } from './stand-ins';
 
@@ -13,7 +14,12 @@ export function PanelContent({ slots, category }: { slots: Partial<EditorSlots>;
     return <slots.sceneSettings category={category} scene={scene} />;
   if (settings) {
     const Settings = slots.settings ?? standIns.settings;
-    return <Settings category={category} />;
+    return (
+      <>
+        {category.settings ? <Settings category={category} /> : null}
+        {category.canvas ? <GridSettings /> : null}
+      </>
+    );
   }
   if (!subcategory) return null;
   const name = panelSlot(subcategory, controls);

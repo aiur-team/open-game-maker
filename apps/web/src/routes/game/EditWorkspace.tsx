@@ -18,7 +18,7 @@ import { GlassOrb, GlassSegmented, GlassSheet } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { EditConversation } from './EditConversation';
-import { MinimiseChat, usePinnedChat } from './PinnedChat';
+import { ChatUnavailable, MinimiseChat, usePinnedChat } from './PinnedChat';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
@@ -128,8 +128,10 @@ export function EditWorkspace({
     if (lastSent && (panelChat || barUntilSent)) setOpen(true);
   }, [lastSent, panelChat, barUntilSent]);
   /* Board EditorUiLibrary.dc.html line 84: with the chat closed, the panel editor keeps its "Ask for a change" composer. */
-  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && !chatDisabledReason;
-  const pinnedChat = usePinnedChat(shell && composerOnly, () => setOpen(true));
+  const composerOnly = editing && (panelChat || firstMessageBar) && !chatOpen && (shell || !chatDisabledReason);
+  const pinnedChat = usePinnedChat(shell && composerOnly, () => {
+    if (!chatDisabledReason) setOpen(true);
+  });
   return (
     <PanelNavigationContext.Provider
       value={{
@@ -141,6 +143,7 @@ export function EditWorkspace({
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
         chatOpen: open && editing,
+        chatVisible: editing && (chatOpen || composerOnly),
       }}
     >
       <div
@@ -167,7 +170,7 @@ export function EditWorkspace({
             placement="bottom"
           >
             {ticketChat && <GlowBackdrop presentation="canvas" />}
-            {shell && chatOpen ? <MinimiseChat onMinimise={() => setOpen(false)} /> : null}
+            {shell && chatOpen && !ticketChat ? <MinimiseChat onMinimise={() => setOpen(false)} /> : null}
             <div
               className="edit-workspace-chat-handle"
               aria-hidden="true"
@@ -290,9 +293,12 @@ export function GameEditWorkspace({
       barUntilSent={barUntilSent}
       hasSent={hasSent}
       chat={
-        chatDisabledReason ? null : (
+        chatDisabledReason ? (
+          shell && <ChatUnavailable reason={chatDisabledReason} />
+        ) : (
           <EditConversation
             {...conversation}
+            placeholder={shell ? 'Ask for a change' : undefined}
             onMessages={noteReplies}
             onReply={noteReplyAt}
             onSent={noteSent}

@@ -1,5 +1,6 @@
 import type { LockEntry } from '@ogm/contracts';
 
+import { ogmMetadataPath } from '../overlay.js';
 import { gameRelative } from '../game-relative.js';
 import type { BoundaryFile, BoundaryReason, BoundaryRule } from '../types.js';
 
@@ -56,7 +57,13 @@ function entryReasons(
 export const rightsRule: BoundaryRule = (input) => {
   if (input.lockfile === null) {
     return input.mode === 'tree'
-      ? [{ code: 'rights', path: 'assets.lock.json', detail: 'assets.lock.json is missing' }]
+      ? [
+          {
+            code: 'rights',
+            path: input.ogmDir ? 'ogm/assets.lock.json' : 'assets.lock.json',
+            detail: 'assets.lock.json is missing',
+          },
+        ]
       : [];
   }
 
@@ -91,7 +98,12 @@ export const rightsRule: BoundaryRule = (input) => {
     reasons.push(...entryReasons(locked.entry, input));
   }
 
-  const checkWholeLock = input.mode === 'tree' || files.has('assets.lock.json');
+  const checkWholeLock =
+    input.mode === 'tree' ||
+    input.files.some(
+      (file) =>
+        gameRelative(file.path, undefined) === ogmMetadataPath(input, 'assets.lock.json') && file.status !== 'removed',
+    );
   if (checkWholeLock) {
     for (const entry of input.lockfile.assets) {
       if (!checked.has(entry.id)) reasons.push(...entryReasons(entry, input, sourceHashes));
