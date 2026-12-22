@@ -116,8 +116,9 @@ for it by sending the last one (`held`).
 When `VITE_GAMES_CDN_ORIGIN` is set, the app reads finished builds there, in the editor too. It keeps every file on the
 device by its hash, asks for a new token before the old one ends, and sends no request for bytes to the games host or
 the API. When the Worker does not hold a build (a draft nobody published, a new fork, a missing upload) or does not
-answer, that frame plays from the games host. When it stops answering later, a running game gets the rest of its files
-from there. So a game still works without Cloudflare while the NUC is up.
+answer, that frame plays from the games host. When it can't give a file later, a running game gets that file and the
+next ones from there, and once a minute one file tries the Worker again. So a game still works without Cloudflare while
+the NUC is up, and it gets files again after a short loss of the connection.
 `VITE_ASSET_CDN_ROOT` stays unset with this Worker.
 
 ### Upload the live games
