@@ -61,7 +61,7 @@ export function boardState(facts: WorkFacts, labels: string[], slugs: ReadonlySe
   return states.includes('parked') ? 'parked' : null;
 }
 
-function withTimeout<R>(read: Promise<R>): Promise<R> {
+export function withTimeout<R>(read: Promise<R>): Promise<R> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => reject(new Error('work read timed out')), READ_TIMEOUT_MS);

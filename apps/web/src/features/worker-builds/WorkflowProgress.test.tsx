@@ -50,6 +50,7 @@ it('shows real stages and the waiting review as the board’s eye and round card
   expect(within(next as HTMLElement).getByText('Ready for your review')).toBeVisible();
   expect(screen.queryByText('Time estimate unavailable')).toBeNull();
   expect(screen.queryByText(/Link unavailable/)).toBeNull();
+  expect(screen.getByRole('region', { name: 'Request progress' }).querySelector('.estimate')).toBeNull();
 });
 
 it('names the next review after its stage in the board’s purple card while work runs', () => {
@@ -71,6 +72,24 @@ it('names the next review after its stage in the board’s purple card while wor
   expect(next).toHaveClass('ogm-accent-live');
   expect(within(next as HTMLElement).getByText('After Build')).toBeVisible();
   expect(screen.queryByLabelText('Build review waiting')).toBeNull();
+  expect(screen.getByRole('region', { name: 'Request progress' }).querySelector('.estimate')).toBeNull();
+});
+
+it('displays a real remaining estimate and removes its row when the runner no longer reports one', () => {
+  const running: WorkflowView = {
+    ...workflow,
+    stages: [{ id: 'implementation', lane: 'request', needs: [], kind: 'work', status: 'running', round: 1 }],
+    etaSeconds: 7200,
+  };
+  const { rerender } = render(<WorkflowProgress workflow={running} />);
+  const request = screen.getByRole('region', { name: 'Request progress' });
+  expect(within(request).getByText('About 2 h')).toBeVisible();
+  rerender(<WorkflowProgress workflow={{ ...running, etaSeconds: 185 }} />);
+  expect(within(request).getByText('About 4 min')).toBeVisible();
+  rerender(<WorkflowProgress workflow={{ ...running, etaSeconds: null }} />);
+  expect(request.querySelector('.estimate')).toBeNull();
+  rerender(<WorkflowProgress workflow={{ ...running, etaSeconds: -1 }} />);
+  expect(request.querySelector('.estimate')).toBeNull();
 });
 
 it('shows actual parallel lanes and does not mark an agent-only gate as a creator review', () => {
@@ -122,6 +141,7 @@ it('shows the finished state only when every applicable stage and review is comp
   };
   const { rerender } = render(<WorkflowProgress workflow={finished} />);
   expect(screen.getByText('Workflow complete')).toBeVisible();
+  expect(screen.getByRole('region', { name: 'Request progress' }).querySelector('.estimate')).toBeNull();
   expect(screen.getByRole('heading', { name: 'Finished 2' })).toBeVisible();
   expect(screen.getAllByText('Done')).toHaveLength(2);
   expect(screen.queryByText('Unused')).toBeNull();

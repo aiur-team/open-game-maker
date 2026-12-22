@@ -34,6 +34,34 @@ it('keeps gamepad zone navigation inside the focused modal', () => {
   expect(setFocus).toHaveBeenCalledWith('editor');
 });
 
+it('steps on from a zone inside another one', () => {
+  initFocus();
+  render(
+    <>
+      <div data-focus-zone="tools">
+        <button>Select</button>
+      </div>
+      <div data-focus-zone="panel">
+        <button>Cards</button>
+        <div data-focus-zone="properties">
+          <button>Speed</button>
+        </div>
+      </div>
+      <div data-focus-zone="canvas">
+        <button>Goblin</button>
+      </div>
+    </>,
+  );
+  const step = (from: string, detail: 'prev' | 'next') => {
+    screen.getByRole('button', { name: from }).focus();
+    window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail }));
+    return vi.mocked(setFocus).mock.lastCall?.[0];
+  };
+  expect(step('Cards', 'next')).toBe('properties');
+  expect(step('Speed', 'next')).toBe('canvas');
+  expect(step('Speed', 'prev')).toBe('tools');
+});
+
 it('marks gamepad navigation so focused controls show a visible focus ring', () => {
   initFocus();
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
