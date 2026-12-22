@@ -32,6 +32,7 @@
   line-height: 28px;
 }
 .hv-banner .hv-sub {
+  text-wrap: balance;
   font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -362,7 +363,7 @@
 }
 .hv-four .hv-phone {
   max-width: none;
-  border-width: 6px;
+  border-width: 4px;
   border-radius: 24px;
 }
 .hv-four .hv-shot {

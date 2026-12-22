@@ -20,36 +20,30 @@
       }
     },
     "public/home/games-320.webp": {
-      "sha256": "012bc7a769350af3085a8d9fa7cbb26fead74553f024bf5cac81377577e681c5",
+      "sha256": "5062be8a4dd30f419b76dee3a4a9281c99adfb6cc031f818a66689b7bf91fc47",
       "builds": {
-        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
-        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
-      },
-      "buildShas": {
-        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
-        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
       }
     },
     "public/home/games-640.webp": {
-      "sha256": "0bdc4abe17744b28bea35e08b1de98d922689e15e4bd5e431b42d869a3acf261",
+      "sha256": "cadc7cbe041f9418f87dfb41db049b6d24a3acaf0fe49f7b9556a9d9ec877c93",
       "builds": {
-        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
-        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
-      },
-      "buildShas": {
-        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
-        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
       }
     },
     "public/home/games-816.webp": {
-      "sha256": "a7ba6061a9c39e6dcef519c3957ed6576ebe94f4a385df951e7c82177ed973bc",
+      "sha256": "eeacc948902a796438fa6408e05276ffe0017ef2becb241d74a9c9968d87e57f",
       "builds": {
-        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
-        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
-      },
-      "buildShas": {
-        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
-        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
+        "house-of-loki": "build_01MAFF3861RSNA3X6ZA8MSMMZT",
+        "goblin-cellar": "build_01MAFSJJESAYX9CVGY9M83Q2PV",
+        "blobs": "build_01MAFDQXYGM3F76NJ053A81BHJ",
+        "restorebound": "build_01MAFRF34STC100VW3BQMDB1ST"
       }
     },
     "public/home/match-1-352.webp": {
@@ -79,12 +73,7 @@
     "public/home/match-loop.mp4": {
       "sha256": "411452c5a453c8c396dff3fb1ed966ab7b07bf6e6520dc5af97b270a4769948d",
       "builds": {
-        "blobs": "build_01MADX4KWX6CJMK9P688633VA7",
-        "goblin-cellar": "build_01M9HNRMDV43A75ETFSBH8CPEH"
-      },
-      "buildShas": {
-        "blobs": "ba0798eec57dbcf932aeef8a7f1581ccbcd436f3",
-        "goblin-cellar": "392d685b4f55d2f823bccea2c1ffdc9b50d74a69"
+        "blobs": null
       }
     },
     "public/home/option-a-480.webp": {

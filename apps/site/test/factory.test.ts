@@ -14,7 +14,7 @@ describe('home page', () => {
     expect([...page.querySelectorAll('h1')].map((title) => title.textContent)).toEqual([
       'Game Factory that Supports Humans',
     ]);
-    expect(page.querySelector('#top .hv-sub')?.textContent).toBe('Make open games.');
+    expect(page.querySelector('#top .hv-sub')?.textContent).toBe('Humans bring art, agents bring code');
     expect(page.querySelector('#top .hv-wrap > img')?.getAttribute('alt')).toBe('Open Game Maker');
     expect(sections.map((section) => [section.id, section.querySelector('h1, h2')?.textContent])).toEqual([
       ['top', 'Game Factory that Supports Humans'],

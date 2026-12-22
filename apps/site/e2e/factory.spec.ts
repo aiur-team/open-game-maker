@@ -81,8 +81,8 @@ for (const [width, height] of [
       );
       expect(Math.abs(box.width / box.height / natural - 1)).toBeLessThan(0.02);
     }
-    // Lazy pictures keep their place: the page never jumps as they load.
-    expect(await pageHeight()).toBe(before);
+    // Lazy pictures keep their place: the page never jumps as they load. Two pixels are left for rounding their heights.
+    expect(Math.abs((await pageHeight()) - before)).toBeLessThanOrEqual(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     expect(failures).toEqual([]);
   });
