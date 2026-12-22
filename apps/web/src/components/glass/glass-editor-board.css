@@ -214,7 +214,6 @@
   display: grid;
   place-items: center;
   background: transparent;
-  color: var(--ink-2);
 }
 .ev .pick[aria-pressed='true'] {
   background: var(--gloss), var(--ink);
@@ -230,18 +229,23 @@
   height: 44px;
 }
 
-/* The app's own Menu orb ends the bar (.orb, 48px), centred on the row like the board's. */
-.app-chrome:has(.ogm-board.ev) {
+/* The app's own Menu orb ends the bar (.orb, 48px), centred on the row like the board's, unless a screen such as
+   Resources is open over the editor. */
+.app-chrome:has(.ogm-board.ev:not([inert] *)) {
   --studio-orb-top: calc(var(--safe-t) + 15px);
   --studio-orb-right: max(14px, var(--safe-r));
   --studio-orb-size: 48px;
 }
-.app-chrome:has(.ogm-board.ev[data-size='landscape']) {
-  --studio-orb-top: calc(var(--safe-t) + 12px);
+.app-chrome:has(.ogm-board.ev[data-size='landscape']:not([inert] *)) {
+  --studio-orb-top: calc(var(--safe-t) + 11px);
   --studio-orb-right: max(10px, var(--safe-r));
 }
-.app-chrome:has(.ogm-board.ev[data-size='desktop']) {
-  --studio-orb-top: calc(var(--safe-t) + 18px);
+.app-chrome:has(.ogm-board.ev[data-size='desktop']:not([inert] *)) {
+  --studio-orb-top: calc(var(--safe-t) + 17px);
+}
+
+.app-chrome:has(.ogm-board.ev:not([inert] *)) > .studio-menu-control > .studio-menu-button {
+  color: var(--ogm-ink-ink);
 }
 
 /* The game under the navs fills the page (.bg), without v1's framed stage. */

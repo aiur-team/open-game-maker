@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { gamesResources } from './fixtures/energy';
 import { openShell } from './support/editor-shell';
 import { gameFrame } from './support/visibility';
 
@@ -30,6 +31,7 @@ for (const size of [portrait, landscape, desktop]) {
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('switch', { name: 'Snap' })).toBeVisible();
     await expectClear(page, size);
+    await tiles.first().click();
     await fold(page);
     await expectClear(page, size);
   });
@@ -84,11 +86,16 @@ test('the message bar is the conversation itself: its draft stays while the chat
 test('Resources opens for the edited game and goes back to the same running editor', async ({ page }) => {
   await page.setViewportSize(portrait);
   await openShell(page, 'Goblin Cellar');
+  const other = gamesResources.games[0]!;
+  await page.route('**/api/v1/energy/resources', (route) =>
+    route.fulfill({ json: { ...gamesResources, games: [other, { ...other, id: 'game', title: 'Goblin Cellar' }] } }),
+  );
   const running = await instance(page);
   await page.getByRole('navigation', { name: 'Categories' }).getByRole('button', { name: 'Map' }).click();
   await page.locator('.ev').getByRole('link', { name: 'Minerals 62 percent, Gas 40 percent' }).click();
   await expect(page).toHaveURL(/\/g\/game\/resources\?mode=edit/);
-  await expect(page.locator('.rs-tot')).toBeVisible();
+  await expect(page.getByText('This game, this period')).toBeVisible();
+  await expect(page.getByText(other.title)).toHaveCount(0);
   await expect(page.locator('.ogm-board.ev')).toBeHidden();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Map', exact: true, pressed: true })).toBeVisible();
