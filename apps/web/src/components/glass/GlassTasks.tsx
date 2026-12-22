@@ -8,6 +8,9 @@ import {
 } from 'react';
 import './glass-tasks.css';
 import './glass-task-list.css';
+import './glass-request-list.css';
+import { Icon } from '../Icon';
+import { apiMediaProps } from '../../lib/api/origin';
 
 /* The Tasks screen's parts, copied from docs/design/ux-canvas/project/AppTaskScopes.dc.html (markup 75-109). */
 
@@ -79,7 +82,7 @@ export function GlassTaskScope<T extends string>({
 }: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string; disabled?: boolean }[];
+  options: readonly { value: T; label: ReactNode; disabled?: boolean }[];
   onValueChange(value: T): void;
 }) {
   return (
@@ -150,6 +153,9 @@ function KindIcon({ kind }: { kind: GlassTaskKind }) {
 /** AppTaskScopes 89: a task card. `media` fills the preview tile; without it the tile shows the kind. */
 export function GlassTaskCard({
   selected,
+  optionCount,
+  requestBadge,
+  requestPast,
   kind,
   media,
   question,
@@ -170,6 +176,10 @@ export function GlassTaskCard({
   ...props
 }: HTMLAttributes<HTMLElement> & {
   selected?: boolean;
+  /** Approved round-two request rows use Activity-style art and letter pills. */
+  optionCount?: number;
+  requestBadge?: ReactNode;
+  requestPast?: boolean;
   kind: GlassTaskKind;
   media?: ReactNode;
   question: ReactNode;
@@ -190,13 +200,24 @@ export function GlassTaskCard({
 }) {
   const style = shift === undefined ? undefined : { transform: `translateX(${shift}px)` };
   return (
-    <article {...props} className={join('task-card', selected && 'selected', className)} data-task-card>
+    <article
+      {...props}
+      className={join(
+        'task-card',
+        optionCount !== undefined && 'request-card',
+        requestPast && 'request-past',
+        selected && 'selected',
+        className,
+      )}
+      data-task-card
+    >
       <button
         ref={openRef}
         className="task-open"
         type="button"
         aria-label={openLabel}
         aria-describedby={openDescribedBy}
+        aria-expanded={optionCount !== undefined ? false : undefined}
         disabled={disabled}
         style={style}
         onClick={(event) => onOpen(event.currentTarget)}
@@ -207,15 +228,32 @@ export function GlassTaskCard({
         <span className="task-copy">
           <span className="task-question">{question}</span>
           <span className="task-meta">
+            {requestBadge !== undefined &&
+              (typeof requestBadge === 'string' ? (
+                <span className={join('pill', requestPast ? 'done' : 'you')}>{requestBadge}</span>
+              ) : (
+                requestBadge
+              ))}
             {game ? (
               <span data-game-name id={gameId}>
                 {game}
               </span>
             ) : null}
-            {age ? <span className="task-age">{age}</span> : null}
+            {age ? <span className={optionCount === undefined ? 'task-age' : 'request-age'}>{age}</span> : null}
             {meta ? <span>{meta}</span> : null}
           </span>
         </span>
+        {optionCount !== undefined && optionCount > 0 && (
+          <span className="request-options" aria-hidden="true">
+            {optionCount === 1 ? (
+              <span>
+                <Icon name="thumbsUp" />
+              </span>
+            ) : (
+              Array.from({ length: optionCount }, (_, i) => <span key={i}>{String.fromCharCode(65 + i)}</span>)
+            )}
+          </span>
+        )}
       </button>
       {onDismiss ? (
         <button
@@ -245,31 +283,59 @@ export function GlassTaskCard({
 }
 
 /** AppTaskScopes 91: an earlier round. */
-export function GlassTaskPast({ question, verdict, when }: { question: ReactNode; verdict?: string; when?: string }) {
-  return (
-    <div className="past well">
+export function GlassTaskPast({
+  question,
+  verdict,
+  verdictTone = 'done',
+  when,
+  image,
+  onOpen,
+  expanded,
+}: {
+  question: ReactNode;
+  verdict?: ReactNode;
+  verdictTone?: 'done' | 'fail' | 'wait';
+  when?: string;
+  /** The picked still (TicketChatHistory.dc.html lines 60 and 62) in place of the tick. */
+  image?: string;
+  onOpen?(): void;
+  expanded?: boolean;
+}) {
+  const content = (
+    <>
       <span className="past-icon" aria-hidden="true">
-        <svg
-          viewBox="0 0 24 24"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+        {image ? (
+          <img {...apiMediaProps(image)} alt="" />
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M5 12.5l4.5 4.5L19 7.5" />
+          </svg>
+        )}
       </span>
       <span className="past-copy">
         <b>{question}</b>
         <span className="past-meta">
-          {verdict ? <span className="pill done">{verdict}</span> : null}
+          {verdict ? <span className={`pill ${verdictTone}`}>{verdict}</span> : null}
           {when ? <span>{when}</span> : null}
         </span>
       </span>
-    </div>
+    </>
+  );
+  return onOpen ? (
+    <button type="button" className="past well" aria-expanded={Boolean(expanded)} onClick={onOpen}>
+      {content}
+    </button>
+  ) : (
+    <div className="past well">{content}</div>
   );
 }
 

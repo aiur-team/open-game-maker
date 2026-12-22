@@ -49,7 +49,12 @@ export async function start(pages, room) {
     pages.map(async (page) => {
       await seated(page, room.players);
       const own = (await gameFrame(page)).locator('.lobby-seat--local');
-      await own.getByText(/ · Blobs$/u).waitFor({ timeout: 10_000 });
+      /* The card shows the pick as a picture whose button is named "Plays Blobs. Change to Blocks"; Blobs before
+         2026-12-22 wrote it as a word. */
+      await own
+        .getByRole('button', { name: /^Plays Blobs/u })
+        .or(own.getByText(/ · Blobs$/u))
+        .waitFor({ timeout: 10_000 });
     }),
   );
   await startInLobby(pages, room);

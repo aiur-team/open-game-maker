@@ -1,0 +1,249 @@
+/* core-2956-review-everywhere-r2/prototype.html, reply and fixed bar frames. */
+.reb {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ogm-ink-ink);
+}
+.history-part.past-w {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 732px;
+  background: transparent;
+}
+.past-w > .past {
+  width: 100%;
+  padding-right: 54px;
+}
+button.past {
+  text-align: left;
+}
+.past-w > .reb {
+  position: absolute;
+  right: 6px;
+  top: calc(50% - 22px);
+}
+.mrow {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+}
+.mrow .msg {
+  min-width: 0;
+}
+.mrow,
+.past-w {
+  touch-action: pan-y;
+}
+.review-ticket-dialog .history-thread .ogm-message-agent {
+  background: var(--ogm-component-voice-card-fill);
+}
+.review-ticket-dialog .history-thread .ogm-message-self {
+  background: var(--ogm-role-chat);
+}
+.re {
+  align-self: flex-end;
+  max-width: 84%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 3px solid var(--ogm-role-chat);
+}
+.re .build-chat-row,
+.re .msg,
+.ogm-board.tkm .tkm-chat .re .msg {
+  max-width: 100%;
+  align-self: flex-end;
+}
+.re-l {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ogm-ink-ink-2);
+  text-align: left;
+  font: 600 calc(14px * var(--ogm-text-scale, 1))/1.3 var(--body);
+}
+.re > .re-l {
+  color: var(--ogm-ink-ink);
+  font: 600 calc(15px * var(--ogm-text-scale, 1))/1.35 var(--body);
+}
+.re-l img {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.re-t {
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.re-q {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 4px 4px;
+}
+.re-q .re-l {
+  flex: 1;
+  padding-left: 12px;
+  border-left: 3px solid var(--ogm-role-chat);
+}
+.fixbar {
+  position: relative;
+  flex: none;
+  z-index: 3;
+  min-width: 0;
+}
+.fixbar.on {
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--ogm-ground-night-2) 50%, var(--ogm-ground-night-3));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ogm-ink-ink) 20%, transparent),
+    0 -10px 34px color-mix(in srgb, var(--shadow-color-strong) 75%, transparent);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 26px);
+}
+.fixbar[hidden] {
+  display: none;
+}
+/* A request can have twelve options, comparisons or audio. Keep its heading and the collapse control fixed
+   in the dock while the body scrolls if it needs more space than this chat's available height. */
+.fixbar.on .review-dock-inner,
+.fixbar.on .review-dock-inner > div,
+.fixbar.on .review-dock-inner > div > fieldset,
+.fixbar.on .review-dock-inner .review-deck {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.fixbar.on .review-dock-inner .review-deck {
+  gap: 0;
+}
+.fixbar.on .rv {
+  flex: 0 1 auto;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.fixbar.on .rv::before {
+  display: none;
+}
+.fixbar.on .rv-hd {
+  flex: none;
+}
+.fixbar.on .rv-body {
+  min-height: 0;
+  flex: 0 1 auto;
+}
+.fixbar.on .rv-body:not([data-collapsed]) .rv-clip {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.fixbar .cfold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.46s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.fixbar.open .cfold {
+  grid-template-rows: 0fr;
+}
+.cclip {
+  min-height: 0;
+}
+/* Only a bar that folds clips: the message bar's own menus open above it. */
+.fixbar.on .cclip {
+  overflow: hidden;
+}
+.fixbar.on .ogm-glass-composer {
+  margin: 0;
+}
+.fixbar.on:has(.re-q) .re-q {
+  padding: 12px 12px 4px 16px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
+}
+.fixbar.on .ogm-glass-composer aiur-composer::part(card) {
+  border-radius: 0 0 28px 28px;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--ogm-ground-night) 45%, transparent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.fixbar.on:has(.re-q) .ogm-glass-composer aiur-composer::part(card) {
+  padding-top: 4px;
+  box-shadow: none;
+}
+.fixbar.on .ogm-glass-composer aiur-composer::part(card)::before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fixbar .cfold {
+    transition: none;
+  }
+}
+.review-menu-link {
+  position: relative;
+}
+.review-menu-link .dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--ogm-role-needs-you);
+  color: var(--ogm-ink-dark);
+  font: 800 calc(12px * var(--ogm-text-scale, 1))/1 var(--body);
+  box-shadow: 0 0 0 2px var(--ogm-ground-night-2);
+}
+.past .pill:has(.review-outcome-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 24px;
+  overflow: visible;
+}
+.review-outcome-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.review-outcome-icon .icon,
+.review-outcome-icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
