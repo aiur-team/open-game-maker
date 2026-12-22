@@ -6,7 +6,7 @@ const { jobs } = parse(readFileSync(new URL('../../../.github/workflows/ci.yml',
 const steps: { id?: string; if?: string; run?: string; 'continue-on-error'?: boolean }[] = jobs.pr_body.steps;
 const scope = steps.find((step) => step.id === 'app_parity_scope');
 
-it('runs advisory parity for selected screens even when PR body validation fails', () => {
+it('compares the selected screens with their designs even when PR body validation fails', () => {
   expect(scope?.if).toContain('!cancelled()');
   // An explicit status check overrides implicit success(). The selector still needs a compiled CLI.
   const compile = steps.find((step) => step.run === 'pnpm --filter @ogm/gm-cli exec tsc -b');
@@ -18,11 +18,12 @@ it('runs advisory parity for selected screens even when PR body validation fails
   expect(jobs.app_parity.if).toContain("needs.pr_body.outputs.app_parity_screens != ''");
   expect(jobs.app_parity.if).toContain("needs.pr_body.outputs.app_parity_screens != '[]'");
   expect(jobs.required.needs).toContain('pr_body');
-  expect(jobs.required.needs).not.toContain('app_parity');
+  expect(jobs.required.needs).toContain('app_parity');
+  // Only the switch in screens.json decides whether a difference blocks (#3945).
+  expect(jobs.app_parity['continue-on-error']).toBe("${{ needs.pr_body.outputs.design_mode != 'block' }}");
 });
 
-it('reserves time for advisory selection beyond the original ten-minute PR body deadline', () => {
-  expect(scope?.['continue-on-error']).toBe(true);
+it('reserves time for the selection beyond the original ten-minute PR body deadline', () => {
   const timeout = scope?.run?.match(/\btimeout --kill-after=(\d+)s (\d+)s\b/);
   expect(timeout).toBeTruthy();
   const selectorSeconds = Number(timeout?.[1]) + Number(timeout?.[2]);

@@ -11,7 +11,7 @@ import { DECISIONS, reviewScreens } from './screens.js';
  */
 
 const DESIGN_LINE = /^Design:[ \t]*\S/m;
-const SOURCE_PATH = /(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design)\/[^\s`'"()<>[\]]+/g;
+const SOURCE_PATH = /(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design|prototypes\/ui)\/[^\s`'"()<>[\]#]+/g;
 const STANDALONE_SOURCE_PATH = /(?<![\w/.-])(?:\.\/)?design\/[^\s`'"()<>[\]]+/g;
 
 export type GateResult =

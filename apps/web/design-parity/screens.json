@@ -1,11 +1,17 @@
 {
+  "gate": {
+    "mode": "warn",
+    "since": "2026-12-23T03:00:00Z"
+  },
   "screens": {
     "new-game": {
-      "source": "docs/design/ux-canvas/project/NgGenre.dc.html",
+      "source": "prototypes/ui/new-game/design.json",
+      "picture": "prototypes/ui/new-game/stills/genre-{size}.png",
       "route": "/new",
       "fixture": "new-game",
       "fonts": ["Fredoka", "Nunito"],
-      "viewports": ["390x844"],
+      "viewports": ["390x844", "844x390", "820x1180", "1180x820", "1440x900"],
+      "own": ["apps/web/src/routes/new/"],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",
@@ -23,20 +29,7 @@
         "apps/web/src/glass-tokens.css",
         "apps/web/src/tokens.css"
       ],
-      "resources": [
-        "docs/design/ux-canvas/project/support.js",
-        "docs/design/ux-canvas/project/glass.css",
-        "docs/design/ux-canvas/project/catalogue.css",
-        "apps/web/design-parity/fonts/"
-      ],
-      "parts": {
-        "header": { "design": ".top", "live": ".new-game-head" },
-        "choices": { "design": "div[role='group']", "live": ".new-option-grid" },
-        "capacity": {
-          "design": "[role='img'][aria-label='2 of 3 picked']",
-          "live": "[role='img'][aria-label='2 of 3 picked']"
-        }
-      }
+      "resources": ["prototypes/ui/new-game/stills/", "apps/web/design-parity/fonts/"]
     },
     "ticket-chat": {
       "source": "docs/design/ux-canvas/project/TicketChat.dc.html",
@@ -44,6 +37,7 @@
       "fixture": "ticket-chat",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
+      "own": ["apps/web/src/features/build-chat/", "apps/web/src/features/worker-builds/"],
       "implementation": [
         "apps/web/index.html",
         "apps/web/src/main.tsx",
@@ -66,8 +60,14 @@
         "apps/web/design-parity/fonts/"
       ],
       "parts": {
-        "tabs": { "design": ".chat-switch", "live": ".conversation-dialog-head .ogm-glass-segmented" },
-        "thread": { "design": ".thread", "live": "[role='log']" }
+        "tabs": {
+          "design": ".chat-switch",
+          "live": ".ticket-chat-tabs .ogm-glass-segmented"
+        },
+        "thread": {
+          "design": ".thread",
+          "live": "[role='log']"
+        }
       }
     },
     "new-game-logo": {
@@ -76,6 +76,7 @@
       "fixture": "new-game-logo",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
+      "own": ["apps/web/src/routes/new/"],
       "implementation": [
         "apps/web/index.html",
         "apps/web/public/brand/gm.webp",

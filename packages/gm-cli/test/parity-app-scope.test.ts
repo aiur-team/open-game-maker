@@ -88,7 +88,7 @@ it('selects the real app screen when its canvas, offline resources or visible ap
     'apps/web/src/features/commands-inbox/review-glass.css',
     'apps/web/src/features/settings/text-scale.ts',
     'apps/web/src/features/editor/hud/settings.ts',
-    'docs/design/ux-canvas/project/NgGenre.dc.html',
+    'prototypes/ui/new-game/stills/genre-390x844.png',
     'docs/design/ux-canvas/project/catalogue.css',
     'docs/design/ux-canvas/project/glass.css',
     'docs/design/ux-canvas/project/support.js',
@@ -100,10 +100,11 @@ it('selects the real app screen when its canvas, offline resources or visible ap
   ]) {
     const before = git('rev-parse', 'HEAD');
     commit({ [path]: 'changed' });
-    // Each screen owns its canvas; shared app files and offline resources select every screen that uses them.
+    // Each screen owns its design; shared app files and offline resources select every screen that uses them.
     const selected = (await gm(['design', 'changed', before, '--app'], { cwd: root })).out;
     if (path.endsWith('NgLogo.dc.html')) expect(selected, path).toEqual(['app new-game-logo']);
-    else if (path.endsWith('NgGenre.dc.html')) expect(selected, path).toEqual(['app new-game']);
+    else if (path.startsWith('prototypes/ui/new-game/')) expect(selected, path).toEqual(['app new-game']);
+    else if (path.startsWith('docs/design/ux-canvas/')) expect(selected, path).toContain('app new-game-logo');
     else expect(selected, path).toEqual(expect.arrayContaining(['app new-game', 'app new-game-logo']));
   }
   const before = git('rev-parse', 'HEAD');

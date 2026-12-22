@@ -29,6 +29,26 @@ function committedResource(root: string, head: string, path: string): boolean {
   return found === name && /^100(?:644|755) blob /.test(metadata!);
 }
 
+/** The picture he approved at one size, in the shape a drawn design has. Its parts are six bands, so a small change in
+ * one place can't hide in the average of the whole screen. */
+function approvedPicture(root: string, pattern: string, width: number, height: number) {
+  const path = `/${pattern.replace('{size}', `${width}x${height}`)}`;
+  const image = readFileSync(designFile(root, path));
+  const digest = createHash('sha256').update(image).digest('hex');
+  const h = height / 6;
+  const bands = Array.from(
+    { length: 6 },
+    (_, at) => [`band ${at + 1} of 6`, { x: 0, y: at * h, w: width, h }] as const,
+  );
+  return {
+    image,
+    parts: Object.fromEntries(bands),
+    assets: { [path]: digest },
+    assetsVerified: true,
+    errors: [] as string[],
+  };
+}
+
 /** Capture app pages separately from the game-frame path, but use the same pixel and part scores. */
 export async function appParity(
   ctx: GmContext,
@@ -77,11 +97,10 @@ export async function appParity(
       if (!entry) throw new Error('app screen has no approved design source');
       if (entry.pendingDesignUpdate)
         errors.add(`app design source needs an approved update: ${entry.pendingDesignUpdate}`);
-      const parts = entry.parts;
+      const parts = entry.parts ?? {};
       if (
-        !parts ||
         typeof parts !== 'object' ||
-        !Object.keys(parts).length ||
+        (!entry.picture && !Object.keys(parts).length) ||
         Object.values(parts).some(
           (part) => !part || typeof part.design !== 'string' || typeof part.live !== 'string',
         ) ||
@@ -93,7 +112,7 @@ export async function appParity(
       if (entry.source === 'assets-local' || entry.source.startsWith('assets-local/'))
         throw new Error('app design source is in the host-local asset library');
       const source = designFile(root, `/${entry.source.split('/').map(encodeURIComponent).join('/')}`);
-      designUrl('http://127.0.0.1/', root, source);
+      if (!entry.picture) designUrl('http://127.0.0.1/', root, source);
       sourceHash = hash(source);
       const dist = typeof flags.dist === 'string' ? resolve(ctx.cwd, flags.dist) : join(root, 'apps/web/dist');
       distHash = buildFingerprint(dist, APP_BUILD_RECEIPT);
@@ -108,7 +127,7 @@ export async function appParity(
         appServer = await serveApp(root, dist, entry.route);
         // Use the same software renderer in CI and local app captures.
         browser = await verify.launch(true, true);
-        const design = designUrl(designServer.url, root, source);
+        const design = entry.picture ? '' : designUrl(designServer.url, root, source);
         const live = new URL(entry.route, appServer.url).href;
         const clock = { time: Date.parse('2026-12-01T12:00:00Z'), ms: 0 };
         for (const { width, height } of sizes) {
@@ -116,12 +135,14 @@ export async function appParity(
             notDesigned.push(`${width}x${height}`);
             continue;
           }
-          const mock = await captureDesign(browser, design, width, height, clock, {
-            fontStylesheet: FONT_STYLESHEET,
-            parts: Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.design])),
-            strictResources: true,
-            requiredFonts: entry.fonts,
-          });
+          const mock = entry.picture
+            ? approvedPicture(root, entry.picture, width, height)
+            : await captureDesign(browser, design, width, height, clock, {
+                fontStylesheet: FONT_STYLESHEET,
+                parts: Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, part.design])),
+                strictResources: true,
+                requiredFonts: entry.fonts,
+              });
           for (const error of mock.errors) errors.add(error);
           if (!mock.assetsVerified) errors.add('design assets could not be verified');
           for (const [path, digest] of Object.entries(mock.assets)) {
@@ -156,7 +177,7 @@ export async function appParity(
             .png()
             .toFile(join(stage, sheet));
           frames.push({
-            ...scoreParityFrame(mock.parts, actual.parts, a, b),
+            ...scoreParityFrame(mock.parts, entry.picture ? mock.parts : actual.parts, a, b),
             sheet,
             sheetHash: hash(join(stage, sheet)),
           });

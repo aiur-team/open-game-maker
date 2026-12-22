@@ -8,14 +8,14 @@ import { gm, tempDir } from './helpers.js';
 
 const style = '<style>body{margin:0;background:#eee}header{height:40px}button{width:70px;height:30px}</style>';
 const logo =
-  '<header class="new-logo-head">Logo</header><div><button aria-label="Logo option 1" aria-pressed="true">A</button></div>';
+  '<header class="new-logo-head">Logo</header><div><button aria-label="Logo 1" aria-pressed="true">A</button></div>';
 
 const composer =
-  '<header class="new-logo-head">Logo</header><input aria-label="Describe your logo"><button id="generate">Generate</button>';
+  '<header class="new-logo-head">Logo</header><input aria-label="Describe your logo"><button id="send" aria-label="Send">&uarr;</button>';
 const composerScript = `
 const post = (json) => fetch('/api/v1/new-game/logos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) }).then((r) => r.json());
 post({ title: 'Cozy Adventure' });
-document.getElementById('generate').onclick = () => post({ messages: [document.querySelector('input').value] }).then((body) => {
+document.getElementById('send').onclick = () => post({ messages: [document.querySelector('input').value] }).then((body) => {
   if (body.status === 'ready' && body.options.length === 2) document.body.innerHTML = LOGO;
 });`;
 

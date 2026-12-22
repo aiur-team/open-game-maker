@@ -221,7 +221,7 @@ export function unsupportedGoogleFonts(url: URL): string[] {
   return url.searchParams
     .getAll('family')
     .map((family) => family.split(':')[0]!.replace(/\+/g, ' '))
-    .filter((family) => !['fredoka', 'nunito'].includes(family.toLowerCase()));
+    .filter((family) => !['fredoka', 'nunito', 'lilita one', 'luckiest guy'].includes(family.toLowerCase()));
 }
 
 /**
