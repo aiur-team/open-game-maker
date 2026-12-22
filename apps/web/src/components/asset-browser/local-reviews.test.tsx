@@ -15,7 +15,7 @@ afterEach(() => {
 
 const names = ['Knight', 'Mage', 'Archer', 'Barbarian', 'Druid'];
 
-function stubApi() {
+function stubApi(allowed: readonly string[] = []) {
   const tiles = names.map((title) => ({
     id: title.toLowerCase(),
     title,
@@ -27,7 +27,8 @@ function stubApi() {
     usedIn: [],
   }));
   const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async (url) => {
-    if (url.includes('/assets/allowlist')) return Response.json({ ok: true, assets: [] });
+    if (url.includes('/assets/allowlist'))
+      return Response.json({ ok: true, assets: allowed.map((id) => ({ id })), dislikes: [] });
     if (url === '/api/catalog/browser')
       return Response.json({ trail: [], categories: [], packs: {}, assets: tiles, nextCursor: null });
     return Response.json([]);
@@ -115,6 +116,22 @@ it('keeps the reviews unsent when saving them fails', { timeout: 30_000 }, async
   expect(screen.getByRole('button', { name: 'Send 1 review to the agent' })).toBeVisible();
 });
 
+it('unchecks only what it sent, not what was ticked meanwhile', { timeout: 30_000 }, async () => {
+  stubApi();
+  const onAttach = vi.fn();
+  openDrawer(onAttach);
+  await review('Knight', 'Thumbs up');
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Archer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: '1 selected' })).getByRole('button', { name: 'Done' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select Druid' }));
+  await waitFor(() => expect(onAttach).toHaveBeenCalledTimes(1));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Select Archer' })).toHaveAttribute('aria-pressed', 'false'),
+  );
+  expect(screen.getByRole('button', { name: 'Select Druid' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 it('does not carry an already sent review into a later message', { timeout: 30_000 }, async () => {
   stubApi();
   const onAttach = vi.fn();
@@ -170,6 +187,18 @@ it('sends what the ratings list says after a change and a removal', { timeout: 3
     ['knight'],
     ['mage'],
   ]);
+});
+
+it('shows what the game has again once an unsent rating is removed', { timeout: 30_000 }, async () => {
+  stubApi(['knight']);
+  openDrawer(vi.fn());
+  fireEvent.click(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 }));
+  const review = within(screen.getByRole('dialog', { name: 'Knight' }));
+  fireEvent.click(review.getByRole('button', { name: 'Thumbs down' }));
+  fireEvent.click(review.getByRole('button', { name: 'Done' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Edit ratings, 0 thumbs up, 1 thumbs down/ }));
+  fireEvent.click(ratings().getByRole('button', { name: 'Remove Knight' }));
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' })).toBeVisible();
 });
 
 it('keeps the totals in place while the last rating is being changed', { timeout: 30_000 }, async () => {

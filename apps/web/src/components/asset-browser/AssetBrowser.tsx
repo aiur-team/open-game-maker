@@ -594,7 +594,7 @@ export function AssetBrowser({
       if (pendingReviews.length && !(game && !canRate)) {
         if (!(await sendLocalReviews(items))) return;
       } else onAttach(items.map(local.withReview));
-      selection.clear();
+      selection.drop(items);
     });
   const status = (
     <>

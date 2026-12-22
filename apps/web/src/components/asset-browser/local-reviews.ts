@@ -50,7 +50,9 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
       for (const item of items) {
         const editedVote = vote === undefined ? next[item.id]?.vote : vote;
         const editedNote = note === undefined ? next[item.id]?.note : note;
-        next[item.id] = { item, vote: editedVote, note: editedNote, pending: !!(editedVote || editedNote) };
+        if (editedVote || editedNote) next[item.id] = { item, vote: editedVote, note: editedNote, pending: true };
+        // An empty review would hide the rating the game already has.
+        else delete next[item.id];
       }
       return next;
     });
