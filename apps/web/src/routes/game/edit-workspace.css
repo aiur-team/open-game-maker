@@ -275,9 +275,11 @@ body:has(> .ogm-voice-scrim) .edit-workspace-chat {
   color: var(--surface-deep);
 }
 
+/* Bubbles stand as far from the sides as in a live call (voice-live.css), so its lines do not move when it ends. */
 .edit-workspace-chat .build-chat-messages {
   flex: 1;
   min-height: 0;
+  padding-inline: 16px;
   overflow-y: auto;
 }
 

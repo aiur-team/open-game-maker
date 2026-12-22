@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { bubbleMargins } from './support/bubble-margins';
 import { installBuildRoutes, job, message, openBuildChat } from './support/build-chat-fixtures';
 import { installGameApi } from './support/mock-game-api';
 
@@ -72,6 +73,8 @@ test('a live call keeps its transcript clear of the messages in the in-play chat
   await expect(transcript.getByText('The door is lit.')).toBeVisible();
   // It is a second message list by the composer, so the header's rules must not reach it.
   await expect(transcript).toHaveCSS('mask-image', 'none');
+  // #3793: spoken and typed lines stand as far from the panel's sides as a phone's call has them.
+  expect(await bubbleMargins(page.locator('.build-chat-panel'))).toEqual({ agent: [16], creator: [16] });
   await expect
     .poll(async () => {
       const [spoken, messages] = [await transcript.boundingBox(), await chat.getByRole('log').first().boundingBox()];
