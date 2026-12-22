@@ -13,7 +13,8 @@ import { preloadGames } from '../games/gamesCache';
 import './title.css';
 
 export function TitleScreen({ townSrc }: { townSrc?: string }) {
-  const { data: session, error, refetch } = useSession();
+  const asked = useSession();
+  const { data: session } = asked;
   const navigate = useNavigate();
   const enteringGames = useRef(false);
   const sound = useSyncExternalStore(onChange, status);
@@ -48,8 +49,8 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
               set('menu');
             }
             // Without an answer the games screen decides, because it waits for one (#3887).
-            const unanswered = sessionUnanswered({ data: session, error });
-            if (unanswered) void refetch();
+            const unanswered = sessionUnanswered(asked);
+            if (unanswered) void asked.refetch();
             navigate(session || unanswered ? '/all' : `/signin?next=${encodeURIComponent('/all')}`);
           }}
         >

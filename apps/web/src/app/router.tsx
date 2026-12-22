@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { createBrowserRouter, matchPath, Navigate, useLocation, type RouteObject } from 'react-router';
 
 import { BuildChatDock } from '../features/build-chat/BuildChatDock';
@@ -7,7 +7,7 @@ import { GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
 import { useCapability } from '../lib/api/capability';
 import { Toasts, useNotificationFeed } from '../lib/notify';
-import { AccountGap, SessionGate, useGap } from './AccountGap';
+import { AccountGap, SessionGate, useGap, useSilence } from './AccountGap';
 import { ScreenErrorBoundary } from './ScreenErrorBoundary';
 import { GameMenuProvider } from './GameMenu';
 import { gameRootMode, type ScreenRoute } from './screen';
@@ -81,17 +81,24 @@ function RequireSession({ children }: { children: ReactNode }) {
   return <RequireName>{children}</RequireName>;
 }
 
+/** For a page that needs no account: it waits a few seconds at most, and once it is there it stays (#3890). */
 function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
   const { data: session, isPending } = useSession();
-  if (isPending) return null;
-  return session ? <RequireName>{children}</RequireName> : children;
+  const account = useCapability();
+  const asking = isPending || (Boolean(session) && account.isPending);
+  const silence = useSilence(asking);
+  const shown = useRef(false);
+  if (!asking || silence) shown.current = true;
+  return <RequireName meanwhile={shown.current ? children : null}>{children}</RequireName>;
 }
 
-function RequireName({ children }: { children: ReactNode }) {
+/** `meanwhile` is what shows until the account is known, and for people without one. */
+function RequireName({ children, meanwhile = null }: { children: ReactNode; meanwhile?: ReactNode }) {
+  const { data: session } = useSession();
   const account = useCapability();
-  const gap = useGap(!account.data && account.isError, account.isPending);
+  const gap = useGap(Boolean(session) && !account.data && account.isError, Boolean(session) && account.isPending);
   if (gap) return <AccountGap ask={account.refetch} />;
-  if (account.isPending) return null;
+  if (account.isPending) return meanwhile;
   if (account.data?.nameSetupRequired)
     return (
       <main className="auth-screen signin-screen">

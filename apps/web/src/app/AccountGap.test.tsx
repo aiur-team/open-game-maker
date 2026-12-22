@@ -260,3 +260,42 @@ it('shows the title page without an answer', async () => {
   await wait(1_100);
   expect(heading()).toBe('Title');
 });
+
+it('shows the title page after a few seconds when the server stays silent, and keeps it from then on', async () => {
+  session = silent;
+  await open('/');
+  await wait(4_900);
+  expect(heading()).toBeUndefined();
+  await wait(200);
+  const title = screen.getByRole('heading', { name: 'Title' });
+  // Somebody is signed in after all, and the server takes its time again.
+  me = silent;
+  session = signedIn;
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  await wait(20_000);
+  expect(screen.getByRole('heading')).toBe(title);
+});
+
+it.each([
+  ['stays open', silent],
+  ['gets no answer', lost],
+])('keeps the title page when a visitor comes back to it and the question %s', async (_, away) => {
+  session = nobody;
+  await open('/');
+  const title = screen.getByRole('heading', { name: 'Title' });
+  await wait(10_000);
+  session = away;
+  act(() => void document.dispatchEvent(new Event('visibilitychange')));
+  for (let step = 0; step < 100; step++) {
+    await wait(50);
+    expect(screen.queryByRole('heading')).toBe(title);
+  }
+  expect(asked.length).toBeGreaterThan(1);
+});
+
+it('still asks for a missing name on the title page', async () => {
+  me = says({ capability: 'creator', name: '', nameSetupRequired: true });
+  await open('/');
+  await wait(50);
+  expect(heading()).toBe('Your name');
+});

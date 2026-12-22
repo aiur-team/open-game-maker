@@ -7,15 +7,19 @@ import { awakeTimeout } from '../lib/awake';
 /** The pause before each next question. The last one repeats. */
 const WAITS_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 
-/** How long the page stays empty while the first question is open. */
+/** How long a page stays empty while the first question is open. */
 const SILENCE_MS = 5_000;
 
 /**
  * Whether the server has not said who is signed in. A lost connection, a server error or a restarting server says
  * nothing about the account: only an empty session or a 401 means that nobody is signed in.
  */
-export function sessionUnanswered({ data, error }: Pick<ReturnType<typeof useSession>, 'data' | 'error'>): boolean {
-  return !data && Boolean(error) && error?.status !== 401;
+export function sessionUnanswered({
+  data,
+  error,
+  isPending,
+}: Pick<ReturnType<typeof useSession>, 'data' | 'error' | 'isPending'>): boolean {
+  return !data && (isPending || (Boolean(error) && error?.status !== 401));
 }
 
 /**
@@ -27,14 +31,14 @@ export function SessionGate({ children }: { children: ReactNode }) {
   const session = useSession();
   const answered = useRef(false);
   const unanswered = sessionUnanswered(session);
-  if (!session.isPending && !unanswered) answered.current = true;
+  if (!unanswered) answered.current = true;
   const gap = useGap(unanswered && !answered.current, session.isPending);
   const silence = useSilence(session.isPending && !answered.current);
   return gap || silence ? <AccountGap ask={session.refetch} /> : children;
 }
 
-/** Whether a question has been open for so long that the screen has to say something. */
-function useSilence(open: boolean): boolean {
+/** Whether a question has been open for so long that the page can't stay empty. */
+export function useSilence(open: boolean): boolean {
   const [long, setLong] = useState(false);
   useEffect(() => {
     if (!open) return;

@@ -2,7 +2,12 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const session = vi.hoisted(() => ({ data: undefined as unknown, error: null as unknown, refetch: vi.fn() }));
+const session = vi.hoisted(() => ({
+  data: undefined as unknown,
+  error: null as unknown,
+  isPending: false,
+  refetch: vi.fn(),
+}));
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => session }));
 const setSound = vi.hoisted(() => vi.fn());
@@ -57,6 +62,7 @@ afterEach(() => {
   cleanup();
   session.data = undefined;
   session.error = null;
+  session.isPending = false;
   session.refetch.mockReset();
   sound.status = 'tap';
 });
@@ -108,8 +114,11 @@ describe('title screen', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/all'));
   });
 
-  it('lets the games screen find out who is signed in when there was no answer, and asks again at once', async () => {
-    session.error = new TypeError('Load failed');
+  it.each([
+    ['there was no answer', { error: new TypeError('Load failed') }],
+    ['there is none yet', { isPending: true }],
+  ])('lets the games screen find out who is signed in when %s, and asks again at once', async (_when, state) => {
+    Object.assign(session, state);
     renderTitle();
     screen.getByRole('button', { name: 'Play' }).click();
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/));
