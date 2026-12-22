@@ -16,8 +16,8 @@ import { createApp as createGamesHost } from '../../games-host/src/server.js';
 
 import { setBrowserSystemEnv, type DirectApiFixture } from './browser-system-env.js';
 import { publishBrowserSystemBuild } from './browser-system-publish.js';
-import { browserSystemReviews } from './browser-system-reviews.js';
 import { makeApp, makeDeps } from './helpers.js';
+import { browserSystemReviews } from './browser-system-reviews.js';
 
 const run = promisify(execFile);
 
