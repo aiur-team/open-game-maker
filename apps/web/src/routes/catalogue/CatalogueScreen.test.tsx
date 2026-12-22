@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
+import { resetLocalReviewDrafts } from '../../components/asset-browser/local-reviews';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
 import { CatalogueScreen } from './CatalogueScreen';
@@ -9,6 +10,7 @@ import { CatalogueScreen } from './CatalogueScreen';
 afterEach(() => {
   vi.unstubAllGlobals();
   resetChatAssetDrafts();
+  resetLocalReviewDrafts();
   useDock.getState().reset();
 });
 

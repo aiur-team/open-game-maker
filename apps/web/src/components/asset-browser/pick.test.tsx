@@ -54,7 +54,7 @@ function open(
     vi.fn(async (input: string, init?: RequestInit) => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Request & { ids?: string[] }) : {};
       if (body.ids) await save();
-      if (input.endsWith('/allowlist/dislikes')) {
+      if (input.endsWith('/allowlist/dislikes') || input.endsWith('/decisions')) {
         for (const id of body.ids ?? []) approved.delete(id);
         return Response.json({ ok: true });
       }
@@ -202,10 +202,14 @@ it('browses all assets by genre, and picks one only after the game allows it', a
   expect(names()).toEqual([['enemy-ahead', 'not-approved']]);
 });
 
-it('drops an asset it dislikes, so that asset cannot go in the slot', async () => {
+it.each([
+  ['dislikes', 'Thumbs down'],
+  // It is approved, so another tap on that thumb takes it back.
+  ['no longer approves', 'Thumbs up'],
+])('drops an asset it %s, so that asset cannot go in the slot', async (_, thumb) => {
   const { names } = open({});
   fireEvent.click(await screen.findByRole('button', { name: 'Select enemy-ahead' }));
-  fireEvent.click(button('Thumbs down on the selection'));
+  fireEvent.click(button(`${thumb} on the selection`));
   fireEvent.click(button('Apply to the selection'));
   await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Select enemy-ahead' })).toBeNull());

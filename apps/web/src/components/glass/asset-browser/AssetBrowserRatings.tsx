@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassInput, GlassOrb, GlassRow } from '../Glass';
@@ -29,7 +29,8 @@ export function AssetBrowserRatingsDialog({
     const row = button.closest('.asset-browser-rating');
     const neighbour = row?.nextElementSibling ?? row?.previousElementSibling;
     neighbour?.querySelector<HTMLElement>('.asset-browser-rating-remove')?.focus();
-    ratings.onChange(item, null, '');
+    // A note on its own leaves the rating that the game has.
+    ratings.onChange(item, entries.get(item.id)?.vote ? null : undefined, '');
     const rest = items.filter(({ id }) => id !== item.id);
     if (rest.length) setItems(rest);
     else onClose();
@@ -82,6 +83,8 @@ function RatingRow({
   onRemove(button: HTMLElement): void;
 }) {
   const [draft, setDraft] = useState(note);
+  // A thumbs-up can drop the note.
+  useEffect(() => setDraft(note), [note]);
   const save = () => {
     if (draft.trim() !== note) onChange(undefined, draft.trim());
   };

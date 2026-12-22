@@ -1,5 +1,4 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
 
 import { api } from '../../lib/api/client';
 import type {
@@ -9,6 +8,7 @@ import type {
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
 import type { LocalReview, useLocalReviews } from './local-reviews';
+import { saveDislikes } from './save-dislikes';
 
 const sources: Record<AssetBrowserSurface, string> = {
   catalogue: 'Catalogue',
@@ -18,8 +18,11 @@ const sources: Record<AssetBrowserSurface, string> = {
   allowlist: 'Game assets',
 };
 
-/** Saves reviews of single assets to the game. A review of a whole category is only for its agent. */
-async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]) {
+/**
+ * Saves reviews of single assets to the game, and says whether it kept every note. A review of a whole category is only
+ * for its agent.
+ */
+async function saveReviews(gameId: string, source: string, batch: readonly LocalReview[]): Promise<boolean> {
   const path = `/games/${encodeURIComponent(gameId)}/assets`;
   const assets = batch.filter(({ item }) => !item.categoryPath);
   const idsOf = (vote: AssetBrowserVote | null) =>
@@ -27,15 +30,14 @@ async function saveReviews(gameId: string, source: string, batch: readonly Local
   const allowed = idsOf('want');
   if (allowed.length) await api(`${path}/allowlist`, { method: 'POST', json: { ids: allowed } });
   const disliked = new Map<string, string[]>();
-  for (const { item, vote, note } of assets) {
-    if (vote !== 'avoid') continue;
-    const reason = note?.trim() || 'Thumbs down';
-    disliked.set(reason, [...(disliked.get(reason) ?? []), item.id]);
+  for (const { item, vote, note = '' } of assets) {
+    if (vote === 'avoid') disliked.set(note.trim(), [...(disliked.get(note.trim()) ?? []), item.id]);
   }
-  for (const [note, ids] of disliked)
-    await api(`${path}/allowlist/dislikes`, { method: 'POST', json: { ids, note, source } });
+  let keptNotes = true;
+  for (const [note, ids] of disliked) keptNotes = (await saveDislikes({ gameId, ids, note, source })) && keptNotes;
   const cleared = idsOf(null);
   if (cleared.length) await api(`${path}/decisions`, { method: 'PATCH', json: { ids: cleared, state: 'not-yet' } });
+  return keptNotes;
 }
 
 type Options = {
@@ -56,9 +58,9 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
   const client = useQueryClient();
 
   async function save(batch: readonly LocalReview[]) {
-    if (!gameId) return;
+    if (!gameId) return true;
     try {
-      await saveReviews(gameId, sources[surface], batch);
+      return await saveReviews(gameId, sources[surface], batch);
     } finally {
       // Part of a batch can be saved even when the rest is not.
       await Promise.all([
@@ -67,13 +69,15 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
       ]);
     }
   }
-  const saveNow = async () => {
-    if ((await local.send(save)) === 'failed') onNotice('Could not save reviews. Try again.');
-  };
-  const unsaved = goesTo === 'game' && ready && !local.failed && !local.sending && local.pending.length > 0;
-  useEffect(() => {
-    if (unsaved) void saveNow();
-  });
+  /** Saves what waits, and then what was rated meanwhile, even when the browser has closed by then. */
+  async function saveNow() {
+    const outcome = await local.send(async (batch) => {
+      // With a chat, the agent still gets the note.
+      if (!(await save(batch))) onNotice('Saved without the note, which looks like personal details');
+    });
+    if (outcome === 'sent') await saveNow();
+    if (outcome === 'failed') onNotice('Could not save reviews. Try again.');
+  }
 
   /** Sends the unsent reviews to the chat, with any picks in the same message. */
   async function sendToChat(picks: readonly AssetBrowserItem[] = []) {
@@ -114,5 +118,5 @@ export function useReviewDelivery({ goesTo, surface, gameId, user, ready, local,
           onSend: () => void (goesTo === 'chat' ? sendToChat() : saveNow()),
         }
       : undefined;
-  return { attach, queue };
+  return { attach, queue, saveNow };
 }

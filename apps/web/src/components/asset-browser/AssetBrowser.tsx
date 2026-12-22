@@ -238,8 +238,8 @@ export function AssetBrowser({
     user,
     readOnly,
     draft: onSoundRate && { ratings: soundRatings, onRate: onSoundRate, locked: soundReviewsLocked },
-    // The editor's picks sheet unmounts on close; what waits there for the chat is kept under the game.
-    draftKey: onAttach && (reviewDraftKey ?? (surface === 'picks' && game ? `picks:${game.id}` : undefined)),
+    // What waits for the chat stays apart from what goes straight to the game.
+    draftKey: reviewDraftKey ?? `${onAttach ? 'chat' : 'game'}:${game?.id}`,
     limit: reviewLimit,
     onAttach,
     approved,
@@ -285,7 +285,7 @@ export function AssetBrowser({
   function applyToSelection(vote: AssetBrowserVote | null | undefined, note?: string) {
     if (!ratings.apply(selected, vote, note)) return false;
     // What was just allowed for a slot still has to go in it. A new game wants what is checked, so a note unchecks nothing.
-    const stays = pick ? vote !== 'avoid' : !!onSoundRate && vote === undefined;
+    const stays = pick ? vote !== 'avoid' && vote !== null : !!onSoundRate && vote === undefined;
     if (!stays) selection.drop(selected);
     selection.setVote(undefined);
     return true;
@@ -595,11 +595,12 @@ export function AssetBrowser({
           ? {
               vote: selectionVote,
               canAllow: selectionReview.canAllow,
-              // Tapping the chosen thumb again takes it back. Only a draft can also lose the rating it already had.
-              onVote: (next) =>
-                selection.setVote(
-                  next !== selectionVote ? next : onSoundRate && selectionReview.vote ? null : undefined,
-                ),
+              // Another tap takes a chosen thumb back, and removes one that the selection already had.
+              onVote: (next) => {
+                const { vote: chosen, setVote } = selection;
+                if (next === selectionReview.vote) setVote(chosen === undefined ? null : undefined);
+                else setVote(next === chosen ? undefined : next);
+              },
             }
           : undefined
       }

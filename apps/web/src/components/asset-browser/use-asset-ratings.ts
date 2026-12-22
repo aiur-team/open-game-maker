@@ -38,7 +38,7 @@ type Options = {
     onRate(items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string): void | boolean;
     locked?: boolean;
   };
-  draftKey?: string;
+  draftKey: string;
   limit: number;
   onAttach?(items: readonly AssetBrowserItem[]): void;
   /** What the game has decided, once it is known. */
@@ -67,8 +67,9 @@ export function useAssetRatings(options: Options) {
     const dislike = dislikes.get(item.id);
     return dislike ? { vote: 'avoid', note: dislike.note } : {};
   };
-  const local = useLocalReviews({ draftKey, limit, isRated: (item) => !!inGame(item).vote });
-  const { attach, queue } = useReviewDelivery({ ...options, goesTo, ready, local });
+  const savedVote = (item: Asset) => inGame(item).vote;
+  const local = useLocalReviews({ draftKey, limit, savedVote, forgetSent: goesTo === 'game' });
+  const { attach, queue, saveNow } = useReviewDelivery({ ...options, goesTo, ready, local });
   const locked = {
     draft: !!draft?.locked,
     chat: local.sending,
@@ -92,9 +93,12 @@ export function useAssetRatings(options: Options) {
     if (draft) return draft.onRate(items, vote, note) !== false;
     // The game keeps a note only with a thumbs-down.
     const kept = goesTo === 'game' && vote !== undefined && vote !== 'avoid' ? '' : note;
-    if (local.apply(items, vote, kept)) return true;
-    onNotice(`Send your current reviews before adding more than ${limit}`);
-    return false;
+    if (!local.apply(items, vote, kept)) {
+      onNotice(`Send your current reviews before adding more than ${limit}`);
+      return false;
+    }
+    if (goesTo === 'game') void saveNow();
+    return true;
   }
 
   const describe = (items: readonly AssetBrowserItem[], title: string): AssetBrowserReview => {

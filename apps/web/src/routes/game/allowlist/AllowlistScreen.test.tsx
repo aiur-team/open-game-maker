@@ -4,6 +4,7 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GameMenuProvider } from '../../../app/GameMenu';
+import { resetLocalReviewDrafts } from '../../../components/asset-browser/local-reviews';
 import { AllowlistScreen } from './AllowlistScreen';
 
 const calls = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ vi.mock('../../../features/build-chat/asset-draft', () => ({
 vi.mock('../../../features/build-chat/dock', () => ({ useDock: { getState: () => ({ startEdit: calls.openChat }) } }));
 afterEach(() => {
   cleanup();
+  resetLocalReviewDrafts();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
@@ -108,7 +110,7 @@ it('queues a selection vote until Send updates the game and attaches it to chat'
     '/api/v1/games/game/assets/allowlist/dislikes',
     expect.objectContaining({
       method: 'POST',
-      body: JSON.stringify({ ids: ['knight'], note: 'Thumbs down', source: 'Game assets' }),
+      body: JSON.stringify({ ids: ['knight'], source: 'Game assets' }),
     }),
   ];
   expect(fetch).not.toHaveBeenCalledWith(...persisted);
