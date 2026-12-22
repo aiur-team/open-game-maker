@@ -7,11 +7,13 @@ import { DatabaseSync } from 'node:sqlite';
 import { checkLocalBoundary, localGitEnvironment, sensitiveLocalDiagnostic } from '@ogm/commit/local-boundary';
 import { loadEnv } from '@ogm/config';
 import { boundaryProfileTerms, gameFolder, githubCheckoutRepository, type BoundaryVerdict } from '@ogm/contracts';
+import { corePinDirectory } from '@ogm/game-repo-template/core-pin-record';
 
 import { EXIT, UsageError, type GmContext } from './command.js';
 import { printJson } from './context.js';
 import { workspaceRoot } from './outbox.js';
 import { checkCommittedSource, PublishHostUnavailable } from './publish-committed-source.js';
+import { standaloneBlobGrants } from './standalone-blob-grants.js';
 
 class PolicyUnavailable extends Error {}
 
@@ -89,6 +91,7 @@ function profileTerms(db: DatabaseSync): string[] {
 
 type LocalPolicy = {
   gamePath: string;
+  standaloneGame: Parameters<typeof standaloneBlobGrants>[1] | null;
   repository: string;
   visibility: 'public' | 'private';
   listed: boolean;
@@ -142,7 +145,7 @@ function localPolicy(
   try {
     const games = db
       .prepare(
-        'SELECT github_path, github_owner, github_repo, repo_visibility, visibility FROM games WHERE slug = ? OR github_path = ?',
+        'SELECT id, slug, github_path, github_owner, github_repo, repo_visibility, visibility FROM games WHERE slug = ? OR github_path = ?',
       )
       .all(slug, gameFolder(slug));
     if (games.length !== 1) throw new PolicyUnavailable('game registration unavailable or ambiguous');
@@ -156,11 +159,18 @@ function localPolicy(
       throw new PolicyUnavailable('invalid instance audience');
     if (game.github_path !== null && typeof game.github_path !== 'string')
       throw new PolicyUnavailable('invalid game path');
+    const gamePath = game.github_path ?? gameFolder(slug);
+    if (
+      typeof game.id !== 'string' ||
+      (game.slug !== null && typeof game.slug !== 'string') ||
+      (!gamePath && !game.slug)
+    )
+      throw new PolicyUnavailable('invalid game identity');
     if (game.repo_visibility === 'private' && !verifiedVisibility)
       throw new PolicyUnavailable('repository visibility unavailable');
     const [instanceOwner, instanceName] = (serviceApi.OGM_INSTANCE_REPO || ctx.env?.OGM_INSTANCE_REPO || '').split('/');
-    const owner = game.github_owner ?? instanceOwner;
-    const name = game.github_repo ?? instanceName;
+    const owner = game.github_owner ?? (gamePath ? instanceOwner : null);
+    const name = game.github_repo ?? (gamePath ? instanceName : null);
     const origin = execFileSync('git', ['-C', checkout, 'remote', 'get-url', 'origin'], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -175,7 +185,8 @@ function localPolicy(
     )
       throw new PolicyUnavailable('checkout repository does not match registration');
     return {
-      gamePath: game.github_path ?? gameFolder(slug),
+      gamePath,
+      standaloneGame: !gamePath && game.slug ? { gameId: game.id, slug: game.slug, repo: { owner, name } } : null,
       repository: `${owner}/${name}`.toLowerCase(),
       visibility: game.repo_visibility === 'public' ? 'public' : verifiedVisibility!,
       listed: game.visibility === 'listed',
@@ -222,6 +233,7 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       checkout,
       gitSettings,
       assetsRoot: policy.commitAssetsRoot,
+      corePins: corePinDirectory(gitSettings.home),
       privateInstance: policy.listed && policy.instanceAudience === 'private',
       ref: commit,
     });
@@ -243,6 +255,9 @@ export async function checkPublish(ctx: GmContext, slug: string, flags: Record<s
       visibility: policy.visibility,
       assetsRoot: policy.publishAssetsRoot,
       blobRoot: policy.publishBlobRoot,
+      standaloneGrants: policy.standaloneGame
+        ? await standaloneBlobGrants(ctx.home ?? homedir(), policy.standaloneGame)
+        : undefined,
     });
     const privateFinding =
       verdict.reasons.some(({ code }) => code === 'secret' || code === 'pii') ||
