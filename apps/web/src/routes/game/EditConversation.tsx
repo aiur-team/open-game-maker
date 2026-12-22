@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MemberJob, VoiceTarget } from '@ogm/contracts';
 import { Chat } from '../../features/build-chat/Chat';
 import { GameConversation } from '../../features/build-chat/GameConversation';
-import { useDock } from '../../features/build-chat/dock';
 import { privateGameConversationEnabled } from '../../features/build-chat/game-conversation-flag';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import { useSession } from '../../lib/api/session';
+import { TaskChat } from './TaskChat';
 
 export function EditConversation({
   gameId,
@@ -28,6 +28,8 @@ export function EditConversation({
   onSent,
   onHistory,
   historyWhileClosed = false,
+  taskId,
+  onTask,
 }: {
   gameId: string;
   branchId: string;
@@ -51,6 +53,9 @@ export function EditConversation({
   onHistory?(): void;
   /** Load the private conversation while the drawer is closed (the coming-soon page decides bar or bubble from it). */
   historyWhileClosed?: boolean;
+  /** The task whose chat was opened from the private conversation. It takes the conversation's place until Back. */
+  taskId?: string;
+  onTask?(jobId?: string): void;
 }) {
   const { data: session } = useSession();
   const { chatOpen, chatVisible = chatOpen } = usePanelNavigation();
@@ -81,22 +86,37 @@ export function EditConversation({
     const viewerId = session?.user?.id;
     return (
       viewerId && (
-        <GameConversation
-          key={JSON.stringify([viewerId, gameId, branchId])}
-          gameId={gameId}
-          branchId={branchId}
-          viewerId={viewerId}
-          title={title}
-          active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
-          composerVisible={chatVisible && !suspendEditorPortals}
-          composerReading={reading}
-          placeholder={placeholder}
-          dictationTarget={dictationTarget}
-          onOpenJob={(id) => useDock.getState().openChat(id, [])}
-          onReply={onReply}
-          onSent={onSent}
-          onHistory={onHistory}
-        />
+        <>
+          {/* It stays mounted behind a task, with its draft and attachments. */}
+          <div style={{ display: taskId ? 'none' : 'contents' }}>
+            <GameConversation
+              key={JSON.stringify([viewerId, gameId, branchId])}
+              gameId={gameId}
+              branchId={branchId}
+              viewerId={viewerId}
+              title={title}
+              active={(chatVisible || historyWhileClosed) && !suspendEditorPortals}
+              composerVisible={chatVisible && !suspendEditorPortals && !taskId}
+              composerReading={reading}
+              placeholder={placeholder}
+              dictationTarget={dictationTarget}
+              onOpenJob={onTask}
+              onReply={onReply}
+              onSent={onSent}
+              onHistory={onHistory}
+            />
+          </div>
+          {taskId && (
+            <TaskChat
+              key={taskId}
+              jobId={taskId}
+              viewerId={viewerId}
+              reading={reading}
+              suspendLimitSheet={suspendEditorPortals}
+              onBack={() => onTask?.()}
+            />
+          )}
+        </>
       )
     );
   }
