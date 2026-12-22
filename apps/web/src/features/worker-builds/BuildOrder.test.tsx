@@ -1,9 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { renderReview } from '../../../vendor/aiur-build-order/src/index.js';
 import { api } from '../../lib/api/client';
 import { BuildOrder } from './BuildOrder';
+import { useBuildOrder } from './useBuildOrder';
 
 vi.mock('./TicketConversation', () => ({
   TicketConversation: ({ ticket }: { ticket: { title: string } }) => <div>Chat: {ticket.title}</div>,
@@ -134,38 +136,47 @@ it.each([false, true])(
   },
 );
 
-it('says a game without a plan has no build order yet, which is not an error', async () => {
+// #3661: with aiur off, OGM publishes a new game's plan itself. It starts as one task that waits for the creator.
+const plan = (status: string) => ({
+  contract: 'aiur.build_order',
+  contract_version: 1,
+  build_order_id: 'plan',
+  title: 'Firefly Night',
+  generated_at: '2026-12-21T00:00:00Z',
+  sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
+  progress: { status: 'known', total: 1, done: 0, open: 1, failed: 0, percent: 0, by_status: { running: 0 } },
+  epics: [],
+  features: [],
+  lanes: [],
+  edges: [],
+  gates: [],
+  waves: [{ index: 1, tickets: ['62'] }],
+  critical_path: { status: 'unknown' },
+  tickets: [{ id: '62', number: 62, title: 'First playable', status, wave: 1 }],
+});
+
+it('says a game without a plan has no build order yet, once it knows that', async () => {
   vi.mocked(api).mockResolvedValueOnce({ features: [], source: 'off' });
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
-    </QueryClientProvider>,
-  );
+  onlineManager.setOnline(false);
+  try {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByText('No build order yet')).toBeNull();
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
   expect(await screen.findByText('No build order yet')).toBeVisible();
   expect(screen.queryByText(/unavailable/)).toBeNull();
 });
 
-// #3661: a new game's plan is one task that waits for the creator. Its status has no "parked", so the live state says it.
 it('shows the one parked task of a plan, without an empty path', async () => {
   vi.mocked(api)
     .mockResolvedValueOnce({ features: ['plan'], source: 'off' })
-    .mockResolvedValueOnce({
-      contract: 'aiur.build_order',
-      contract_version: 1,
-      build_order_id: 'plan',
-      title: 'Firefly Night',
-      generated_at: '2026-12-21T00:00:00Z',
-      sources: { pack: { status: 'known' }, tracker: { status: 'known' }, progress: { status: 'known' } },
-      progress: { status: 'known', total: 1, done: 0, open: 1, failed: 0, percent: 0, by_status: { running: 0 } },
-      epics: [],
-      features: [],
-      lanes: [],
-      edges: [],
-      gates: [],
-      waves: [{ index: 1, label: 'Wave 1', tickets: ['62'] }],
-      critical_path: { status: 'unknown' },
-      tickets: [{ id: '62', number: 62, title: 'First playable', status: 'planned', wave: 1 }],
-    });
+    .mockResolvedValueOnce(plan('planned'));
+  // The plan's own status has no "parked", so the live state says it.
   const media = new Map([['game:62', { worker: { ticket: '62', state: 'parked' } }]]) as unknown as Parameters<
     typeof BuildOrder
   >[0]['activityMedia'];
@@ -176,6 +187,60 @@ it('shows the one parked task of a plan, without an empty path', async () => {
   );
   expect(await screen.findByRole('button', { name: /First playable/ })).toHaveTextContent('Parked');
   expect(container.querySelector('.activity-build-path')).toBeNull();
+});
+
+it('follows a plan in Activity, from the first filed task to its next state', async () => {
+  const mocked = vi.mocked(api).getMockImplementation()!;
+  let features: string[] = [];
+  let status = 'queued';
+  vi.mocked(api).mockImplementation(async (path) =>
+    path.endsWith('/build-order') ? { features, source: 'off' } : plan(status),
+  );
+  vi.useFakeTimers();
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  try {
+    const view = (presentation?: 'activity') =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <BuildOrder gameId="game" creatorId="owner" presentation={presentation} />
+        </QueryClientProvider>,
+      );
+    const { unmount } = view('activity');
+    await wait(100);
+    expect(screen.getByText('No build order yet')).toBeVisible();
+    features = ['plan'];
+    await wait(30_000);
+    expect(screen.getByRole('button', { name: /First playable/ })).toHaveTextContent('Queued');
+    status = 'running';
+    await wait(30_000);
+    expect(screen.getByRole('button', { name: /First playable/ })).toHaveTextContent('Working');
+    unmount();
+    // The game menu's panel closes the chat it opened when a refresh fails, so it must not refresh by itself.
+    view();
+    await wait(100);
+    expect(screen.getByRole('link', { name: /First playable/ })).toBeVisible();
+    const reads = vi.mocked(api).mock.calls.length;
+    await wait(60_000);
+    expect(api).toHaveBeenCalledTimes(reads);
+  } finally {
+    vi.useRealTimers();
+    vi.mocked(api).mockImplementation(mocked);
+  }
+});
+
+it('keeps the plan out of the views that count every task', async () => {
+  vi.mocked(api).mockClear();
+  vi.mocked(api).mockResolvedValueOnce({ features: ['plan'], source: 'off' });
+  const client = new QueryClient();
+  const { result } = renderHook(() => useBuildOrder('game', 'owner', undefined), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  // Activity's List and Timeline head a game with its build order's totals, and the plan leaves other requests out.
+  expect(result.current).toMatchObject({ available: [], document: undefined, error: false });
+  expect(api).toHaveBeenCalledOnce();
 });
 
 it('opens desktop ticket details before chat', async () => {

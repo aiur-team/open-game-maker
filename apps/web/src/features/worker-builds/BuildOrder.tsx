@@ -28,7 +28,10 @@ export function BuildOrder({
   onActivityTicket?: (gameId: string, ticket: string, title: string, order: BuildOrderDocument) => void;
 }) {
   const [selected, setSelected] = useState<string>();
-  const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
+  // A failed refresh closes the chat opened below, so only Activity, which opens its chat outside this, stays live.
+  const live = presentation === 'activity';
+  const build = useBuildOrder(gameId, creatorId, selected, { plan: true, live });
+  const { available, feature, document: parsedOrder, loading, error } = build;
   const [conversation, setConversation] = useState<ConversationTarget>();
   const [detail, setDetail] = useState<ConversationTarget>();
   const sectionRef = useRef<HTMLElement>(null);
