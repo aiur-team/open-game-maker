@@ -5,8 +5,10 @@ import { GlassButton, GlassOrb } from '../Glass';
 import { GlassDialog } from '../GlassDialog';
 import { GlassNoteField } from '../GlassForms';
 import { BrowserImage } from './AssetBrowserCards';
+import { AssetBrowserVoteButtons } from './AssetBrowserVoteButtons';
 import './asset-browser-review-previews.css';
 import type { AssetBrowserReview, AssetBrowserVote } from './types';
+import { useAnchoredDialog } from './use-anchored-dialog';
 
 export function AssetBrowserReviewDialog({
   review,
@@ -28,33 +30,7 @@ export function AssetBrowserReviewDialog({
     if (focusReturn && document.activeElement === focusReturn.dialog && focusReturn.control.isConnected)
       focusReturn.control.focus({ preventScroll: true });
   }, [focusReturn]);
-  useLayoutEffect(() => {
-    const dialog = form.current?.closest<HTMLElement>('.asset-browser-review-dialog');
-    if (!dialog) return;
-    const position = () => {
-      const button = anchor.getBoundingClientRect();
-      const frame = anchor.closest('.glass-asset-browser')?.getBoundingClientRect();
-      const width = Math.min(280, (frame?.width ?? window.innerWidth) - 16);
-      const leftEdge = Math.max(0, frame?.left ?? 0) + 8;
-      const rightEdge = Math.min(window.innerWidth, frame?.right ?? window.innerWidth) - 8;
-      const topEdge = Math.max(8, frame?.top ?? 0);
-      const bottomEdge = Math.min(window.innerHeight, frame?.bottom ?? window.innerHeight) - 8;
-      const height = dialog.offsetHeight;
-      const below = button.bottom + 6;
-      const top = below + height <= bottomEdge ? below : button.top - height - 6;
-      dialog.style.width = `${Math.max(0, width)}px`;
-      dialog.style.left = `${Math.max(leftEdge, Math.min(rightEdge - width, button.right - width))}px`;
-      dialog.style.top = `${Math.max(topEdge, Math.min(bottomEdge - height, top))}px`;
-    };
-    position();
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(position);
-    observer?.observe(dialog);
-    window.addEventListener('resize', position);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', position);
-    };
-  }, [anchor]);
+  useAnchoredDialog(form, anchor, { maxWidth: 280 });
   const toggle = (next: AssetBrowserVote) => setVote((current) => (current === next ? undefined : next));
   const complete = async (apply: () => void | boolean | Promise<boolean>, onSuccess = onClose) => {
     if (busy) return;
@@ -104,7 +80,7 @@ export function AssetBrowserReviewDialog({
       >
         {!!review.previews?.length && (
           <div className="asset-browser-review-previews" data-count={review.previews.length > 1 ? 'many' : 'one'}>
-            {review.previews.map(({ id, image, icon }) => (
+            {review.previews.map(({ id, image, icon, artKey }) => (
               <span key={id}>
                 <BrowserImage
                   image={
@@ -114,32 +90,19 @@ export function AssetBrowserReviewDialog({
                     }
                   }
                   icon={icon}
+                  artKey={artKey}
                 />
               </span>
             ))}
           </div>
         )}
         <div className="asset-browser-review-actions">
-          <GlassOrb
-            type="button"
-            aria-label="Thumbs up"
-            aria-pressed={vote === 'want'}
-            tone={vote === 'want' ? 'go' : 'glass'}
-            disabled={busy || review.readOnly || !review.canAllow}
-            onClick={() => toggle('want')}
-          >
-            <CatalogueIcon name="like" />
-          </GlassOrb>
-          <GlassOrb
-            type="button"
-            aria-label="Thumbs down"
-            aria-pressed={vote === 'avoid'}
-            tone={vote === 'avoid' ? 'danger' : 'glass'}
+          <AssetBrowserVoteButtons
+            vote={vote}
+            canAllow={review.canAllow}
             disabled={busy || review.readOnly}
-            onClick={() => toggle('avoid')}
-          >
-            <CatalogueIcon name="dislike" />
-          </GlassOrb>
+            onVote={toggle}
+          />
           {review.selection && (
             <GlassOrb
               type="button"
@@ -148,9 +111,11 @@ export function AssetBrowserReviewDialog({
               tone={selectionPressed === true ? 'info' : 'glass'}
               disabled={busy}
               onClick={() => {
+                // The review was made when this window opened, so say which way to go instead of toggling.
+                const select = selectionPressed !== true;
                 void complete(
-                  () => review.selection?.onToggle(),
-                  () => setSelectionPressed((current) => current !== true),
+                  () => review.selection?.onToggle(select),
+                  () => setSelectionPressed(select),
                 );
               }}
             >

@@ -9,7 +9,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }))
 vi.mock('./catalog', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./catalog')>()),
   useCatalog: () => ({ data: [] }),
-  lookThumbnail: () => undefined,
+  lookThumbnail: () => '/api/catalog/style-sets/look.webp',
   styleChoices: () => [],
   adjustStyleChoices: () => [],
 }));
@@ -20,7 +20,7 @@ vi.mock('../../features/scope-chat', () => ({
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-it('retains both font choices when moving back and sends them into the scope draft', async () => {
+it('retains one game text font when moving back and sends it into the scope draft', async () => {
   const face = (id: string, family: string) => ({
     id,
     title: family,
@@ -47,26 +47,25 @@ it('retains both font choices when moving back and sends them into the scope dra
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const title = await screen.findByRole('region', { name: 'Title font' });
-  fireEvent.click(within(title).getByRole('button', { name: 'Atlas' }));
-  fireEvent.click(
-    within(screen.getByRole('region', { name: 'Game text font' })).getByRole('button', { name: 'Beryl' }),
-  );
+  const text = await screen.findByRole('region', { name: 'Game text font' });
+  const picture = document.querySelector('.fprev img');
+  expect(picture).toHaveAttribute('src', expect.stringContaining('/api/catalog/style-sets/look.webp'));
+  fireEvent.click(within(text).getByRole('button', { name: 'Beryl' }));
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-  expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   // Skip on the Logo tab moves to the Background tab.
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toEqual({
-    title: { assetId: 'a', bold: false, italic: false },
-    gameText: { assetId: 'b', bold: false, italic: false },
+    gameText: { assetId: 'b', family: 'Beryl', bold: false, italic: false },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(
-    within(screen.getByRole('region', { name: 'Title font' })).getByRole('button', { name: 'Atlas' }),
+    within(screen.getByRole('region', { name: 'Game text font' })).getByRole('button', { name: 'Beryl' }),
   ).toHaveAttribute('aria-pressed', 'true');
-});
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  expect(JSON.parse(screen.getByTestId('scope').textContent!).fonts).toBeUndefined();
+}, 15_000);

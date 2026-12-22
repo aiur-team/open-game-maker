@@ -115,13 +115,13 @@ test('picks a track with the keyboard, which stays on the sheet and comes back t
   await expect(add).toBeEnabled();
   await add.focus();
   await page.keyboard.press('Enter');
-  await expect(button(sheet, 'Select Crypt of Echoes, Allowed')).toBeVisible();
+  await expect(button(sheet, 'Select Crypt of Echoes')).toBeVisible();
   await expect.poll(onSheet).toBe(true);
   for (const key of ['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
     await page.keyboard.press(key);
     expect(await onSheet()).toBe(true);
   }
-  await button(sheet, 'Select Crypt of Echoes, Allowed').focus();
+  await button(sheet, 'Select Crypt of Echoes').focus();
   await page.keyboard.press('Enter');
   await button(sheet, 'Use for Boss floor').focus();
   await page.keyboard.press('Enter');
@@ -172,7 +172,7 @@ for (const [held, viewport] of [
     const use = async (track: string) => {
       await button(match, 'Add from the catalogue').click();
       const browser = page.getByRole('region', { name: 'Use for Match' });
-      await button(browser, `Select ${track}, Allowed`).click();
+      await button(browser, `Select ${track}`).click();
       await button(browser, 'Use for Match').click();
       await expect(browser).toBeHidden();
     };

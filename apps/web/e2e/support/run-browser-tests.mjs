@@ -11,12 +11,6 @@ const quarantine = [
     'a play-only guest can ready and start a published room from a shell invite',
     'flake ticket pending',
   ],
-  [
-    'desktop',
-    'new-game-parity.spec.ts',
-    'Summary groups wanted and unwanted choices on the dark canvas',
-    'flake ticket pending',
-  ],
 ];
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = quarantine

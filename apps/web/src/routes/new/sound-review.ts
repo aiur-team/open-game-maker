@@ -1,31 +1,22 @@
-import type { AssetBrowserItem } from '../../components/glass';
-import type { AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import type { SoundRatings } from '../../components/asset-browser/AssetBrowser';
 import { api, ApiError } from '../../lib/api/client';
+import { sendKnownAssets } from './adjust-resolve';
 
 async function saveDislikeBatch(path: string, ids: string[], note: string, settled: Set<string>): Promise<void> {
   try {
-    await api(path, { method: 'POST', json: { ids, source: 'New Game', ...(note ? { note } : {}) } });
+    await sendKnownAssets(ids, async (known) => {
+      await api(path, { method: 'POST', json: { ids: known, source: 'New Game', ...(note ? { note } : {}) } });
+      for (const id of known) settled.add(id);
+    });
+    // An asset that has left the catalogue cannot get a dislike.
+    for (const id of ids) settled.add(id);
   } catch (error) {
-    if (
-      !(error instanceof ApiError) ||
-      error.status !== 400 ||
-      !error.body ||
-      typeof error.body !== 'object' ||
-      !('error' in error.body) ||
-      error.body.error !== 'unknown_asset'
-    ) {
-      throw error;
-    }
-    // The API rejects the whole batch before writing. A removed catalogue entry cannot receive a dislike.
-    if (ids.length > 1) {
-      const middle = Math.floor(ids.length / 2);
-      await saveDislikeBatch(path, ids.slice(0, middle), note, settled);
-      await saveDislikeBatch(path, ids.slice(middle), note, settled);
-      return;
-    }
+    // The repository refuses a note that reads like personal details. The planner still gets it from the draft.
+    const refused =
+      note && error instanceof ApiError && error.status === 403 && (error.body as { ok?: unknown } | null);
+    if (!refused || refused.ok !== false) throw error;
+    await saveDislikeBatch(path, ids, '', settled);
   }
-  for (const id of ids) settled.add(id);
 }
 
 /** Save explicit negative reviews without rewriting decisions already confirmed on a previous attempt. */
@@ -43,32 +34,4 @@ export async function saveSoundDislikes(gameId: string, ratings: SoundRatings, s
       await saveDislikeBatch(path, ids.slice(start, start + 100), note, settled);
     }
   }
-}
-
-export function soundReviewNotes(ratings: SoundRatings): string[] {
-  const tracksByNote = new Map<string, string[]>();
-  for (const { id, name, note } of Object.values(ratings)) {
-    if (!note) continue;
-    const names = tracksByNote.get(note) ?? [];
-    names.push(`${name} [${id}]`);
-    tracksByNote.set(note, names);
-  }
-  return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
-}
-
-export function updatedSoundRatings(
-  ratings: SoundRatings,
-  items: readonly AssetBrowserItem[],
-  vote?: AssetBrowserVote | null,
-  note?: string,
-): SoundRatings {
-  const updated = { ...ratings };
-  const at = new Date().toISOString();
-  for (const { id, name, image } of items) {
-    const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
-    const text = note === undefined ? updated[id]?.note : note;
-    if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
-    else delete updated[id];
-  }
-  return updated;
 }

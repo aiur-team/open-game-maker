@@ -125,7 +125,7 @@ describe('NewGameScreen', () => {
     expect(button('Next')).toHaveClass('gb', 'acc');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
+    expect(container.querySelector('.new-game-head > .dots')).toHaveAttribute('aria-label', 'Step 1 of 10');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));
@@ -157,11 +157,13 @@ describe('NewGameScreen', () => {
     expect(button('Adventure')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('renders the shared pencil for the RPG genre', () => {
+  it('draws the RPG sword and Craft pickaxe as the board option glyphs', () => {
     renderScreen();
 
-    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
-    expect(button('RPG').querySelector('svg')?.outerHTML).toBe(pencil);
+    for (const [name, icon] of Object.entries({ RPG: 'ng-rpg', Craft: 'ng-craft' })) {
+      const expected = new DOMParser().parseFromString(ICONS[icon]!, 'text/html').querySelector('path');
+      expect(button(name).querySelector('path')).toHaveAttribute('d', expected!.getAttribute('d'));
+    }
   });
 
   it('reports an unavailable shared asset catalogue and retries it', async () => {
@@ -225,28 +227,34 @@ describe('NewGameScreen', () => {
     expect(button('Sports')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('locks a pending custom genre when the third tile is picked', () => {
+  it('counts a typed genre toward the three picks as soon as it is entered', () => {
     renderScreen();
 
     fireEvent.click(button('Shooter'));
     fireEvent.click(button('Adventure'));
     fireEvent.click(button('Other'));
-    fireEvent.click(button('Type it'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your own genre' }), { target: { value: 'Delivery' } });
+    const input = screen.getByRole('textbox', { name: 'Your own genre' });
+    fireEvent.change(input, { target: { value: 'Delivery' } });
+    expect(screen.getByRole('img', { name: '3 of 3 picked' })).toBeVisible();
+    expect(button('RPG')).toBeDisabled();
+    fireEvent.change(input, { target: { value: '' } });
+    expect(button('RPG')).toBeEnabled();
     fireEvent.click(button('RPG'));
 
-    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(input).not.toBeInTheDocument();
     expect(button('Other')).toBeDisabled();
   });
 
-  it('flips Other into a typed value', () => {
+  it('opens a text-only Other and retains typed genre on Back without Add', () => {
     renderScreen();
 
     fireEvent.click(button('Other'));
-    fireEvent.click(screen.getByRole('button', { name: 'Type it' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your own genre' }), { target: { value: 'Delivery' } });
-    fireEvent.click(button('Add'));
-    expect(screen.getByText('“Delivery”')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Say it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Type it' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Your own genre' }), { target: { value: 'Delivery racing' } });
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Back'));
+    expect(screen.getByRole('textbox', { name: 'Your own genre' })).toHaveValue('Delivery racing');
   }, 20_000);
 
   it('selects from a catalog family detail and proceeds through the prototype steps', async () => {
@@ -275,12 +283,9 @@ describe('NewGameScreen', () => {
 
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
     fireEvent.click(button('Skip'));
-    expect(await screen.findByRole('heading', { name: 'Start with' })).toBeVisible();
-    await waitFor(() => expect(button('Next')).toBeEnabled());
-    fireEvent.click(button('Next'));
-    expect(await screen.findByRole('heading', { name: 'Fonts' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Music and sound' })).toBeVisible();
     fireEvent.click(button('Skip'));
-    expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Fonts' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
     skipLogoThenBackgroundTab();
@@ -299,7 +304,7 @@ describe('NewGameScreen', () => {
     expect(button('Forest')).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(button('Next'));
 
-    expect(screen.getByRole('img', { name: 'Step 5 of 11' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Step 5 of 10' })).toBeVisible();
     fireEvent.click(button('Solo'));
     fireEvent.click(button('Multiplayer'));
     expect(button('Solo')).toHaveAttribute('aria-pressed', 'false');
@@ -366,13 +371,10 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next')); // Players
     await screen.findByRole('heading', { name: 'Assets', level: 1 });
     fireEvent.click(button('Skip')); // Assets
-    await screen.findByRole('heading', { name: 'Start with' });
-    await waitFor(() => expect(button('Next')).toBeEnabled());
-    fireEvent.click(button('Next')); // Summary
+    await screen.findByRole('heading', { name: 'Music and sound' });
+    fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Fonts' });
     fireEvent.click(button('Next')); // Fonts
-    await screen.findByRole('heading', { name: 'Sound' });
-    fireEvent.click(button('Skip')); // Sound
     await screen.findByRole('heading', { name: 'Logo' });
     skipLogoThenBackgroundTab();
 
@@ -479,12 +481,10 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Next')); // World
     fireEvent.click(button('Next')); // Players
     expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
-    expect(screen.getByRole('img', { name: 'Step 6 of 11' })).toBeVisible();
+    expect(screen.getByRole('img', { name: 'Step 6 of 10' })).toBeVisible();
     fireEvent.click(button('Skip')); // Assets
-    await waitFor(() => expect(button('Next')).toBeEnabled());
-    fireEvent.click(button('Next')); // Summary
-    fireEvent.click(button('Next')); // Fonts
     fireEvent.click(button('Skip')); // Sound
+    fireEvent.click(button('Next')); // Fonts
     await screen.findByRole('heading', { name: 'Logo' });
     skipLogoThenBackgroundTab();
 
@@ -671,8 +671,7 @@ describe('NewGameScreen', () => {
     vi.stubGlobal('fetch', fetcher);
     const { container } = renderScreen('/new?step=sound');
 
-    expect(screen.getByRole('heading', { name: 'Sound' })).toBeVisible();
-    expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 11');
+    expect(screen.getByRole('heading', { name: 'Music and sound' })).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: 'Music, 2 assets' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Chiptune, 1 assets' }));
     const preview = await screen.findByRole('button', { name: 'Play Wilder' });
@@ -699,9 +698,9 @@ describe('NewGameScreen', () => {
     fireEvent.click(within(review).getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '1 selected' })).toBeNull());
     expect(button('Review Wilder, thumbs up, has a note')).toBeVisible();
-    fireEvent.click(button('Filter by pack'));
-    const mobilePacks = container.querySelector<HTMLElement>('.asset-browser-column > [aria-label="Packs"]')!;
-    fireEvent.click(within(mobilePacks).getByRole('button', { name: 'Serenity' }));
+    fireEvent.click(button('Filter'));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'Serenity' }));
+    fireEvent.click(button('Apply filters'));
     await waitFor(() =>
       expect(fetcher).toHaveBeenCalledWith(
         '/api/catalog/browser',
@@ -723,6 +722,7 @@ describe('NewGameScreen', () => {
       ),
     );
     fireEvent.click(button('Next'));
+    fireEvent.click(button('Skip')); // Fonts
     expect(await screen.findByRole('heading', { name: 'Logo' })).toBeVisible();
     skipLogoThenBackgroundTab();
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
@@ -730,7 +730,7 @@ describe('NewGameScreen', () => {
       expect(draftChoices).toContainEqual(
         expect.objectContaining({
           title: 'New game',
-          other: 'Sound (Wilder [t1:wilder]): Use for the hub.',
+          assetPreferences: [expect.objectContaining({ id: 't1:wilder', review: 'want', note: 'Use for the hub.' })],
         }),
       ),
     );
