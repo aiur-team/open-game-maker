@@ -75,7 +75,7 @@ export function EditorShell({
   const { category, settings, thing, openProperties } = place;
   const scene = new URLSearchParams(editor.editorSearch).get('scene') ?? undefined;
   const sceneOpen = category?.canvas === 'scene' && scene !== undefined && slots.sceneSettings !== undefined;
-  const gear = sceneOpen ? 'scene' : category?.settings ? 'category' : undefined;
+  const gear = sceneOpen ? 'scene' : category?.settings || category?.canvas ? 'category' : undefined;
   const [dragging, setDragging] = useState(false);
   const [slotTrail, setTrail] = useState<readonly EditorCrumb[]>();
   const [toolsHost, setToolsHost] = useState<HTMLElement | null>(null);

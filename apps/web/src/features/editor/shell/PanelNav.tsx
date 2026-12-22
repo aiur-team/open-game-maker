@@ -132,7 +132,7 @@ function Header({ trail, toolsRef, onCollapse }: Pick<PanelNavProps, 'trail' | '
   const { category, open, openSettings, settings, size } = useEditorShell();
   if (!category) return null;
   /* From an open scene's settings the category is one step up, at its own settings. */
-  const up = () => (settings === 'scene' && category.settings ? openSettings('category') : open(category.id));
+  const up = () => (settings === 'scene' ? openSettings('category') : open(category.id));
   const crumbs: readonly EditorCrumb[] = [{ label: category.label, open: up }, ...trail];
   return (
     <div className="ab-navrow">

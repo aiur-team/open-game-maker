@@ -1,6 +1,8 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { GlassBoardButton } from '../../components/glass';
+import { AiurComposer } from '../../features/build-chat/AiurComposer';
 import { EditorIcon } from '../../features/editor/shell';
 
 /**
@@ -37,3 +39,21 @@ export const MinimiseChat = ({ onMinimise }: { onMinimise(): void }) => (
     <EditorIcon name="down" size={18} />
   </GlassBoardButton>
 );
+
+/** The message bar where agent edits aren't available: it keeps its place, switched off, and says why. */
+export function ChatUnavailable({ reason }: { reason: string }) {
+  const composer = useRef<ComposerElement>(null);
+  /* The composer hands its element over in its own effect, which runs before this one. */
+  useEffect(() => composer.current?.setAttribute('disabled', ''), []);
+  return (
+    <div className="build-chat-chat" title={reason}>
+      <AiurComposer
+        jobId="edit-unavailable"
+        draftRef={composer}
+        placeholder={reason}
+        submitDraft={() => Promise.resolve()}
+        sendDisabled
+      />
+    </div>
+  );
+}

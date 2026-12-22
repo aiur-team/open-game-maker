@@ -124,6 +124,30 @@ describe('where the creator is', () => {
   });
 });
 
+describe('snap and grid', () => {
+  it('end the gear’s list where things are placed, and are kept for the game', () => {
+    const onCanvasChange = vi.fn();
+    const { unmount } = renderEditor({ onCanvasChange });
+    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: true, grid: 1 } });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Snap' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Grid size' }), { target: { value: '0.5' } });
+    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
+    unmount();
+    renderEditor({ onCanvasChange });
+    expect(onCanvasChange).toHaveBeenLastCalledWith({ snap: { version: 1, enabled: false, grid: 0.5 } });
+  });
+
+  it('give a category with a canvas its gear, and a category without one nothing', () => {
+    const [arena, sound] = testCategories as [(typeof testCategories)[0], (typeof testCategories)[0]];
+    renderEditor({ categories: [{ ...arena, settings: undefined }, sound] });
+    fireEvent.click(chips().getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('switch', { name: 'Snap' })).toBeVisible();
+    fireEvent.click(tiles().getByRole('button', { name: 'Sound' }));
+    expect(chips().queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+});
+
 describe('slots', () => {
   it('fills a place from a module named after it', () => {
     const TestPanel: EditorSlots['test'] = ({ category, subcategory }) => (

@@ -12,6 +12,8 @@ import { decisionFocus } from './decision-focus.js';
 import type { QuestionSession } from './question-session.js';
 import { voiceActor } from './access.js';
 import type { TicketVoiceTarget } from './ticket.js';
+import { jobFor, targetKey } from './target.js';
+export { editAdmissionKey, jobFor, targetKey } from './target.js';
 
 export type { VoiceTarget } from '@ogm/contracts';
 
@@ -51,16 +53,6 @@ export type PushDeps = BriefingDeps & {
 
 const SIZES = ['small', 'medium', 'large', 'huge'] as const;
 const PAUSED = 'Build paused at its reservation: ask an admin to raise it, or trim';
-
-export const targetKey = (target: VoiceTarget) =>
-  target.kind === 'executor'
-    ? `executor:${target.creator_id}`
-    : target.kind === 'ticket'
-      ? `ticket:${target.game_id}${target.daemon ? `:${target.daemon}` : ''}:${target.ticket}`
-      : `${target.kind}:${target.kind === 'scope' ? target.session_id : target.kind === 'build' ? target.job_id : `${target.game_id}:${target.creator_id}${target.kind === 'edit' ? `:${target.session_id}` : ''}`}`;
-
-export const editAdmissionKey = (target: Extract<VoiceTarget, { kind: 'edit' }>) =>
-  `voice-edit:${target.game_id}:${target.session_id}`;
 
 export function localTime(at: string, zone: string): string {
   try {
@@ -129,51 +121,23 @@ function budgetText(deps: BriefingDeps, userId: string, now: Date): { remaining:
   return { remaining, sizes };
 }
 
-export function jobFor(db: Db, target: VoiceTarget) {
-  // A question session belongs to the game, not to one build.
-  if (target.kind === 'questions' || target.kind === 'ticket' || target.kind === 'executor') return undefined;
-  if (target.kind === 'build') return db.select().from(schema.jobs).where(eq(schema.jobs.id, target.job_id)).get();
-  if (target.kind === 'edit')
-    return db
-      .select()
-      .from(schema.jobs)
-      .where(
-        and(
-          target.job_id ? undefined : eq(schema.jobs.creatorId, target.creator_id),
-          eq(schema.jobs.gameId, target.game_id),
-          target.job_id ? eq(schema.jobs.id, target.job_id) : eq(schema.jobs.idempotencyKey, editAdmissionKey(target)),
-        ),
-      )
-      .get();
-
-  const session = db
-    .select()
-    .from(schema.scopeSessions)
-    .where(
-      and(
-        eq(schema.scopeSessions.id, target.session_id),
-        eq(schema.scopeSessions.gameId, target.game_id),
-        eq(schema.scopeSessions.creatorId, target.creator_id),
-      ),
-    )
-    .get();
-  return session ? db.select().from(schema.jobs).where(eq(schema.jobs.id, session.jobId)).get() : undefined;
+function relayBriefing(target: Extract<VoiceTarget, { kind: 'executor' | 'game_conversation' }>, now: Date): Briefing {
+  const conversation = target.kind === 'executor' ? 'The Executor thread' : 'The private game conversation';
+  return {
+    target_key: targetKey(target),
+    observed_at: now.toISOString(),
+    summary: target.kind === 'executor' ? 'The Executor' : 'Game editor chat',
+    current_task: 'Transcribe the creator',
+    next_steps: [],
+    questions: [],
+    extra: [{ title: 'Voice relay', text: `Transcribe the creator. ${conversation} sends the replies.` }],
+    sections: [],
+  };
 }
 
 export async function buildBriefing(deps: BriefingDeps, target: VoiceTarget): Promise<Briefing> {
   const now = (deps.now ?? (() => new Date()))();
-  if (target.kind === 'executor') {
-    return {
-      target_key: targetKey(target),
-      observed_at: now.toISOString(),
-      summary: 'The Executor',
-      current_task: 'Transcribe the creator',
-      next_steps: [],
-      questions: [],
-      extra: [{ title: 'Voice relay', text: 'Transcribe the creator. The Executor thread sends the replies.' }],
-      sections: [],
-    };
-  }
+  if (target.kind === 'executor' || target.kind === 'game_conversation') return relayBriefing(target, now);
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, target.game_id)).get();
   const coreTicket = target.kind === 'ticket' && target.game_id === 'core';
   if (!game && target.kind !== 'scope' && !coreTicket) throw new Error(`unknown game ${target.game_id}`);

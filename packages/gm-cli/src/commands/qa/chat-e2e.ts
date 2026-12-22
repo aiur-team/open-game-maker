@@ -15,6 +15,13 @@ import { withWebkit } from '../../qa.js';
 import { readEnvFile } from '../publish/index.js';
 
 const HELP = 'gm help qa chat-e2e';
+const SESSION_KEYS = [
+  'OGM_QA_EMAIL',
+  'OGM_QA_GAME_ID',
+  'OGM_QA_SESSION_COOKIE_NAME',
+  'OGM_QA_SESSION_COOKIE',
+  'OGM_QA_SESSION_EXPIRES',
+];
 type ChatSelection = ChatTarget | { surface: 'ticket'; gameId: string; terminalJobId: string };
 
 function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelection {
@@ -24,6 +31,7 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelecti
     (surface !== 'editor' && surface !== 'game' && surface !== 'executor' && surface !== 'ticket')
   )
     throw new UsageError('choose one surface: editor, game, executor or ticket', HELP);
+  if (flags.voice && surface !== 'editor') throw new UsageError('--voice requires the editor surface', HELP);
   const terminalJobId = flags['terminal-job'];
   if (terminalJobId !== undefined && surface !== 'ticket')
     throw new UsageError('--terminal-job is only for ticket chat', HELP);
@@ -46,13 +54,14 @@ export const command: GmCommand = {
   name: 'qa chat-e2e',
   summary: 'check a real preview chat reply, reload and absence of new work as the QA account',
   usage:
-    'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number> | --terminal-job <id>] [--out <dir>]',
+    'editor|game|executor|ticket --sha <deployed sha> [--game <id>] [--ticket <number> | --terminal-job <id>] [--voice] [--out <dir>]',
   example: 'qa chat-e2e editor --sha <deployed sha> --game <qa game id>',
   flags: {
     sha: { type: 'string', help: 'the 40-character SHA served by the preview' },
     game: { type: 'string', help: 'editable QA game ID (with a published build for game chat)' },
     ticket: { type: 'string', help: 'existing worker-backed QA issue number for ticket chat' },
     'terminal-job': { type: 'string', help: 'existing done, failed or cancelled QA job; opens its Activity card' },
+    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback on the private editor' },
     out: { type: 'string', help: 'private evidence directory (default: assets-local/review/app/chat-e2e/<sha>/<run>)' },
   },
   async run(ctx, args, flags) {
@@ -75,14 +84,7 @@ export const command: GmCommand = {
       ctx.err('qa chat-e2e: run ops/bin/ogm-qa-session and ops/bin/ogm-qa-chat-session');
       return done(EXIT.failed);
     }
-    const sessionKeys = [
-      'OGM_QA_EMAIL',
-      'OGM_QA_GAME_ID',
-      'OGM_QA_SESSION_COOKIE_NAME',
-      'OGM_QA_SESSION_COOKIE',
-      'OGM_QA_SESSION_EXPIRES',
-    ];
-    if (sessionKeys.some((key) => !qa[key] || qa[key] !== session[key])) {
+    if (SESSION_KEYS.some((key) => !qa[key] || qa[key] !== session[key])) {
       ctx.err('qa chat-e2e: refresh qa-chat.env from the current QA session');
       return done(EXIT.failed);
     }
@@ -133,6 +135,7 @@ export const command: GmCommand = {
             origin,
             sha,
             target,
+            voice: Boolean(flags.voice),
             cookie: { name, value },
             out,
             publicOrigins,

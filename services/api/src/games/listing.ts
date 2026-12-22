@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
 import { schema, type Db } from '@ogm/db';
 import { and, eq, notExists, sql } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
@@ -125,12 +126,14 @@ export function assertGameListable(
           ),
         )
         .get();
-  assertListable(
-    config.instanceAudience,
-    checkout && game.githubPath !== null ? join(checkout, game.githubPath) : undefined,
-    live?.artifactPath,
-    legacy?.artifactPath,
-  );
+  let source: string | undefined;
+  try {
+    if (checkout && game.githubPath !== null)
+      source = game.githubPath === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, game.githubPath);
+  } catch {
+    throw new HttpError(409, 'assets_lock_unreadable', 'invalid standalone game layout');
+  }
+  assertListable(config.instanceAudience, source, live?.artifactPath, legacy?.artifactPath);
 }
 
 /** A game as the library list shows it: its usual response plus whether it was imported (the card's Imported tag). */
