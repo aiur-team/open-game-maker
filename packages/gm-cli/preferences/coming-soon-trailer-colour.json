@@ -1,0 +1,15 @@
+{
+  "id": "coming-soon-trailer-colour",
+  "date": "2026-12-22",
+  "quote": "no we can show Coming Soon full trailers.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3670#issuecomment-7938316367",
+  "scope": "role:ui",
+  "topic": "coming-soon-trailer-colour",
+  "value": "coming-soon-trailers-play-in-full-colour",
+  "owner_ticket": 3670,
+  "check": {
+    "kind": "review-only",
+    "reason": "A Coming soon game's trailer plays in full colour; its still cover stays grey. The game-trailer browser spec checks the games screen; review any other screen that shows a trailer."
+  },
+  "status": "active"
+}
