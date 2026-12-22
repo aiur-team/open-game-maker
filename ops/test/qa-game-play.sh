@@ -27,10 +27,8 @@ c.execute('create table releases (id text, game_id text, build_id text, snapshot
 c.execute('create table override_snapshots (id text, game_id text, build_id text)')
 c.executemany('insert into games (id, slug, delisted_at) values (?, ?, null)',
               [('g_ok', 'ok'), ('g_bad', 'bad'), ('g_qa', 'qa-review'), ('g_new', 'new')])
-c.execute("insert into games (id, slug, delisted_at, visibility) values ('g_fam', 'fam', null, 'private')")
+c.execute("insert into games (id, slug, visibility, test) values ('g_fam', 'fam', 'private', 0), ('g_leftover', 'leftover', 'private', 1)")  # a test game without the qa- name: no sweep may play it
 c.execute("insert into games (id, delisted_at, visibility) values ('g_noslug', null, 'private')")
-# A leftover test game without the qa- name: every sweep below would fail on it, because the fake gm doesn't know it.
-c.execute("insert into games (id, slug, visibility, test) values ('g_leftover', 'leftover', 'private', 1)")
 c.executemany('insert into builds (id, game_id, status, created_at) values (?, ?, ?, ?)', [
   ('build_old', 'g_ok', 'tested', '2026-11-20'), ('build_new', 'g_ok', 'tested', '2026-11-21'),
   ('build_candidate', 'g_ok', 'tested', '2026-11-22'),
@@ -38,8 +36,7 @@ c.executemany('insert into builds (id, game_id, status, created_at) values (?, ?
   ('build_queued', 'g_new', 'queued', '2026-11-21'), ('build_fam', 'g_fam', 'tested', '2026-11-21'),
   ('build_noslug', 'g_noslug', 'tested', '2026-11-21'), ('build_leftover', 'g_leftover', 'tested', '2026-11-21')])
 c.executemany("insert into branches values (?, 'main', ?)", [
-  ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam'),
-  ('g_leftover', 'build_leftover')])
+  ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam'), ('g_leftover', 'build_leftover')])
 c.execute("insert into releases values ('release_old', 'g_ok', 'build_old', 'snapshot_old')")
 c.execute("insert into override_snapshots values ('snapshot_old', 'g_ok', 'build_old')")
 c.execute("update games set published_release_id = 'release_old' where id = 'g_ok'")
