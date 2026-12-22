@@ -20,6 +20,7 @@ export function ReviewGlyph({
     | 'recycle'
     | 'send'
     | 'fold'
+    | 'collapse'
     | 'reply'
     | 'play'
     | 'mic'
@@ -48,6 +49,7 @@ export function ReviewGlyph({
     ),
     send: <path d="M12 19V5M6 11l6-6 6 6" />,
     fold: <path d="M6 9l6 6 6-6" />,
+    collapse: <path d="M6 15l6-6 6 6" />,
     reply: (
       <>
         <path d="M9 14 4 9l5-5" />

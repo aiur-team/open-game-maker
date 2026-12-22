@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { GlassTaskCard, GlassOrb, type GlassTaskListRow } from '../../components/glass';
-import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
-import { Icon } from '../../components/Icon';
+import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassReviewCard';
 import { HistoricalReviewCard } from '../worker-builds/HistoricalReviewCard';
 import { ReviewCommandCard } from '../worker-builds/ReviewCommandCard';
 import { useAnsweredReviews, type AnsweredCommand, type AnsweredScope } from '../worker-builds/useAnsweredReviews';
@@ -148,7 +147,7 @@ function OpenPastRequest({
     <>
       {!everyGame && chat}
       <GlassOrb size="sm" aria-label="Collapse" onClick={onCollapse}>
-        <Icon name="caretUp" />
+        <ReviewGlyph name="collapse" />
       </GlassOrb>
     </>
   );

@@ -1,6 +1,5 @@
 import { GlassBoardButton, GlassOrb } from '../../components/glass';
 import { ReviewGlyph } from '../../components/glass/GlassReviewCard';
-import { Icon } from '../../components/Icon';
 import { reviewConversation, type ConversationTarget } from './review-conversation-target';
 import type { ReviewCommand } from './review-command';
 import type { WorkerReview } from './useWorkerReviews';
@@ -69,7 +68,7 @@ export function requestRowActions({
     <>
       {!allGames && canJump && <RequestChatButton iconOnly disabled={busy} onClick={showConversation} />}
       <GlassOrb size="sm" aria-label="Collapse" disabled={busy} onClick={onClose}>
-        <Icon name="caretUp" />
+        <ReviewGlyph name="collapse" />
       </GlassOrb>
     </>
   ) : undefined;
