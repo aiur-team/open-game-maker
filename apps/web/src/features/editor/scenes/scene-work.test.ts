@@ -12,9 +12,11 @@ vi.mock('../../../lib/notify/slice', () => ({ pushToast }));
 import { record } from '../map/edit';
 import {
   goBackToRevision,
+  holdReopening,
   isDrawingSaved,
   readScene,
   reopenScene,
+  reopenSoon,
   saveScene,
   sceneWork,
   setSceneDrawing,
@@ -136,4 +138,24 @@ it('goes back to an older revision without losing unsaved steps', async () => {
   expect(torches()).toBe(1);
   expect(sceneWork('game', hall).drawing!.history.past).toEqual([]);
   expect(watcher.onHead).toHaveBeenLastCalledWith({ rev: 3, doc: doc(1) });
+});
+
+it('opens a scene again once the creator stops changing its settings, unless it is about to play', () => {
+  vi.useFakeTimers();
+  try {
+    reopenSoon('game', hall);
+    vi.advanceTimersByTime(300);
+    reopenSoon('game', hall);
+    vi.advanceTimersByTime(300);
+    expect(watcher.onHead).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(100);
+    expect(watcher.onHead).toHaveBeenCalledOnce();
+
+    reopenSoon('game', hall);
+    holdReopening('game', hall);
+    vi.advanceTimersByTime(1_000);
+    expect(watcher.onHead).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
 });

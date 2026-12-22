@@ -1,4 +1,5 @@
 import { useStore } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { createStore } from 'zustand/vanilla';
 
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type SceneHead } from '@ogm/contracts/browser';
@@ -7,7 +8,7 @@ import { pushToast } from '../../../lib/notify/slice';
 import { getEditorScene, saveEditorScene, type EditorScene } from '../api';
 import { historyOf, type History } from '../map/edit';
 import type { Sprites } from '../map/pack';
-import { restoreSceneRevision, type SceneDecision } from './scene-api';
+import { restoreSceneRevision, type ListedScene, type SceneDecision } from './scene-api';
 
 /** A scene as it is drawn now: the revision its steps started from, the steps, and the pieces it can use. */
 export type SceneDrawing = { rev: number; saved: SceneDoc; history: History; sprites: Sprites; head: SceneHead };
@@ -21,6 +22,10 @@ export type SceneWork = {
   saving?: boolean;
   /** What the creator changed in the scene's settings. */
   settings?: Pick<SceneDecision, 'name' | 'fields' | 'inPool'>;
+  /** Why the game's own check refuses the scene as it opened it last, with settings that may not be saved yet. */
+  refused?: string;
+  /** The scene as it was listed when the creator deleted it. It can still come back. */
+  deleted?: ListedScene;
 };
 
 const none: SceneWork = {};
@@ -36,6 +41,17 @@ export const setSceneDrawing = (gameId: string, scene: string, drawing: SceneDra
   change(keyOf(gameId, scene), { drawing });
 export const setSceneSettings = (gameId: string, scene: string, settings: SceneWork['settings']) =>
   change(keyOf(gameId, scene), { settings });
+export const setSceneRefused = (gameId: string, scene: string, refused: string | undefined) =>
+  change(keyOf(gameId, scene), { refused });
+export const setSceneDeleted = (gameId: string, scene: string, deleted: ListedScene | undefined) =>
+  change(keyOf(gameId, scene), { deleted });
+export const useDeletedScenes = (gameId: string): readonly ListedScene[] =>
+  useStore(
+    works,
+    useShallow((all) =>
+      Object.entries(all).flatMap(([key, work]) => (key.startsWith(`${gameId}/`) && work?.deleted) || []),
+    ),
+  );
 
 export const isDrawingSaved = ({ drawing }: SceneWork) => !drawing || drawing.history.present === drawing.saved;
 
@@ -50,8 +66,24 @@ export function watchScene(gameId: string, scene: string, watcher: SceneWatcher)
   return () => void watching.delete(watcher);
 }
 
+const reopening = new Map<string, ReturnType<typeof setTimeout>>();
+/** A scene that is about to play must not be opened over. */
+export function holdReopening(gameId: string, scene: string): void {
+  clearTimeout(reopening.get(keyOf(gameId, scene)));
+}
+
+/** Reopens the scene once the creator stops changing its settings: a slider passes many values on its way. */
+export function reopenSoon(gameId: string, scene: string): void {
+  holdReopening(gameId, scene);
+  reopening.set(
+    keyOf(gameId, scene),
+    setTimeout(() => reopenScene(gameId, scene), 400),
+  );
+}
+
 /** Opens the scene's saved head in the game again, after something beside its drawing changed. */
 export function reopenScene(gameId: string, scene: string): void {
+  holdReopening(gameId, scene);
   const key = keyOf(gameId, scene);
   const head = workAt(key).drawing?.head;
   if (head) for (const watcher of watchers.get(key) ?? []) watcher.onHead({ ...head });

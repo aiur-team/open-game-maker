@@ -81,6 +81,8 @@ it('plays an open scene in place, and Edit goes back to it', async () => {
   await waitFor(() => expect(container.querySelector('.map-editor')).toBeVisible());
   await waitFor(() => expect(mode('Play')).toBeEnabled());
   expect(host.controller.loadScene.mock.calls).toEqual([[{ doc, rev: 3 }]]);
+  /* The panel lists the scenes, so today's strip over the game would be a second list. */
+  expect(container.querySelector('.scene-strip')).toBeNull();
 
   /* A second press changes nothing: the scene, or the floor that holds it, plays on. */
   for (let press = 0; press < 2; press++) fireEvent.click(mode('Play'));

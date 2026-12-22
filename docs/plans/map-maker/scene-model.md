@@ -156,6 +156,16 @@ Play waits for any pending map save and for the game's acknowledgement of the se
 keeps its scene out of player saves and snapshots. If the read or load fails, Play opens the ordinary game.
 Reloading Play also returns to ordinary play with its usual save behavior.
 
+2026-12-22 (#3020). In the new editor the Scenes panel replaces the strip. A game whose `scenes` chip declares a pool
+also gets, with each head, the values the creator set for its `fields`: those on screen, saved or not. Its answer to
+`loadScene` is its check of the scene. A reason keeps the scene a draft and shows on its row and in its settings;
+returning nothing accepts it. The API keeps that answer with the exact revision and values it was given for. The
+scene opens again when a setting changes, since the check may depend on it.
+
+Try it sends the scene as it is drawn now with `try: true`, then plays. The game must build a floor that holds the
+scene, whether or not it is in the pool, or refuse it with a reason. Only a build that announces `tryScene` gets the
+button. Edit goes back to the scene.
+
 ## Why not extend design-log transactions
 
 Design-log transactions patch 3D entity props against a build, under a lease, and `reapply` carries them onto the next

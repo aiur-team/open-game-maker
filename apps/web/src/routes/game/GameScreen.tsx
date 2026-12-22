@@ -2122,7 +2122,7 @@ export function GameScreen({
     !!frameState.manifest?.editorPanels?.length &&
     !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
   const editorShell = mode === 'edit' && usesShell;
-  const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
+  const mapPanel = !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
       editJobRequest({ gameId, branchId: jobBranch }, instruction, 'now', `edit:${crypto.randomUUID()}`),
@@ -2168,7 +2168,7 @@ export function GameScreen({
   );
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
+      {mode === 'edit' && !editorShell && !externalEmptyEditor && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
           dimension={frameState.manifest?.dimension}

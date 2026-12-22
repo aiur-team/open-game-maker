@@ -12,7 +12,7 @@ import {
 import { fieldDefaults } from '../fields/EditorFields';
 import type { GameFrameController } from '../frame';
 import { keepListed, recordSceneCheck, sceneList, type ListedScene } from './scene-api';
-import { sceneWork, type SceneWork } from './scene-work';
+import { sceneWork, setSceneRefused, type SceneWork } from './scene-work';
 
 export type ScenesChip = Extract<EditorSubcategory, { kind: 'scenes' }>;
 
@@ -30,9 +30,16 @@ export function shownFields(
   return fieldDefaults(fields, { ...scene?.fields, ...settings?.fields });
 }
 
-/** A scene without values goes without `fields`: the game plays its own defaults. */
-export const opening = (head: SceneHead, fields: ListedScene['fields']): SceneOpening =>
-  Object.keys(fields).length > 0 ? { ...head, fields } : head;
+/** The scene as the game gets it. One that nobody has given values goes without: the game plays its own defaults. */
+export function sceneOpening(
+  head: SceneHead,
+  chip: ScenesChip | undefined,
+  listed: Pick<ListedScene, 'fields'> | undefined,
+  work: SceneWork,
+): SceneOpening {
+  const fields = chip && work.settings?.fields ? shownFields(chip, listed, work) : (listed?.fields ?? {});
+  return Object.keys(fields).length > 0 ? { ...head, fields } : head;
+}
 
 /** The game's own words for the creator. A crash inside its check has none. */
 export const refusalText = (error: unknown): string => {
@@ -70,19 +77,19 @@ export async function openInGame(
   /* Another scene, or a newer revision of this one, may have opened while the list was read. */
   signal.throwIfAborted();
   const work = sceneWork(gameId, scene);
-  const unsaved = chip && work.settings?.fields !== undefined;
-  const keep = (refused: string | null) => {
-    if (!listed || unsaved) return;
-    if (listed.rev === head.rev && listed.checked && (listed.refused ?? null) === refused) return;
-    void recordSceneCheck(gameId, scene, { rev: head.rev, fields: listed.fields, refused }).then(
+  const keep = (refused: string | undefined) => {
+    if (!signal.aborted) setSceneRefused(gameId, scene, refused);
+    /* An answer about values that aren't saved holds for the open settings alone. */
+    if (!listed || work.settings?.fields) return;
+    if (listed.rev === head.rev && listed.checked && listed.refused === refused) return;
+    void recordSceneCheck(gameId, scene, { rev: head.rev, fields: listed.fields, refused: refused ?? null }).then(
       (next) => keepListed(client, gameId, next),
       /* Something newer was saved meanwhile, here or on another device, and it is checked when it opens. */
       () => client.invalidateQueries({ queryKey: sceneList(gameId).queryKey }),
     );
   };
-  const fields = unsaved ? shownFields(chip, listed, work) : (listed?.fields ?? {});
   try {
-    keep((await frame.loadScene!(opening(head, fields))) ?? null);
+    keep(await frame.loadScene!(sceneOpening(head, chip, listed, work)));
   } catch (error) {
     if (error instanceof SceneRefusedError) keep(refusalText(error));
     throw error;

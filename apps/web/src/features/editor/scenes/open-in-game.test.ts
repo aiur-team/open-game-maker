@@ -9,7 +9,7 @@ vi.mock('../../../lib/api/client', () => ({ api, apiFetch: vi.fn(), sse: vi.fn()
 
 import { openInGame, refusalText } from './open-in-game';
 import { sceneList, type ListedScene } from './scene-api';
-import { setSceneSettings } from './scene-work';
+import { sceneWork, setSceneRefused, setSceneSettings } from './scene-work';
 
 const map = {
   id: 'map',
@@ -68,6 +68,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.resetAllMocks();
   setSceneSettings('game', 'hall', undefined);
+  setSceneRefused('game', 'hall', undefined);
 });
 
 it('opens a scene with the values the creator saved, and keeps that the game accepted it', async () => {
@@ -106,6 +107,16 @@ it('opens unsaved values as the settings show them, and leaves the saved ones un
   await open();
   expect(loadScene).toHaveBeenCalledExactlyOnceWith({ ...head, fields: { floors: [2, 3], chance: 5 } });
   expect(asked(check)).toEqual([]);
+});
+
+it('tells the open settings why the game refuses their unsaved values, until it accepts them', async () => {
+  setSceneSettings('game', 'hall', { fields: { chance: 5 } });
+  loadScene.mockResolvedValueOnce('too big for dressing');
+  await open();
+  expect(sceneWork('game', 'hall').refused).toBe('too big for dressing');
+  expect(asked(check)).toEqual([]);
+  await open();
+  expect(sceneWork('game', 'hall').refused).toBeUndefined();
 });
 
 it('sends no values for a scene nobody has saved in the new editor', async () => {
