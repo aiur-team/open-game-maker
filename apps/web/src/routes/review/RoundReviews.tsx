@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
+import { scrollToMessage } from '../../features/worker-builds/scroll-to-message';
 import { ReReviewCheckbox, ReviewNoteField } from '../../features/worker-builds/ReReviewCheckbox';
 import { GlassButton, GlassPlayButton, GlassStatus } from '../../components/glass';
 import { SwipeVerdict } from '../../features/worker-builds/SwipeVerdict';
@@ -298,7 +299,11 @@ export function RoundCard({
           {promotion ? ` · ${promotion}` : ''}
         </p>
       )}
-      {answer.isError ? <p role="alert">The review may not have sent. Tap the same verdict to retry.</p> : null}
+      {answer.isError ? (
+        <p role="alert" ref={scrollToMessage}>
+          The review may not have sent. Tap the same verdict to retry.
+        </p>
+      ) : null}
     </section>
   );
 }

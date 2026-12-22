@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 
 import type { CreatorCommand, DesignDoc } from '@ogm/contracts/browser';
+import { scrollToMessage } from '../../features/worker-builds/scroll-to-message';
 import { answerCommand } from '../../features/commands-inbox/commands';
 
 import { queryClient } from '../../app/query';
@@ -306,7 +307,9 @@ export function PreviewCard({
         </p>
       )}
       {answer.isError || pending ? (
-        <p role="alert">The review may not have sent. Tap the same verdict to retry.</p>
+        <p role="alert" ref={scrollToMessage}>
+          The review may not have sent. Tap the same verdict to retry.
+        </p>
       ) : null}
     </section>
   );

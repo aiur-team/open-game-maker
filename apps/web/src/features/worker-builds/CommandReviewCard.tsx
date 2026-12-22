@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { useQuery } from '@tanstack/react-query';
 import type { CommandAdvance, FidelityPhase } from '@ogm/contracts';
+import { scrollToMessage } from './scroll-to-message';
 import { commandPath, commandSource, ticketStatePath, type ReviewCommand } from './review-command';
 import { api, ApiError } from '../../lib/api/client';
 import { apiMediaProps } from '../../lib/api/origin';
@@ -445,8 +446,16 @@ export function CommandReviewCard({
           Ticket state: {('source' in command ? coreState.data?.state : ticketState) ?? 'updating'}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
-      {advanceFailed && <p role="alert">Answer saved. The phase advance is pending and will retry automatically.</p>}
+      {error && (
+        <p role="alert" ref={scrollToMessage}>
+          {error}
+        </p>
+      )}
+      {advanceFailed && (
+        <p role="alert" ref={scrollToMessage}>
+          Answer saved. The phase advance is pending and will retry automatically.
+        </p>
+      )}
       {!readOnly && picking && picking.version === command.version && (
         <div onKeyDown={(event) => event.stopPropagation()}>
           <GlassDialog

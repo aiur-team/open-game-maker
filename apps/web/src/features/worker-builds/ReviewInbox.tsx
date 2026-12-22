@@ -237,9 +237,13 @@ export function ReviewInbox({
     }
   });
   if (conversation) {
-    return (
-      <TicketConversation ticket={conversation} creatorId={creatorId} onClose={() => setConversation(undefined)} />
-    );
+    const close = () => {
+      setConversation(undefined);
+      // The chat opened on an answer. That review is done, so the next open one takes its place.
+      const shown = current ? keyOf(current) : command && commandKey(command);
+      if (shown && answered.has(shown)) show(queue[0]);
+    };
+    return <TicketConversation ticket={conversation} creatorId={creatorId} onClose={close} />;
   }
   if (target) {
     return (
