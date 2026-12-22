@@ -45,6 +45,7 @@ export {
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice, LookTile } from './GlassMedia';
 export { GlassTimelineSpan } from './GlassTimelineSpan';
 export { GlassWorkCard } from './GlassWorkCard';
+export { placeholderGradient, placeholderTurns } from './placeholder-gradient';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';

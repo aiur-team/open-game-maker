@@ -1,6 +1,6 @@
 import { Fragment, useRef } from 'react';
 import type { BuildOrderDocument, BuildOrderTicket } from '../../../vendor/aiur-build-order/src/index.js';
-import { GlassPane, GlassStatus, GlassTag, GlassWorkCard } from '../../components/glass';
+import { GlassPane, GlassStatus, GlassTag, GlassWorkCard, placeholderTurns } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { BuildOrderConnections } from './BuildOrderConnections';
 import type { WorkerBuild } from './BuildTracker';
@@ -97,6 +97,14 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
     image: media?.get(`${gameId}:${ticket.number}`)?.image,
     fallbackKey: ticket.number == null ? ticket.id : String(ticket.number),
   });
+  const coverTurns = (tickets: BuildOrderTicket[]) =>
+    placeholderTurns(
+      tickets.map((ticket) => {
+        const { image, fallbackKey } = cover(ticket);
+        return image ? undefined : fallbackKey;
+      }),
+    );
+  const criticalTurns = coverTurns(critical);
   const open = (ticket: BuildOrderTicket) => (ticket.number == null ? undefined : () => onOpen(ticket));
   const wavesPane = (
     <div key="waves" className="activity-build-graph" ref={graph} aria-label="Build order waves">
@@ -104,6 +112,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {[...waves]
         .sort(([left], [right]) => (left ?? Number.MAX_SAFE_INTEGER) - (right ?? Number.MAX_SAFE_INTEGER))
         .map(([index, wave]) => {
+          const turns = coverTurns(wave.tickets);
           const estimates = wave.tickets.flatMap((ticket) =>
             ticket.estimate_hours == null ? [] : [ticket.estimate_hours],
           );
@@ -118,7 +127,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                 {hours && <small>{hours}</small>}
               </h3>
               <div className="activity-build-cards">
-                {wave.tickets.map((ticket) => {
+                {wave.tickets.map((ticket, row) => {
                   const running = media?.get(`${gameId}:${ticket.number}`)?.worker;
                   const state = running?.state;
                   const status =
@@ -127,6 +136,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
                     <div key={ticket.id} data-build-ticket={ticket.id}>
                       <GlassWorkCard
                         {...cover(ticket)}
+                        fallbackTurned={turns[row]}
                         variant="build-order-wave"
                         title={ticket.title}
                         detail={estimate(ticket.estimate_hours)}
@@ -170,6 +180,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
               )}
               <GlassWorkCard
                 {...cover(ticket)}
+                fallbackTurned={criticalTurns[index]}
                 variant="build-order-path"
                 compact
                 title={ticket.title}

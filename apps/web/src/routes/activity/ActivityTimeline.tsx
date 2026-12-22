@@ -5,7 +5,7 @@ import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { ActivityPlay, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityPlay, rowTurns, statusTone, type ActivityEntry } from './ActivityViews';
 import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
 import './activity-timeline.css';
 
@@ -198,6 +198,7 @@ export function ActivityTimeline({
             )}
             {phases.map((phase) => {
               const items = rows.filter((row) => row.phase === phase);
+              const turns = rowTurns(items.map(({ entry }) => entry));
               const label = phase === null ? 'Unscheduled' : `Phase ${phase}`;
               const progress = items.map(({ entry }) => entry.percent).filter((percent) => percent != null);
               const percent =
@@ -217,7 +218,7 @@ export function ActivityTimeline({
                     )}
                     {percent != null && <span className="activity-detail-text">{percent}%</span>}
                   </header>
-                  {items.map(({ entry, waits }) => {
+                  {items.map(({ entry, waits }, index) => {
                     const startAt = entry.start ?? entry.end;
                     const endAt = entry.end ?? entry.start;
                     const start = timeline && startAt != null ? Math.min(timeline.position(startAt), 99.5) : undefined;
@@ -244,6 +245,7 @@ export function ActivityTimeline({
                           title={entry.title}
                           image={entry.image}
                           fallbackKey={entry.ticket ?? entry.key}
+                          fallbackTurned={turns[index]}
                         />
                         <GlassTimelineSpan
                           start={start}

@@ -1,40 +1,304 @@
 @import '../../glass-board-tokens.css';
 
-/* The approved placeholder gradients for a ticket with no still (docs/design/ux-canvas/project/workcard.css lines 39-50,
-   `.wk-ph.g0` to `.g11`). GlassWorkCard picks one from the ticket id. */
-.ogm-work-card-media[data-fallback='0'] {
-  background: var(--ogm-work-card-gradient-0);
+/* The twelve placeholder gradients for a ticket, task or game with no picture: two of the app's own background lights over
+   a faint wash, brightest at the card's edge and fading across all of it. `placeholder-gradient.ts` picks one from the id.
+   Every screen's look is set here through the `--ph-*` values; the gradients that read them are `workCardGradients` in
+   tokens.json. */
+:is(.ogm-work-card-media, .wk-img)[data-fallback] {
+  /* A light turns towards its `tail` as it dims, as a real one does; plain dimming turns gold to olive. */
+  --ph-light: var(--ogm-component-white);
+  --ph-night: var(--ogm-ground-night);
+  --ph-pink: var(--ogm-component-work-card-pink);
+  --ph-pink-tail: var(--ph-rose);
+  --ph-plum: var(--ogm-role-agents);
+  --ph-plum-tail: var(--ph-violet);
+  --ph-violet: var(--ogm-component-account-avatar-fill);
+  --ph-violet-tail: var(--ph-violet);
+  --ph-rose: color-mix(in oklab, var(--ogm-role-danger) 55%, var(--ogm-component-work-card-pink));
+  --ph-rose-tail: var(--ph-rose);
+  --ph-gold: var(--ogm-role-create);
+  --ph-mint: var(--ogm-role-focus);
+  --ph-warm: var(--ph-gold);
+  --ph-warm-tail: var(--ph-rose);
+  --ph-cool: var(--ph-mint);
+  --ph-cool-tail: var(--ph-mint);
+
+  --ph-1: var(--ph-lead);
+  --ph-1-tail: var(--ph-lead-tail);
+  --ph-2: var(--ph-second);
+  --ph-2-tail: var(--ph-second-tail);
+  --ph-deep: color-mix(in oklab, var(--ph-1-tail) 34%, var(--ph-night));
+
+  --ph-to: 90deg;
+  --ph-at-1: var(--ph-p1) var(--ph-q1);
+  --ph-at-2: var(--ph-p2) var(--ph-q2);
+  --ph-size-1: 56% 140%;
+  --ph-size-2: 60% 135%;
+  --ph-width: 100%;
+  --ph-pool: var(--ogm-work-card-no-pool);
+  --ph-fade: var(--ogm-work-card-fade);
 }
-.ogm-work-card-media[data-fallback='1'] {
-  background: var(--ogm-work-card-gradient-1);
+
+/* Under a row led by the same colour, the second light leads. */
+:is(.ogm-work-card-media, .wk-img)[data-fallback][data-turned] {
+  --ph-1: var(--ph-second);
+  --ph-1-tail: var(--ph-second-tail);
+  --ph-2: var(--ph-lead);
+  --ph-2-tail: var(--ph-lead-tail);
 }
-.ogm-work-card-media[data-fallback='2'] {
-  background: var(--ogm-work-card-gradient-2);
+
+:is(.ogm-work-card .ogm-work-card-media, .ogm-board .wk > .wk-img)[data-fallback] {
+  width: var(--ph-width);
+  background: var(--ph-pool), var(--ogm-work-card-light-1), var(--ogm-work-card-light-2), var(--ogm-work-card-wash);
+  -webkit-mask-image: var(--ph-fade);
+  mask-image: var(--ph-fade);
 }
-.ogm-work-card-media[data-fallback='3'] {
-  background: var(--ogm-work-card-gradient-3);
+
+[data-fallback='0'] {
+  --ph-lead: var(--ph-plum);
+  --ph-lead-tail: var(--ph-plum-tail);
+  --ph-second: var(--ph-warm);
+  --ph-second-tail: var(--ph-warm-tail);
+  --ph-wash: var(--ph-rose);
+  --ph-p1: 4%;
+  --ph-q1: 0%;
+  --ph-p2: 44%;
+  --ph-q2: 100%;
 }
-.ogm-work-card-media[data-fallback='4'] {
-  background: var(--ogm-work-card-gradient-4);
+[data-fallback='1'] {
+  --ph-lead: var(--ph-rose);
+  --ph-lead-tail: var(--ph-rose-tail);
+  --ph-second: var(--ph-pink);
+  --ph-second-tail: var(--ph-pink-tail);
+  --ph-wash: var(--ph-violet);
+  --ph-p1: 2%;
+  --ph-q1: 100%;
+  --ph-p2: 40%;
+  --ph-q2: 0%;
 }
-.ogm-work-card-media[data-fallback='5'] {
-  background: var(--ogm-work-card-gradient-5);
+[data-fallback='2'] {
+  --ph-lead: var(--ph-cool);
+  --ph-lead-tail: var(--ph-cool-tail);
+  --ph-second: var(--ph-plum);
+  --ph-second-tail: var(--ph-plum-tail);
+  --ph-wash: var(--ph-violet);
+  --ph-p1: 6%;
+  --ph-q1: 8%;
+  --ph-p2: 42%;
+  --ph-q2: 100%;
 }
-.ogm-work-card-media[data-fallback='6'] {
-  background: var(--ogm-work-card-gradient-6);
+[data-fallback='3'] {
+  --ph-lead: var(--ph-pink);
+  --ph-lead-tail: var(--ph-pink-tail);
+  --ph-second: var(--ph-violet);
+  --ph-second-tail: var(--ph-violet-tail);
+  --ph-wash: var(--ph-rose);
+  --ph-p1: 8%;
+  --ph-q1: 96%;
+  --ph-p2: 46%;
+  --ph-q2: 10%;
 }
-.ogm-work-card-media[data-fallback='7'] {
-  background: var(--ogm-work-card-gradient-7);
+[data-fallback='4'] {
+  --ph-lead: var(--ph-violet);
+  --ph-lead-tail: var(--ph-violet-tail);
+  --ph-second: var(--ph-rose);
+  --ph-second-tail: var(--ph-rose-tail);
+  --ph-wash: var(--ph-pink);
+  --ph-p1: 2%;
+  --ph-q1: 10%;
+  --ph-p2: 40%;
+  --ph-q2: 90%;
 }
-.ogm-work-card-media[data-fallback='8'] {
-  background: var(--ogm-work-card-gradient-8);
+[data-fallback='5'] {
+  --ph-lead: var(--ph-warm);
+  --ph-lead-tail: var(--ph-warm-tail);
+  --ph-second: var(--ph-pink);
+  --ph-second-tail: var(--ph-pink-tail);
+  --ph-wash: var(--ph-rose);
+  --ph-p1: 4%;
+  --ph-q1: 100%;
+  --ph-p2: 44%;
+  --ph-q2: 20%;
 }
-.ogm-work-card-media[data-fallback='9'] {
-  background: var(--ogm-work-card-gradient-9);
+[data-fallback='6'] {
+  --ph-lead: var(--ph-plum);
+  --ph-lead-tail: var(--ph-plum-tail);
+  --ph-second: var(--ph-cool);
+  --ph-second-tail: var(--ph-cool-tail);
+  --ph-wash: var(--ph-violet);
+  --ph-p1: 9%;
+  --ph-q1: 94%;
+  --ph-p2: 38%;
+  --ph-q2: 0%;
 }
-.ogm-work-card-media[data-fallback='10'] {
-  background: var(--ogm-work-card-gradient-10);
+[data-fallback='7'] {
+  --ph-lead: var(--ph-rose);
+  --ph-lead-tail: var(--ph-rose-tail);
+  --ph-second: var(--ph-warm);
+  --ph-second-tail: var(--ph-warm-tail);
+  --ph-wash: var(--ph-pink);
+  --ph-p1: 2%;
+  --ph-q1: 0%;
+  --ph-p2: 38%;
+  --ph-q2: 100%;
 }
-.ogm-work-card-media[data-fallback='11'] {
-  background: var(--ogm-work-card-gradient-11);
+[data-fallback='8'] {
+  --ph-lead: var(--ph-cool);
+  --ph-lead-tail: var(--ph-cool-tail);
+  --ph-second: var(--ph-violet);
+  --ph-second-tail: var(--ph-violet-tail);
+  --ph-wash: var(--ph-pink);
+  --ph-p1: 5%;
+  --ph-q1: 100%;
+  --ph-p2: 46%;
+  --ph-q2: 20%;
+}
+[data-fallback='9'] {
+  --ph-lead: var(--ph-pink);
+  --ph-lead-tail: var(--ph-pink-tail);
+  --ph-second: var(--ph-warm);
+  --ph-second-tail: var(--ph-warm-tail);
+  --ph-wash: var(--ph-rose);
+  --ph-p1: 5%;
+  --ph-q1: 4%;
+  --ph-p2: 36%;
+  --ph-q2: 90%;
+}
+[data-fallback='10'] {
+  --ph-lead: var(--ph-violet);
+  --ph-lead-tail: var(--ph-violet-tail);
+  --ph-second: var(--ph-pink);
+  --ph-second-tail: var(--ph-pink-tail);
+  --ph-wash: var(--ph-plum);
+  --ph-p1: 3%;
+  --ph-q1: 92%;
+  --ph-p2: 34%;
+  --ph-q2: 0%;
+}
+[data-fallback='11'] {
+  --ph-lead: var(--ph-warm);
+  --ph-lead-tail: var(--ph-warm-tail);
+  --ph-second: var(--ph-rose);
+  --ph-second-tail: var(--ph-rose-tail);
+  --ph-wash: var(--ph-pink);
+  --ph-p1: 7%;
+  --ph-q1: 0%;
+  --ph-p2: 48%;
+  --ph-q2: 100%;
+}
+
+/* Light themes glow brighter (their own background colours). Resources keeps its dark board in every theme. */
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .ogm-work-card-media[data-fallback] {
+  --ph-pink: var(--ogm-work-card-glow-1);
+  --ph-gold: var(--ogm-work-card-glow-2);
+  --ph-mint: var(--ogm-work-card-glow-3);
+  --ph-plum-tail: color-mix(in oklab, var(--ph-violet) 60%, var(--ph-light));
+  --ph-violet-tail: color-mix(in oklab, var(--ph-violet) 60%, var(--ph-light));
+  --ph-deep: color-mix(in oklab, var(--ph-violet) 70%, var(--ph-pink));
+}
+[data-ogm-theme='prism'] .ogm-work-card-media[data-fallback] {
+  --ph-pink: var(--ogm-work-card-glow-2);
+  --ph-gold: var(--ogm-role-create);
+}
+
+/* No gradient shares the colour of its own task's bar. Pink, plum, violet and rose never meet blue, orange or green; `warm`
+   and `cool` are gold and mint, and one stands in for the other where it would come close. A stopped ticket's bar is red. */
+:is(.ogm-work-card, tr):has(.ogm-progress-you) .ogm-work-card-media[data-fallback],
+.activity-ticket-head:has(~ .activity-ticket-side > .ogm-progress-you) .ogm-work-card-media[data-fallback],
+.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='you']) .ogm-work-card-media[data-fallback] {
+  --ph-warm: var(--ph-mint);
+  --ph-warm-tail: var(--ph-mint);
+}
+:is(.ogm-work-card, tr):has(.ogm-progress-work, .ogm-progress-done, .ogm-progress-minerals, .ogm-progress-gas)
+  .ogm-work-card-media[data-fallback],
+.activity-ticket-head:has(~ .activity-ticket-side > :is(.ogm-progress-work, .ogm-progress-done))
+  .ogm-work-card-media[data-fallback],
+.ogm-work-card:has(+ .ogm-glass-timeline-track :is([data-tone='work'], [data-tone='done']))
+  .ogm-work-card-media[data-fallback],
+.wk:has(.rs-share) > .wk-img[data-fallback] {
+  --ph-cool: var(--ph-gold);
+  --ph-cool-tail: var(--ph-rose);
+}
+.ogm-work-card:has(+ .ogm-glass-timeline-track [data-tone='fail']) .ogm-work-card-media[data-fallback] {
+  --ph-rose: var(--ph-violet);
+  --ph-pink: var(--ph-plum);
+  --ph-warm: var(--ph-mint);
+  --ph-warm-tail: var(--ph-mint);
+}
+
+/* Resources sets its text over the middle of the light, so the light sinks gently there, in place of the pictures' shade. */
+.ogm-board .wk-img[data-fallback] {
+  --ph-night: var(--night);
+  --ph-mint: var(--aqua);
+  --ph-sink: 46%;
+  --ph-pool: var(--ogm-work-card-row-pool);
+}
+:is([data-ogm-theme='light'], [data-ogm-theme='prism']) .wk-img[data-fallback] {
+  --ph-sink: 60%;
+}
+.ogm-board .wk.game:has(> [data-fallback])::before {
+  background: none;
+}
+
+/* Cards with their picture on top: the light falls from there. */
+.ogm-work-card-board .ogm-work-card-media[data-fallback] {
+  --ph-to: 180deg;
+  --ph-at-1: var(--ph-q1) var(--ph-p1);
+  --ph-at-2: var(--ph-q2) var(--ph-p2);
+  --ph-size-1: 92% 72%;
+  --ph-size-2: 88% 74%;
+}
+@media (max-width: 999px) {
+  .ogm-work-card-build-order-wave .ogm-work-card-media[data-fallback] {
+    --ph-to: 180deg;
+    --ph-at-1: var(--ph-q1) var(--ph-p1);
+    --ph-at-2: var(--ph-q2) var(--ph-p2);
+    --ph-size-1: 92% 72%;
+    --ph-size-2: 88% 74%;
+  }
+
+  /* Phone rows hold their picture on the right: the same light, mirrored, with a deeper pool where the percent stands. */
+  .ogm-work-card-activity .ogm-work-card-media[data-fallback] {
+    --ph-pool: var(--ogm-work-card-percent-pool);
+    transform: scaleX(-1);
+  }
+}
+
+/* The timeline's small cells set their title straight on the light. */
+.ogm-work-card-timeline .ogm-work-card-media[data-fallback] {
+  --ph-pool: var(--ogm-work-card-title-pool);
+}
+
+/* A thumbnail is all picture. In the desktop table it starts in its cell and runs on under the row's own glass, where the
+   light themes need lighter colours to glow. */
+.ogm-work-card-thumbnail:not(td > *) .ogm-work-card-media[data-fallback] {
+  --ph-fade: none;
+}
+.ogm-work-table-group tr:has([data-fallback]) {
+  isolation: isolate;
+}
+.ogm-work-table-group .ogm-work-card-thumbnail:has([data-fallback]) {
+  position: static;
+  isolation: auto;
+}
+.ogm-work-table-group .ogm-work-card-thumbnail .ogm-work-card-media[data-fallback] {
+  --ph-width: 46%;
+  z-index: -1;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ogm-work-table-group tr:nth-child(2) .ogm-work-card-thumbnail .ogm-work-card-media[data-fallback] {
+  border-start-start-radius: var(--ogm-component-row-radius);
+}
+.ogm-work-table-group tr:last-child .ogm-work-card-thumbnail .ogm-work-card-media[data-fallback] {
+  border-end-start-radius: var(--ogm-component-row-radius);
+}
+:is([data-ogm-theme='light'], [data-ogm-theme='prism'])
+  .ogm-work-table-group
+  .ogm-work-card-thumbnail
+  .ogm-work-card-media[data-fallback] {
+  --ph-pink: color-mix(in oklab, var(--ogm-work-card-glow-1) 55%, var(--ph-light));
+  --ph-violet: color-mix(in oklab, var(--ogm-component-account-avatar-fill) 38%, var(--ph-light));
+  --ph-rose: color-mix(in oklab, var(--ogm-role-danger) 48%, var(--ph-light));
+  --ph-deep: color-mix(in oklab, var(--ph-1) 60%, var(--ph-light));
 }

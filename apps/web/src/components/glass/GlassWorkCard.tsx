@@ -3,6 +3,7 @@ import { Icon } from '../Icon';
 import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
+import { placeholderGradient } from './placeholder-gradient';
 import './glass-work-card.css';
 import './glass-work-card-gradients.css';
 import './glass-work-card-build-order.css';
@@ -13,6 +14,8 @@ type Props = {
   detail?: string;
   image?: string | null;
   fallbackKey?: string;
+  /** From `placeholderTurns`, for a card in a list. */
+  fallbackTurned?: boolean;
   metrics?: ReactNode;
   variant?:
     | 'game'
@@ -45,6 +48,7 @@ export function GlassWorkCard({
   detail,
   image,
   fallbackKey,
+  fallbackTurned,
   metrics,
   variant,
   progress,
@@ -84,16 +88,15 @@ export function GlassWorkCard({
   ]
     .filter(Boolean)
     .join(' ');
-  let fallbackIndex = 0;
-  if (!image && fallbackKey != null) {
-    for (let index = 0; index < fallbackKey.length; index += 1) {
-      fallbackIndex = (fallbackIndex * 31 + fallbackKey.charCodeAt(index)) % 997;
-    }
-  }
   const cover = image ? (
     <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />
   ) : fallbackKey != null ? (
-    <span className="ogm-work-card-media" data-fallback={fallbackIndex % 12} aria-hidden="true" />
+    <span
+      className="ogm-work-card-media"
+      data-fallback={placeholderGradient(fallbackKey)}
+      data-turned={fallbackTurned || undefined}
+      aria-hidden="true"
+    />
   ) : null;
   if (variant === 'thumbnail')
     return (

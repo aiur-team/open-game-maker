@@ -91,9 +91,9 @@ const boardProperties = Object.entries(tokens.board)
   .map(([name, value]) => `  --${name}: ${value};`);
 const workCardGradients = Object.entries(tokens.workCardGradients)
   .filter(([name]) => !name.startsWith('$'))
-  .map(([name, value]) => `  --ogm-work-card-gradient-${name}: ${value};`);
+  .map(([name, value]) => `  --ogm-work-card-${name}: ${value};`);
 /* Board ports keep the board's one value per line (prettier would wrap each gradient over many lines). */
-const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n.ogm-work-card-media {\n${workCardGradients.join('\n')}\n}\n`;
+const boardOutput = `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n/* prettier-ignore */\n.ogm-board {\n${boardProperties.join('\n')}\n}\n/* prettier-ignore */\n:is(.ogm-work-card-media, .wk-img)[data-fallback] {\n${workCardGradients.join('\n')}\n}\n`;
 const output = await format(
   `/* Generated from docs/design/ogm-glass/tokens.json. Do not edit. */\n:root,\n[data-ogm-theme='dark'] {\n  color-scheme: dark;\n${properties.join('\n')}\n}\n` +
     themeBlocks.join('') +

@@ -2,7 +2,16 @@ import { GlassBoardButton } from '../../components/glass';
 import { useState } from 'react';
 import type { ResourceGame } from '@ogm/contracts/browser';
 import { useResourceContexts } from './api';
-import { DrillHeading, PreviousWork, ResourcesError, ResourceValues, TaskSections, WorkingNow } from './ResourceRows';
+import {
+  DrillHeading,
+  Placeholder,
+  PreviousWork,
+  ResourcesError,
+  ResourceValues,
+  rowTurns,
+  TaskSections,
+  WorkingNow,
+} from './ResourceRows';
 
 /** Resources from game select (Resources.dc.html:62-95): every game's share of this period, then one game's tasks. */
 export function ResourceGames({ wide }: { wide: boolean }) {
@@ -12,6 +21,7 @@ export function ResourceGames({ wide }: { wide: boolean }) {
   if (resources.isPending) return <div className="sub">Loading…</div>;
   if (resources.isError) return <ResourcesError error={resources.error} />;
   const { games } = resources.data;
+  const turns = rowTurns(games);
   if (games.length === 0) return <div className="sub">No games yet</div>;
   // On a phone the list and one game take turns; wide screens show both, with the first game open.
   const selected = games.find(({ id }) => id === picked) ?? (wide ? games[0] : undefined);
@@ -22,10 +32,11 @@ export function ResourceGames({ wide }: { wide: boolean }) {
           <div className="cap" style={{ padding: '0 6px' }}>
             This period by game
           </div>
-          {games.map((game) => (
+          {games.map((game, index) => (
             <GameRow
               key={game.id}
               game={game}
+              turned={turns[index]}
               on={wide && game.id === selected?.id}
               onPick={() => setPicked(game.id)}
             />
@@ -71,14 +82,24 @@ export function ResourceGameWork({ gameId, wide }: { gameId: string; wide: boole
   );
 }
 
-function GameRow({ game, on, onPick }: { game: ResourceGame; on: boolean; onPick: () => void }) {
+function GameRow({
+  game,
+  turned,
+  on,
+  onPick,
+}: {
+  game: ResourceGame;
+  turned?: boolean;
+  on: boolean;
+  onPick: () => void;
+}) {
   const shipped = game.previous.filter((task) => !task.stopped).length;
   return (
     <GlassBoardButton className={on ? 'row wk pic game on' : 'row wk pic game'} onClick={onPick}>
       {game.imageUrl ? (
         <img className="wk-img" src={game.imageUrl} alt="" />
       ) : (
-        <span className="wk-img wk-ph g0" aria-hidden="true" />
+        <Placeholder id={game.id} turned={turned} />
       )}
       <div className="grow wk-t">
         <div className="t">{game.title}</div>
