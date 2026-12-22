@@ -143,6 +143,8 @@
   .new-game-screen[data-step='sound'] .new-game-head.new-canvas-head {
     grid-template-columns: 44px minmax(0, 1fr);
     grid-template-rows: 22px 8px;
+    /* Center the title and dots within the 44px Back orb below the top inset. */
+    min-height: 56px;
     padding: 12px 0 0;
     gap: 6px 10px;
   }

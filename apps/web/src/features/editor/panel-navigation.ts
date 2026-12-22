@@ -8,6 +8,7 @@ export const PanelNavigationContext = createContext<{
   map(): void;
   closeMap(): void;
   chatOpen: boolean;
+  chatVisible?: boolean;
 }>({
   chat: () => {},
   closeChat: () => {},
