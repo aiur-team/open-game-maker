@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { createBrowserRouter, matchPath, Navigate, useLocation, type RouteObject } from 'react-router';
 
 import { BuildChatDock } from '../features/build-chat/BuildChatDock';
+import { closeConversation } from '../features/build-chat/conversation';
 import { NameForm } from '../features/account/NameForm';
 import { GlassPane } from '../components/glass/Glass';
 import { useSession } from '../lib/api/session';
@@ -23,7 +24,14 @@ export const screenRouteObjects = collectScreenRoutes(modules);
 export type AppRouter = ReturnType<typeof createBrowserRouter>;
 
 export function createAppRouter() {
-  return createBrowserRouter(screenRouteObjects);
+  const router = createBrowserRouter(screenRouteObjects);
+  let page = router.state.location.pathname;
+  // A task's window belongs to the page it was opened on, like every other window, and goes when that page does.
+  router.subscribe(({ location: { pathname } }) => {
+    if (pathname !== page) closeConversation();
+    page = pathname;
+  });
+  return router;
 }
 
 export function collectScreenRoutes(routeModules: Record<string, ScreenModule>): RouteObject[] {

@@ -35,6 +35,25 @@ test("a task's chat from Activity names the task and keeps messages out of its h
   else await expectClearHeader(chat, '.tkm-h', '.tkm-h', `#${job.aiurIssueNumber} ${job.plan.title}`);
 });
 
+// #3972: the window stayed over the next page until somebody pressed its X.
+test("a task's chat from Activity goes away together with that page", async ({ page }) => {
+  await installTaskChat(page, 2);
+  await page.route('**/api/v1/games/*/workers?activity=1', (route) => route.fulfill({ json: { workers: [] } }));
+  await page.route('**/api/v1/games/*/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
+  await page.route('**/api/v1/games/*/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
+  await page.goto(`/all/activity?game=${job.gameId}`);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/all$/u);
+  await page.goBack();
+  const card = page.getByRole('button', { name: new RegExp(job.plan.title) });
+  await card.first().click();
+  const chat = page.getByRole('dialog', { name: job.plan.title });
+  await expect(chat).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/all$/u);
+  await expect(chat).toBeHidden();
+});
+
 test('the in-play chat names the task and keeps messages out of its header', async ({ page }) => {
   await installTaskChat(page);
   await page.goto('/all?test');
