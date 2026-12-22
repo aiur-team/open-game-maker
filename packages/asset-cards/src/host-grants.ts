@@ -110,7 +110,9 @@ function gameDocument(home: string, game: StandaloneGame): GrantDocument | null 
       throw new Error('standalone grant identity does not match the registered game');
     return data;
   } catch (error) {
-    throw new HostGrantError(error instanceof Error ? error.message : 'host grants are unavailable');
+    // A failed file operation names the host's own path in its message (#3732).
+    const known = error instanceof Error && !('code' in error);
+    throw new HostGrantError(known ? error.message : 'host grants are unavailable');
   }
 }
 

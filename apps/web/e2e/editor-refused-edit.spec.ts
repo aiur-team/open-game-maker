@@ -10,43 +10,48 @@ test.use({ serviceWorkers: 'block' });
 type Fixture = { applies: { doc: { globals: Record<string, unknown> } }[] };
 const lastDesign = (page: Page) =>
   gameFrame(page)!.evaluate(() => (window as unknown as { __fixture: Fixture }).__fixture.applies.at(-1)?.doc.globals);
-const refuses = (page: Page, control: string) =>
-  page.addInitScript((id) => {
+/** From the next load on, the game refuses a design that sets this control. */
+const refusesFromNextLoad = async (page: Page, control: string) => {
+  await page.addInitScript((id) => {
     const refuse = (doc: { globals: Record<string, unknown> }) => doc.globals[id] !== undefined;
     Object.assign(window, { __fixtureRefuses: refuse });
   }, control);
+};
 
-test('takes back a change the game refused, and the game runs again', async ({ page }) => {
-  await refuses(page, 'combat.damage');
+test('takes a change the game refuses back at once, and the game runs on', async ({ page }) => {
+  await refusesFromNextLoad(page, 'combat.damage');
   await openShell(page, 'Goblin Cellar');
   await expect.poll(() => bridgeState(page)).toBe('ready');
-  const change = async () => {
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
-    await expect.poll(() => bridgeState(page)).toBe('error (apply_failed)');
-  };
-  const takeBack = async () => {
-    await page.getByRole('button', { name: 'Revert', exact: true }).click();
-    await expect.poll(() => lastDesign(page)).toEqual({});
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect.poll(() => bridgeState(page)).toBe('ready');
-    await expect(page.locator('.screen-error')).toHaveCount(0);
-    expect(await lastDesign(page)).toEqual({});
-  };
-  await change();
-  await takeBack();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const damage = page.getByRole('slider', { name: 'Damage' });
+  const shipped = await damage.inputValue();
+  await damage.fill('1.5');
+  await expect(page.getByText('refused by the fixture').first()).toBeVisible();
+  await expect(damage).toHaveValue(shipped);
+  await expect.poll(() => lastDesign(page)).toEqual({});
+  expect(await bridgeState(page)).toBe('ready');
+  await expect(page.locator('.screen-error')).toHaveCount(0);
+});
 
-  /* The value is saved all the same, so a page opened after that starts with it and is refused at once. */
-  await change();
+test('takes back a saved change that a newer game refuses, and the game runs again', async ({ page }) => {
+  await openShell(page, 'Goblin Cellar');
+  await expect.poll(() => bridgeState(page)).toBe('ready');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('slider', { name: 'Damage' }).fill('1.5');
   await expect(page.getByRole('button', { name: 'Revert', exact: true })).toBeEnabled();
+  await refusesFromNextLoad(page, 'combat.damage');
   await page.reload();
   await expect.poll(() => bridgeState(page)).toBe('error (apply_failed)');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await takeBack();
+  await page.getByRole('button', { name: 'Revert', exact: true }).click();
+  await expect.poll(() => lastDesign(page)).toEqual({});
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => bridgeState(page)).toBe('ready');
+  await expect(page.locator('.screen-error')).toHaveCount(0);
+  expect(await lastDesign(page)).toEqual({});
 });
 
 test('leaves today’s editor behind the error screen, as it was', async ({ page }) => {
-  await refuses(page, 'world.dark');
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   await page.route(`**/api/v1/games/game/builds/${buildId}/design`, async (route) => {
@@ -71,6 +76,10 @@ test('leaves today’s editor behind the error screen, as it was', async ({ page
   await page.goto('/g/game?mode=edit&test');
   await page.getByRole('button', { name: 'Tuning' }).click();
   await page.getByRole('switch', { name: 'Dark' }).click();
+  await expect.poll(() => lastDesign(page)).toHaveProperty(['world.dark']);
+  await expect(page.getByRole('button', { name: 'Revert', exact: true })).toBeEnabled();
+  await refusesFromNextLoad(page, 'world.dark');
+  await page.reload();
   await expect.poll(() => bridgeState(page)).toBe('error (apply_failed)');
   const error = page.locator('.screen-error');
   await expect(error).toHaveCSS('z-index', '20');

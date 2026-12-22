@@ -65,12 +65,12 @@ export function useDraft({
     // `settle` reads the latest render through its ref.
   }, []);
 
-  /* Again when another change is saved, because the game is then sent the design without this step. */
+  /* Again when another change is saved: the game is then sent the design without this step. A refused step waits for the save. */
   useEffect(() => {
     if (!step) return;
     try {
       const change = latest.current.preview?.(step.value);
-      if (change) frame?.applyDesign(headRev, change.doc, change.patches);
+      if (change) frame?.applyDesign(headRev, change.doc, change.patches, () => undefined);
     } catch {
       /* A game that is starting again cannot show the step. It gets the value once that is saved. */
     }
