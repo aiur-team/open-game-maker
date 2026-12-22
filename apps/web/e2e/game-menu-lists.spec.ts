@@ -43,6 +43,9 @@ for (const mode of ['play', 'edit'] as const) {
       expect(bottom).toBeLessThanOrEqual(height - 10);
       expect(more.y).toBeGreaterThanOrEqual(10);
       expect(more.height).toBeGreaterThanOrEqual(root.height);
+      /* The game's own actions fill their half of the line, as the rows above fill theirs. */
+      const invite = (await panel.getByRole('button', { name: 'Invite' }).boundingBox())!;
+      expect(invite.width).toBeGreaterThan(more.width / 3);
       if (height > 500) expect(await hidden()).toBe(0);
       else if ((await hidden()) > 0) expect(more.height).toBe(height - 20);
       /* The top edge moves only when the list would not fit below it. */
