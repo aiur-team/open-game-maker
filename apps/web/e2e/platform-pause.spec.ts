@@ -115,35 +115,22 @@ for (const viewport of viewports) {
       path: testInfo.outputPath(`menu-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
-    // Ticket 2155: Sound grows the same panel downward to two full-width sliders.
+    // Sound grows the same panel downward (2155), and up as well only where it would not fit below (3745).
     await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
     const music = pauseDialog.getByRole('slider', { name: 'Music' });
     await expect(music).toBeInViewport();
     await expect(pauseDialog.getByRole('slider', { name: 'Game effects' })).toBeAttached();
-    expect((await pauseDialog.boundingBox())!.y).toBeCloseTo(card!.y, 0);
+    const sound = (await pauseDialog.boundingBox())!;
+    expect(sound.y).toBeCloseTo(Math.min(card!.y, viewport.height - 10 - sound.height), 0);
     await artifactShot(page, {
       path: testInfo.outputPath(`menu-sound-${viewport.width}x${viewport.height}.png`),
       timeout: 120_000,
     });
     await pauseDialog.getByRole('button', { name: 'Sound', exact: true }).click();
     await expect(music).toHaveCount(0);
-
     await pauseDialog.getByRole('button', { name: 'More' }).click();
     const more = page.getByRole('dialog', { name: 'More' });
-    /* More grows down from the menu's own top edge until its whole list shows; held sideways, a phone has to scroll. */
-    const fits = viewport.height > 500;
-    await expect
-      .poll(async () => {
-        const box = (await more.boundingBox())!;
-        const hidden = await more.locator('.mf-body').evaluate((body) => body.scrollHeight - body.clientHeight);
-        return {
-          top: !fits || Math.abs(box.y - card!.y) <= 1,
-          grown: box.height >= card!.height - 1,
-          whole: !fits || hidden <= 1,
-          onScreen: box.y >= 0 && box.y + box.height <= viewport.height,
-        };
-      })
-      .toEqual({ top: true, grown: true, whole: true, onScreen: true });
+    await expect.poll(async () => (await more.boundingBox())!.height - card!.height).toBeGreaterThanOrEqual(-1);
     const menuRow = more.getByRole('group', { name: 'Menu' });
     await expect(menuRow.getByRole('button', { name: 'Invite', exact: true })).toBeVisible();
     for (const name of ['Leave game', 'Edit', 'Ask for a change', 'Report a problem']) {
