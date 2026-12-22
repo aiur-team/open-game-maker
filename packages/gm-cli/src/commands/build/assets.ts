@@ -57,9 +57,8 @@ function printReports(
     );
     for (const item of report.tier === budgetTier ? legacyViolations(report) : []) {
       const setting = report.setting ? ` (set ${report.setting})` : '';
-      const measured = item.id ? `${item.id} ${item.metric}` : item.metric;
       ctx.err(
-        `${report.tier} budget exceeded: ${report.phase ?? 'boot'} ${measured} ${item.value} > ${item.limit}${setting}`,
+        `${report.tier} budget exceeded: ${report.phase ?? 'boot'} ${item.id ? `${item.id} ` : ''}${item.metric} ${item.value} > ${item.limit}${setting}`,
       );
     }
   }
