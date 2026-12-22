@@ -1,4 +1,4 @@
-import { resourceOrigin } from '../app/browser-origins.js';
+import { isTrustedAppOrigin, resourceOrigin } from '../app/browser-origins.js';
 import { dismissalDeadline } from './dismissal-deadline.js';
 import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -36,16 +36,17 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const raw = c.req.query('url') ?? '';
     if (raw.length > 2048 || !URL.canParse(raw)) throw new HttpError(400, 'invalid_play_url');
-    const target = new URL(raw);
-    const appOrigin = new URL(deps.config.appOrigin).origin;
+    const asked = new URL(raw);
+    if (!isTrustedAppOrigin(deps.config, asked.origin)) throw new HttpError(400, 'invalid_play_url');
+    /* The private preview is this app at its other address: a link stored there opens the same build. */
+    const target = new URL(`${new URL(deps.config.appOrigin).origin}${asked.pathname}${asked.search}`);
     const gamePath = `/g/${encodeURIComponent(game.id)}`;
     const livePrefix = game.slug ? `/live/${encodeURIComponent(game.slug)}/` : '';
     const playPath = game.slug ? `/play/${encodeURIComponent(game.slug)}` : '';
     if (
-      target.origin !== appOrigin ||
-      target.username ||
-      target.password ||
-      target.hash ||
+      asked.username ||
+      asked.password ||
+      asked.hash ||
       !(
         target.pathname === gamePath ||
         target.pathname === `${gamePath}/play` ||

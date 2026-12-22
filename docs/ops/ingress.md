@@ -258,6 +258,16 @@ serving both the app and the preview mints game URLs for one games origin. Movin
 
 To turn it off: `systemctl --user disable --now ogm-cloudflared` and remove the tunnel origins from the env files.
 
+## Live previews on the public address
+
+A review card, the chat and Tasks load a preview's frame from the games origin and its files from the asset origin, with
+signed grants and without cookies (#3724). None of them uses the internal preview server. When a device gets no answer
+from `/healthz` on one of the two origins, the card shows a still and "This only works on the private preview."
+
+`apps/web/e2e/live-preview-origins.spec.ts` plays every kind of preview with the app, its files and the games on
+separate sites, and checks that nobody without access gets a preview or one of its files. CI runs it in Chromium. In
+WebKit too: `pnpm --dir apps/web exec playwright test --config playwright.tunnel.config.ts live-preview-origins`.
+
 ## Later, with a domain
 
 A domain would allow cloudflared or Caddy with DNS-01 and per-game subdomains. Not V1.

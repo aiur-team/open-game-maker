@@ -12,6 +12,7 @@ import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { playCheckWords } from '../../features/commands-inbox/play-check-words';
+import { UnreachableLine } from '../../features/live-preview/FrameCover';
 
 export type Round = {
   category?: 'art' | 'gameplay' | 'sound';
@@ -199,6 +200,7 @@ export function RoundCard({
           <GlassPlayButton to={inAppPath(round.playUrl)} onClick={onPlay} />
         </p>
       ) : null}
+      {round.sliceUrl || round.playUrl ? <UnreachableLine published={round.track === 'prototype-publish'} /> : null}
       {round.playUnchecked ? (
         <p role="status">{playCheckWords[round.playCheck ?? 'unchecked']}</p>
       ) : (

@@ -1,0 +1,27 @@
+/* Over a preview's frame until its game answers: the picture under the slice's own scrim, and one line. */
+.frame-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--night);
+  pointer-events: none;
+}
+
+.frame-cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.45;
+}
+
+.frame-cover p {
+  position: relative;
+  margin: 0;
+  padding: 0 16px;
+  color: var(--ink);
+  text-align: center;
+}
