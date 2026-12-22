@@ -8,8 +8,7 @@ import { InvalidSceneError, SceneBaseUnavailableError, sha256Canonical } from '@
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import { authorizedGrantRole } from '../artifacts/authorized-grant.js';
-import { issueGrant } from '../artifacts/grants.js';
-import { servesBuild } from '../artifacts/published.js';
+import { canPlayBuild, issueGrant } from '../artifacts/grants.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
@@ -110,7 +109,7 @@ export default new Hono<ApiBindings>()
       c.header('Cache-Control', 'private, no-store');
       return c.json({ grant });
     }
-    if (!servesBuild(deps, game.id, build)) throw new HttpError(404, 'build_not_found');
+    if (!canPlayBuild(deps, game, principal, build)) throw new HttpError(404, 'build_not_found');
     let complete = false;
     try {
       complete = await isComplete(buildDir(deps.config.gamesRoot, game.id, build));
@@ -129,15 +128,9 @@ export default new Hono<ApiBindings>()
     c.header('Cache-Control', 'private, no-store');
     if (!canReadLiveScenes(c.get('deps'), game, principal)) {
       const build = c.req.query('build');
-      const pool = await publishedScenePool(
-        c.get('deps'),
-        game,
-        build,
-        principal.userId,
-        c.req.header('x-ogm-scene-grant'),
-      );
+      const pool = await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
       const grant =
-        build && servesBuild(c.get('deps'), game.id, build)
+        build && canPlayBuild(c.get('deps'), game, principal, build)
           ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
               () => null,
             )
@@ -191,7 +184,7 @@ export default new Hono<ApiBindings>()
     const build = c.req.query('build');
     const pool = editor
       ? undefined
-      : await publishedScenePool(c.get('deps'), game, build, principal.userId, c.req.header('x-ogm-scene-grant'));
+      : await publishedScenePool(c.get('deps'), game, build, principal, c.req.header('x-ogm-scene-grant'));
     const index = pool?.refs.findIndex((ref) => ref.scene === scene.data) ?? -1;
     const head = editor ? await runtimeScene(c, game, scene.data) : pool?.heads[index];
     if (!head) throw new HttpError(404, 'scene_not_found');
@@ -199,7 +192,7 @@ export default new Hono<ApiBindings>()
       throw new HttpError(409, 'scene_revision_changed');
     c.header('Cache-Control', 'private, no-store');
     const grant =
-      !editor && build && servesBuild(c.get('deps'), game.id, build)
+      !editor && build && canPlayBuild(c.get('deps'), game, principal, build)
         ? await issueGrant(c.get('deps'), game.id, build, principal.userId, c.req.raw.headers, 'player').catch(
             () => null,
           )

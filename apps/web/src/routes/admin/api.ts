@@ -1,4 +1,10 @@
-import { skipToken, useQuery, useQueryClient, type QueryFunctionContext } from '@tanstack/react-query';
+import {
+  skipToken,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type QueryFunctionContext,
+} from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
 import type { BuildTimeline, Rollup } from '@ogm/contracts';
@@ -63,6 +69,12 @@ export async function invalidateAdmin(...keys: readonly (readonly unknown[])[]):
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
+type Role = Pick<AdminMe, 'capability' | 'platformRole'>;
+const sameRole = (one: Role, other: Role) =>
+  one.capability === other.capability && one.platformRole === other.platformRole;
+/** The role the newest API answer named. Every mounted reader hears every answer; only a new role restarts `/me`. */
+const notedRoles = new WeakMap<QueryClient, Role & { userId: string }>();
+
 export function useAdminMe(enabled = true) {
   const client = useQueryClient();
   const { data: session } = useSession();
@@ -92,12 +104,14 @@ export function useAdminMe(enabled = true) {
           platformRole: AdminMe['platformRole'];
         }>
       ).detail;
-      const current = client.getQueryData<AdminMe>(key);
-      if (
-        detail.userId !== userId ||
-        (current && current.capability === detail.capability && current.platformRole === detail.platformRole)
-      )
-        return;
+      const noted = notedRoles.get(client);
+      if (detail.userId !== userId || noted === detail) return;
+      notedRoles.set(client, detail);
+      const { data: current, fetchStatus } = client.getQueryState<AdminMe>(key) ?? {};
+      if (current && sameRole(current, detail)) return;
+      // The first `/me` is on its way and began after this role was noted. Restarting it sent it 20 times per game open.
+      const alreadyAsked = noted?.userId === userId && sameRole(noted, detail);
+      if (!current && fetchStatus === 'fetching' && alreadyAsked) return;
       // A response may arrive out of order. Hide privileged controls until /me re-attests the role.
       if (current) client.setQueryData<AdminMe>(key, { ...current, capability: 'player', platformRole: 'none' });
       void client
