@@ -103,23 +103,21 @@ canonical is open (setup-site plan, open question 3) until Kevin answers.
 
 The Executor's `ogm-fleet-tick.timer` runs every ten minutes. In GitHub work runner mode, the tick discovers runnable
 app tickets with `gm work ingest --state <file> --json` after processing fleet requeues and gives them first place in the
-launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
-ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
-the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
-existing options.
+launch queue. App work starts past the PR brake, a freeze and the load limit, and may use two worker places over the cap
+(#3756). The ownership, dependency, memory and Zomboid checks still hold it. Discovery-created rows carry the reserved
+`--app-intake` marker, which the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and
+PR requeues keep their existing options.
 
 App work doesn't wait for that tick (#3313). When the API queues a ticket or posts a message to one, it writes
 `$OGM_RUN_LOGS_DIR/app-wake`. `ogm-app-wake.path` watches for that file in `~/.local/state/ogm/codex-driver` and starts
 `fleet-tick.sh --app`: one launch pass over app work only, under the tick's lock and with the same checks. Fleet rows
-stay in the queue for the tick. If every worker place is taken or the load is too high, the pass checks the host every
+stay in the queue for the tick. If every worker place is taken or memory is low, the pass checks the host every
 15 seconds and starts the work when there is room; after nine minutes the tick takes over.
 
 A creator's "needs changes" answer reaches an open ticket as an app message. Discovery turns new messages into an
 `--app-message` row, which starts the ticket's worker again with them, ahead of new work. The row stays queued while the
 ticket is running or on hold, or if the launch fails. `work-ingest.json` in the scratch directory records the messages
 already queued. Without that file, the next pass only logs tickets with older messages and doesn't resume them.
-
-The PR brake (`pr-brake` in the scratch directory) doesn't hold discovered app work; it still holds other new work.
 
 After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
 the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a

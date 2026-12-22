@@ -157,7 +157,7 @@ candidates = ["og 5", "og 8", "og 8", "og 11", "og 13", "og 14", "og 15", "og 17
               "og 31", "og 32", "core 44", "og 0", "og 19 --force", "invalid"]
 remaining = run(original, candidates)
 assert launches == [["--note", "manual note", "og", "5"], ["og", "8"]], launches
-assert thresholds == [85, 85, 75], thresholds
+assert thresholds == [200, 200, 75], thresholds
 # The resume follow-up remains, alongside app work with open blockers or failed dependency reads.
 # The regular gate stops the loop before inspecting the stale line below it.
 assert remaining == ["og 5 --resume", "og 17 --app-intake", "og 18 --app-intake", "core 90",
@@ -220,8 +220,10 @@ assert launches == [["og", "42"], ["og", "43"]], launches
 # A closed request releases nothing: a child still linked to it never got a job slot.
 blockers["43"] = [{**request, "state": "closed"}]
 assert run([], ["og 43"]) == ["og 43 --app-intake"] and not launches
-# The worker limit holds children back like any other work.
-tick.MAX_RUNNING = 1
+# App work may use two places over the worker limit (#3756), and no more. One worker runs already.
+tick.MAX_RUNNING = 0
+assert run([], ["og 41"]) == ["core 92"] and launches == [["og", "41"]], launches
+tick.MAX_RUNNING = -1
 assert run([], ["og 41"]) == ["og 41 --app-intake"] and not launches
 tick.MAX_RUNNING = 8
 
@@ -261,7 +263,7 @@ tick.sh = sh
 closed.clear()
 
 # A creator's answer to a review reaches the ticket as an app message, and its worker starts again with it (#3313). It goes
-# ahead of new work, up to the creators' load limit. A message is handed on once, so its row stays until a worker starts.
+# ahead of new work, under the same limits. A message is handed on once, so its row stays until a worker starts.
 def message(n, key="m1"):
     return f"og {n} --resume --note 'New messages from the app ({key}): read them with gm work messages example/games#{n}'"
 
@@ -275,7 +277,7 @@ labels["60"] = ["source:app", "agent:human-review"]
 seen_before = Path(tick.WORK_STATE).read_text()
 assert run([row, "core 90"], ["og 8", message("60", "m2")]) == ["core 90", "core 92"]
 assert launches == [note("60"), ["og", "8"]], launches
-assert thresholds == [85, 85, 75], thresholds
+assert thresholds == [200, 200, 75], thresholds
 assert Path(tick.WORK_STATE).read_text() != seen_before
 assert run([], [message("60")], memory=False) == [row] and not launches
 labels["60"].append("hold:after-review")
@@ -353,8 +355,9 @@ assert "og-8" in json.loads(Path(tick.STATE).read_text())["track"]
 assert wake(fleet, []) == fleet
 assert slept == [15] and len(discoveries) == 2 and not launches
 
-# Every place taken: wait for one without asking GitHub again, then start at once.
-tick.MAX_RUNNING = 1
+# Every place taken, the two extra ones too: wait for one without asking GitHub again, then start at once. A manual row for
+# the ticket counts as app work here as well, or the wait would end in a pass that can't start it, over and over.
+tick.MAX_RUNNING = -1
 running("og", "70")
 
 
@@ -365,21 +368,25 @@ def finishes_after_a_minute():
 
 assert wake(fleet, ["og 8"], finishes_after_a_minute) == fleet + ["core 92"]
 assert launches == [["og", "8"]] and len(slept) == 4 and len(discoveries) == 2, (launches, slept, discoveries)
+tick.MAX_RUNNING = 0
 running("og", "70")
+assert wake(["og 8 --note 'manual note'"], ["og 8"]) == ["core 92"]
+assert launches == [["--note", "manual note", "og", "8"]] and not slept
+tick.MAX_RUNNING = -1
 assert wake(fleet, ["og 8"]) == ["og 8 --app-intake"] + fleet
 assert not launches and sum(slept) == 540 and len(discoveries) == 1
 active.clear()
 tick.MAX_RUNNING = 8
 
-# The load limit holds a wake too, until the load drops.
-def load_drops():
-    global load
-    if len(slept) == 2:
-        load = 80
+
+# Low memory holds a wake too, until there is enough. High load doesn't (#3756).
+def memory_frees():
+    global memory_ok
+    memory_ok = len(slept) == 2
 
 
-assert wake(fleet, ["og 8"], load_drops, load15=90) == fleet + ["core 92"]
-assert launches == [["og", "8"]] and len(slept) == 2 and set(thresholds) == {85}
+assert wake(fleet, ["og 8"], memory_frees, memory=False, load15=120) == fleet + ["core 92"]
+assert launches == [["og", "8"]] and len(slept) == 2 and set(thresholds) == {200}
 
 # A follow-up waiting for its own ticket's run must not delay another creator: a newer wake ends this one, and the path
 # unit starts it again.
@@ -389,16 +396,12 @@ assert slept == [15] and len(discoveries) == 1 and not launches
 Path(tick.WAKE).unlink()
 active.clear()
 
-# The PR brake holds new fleet work while too many PRs are open. An edit a creator asked for still starts.
-(state / "pr-brake").touch()
+# The PR brake and the freeze hold back our own new work. A request a creator made in the app still starts (#3756).
 labels["8"] = todo
-assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"]
-assert launches == [["og", "8"]], launches
-(state / "pr-brake").unlink()
-
-# Freeze still prevents a new creator launch.
-(state / "freeze-on").touch()
-assert run(["core 90"], ["og 8"]) == ["og 8 --app-intake", "core 90"]
-assert not launches and not thresholds
+for hold in ("pr-brake", "freeze-on"):
+    (state / hold).touch()
+    assert run(["core 90"], ["og 8"], load15=10) == ["core 90", "core 92"], hold
+    assert launches == [["og", "8"]], launches
+    (state / hold).unlink()
 print("ok fleet tick app intake")
 PY
