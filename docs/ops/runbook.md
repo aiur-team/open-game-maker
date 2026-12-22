@@ -106,8 +106,15 @@ app tickets with `gm work ingest --ready-only --json` after processing fleet req
 launch queue. Creator work may launch up to the tick's own pause limit (load15 85), with the existing worker cap, freeze,
 ownership, dependency, memory and Zomboid checks. Discovery-created rows carry the reserved `--app-intake` marker, which
 the tick strips before launch and uses to recheck eligibility across ticks. Manual rows and PR requeues keep their
-existing options. A New Game stops at its plan: planner children (`ogm:planner-child`) never launch from discovery,
-parked or not. Queue one by hand to build it.
+existing options.
+
+After a New Game's plan, its children (`ogm:planner-child`) start by themselves, in the order they were filed and within
+the worker limit. The app links each child to the request issue as blocked and removes the link when it gives the child a
+job slot; the tick holds a child while that link exists, even after the request closes. A test game's children stay
+`agent:parked` and never start.
+
+Stop in the app closes the ticket and labels it `agent:cancelled`. Each tick stops a worker still running on such a
+ticket, including one that was still starting when Stop was pressed.
 
 The API decides who may ask before a ticket exists. It files work only for the game's owner, a maker with Edit access or
 a platform operator, and a player's bug report waits for the owner's approval. The tick trusts the `source:app` label,

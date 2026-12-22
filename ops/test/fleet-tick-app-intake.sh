@@ -126,6 +126,7 @@ tick.live_units = lambda: active.copy()
 logs, launches, thresholds = [], [], []
 tick.log = logs.append
 tick.attention = lambda *args: None
+tick.CD = str(state / "driver")
 tick.backend_for = lambda *args: "codex"
 
 todo = ["source:app", "agent:todo", "agent:queued"]
@@ -142,9 +143,13 @@ labels = {
 }
 
 
+closed = set()
+blockers = {}  # ticket -> the issues GitHub lists as blocking it, as its API returns them
+
+
 def issue_view(args):
     n = args[2]
-    return {"state": "OPEN", "labels": [{"name": x} for x in labels.get(n, ["agent:todo"])], "comments": []}
+    return {"state": "CLOSED" if n in closed else "OPEN", "labels": [{"name": x} for x in labels.get(n, ["agent:todo"])], "comments": []}
 
 
 tick.gh_json = issue_view
@@ -164,11 +169,10 @@ def sh(args, **kwargs):
         return result(args)
     if args[0] == "gh":
         n = args[2].split("/")[-3]
-        if n == "17":
-            return result(args, stdout="777")
         if n == "18":
             return result(args, code=1)
-        return result(args)
+        # Run the tick's own filter, so a wrong one fails here.
+        return subprocess.run(["jq", "-r", args[4]], input=json.dumps(blockers.get(n, [])), capture_output=True, text=True, check=True)
     if args[0] == "./codex-launch.sh":
         launches.append(args[1:])
         if len(launches) == 1:
@@ -179,6 +183,27 @@ def sh(args, **kwargs):
     raise AssertionError(args)
 
 
+def act(desc, cmd, **kwargs):
+    logs.append(desc)
+    if not tick.DRY:
+        assert cmd[:3] == ["systemctl", "--user", "stop"], cmd
+        stopped.append(cmd[3])
+        active.pop(next(key for key, unit in units_on_disk.items() if unit == cmd[3]))
+    return result(cmd)
+
+
+stopped, units_on_disk = [], {}
+
+
+def running(kind, n):
+    active[(kind, n)] = 1
+    units_on_disk[(kind, n)] = f"codex-{kind}-{n}-20261222T000000Z"
+    folder = Path(tick.CD) / f"{kind}-{n}"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "unit").write_text(units_on_disk[(kind, n)] + "\n")
+
+
+tick.act = act
 tick.sh = sh
 # Redirect the remaining absolute host-local bookkeeping file to the scratch fixture.
 tick.os.path.expanduser = lambda path: str(state / "claude-next")
@@ -199,11 +224,14 @@ def run(lines, candidates, *, dry=False, memory=True, rc=0, load15=80):
     discover_exit, memory_ok, tick.DRY = rc, memory, dry
     load = load15
     logs.clear()
+    stopped.clear()
     launches.clear()
     thresholds.clear()
     tick.main()
     return queue.read_text().splitlines()
 
+
+blockers["17"] = [{"number": 777, "state": "open", "labels": []}]
 
 # New planner and change work take priority over a blocked regular row. Preserve existing options,
 # deduplicate matching rows, skip running/owned and malformed rows, and reject stale/held app tickets.
@@ -257,12 +285,64 @@ assert run([], ["og 20", "og 21"]) == ["core 92"]
 assert launches == [["og", "21"]], launches
 assert any("claimed by own:pc" in msg for msg in logs)
 
-# A New Game stops at its plan. A planner child the app labelled ready is dropped; an operator's row still launches it.
-labels["22"] = todo + ["ogm:planner-child"]
-assert run([], ["og 22"]) == [] and not launches
-assert any("only a manual row launches it" in msg for msg in logs)
-assert run(["og 22"], ["og 22"], load15=50) == ["core 92"]
-assert launches == [["og", "22"]] and thresholds == [75], (launches, thresholds)
+# After the plan, a real New Game's children start in the order they were filed. The app links every child to the request
+# (`request:new-game`) and removes the link when it gives the child a job slot, so a linked child waits.
+request = {"number": 40, "state": "open", "labels": [{"name": "request:new-game"}]}
+child = todo + ["ogm:planner-child", "priority:1"]
+labels.update({"41": child, "42": child, "43": child, "45": child})
+blockers.update({"42": [{"number": 41, "state": "open", "labels": []}], "43": [request]})
+children = ["og 41", "og 42", "og 43", "og 45"]
+assert run([], children, dry=True) == [] and not launches
+assert [msg.split(":")[0] for msg in logs if msg.startswith("would launch")] == ["would launch og-41", "would launch og-45"], logs
+waiting = run([], children)
+assert launches == [["og", "41"], ["og", "45"]], launches
+assert waiting == ["core 92", "og 42 --app-intake", "og 43 --app-intake"], waiting
+# The first child is done and the app has released the third: both start, still in order.
+blockers["42"][0]["state"], blockers["43"] = "closed", []
+run(waiting[1:], ["og 42", "og 43"])
+assert launches == [["og", "42"], ["og", "43"]], launches
+# A closed request releases nothing: a child still linked to it never got a job slot.
+blockers["43"] = [{**request, "state": "closed"}]
+assert run([], ["og 43"]) == ["og 43 --app-intake"] and not launches
+# The worker limit holds children back like any other work.
+tick.MAX_RUNNING = 1
+assert run([], ["og 41"]) == ["og 41 --app-intake"] and not launches
+tick.MAX_RUNNING = 8
+
+# A test game's children are parked: they never start, even from a stale discovery row.
+labels["46"] = ["source:app", "agent:parked", "ogm:planner-child"]
+labels["47"] = child + ["agent:parked"]
+assert run(["og 46 --app-intake"], ["og 46", "og 47"]) == [] and not launches
+
+# Stop in the app closes and labels the ticket. A worker still running on it is stopped; every other worker keeps going,
+# including one whose ticket closed for another reason.
+for ticket in ("50", "51", "52", "53"):
+    running("og", ticket)
+labels.update({"50": ["source:app", "agent:cancelled"], "51": ["source:app", "agent:in-progress"],
+               "52": ["source:app", "agent:done"], "53": ["agent:cancelled"]})
+closed.update({"50", "52", "53"})
+run([], [], dry=True)
+assert not stopped and any("cancelled in the app" in msg for msg in logs)
+run([], [])
+assert stopped == ["codex-og-50-20261222T000000Z"], stopped
+# Stop pressed while the launcher was still starting the worker.
+labels["54"] = todo
+launch = sh
+
+
+def cancelled_during_launch(args, **kwargs):
+    if args[0] == "./codex-launch.sh":
+        running(*args[-2:])
+        closed.add("54")
+        labels["54"] = ["source:app", "agent:cancelled", "agent:in-progress"]
+    return launch(args, **kwargs)
+
+
+tick.sh = cancelled_during_launch
+run([], ["og 54"])
+assert launches == [["og", "54"]] and stopped == ["codex-og-54-20261222T000000Z"], (launches, stopped)
+tick.sh = sh
+closed.clear()
 
 # Freeze still prevents a new creator launch.
 (state / "freeze-on").touch()
