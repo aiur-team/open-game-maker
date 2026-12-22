@@ -166,4 +166,20 @@ describe('New Game draft choice context', () => {
     expect(JSON.stringify(context.assetPreferences).length).toBeLessThanOrEqual(24_000);
     expect(assetPreferences).toHaveLength(51);
   });
+
+  it('never lets plain likes push notes and dislikes out of the prompt', () => {
+    const likes = Array.from({ length: 500 }, (_, index) => ({
+      id: `t2:pack/sprite-with-a-long-id-${index}`,
+      name: `Sprite ${index}`,
+      review: 'want' as const,
+    }));
+    const telling = [
+      { id: 'spider', name: 'Spider', review: 'avoid' as const },
+      { id: 'hero', name: 'Hero', review: 'want' as const, note: 'The player' },
+      { id: 'bridge', name: 'Bridge', note: 'Over the river' },
+    ];
+    const prompt = buildDraftPrompt({ ...choices, assetPreferences: [...likes, ...telling] }, []);
+    for (const preference of telling) expect(prompt).toContain(JSON.stringify(preference));
+    expect(prompt).toContain('savedAssetPreferencesOmittedFromPrompt');
+  });
 });
