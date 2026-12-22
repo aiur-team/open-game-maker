@@ -327,6 +327,7 @@ export async function buildInlineDiffInput(options: {
     blocklist: options.blocklist,
     draft: false,
     files,
+    exactFiles: true,
     lockfile,
     ...(inventoryText === undefined ? {} : { inventoryText }),
     ...(changedLock ? { baseLockfile } : {}),
