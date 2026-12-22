@@ -80,6 +80,7 @@ it.each([
       waitForFunction: playback,
     };
     const context = {
+      on: vi.fn(),
       addCookies: vi.fn(),
       newPage: vi.fn().mockResolvedValue(page),
       request: { get },

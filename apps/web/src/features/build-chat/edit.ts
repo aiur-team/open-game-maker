@@ -1,5 +1,7 @@
 import type { CreateJobRequest, VoiceTarget } from '@ogm/contracts';
 
+import { api } from '../../lib/api/client';
+import { admitJob, type AdmissionResult } from '../scope-chat/admit';
 import type { EditDraft } from './dock';
 
 export const EDIT_JOB_COMPLEXITY = 2;
@@ -39,6 +41,17 @@ export function editJobRequest(
     start,
     idempotencyKey,
   };
+}
+
+/** The chat's own step confirms a missing sign-in, so starting its job never opens the sign-in page. */
+export function admitFromChat(request: CreateJobRequest, expectedUserId?: string): Promise<AdmissionResult> {
+  return admitJob(request, (path, init) =>
+    api(path, {
+      ...init,
+      reauthenticate: false,
+      ...(expectedUserId && { expectedUserId, signal: AbortSignal.timeout(30_000) }),
+    }),
+  );
 }
 
 /**

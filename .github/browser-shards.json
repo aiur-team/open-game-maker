@@ -5,7 +5,7 @@
     "shard": "gm-cli 1/3",
     "suite": "gm-cli",
     "filter": "--filter=@ogm/gm-cli",
-    "test_files": "test/qa-health-check.browser.test.ts"
+    "test_files": "test/qa-health-check.browser.test.ts test/qa-health-check-cache.browser.test.ts"
   },
   {
     "shard": "gm-cli 2/3",

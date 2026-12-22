@@ -2,6 +2,24 @@ import type { ComposerAttachment } from '@aiur/conversation';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import { attachmentType, type UploadAttachment } from './attachments';
 import type { StreamedChatMessage } from './stream';
+import type { ChatConfirmation } from './useChatConfirmation';
+
+/**
+ * Posts the composer's draft, and again once the creator confirms a missing sign-in. Nothing is on its way while the
+ * step waits, so the composer is not busy then: a task that finishes meanwhile still carries the draft over.
+ */
+export function postConfirmed(
+  element: HTMLElement,
+  confirmation: ChatConfirmation | undefined,
+  post: () => unknown,
+): Promise<void> {
+  const idle = () => element.removeAttribute('aria-busy');
+  const attempt = async () => {
+    element.setAttribute('aria-busy', 'true');
+    await post();
+  };
+  return (confirmation ? confirmation.withConfirmation(attempt, idle) : attempt()).finally(idle);
+}
 
 export async function uploadDraftAttachments(
   target: string,

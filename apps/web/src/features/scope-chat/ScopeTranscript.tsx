@@ -10,6 +10,8 @@ export function ScopeTranscript({
   suggestionBusy,
   suggestionsDisabled,
   onSuggestion,
+  confirming,
+  onSignIn,
 }: {
   scopeSession: ReturnType<typeof useScopeSession>;
   canAnswerCommands: boolean;
@@ -17,6 +19,9 @@ export function ScopeTranscript({
   suggestionBusy: boolean;
   suggestionsDisabled: boolean;
   onSuggestion(text: string): Promise<void>;
+  /** The chat's sign-in step is open. */
+  confirming: boolean;
+  onSignIn(): void;
 }) {
   const latest = scopeSession.turns.at(-1)?.id;
   return (
@@ -50,19 +55,17 @@ export function ScopeTranscript({
           </Fragment>
         ),
       )}
-      {!failed && (scopeSession.status === 'connecting' || scopeSession.thinking || suggestionBusy) && (
+      {!failed && !confirming && (scopeSession.status === 'connecting' || scopeSession.thinking || suggestionBusy) && (
         <GlassChatStep state="working" live role="status">
           {scopeSession.status === 'connecting' ? 'Connecting…' : 'Thinking…'}
         </GlassChatStep>
       )}
-      {failed && (
+      {failed && !confirming && (
         <p className="scope-error" role="alert">
           {scopeSession.status === 'reauthenticate' ? (
-            <a
-              href={`/signin?${new URLSearchParams({ next: `${window.location.pathname}${window.location.search}${window.location.hash}`, reauth: '1' })}`}
-            >
+            <GlassButton size="sm" onClick={onSignIn}>
               Sign in again
-            </a>
+            </GlassButton>
           ) : (
             <>
               {scopeSession.error}{' '}

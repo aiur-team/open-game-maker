@@ -1,3 +1,5 @@
+import type { QaTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
+
 /** Thresholds apply to the game's own share: game frame navigation to its first playable frame, in milliseconds. */
 export const BLOBS_LOAD_BUDGET_MS = { cold: 8_000, warm: 2_000 } as const;
 
@@ -7,9 +9,11 @@ export interface PhonePerformanceMeasurements {
 }
 
 export type PartialPhonePerformanceMeasurements = {
-  shell?: Partial<PhonePerformanceMeasurements['shell']> & { error?: PhoneMeasurementError };
-  blobs?: Partial<PhonePerformanceMeasurements['blobs']> & { error?: PhoneMeasurementError };
+  shell?: Partial<PhonePerformanceMeasurements['shell']> & PhoneMeasurementNotes;
+  blobs?: Partial<PhonePerformanceMeasurements['blobs']> & PhoneMeasurementNotes;
 };
+
+type PhoneMeasurementNotes = { error?: PhoneMeasurementError; transfer?: QaTransfer };
 
 export interface PhoneMeasurementError {
   step: string;

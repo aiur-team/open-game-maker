@@ -58,7 +58,7 @@ echo "exit=\$rc $check"
 exit \$rc
 CHECK
 done
-printf '#!/usr/bin/env bash\necho "gm $*" >> "$OGM_TEST_CALLS"\n' > "$scratch/gm"
+printf '#!/usr/bin/env bash\necho "gm $*" >> "$OGM_TEST_CALLS"\n[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]]\n' > "$scratch/gm"
 printf '#!/usr/bin/env bash\necho "gh $*" >> "$OGM_TEST_CALLS"\ncp "$5" "$OGM_TEST_POSTED"\n' > "$scratch/gh"
 chmod +x "$scratch/pnpm" "$scratch/gm" "$scratch/gh" "$scratch/bin/"*
 export OGM_QA_PNPM=$scratch/pnpm OGM_QA_GM=$scratch/gm OGM_QA_GH=$scratch/gh OGM_QA_LAUNCH_BIN=$scratch/bin

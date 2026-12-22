@@ -13,7 +13,7 @@ afterEach(() => {
 describe('New Game viewport cleanup', () => {
   it('cleans a known game after failed creation and reports cleanup failures', async () => {
     const page = { video: () => ({ path: async () => '/tmp/example.webm' }) };
-    const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+    const context = { on: vi.fn(), addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
     const browser = { newContext: async () => context } as never;
     const cleanup = vi.fn(async () => {
       throw new Error('failure details should not leak');
@@ -50,7 +50,7 @@ describe('New Game viewport cleanup', () => {
     async (fail) => {
       const screenshot = vi.fn();
       const page = { screenshot, video: () => ({ path: async () => '/tmp/example.webm' }) };
-      const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+      const context = { on: vi.fn(), addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
       const browser = { newContext: async () => context } as never;
       const out = mkdtempSync(join(tmpdir(), 'qa-'));
       dirs.push(out);

@@ -1,5 +1,6 @@
 import type { ActionFrame, GameManifest, InputFrame, MultiplayerHooks } from '@ogm/contracts';
 
+import { seatFrame } from '../input/merger.js';
 import { assertByteLength, decodeBase64, NET_LIMITS, NetPayloadTooLargeError, unpackJson } from './codec.js';
 import { encodeInputFrame } from './input-codec.js';
 import type { NetRole } from './roles.js';
@@ -47,7 +48,7 @@ export class PeerChannel {
 
   sendFrames(frames: ActionFrame[]): void {
     if (this.options.role() !== 'peer') return;
-    const local = frames.find((frame) => frame.playerIndex === this.options.localPlayerIndex());
+    const local = seatFrame(frames, this.options.localPlayerIndex());
     if (!local) return;
     try {
       const f = encodeInputFrame(local, this.options.actions, ++this.inputSequence);

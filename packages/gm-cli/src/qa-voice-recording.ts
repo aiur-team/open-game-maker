@@ -2,12 +2,15 @@ import { writeFileSync } from 'node:fs';
 import { mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { watchTransfer, type QaTransfer } from './qa-transfer.js';
+
 type Browser = Awaited<ReturnType<typeof import('@ogm/gm-verify').launch>>;
 type Context = Awaited<ReturnType<Browser['newContext']>>;
 type Page = Awaited<ReturnType<Context['newPage']>>;
 export type VoiceEvidence = {
   clip?: string;
   captureFailure?: string;
+  transfer?: QaTransfer;
   writeDeploymentVerdict?: (verified: boolean) => void;
 };
 
@@ -36,20 +39,22 @@ export async function openVoiceRecording(browser: Browser, out: string, webkit: 
       ...(webkit ? { isMobile: true, userAgent: IPHONE_UA } : {}),
       recordVideo: { dir, size: VIEWPORT },
     });
+    const readTransfer = watchTransfer(context);
     return {
       context,
       async finish(page?: Page): Promise<VoiceEvidence> {
+        const transfer = await readTransfer();
         try {
           await context.close();
-          if (!page) return {};
+          if (!page) return { transfer };
           const video = page.video();
           if (!video) throw new Error('browser did not record the voice check');
           const source = await video.path();
           if ((await stat(source)).size === 0) throw new Error('browser recording is empty');
           await rename(source, clip);
-          return { clip };
+          return { clip, transfer };
         } catch (error) {
-          return { captureFailure: String(error) };
+          return { captureFailure: String(error), transfer };
         } finally {
           await rm(dir, { recursive: true, force: true });
         }

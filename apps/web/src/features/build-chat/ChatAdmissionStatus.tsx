@@ -9,7 +9,7 @@ import { AllowanceStatus } from '../scope-chat/ScopeChat';
 
 type Props = {
   awaitingAdmittedJob: boolean;
-  jobReadError: boolean;
+  jobReadError: boolean | 'sign_in';
   onRetryJobRead?(): void;
   limit?: SavedRequest;
   editUrl: string;

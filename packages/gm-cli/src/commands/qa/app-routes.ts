@@ -3,7 +3,8 @@ import { join } from 'node:path';
 
 import { EXIT, qaAppOrigin, UsageError, type GmCommand } from '../../command.js';
 import { checkAppRoute, qaAppCookie, type AppRoute } from '../../qa-app-routes.js';
-import { withBrowser } from '../../qa.js';
+import { qaBrowserCache, withBrowser } from '../../qa.js';
+import { transferLine, watchTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 
 export const command: GmCommand = {
@@ -45,7 +46,13 @@ export const command: GmCommand = {
     }
     try {
       const results = await withBrowser(ctx, async (browser) => {
-        const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+        const { openQaContext } = await import('@ogm/gm-verify');
+        const { context, cache } = await openQaContext(
+          browser,
+          { viewport: { width: 390, height: 844 }, hasTouch: true },
+          qaBrowserCache(ctx, 'qa'),
+        );
+        const readTransfer = watchTransfer(context, cache);
         try {
           await context.addCookies([
             qaAppCookie(origin.origin, qa.OGM_QA_SESSION_COOKIE_NAME!, qa.OGM_QA_SESSION_COOKIE!),
@@ -68,6 +75,7 @@ export const command: GmCommand = {
           }
           return failures;
         } finally {
+          ctx.out(`qa app-routes: ${transferLine(await readTransfer())}`);
           await context.close();
         }
       });

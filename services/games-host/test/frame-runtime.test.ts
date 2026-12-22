@@ -33,6 +33,9 @@ it('names the runtime by hash so a repeat load reuses it instead of downloading 
   expect(file.headers.get('access-control-allow-origin')).toBe('*');
   expect(file.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
   expect(await file.text()).toBe(runtimeSource);
+  const again = await app.request(`${games}${path}`, { headers: { 'if-none-match': file.headers.get('etag')! } });
+  expect(again.status).toBe(304);
+  expect(await again.text()).toBe('');
   expect((await app.request(`${games}/frame-runtime/${'0'.repeat(64)}.js`)).status).toBe(404);
 });
 

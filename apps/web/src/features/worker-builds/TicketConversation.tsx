@@ -13,6 +13,7 @@ import { TicketMessages } from './TicketMessages';
 import { useTicketHistory, type TicketConversationPage } from './useTicketHistory';
 import { useTicketChatHeader } from './useTicketChatHeader';
 import { useTicketDictationTarget } from './useTicketDictationTarget';
+import { useTicketSignIn } from './useTicketSignIn';
 import { blobUrl } from '../../lib/blob-url';
 import '../build-chat/conversation-modal.css';
 import './review-sheet.css';
@@ -70,13 +71,12 @@ export function TicketConversation({
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
   const canReviewWithoutChat = conversation.isFetchedAfterMount && tab !== 'chat' && chatUnavailable;
-  const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
   const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
   const history = useTicketHistory(path, chat);
-  const latestImage = blobUrl(
-    [...(chat ? history.messages : [])].reverse().find((message) => message.images?.length)?.images?.[0]?.id,
-  );
+  const signIn = useTicketSignIn(creatorId, path, conversation, history.messages, tab === 'chat');
+  const showConversationError = signIn.readFailed && !canReviewWithoutChat;
+  const latestImage = blobUrl([...signIn.messages].reverse().find((line) => line.images?.length)?.images?.[0]?.id);
   const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
@@ -92,7 +92,7 @@ export function TicketConversation({
   async function deliver(message: { text: string; id: string; attachments?: string[] }) {
     await queryClient.cancelQueries({ queryKey: ['ticket-conversation', creatorId, source, ticket.ticket] });
     try {
-      await api(path, { method: 'POST', reauthenticate: true, json: message });
+      await api(path, { method: 'POST', json: message });
     } finally {
       await conversation.refetch();
     }
@@ -102,7 +102,7 @@ export function TicketConversation({
     setSending(true);
     setSendError(false);
     try {
-      await deliver(message);
+      await signIn.confirmation.withConfirmation(() => deliver(message));
     } catch {
       setSendError(true);
     } finally {
@@ -113,7 +113,6 @@ export function TicketConversation({
     if (type.startsWith('image/'))
       return api<ChatAttachment>(`${path}/uploads`, {
         method: 'POST',
-        reauthenticate: true,
         headers: { 'content-type': type, 'x-file-name': encodeURIComponent(file.name) },
         body: file,
       });
@@ -161,8 +160,9 @@ export function TicketConversation({
             firstKey={tab === 'chat' ? `${history.loadingOlder}:${history.messages[0]?.id}` : undefined}
             onNearTop={tab === 'chat' && history.hasOlder ? () => void history.loadOlder() : undefined}
             composerVisible={tab === 'chat'}
+            confirmation={signIn.confirmation}
             composer={
-              !conversation.isError
+              !conversation.isError || signIn.missing
                 ? {
                     dictationTarget,
                     placeholder: 'Message the agent',
@@ -182,7 +182,7 @@ export function TicketConversation({
               <GlassStatus tone="done">{ticket.decisionChoice}</GlassStatus>
             )}
             {tab === 'chat' && history.loadingOlder && <p role="status">Loading earlier messages…</p>}
-            {tab === 'chat' && chat && <TicketMessages messages={history.messages} sending={sending} resend={resend} />}
+            {tab === 'chat' && <TicketMessages messages={signIn.messages} sending={sending} resend={resend} />}
             {tab !== 'ticket' && !conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
             {tab !== 'ticket' && showConversationError && <p role="alert">Could not load this conversation.</p>}
             {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}

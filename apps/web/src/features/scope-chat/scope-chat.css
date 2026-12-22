@@ -82,7 +82,7 @@ section.new-game-screen[data-frame='canvas'][data-step='talk'] {
   gap: 20px;
 }
 
-.talk-chat > .build-chat-composer-stack {
+.talk-chat .build-chat-composer-stack {
   width: auto;
   margin-inline: -2px;
 }

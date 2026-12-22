@@ -1,6 +1,7 @@
 import type { ActionFrame, InputFrame, NetSeat, NetStart, NetTimingPayload, Snapshot } from '@ogm/contracts';
 
 import type { Rng } from '../../core/rng.js';
+import { seatFrame } from '../../input/merger.js';
 import { decodeBase64, encodeBase64, packJson, unpackJson } from '../codec.js';
 import { decodeInputFrame, encodeInputFrame } from '../input-codec.js';
 import { ClockSync, StartGate, type ClockSample } from '../foundations/clock-sync.js';
@@ -207,7 +208,7 @@ export class PerSeatMode {
     if (!this.started) return;
 
     // The frame is sent stamped the current delay ahead. Without one, what is held repeats: no tick is left unsent.
-    const local = frames.find((frame) => frame.playerIndex === this.localSeat);
+    const local = seatFrame(frames, this.localSeat);
     this.wait.stepped();
     const timing = this.timing.step(tick, this.options.now(), () =>
       repeats(this.rings.frameFor(this.localSeat, this.lastOwnTick), local, this.options.manifest.inputs.actions),
@@ -220,15 +221,14 @@ export class PerSeatMode {
     if (timing && !this.spectator) {
       this.options.send('net.timing', { epoch: this.epoch, seat: this.localSeat, ...timing });
     }
-    if (local) frames.splice(0, frames.length, ...frames.filter((frame) => frame.playerIndex !== this.localSeat));
+    frames.length = 0;
     const own = this.rings.frameFor(this.localSeat, tick) ?? this.rings.lastAtOrBefore(this.localSeat, tick);
     if (own) frames.push(decodeInputFrame(stamped(own), this.options.manifest.inputs.actions));
 
     for (const seat of this.seats) {
       if (seat.seat === this.localSeat) continue;
-      const collected = this.rings.collect(seat.seat, tick);
-      if (!collected.frame) continue;
-      frames.push(decodeInputFrame(stamped(collected.frame), this.options.manifest.inputs.actions));
+      const { frame } = this.rings.collect(seat.seat, tick);
+      if (frame) frames.push(decodeInputFrame(stamped(frame), this.options.manifest.inputs.actions));
     }
 
     // Every client applies a tick's input in the same order: two presses on one tick may otherwise swap places.

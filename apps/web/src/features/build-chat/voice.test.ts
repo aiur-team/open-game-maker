@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { journalVoiceToken } from './composer-live-token';
 import { connectDictation, probeVoice, voiceReconnectToken, type BuildVoiceTarget } from './voice';
 
 const target: BuildVoiceTarget = {
@@ -91,6 +92,23 @@ describe('connectDictation', () => {
       '/api/v1/voice/dictation-token',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ target }) }),
     );
+  });
+
+  it('opens the sign-in page only where no chat can confirm the sign-in', async () => {
+    const assign = vi.fn();
+    const ask = vi.fn();
+    vi.stubGlobal('window', { location: { pathname: '/all', search: '', hash: '', assign }, dispatchEvent: vi.fn() });
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'fresh_sign_in_required' }, { status: 401 }));
+    await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
+    await expect(journalVoiceToken(target, () => ask)()).rejects.toMatchObject({ code: 'api_401' });
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(assign).not.toHaveBeenCalled();
+    await expect(connectDictation(target)).rejects.toMatchObject({ status: 401 });
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/signin?next=%2Fall&reauth=1');
+    // Signed out is not a missing confirmation: the chat has no account to confirm.
+    vi.stubGlobal('fetch', async () => Response.json({ error: 'unauthenticated' }, { status: 401 }));
+    await expect(connectDictation(target, { reauthenticate: ask })).rejects.toMatchObject({ status: 401 });
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 });
 

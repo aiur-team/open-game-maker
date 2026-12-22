@@ -42,6 +42,7 @@ case $* in
 esac'
 fake "$scratch/gm" '
 printf "gm %s\n" "$*" >> "$OGM_TEST_CALLS"
+[[ ${OGM_QA_BROWSER_CACHE:-} == 1 ]] || exit 64
 [[ -z ${OGM_QA_ALLOW_PUBLIC:-} && -z ${OGM_APP_ORIGIN:-} && $OGM_QA_APP_ORIGIN == https://host.tailnet.test:8444 ]] || exit 64
 if [[ $* == *chat-e2e* ]]; then
   [[ -f $OGM_ENV_DIR/qa-chat.env ]] || exit 1

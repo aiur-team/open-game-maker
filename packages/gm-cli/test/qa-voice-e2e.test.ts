@@ -21,7 +21,7 @@ import {
   voiceE2e,
   voiceE2eStepsPassed,
 } from '../src/qa-voice-e2e.js';
-import { gm, tempDir } from './helpers.js';
+import { gm, quietContext, tempDir } from './helpers.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -318,8 +318,7 @@ it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation an
     waitForTimeout: vi.fn(),
   };
   const context = {
-    addCookies: vi.fn(),
-    addInitScript: vi.fn(),
+    ...quietContext,
     close: async () => {},
     grantPermissions: vi.fn(),
     newPage: async () => page,
@@ -375,10 +374,9 @@ it.each([false, true])('records each voice failure even when screenshot capture 
     },
   };
   const context = {
+    ...quietContext,
     grantPermissions: vi.fn(async () => {}),
     route: vi.fn(async () => {}),
-    addCookies: async () => {},
-    addInitScript: async () => {},
     newPage: async () => page,
     close: async () => {},
   };

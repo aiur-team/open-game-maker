@@ -76,14 +76,14 @@ vi.mock('../features/commands-inbox/commands', async (importOriginal) => ({
   useCoreReviewCommands: () => ({ commands: [], targets: [], error: false, loading: false }),
 }));
 
-vi.mock('../routes/admin/api', () => ({
-  useAdminMe: () => ({ data: undefined }),
+vi.mock('../features/executor-thread/thread', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/executor-thread/thread')>()),
+  useThreadAccess: () => false,
 }));
 
-vi.mock('../lib/notify', () => ({
-  Toasts: renderToasts,
-  useNotificationFeed: () => undefined,
-}));
+vi.mock('../routes/admin/api', () => ({ useAdminMe: () => ({ data: undefined }) }));
+
+vi.mock('../lib/notify', () => ({ Toasts: renderToasts, useNotificationFeed: () => undefined }));
 
 vi.mock('../lib/sound', () => soundApi);
 

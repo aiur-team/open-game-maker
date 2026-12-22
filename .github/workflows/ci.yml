@@ -302,7 +302,7 @@ jobs:
           if-no-files-found: error
 
   workspace:
-    # Typecheck and tests for every package except the two in workspace_apps (#3637). Both jobs use the restored build,
+    # Tests for every package except the three in workspace_apps (#3637). Both jobs use the restored build,
     # so they skip the pre-scripts that rebuild dependencies; prebuilt-checks.mjs runs the checks those scripts hold.
     name: workspace
     needs: build
@@ -319,16 +319,15 @@ jobs:
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/restore-build
+      # Every test worker is a new process. Without this, each one recompiles the same libraries.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
       - name: Generated-file checks from the pre-scripts
         run: node .github/scripts/prebuilt-checks.mjs
-      # Nothing writes shared output without the pre-scripts, so packages can run side by side.
-      - name: Typecheck
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       # Two packages of two workers fill the four cores. A third pushed 2-second tests past their 5-second limit.
       - name: Test the smaller packages
         env:
           VITEST_MAX_WORKERS: '2'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@gm/sdk' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
       - name: Test gm-cli
         env:
           VITEST_MAX_WORKERS: '4'
@@ -353,11 +352,13 @@ jobs:
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/restore-build
-      # The two largest suites after gm-cli, one after the other: each fills the runner by itself.
-      - name: Test the API and the web app
+      # Every test worker is a new process. Without this, each one recompiles the same libraries.
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/node-compile-cache" >> "$GITHUB_ENV"
+      # The three largest suites after gm-cli, one after the other: each fills the runner by itself.
+      - name: Test the SDK, the API and the web app
         env:
           VITEST_MAX_WORKERS: '4'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @ogm/api --filter @ogm/web -r run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=1 --filter @gm/sdk --filter @ogm/api --filter @ogm/web -r run test
 
   browser:
     name: browser tests (${{ matrix.shard }})
@@ -456,6 +457,10 @@ jobs:
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/restore-build
+      # Nothing writes shared output without the pre-scripts, so packages can run side by side. It is here
+      # because this job is short and already has the build (#3637).
+      - name: Typecheck
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - name: Install Chromium
         run: pnpm --dir packages/gm-verify exec playwright install --with-deps chromium
       - name: Ops shell tests (ops/test/*.sh, added by OGM-002/006/008)

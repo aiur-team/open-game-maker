@@ -32,6 +32,10 @@ vi.mock('../features/commands-inbox/commands', () => ({
   useCreatorReviewCommands: () => ({ commands: [], error: false, loading: false }),
   useCreatorCommands: () => ({ commands: [], sessions: [] }),
 }));
+vi.mock('../features/executor-thread/thread', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/executor-thread/thread')>()),
+  useThreadAccess: () => false,
+}));
 const account = vi.hoisted(() => ({ creator: false }));
 vi.mock('../lib/api/session', () => ({
   useSession: () => ({ data: account.creator ? { user: { id: 'owner' } } : null }),

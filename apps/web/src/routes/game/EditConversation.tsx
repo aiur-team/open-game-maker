@@ -37,7 +37,7 @@ export function EditConversation({
   admittedJobId?: string;
   completedJobId?: string;
   checkingJobs?: boolean;
-  jobsError?: boolean;
+  jobsError?: boolean | 'sign_in';
   retryJobs?(): void;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';

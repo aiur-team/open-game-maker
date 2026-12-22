@@ -16,6 +16,7 @@ import {
 } from '../../qa-catalogue-check.js';
 import { webDeploymentSha } from '../../qa-deployment.js';
 import { matchesConfiguredOrigin } from '../../qa-games-cache.js';
+import { transferLine, watchTransfer } from '../../qa-transfer.js';
 import { readEnvFile } from '../publish/index.js';
 
 const kinds = [
@@ -169,18 +170,16 @@ export const command: GmCommand = {
         if (ownerProblem) throw new AuditIncomplete(ownerProblem);
         return failures.length ? EXIT.failed : EXIT.ok;
       }
-
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
       });
       await context.addCookies([qaAppCookie(app, qa.OGM_QA_SESSION_COOKIE_NAME, qa.OGM_QA_SESSION_COOKIE)]);
+      const readTransfer = watchTransfer(context);
       const page = await context.newPage();
       let pageCrashed = false;
-      page.on('crash', () => {
-        pageCrashed = true;
-      });
+      page.on('crash', () => void (pageCrashed = true));
       const media = new Map<string, string>();
       page.on('response', (response) => {
         const path = new URL(response.url()).pathname;
@@ -323,6 +322,7 @@ export const command: GmCommand = {
       }
       await requireSameDeployment();
       ctx.out(`audited web ${deployment}; API ${catalogue.version}; catalogue ${catalogue.generation}`);
+      ctx.out(transferLine(await readTransfer()));
       await context.close();
       if (ownerProblem && !failures.length) throw new AuditIncomplete(ownerProblem);
     } catch (error) {

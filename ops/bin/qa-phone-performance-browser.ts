@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
 import { env } from 'node:process';
+import { watchTransfer, type QaTransfer } from '../../packages/gm-cli/src/qa-transfer.ts';
 import { acquireSlot } from '../../packages/gm-verify/src/semaphore.ts';
 import { MUTE_AUDIO_ARGS } from '../../packages/gm-verify/src/mute.ts';
 import { configureIsolatedTargets } from './qa-phone-performance-targets.ts';
@@ -131,6 +132,7 @@ async function runSurface(
   game: boolean,
   record: (metric: 'coldMs' | 'warmMs' | 'frameP95Ms', value: number) => void,
   screenshotPath: string | undefined,
+  onTransfer: (transfer: QaTransfer) => void,
 ) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -142,6 +144,8 @@ async function runSurface(
     userAgent:
       'Mozilla/5.0 (Linux; Android 12; Pixel 5) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
   });
+  // Both loads together. This check measures a cold load, so it never keeps a cache between runs (#3033).
+  const readTransfer = watchTransfer(context);
   let step = 'create page';
   let page: Page | undefined;
   try {
@@ -204,6 +208,7 @@ async function runSurface(
     const message = safeMessage(error, cookie.value);
     throw { step, message, screenshot };
   } finally {
+    onTransfer(await readTransfer());
     await context.close().catch(() => {});
   }
 }
@@ -247,6 +252,7 @@ export async function measurePhonePerformance(
           surface === 'blobs',
           record(surface),
           screenshotDir ? join(screenshotDir, `${surface}-failure.png`) : undefined,
+          (transfer) => (measurements[surface]!.transfer = transfer),
         );
       } catch (error) {
         measurements[surface]!.error =

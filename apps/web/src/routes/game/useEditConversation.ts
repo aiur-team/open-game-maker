@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { gameJobsQueryKey, isTerminal } from '../../features/build-chat/jobs';
+import { needsChatConfirmation } from '../../features/build-chat/useChatConfirmation';
 import { listJobs } from '../../features/editor/api';
 import { useSession } from '../../lib/api/session';
 import { ApiError } from '../../lib/api/client';
@@ -26,7 +27,11 @@ export function useEditConversation(gameId: string, branchId: string, canEdit = 
     refetchInterval: ({ state }) =>
       state.error instanceof ApiError && [401, 403].includes(state.error.status) ? false : 30_000,
   });
-  const rows = canReadJobs && jobs.isFetchedAfterMount && jobs.isSuccess ? jobs.data.jobs : undefined;
+  // The chat confirms a missing sign-in in place, so a running task stays open under it. Without one it asks first: a
+  // task started elsewhere since the last read would get a second one beside it.
+  const signInMissing = needsChatConfirmation(jobs.error);
+  const rows =
+    canReadJobs && jobs.isFetchedAfterMount && (jobs.isSuccess || signInMissing) ? jobs.data?.jobs : undefined;
   const accessible = rows?.filter(
     (job) => job.gameId === gameId && job.branchId === branchId && (canEdit || job.creatorId === session?.user?.id),
   );
@@ -42,8 +47,10 @@ export function useEditConversation(gameId: string, branchId: string, canEdit = 
     jobs,
     job,
     ticketJob: job ?? (completed?.state === 'done' ? completed : undefined),
-    checkingJobs: canReadJobs && !jobs.isFetchedAfterMount && !jobs.isError,
-    jobsError: (canEdit && !canReadJobs) || (canReadJobs && jobs.isError),
+    checkingJobs: canReadJobs && !rows && !jobs.isError,
+    jobsError:
+      (canEdit && !canReadJobs) ||
+      (canReadJobs && jobs.isError && (signInMissing ? !job && ('sign_in' as const) : true)),
     retryJobs:
       canReadJobs && !(jobs.error instanceof ApiError && [401, 403].includes(jobs.error.status))
         ? () => void jobs.refetch()

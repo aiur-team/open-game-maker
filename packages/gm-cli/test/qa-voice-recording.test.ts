@@ -23,7 +23,7 @@ it.each(['voice clip', ''])('publishes only a finalized, nonempty voice clip (%j
   const close = vi.fn(async () => writeFile(rawClip, bytes));
   const newContext = vi.fn(async (options: { recordVideo: { dir: string } }) => {
     rawClip = join(options.recordVideo.dir, 'playwright.webm');
-    return { close };
+    return { close, on: vi.fn() };
   });
   const recording = await openVoiceRecording(
     { newContext } as unknown as Parameters<typeof openVoiceRecording>[0],
@@ -41,12 +41,13 @@ it.each(['voice clip', ''])('publishes only a finalized, nonempty voice clip (%j
     }),
   );
   expect(close).toHaveBeenCalledOnce();
+  const transfer = { bytes: 0, requests: 0, withoutBody: 0, cache: 'off' };
   if (bytes) {
-    expect(result).toEqual({ clip });
+    expect(result).toEqual({ clip, transfer });
     await expect(readFile(clip, 'utf8')).resolves.toBe(bytes);
     await expect(readdir(out)).resolves.toEqual(['voice-e2e.webm']);
   } else {
-    expect(result).toEqual({ captureFailure: 'Error: browser recording is empty' });
+    expect(result).toEqual({ captureFailure: 'Error: browser recording is empty', transfer });
     await expect(readdir(out)).resolves.toEqual([]);
   }
 });
