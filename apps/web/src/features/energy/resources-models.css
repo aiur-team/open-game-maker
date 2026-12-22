@@ -9,7 +9,9 @@
   background: var(--ogm-component-minerals-gradient);
 }
 :is(.rs-screen, .rs-settings) .bar.unk {
-  background: repeating-linear-gradient(135deg, var(--rule) 0 6px, transparent 6px 12px);
+  background: var(--rule);
+  -webkit-mask-image: var(--models-hatch);
+  mask-image: var(--models-hatch);
 }
 :is(.rs-screen, .rs-settings) .pill {
   display: inline-flex;

@@ -49,6 +49,7 @@
   --models-claude: #d9825b;
   --models-codex: #e9e4d6;
   --models-unknown: #f0c25a;
+  --models-hatch: repeating-linear-gradient(135deg,#000 0 6px,transparent 6px 12px);
   --models-pill: #40364f;
   --models-class-1: #594370;
   --models-class-2: #385c70;
