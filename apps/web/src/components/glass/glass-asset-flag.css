@@ -50,10 +50,12 @@
   align-items: center;
   gap: 12px;
 }
-.ogm-asset-flag-header > img {
+.ogm-asset-flag-header .asset-browser-art {
   width: 52px;
   height: 52px;
   border-radius: 12px;
+}
+.ogm-asset-flag-header .asset-browser-art .asset-browser-image-contain {
   object-fit: cover;
 }
 .ogm-asset-flag-heading {

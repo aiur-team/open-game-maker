@@ -4,7 +4,7 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassInput, GlassOrb, GlassRow } from '../Glass';
 import { GlassMenu } from '../GlassChrome';
 import { GlassDialog } from '../GlassDialog';
-import { BrowserImage, itemArtKey, itemImage } from './AssetBrowserCards';
+import { AssetBrowserArt } from './AssetBrowserArt';
 import { AssetBrowserVoteButtons } from './AssetBrowserVoteButtons';
 import './asset-browser-ratings.css';
 import type { AssetBrowserItem, AssetBrowserRating, AssetBrowserRatings, AssetBrowserVote } from './types';
@@ -90,9 +90,7 @@ function RatingRow({
   };
   return (
     <GlassRow className="asset-browser-rating">
-      <span className="asset-browser-rating-art">
-        <BrowserImage image={itemImage(item)} icon={item.kind} artKey={itemArtKey(item)} />
-      </span>
+      <AssetBrowserArt item={item} />
       <span className="asset-browser-rating-text">
         <span className="asset-browser-rating-name">
           {item.name.split(/(?<=_)/).map((part, index) => (

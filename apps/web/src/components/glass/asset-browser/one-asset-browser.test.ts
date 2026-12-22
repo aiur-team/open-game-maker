@@ -42,6 +42,7 @@ const exceptions: Record<keyof typeof signs, string[]> = {
     'routes/new/font-catalog.ts', // The fonts of New Game's own step.
   ],
   'draws assets': [
+    'components/glass/GlassAssetFlag.tsx', // The games that an open asset can go to.
     'features/editor/cards/CardPicture.tsx', // The pieces that a creator drags into a scene.
     'features/editor/library/AssetLibrary.tsx',
     'features/editor/place/AssetCards.tsx', // The last of its cards opens the shared browser.
