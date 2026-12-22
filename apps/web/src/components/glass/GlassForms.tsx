@@ -152,6 +152,56 @@ export function GlassSlider({
   );
 }
 
+/** A slider with two ends. An end moved past the other takes it along, so the range never turns around. */
+export function GlassRange({
+  label,
+  value: [low, high],
+  min,
+  max,
+  step,
+  displayValue,
+  disabled,
+  onValueChange,
+}: {
+  label: string;
+  value: readonly [low: number, high: number];
+  min: number;
+  max: number;
+  step?: number;
+  displayValue?: ReactNode;
+  disabled?: boolean;
+  onValueChange(value: [low: number, high: number]): void;
+}) {
+  const at = (end: number) => `${((Math.max(min, Math.min(max, end)) - min) / (max - min || 1)) * 100}%`;
+  const track = { min, max, step, disabled };
+  return (
+    <span className="ogm-slider-field">
+      <span
+        className="ogm-glass-range"
+        role="group"
+        aria-label={label}
+        style={{ '--ogm-range-low': at(low), '--ogm-range-high': at(high) } as CSSProperties}
+      >
+        <GlassSlider
+          {...track}
+          aria-label={`${label} from`}
+          value={low}
+          /* Where the ends meet near the top, the lower one is the one with room to move. */
+          style={low > (min + max) / 2 ? { zIndex: 1 } : undefined}
+          onChange={({ currentTarget: { valueAsNumber: next } }) => onValueChange([next, Math.max(next, high)])}
+        />
+        <GlassSlider
+          {...track}
+          aria-label={`${label} to`}
+          value={high}
+          onChange={({ currentTarget: { valueAsNumber: next } }) => onValueChange([Math.min(low, next), next])}
+        />
+      </span>
+      {displayValue == null ? null : <output>{displayValue}</output>}
+    </span>
+  );
+}
+
 export function GlassControlReset({
   label,
   onReset,
