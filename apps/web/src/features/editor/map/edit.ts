@@ -27,6 +27,18 @@ export function tileAt(doc: SceneDoc, ref: TileRef): SceneTile | SceneObject | u
   return ref.objectId ? doc.objects[ref.objectId] : doc.layers[ref.layer]?.tiles?.[ref.cell];
 }
 
+/** A piece's scene unit. */
+export const unitOf = ({ layer, cell, objectId }: TileRef): string =>
+  objectId ? `object:${objectId}` : `tile:${layer}:${cell}`;
+
+/** The piece of a scene unit, where it is now. Nothing once it is gone. */
+export function pieceOf(doc: SceneDoc, unit: string | undefined): TileRef | undefined {
+  const [kind, id = '', cell = ''] = unit?.split(':') ?? [];
+  if (kind === 'tile') return doc.layers[id]?.tiles?.[cell] && { layer: id, cell };
+  const object = kind === 'object' ? doc.objects[id] : undefined;
+  return object && { layer: object.layer, cell: cellKey(object.pose), objectId: id };
+}
+
 function nextObjectId(doc: SceneDoc): string {
   let id: string;
   do {
@@ -155,6 +167,31 @@ export function move(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, to:
   );
 }
 
+/** Move pieces together by a number of cells, and say where they are then. Nothing where one of them cannot go. */
+export function moveAll(
+  doc: SceneDoc,
+  adapter: ScenePackAdapter,
+  refs: readonly TileRef[],
+  by: Cell,
+): { doc: SceneDoc; refs: TileRef[] } | undefined {
+  const to = ({ cell }: TileRef) => {
+    const { x, y } = parseCell(cell);
+    return { x: x + by.x, y: y + by.y };
+  };
+  /* The one in front goes first, so that each finds the cell of the next one free. */
+  const ahead = ({ cell }: TileRef) => {
+    const { x, y } = parseCell(cell);
+    return x * by.x + y * by.y;
+  };
+  let next = doc;
+  for (const ref of by.x || by.y ? [...refs].sort((a, b) => ahead(b) - ahead(a)) : []) {
+    const moved = move(next, adapter, ref, to(ref));
+    if (moved === next) return undefined;
+    next = moved;
+  }
+  return { doc: next, refs: refs.map((ref) => ({ ...ref, cell: cellKey(to(ref)) })) };
+}
+
 /** Turn a piece to its next drawn facing; a piece drawn once does not turn. */
 export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): SceneDoc {
   const tile = tileAt(doc, ref);
@@ -178,6 +215,13 @@ export function rotate(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef): 
     ref.layer,
     [ref.cell],
   );
+}
+
+/** Turn a piece by the quarters of a circle nearest to this angle, clockwise as it is drawn. */
+export function turnBy(doc: SceneDoc, adapter: ScenePackAdapter, ref: TileRef, clockwise: number): SceneDoc {
+  let next = doc;
+  for (let left = ((-Math.round(clockwise / 90) % 4) + 4) % 4; left > 0; left -= 1) next = rotate(next, adapter, ref);
+  return next;
 }
 
 /** Copy a piece to the nearest free cell of its layer; returns where it went, or nothing when the layer is full. */

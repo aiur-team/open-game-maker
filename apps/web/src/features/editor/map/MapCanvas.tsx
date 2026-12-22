@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import type { SceneDoc } from '@ogm/contracts/browser';
 
 import { sceneImageUrl } from '../scene-media';
-import { parseCell, tileLayersFrontToBack, type Cell, type TileRef } from './edit';
+import { parseCell, tileLayersFrontToBack, unitOf, type Cell, type TileRef } from './edit';
 import { mapPoint, useMapOnPage, type View } from './open-map';
 import { cellCorners, type MapPack, type Point, type SceneDrawPiece, type Sprites } from './pack';
 import { spriteBounds, spritePixelAt } from './sprite-geometry';
@@ -12,6 +12,7 @@ export type MapPointer = { point: Point; cell?: Cell; pick?: TileRef };
 export type PressResult = 'drag' | 'pan' | 'tap';
 /** A press that moves this far is no tap. */
 const TAP_PX = 6;
+const NONE: readonly TileRef[] = [];
 
 type ImageCache = {
   images: Map<string, HTMLImageElement>;
@@ -121,7 +122,7 @@ export function MapCanvas({
   doc,
   pack,
   sprites,
-  selected,
+  selected = NONE,
   ghost,
   hover,
   inset,
@@ -136,7 +137,7 @@ export function MapCanvas({
   doc: SceneDoc;
   pack: MapPack;
   sprites: Sprites;
-  selected?: TileRef;
+  selected?: readonly TileRef[];
   /** A piece drawn half-clear where it would land (painting, or a drag in progress). */
   ghost?: { asset: string; facing: string; rotation?: number; cell: Cell; offsetY?: number };
   hover?: Cell;
@@ -163,7 +164,7 @@ export function MapCanvas({
     { kind: PressResult; last: Point } | { kind: 'pinch'; distance: number; mid: Point } | undefined
   >(undefined);
   const pieces = pack.draw(doc);
-  useMapOnPage(canvas, pack, view);
+  useMapOnPage(canvas, pack, view, (point) => pick(point, pack.cellAt(doc, point)).pick);
 
   useEffect(() => {
     const cache = createModelPreviewCache(
@@ -269,7 +270,7 @@ export function MapCanvas({
     }
     for (const piece of pieces) {
       drawPiece(piece);
-      if (piece.floor && selected && piece.unit === `tile:${selected.layer}:${selected.cell}`) {
+      if (piece.floor && selected.some((ref) => piece.unit === unitOf(ref))) {
         cellShape(context, pack, doc, piece);
         context.fillStyle = color('--map-select-fill');
         context.fill();
@@ -282,7 +283,7 @@ export function MapCanvas({
       context.stroke();
     };
     if (hover) outline(hover, color('--map-hover'));
-    if (selected) outline(parseCell(selected.cell), color('--map-select'));
+    for (const { cell } of selected) outline(parseCell(cell), color('--map-select'));
     if (ghost) {
       context.globalAlpha = 0.6;
       const center = pack.cellCenter(doc, ghost.cell);
@@ -342,15 +343,12 @@ export function MapCanvas({
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
+  const [first] = selected;
   const selectedCenter =
-    selected && view
+    first && view
       ? (() => {
-          const piece = pieces.find(
-            (candidate) =>
-              candidate.unit ===
-              (selected.objectId ? `object:${selected.objectId}` : `tile:${selected.layer}:${selected.cell}`),
-          );
-          const center = piece?.center ?? pack.cellCenter(doc, parseCell(selected.cell));
+          const piece = pieces.find(({ unit }) => unit === unitOf(first));
+          const center = piece?.center ?? pack.cellCenter(doc, parseCell(first.cell));
           const preview = piece ? previewOf(sprites, piece, modelCache.current) : undefined;
           const img = preview ? imageCache.images.get(preview.image) : undefined;
           /* Just above the piece's visible top, or the cell's diamond when its picture has not loaded. */
