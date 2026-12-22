@@ -96,6 +96,7 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassEditorAlbum, GlassEditorTrack } from './GlassEditorAlbum';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {
   AssetBrowserCategory,
