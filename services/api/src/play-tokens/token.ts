@@ -1,7 +1,19 @@
 import { createHmac } from 'node:crypto';
 
+import { loadEnv } from '@ogm/config';
+
+import type { AppDeps } from '../app/types.js';
+
 /** How long a play token lets a frame read its build from the CDN. */
 export const PLAY_TOKEN_TTL_SECONDS = 60 * 60;
+
+/** The HMAC key shared with the games Worker. A short one could be guessed offline from any token, so it is none. */
+export function playTokenSecret(deps: Pick<AppDeps, 'config'>): string | undefined {
+  const secret =
+    deps.config.playTokenSecret ??
+    loadEnv('api', { OGM_PLAY_TOKEN_SECRET: { kind: 'secret', required: false } }).OGM_PLAY_TOKEN_SECRET;
+  return secret && Buffer.byteLength(secret) >= 32 ? secret : undefined;
+}
 
 /**
  * `<base64url(JSON {g, v, u, exp})>.<base64url(HMAC-SHA256)>`, verified by the games Worker

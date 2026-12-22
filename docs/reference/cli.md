@@ -186,13 +186,15 @@ gm promote <slug> [--version <v>] [--rollback] [--ticket <n>] [--api <url>]
 ```
 
 On the studio host, `gm promote` makes prod serve a release that `gm publish` made. The command refuses a release whose
-build did not upload and HEAD-verify its objects on the asset CDN. It sends the release's CDN manifest to prod's
-`POST /internal/promotions`. Prod fetches the manifest, checks its hash, and HEAD-checks a sample of its objects. If
-an object is missing, prod answers `409` and keeps the previous version live. The key `<gameId>:<version>:<manifestSha>`
-makes a retry a no-op. `--rollback` promotes again the version prod served before the live one; its objects are still on
-the CDN. `--ticket <n>` records the `promoted` stage for `gm qa edit-turnaround`. The command reads `OGM_API_PORT`,
-`OGM_INTERNAL_TOKEN`, `OGM_PROD_API_URL`, `OGM_PROMOTION_TOKEN` and `OGM_ASSET_CDN_ROOT` from `api.env`. Prod needs the
-same `OGM_PROMOTION_TOKEN` and `OGM_ASSET_CDN_ROOT`.
+build did not upload and HEAD-verify its objects on the asset CDN. It sends prod's `POST /internal/promotions` all that
+a player needs from the API to play that version: the rows of the game, its build and its release, the release's design,
+and the CDN manifest. Prod asks the games Worker for the build's file list and a sample of its files, then makes the
+version live in one step. If something is missing, prod answers `409` and keeps the previous version live. A game that an
+admin delisted on prod stays delisted. The key `<gameId>:<version>:<manifestSha>` makes a retry a no-op. `--rollback`
+promotes again the version prod served before the live one, with what prod kept from it. `--ticket <n>` records the
+`promoted` stage for `gm qa edit-turnaround`. The command reads `OGM_API_PORT`, `OGM_INTERNAL_TOKEN`, `OGM_PROD_API_URL`
+and `OGM_PROMOTION_TOKEN` from `api.env`. Prod needs the same `OGM_PROMOTION_TOKEN`, and the `OGM_PLAY_TOKEN_SECRET` and
+`OGM_GAMES_ORIGIN` of the games Worker.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 

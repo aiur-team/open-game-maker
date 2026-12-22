@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { loadEnv } from '@ogm/config';
 import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
@@ -11,7 +10,7 @@ import { parseBody } from '../app/validate.js';
 import { canAccessDraft } from '../artifacts/grants.js';
 import { recentlySupersededBuild, servesBuild } from '../artifacts/published.js';
 import { authorizedGame } from '../games/authorize.js';
-import { signPlayToken } from './token.js';
+import { playTokenSecret, signPlayToken } from './token.js';
 
 export const prefix = '/api/v1/games';
 const bodySchema = z.object({ buildId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/u) }).strict();
@@ -24,11 +23,8 @@ const bodySchema = z.object({ buildId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/
 const routes = new Hono<ApiBindings>().post('/:gameId/play-token', async (c) => {
   const principal = requirePrincipal(c, ['user']);
   const deps = c.get('deps');
-  const secret =
-    deps.config.playTokenSecret ??
-    loadEnv('api', { OGM_PLAY_TOKEN_SECRET: { kind: 'secret', required: false } }).OGM_PLAY_TOKEN_SECRET;
-  // The games Worker shares this HMAC key; a short one could be guessed offline from any token.
-  if (!secret || Buffer.byteLength(secret) < 32) throw new HttpError(503, 'play_token_unavailable');
+  const secret = playTokenSecret(deps);
+  if (!secret) throw new HttpError(503, 'play_token_unavailable');
   const { buildId } = await parseBody(c, bodySchema);
   const game = authorizedGame(c, 'game.play');
   const build = deps.db

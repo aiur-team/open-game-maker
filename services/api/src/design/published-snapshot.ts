@@ -14,12 +14,14 @@ export async function publishedSnapshotWithRelease(
   source: BaseDocSource,
   gameId: string,
   buildId: string,
+  /** The live release when left out. */
+  releaseId?: string,
 ) {
   const row = deps.sqlite
     .prepare(
-      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = g.published_release_id AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
+      `SELECT r.id AS release_id, s.branch_id, s.head_rev, s.build_id, s.entries_json, s.entity_ops_json, s.sha256 FROM games g JOIN releases r ON r.id = coalesce(?, g.published_release_id) AND r.game_id = g.id JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = g.id AND s.build_id = r.build_id WHERE g.id = ?`,
     )
-    .get(gameId) as
+    .get(releaseId ?? null, gameId) as
     | {
         branch_id: string;
         head_rev: number;

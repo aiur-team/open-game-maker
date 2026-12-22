@@ -174,6 +174,9 @@ export function buildManifest(entries: readonly PlanEntry[]): CdnManifest {
   };
 }
 
+/** The manifest's exact bytes: its hash is its name. */
+export const manifestText = (entries: readonly PlanEntry[]) => `${JSON.stringify(buildManifest(entries))}\n`;
+
 const compare = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 
 /**
@@ -192,7 +195,7 @@ export async function publishBuildObjects(target: CdnTarget, buildRoot: string, 
     throw new CdnPublishError('cache_plan_unreadable');
   }
   const result = await uploadAndVerify(target, referencedObjects(entries, buildRoot, sharedRoot));
-  const bytes = Buffer.from(`${JSON.stringify(buildManifest(entries))}\n`);
+  const bytes = Buffer.from(manifestText(entries));
   const manifest = { sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length };
   const object = { key: `${manifest.sha256}.json`, ...manifest, files: [] };
   if (!matches(await headOf(target, object.key), object)) {
