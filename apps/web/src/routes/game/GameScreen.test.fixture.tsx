@@ -23,6 +23,7 @@ type MockFrameState = {
   firstFrame?: boolean;
   sceneLoading?: boolean;
   back?: { enabled: boolean; label?: string };
+  runOptions?: { title: string; options: string[] };
   manifest?: unknown;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
   hd2d?: { doc: unknown; weather?: string };

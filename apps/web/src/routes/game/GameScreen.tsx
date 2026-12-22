@@ -106,8 +106,8 @@ import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
 import { requireAdmin } from '../admin/guard';
-import { LoadingLayer } from './LoadingLayer';
 import { LoadingMenu, type PlayMenuProps } from './LoadingMenu';
+import { LoadingLayer } from './LoadingLayer';
 import { gameUncreated, NoEditorStage, untilFirstBuild } from './no-editor';
 import { useAccessChecks } from './access-checks';
 import { useEntryHold } from './entry-hold';
@@ -2288,7 +2288,7 @@ export function GameScreen({
             controlBindings={frameState.manifest.controlBindings}
             controlReservedKeys={frameState.manifest.controlReservedKeys}
             gameOptions={frameState.manifest.gameOptions}
-            runOptions={frameState.runOptions}
+            runOptions={loadingMenu.shown ? undefined : frameState.runOptions}
             onRunOptionsClose={(play) => frameRef.current?.closeRunOptions?.(play)}
             open={isGameRoute && !loadingMenu.shown && (menuOpen || room.snapshot?.matchPause !== undefined)}
             paused={

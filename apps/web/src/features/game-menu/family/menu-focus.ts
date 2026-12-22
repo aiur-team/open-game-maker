@@ -11,7 +11,7 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
 
-  const buttonsAndLinks = 'button:not(:disabled, [aria-disabled="true"]), a[href]';
+  const buttonsAndLinks = `button:not(:disabled, [aria-disabled="true"]), a[href]${tab ? ', input:not(:disabled)' : ''}`;
   const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
   const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter((control) => !control.closest('[hidden]'));
   const current = controls.findIndex((control) => control === document.activeElement);

@@ -1,10 +1,21 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
-import { editorApi, host, readyPlayFrame, renderGame, roomOverride, session } from './GameScreen.test.fixture';
+import {
+  editorApi,
+  host,
+  music,
+  press,
+  readyPlayFrame,
+  renderGame,
+  roomOverride,
+  session,
+} from './GameScreen.test.fixture';
 
 /* The pause menu is there from the first moment of a game (#3827), not only once it runs. */
 const loadingMenu = () => screen.getByRole('dialog', { name: 'Game menu' });
+
+beforeEach(() => localStorage.clear());
 
 async function openWhileLoading(entry?: string) {
   renderGame(entry);
@@ -74,6 +85,52 @@ it('keeps the game paused behind the open menu when it is ready', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
   });
   expect(host.controller.resume).toHaveBeenCalled();
+});
+
+/* A page somebody has opened stays over the game that is ready meanwhile. */
+it('tells the running game what is set on a page that is still open', async () => {
+  await openWhileLoading();
+  press('More', 'Accessibility');
+  await readyPlayFrame();
+  expect(screen.getAllByRole('dialog')).toEqual([screen.getByRole('dialog', { name: 'Accessibility' })]);
+  fireEvent.click(screen.getByRole('switch', { name: 'Reduce motion' }));
+  fireEvent.change(screen.getByRole('slider', { name: 'Text size' }), { target: { value: '1.5' } });
+  await waitFor(() =>
+    expect(host.controller.setSettings).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reduceMotion: true, textScale: 1.5 }),
+    ),
+  );
+});
+
+it('asks for the options of a run only once the menu is closed', async () => {
+  await openWhileLoading();
+  press('More', 'Accessibility');
+  await readyPlayFrame();
+  const manifest = {
+    ...{ id: 'game', sdk: '^1', title: 'Game', view: 'main', dimension: '2d', saves: false, tools: [], gizmos: {} },
+    ...{ inputs: { actions: {} }, palette: { categories: [], items: [] }, overrides: { aliases: {}, retired: [] } },
+    presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
+    capabilities: [],
+    gameOptions: [{ id: 'hints', label: 'Hints', kind: 'toggle', default: true }],
+  };
+  const runOptions = { title: 'Endless', options: ['hints'] };
+  act(() =>
+    host.mountGameFrame.mock.calls.at(-1)![0]!.onState!({ bridgeState: 'ready', dropped: 0, manifest, runOptions }),
+  );
+  const back = screen.getByRole('button', { name: 'Back' });
+  expect(back).toHaveFocus();
+  expect(screen.queryByRole('dialog', { name: 'Endless' })).toBeNull();
+  press('Back', 'Back', 'Resume');
+  expect(await screen.findByRole('dialog', { name: 'Endless' })).toBeVisible();
+});
+
+it('silences the loading music with Mute', async () => {
+  await openWhileLoading();
+  await waitFor(() => expect(music.set.mock.lastCall?.[0]).toBe('loading'));
+  press('Sound', 'Mute');
+  await waitFor(() => expect(music.set.mock.lastCall?.[0]).toBe('off'));
+  press('Mute');
+  await waitFor(() => expect(music.set.mock.lastCall?.[0]).toBe('loading'));
 });
 
 it('opens no play menu before it is clear whether the editor opens', async () => {

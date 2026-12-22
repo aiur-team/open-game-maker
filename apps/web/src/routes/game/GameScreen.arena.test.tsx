@@ -77,15 +77,15 @@ it('goes on with the game when Play finds nothing in the arena, and shows the ar
 
 it('has no moment to share while the arena holds the run', async () => {
   const { press } = await openArena();
-  const share = async (...rows: string[]) => {
-    for (const name of rows) fireEvent.click(await screen.findByRole('button', { name }));
+  const share = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     return screen.findByRole('button', { name: 'Share this moment' });
   };
-  expect(await share('Menu')).toBeDisabled();
+  expect(await share()).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
   await press('Play');
   await waitFor(() => expect(sent()).toEqual(['close']));
-  expect(await share('Menu', 'More')).toBeEnabled();
+  expect(await share()).toBeEnabled();
 });
 
 it('plays the arena with something in it, and Edit resets it to what was placed', async () => {

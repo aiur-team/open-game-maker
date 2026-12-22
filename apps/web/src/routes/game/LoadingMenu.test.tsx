@@ -163,22 +163,6 @@ describe('the menu while a game loads', () => {
     await waitFor(() => expect(api.signOut).toHaveBeenCalledOnce());
   });
 
-  it('steps back with Escape, one page at a time', () => {
-    renderGame();
-    const more = openMore();
-    fireEvent.click(within(more).getByRole('button', { name: 'Accessibility' }));
-    pressEscape(screen.getByRole('dialog', { name: 'Accessibility' }));
-    pressEscape(screen.getByRole('dialog', { name: 'More' }));
-    pressEscape(screen.getByRole('dialog', { name: 'Game menu' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('leaves Escape to a text field', () => {
-    renderGame();
-    pressEscape(screen.getByRole('textbox', { name: 'Chat' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
   it('hands over to the running game’s menu, but keeps a page somebody has opened until he goes back', () => {
     const update = renderGame();
     const more = openMore();
@@ -204,5 +188,56 @@ describe('the menu while a game loads', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(menuButton());
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+});
+
+describe('the keys of the menu while a game loads', () => {
+  it('steps back with Escape, one page at a time', () => {
+    renderGame();
+    const more = openMore();
+    fireEvent.click(within(more).getByRole('button', { name: 'Accessibility' }));
+    pressEscape(screen.getByRole('dialog', { name: 'Accessibility' }));
+    pressEscape(screen.getByRole('dialog', { name: 'More' }));
+    pressEscape(screen.getByRole('dialog', { name: 'Game menu' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // A press beside the buttons leaves the keyboard on the page itself.
+  it('takes Escape wherever the keyboard is', () => {
+    renderGame();
+    openMore();
+    pressEscape();
+    expect(screen.getByRole('dialog', { name: 'Game menu' })).toBeVisible();
+    pressEscape();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps Tab inside, and lets it go on from a slider', () => {
+    renderGame();
+    const tab = (control: HTMLElement) => {
+      control.focus();
+      return fireEvent.keyDown(control, { key: 'Tab' });
+    };
+    fireEvent.click(menuButton());
+    tab(screen.getByRole('button', { name: 'More' }));
+    expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Accessibility' }));
+    expect(tab(screen.getByRole('slider', { name: 'Screen shake' }))).toBe(true);
+    tab(screen.getByRole('slider', { name: 'Effect intensity' }));
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+  });
+
+  it('opens nothing for B on a controller, as in a running game', () => {
+    renderGame();
+    const press = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    fireEvent(document.body, Object.assign(press, { ogmGamepad: true }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves Escape to a text field', () => {
+    renderGame();
+    pressEscape(screen.getByRole('textbox', { name: 'Chat' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

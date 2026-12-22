@@ -41,6 +41,8 @@ export function useLoadingMenu({
     if (!escapeOpens) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.repeat || event.defaultPrevented) return;
+      // B on a controller is an Escape too, and opens nothing over a game.
+      if ('ogmGamepad' in event) return;
       if (isTyping(event) || openModals().length > 0) return;
       event.preventDefault();
       setOpen(true);

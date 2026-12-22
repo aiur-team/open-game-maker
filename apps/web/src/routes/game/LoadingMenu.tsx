@@ -9,6 +9,7 @@ import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
 import { AccessibilityPage } from '../../features/game-menu/family/SettingsPages';
 import { focusMenuControl, moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 import { useGameSettings } from '../../features/settings/useGameSettings';
+import { openModals } from '../../lib/input/focus-dom';
 import { pushToast } from '../../lib/notify/slice';
 import type { PlatformHud } from './PlatformHud';
 import { ACCESSIBILITY_PAGE, PlayMore } from './PlayMore';
@@ -72,17 +73,27 @@ export function LoadingMenu({
   if (page === 'bug' && bug) return <MenuBugReportSheet bug={bug} onBack={() => setPage('pause')} />;
 
   const back = () => setPage(page === 'a11y' ? 'more' : 'pause');
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (page !== 'a11y') moveMenuFocus(event);
-    if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
-    event.preventDefault();
-    if (page !== 'pause') back();
-    else if (!resumeDisabled) onResume();
-  };
   // StudioMenu's rows are portaled into More, outside this React subtree.
   const listen = (shade: HTMLDivElement | null) => {
-    shade?.addEventListener('keydown', onKeyDown);
-    return () => shade?.removeEventListener('keydown', onKeyDown);
+    if (!shade) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (page !== 'a11y' || event.key === 'Tab') moveMenuFocus(event, true);
+    };
+    // Escape is the menu's wherever the keyboard is: a press beside its buttons takes it off them.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return;
+      const top = openModals().at(-1);
+      if (top && !shade.contains(top)) return;
+      event.preventDefault();
+      if (page !== 'pause') back();
+      else if (!resumeDisabled) onResume();
+    };
+    shade.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onEscape);
+    return () => {
+      shade.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onEscape);
+    };
   };
   const title = page === 'more' ? 'More' : page === 'a11y' ? ACCESSIBILITY_PAGE.title : gameTitle;
   return (
