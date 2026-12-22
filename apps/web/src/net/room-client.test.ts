@@ -138,11 +138,13 @@ describe('RoomClient', () => {
       you: { userId: 'owner-1', playerIndex: 0, sessionId: 'session-1', seat: 0, spectator: false, team: 0 },
       state: lobby,
     });
-    expect(store.getState().matchLobby).toEqual({ seats, hasStarted: false });
+    expect(store.getState().matchLobby).toEqual({ seats, hasStarted: false, running: false });
     room.emit('net.start', { epoch: 'epoch-1', mode: 'per-seat', startAt: 2_000, seed: 1, primarySeat: 0, seats });
-    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: true });
+    room.onStateChange.emit({ ...lobby, epoch: 'epoch-1' });
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: true });
     room.onStateChange.emit(lobby);
-    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+    expect(store.getState().matchLobby).toMatchObject({ hasStarted: true, running: false });
   });
 
   it.each([

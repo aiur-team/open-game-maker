@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { expect, it, vi } from 'vitest';
 
 import type { RoomSessionSnapshot } from './session';
-import { RoomLayer, roomLobby } from './RoomLayer';
+import { playsWithOthers, RoomLayer, roomLobby } from './RoomLayer';
 import { fakeSession } from './testing/fake-session';
 
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockRejectedValue(new Error('offline')) }));
@@ -83,6 +83,27 @@ it.each([
   ['a link to an earlier room', { joinedRoom: 'room-0' }, {}, undefined],
 ])('knows who shows the lobby to a player who came by %s', (_, state, game, lobby) => {
   expect(roomLobby('room-1', state, game)).toBe(lobby);
+});
+
+/* #3992: the editor took the whole match along, and nobody could start the next one. */
+it.each([
+  ['a friend plays in it', {}, {}, true],
+  ['the friend is away, and the match waits for him', { connected: false }, {}, true],
+  ['the friend has given up his seat', { forfeited: true }, {}, false],
+  ['nobody else has a seat', { userId: '' }, {}, false],
+  ['it is over', {}, { running: false }, false],
+  ['the room was opened from the editor', {}, { initialPhase: 'editing' }, false],
+  ['one page runs the game for everybody', {}, { authority: 'host' }, false],
+])('keeps a player out of the editor during a match: %s', (_case, friend, other, kept) => {
+  type Room = { running?: boolean; initialPhase?: 'editing' | 'playing'; authority?: string };
+  const { running = true, initialPhase = 'playing', authority = 'per-seat' } = other as Room;
+  const seat = { name: '', team: 0, connected: true, ready: true, forfeited: false, spectator: false };
+  const seats = [
+    { ...seat, seat: 0, userId: 'watcher' },
+    { ...seat, seat: 1, userId: 'friend', ...friend },
+  ];
+  const snapshot = { ...watcher, matchLobby: { seats, hasStarted: true, running } };
+  expect(playsWithOthers(snapshot, { initialPhase }, { net: { authority } })).toBe(kept);
 });
 
 it.each([

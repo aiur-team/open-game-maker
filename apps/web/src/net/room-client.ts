@@ -264,7 +264,7 @@ export class RoomClient {
       if (message.t.startsWith('net.')) {
         if (!this.welcomed) return;
         if (message.t === 'net.start') {
-          this.store.setState({ matchLobby: { seats: message.seats, hasStarted: true } });
+          this.store.setState({ matchLobby: { seats: message.seats, hasStarted: true, running: true } });
         }
         for (const listener of this.netListeners) listener(message as NetServerMessage);
         return;
@@ -316,9 +316,10 @@ export class RoomClient {
     const parsed = RoomStateV2Schema.safeParse(raw);
     if (!parsed.success) return;
     const { matchPausedBy, matchPauseName, matchResumeAt, seats, spectators, epoch } = parsed.data;
+    const running = epoch !== '';
     this.store.setState({
       // Once the start arrives, the game owns later match and rematch screens.
-      matchLobby: { seats, hasStarted: epoch !== '' || this.store.getState().matchLobby?.hasStarted === true },
+      matchLobby: { seats, running, hasStarted: running || this.store.getState().matchLobby?.hasStarted === true },
       matchPause: matchPausedBy
         ? { by: matchPausedBy, name: matchPauseName || matchPausedBy, resumeAt: matchResumeAt ?? 0 }
         : undefined,

@@ -34,7 +34,8 @@ export function PlayRoot({
   resumeRef: Ref<HTMLButtonElement>;
   moreRef: Ref<HTMLButtonElement>;
   resumeDisabled?: boolean;
-  editDisabled?: boolean;
+  /** A text says when it works again, for a screen reader. */
+  editDisabled?: boolean | string;
   onResume(): void;
   onRestart?(): void;
   onLeave?(): void;
@@ -77,7 +78,13 @@ export function PlayRoot({
         >
           <Icon name={settings.mute ? 'volumeOff' : 'volume'} />
         </GlassOrb>
-        {onEdit ? <GlassEditButton disabled={editDisabled} onClick={onEdit} /> : null}
+        {onEdit ? (
+          <GlassEditButton
+            aria-label={typeof editDisabled === 'string' ? `Edit, ${editDisabled}` : undefined}
+            disabled={Boolean(editDisabled)}
+            onClick={onEdit}
+          />
+        ) : null}
         {onBug ? (
           <GlassOrb aria-label="Report a bug" onClick={onBug}>
             <Icon name="bug" />

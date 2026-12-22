@@ -41,7 +41,8 @@ export type RoomStore = {
   maxPlayers?: number;
   ended?: RoomEndedReason;
   rttMs?: number;
-  matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean };
+  /** `running`: a match runs now. `hasStarted`: one has started since this page came in. */
+  matchLobby?: { seats: readonly NetSeat[]; hasStarted: boolean; running?: boolean };
   matchPause?: { by: string; name: string; resumeAt: number };
   serverOffsetMs?: number;
   /** The match that ran in the room when this page last came in, '' for none. */
