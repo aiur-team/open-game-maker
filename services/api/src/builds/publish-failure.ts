@@ -10,8 +10,7 @@ import {
   type CdnTarget,
 } from '@ogm/asset-cdn';
 import { loadEnv } from '@ogm/config';
-import { schema } from '@ogm/db';
-import { eq } from 'drizzle-orm';
+import { frameFiles } from '@ogm/games-host/frame-files';
 
 import type { AppDeps } from '../app/types.js';
 
@@ -23,7 +22,7 @@ export class CdnStoreFailure extends PublishFailure {}
 const STORE_FAULTS = ['head_failed', 'upload_failed', 'head_missing', 'head_mismatch'];
 
 /** The frame runtime the games host serves, or undefined when this host has no built bundle. */
-async function frameRuntime(deps: AppDeps): Promise<string | undefined> {
+async function frameRuntime(deps: Pick<AppDeps, 'frameRuntimeSource'>): Promise<string | undefined> {
   if (deps.frameRuntimeSource !== undefined) return deps.frameRuntimeSource || undefined;
   try {
     return await readFile(fileURLToPath(import.meta.resolve('@gm/host/frame-runtime-bundle')), 'utf8');
@@ -34,11 +33,15 @@ async function frameRuntime(deps: AppDeps): Promise<string | undefined> {
 
 /**
  * Uploads and HEAD-verifies the build's referenced objects on the asset CDN before the caller flips the live pointer,
- * then the frame runtime, entry and build ref the games Worker serves it with (#3324). The ref goes last, so a build
- * that is only partly uploaded never counts as there. Throws on any failure. No CDN configured: nothing to do.
+ * then the files a frame needs besides them and the ref the games Worker serves the build by (#3324). The ref goes last,
+ * so a build that is only partly uploaded never counts as there. Throws on any failure. No CDN configured: nothing to do.
  */
-export async function uploadBuildObjects(deps: AppDeps, files: string, gameId: string, buildId: string): Promise<void> {
-  const build = { gameId, buildId };
+export async function uploadBuildObjects(
+  deps: Pick<AppDeps, 'assetCdn' | 'frameRuntimeSource' | 'log'> & { config: Pick<AppDeps['config'], 'gamesRoot'> },
+  files: string,
+  gameId: string,
+  buildId: string,
+): Promise<{ uploaded: string[]; present: string[] } | undefined> {
   let target: CdnTarget | undefined;
   try {
     target = deps.assetCdn ?? cdnTargetFromEnv('api');
@@ -47,25 +50,15 @@ export async function uploadBuildObjects(deps: AppDeps, files: string, gameId: s
     deps.log({ event: 'cdn_config_invalid', reason: (error as Error).message });
     throw new PublishFailure('cdn_config_invalid');
   }
-  if (!target) return;
+  if (!target) return undefined;
   try {
-    const { manifest } = await publishBuildObjects(target, files, join(deps.config.gamesRoot, '_a'));
-    const game = deps.db.select().from(schema.games).where(eq(schema.games.id, build.gameId)).get();
+    const sharedRoot = join(deps.config.gamesRoot, '_a');
+    const { manifest, uploaded, present } = await publishBuildObjects(target, files, sharedRoot);
     const runtimeSource = await frameRuntime(deps);
     // Without the runtime the ref has no entry and prod could not play this build: keep the old one live.
     if (!runtimeSource) throw new CdnPublishError('frame_runtime_missing');
-    await publishFrameObjects(target, files, {
-      ...build,
-      manifest,
-      // Anyone may play it (game.play for a listed, released game), so the Worker serves it without a token.
-      public:
-        !!game &&
-        !game.test &&
-        game.delistedAt === null &&
-        game.visibility === 'listed' &&
-        game.releaseState === 'released',
-      runtimeSource,
-    });
+    await publishFrameObjects(target, files, { gameId, buildId, manifest, runtimeSource, sharedRoot, frameFiles });
+    return { uploaded, present };
   } catch (error) {
     if (error instanceof CdnPublishError && STORE_FAULTS.includes(error.code)) {
       throw new CdnStoreFailure(`cdn_${error.code}`);
@@ -75,9 +68,9 @@ export async function uploadBuildObjects(deps: AppDeps, files: string, gameId: s
 }
 
 /**
- * The publish's upload. When the store still fails after its retries, the build goes live anyway: this host serves it,
- * and without its ref the games Worker does not know it. The log and the attention file name it for a repeat. A build
- * that is wrong in itself, or a wrong CDN setup, still refuses the publish.
+ * The upload before a build goes live. When the store still fails after its retries, the build goes live anyway: without
+ * its ref the games Worker does not know it, so frames get it from the games host. The log and the attention file name it
+ * for a repeat. A build that is wrong in itself, or a wrong CDN setup, still throws.
  */
 export async function uploadOrServeLocally(
   deps: AppDeps,

@@ -4,7 +4,7 @@ import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { buildRefKey, frameObjects, FsCdnTarget } from '@ogm/asset-cdn';
+import { buildRefKey, frameObjects, FsCdnTarget, type BuildRef, type FrameList } from '@ogm/asset-cdn';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { builtFiles, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
@@ -140,26 +140,36 @@ describe('publishing the CDN game frame', () => {
     const root = join(deps.config.gamesRoot, ids.game, buildId);
     const { runtime, entry } = frameObjects('var OGMFrameRuntime = {};');
     const refKey = buildRefKey(ids.game, buildId);
-    expect(readFileSync(join(root, '.ogm-cdn-frame'), 'utf8').trim().split('\n')).toEqual([
-      refKey,
-      entry.key,
-      runtime.key,
-    ]);
     const stored = new Map<string, number>();
     for await (const object of store.list()) stored.set(object.key, object.bytes);
     expect(stored.get(entry.key)).toBe(entry.bytes.length);
     expect(stored.get(runtime.key)).toBe(runtime.bytes.length);
-    const ref = JSON.parse(readFileSync(join(dir, refKey), 'utf8'));
+    const ref = JSON.parse(readFileSync(join(dir, refKey), 'utf8')) as BuildRef;
     expect(ref).toEqual({
       version: 1,
       gameId: ids.game,
       buildId,
       manifest: readFileSync(join(root, '.ogm-cdn-manifest'), 'utf8').trim(),
+      files: expect.any(String),
       entry: entry.key,
-      runtime: runtime.key,
-      // The fixture game is private: the Worker asks for a play token.
-      public: false,
     });
+    // The frame's first page is the one the games host serves, with the host's scripts in it, and all of them are there.
+    const { files } = JSON.parse(readFileSync(join(dir, ref.files), 'utf8')) as FrameList;
+    const page = readFileSync(join(dir, files['index.html?frameObserver=2']!.key), 'utf8');
+    const scripts = [...page.matchAll(/src="\.\/([^"]+)"/gu)].map(([, path]) => path!);
+    expect(scripts).toHaveLength(4);
+    for (const path of [...scripts, 'assets/cache-plan.json']) expect(stored.get(files[path]!.key)).toBeGreaterThan(0);
+    // GC keeps every object of the build.
+    const kept = readFileSync(join(root, '.ogm-cdn-frame'), 'utf8').trim().split('\n');
+    expect(kept).toEqual(
+      expect.arrayContaining([
+        refKey,
+        ref.files,
+        entry.key,
+        runtime.key,
+        ...scripts.slice(0, 3).map((path) => files[path]!.key),
+      ]),
+    );
   });
 
   it('refuses the publish when the frame runtime is missing, keeping the old version live', async () => {

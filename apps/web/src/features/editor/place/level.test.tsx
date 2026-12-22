@@ -121,6 +121,8 @@ describe('a card on the level', () => {
     expect(editor.submit).not.toHaveBeenCalled();
     expect(editor.sessionStore.getState().selection).toEqual([]);
     expect(button('Crate')).toHaveAttribute('aria-pressed', 'true');
+    /* This game has no scenes to open. */
+    expect(screen.queryByText('Open a scene first.')).toBeNull();
   });
 
   it.each([
@@ -186,5 +188,28 @@ describe('a placed thing', () => {
     expect(await attached('Crate')).toEqual([{ id: 'map/dressing/crate', name: 'Crate' }]);
     cleanup();
     expect(await attached('Torch')).toEqual([expect.objectContaining({ id: TORCH, name: 'Torch' })]);
+  });
+});
+
+describe('a card on the level of a game with scenes', () => {
+  it('says that a scene comes first where the game takes nothing itself, and opens the scenes', async () => {
+    const [map] = categories as [EditorCategory];
+    const pool = { label: 'Dungeon pool' };
+    const scenes = { id: 'scenes', label: 'Scenes', kind: 'scenes' as const, pool };
+    openLevel({
+      categories: [{ ...map, subcategories: [...map.subcategories, scenes] }],
+      validatePlacement: vi.fn(async () => ({ ok: false as const, reason: 'Choose a goblin.' })),
+    });
+    const notice = () => screen.queryByText('Open a scene first.');
+    fireEvent.click(button('Crate'));
+    fireEvent.pointerMove(screen.getByRole('application'), { pointerType: 'mouse', clientX: 200, clientY: 244 });
+    await waitFor(() => expect(ghost()).toHaveAttribute('data-refused'));
+    expect(notice()).toBeNull();
+
+    fireEvent.click(screen.getByRole('application'), { clientX: 200, clientY: 244 });
+    await waitFor(() => expect(notice()).toBeVisible());
+    fireEvent.click(button('Open scenes'));
+    expect(screen.getByRole('button', { name: 'Scenes', pressed: true })).toBeVisible();
+    expect(notice()).toBeNull();
   });
 });

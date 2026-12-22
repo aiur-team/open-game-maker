@@ -1,8 +1,10 @@
+import { existsSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { BadId, buildDir, lookupBuildFile } from '@ogm/games-host/layout';
 
 import type { AppDeps } from '../app/types.js';
+import { PublishFailure, uploadOrServeLocally } from '../builds/publish-failure.js';
 import { ReleaseError } from './errors.js';
 
 export async function requireReleaseArtifact(
@@ -29,4 +31,25 @@ export async function requireReleaseArtifact(
       throw new ReleaseError('artifact_missing', 409);
     throw new ReleaseError('artifact_unavailable', 502);
   }
+}
+
+/**
+ * Put a version's files on the CDN before it becomes the live one (#3324). A new build is uploaded when it is made; an
+ * older one that a maker, or a failed check, goes back to may never have been. The bytes come from this host, their
+ * only true copy. When the store fails, the version goes live from this host; a build that is wrong in itself does not.
+ */
+export async function uploadReleaseArtifact<T extends { gameId: string; id: string }>(
+  deps: AppDeps,
+  build: T,
+): Promise<T> {
+  const directory = buildDir(deps.config.gamesRoot, build.gameId, build.id);
+  // A build from before cache plans has no list of its files to upload; frames get it from the games host.
+  if (!existsSync(join(directory, 'assets', 'cache-plan.json'))) return build;
+  try {
+    await uploadOrServeLocally(deps, directory, build.gameId, build.id);
+  } catch (error) {
+    if (error instanceof PublishFailure) throw new ReleaseError(error.message, 502);
+    throw error;
+  }
+  return build;
 }

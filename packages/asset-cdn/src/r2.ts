@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { loadEnv } from '@ogm/config';
 
+import { CONTENT_TYPES } from './content-types.js';
 import { assertObjectKey, FsCdnTarget, OBJECT_KEY, type CdnTarget, type ObjectHead } from './target.js';
 
 export type R2Config = {
@@ -24,30 +25,6 @@ const RETRY_DELAYS_MS = [500, 2_000, 8_000];
 const EMPTY_SHA256 = createHash('sha256').digest('hex');
 // Objects are immutable by hash, so the edge and browsers may keep them forever.
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
-const CONTENT_TYPES: Readonly<Record<string, string>> = {
-  avif: 'image/avif',
-  css: 'text/css; charset=utf-8',
-  glb: 'model/gltf-binary',
-  gltf: 'model/gltf+json',
-  html: 'text/html; charset=utf-8',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  js: 'text/javascript; charset=utf-8',
-  json: 'application/json; charset=utf-8',
-  ktx2: 'image/ktx2',
-  m4a: 'audio/mp4',
-  mjs: 'text/javascript; charset=utf-8',
-  mp3: 'audio/mpeg',
-  mp4: 'video/mp4',
-  ogg: 'audio/ogg',
-  png: 'image/png',
-  svg: 'image/svg+xml',
-  txt: 'text/plain; charset=utf-8',
-  wasm: 'application/wasm',
-  wav: 'audio/wav',
-  webm: 'video/webm',
-  webp: 'image/webp',
-};
 
 /** RFC 3986 encoding, as SigV4 canonical requests require. */
 const encode = (value: string) =>

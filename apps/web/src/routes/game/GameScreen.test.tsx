@@ -2685,7 +2685,7 @@ describe('GameScreen', () => {
       expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
 
       act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(timeout));
-      expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent('The game took too long to start.Try again');
       expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
     },
   );
