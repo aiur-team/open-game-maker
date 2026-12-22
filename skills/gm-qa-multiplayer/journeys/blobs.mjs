@@ -289,6 +289,8 @@ export async function play(
     roundAt: pages.map(() => started),
     height: pages.map(() => 0),
     fades(me, round) {
+      /* The last player here without garbage eases off, so that an attack can reach them too. */
+      if (pages.length > 1 && !crossed[me] && crossed.every((hit, other) => hit || other === me)) return true;
       const best = (winner + Number(round === 2)) % players;
       const turn = (first + me - best + players) % players;
       if (turn === 0) return false;
