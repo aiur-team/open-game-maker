@@ -119,16 +119,15 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     });
 }
 
-/** Every asset each file was made from, by the file's id: what it was made from directly, then what that was. */
+/** Every asset each file was made from, by the file's id. After each one comes what that was made from itself. */
 function originalsOf(assets: AssetsLock['assets']): Record<string, string[]> {
   const made = new Map(assets.map((entry) => [entry.id, entry.derived_from ?? []]));
+  const follow = (id: string, found: Set<string>) => {
+    for (const original of made.get(id) ?? []) if (!found.has(original)) follow(original, found.add(original));
+    return found;
+  };
   return Object.fromEntries(
-    [...made].flatMap(([id, direct]) => {
-      const originals = new Set(direct);
-      /* A set grows while it is walked, and an id it has already is not walked again. */
-      for (const original of originals) for (const next of made.get(original) ?? []) originals.add(next);
-      return originals.size ? [[id, [...originals]]] : [];
-    }),
+    [...made].flatMap(([id, direct]) => (direct.length ? [[id, [...follow(id, new Set())]]] : [])),
   );
 }
 

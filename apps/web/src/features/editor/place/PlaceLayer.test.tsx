@@ -471,6 +471,10 @@ describe('what is in hand', () => {
     await wait(100);
     expect(held()!.querySelector('img')).toHaveAttribute('src', '/media/scout.webp');
     expect(stage.load).not.toHaveBeenCalled();
+    // One that does not load leaves the icon in hand, as on its card.
+    fireEvent.error(held()!.querySelector('img')!);
+    expect(held()!.querySelector('img')).toBeNull();
+    expect(held()!.querySelector('svg')).not.toBeNull();
   });
 
   it('is the chip’s icon for a thing without a picture', async () => {

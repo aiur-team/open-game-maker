@@ -190,9 +190,11 @@ function Held({ card, figure, at }: { card: PlaceCard; figure?: Figure; at: Page
  */
 function Thing({ card, figure }: { card: PlaceCard; figure?: Figure }) {
   const { image, imageMode } = card.attachment;
+  const [broken, setBroken] = useState<string>();
   if (figure) return <Moving figure={figure} />;
-  if (image && imageMode === 'pixel') return <CatalogueTileImage src={image} className="px" />;
-  if (image && card.look === undefined) return <CatalogueTileImage src={image} />;
+  const pixel = imageMode === 'pixel';
+  if (image && image !== broken && (pixel || card.look === undefined))
+    return <CatalogueTileImage src={image} className={pixel ? 'px' : undefined} onError={() => setBroken(image)} />;
   return <EditorIcon name={card.icon} size={28} />;
 }
 
@@ -287,7 +289,7 @@ function usePutDownWithCards() {
   const card = usePlacing((state) => state.card);
   const latest = useRef(editor.arena);
   latest.current = editor.arena;
-  const gone = card !== undefined && (card.chip !== subcategory || settings !== undefined);
+  const gone = card !== undefined && (card.chip.id !== subcategory?.id || settings !== undefined);
   useEffect(() => {
     if (!gone) return;
     emptyHand();

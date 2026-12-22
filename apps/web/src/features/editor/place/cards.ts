@@ -56,14 +56,13 @@ export function usePlaceCards(
       const look = thumbnail || art === undefined ? undefined : (pictures[art]?.id ?? art);
       return { id, label, chip, icon, item: { id, label, data }, art, look, attachment };
     });
-    const pictured = new Set(own.map(({ look }) => look));
+    const pictured = new Set(own.map(({ art }) => art));
     const search = words.toLowerCase();
     // The catalogue has searched its own assets already, by more than their names.
     const found = new Set<string | undefined>(assets.map(({ id }) => id));
     return [
       ...own.filter(
-        ({ id, label, art, look }) =>
-          found.has(look) || [id, label, art].some((text) => text?.toLowerCase().includes(search)),
+        ({ id, label, art }) => found.has(art) || [id, label, art].some((text) => text?.toLowerCase().includes(search)),
       ),
       ...assets
         .filter(({ id }) => !pictured.has(id))

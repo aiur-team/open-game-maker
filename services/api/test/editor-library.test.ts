@@ -362,7 +362,7 @@ describe('what the game’s own files were made from', () => {
   const orc = 't1:kenney-mini-dungeon/character-orc@2.0';
   const axe = 't1:kenney-mini-dungeon/weapon-axe@2.0';
 
-  it('is told to the game’s editors, nearest first, also through a file made from another', async () => {
+  it('is told to the game’s editors, and after each file what that one was made from', async () => {
     const { checkout, assets } = await fixture();
     const locked = [
       lockEntry(orc),
@@ -384,7 +384,7 @@ describe('what the game’s own files were made from', () => {
     expect(await response.json()).toEqual({
       originals: {
         't3:fixture/model/orc': [orc],
-        't3:fixture/model/orc-armed': ['t3:fixture/model/orc', axe, orc],
+        't3:fixture/model/orc-armed': ['t3:fixture/model/orc', orc, axe],
         't3:fixture/model/round-a': ['t3:fixture/model/round-b', 't3:fixture/model/round-a'],
         't3:fixture/model/round-b': ['t3:fixture/model/round-a', 't3:fixture/model/round-b'],
       },
