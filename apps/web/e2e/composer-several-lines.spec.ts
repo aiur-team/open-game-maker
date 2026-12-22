@@ -51,15 +51,20 @@ test('several lines keep their buttons on a page of 844x200', async ({ page }) =
   expect((await type(composer, several)).reachable).toEqual(['attach', 'mic', 'send']);
 });
 
-test('a long text keeps its buttons on the logo step of a small phone', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 553 });
-  await installAuthRoutes(page, { signedIn: true, github: 'kim' });
-  await installNewRoutes(page);
-  await page.goto('/new?test&step=logo');
-  const { card, reachable } = await type(page.locator('[data-part="logo-chat"] aiur-composer'), long);
-  expect(card.bottom).toBeLessThanOrEqual(553);
-  expect(reachable).toEqual(['attach', 'mic', 'send']);
-});
+// A small phone and a small window on a computer: both show the step in one column.
+for (const [width, height] of [
+  [375, 553],
+  [800, 600],
+] as const)
+  test(`a long text leaves every button of the logo step on a page of ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await installAuthRoutes(page, { signedIn: true, github: 'kim' });
+    await installNewRoutes(page);
+    await page.goto('/new?test&step=logo');
+    const { reachable } = await type(page.locator('[data-part="logo-chat"] aiur-composer'), long);
+    expect(reachable).toEqual(['attach', 'mic', 'send']);
+    await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport({ ratio: 1 });
+  });
 
 // ChatComposer.dc.html: `.cbox.pane` has the plain glass fill, and `.rim .orb` one blended ring instead of a border. The
 // board clips that ring on Send (`.vx`).

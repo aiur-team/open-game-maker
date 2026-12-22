@@ -171,9 +171,9 @@
   min-width: 0;
 }
 
-/* The step is as high as the page. On a small one the text stops before the box pushes its own buttons off the page:
+/* The step is as high as the page. In one column on a small one the text stops before it pushes the step's buttons off:
    the other rows and the gaps take 252px. */
-@media (orientation: portrait) {
+@media (orientation: portrait), (max-width: 959px) and (min-height: 541px) {
   .new-logo-composer {
     --aiur-composer-max-input-height: clamp(
       40px,
