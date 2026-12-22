@@ -118,25 +118,22 @@
   padding: 10px 4px 12px;
 }
 
-.ogm-glass-sheet.conversation-dialog.job-conversation-models {
-  grid-template-rows: minmax(0, 1fr);
+/* On a computer a task's window stands in the middle, as tall on its first message as on its last. */
+@media (min-width: 700px) {
+  .job-conversation-backdrop:has(.job-conversation-models) {
+    place-items: center;
+  }
+
+  .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ticket-chat.job-conversation-models {
+    inset: 50px 0;
+    width: min(860px, calc(100% - 28px));
+    margin: 0 auto;
+    border-radius: 30px;
+  }
 }
 
-.job-conversation-models > .conversation-dialog-head {
-  position: absolute;
-  inset: 16px 16px auto;
-  min-height: 52px;
-}
-
-.job-conversation-models .build-chat-chat {
-  padding-top: 52px;
-  overflow: hidden;
-}
-
-.job-conversation-models .build-chat-messages {
-  max-height: min(58svh, 620px);
-}
-
-.job-conversation-models > aiur-conversation {
-  margin-top: 52px;
+@media (min-width: 700px) and (max-height: 540px) {
+  .ogm-glass-sheet.conversation-dialog.ticket-conversation-dialog.ticket-chat.job-conversation-models {
+    inset: 14px 0;
+  }
 }

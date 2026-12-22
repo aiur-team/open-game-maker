@@ -21,8 +21,18 @@
 
 .build-chat-dock[data-state='chat'] .build-chat-panel {
   width: min(560px, calc(100vw - 32px));
-  max-height: calc(100svh - var(--safe-t) - var(--safe-b) - 24px);
+  height: calc(100svh - var(--safe-t) - var(--safe-b) - 24px);
   overflow: hidden;
+}
+
+/* The message box stands at the bottom, however few the messages. */
+.build-chat-dock[data-state='chat'] :is(.build-chat-chat-layout, .build-chat-chat) {
+  height: 100%;
+}
+
+.build-chat-dock[data-state='chat'] .build-chat-messages:not(.build-chat-voice) {
+  flex: 1;
+  max-height: none;
 }
 
 .build-chat-panel-head,
@@ -59,10 +69,6 @@
 
 .build-chat-native-conversation {
   min-width: 0;
-}
-
-.build-chat-native-actions {
-  justify-content: flex-end;
 }
 
 .build-chat-dock[data-state='chat'] .build-chat-chat-head {
@@ -217,11 +223,6 @@
     padding: max(12px, var(--safe-t)) max(12px, var(--safe-r)) max(12px, var(--safe-b)) max(12px, var(--safe-l));
     border: 0;
     border-radius: 0;
-  }
-
-  .build-chat-dock[data-state='chat'] .build-chat-chat-layout,
-  .build-chat-dock[data-state='chat'] .build-chat-chat {
-    height: 100%;
   }
 
   .build-chat-messages {

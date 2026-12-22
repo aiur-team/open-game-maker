@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
@@ -44,7 +44,6 @@ export function Chat({
   onMessages,
   heading = true,
   conversationTitle,
-  headerActions,
   ticketHeaderVisible,
   suspendLimitSheet = false,
   showEditEstimate = false,
@@ -68,7 +67,6 @@ export function Chat({
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
   conversationTitle?: string;
-  headerActions?: ReactNode;
   ticketHeaderVisible?: boolean;
   suspendLimitSheet?: boolean;
   showEditEstimate?: boolean;
@@ -92,7 +90,7 @@ export function Chat({
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const scopedGameId = draft?.scopeKey ? target.gameId : undefined;
   const { messages, thinking, addMessage, removeMessage } = useBuildChatMessages(streamId, onMessages, scopedGameId);
-  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, headerActions, ticketHeaderVisible, messages);
+  const ticketViews = useJobTicketViews(ticketJob ?? job, heading, ticketHeaderVisible, messages);
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -233,7 +231,7 @@ export function Chat({
   return (
     <section className="build-chat-chat" aria-label={`${title} build chat`}>
       {heading ? (
-        <ChatHead title={title} onBack={onBack} actions={headerActions} costPills={costPills} />
+        <ChatHead title={title} onBack={onBack} costPills={costPills} />
       ) : (
         costPills && <div className="build-chat-edit-cost">{costPills}</div>
       )}
