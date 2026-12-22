@@ -39,7 +39,7 @@ it('opens the member list as a glass sheet from its menu row', () => {
   const { container } = render(<RoomBadge members={members} onEnd={vi.fn()} onKick={vi.fn()} owner />);
   const badge = screen.getByRole('button', { name: '2 room members' });
   expect(badge).toHaveClass('ogm-glass-menu-item');
-  expect(badge).toHaveTextContent('2 in this room');
+  expect(badge).toHaveTextContent('2 in room');
   fireEvent.click(badge);
   expect(screen.getByRole('dialog', { name: 'Room members' })).toHaveClass('ogm-glass-sheet');
   expect(screen.getByRole('button', { name: 'Kick Sam' })).toHaveClass('ogm-glass-button', 'ogm-size-sm');

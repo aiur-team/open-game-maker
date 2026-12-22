@@ -19,7 +19,7 @@ export function RoomBadge(props: RoomBadgeProps) {
     <span className="room-badge-wrap">
       <MenuRow
         {...MENU_LOOKS.members}
-        label={`${count} in this room`}
+        label={`${count} in room`}
         aria-expanded={open}
         aria-label={`${count} room ${count === 1 ? 'member' : 'members'}`}
         onClick={() => setOpen((current) => !current)}
