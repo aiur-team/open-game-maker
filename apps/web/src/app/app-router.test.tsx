@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../routes/title/TitleScreen', () => ({ TitleScreen: () => <h1>Title</h1> }));
 vi.mock('../routes/signin/SignInScreen', () => ({ SignInScreen: () => <h1>Sign in</h1> }));
-vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: null, isPending: false }) }));
+const session = vi.hoisted(() => ({ isPending: false }));
+vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: null, isPending: session.isPending }) }));
 
 const rest: RouteObject[] = [
   { path: '/', element: <h1>Second title</h1> },
@@ -43,6 +44,7 @@ async function open(path: string) {
 beforeEach(() => void vi.spyOn(console, 'warn').mockImplementation(() => {}));
 afterEach(() => {
   cleanup();
+  session.isPending = false;
   vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
@@ -70,6 +72,15 @@ describe('createAppRouter', () => {
     await act(() => router.navigate('/'));
     expect(screen.getByRole('heading', { name: 'Title' })).toBeVisible();
     expect(app.load).toHaveBeenCalledOnce();
+  });
+
+  // React replaces the page's first-paint poster; without its own the screen went blank until the session answered.
+  it('keeps the poster on the title while the session is being read', async () => {
+    session.isPending = true;
+    const app = await open('/');
+    const { container } = render(<RouterProvider router={await app.opening} />);
+    expect(container.querySelector('.title-town .t-poster img')).not.toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
   });
 
   it('opens a screen tapped before its bundle arrived as soon as it is there', async () => {

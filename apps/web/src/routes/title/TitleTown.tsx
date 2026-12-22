@@ -19,6 +19,24 @@ type TownMessage = 'town-ready' | { sfx?: [string, number, number]; loop?: [stri
 
 let testApiRegistered = false;
 
+function PosterPicture() {
+  return (
+    <picture className="t-poster">
+      <source media="(orientation: portrait)" srcSet={`${POSTER}-portrait.webp`} />
+      <img alt="" src={`${POSTER}-landscape.webp`} fetchPriority="high" />
+    </picture>
+  );
+}
+
+/** The town's still, in its place on the title, until the title itself can show. */
+export function TitlePoster() {
+  return (
+    <div className="title-town" aria-hidden="true">
+      <PosterPicture />
+    </div>
+  );
+}
+
 export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: string }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [frameSrc, setFrameSrc] = useState<string>();
@@ -98,12 +116,7 @@ export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: s
   const className = ['title-town', active && 'on', active && live && 'live'].filter(Boolean).join(' ');
   return (
     <div className={className} aria-hidden="true">
-      {active && poster && (
-        <picture className="t-poster">
-          <source media="(orientation: portrait)" srcSet={`${POSTER}-portrait.webp`} />
-          <img alt="" src={`${POSTER}-landscape.webp`} fetchPriority="high" />
-        </picture>
-      )}
+      {active && poster && <PosterPicture />}
       {active && <iframe ref={frame} title="A castle town" tabIndex={-1} src={frameSrc} />}
     </div>
   );

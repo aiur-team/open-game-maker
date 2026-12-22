@@ -6,6 +6,8 @@ export type ScreenRoute = {
   element: React.ReactNode;
   chrome: 'bare' | 'app';
   auth: 'none' | 'required';
+  /** Shows while an optional session is being read; without it the screen stays empty. */
+  pending?: React.ReactNode;
   children?: { path: string; element: React.ReactNode }[];
 };
 

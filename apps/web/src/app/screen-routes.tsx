@@ -36,7 +36,7 @@ export function screenRoutes(routeModules: Record<string, ScreenModule>, AppChro
       if (screen.auth === 'required') {
         element = <RequireSession>{element}</RequireSession>;
       } else if (screen.path === '/' || screen.path === '/play/:ref') {
-        element = <RequireNameIfSignedIn>{element}</RequireNameIfSignedIn>;
+        element = <RequireNameIfSignedIn pending={screen.pending}>{element}</RequireNameIfSignedIn>;
       }
       element = <GameMenuProvider>{element}</GameMenuProvider>;
 
@@ -64,15 +64,15 @@ function RequireSession({ children }: { children: ReactNode }) {
   return <RequireName>{children}</RequireName>;
 }
 
-function RequireNameIfSignedIn({ children }: { children: ReactNode }) {
+function RequireNameIfSignedIn({ children, pending }: { children: ReactNode; pending?: ReactNode }) {
   const { data: session, isPending } = useSession();
-  if (isPending) return null;
-  return session ? <RequireName>{children}</RequireName> : children;
+  if (isPending) return pending;
+  return session ? <RequireName pending={pending}>{children}</RequireName> : children;
 }
 
-function RequireName({ children }: { children: ReactNode }) {
+function RequireName({ children, pending }: { children: ReactNode; pending?: ReactNode }) {
   const account = useCapability();
-  if (account.isPending) return null;
+  if (account.isPending) return pending;
   if (!account.data && account.isError)
     return (
       <div role="alert">
