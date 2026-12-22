@@ -17,6 +17,8 @@ export async function openShell(
   game: keyof typeof outlines,
   { stage, manifest: extra }: { stage?: string; manifest?: Record<string, unknown> } = {},
 ) {
+  /* Players get the shell once every place it uses has its module; a spec for one of them opens it before that. */
+  await page.addInitScript(() => localStorage.setItem('ogm.editor.shell', 'preview'));
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page, undefined, game);
   await page.route('**/api/v1/energy', (route) => route.fulfill({ json: energy }));

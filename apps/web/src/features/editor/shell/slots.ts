@@ -1,6 +1,11 @@
 import type { ComponentType } from 'react';
 
-import type { ControlDecl, EditorCategory, EditorSubcategory } from '@ogm/contracts/browser';
+import {
+  editorSubcategories,
+  type ControlDecl,
+  type EditorCategory,
+  type EditorSubcategory,
+} from '@ogm/contracts/browser';
 
 import type { EditorThing } from './context';
 
@@ -72,4 +77,22 @@ export function panelSlot(
   return controls.some((control) => subcategory.controls.includes(control.id) && picksSound(control))
     ? 'sound'
     : 'controls';
+}
+
+/**
+ * The places these categories use that no module fills yet. A stand-in there is for building the other places, so a game
+ * opens in this shell only when there are none (`usesEditorShell`).
+ */
+export function unfilledSlots(
+  categories: readonly EditorCategory[],
+  controls: readonly ControlDecl[],
+  slots: Partial<EditorSlots> = editorSlots,
+): (keyof EditorSlots)[] {
+  const used = new Set<keyof EditorSlots>();
+  for (const category of categories) {
+    if (category.canvas) used.add('tools').add('properties');
+    if (category.settings) used.add('settings');
+    for (const subcategory of editorSubcategories(category)) used.add(panelSlot(subcategory, controls));
+  }
+  return [...used].filter((slot) => !slots[slot]);
 }

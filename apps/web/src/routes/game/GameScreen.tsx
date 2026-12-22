@@ -41,7 +41,7 @@ import {
   type DesignSnapshot,
   type PublishedRelease,
 } from '../../features/editor/api';
-import { GameEditor, type EditorBar } from '../../features/editor/GameEditor';
+import { GameEditor, usesEditorShell, type EditorBar } from '../../features/editor/GameEditor';
 import { HintStrip } from '../../features/editor/HintStrip';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayControls } from '../../features/editor/ReplayViewer';
@@ -2117,7 +2117,11 @@ export function GameScreen({
   const panelEditor =
     !!frameState.manifest?.editorPanels?.length &&
     !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
-  const editorShell = mode === 'edit' && frameState.manifest?.editorCategories !== undefined;
+  const editorShell = useMemo(
+    () => mode === 'edit' && usesEditorShell(frameState.manifest),
+    [mode, frameState.manifest],
+  );
+  const mapPanel = editorShell || !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map');
   const requestEdit = (instruction: string) =>
     submitEditRequest(
       editJobRequest({ gameId, branchId: jobBranch }, instruction, 'now', `edit:${crypto.randomUUID()}`),
@@ -2178,14 +2182,11 @@ export function GameScreen({
           }
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
-          panelOpen={frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') ? panelMapOpen : undefined}
-          hideToggle={
-            !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') &&
-            !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
-          }
+          panelOpen={mapPanel ? panelMapOpen : undefined}
+          hideToggle={mapPanel && !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)}
         />
       )}
-      {mode === 'edit' && !mapOpen && (
+      {mode === 'edit' && !editorShell && !mapOpen && (
         <Hd2dPanel
           report={frameState.hd2d}
           apply={frameController?.applyHd2d}
@@ -2194,8 +2195,8 @@ export function GameScreen({
         />
       )}
       <div className="game-stage" ref={setStageElement}>
-        {mode === 'edit' && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
-        {mode === 'edit' && !panelEditor && !snapshotsUnavailable && frameController?.seekReplay ? (
+        {mode === 'edit' && !editorShell && <GlassPinnedNav className="editor-scroll-edge" aria-hidden="true" />}
+        {mode === 'edit' && !panelEditor && !editorShell && !snapshotsUnavailable && frameController?.seekReplay ? (
           <ReplayControls frame={frameController} open={replayViewerOpen} onOpenChange={setReplayViewerOpen} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
@@ -2215,9 +2216,11 @@ export function GameScreen({
           </GlassOrb>
         ) : null}
         <div className="game-frame" ref={containerRef} />
-        {mode === 'edit' && !mapOpen && !externalGame && !frameState.manifest?.palette?.items.length && (
-          <AssetLibrary gameId={gameId} />
-        )}
+        {mode === 'edit' &&
+          !editorShell &&
+          !mapOpen &&
+          !externalGame &&
+          !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
         {mode === 'edit' && !externalEmptyEditor && openScene ? (
           <MapEditor
             key={`${gameId}/${openScene}/${sceneReadAttempt}`}
@@ -2409,6 +2412,7 @@ export function GameScreen({
     sessionView !== undefined &&
     sessionStore !== undefined ? (
       <GameEditor
+        shell={editorShell}
         bar={editorBar}
         canvas={editorCanvas}
         frame={frameRef.current}
