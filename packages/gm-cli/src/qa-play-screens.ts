@@ -5,6 +5,8 @@
 import { tapGameStep } from './qa-tap-path.js';
 import { reachTitle, SETTLE_MS } from './qa-title.js';
 
+export { forgetAway } from './qa-title.js';
+
 type Page = Parameters<typeof tapGameStep>[0];
 
 /** `back: null` is a screen the check could not look at; `why` says which. */
@@ -54,7 +56,10 @@ export function reloadFaults(page: Page) {
   };
 }
 
-/** Reload to the title before each screen, tap its path and look for the host Back. */
+/**
+ * Reload to the title before each screen, tap its path and look for the host Back. `timeoutMs` is for one tap: on a
+ * loaded host one took 18 s with nothing over the button.
+ */
 export async function walkBackScreens(
   page: Page,
   screens: readonly { id: string; tap: string[] }[],
