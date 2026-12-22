@@ -51,7 +51,7 @@ beforeEach(() => {
   execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(box, 'origin.git')]);
   execFileSync('git', ['clone', '-q', join(box, 'origin.git'), clone], { stdio: 'ignore' });
   put(clone, 'prototypes/ui/own-pictures.json', '{}');
-  const source = { title: 'Canvas', url: 'https://claude.ai/artifact/short', canvas: 'canvas', version: 'old' };
+  const source = { title: 'Canvas', url: 'https://claude.ai/artifact/short', canvas: 'canvas', version: '100-old' };
   put(clone, 'prototypes/ui/sources.json', JSON.stringify({ [CANVAS]: source }));
   put(clone, 'canvas/project/Menu.dc.html', '<b>one</b>');
   git(clone, 'checkout', '-q', '-B', 'main');
@@ -137,13 +137,65 @@ test('a change the hook cannot see is fetched: only files the repository never h
   const asked = run(listing);
   expect(asked.stderr).toContain('project/New.dc.html');
   expect(asked.stderr).not.toContain('project/Menu.dc.html');
-  const read = event('read_file', { path: 'project/New.dc.html' }, CANVAS);
-  const tag = 'untrusted-document-0123456789ab';
-  read.tool_response = [
-    { type: 'text', text: JSON.stringify({ content_type: 'text/html', total_lines: 1 }) },
-    { type: 'text', text: `<${tag}><i>new</i></${tag}>` },
-  ];
-  expect(run(read).status).toBe(0);
+  const paths = ['project/New.dc.html'];
+  const read = (text: string) => {
+    const file = put(box, 'saved/New.dc.html', text);
+    const uri = `artifact://${CANVAS}/${paths[0]}`;
+    const answer = event('read_file', { paths }, CANVAS);
+    answer.tool_response = [
+      { type: 'text', text: JSON.stringify({ files: [{ uri, path: paths[0] }], slug: CANVAS, version: 'v9' }) },
+      {
+        type: 'text',
+        text: `[Resource from claude-artifacts at ${uri}] Binary content (text/html, 1KB) saved to ${file}`,
+      },
+    ];
+    return answer;
+  };
+  run(read('<i>cut off'));
+  expect(JSON.parse(stop().stdout).reason).toContain('project/New.dc.html');
+  expect(run(read('<i>new</i>')).status).toBe(0);
   expect(landed('canvas/project/New.dc.html')).toBe('<i>new</i>');
   expect(landed('canvas/project/Menu.dc.html')).toBe('<b>repo is ahead</b>');
+});
+
+test('a page whose text came back inside the tool wrapper is saved as it is', () => {
+  run(event('publish_version', { content: '<!doctype html><p>a</p>' }, NEW));
+  run({}, 'take', NEW, 'menu');
+  const edits = [{ old_text: 'not there', new_text: 'x' }];
+  expect(run(event('edit_version', { edits }, NEW)).stderr).toContain('Call read_file now');
+  const read = event('read_artifact', {}, NEW);
+  const tag = 'untrusted-document-0123456789ab';
+  read.tool_response = [
+    { type: 'text', text: JSON.stringify({ slug: NEW, version: 'v9', total_lines: 1 }) },
+    { type: 'text', text: `<${tag}><!doctype html><p>b</p></${tag}>` },
+  ];
+  expect(run(read).status).toBe(0);
+  expect(landed('prototypes/ui/menu/prototype.html')).toContain('<p>b</p>');
+});
+
+test('a board that differs only by the ids of its pictures stays as it is, and a new picture is a grey box', () => {
+  const [ours, theirs] = ['a'.repeat(32), 'b'.repeat(32)];
+  put(clone, 'canvas/project/Menu.dc.html', `<img src="/_blob/${ours}"><b>one</b>`);
+  spawnSync('git', ['commit', '-qam', 'picture'], { cwd: clone, env: env() });
+  git(clone, 'push', '-q', 'origin', 'main');
+  const publish = (html: string) => {
+    const path = put(box, 'work/Menu.dc.html', html);
+    return run(event('publish_files', { files: [{ as: 'project/Menu.dc.html', path }] }, CANVAS));
+  };
+  expect(publish(`<img src="/_blob/${theirs}"><b>one</b>`).status).toBe(0);
+  expect(landed('canvas/project/Menu.dc.html')).toContain(ours);
+  expect(publish(`<img src="/_blob/${theirs}"><b>two</b>`).status).toBe(0);
+  expect(landed('canvas/project/Menu.dc.html')).toContain('<b>two</b>');
+  expect(landed(`canvas/_blob/${theirs}`)).toContain('grey box');
+});
+
+test('a board corrected here since the last comparison is reported, not overwritten', () => {
+  run(event('db_write', { writes: [] }, CANVAS));
+  const listing = event('list_files', {}, CANVAS);
+  const files = [{ path: 'project/Menu.dc.html', sha256: sha256(Buffer.from('<b>changed on the canvas</b>')) }];
+  listing.tool_response = [{ type: 'text', text: JSON.stringify({ slug: CANVAS, version: 'v9', files }) }];
+  expect(run(listing).status).toBe(0);
+  expect(landed('canvas/project/Menu.dc.html')).toBe('<b>one</b>');
+  const sources = JSON.parse(landed('prototypes/ui/sources.json')) as Record<string, { both?: object }>;
+  expect(Object.keys(sources[CANVAS]?.both ?? {})).toEqual(['project/Menu.dc.html']);
 });

@@ -18,13 +18,15 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { fileAt, startPoint } from './land.mjs';
-import { copyOf, landPublished, newerFiles, sourcesAt, stateDir, writtenFiles } from './published.mjs';
+import { report as lookAlikes } from './look-alikes.mjs';
+import { sha256 } from './public-copy.mjs';
+import { copyOf, editedHere, landPublished, newerFiles, sourcesAt, stateDir, writtenFiles } from './published.mjs';
 
 const ROOT = process.env.OGM_DESIGN_ROOT ?? resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ME = 'node scripts/design/publish-hook.mjs';
 const WRITES =
   /^(publish_files|publish_version|edit_version|create_from_type|copy_file|db_write|db_write_files|db_str_replace|upload_asset|Artifact)$/;
-const READS = /^(read_artifact|read_file|list_files)$/;
+const READS = /^(read_artifact|read_file|list_files|list_artifacts)$/;
 const HOLDS = 3;
 
 const pendingFile = (slug) => join(stateDir(ROOT), 'pending', `${slug}.json`);
@@ -50,7 +52,7 @@ function summaryOf(texts) {
   for (const text of texts) {
     try {
       const value = JSON.parse(text.slice(text.indexOf('{')));
-      if (value.slug || value.files || value.content_type) return value;
+      if (value.slug || value.files || value.content_type || value.artifacts) return value;
     } catch {
       /* not the summary block */
     }
@@ -73,7 +75,7 @@ function howTo(pending) {
   if (pending.need === 'list')
     return `The design ${name} changed in a way this hook can't see. Call list_files for ${pending.slug} now; the hook does the rest.`;
   if (pending.need === 'read')
-    return `The design ${name} is published but not in the repository yet. Read these files now, one read_file or read_artifact call each; the hook saves them:\n${pending.unread.join('\n')}`;
+    return `The design ${name} is published but not in the repository yet. Call read_file now; the hook saves the files:\n${JSON.stringify({ slug: pending.slug, paths: pending.unread.slice(0, 32) })}`;
   return [
     `The design ${name}, version ${pending.version}, is published but NOT in the repository: ${pending.error}`,
     `Fix the cause, then: ${ME} retry`,
@@ -94,7 +96,10 @@ function settle(pending, source) {
   try {
     const { url } = landPublished(ROOT, { ...pending, date, files, source });
     rmSync(pendingFile(pending.slug), { force: true });
-    return { done: url ? `The design is in the repository: ${url}` : 'The repository already has this design.' };
+    const pages = [...files].filter(([path, bytes]) => bytes && path.endsWith('.html'));
+    const notes = pages.map(([path, bytes]) => [path, lookAlikes(bytes.toString('utf8'))]).filter(([, text]) => text);
+    const where = url ? `The design is in the repository: ${url}` : 'The repository already has this design.';
+    return { done: [where, ...notes.map(([path, text]) => `${path}: ${text}`)].join('\n\n') };
   } catch (error) {
     return hold(pending, 'land', {
       source,
@@ -132,27 +137,56 @@ function afterRead(tool, input, answer) {
   const start = () => startPoint(ROOT);
   const texts = answerTexts(answer);
   const summary = summaryOf(texts);
+  if (tool === 'list_artifacts') {
+    const { artifacts = [] } = summaryOf(texts.filter((text) => text.includes('"artifacts"')));
+    const live = artifacts.map(({ slug, version, title }) => [slug, { version, title }]);
+    if (live.length) writeJson(join(stateDir(ROOT), 'live.json'), Object.fromEntries(live));
+    return {};
+  }
   const waiting = pendingDesigns().find((one) => [one.slug, one.url, one.url?.split('/').pop()].includes(input.slug));
   if (!waiting) return {};
   if (tool === 'list_files' && waiting.need === 'list') {
     const source = sourcesAt(ROOT, start())[waiting.slug];
-    const unread = newerFiles(ROOT, start(), source, summary.files ?? []);
-    if (unread.length) return hold({ ...waiting, version: summary.version ?? waiting.version }, 'read', { unread });
-    return settle({ ...waiting, version: summary.version ?? waiting.version }, source);
+    const listing = summary.files ?? [];
+    const newer = newerFiles(ROOT, start(), source, listing);
+    const ours = source.canvas ? newer.filter((path) => editedHere(ROOT, start(), source, path)) : [];
+    const unread = newer.filter((path) => !ours.includes(path));
+    const hashes = Object.fromEntries(listing.map((file) => [file.path, file.sha256]));
+    const version = summary.version ?? waiting.version;
+    const next = { ...waiting, version, both: Object.fromEntries(ours.map((path) => [path, hashes[path]])) };
+    if (unread.length) return hold(next, 'read', { unread, hashes });
+    return settle(next, source);
   }
-  const path = tool === 'read_artifact' ? 'index.html' : input.path;
-  if (waiting.need !== 'read' || !waiting.unread.includes(path) || summary.next_offset) return {};
+  if (waiting.need !== 'read') return {};
+  const got = readFiles(tool, input, texts, summary);
+  const sound = [...got].filter(([path, bytes]) => {
+    const expected = waiting.hashes?.[path];
+    return waiting.unread.includes(path) && (!expected || sha256(bytes) === expected);
+  });
+  if (!sound.length) return {};
+  for (const [path, bytes] of sound) copyOf(ROOT, waiting.slug).write(path, bytes);
+  const read = sound.map(([path]) => path);
+  const unread = waiting.unread.filter((path) => !read.includes(path));
+  const next = { ...waiting, unread, changed: [...new Set([...waiting.changed, ...read])] };
+  if (unread.length) return hold(next, 'read', { unread });
+  return settle(next, sourcesAt(ROOT, start())[waiting.slug]);
+}
+
+/** The files a read returned: saved on disk by the client, or one file's text inside the tool's wrapper tag. */
+function readFiles(tool, input, texts, summary) {
+  const saved = texts.flatMap((text) => {
+    const [, uri, place] = /^\[Resource from \S+ at (\S+)\] .* saved to (.+)$/s.exec(text) ?? [];
+    const path = summary.files?.find((file) => file.uri === uri)?.path;
+    return path && existsSync(place.trim()) ? [[path, readFileSync(place.trim())]] : [];
+  });
+  if (saved.length || summary.next_offset) return new Map(saved);
   const wrapped = /<(untrusted-document-[0-9a-f]+)>([\s\S]*)<\/\1>/;
   const body = texts
     .filter((text) => !text.startsWith('{'))
     .map((text) => wrapped.exec(text)?.[2])
     .find(Boolean);
-  if (body == null) return {};
-  copyOf(ROOT, waiting.slug).write(path, Buffer.from(body));
-  const unread = waiting.unread.filter((one) => one !== path);
-  const next = { ...waiting, unread, changed: [...new Set([...waiting.changed, path])] };
-  if (unread.length) return hold(next, 'read', { unread });
-  return settle(next, sourcesAt(ROOT, start())[waiting.slug]);
+  const path = tool === 'read_artifact' ? 'index.html' : input.path;
+  return new Map(body == null ? [] : [[path, Buffer.from(body)]]);
 }
 
 /** Holds the session back while one of its published designs is not in the repository. */

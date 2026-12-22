@@ -3,7 +3,7 @@
  * The home of the app's designs, prototypes/ui/<screen>/ (#3945): the design's code, a still per page and size, and
  * design.json with its source, version, date, Kevin's approval and its pages.
  *
- *   node scripts/design/ui-home.mjs add <screen> --file <html>  copy a design in, made public (public-copy.mjs)
+ *   node scripts/design/ui-home.mjs add <screen> --file <html> | --dir <folder>   copy a design in, made public
  *   node scripts/design/ui-home.mjs stills <screen>             draw a still per page and size (needs Playwright)
  *   node scripts/design/ui-home.mjs approve <screen> --words <his words> --url <link>
  *   node scripts/design/ui-home.mjs check                       fail on a design that is incomplete or not public
@@ -12,7 +12,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -46,7 +46,8 @@ export function versionOf(screen, design, root = ROOT) {
 const FIRST_PAGE = [{ name: 'main', shows: 'As it opens', sizes: ['390x844', '1440x900'] }];
 
 export const isApproved = (design) => design.approval?.version === design.version;
-export const stillFile = (page, size) => `stills/${page.name}-${size}.jpg`;
+/** A page's picture. A design that is only pictures (an approved build) keeps them as PNG, its code. */
+export const stillFile = (page, size) => `stills/${page.name}-${size}.${page.picture ? 'png' : 'jpg'}`;
 
 const TEXT = /\.(html|css|js|mjs|json|svg|txt)$/;
 
@@ -133,7 +134,8 @@ export async function openPage(browserPage, folder, design, page) {
   let html = readFileSync(path, 'utf8');
   for (const [name, value] of Object.entries(page.props ?? {}))
     html = html.replace(new RegExp(`("${name}":\\{[^{}]*"default":)"[^"]*"`), `$1"${value}"`);
-  await browserPage.route(url, (route) => route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }));
+  const isPage = (target) => target.href.split(/[?#]/)[0] === url;
+  await browserPage.route(isPage, (route) => route.fulfill({ body: html, contentType: 'text/html; charset=utf-8' }));
   await browserPage.goto(url + (page.at ?? ''));
   await browserPage.evaluate((name) => name && document.body.classList.add(name), design.bodyClass);
   await browserPage.addStyleTag({
@@ -143,6 +145,11 @@ export async function openPage(browserPage, folder, design, page) {
   for (const step of page.steps ?? []) {
     if (step.click) await browserPage.locator(step.click).first().click();
     if (step.type) await browserPage.locator(step.in).first().fill(step.type);
+    if (step.show)
+      await browserPage
+        .locator(step.show)
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: 'end' }));
     if (step.scroll)
       await browserPage
         .locator(step.scroll)
@@ -176,18 +183,29 @@ async function drawStills(screen) {
   }
 }
 
+/** A design of several files: its index.html, and everything beside it. */
+function filesIn(folder) {
+  const paths = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name));
+  const files = new Map(paths.map((path) => [relative(folder, path), readFileSync(path)]));
+  const html = files.get('index.html')?.toString('utf8');
+  files.delete('index.html');
+  return { html, others: files };
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: Object.fromEntries(
-      ['file', 'title', 'ticket', 'source', 'date', 'words', 'url'].map((name) => [name, { type: 'string' }]),
+      ['file', 'dir', 'title', 'ticket', 'source', 'date', 'words', 'url'].map((name) => [name, { type: 'string' }]),
     ),
   });
   const [command, screen] = positionals;
-  if (command === 'add' && screen && values.file) {
+  if (command === 'add' && screen && (values.file || values.dir)) {
     const { design, grey } = addDesign(screen, {
       ...values,
-      html: readFileSync(values.file, 'utf8'),
+      ...(values.dir ? filesIn(values.dir) : { html: readFileSync(values.file, 'utf8') }),
       ticket: values.ticket && Number(values.ticket),
       source: values.source && { url: values.source },
     });

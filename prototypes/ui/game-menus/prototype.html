@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>One menu family</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="menu-family.css">
+</head>
+<body data-theme="light" data-edge="current">
+<div id="app">
+  <section class="scr" id="scr-play"><img class="shot" alt=""><button class="hit" id="play-orb" aria-label="Menu"></button></section>
+  <section class="scr" id="scr-edit"><img class="shot" alt=""><button class="hit" id="edit-orb" aria-label="Menu"></button></section>
+  <section class="scr gl" id="scr-select">
+    <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="list" id="list"></div>
+    <div class="side" id="side"></div>
+    <div class="bar"><img src="assets/gm.webp" alt="Open Game Maker 2000"></div>
+  </section>
+  <section class="scr" id="scr-edges"></section>
+  <div class="shade" id="shade"></div>
+  <div class="menu glass" id="menu" role="dialog" aria-modal="true"></div>
+  <div class="toast glass" id="toast" role="status"></div>
+</div>
+<div class="rv" id="rv">
+  <button class="orb sm" id="rv-orb" aria-label="Review controls" aria-expanded="false"></button>
+  <div class="sheet" id="rv-sheet"></div>
+</div>
+<script src="assets/icons.js"></script>
+<script src="menu-family.js"></script>
+</body>
+</html>

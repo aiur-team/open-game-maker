@@ -1,7 +1,7 @@
 /**
  * Makes a design safe for this public repository (#3945): every picture, clip or sound that isn't listed as ours in
  * prototypes/ui/own-pictures.json is treated as paid art. Pictures become a grey box of the same pixel size, clips and
- * sounds become empty. Private tailnet addresses are replaced too. An unknown picture is grey, never published.
+ * sounds become empty. Email and private tailnet addresses are replaced too. An unknown picture is grey, never published.
  */
 import { createHash } from 'node:crypto';
 import { crc32, deflateSync } from 'node:zlib';
@@ -85,6 +85,7 @@ export function publicText(text, own) {
       return result.bytes.toString('base64');
     })
     .replace(/[\w-]+(?:\.[\w-]+)*\.ts\.net\b/g, 'tailnet-host.invalid')
+    .replace(/[\w.+-]+@(?!example\.com)[\w-]+(?:\.[\w-]+)*\.(?:com|games|net|org|dev|io)\b/g, 'someone@example.com')
     .replace(/\/home\/[\w-]+/g, '$HOME');
   return { text: safe, grey };
 }

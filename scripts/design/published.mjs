@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 import { fileAt, git, land } from './land.mjs';
-import { sha256 } from './public-copy.mjs';
+import { greyBox, sha256 } from './public-copy.mjs';
 import { HOME, addDesign, publicFile } from './ui-home.mjs';
 
 export const SOURCES = `${HOME}/sources.json`;
@@ -89,7 +89,19 @@ const isSkipped = (source, path) =>
   path === 'project/canvas.json' ||
   (source.skip ?? []).some((prefix) => path.startsWith(prefix));
 
-/** The repository files for a canvas. `source.live` keeps the hash of a file whose copy here had to be changed. */
+/** A page without its picture references: a canvas gives the same picture its own id in each copy (ux-canvas/README.md). */
+const PICTURE = /[^'"()\s]*\/_blob\/[0-9a-f]{32}|\b[0-9a-f]{32}\b|[^'"()\s]*\.(?:webp|png|jpe?g)\b/g;
+const samePage = (a, b) => a.toString('utf8').replace(PICTURE, '') === b.toString('utf8').replace(PICTURE, '');
+
+/** A grey picture for each one a page asks for and the repository doesn't have. */
+function missingPictures(root, commit, canvas, text) {
+  const ids = [...new Set([...text.matchAll(/\b[0-9a-f]{32}\b/g)].map(([id]) => id))];
+  const lacks = (id) => !fileAt(root, commit, `${canvas}/_blob/${id}`);
+  return ids.filter(lacks).map((id) => [`${canvas}/_blob/${id}`, greyBox([64, 64])]);
+}
+
+/** The repository files for a canvas. `source.live` keeps the hash of a live file that differs here only
+ * by its pictures. */
 function canvasFiles(root, commit, source, files, own) {
   const out = new Map(newBoards(root, commit, source.canvas, files));
   for (const [path, bytes] of files) {
@@ -98,7 +110,12 @@ function canvasFiles(root, commit, source, files, own) {
     const now = fileAt(root, commit, place);
     if (bytes === null) {
       if (now) out.set(place, null);
+    } else if (now && sha256(now) !== sha256(bytes) && path.endsWith('.html') && samePage(now, bytes)) {
+      source.live = { ...source.live, [path]: sha256(bytes) };
     } else if (!now || sha256(now) !== sha256(bytes)) {
+      if (path.endsWith('.html'))
+        for (const [place, box] of missingPictures(root, commit, source.canvas, bytes.toString('utf8')))
+          out.set(place, box);
       const copy = publicFile(path, bytes, own).bytes;
       out.set(place, copy);
       if (!copy.equals(bytes)) source.live = { ...source.live, [path]: sha256(bytes) };
@@ -137,13 +154,36 @@ function screenFiles(root, commit, source, { slug, version, date }, files) {
   }
 }
 
-/** Every content a file ever had in this repository, as SHA-256. */
-function everHad(root, commit, path) {
-  const log = git(root, ['log', '-m', '--format=', '--raw', '--no-abbrev', commit, '--', path]);
-  const blobs = new Set(log.split('\n').flatMap((line) => line.replace(/^:+/, '').split(/[ \t]/).slice(2, 4)));
-  return [...blobs]
-    .filter((blob) => /^[0-9a-f]{40}$/.test(blob) && !/^0+$/.test(blob))
-    .map((blob) => sha256(git(root, ['cat-file', 'blob', blob], { encoding: 'buffer' })));
+/** SHA-256 of each git blob, read in one go. */
+function hashesOf(root, blobs) {
+  const wanted = [...new Set(blobs)];
+  if (!wanted.length) return new Map();
+  const out = git(root, ['cat-file', '--batch'], { input: Buffer.from(`${wanted.join('\n')}\n`), encoding: 'buffer' });
+  const hashes = new Map();
+  for (let at = 0; at < out.length;) {
+    const end = out.indexOf(10, at);
+    const [blob, , size] = out.toString('latin1', at, end).split(' ');
+    const stop = end + 1 + Number(size);
+    hashes.set(blob, sha256(out.subarray(end + 1, stop)));
+    at = stop + 1;
+  }
+  return hashes;
+}
+
+/** Every version each file under `folder` ever had: path to git blobs. */
+function historyOf(root, commit, folder) {
+  const blobs = new Map();
+  const log = git(root, ['log', '-m', '--format=', '--raw', '--no-abbrev', '--no-renames', commit, '--', folder]);
+  for (const line of log.split('\n')) {
+    const [meta, path] = line.split('\t');
+    if (!path) continue;
+    const seen = meta
+      .split(' ')
+      .slice(2, 4)
+      .filter((blob) => !/^0+$/.test(blob));
+    blobs.set(path, [...(blobs.get(path) ?? []), ...seen]);
+  }
+  return blobs;
 }
 
 /**
@@ -153,17 +193,45 @@ function everHad(root, commit, path) {
 export function newerFiles(root, commit, source, listing) {
   if (git(root, ['rev-parse', '--is-shallow-repository']).trim() === 'true')
     throw new Error('this clone has no history to compare with: run git fetch --unshallow');
-  return listing
-    .filter((file) => !file.of_type && file.sha256 && source.live?.[file.path] !== file.sha256)
-    .filter((file) => !source.canvas || !isSkipped(source, file.path))
-    .filter((file) => source.screen || !everHad(root, commit, `${source.canvas}/${file.path}`).includes(file.sha256))
+  const files = listing.filter((file) => !file.of_type && file.sha256 && source.live?.[file.path] !== file.sha256);
+  if (source.screen) return files.map((file) => file.path);
+  const own = files.filter((file) => !isSkipped(source, file.path));
+  const place = (file) => `${source.canvas}/${file.path}`;
+  const tree = git(root, ['ls-tree', '-r', '--no-abbrev', commit, '--', `${source.canvas}/`])
+    .split('\n')
+    .filter(Boolean);
+  const now = new Map(tree.map((line) => [line.split('\t')[1], line.split(/[ \t]/)[2]]));
+  const present = hashesOf(root, own.map((file) => now.get(place(file))).filter(Boolean));
+  const differ = own.filter((file) => present.get(now.get(place(file))) !== file.sha256);
+  const history = historyOf(root, commit, source.canvas);
+  const older = hashesOf(
+    root,
+    differ.flatMap((file) => history.get(place(file)) ?? []),
+  );
+  return differ
+    .filter((file) => !(history.get(place(file)) ?? []).some((blob) => older.get(blob) === file.sha256))
     .map((file) => file.path);
+}
+
+/** Whether somebody changed a canvas file here, other than this script, after the version it was last compared with. */
+export function editedHere(root, commit, source, path) {
+  const last = git(root, [
+    'log',
+    '-1',
+    '--no-merges',
+    '--format=%ct %s',
+    commit,
+    '--',
+    `${source.canvas}/${path}`,
+  ]).trim();
+  const [, seconds, subject] = /^(\d+) (.*)$/.exec(last) ?? [];
+  return Number(seconds) > Number.parseInt(source.version ?? '0', 10) && !subject.startsWith('Design: ');
 }
 
 export const sourcesAt = (root, commit) => JSON.parse(fileAt(root, commit, SOURCES)?.toString('utf8') ?? '{}');
 
 /** Lands one published version. `source` says where it belongs when the repository doesn't know the artifact yet. */
-export function landPublished(root, { slug, version, date, files, source: given }) {
+export function landPublished(root, { slug, version, date, files, both, source: given }) {
   const build = (commit) => {
     const sources = sourcesAt(root, commit);
     const source = { ...given, ...sources[slug] };
@@ -171,7 +239,9 @@ export function landPublished(root, { slug, version, date, files, source: given 
     const out = source.canvas
       ? canvasFiles(root, commit, source, files, own)
       : screenFiles(root, commit, source, { slug, version, date }, files);
-    sources[slug] = { ...source, version };
+    /* Changed on both sides: kept as it is here, and named until one side is published to the other. */
+    const open = Object.entries({ ...source.both, ...both }).filter(([path]) => !files.has(path));
+    sources[slug] = { ...source, version, both: open.length ? Object.fromEntries(open) : undefined };
     return out.set(SOURCES, Buffer.from(`${JSON.stringify(sources, null, 2)}\n`));
   };
   const name = given.title ?? slug;

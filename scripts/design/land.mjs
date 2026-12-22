@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import process from 'node:process';
 
 export const BRANCH = process.env.OGM_DESIGN_BRANCH ?? 'design/published';
-const MAX = 256 * 1024 * 1024;
+const MAX = 1024 * 1024 * 1024;
 
 export function git(root, args, options = {}) {
   return execFileSync('git', ['-C', root, ...args], {
