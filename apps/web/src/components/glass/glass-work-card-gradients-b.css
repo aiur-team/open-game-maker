@@ -1,0 +1,56 @@
+/* B, Silk: light on folded glass. Each fold climbs slowly to a bright crest and drops away behind the next one. */
+[data-placeholder='b'] :is(.ogm-work-card-media, .ogm-board .wk-img)[data-fallback] {
+  --b-turn: 112deg;
+  --b-reach: 0.8;
+  --b-2: color-mix(in oklab, var(--ph-2) 75%, var(--ph-2-tail));
+  background:
+    var(--ph-pool, linear-gradient(transparent, transparent)),
+    linear-gradient(
+      var(--b-turn),
+      transparent 0,
+      color-mix(in oklab, var(--ph-1-tail) 40%, transparent) calc(10% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-1) 88%, var(--ph-light)) calc(27% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-1-tail) 24%, transparent) calc(33% * var(--b-reach)),
+      transparent calc(42% * var(--b-reach))
+    ),
+    linear-gradient(
+      calc(var(--b-turn) + 14deg),
+      transparent calc(14% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-2-tail) 46%, transparent) calc(34% * var(--b-reach)),
+      color-mix(in oklab, var(--b-2) 88%, var(--ph-light)) calc(50% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-2-tail) 24%, transparent) calc(56% * var(--b-reach)),
+      transparent calc(66% * var(--b-reach))
+    ),
+    linear-gradient(
+      calc(var(--b-turn) - 10deg),
+      transparent calc(40% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-3) 40%, transparent) calc(62% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-3) 80%, var(--ph-light)) calc(74% * var(--b-reach)),
+      color-mix(in oklab, var(--ph-3) 18%, transparent) calc(81% * var(--b-reach)),
+      transparent calc(92% * var(--b-reach))
+    ),
+    linear-gradient(
+      var(--ph-to),
+      color-mix(in oklab, var(--ph-1-tail) 56%, var(--ph-deep)),
+      color-mix(in oklab, var(--ph-2-tail) 40%, var(--ph-deep)) 60%,
+      color-mix(in oklab, var(--ph-3) 30%, transparent)
+    );
+}
+[data-placeholder='b']
+  :is([data-fallback='1'], [data-fallback='4'], [data-fallback='7'], [data-fallback='10']):is(
+    .ogm-work-card-media,
+    .ogm-board .wk-img
+  ) {
+  --b-turn: 64deg;
+}
+[data-placeholder='b']
+  :is([data-fallback='2'], [data-fallback='5'], [data-fallback='8'], [data-fallback='11']):is(
+    .ogm-work-card-media,
+    .ogm-board .wk-img
+  ) {
+  --b-turn: 128deg;
+}
+[data-placeholder='b'] .ogm-work-card-board .ogm-work-card-media[data-fallback] {
+  --b-reach: 1;
+  --b-2: var(--ph-2);
+}
