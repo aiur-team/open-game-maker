@@ -86,7 +86,7 @@ async function serveTemplate() {
     write: false,
     format: 'esm',
     platform: 'browser',
-    define: { 'import.meta.env.DEV': 'false' },
+    define: { 'import.meta.env.DEV': 'false', 'import.meta.env.MODE': '"production"' },
     alias: {
       '@gm/sdk/external': join(sdk, 'src/external/index.ts'),
       '@gm/sdk/shim-core': join(sdk, 'src/shim-core/index.ts'),

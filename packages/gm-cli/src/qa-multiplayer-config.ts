@@ -6,7 +6,7 @@ import { ConfigError, loadEnv } from '@ogm/config';
 
 import { UsageError } from './command.js';
 import { isPublicAppOrigin, publicQaOrigins, qaAppOrigin } from './qa-origin.js';
-import type { MatchEvidence, MultiplayerJourney, Pair } from './qa-multiplayer-types.js';
+import type { MatchEvidence, MultiplayerJourney } from './qa-multiplayer-types.js';
 
 export function forbiddenHost(raw: string, extra: readonly string[] = []): boolean {
   try {
@@ -54,37 +54,42 @@ export function qaAccountDomain(env: Record<string, string | undefined>): string
   }
 }
 
-export function sessionPaths(env: Record<string, string | undefined>, cwd: string): Pair<string> {
-  let maker: string;
-  let player: string;
+/** The host's fixed QA accounts. A run never creates another. */
+export const QA_ROLES = ['maker', 'player', 'admin', 'qa'] as const;
+export type QaRole = (typeof QA_ROLES)[number];
+
+export function qaRoles(raw: unknown): QaRole[] {
+  const roles = String(raw).split(',') as QaRole[];
+  if (
+    roles.length > QA_ROLES.length ||
+    new Set(roles).size !== roles.length ||
+    !roles.every((r) => QA_ROLES.includes(r))
+  )
+    throw new UsageError(`--roles must name different accounts from ${QA_ROLES.join(', ')}`, 'gm help qa multiplayer');
+  return roles;
+}
+
+export function sessionPaths(
+  env: Record<string, string | undefined>,
+  cwd: string,
+  roles: readonly QaRole[] = ['maker', 'player'],
+): string[] {
+  const names = roles.map((role) => `OGM_QA_${role.toUpperCase()}_STORAGE_STATE`);
+  let files: string[];
   try {
-    const values = loadEnv(
-      'gm qa multiplayer',
-      {
-        OGM_QA_MAKER_STORAGE_STATE: { kind: 'path' },
-        OGM_QA_PLAYER_STORAGE_STATE: { kind: 'path' },
-      },
-      env,
-    );
-    maker = values.OGM_QA_MAKER_STORAGE_STATE;
-    player = values.OGM_QA_PLAYER_STORAGE_STATE;
+    const values = loadEnv('gm qa multiplayer', Object.fromEntries(names.map((name) => [name, { kind: 'path' }])), env);
+    files = names.map((name) => values[name] as string);
   } catch (error) {
     if (error instanceof ConfigError)
-      throw new UsageError(
-        'two fixed QA account storage states are required',
-        'set OGM_QA_MAKER_STORAGE_STATE and OGM_QA_PLAYER_STORAGE_STATE',
-      );
+      throw new UsageError('a storage state is required for every fixed QA account', `set ${names.join(' and ')}`);
     throw error;
   }
   try {
-    const paths: Pair<string> = [realpathSync(resolve(cwd, maker)), realpathSync(resolve(cwd, player))];
-    if (paths[0] === paths[1]) throw new Error('duplicate');
+    const paths = files.map((file) => realpathSync(resolve(cwd, file)));
+    if (new Set(paths).size !== paths.length) throw new Error('duplicate');
     return paths;
   } catch {
-    throw new UsageError(
-      'two distinct readable QA storage states are required',
-      'provision separate maker and player sessions',
-    );
+    throw new UsageError('distinct readable QA storage states are required', 'provision each account its own session');
   }
 }
 
@@ -109,7 +114,7 @@ export function validMatchEvidence(value: MatchEvidence): boolean {
     first.from !== first.to &&
     first.from === second.from &&
     first.to === second.to &&
-    value.ended.length === 2 &&
+    value.ended.length > 0 &&
     value.ended.every((ended) => ended === true),
   );
 }

@@ -8,6 +8,7 @@ const sets = {
   gameplay: { layout: 'tap' as const, kind: 'pointer' as const, buttons: [], pointer },
   map: { layout: 'tap' as const, kind: 'pointer' as const, buttons: [], pointer: menuPointer },
   menu: { layout: 'tap' as const, buttons: [] },
+  walk: { layout: 'stick' as const, stick: 'move', touchEvents: true, buttons: [] },
 };
 
 function fixture() {
@@ -56,6 +57,16 @@ it('retains non-pointer controls and yields any later pointer layout while text 
   controls.set({ layout: 'map' });
   expect(love.pointer()).toBe(menuPointer);
   expect(set).toHaveBeenLastCalledWith({ layout: 'map' });
+  dispose();
+});
+
+it('yields a stick layout whose touches the host forwards, so the text field gets trusted taps', () => {
+  const { set, controls, love, dispose } = fixture();
+  controls.set({ layout: 'walk' });
+  love.setTextInputActive(true);
+  love.setTextInputActive(false);
+  expect(set.mock.calls).toEqual([[{ layout: 'walk' }], [{ layout: 'none' }], [{ layout: 'walk' }]]);
+  expect(love.pointer()).toBeUndefined();
   dispose();
 });
 

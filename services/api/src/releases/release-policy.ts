@@ -23,7 +23,7 @@ export async function requireReleasePolicy(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   artifactPath: string,
-  game: ReleasePolicy,
+  game: ReleasePolicy & Pick<typeof schema.games.$inferSelect, 'githubPath'>,
   paidApisAllowed?: boolean,
 ): Promise<void> {
   const integrations = await scanBuild(artifactPath);
@@ -40,7 +40,11 @@ export async function requireReleasePolicy(
     }));
     throw new ReleaseError('rights', 422, { rights });
   }
-  const rights = await runtime.checkRights(artifactPath, privateDelivery ? 'private' : game.repoVisibility);
+  const rights = await runtime.checkRights(
+    artifactPath,
+    privateDelivery ? 'private' : game.repoVisibility,
+    game.githubPath,
+  );
   if (rights.length) throw new ReleaseError('rights', 422, { rights });
 }
 
