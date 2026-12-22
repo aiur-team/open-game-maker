@@ -173,6 +173,25 @@ it('says a game without a plan has no build order yet, once it knows that', asyn
   expect(screen.queryByText(/unavailable/)).toBeNull();
 });
 
+it('says it is loading, not nothing, while the connection is lost before the plan is read', async () => {
+  vi.mocked(api).mockResolvedValueOnce(plan('queued'));
+  const client = new QueryClient();
+  // Activity's other views have read the list already.
+  client.setQueryData(['build-order-features', 'owner', 'game'], listed);
+  onlineManager.setOnline(false);
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText('Loading…')).toBeVisible();
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+  expect(await screen.findByRole('button', { name: /First playable/ })).toBeVisible();
+});
+
 it('shows the one parked task of a plan, without an empty path', async () => {
   vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('planned'));
   // The plan's own status has no "parked", so the live state says it.

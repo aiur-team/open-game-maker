@@ -34,12 +34,13 @@ export function useBuildOrder(
     refetchInterval: live && off ? 30_000 : false,
   });
   const parsed = order.data && !order.isError ? parseBuildOrder(order.data) : undefined;
+  // Offline, a read waits without loading or failing, and Build order must not call that an empty plan or show nothing.
+  const waiting = features.isPending || (Boolean(feature) && order.isPending);
   return {
     available,
     feature,
     document: parsed?.ok ? parsed.document : undefined,
-    // Offline, the first read waits without loading or failing, and Build order must not call that an empty plan.
-    loading: features.isLoading || order.isLoading || (plan && features.isPending),
+    loading: plan ? waiting : features.isLoading || order.isLoading,
     error: features.isError || order.isError || parsed?.ok === false,
     retry: () => void (features.isError ? features.refetch() : order.refetch()),
   };

@@ -74,7 +74,7 @@ const ownDetail = (plan: object, title = 'First playable: light five fireflies')
   timeline: [],
   plan,
 });
-const whileOff = (detail: () => Response) =>
+const whileOff = (detail: () => Response | Promise<Response>) =>
   vi.fn(async (url: RequestInfo | URL) => {
     if (String(url).includes('/workflow')) return Response.json({ workflow: null, source: 'off' });
     if (String(url).includes('/timeline')) return Response.json({ timeline: [], source: 'off' });
@@ -121,18 +121,23 @@ it('says a typed request once, though it is also its own scope and acceptance', 
 });
 
 it('reports a task it could not read, then retries it', async () => {
+  let answer!: (response: Response) => void;
+  const retried = new Promise<Response>((resolve) => {
+    answer = resolve;
+  });
   let attempts = 0;
   vi.stubGlobal(
     'fetch',
     whileOff(() =>
-      ++attempts === 1
-        ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 })
-        : Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }),
+      ++attempts === 1 ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 }) : retried,
     ),
   );
   view(new QueryClient());
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
   fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
+  // The error is gone and the answer is not here yet, so the tab would otherwise be empty.
+  expect(await screen.findByText('Loading workflow…')).toBeVisible();
+  answer(Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }));
   expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
   // The API sends this rather than guess when it reads the ticket and not its labels; Build order says the same.
   expect(screen.getByText('Status unknown')).toBeVisible();

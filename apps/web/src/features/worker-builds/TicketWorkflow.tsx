@@ -81,14 +81,15 @@ export function TicketWorkflow({
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
   // With aiur off no workflow is recorded, so the ticket's own detail says what it asks for and where it stands (#3661).
   const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
-  const own = useQuery({
+  const taskRead = useQuery({
     ...options,
     enabled: options.enabled && off,
     queryKey: ['ticket-workflow-task', creatorId, gameId, ticket, activity, viewId],
     queryFn: ({ signal }) => api<TicketDetailView>(`${base}/detail${query}`, { signal }),
     refetchInterval: 30_000,
   });
-  const task = off && own.isFetchedAfterMount && own.isSuccess ? own.data : undefined;
+  const task = off && taskRead.isFetchedAfterMount && taskRead.isSuccess ? taskRead.data : undefined;
+  const taskFailed = off && taskRead.isFetchedAfterMount && taskRead.isError;
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
   // aiur records the timeline: while it is off there is none to show, which is not the same as no activity.
   const timelineOff = history?.length === 0 && detail.data?.source === 'off';
@@ -97,7 +98,7 @@ export function TicketWorkflow({
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
       <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {(!workflow.isFetchedAfterMount || (off && !own.isFetchedAfterMount)) && (
+      {(!workflow.isFetchedAfterMount || (off && !task && !taskFailed)) && (
         <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…
         </div>
@@ -110,10 +111,10 @@ export function TicketWorkflow({
           </GlassButton>
         </div>
       )}
-      {off && own.isFetchedAfterMount && own.isError && (
+      {taskFailed && (
         <div className="workflow-state state-error ogm-glass-pane pane state-message" role="alert">
           <p>Could not load this ticket.</p>
-          <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void own.refetch()}>
+          <GlassButton size="sm" className="btn sm" aria-label="Retry ticket" onClick={() => void taskRead.refetch()}>
             Retry
           </GlassButton>
         </div>
