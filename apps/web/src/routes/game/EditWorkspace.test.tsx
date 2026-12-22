@@ -228,6 +228,7 @@ it('opens chat and the map chooser from the panel navigation', () => {
         <button onClick={navigation.chat}>Panel chat</button>
         <button onClick={navigation.openChat}>Open asset draft</button>
         <button onClick={navigation.map}>Panel map</button>
+        <output>{navigation.chatDisabledReason}</output>
       </>
     );
   }
@@ -252,6 +253,7 @@ it('opens chat and the map chooser from the panel navigation', () => {
   expect(map).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByText('Panel chat'));
   rerender(workspace('Agent edits are only available on the main version.'));
+  expect(screen.getByRole('status')).toHaveTextContent('Agent edits are only available on the main version.');
   fireEvent.click(screen.getByText('Open asset draft'));
   expect(screen.getByText('Conversation')).not.toBeVisible();
   rerender(workspace());

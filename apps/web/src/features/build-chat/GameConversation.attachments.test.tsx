@@ -6,8 +6,10 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
 import { queryClient } from '../../app/query';
+import { agentsStartText } from '../energy/LimitReached';
 import { resetChatAssetDrafts } from './asset-draft';
 import { GameConversation } from './GameConversation';
+import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { enterComposerText } from './composer.testing';
 import type { GameConversationTurn } from './useGameConversation';
 
@@ -181,7 +183,14 @@ it('moves text and picture to the thread while uploading and replaces the local 
   expect(screen.queryByRole('status', { name: 'Thinking…' })).toBeNull();
 });
 
-it('restores the exact message and file when the delayed send is refused by the owner-only policy', async () => {
+it.each([
+  ['by the owner-only policy', new ApiError(403, { error: 'conversation_owner_only' }), OWNER_ONLY_CHAT],
+  [
+    'at a limit',
+    new ApiError(429, { error: 'rate_limited', details: { resetsAt: at } }),
+    `Message limit reached. You can write again ${agentsStartText(at)}.`,
+  ],
+])('restores the exact message and file when the delayed send is refused %s', async (_, refusal, line) => {
   // jsdom has no DataTransfer constructor, which the composer uses to populate the native file picker.
   vi.stubGlobal(
     'DataTransfer',
@@ -193,8 +202,9 @@ it('restores the exact message and file when the delayed send is refused by the 
   try {
     const { composer, chip, original, file, attachment, posts, uploads, sending, settle } =
       await sendImageWithReplyPending();
-    await settle(new ApiError(403, { error: 'conversation_owner_only' }));
+    await settle(refusal);
     expect(await sending).toBe(false);
+    expect(screen.getByText(line)).toHaveAttribute('role', 'alert');
     expect(composer.value).toBe(original);
     await waitFor(() => expect(composer.attachments).toEqual([{ name: file.name, file }]));
     expect(composer.attachments[0]).toBe(attachment);
@@ -224,7 +234,14 @@ it('re-uploads a refused attachment ID and retries the same message from the thr
   expect(uploads).toEqual([file, file]);
 });
 
-it('restores the editable original draft and tags when the server rejects the picture itself', async () => {
+it.each([
+  ['the server rejects the picture itself', new ApiError(422, { error: 'invalid_image' }), 'Message not sent.'],
+  [
+    'the picture limit is reached',
+    new ApiError(429, { error: 'conversation_upload_limit' }),
+    'Picture limit reached. Try again later.',
+  ],
+])('restores the editable original draft and tags when %s', async (_, refusal, line) => {
   vi.stubGlobal(
     'DataTransfer',
     class {
@@ -255,10 +272,11 @@ it('restores the editable original draft and tags when the server rejects the pi
     expect(composer.value).toBe('');
     expect(screen.getByRole('img', { name: file.name })).toHaveAttribute('src', 'blob:local-preview');
     await act(async () => {
-      rejectUpload(new ApiError(422, { error: 'invalid_image' }));
+      rejectUpload(refusal);
       await sending;
     });
     expect(await sending).toBe(false);
+    expect(screen.getByRole('alert')).toHaveTextContent(line);
     expect(composer.value).toBe(original);
     expect(composer.disabled).toBe(false);
     await waitFor(() => expect(composer.attachments).toEqual([{ name: file.name, file }]));

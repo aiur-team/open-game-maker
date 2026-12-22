@@ -16,6 +16,7 @@ import {
   editorRun,
   keepBefore,
   landed,
+  dropDraft,
   openEditor,
   plainReason,
   type EditorRun,
@@ -98,6 +99,7 @@ async function walkSize(run: EditorRun, boards: Boards | undefined, only?: strin
       reason: 'both change the game for its players; the check never presses them',
     });
   } finally {
+    await attempt(run, 'Editor', () => dropDraft(run));
     await leftAsFound(run, before);
   }
   return manifest.title;
@@ -157,7 +159,7 @@ function takeBackOnStop(run: EditorRun) {
     /* The page would save over this, and the requests below need its context: only the page closes first. */
     void run.page
       .close()
-      .then(() => run.api.takeBack(landed(run.saves)))
+      .then(() => Promise.all([run.api.takeBack(landed(run.saves)), dropDraft(run)]))
       .catch(() => run.log('could not put the design back; see before.json in the output folder'))
       .finally(() => process.exit(1));
   };

@@ -15,8 +15,8 @@ import { itemAttachment, type Item } from './cards';
 /** Puts assets and things into the next message and opens the chat. Nothing while the chat cannot change the game. */
 export function useAttach() {
   const { onAttachAssets, agentEditDisabledReason } = useEditorShell().editor;
-  const { openChat } = usePanelNavigation();
-  if (!onAttachAssets || agentEditDisabledReason) return undefined;
+  const { openChat, chatDisabledReason } = usePanelNavigation();
+  if (!onAttachAssets || agentEditDisabledReason || chatDisabledReason) return undefined;
   return (assets: readonly AssetBrowserItem[]) => {
     onAttachAssets(assets);
     openChat?.();

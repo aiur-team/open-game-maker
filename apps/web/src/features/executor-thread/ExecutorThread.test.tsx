@@ -277,7 +277,7 @@ describe('executor thread', () => {
       });
       act(() => speak.mock.calls[0]![2]!.onError?.('voice-unavailable'));
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Could not play the Executor reply. Read it in the conversation. (voice: speech_playback_voice-unavailable)',
+        'Could not play the Executor reply. Read it in the conversation.',
       );
       expect(composer).toHaveAttribute('data-live-call');
       expect(journal.getByText('Image kept')).toBeVisible();
@@ -370,7 +370,7 @@ describe('executor thread', () => {
     expect(composer.value).toBe('Ship it');
     expect(useThreadStore.getState().pointed).toBe(pointed);
     if (failure === 'unknown delivery')
-      expect(await screen.findByText(/message may have arrived.*executor_delivery_unknown/)).toBeVisible();
+      expect(await screen.findByText(/message may have arrived\. Check the thread before resending\.$/)).toBeVisible();
     await act(async () => expect(await composer.send()).toBe(true));
     /* The composer also reports the failed send to /voice/client-error; count only thread posts. */
     const posts = () => calls.filter((call) => call.method === 'POST' && call.url.endsWith('/thread/messages'));

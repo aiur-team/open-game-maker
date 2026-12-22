@@ -276,6 +276,19 @@ async function runEntries(folder: string, run: Run, first: boolean, workspace?: 
   return [begin, ...grouped(items), ...finish];
 }
 
+/** When the ticket's first run at or after `since` started, by the launcher's own clock; undefined before it has one. */
+export function createWorkerStartedAt(dir: string): (ref: WorkRef, since?: string) => Promise<string | undefined> {
+  return async (ref, since) => {
+    const starts: string[] = [];
+    for (const { folder } of await ticketFolders(dir, ref)) {
+      const files = await readdir(folder).catch(() => [] as string[]);
+      const table = (await readText(join(folder, 'runs.tsv'))) ?? '';
+      starts.push(...runsOf(files, table).map((run) => new Date(run.start).toISOString()));
+    }
+    return starts.sort().find((start) => !since || start >= since);
+  };
+}
+
 /**
  * Reads a ticket's run history from `dir` (the launcher's state folder): every run of every folder whose workspace is
  * this ticket, oldest first, in plain words. A missing or unreadable folder reads as no history.

@@ -6,8 +6,10 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { ApiError, type ApiInit } from '../../lib/api/client';
 import { queryClient } from '../../app/query';
+import { agentsStartText } from '../energy/LimitReached';
 import { chatWorkQueryKey } from './chat-work';
 import { GameConversation } from './GameConversation';
+import { OWNER_ONLY_CHAT } from './game-conversation-flag';
 import { enterComposerText } from './composer.testing';
 import { buildChatJob } from './test-fixtures';
 import type { GameConversationTurn } from './useGameConversation';
@@ -244,6 +246,43 @@ it("tells a collaborator that only the game's owner can chat, and keeps their dr
   expect(screen.queryByText('hi')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Retry message' })).not.toBeInTheDocument();
   expect(api.mock.calls.filter(([path]) => path.startsWith('/jobs'))).toEqual([]);
+});
+
+it('shows a finished task of somebody else as the owner’s chat, with nothing to press (#3791)', async () => {
+  api.mockRejectedValue(new ApiError(403, { error: 'conversation_owner_only' }));
+  render(<GameConversation gameId="g_1" branchId="main" taskJobId="j_1" viewerId="admin" title="Blobs" />);
+  expect(await screen.findByText(OWNER_ONLY_CHAT)).toHaveAttribute('role', 'alert');
+  expect(screen.queryByText(/could not load/u)).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry history' })).toBeNull();
+  expect(document.querySelector<ComposerElement>('aiur-composer')!.disabled).toBe(true);
+});
+
+it('says on the message why its retry is refused at a limit, until it goes through (#3791)', async () => {
+  const stored: GameConversationTurn = { ...answer, reply: null, repliedAt: null };
+  let refusal: ApiError | undefined = new ApiError(429, {
+    error: 'conversation_daily_limit',
+    details: { resetsAt: at },
+  });
+  api.mockImplementation(async (path, init) => {
+    if (init?.method !== 'POST')
+      return path.endsWith('after=0') ? { messages: [stored], nextAfter: 1 } : { messages: [], nextAfter: 1 };
+    if (refusal) throw refusal;
+    return answer;
+  });
+  render(<GameConversation gameId="g_1" branchId="main" viewerId="creator" title="Blobs" />);
+  const retry = () => screen.findByRole('button', { name: 'Retry message' });
+  const waiting = `Message limit reached. You can write again ${agentsStartText(at)}.`;
+  expect(await screen.findByText(/Message not confirmed\./u)).toBeVisible();
+  fireEvent.click(await retry());
+  expect((await screen.findByText(new RegExp(waiting, 'u'))).textContent).toBe(`${waiting} Retry message`);
+  expect(screen.queryByText(/Message not confirmed\./u)).toBeNull();
+  refusal = new ApiError(502, { error: 'conversation_reply_unavailable' });
+  fireEvent.click(await retry());
+  expect(await screen.findByText(/Message not confirmed\./u)).toBeVisible();
+  refusal = undefined;
+  fireEvent.click(await retry());
+  expect(await screen.findByText(answer.reply!)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Retry message' })).toBeNull();
 });
 
 it('keeps a stored turn visible when its retry is refused after the server saved it', async () => {
