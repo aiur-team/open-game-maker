@@ -12,9 +12,10 @@
 # deploy passes its mode explicitly; in normal mode the service release owns the hook.
 #
 # Items: QA sign-in session, catalogue browse, Blobs and Goblin Cellar play (owner, player, maker and admin roles in
-# iPhone WebKit and Android Chromium), chat replies as the QA maker on the Executor, editor and ticket surfaces, dictation and Talk in
+# iPhone WebKit and Android Chromium), chat replies as the QA maker on the Executor, editor, game menu, finished task,
+# ticket and New Game Talk surfaces, an editor reply slower than the public app's proxy allows, dictation and Talk in
 # Chromium and WebKit, two-way voice to the Executor when available, New Game preflight, and the release checklist cases that
-# have no check yet (create-edit-play, a delayed chat reply, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
+# have no check yet (create-edit-play, Blobs online after reconnect, first playable) as unchecked. Each writes logs/<item>.log; the report is
 # $OGM_QA_ROOT/mvp/<sha12>/report.md. A failing item comments on its open "MVP preview check fails: <item>" issue, or
 # files one (needs-triage, agent:parked). qa-hook.env may set OGM_QA_MVP_CHAT_TICKET, the QA ticket for ticket chat.
 # One report per SHA; a superseded run records skipped.log so it can still be replayed if the SHA is served again.
@@ -237,6 +238,11 @@ else
   qa_game=$(value qa OGM_QA_GAME_ID)
   if [[ -n $qa_game ]]; then
     check_chat chat-editor editor --sha "$sha" --game "$qa_game" --out "$evidence/chat-editor"
+    check_chat chat-game game --sha "$sha" --game "$qa_game" --out "$evidence/chat-game"
+    check_chat chat-delayed-reply editor --slow-reply --sha "$sha" --game "$qa_game" \
+      --out "$evidence/chat-delayed-reply"
+    check_chat chat-finished-task ticket --terminal-job latest --sha "$sha" --game "$qa_game" \
+      --out "$evidence/chat-finished-task"
     chat_ticket=$(value qa-hook OGM_QA_MVP_CHAT_TICKET)
     if [[ -n $chat_ticket ]]; then
       check_chat chat-ticket ticket --sha "$sha" --game "$qa_game" --ticket "$chat_ticket" \
@@ -245,9 +251,11 @@ else
       unchecked chat-ticket 'set OGM_QA_MVP_CHAT_TICKET in qa-hook.env to a running QA ticket'
     fi
   else
-    unchecked chat-editor 'no QA game; run ops/bin/ogm-qa-session'
-    unchecked chat-ticket 'no QA game; run ops/bin/ogm-qa-session'
+    for item in chat-editor chat-game chat-delayed-reply chat-finished-task chat-ticket; do
+      unchecked "$item" 'no QA game; run ops/bin/ogm-qa-session'
+    done
   fi
+  check_chat chat-new-game new-game --sha "$sha" --out "$evidence/chat-new-game"
   for browser in chromium webkit; do
     check "voice-$browser" plain $gm qa voice-e2e --browser "$browser" --origin "$origin" --sha "$sha" \
       --out "$evidence/voice-$browser"
@@ -258,7 +266,6 @@ else
   check new-game plain $gm qa new-game-e2e --preflight --sha "$sha"
   unchecked create-edit-play 'no automated create, edit and play check exists yet'
   # Release checklist cases with no automated check yet stay on the report as unverified, never as a pass.
-  unchecked chat-delayed-reply 'no check yet: a 27 s answer through the 26 s proxy recovers the same turn (#3257)'
   unchecked blobs-online 'no check yet: two accounts, attacks both ways after reconnect (#3379, #3424)'
   unchecked first-playable 'no check yet: a playable build after the planner finishes (#3256)'
   # Keep the existing MVP checks ahead of the potentially long all-game and catalogue sweeps. The supplemental

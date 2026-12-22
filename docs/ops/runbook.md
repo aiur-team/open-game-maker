@@ -788,9 +788,10 @@ operator seeded that QA code never marked. Then run `ops/bin/ogm-qa-session` and
 Each new automatic preview build (`ogm-web-preview ensure`) queues `ops/bin/ogm-qa-mvp <sha>` as the transient unit
 `ogm-qa-mvp-<sha12>` in `ogm-games.slice`, capped at 4 GB. It runs against the tailnet preview only and covers the QA
 session, catalogue browse, Blobs and Goblin Cellar play (iPhone WebKit and Android Chromium), chat replies on the
-Executor, editor and ticket surfaces, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
-and New Game preflight. Release checklist cases with no check yet (create, edit and play; a delayed chat reply; Blobs
-online after reconnect; the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
+Executor, editor, game menu, finished task, ticket and New Game Talk surfaces, an editor reply slower than the public
+app's 26-second proxy limit, dictation and Talk in Chromium and WebKit, two-way voice to the isolated Executor,
+and New Game preflight. Release checklist cases with no check yet (create, edit and play; Blobs online after reconnect;
+the first playable build) are listed as unchecked. Set `OGM_QA_MVP_CHAT_TICKET` in `qa-hook.env` to a running QA ticket
 for the ticket chat item.
 
 When auto-update is in preview-only mode (`OGM_PREVIEW_ONLY=1`), the same unit also runs
@@ -1128,19 +1129,28 @@ gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
-gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id>
+gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
+gm qa chat-e2e new-game --sha <deployed-sha>
+gm qa chat-e2e editor --slow-reply --sha <deployed-sha> --game <qa-game-id>
 ```
 
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
 the pinned Executor chat on Games, and the ticket conversation permalink in Activity. The game menu opens the same
 main-branch conversation as the editor. `--terminal-job` opens the actual completed, failed or cancelled Activity
 card, verifies the job belongs to the QA maker and game, and reopens that card after refresh. It checks the task's
-own conversation on its original branch, including jobs with no tracker issue. Each sends one question, waits up to
-60 seconds for the unique answer in its thread, and refreshes the
+own conversation on its original branch, including jobs with no tracker issue. `latest` picks the QA maker's newest
+finished job with no tracker issue and is unchecked when there is none. Each sends one question, waits up to
+60 seconds for the unique answer in the visible part of its thread, and refreshes the
 page to check that the question and answer persist. For game and ticket conversations, the work audit compares
 SQLite job IDs and tracker issues associated with the QA game before opening the chat and after recording it,
 including closed issues. An unexpected browser write, failed read, changed deployment or new work on the QA game
 fails the check. The standard post-deploy ticket fixture still checks message and image delivery.
+
+`new-game` opens Talk with no picks, waits for the agent's greeting, asks its question and checks that a refresh keeps
+the same conversation. It compares the QA maker's games, jobs and tickets, then closes the draft it opened. The
+`--slow-reply` check sends the question to the API 25 seconds after Send and gives the browser a 504 a second later, as
+the public app's proxy does to a slow answer. The reply must still reach the same turn, and the app must not call the
+message lost while the agent is answering.
 
 The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
 and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's

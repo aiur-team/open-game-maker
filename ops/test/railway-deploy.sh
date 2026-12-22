@@ -106,7 +106,7 @@ printf -- '- pass qa-session: -\n- fail catalogue: broken\n' | report "$sha2"
 run "$sha2"
 assert_eq 3 "$code" 'a failed MVP item is refused'
 assert_grep 'MVP item catalogue: fail' "$scratch/out"
-printf -- '- pass qa-session: -\n- unchecked blobs-play: host busy\n' | report "$sha2"
+printf -- '- pass qa-session: -\n- unchecked chat-delayed-reply: host busy\n' | report "$sha2"
 run "$sha2"
 assert_eq 3 "$code" 'an unchecked automated item is refused'
 [[ ! -e $calls ]] || fail 'a refused deploy called the CLI'
