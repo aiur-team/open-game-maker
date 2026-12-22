@@ -866,6 +866,8 @@ passed staging. `~/.config/ogm/env/*.env` stays the source of truth for settings
 - `ogm-status` has a `railway` section with this month's usage (`ogm-railway-deploy usage`) and the prod SHA.
 - `ops/bin/ogm-app-deploy <sha>` ships the app itself to Cloudflare Workers, by hand, after the API
   ([web deploy runbook](web-deploy.md#cloudflare-workers)).
+- `ops/bin/ogm-games-upload` copies every live game to Cloudflare, and `ops/bin/ogm-games-cdn-deploy <sha>` ships the
+  Worker that serves them, both by hand ([asset CDN](asset-cdn.md#published-games-from-the-cdn-3324)).
 
 Host setup, after Kevin installs the project token: put `OGM_RAILWAY_API_ORIGIN`, `OGM_RAILWAY_ROOMS_ORIGIN` and
 `OGM_RAILWAY_SMOKE_ROOM_ID` (a room the QA account owns on prod) in `railway.env`. Put the QA account's prod session
@@ -1159,8 +1161,9 @@ output folder holds the design as it was, should a machine crash in between. Thr
 the saves and their undos, the scenes that the check made stay deleted, and a catalogue pick and a rating each leave
 commits in the game's repository (the picked asset stays in its asset list). Use a QA game, not one that people play.
 
-On a map, a card goes onto the level and onto a map scene. The check makes a draft scene for each chip and deletes it
-again, so no scene of the game changes. A card can only stand in a scene when the game's checkout has its asset.
+On a map with scenes, a card goes onto a map scene, because the level may take no pieces where the game stands. The level
+itself is then "not covered". The check makes a draft scene for each chip and deletes it again, so no scene of the game
+changes. A card can only stand in a scene when the game's checkout has its asset.
 
 The game must open in the new editor by itself: the check sets no preview switch. A failure is the editor's or the
 check's to fix. What a game's manifest or the editor is known to lack is "not covered"

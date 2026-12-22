@@ -85,7 +85,10 @@ export async function signOut(expectedSessionId?: string): Promise<void> {
   navigate('/');
 }
 
-export type GitHubStatus = { connected: boolean; login?: string };
+/** `available: false`: this host has no way to connect an account yet. */
+export type GitHubStatus = { connected: boolean; login?: string; available?: false };
+
+export const GITHUB_UNAVAILABLE = 'Connecting GitHub isn’t available yet.';
 
 export function getGitHubStatus(): Promise<GitHubStatus> {
   return api<GitHubStatus>('/github/connection');

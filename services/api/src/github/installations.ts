@@ -44,6 +44,15 @@ export class CommitServiceInstallationLookup implements GitHubInstallationLookup
     return this.#login(response);
   }
 
+  async available(): Promise<boolean> {
+    const response = await this.#fetch(`${this.#baseUrl}/internal/installations/ownership`, {
+      headers: { authorization: `Bearer ${this.#token}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    const result = (await response.json().catch(() => null)) as { available?: unknown } | null;
+    return result?.available !== false;
+  }
+
   async #login(response: Response): Promise<string | null> {
     if (response.status === 404) return null;
     const result = (await response.json().catch(() => null)) as { login?: unknown; error?: unknown } | null;

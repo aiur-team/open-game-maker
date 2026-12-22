@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runInNewContext } from 'node:vm';
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const worker = readFileSync(resolve(process.cwd(), 'public/sw.js'), 'utf8');
 
@@ -13,9 +13,31 @@ describe('service worker shell', () => {
     expect(worker).toContain("ASSETS = 'ogm-assets'");
   });
 
-  it('preserves prototype caches while removing stale app caches', () => {
-    expect(worker).toContain("key.startsWith('ogm-')");
-    expect(worker).toContain("!key.startsWith('ogm-proto-')");
+  it("removes only an older app's code on an update, and keeps the games' files and the prototype's", async () => {
+    const store = readFileSync(resolve(process.cwd(), '../../packages/host/src/asset-cas.ts'), 'utf8');
+    const games = /CACHE_NAME = '([^']+)'/u.exec(store)![1]!;
+    const handlers = new Map<string, (event: unknown) => void>();
+    // Safari's storage sometimes never answers (#3844). The new worker takes over all the same.
+    const remove = vi.fn(() => new Promise(() => undefined));
+    const claim = vi.fn();
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    runInNewContext(worker, {
+      setTimeout,
+      self: {
+        addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler),
+        clients: { claim },
+      },
+      caches: {
+        keys: () =>
+          Promise.resolve(['ogm-1796900000', 'ogm-__BUILD__', 'ogm-assets', games, 'ogm-proto-assets', 'other']),
+        delete: remove,
+      },
+    });
+    handlers.get('activate')!({ waitUntil: () => undefined });
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(remove.mock.calls).toEqual([['ogm-1796900000']]);
+    expect(claim).toHaveBeenCalledOnce();
   });
 
   it('never handles API, auth, blob, or service-worker requests', () => {

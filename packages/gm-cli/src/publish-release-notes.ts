@@ -54,10 +54,12 @@ function correctedAtHead(git: ReleaseGit, head: string, file: string): boolean {
   }
 }
 
-function fromTitle(title: string, sha: string): ChangeNote | undefined {
+function fromTitle(title: string, sha: string, slug: string): ChangeNote | undefined {
   const number = /\s*\(#(\d+)\)\s*$/u.exec(title)?.[1];
   const raw = title.replace(/\s*\(#\d+\)\s*$/u, '').trim();
   if (!raw || /^(?:design: fold |restore: |automatic core bump)/iu.test(raw)) return undefined;
+  /* The app's own PR that made the game. */
+  if (new RegExp(`^(?:Add game|Fork \\S+ into) ${slug}$`, 'u').test(raw)) return undefined;
   const breaking =
     /^(?:feat|fix)(?:\([^)]*\))?!:/iu.test(raw) || /\b(?:breaking|incompatible save|new (?:game )?mode)\b/iu.test(raw);
   const feature = /^feat(?:\([^)]*\))?!?:/iu.test(raw) || /^(?:add|introduce|new|create)\b/iu.test(raw);
@@ -94,7 +96,7 @@ export function collectReleaseNotes(input: {
     'log',
     '--first-parent',
     '--reverse',
-    '--format=%H%x09%s',
+    '--format=%H%x09%cn%x09%s',
     boundary ? `${boundary}..${head}` : head,
     '--',
     ...paths,
@@ -114,7 +116,7 @@ export function collectReleaseNotes(input: {
   const prefix = `${metadataPath ? `${metadataPath}/` : ''}release-notes/`;
   let hasUnreleasedWorkerChanges = false;
   for (const line of commits.out.split('\n').filter(Boolean)) {
-    const [sha, subject = ''] = line.split('\t', 2);
+    const [sha, committer = '', subject = ''] = line.split('\t', 3);
     if (!sha || !/^[a-f0-9]{40}$/u.test(sha)) throw new CommandError('Invalid commit in release history.');
     const files = relevantFiles(git, sha, subject, repoPath, paths);
     if (files.every(({ path }) => isInternalReleasePath(path, repoPath) || isInternalReleasePath(path, metadataPath)))
@@ -151,14 +153,15 @@ export function collectReleaseNotes(input: {
         notes.push(note);
       } else notes[position] = note;
     }
-    if (!noteFiles.length) {
+    /* GitHub commits a merged PR. What the app commits itself, such as its asset locks, is only bookkeeping. */
+    if (!noteFiles.length && !committer.endsWith('[bot]')) {
       let title = subject;
       const merge = /^Merge pull request #(\d+) /u.exec(subject);
       if (merge) {
         const body = git(['show', '-s', '--format=%b', sha]);
         title = `${body.out.split('\n').find((part) => part.trim()) ?? ''} (#${merge[1]})`;
       }
-      const note = fromTitle(title, sha);
+      const note = fromTitle(title, sha, repoPath.split('/').at(-1)!);
       if (note) {
         if (input.ticket && workerCommits.has(sha)) direct.push(note);
         else if (input.requireClassified) unclassified.push(note);
