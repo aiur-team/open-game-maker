@@ -15,14 +15,13 @@ import {
   requiredReplayFailure,
   settledBaseline,
   startsInPlay,
-  stateInputChange,
   tapErrorTail,
   tapStateLine,
   updatePlayState,
   type PlayObservation,
   type PlayTraceEntry,
-  type StateSample,
 } from '../src/qa-play-check.js';
+import { stateInputChange, type StateSample } from '../src/qa-play-state.js';
 
 const booted: PlayTraceEntry[] = [
   { ms: 900, dir: 'window', t: 'hello', n: 1 },
