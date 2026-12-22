@@ -42,16 +42,22 @@ test('a game starts when the storage never answers', async ({ browser, browserNa
       }, call);
       const started = Date.now();
       await page.goto(`/g/${gameId}?mode=play&test=1`, { waitUntil: 'domcontentloaded' });
+      const frame = () => page.frames().find((found) => found.url().includes('/frame-bootstrap/'));
       const loaded = () =>
-        page
-          .frames()
-          .find((frame) => frame.url().includes('/frame-bootstrap/'))
+        frame()
           ?.evaluate(() => (globalThis as { loadedBytes?: number }).loadedBytes)
           .catch(() => undefined);
       await expect.poll(loaded, { message: `never answers: ${call}`, timeout: 25_000 }).toBe(game.loadedBytes);
       const asked = await page.evaluate(() => (globalThis as Asked).asked ?? 0);
       testInfo.annotations.push({ type: call, description: `${Date.now() - started} ms, asked ${asked} times` });
       expect(asked > 0).toBe(call !== 'nothing');
+      // The SDK waits for this answer before a game starts. A sandboxed frame is refused without asking the storage.
+      const answer = await frame()!.evaluate(() => {
+        const late = new Promise<string>((resolve) => setTimeout(() => resolve('no answer'), 2_000));
+        const persisted = navigator.storage?.persisted?.();
+        return persisted ? Promise.race([persisted.then(String, () => 'refused'), late]) : 'refused';
+      });
+      expect.soft(answer, 'the game frame asks for its storage').toBe('refused');
       await context.close();
     }
   } finally {
