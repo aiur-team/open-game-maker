@@ -13,7 +13,7 @@
   filter: saturate(var(--ogm-coming-soon-logo-saturation)) drop-shadow(0 6px 14px var(--shadow-color-strong));
 }
 
-/* Kevin, #3817: never New's purple. A quiet stone, from the app's own cream, that suits the grey art. */
+/* Kevin, ticket 3817: never New's purple. A quiet stone, from the app's own cream, that suits the grey art. */
 :root :is(.game-cover[data-coming-soon] > .game-new-badge, .game-loading-coming-soon, .live-coming-soon) {
   border-color: transparent;
   background: var(--ogm-coming-soon-tag);
