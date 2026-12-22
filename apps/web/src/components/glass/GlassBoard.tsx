@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ComponentPropsWithRef } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import './glass-board.css';
 import './glass-board-controls.css';
 
@@ -8,7 +8,7 @@ import './glass-board-controls.css';
  * canvas's glass.css). A board button is a plain button whose look comes only from those classes (`orb sm`, `row`,
  * `btn go lg`…).
  */
-export function GlassBoardButton({ type = 'button', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function GlassBoardButton({ type = 'button', ...props }: ComponentPropsWithRef<'button'>) {
   return <button type={type} {...props} />;
 }
 

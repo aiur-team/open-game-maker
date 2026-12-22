@@ -22,6 +22,9 @@ type PendingOperation = {
   timedOut?: boolean;
 };
 
+/** Told of the layout after each change to it, with the one before; without one where the layout went back by itself. */
+type ArenaListener = (layout: ArenaPlacement[], before?: ArenaPlacement[]) => void;
+
 export type ArenaControls = {
   active: boolean;
   selected?: string;
@@ -36,6 +39,9 @@ export type ArenaControls = {
   select(enemy: Enemy, asset?: string): void;
   /** Put the picked card down; the arena stays open. */
   disarm(): void;
+  /** Change the layout as one step, opening the arena where it is closed. False where it cannot change now. */
+  edit(change: (layout: ArenaPlacement[]) => ArenaPlacement[]): boolean;
+  watch(listener: ArenaListener): () => void;
   remove(id: string): void;
   play(): void;
   reset(): void;
@@ -73,6 +79,20 @@ function useHoldToReset(playing: boolean, menuOpen: boolean, reset: RefObject<()
   }, [playing, menuOpen, reset]);
 }
 
+/** Tells its listeners at once, not on the next render, so that they hear every change in order. */
+function useLayoutNews() {
+  const [news] = useState(() => {
+    const listeners = new Set<ArenaListener>();
+    const tell: ArenaListener = (layout, before) => listeners.forEach((listener) => listener(layout, before));
+    const watch: ArenaControls['watch'] = (listener) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    };
+    return { tell, watch };
+  });
+  return news;
+}
+
 /** Arena layouts live for the editor session; game data is copied, never interpreted by the host. */
 export function useArena(
   frame: GameFrameController | undefined,
@@ -106,6 +126,7 @@ export function useArena(
   const pendingOperations = useRef(new Map<string, PendingOperation>());
   /** The layout each sent change replaced, while the game can still refuse that change. */
   const replaced = useRef(new Map<string, ArenaPlacement[]>());
+  const { tell, watch } = useLayoutNews();
   const operationSequence = useRef(0);
   const recoverySequence = useRef(0);
   const operation = useRef<
@@ -161,6 +182,7 @@ export function useArena(
     setActive(false);
     setError(undefined);
     setLayout([]);
+    tell([]);
     setSelected(undefined);
     setArenaPlaying(false);
     setRecoveryRequired(false);
@@ -370,6 +392,7 @@ export function useArena(
     replaced.current.clear();
     state.layout = before;
     setLayout(before);
+    tell(before);
     if (state.playing || state.recoveryRequired) return;
     if (state.active) send('edit', before);
     else pushToast(UPDATE_FAILED);
@@ -393,14 +416,29 @@ export function useArena(
     }
     try {
       send('edit', next);
+      const before = current.current.layout;
       current.current.layout = next;
       setLayout(next);
+      if (next !== before) tell(next, before);
       if (!current.current.recoveryRequired) setError(undefined);
       return true;
     } catch {
       reportPlacementError(UPDATE_FAILED);
       return false;
     }
+  };
+  const edit: ArenaControls['edit'] = (change) => {
+    const state = current.current;
+    if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return false;
+    state.closing = false;
+    if (!state.active) {
+      state.arenaSession += 1;
+      state.frame.setMode('edit');
+      setPlaying(false);
+      state.active = true;
+      setActive(true);
+    }
+    return commit(change(state.layout));
   };
   const resetArena = () => {
     if (
@@ -448,19 +486,9 @@ export function useArena(
       current.current.selected = undefined;
       setSelected(undefined);
     },
-    remove(id) {
-      const state = current.current;
-      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
-      state.closing = false;
-      if (!state.active) {
-        state.arenaSession += 1;
-        state.frame.setMode('edit');
-        setPlaying(false);
-        state.active = true;
-        setActive(true);
-      }
-      commit(state.layout.filter((entry) => entry.id !== id));
-    },
+    edit,
+    watch,
+    remove: (id) => void edit((layout) => layout.filter((entry) => entry.id !== id)),
     play() {
       if (
         !current.current.frame ||
