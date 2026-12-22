@@ -63,6 +63,15 @@ function restrictedIn(manifest: AssetManifest | null, access: CatalogueAccess): 
     .map((entry) => String(entry?.id));
 }
 
+/** The folder that holds a registered game's asset lock: `ogm/` for a standalone overlay game. */
+export function lockDir(checkout: string, githubPath: string): string {
+  try {
+    return githubPath === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, githubPath);
+  } catch {
+    throw new HttpError(409, 'assets_lock_unreadable', 'invalid standalone game layout');
+  }
+}
+
 /** Checks the source and any live build against the audience they would reach when listed. */
 export function assertListable(audience: InstanceAudience, ...dirs: Array<string | undefined>): void {
   const access = catalogueAssetAccess(audience);
@@ -126,13 +135,7 @@ export function assertGameListable(
           ),
         )
         .get();
-  let source: string | undefined;
-  try {
-    if (checkout && game.githubPath !== null)
-      source = game.githubPath === '' ? (overlayDirectory(checkout) ?? checkout) : join(checkout, game.githubPath);
-  } catch {
-    throw new HttpError(409, 'assets_lock_unreadable', 'invalid standalone game layout');
-  }
+  const source = checkout && game.githubPath !== null ? lockDir(checkout, game.githubPath) : undefined;
   assertListable(config.instanceAudience, source, live?.artifactPath, legacy?.artifactPath);
 }
 
