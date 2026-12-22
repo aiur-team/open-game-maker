@@ -106,6 +106,10 @@ it.each([
 
 describe('refusals', () => {
   const monsters = arena().subcategories[0]!;
+  const withPicture = (thumbnail: string) => {
+    const items = [{ id: 'slime', label: 'Slime', thumbnail }];
+    return [{ ...arena(), subcategories: [{ ...monsters, items }] }];
+  };
   const withFields = (fields: unknown[]) => [{ ...arena(), subcategories: [{ ...monsters, fields }] }];
 
   it.each([
@@ -115,6 +119,7 @@ describe('refusals', () => {
     ['a default of the wrong type', withFields([{ id: 'x', label: 'X', kind: 'toggle', default: 1 }]), '0.default: '],
     ['an unknown subcategory kind', [{ ...arena(), subcategories: [{ ...monsters, kind: 'list' }] }], '0.kind: '],
     ['a screenshot outside the build', [{ ...arena(), screenshot: 'https://example.com/a.png' }], '0.screenshot: '],
+    ['a card’s picture outside the build', withPicture('/etc/slime.png'), 'items.0.thumbnail: '],
     ['a category with nothing in it', [{ ...arena(), subcategories: [] }], '0.subcategories: '],
     [
       'an unstable action id',
