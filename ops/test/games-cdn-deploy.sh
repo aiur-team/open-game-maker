@@ -68,12 +68,18 @@ run() {
   set -e
 }
 expect() { assert_eq "$1" "$code" "$2: $(cat "$scratch/out")"; }
-node "$test_dir/fixtures/fake-cloudflare.mjs" "$scratch/api.json" > "$scratch/api.out" &
-api_pid=$!
-for _ in {1..50}; do [[ -s $scratch/api.out ]] && break; sleep 0.1; done
-CLOUDFLARE_API_BASE_URL=$(cat "$scratch/api.out")
-export CLOUDFLARE_API_BASE_URL
-api() { jq -r "$1" "$scratch/api.json"; }
+# account <name>: a new, empty Cloudflare account.
+account() {
+  [[ -z $api_pid ]] || kill "$api_pid"
+  state=$scratch/$1.json
+  node "$test_dir/fixtures/fake-cloudflare.mjs" "$state" > "$scratch/$1.out" &
+  api_pid=$!
+  for _ in {1..50}; do [[ -s $scratch/$1.out ]] && break; sleep 0.1; done
+  CLOUDFLARE_API_BASE_URL=$(cat "$scratch/$1.out")
+  export CLOUDFLARE_API_BASE_URL
+}
+account api
+api() { jq -r "$1" "$state"; }
 live() { api '.versions[.live].tag'; }
 
 # Refused before anything is sent.
@@ -100,6 +106,14 @@ expect 3 'a SHA off main'
 OGM_WORKERS_TOKEN_FILE=$scratch/none run "$sha1" --dry-run
 expect 0 'the dry run'
 assert_eq 'https://127.0.0.1 secret https://app.prod.example ' "$(cat "$scratch/checks")" 'the dry run checks the local runtime'
+
+echo "OGM_CLOUDFLARE_ACCOUNT_ID=$(printf 'f%.0s' {1..32})" > "$scratch/nameless"
+sed -i.bak "/ACCOUNT_ID/{r $scratch/nameless
+d}" "$OGM_ENV_DIR/web.env"
+run "$sha1"
+expect 1 'an account that does not say its workers.dev name'
+assert_not_grep 'uploaded' "$scratch/out"
+mv "$OGM_ENV_DIR/web.env.bak" "$OGM_ENV_DIR/web.env"
 
 # The first deploy creates the Worker, then checks the version on its own address with every live game, then switches.
 run "$sha1"
@@ -163,4 +177,17 @@ done
 run domain off
 expect 0 'the address off'
 assert_eq '[]' "$(api '.domains | tostring')" 'no address left'
+
+# A Worker somebody made by hand, with no test addresses: the deploy turns those on, keeps its other address, and never
+# offers to go back to it.
+account by-hand
+script=$CLOUDFLARE_API_BASE_URL/accounts/0123456789abcdef0123456789abcdef/workers/scripts/ogm-games-cdn
+curl -sf -X PUT "$script" -F 'metadata={"bindings":[]};type=application/json' > /dev/null
+curl -sf -X POST "$script/subdomain" -d '{"enabled":true,"previews_enabled":false}' > /dev/null
+run "$sha2"
+expect 0 'a Worker made by hand'
+[[ $(live) == "${sha2:0:12}-"* ]] || fail "live is $(live)"
+assert_eq '{"enabled":true,"previews_enabled":true}' "$(api '.addresses | tostring')" 'its addresses'
+run rollback
+expect 2 'nothing to go back to after a Worker made by hand'
 echo 'games-cdn-deploy: ok'

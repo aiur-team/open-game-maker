@@ -153,9 +153,11 @@ sed -i "s/set-by-ogm-games-cdn-deploy/$bucket/" "$worker/wrangler.toml"
 origins=$app_origin
 if [[ $mode == deploy ]]; then
   live_games
-  # Each version of the app has its own address too, below the account's workers.dev name; a game must show there as well.
+  # A game must also show in each version of the app and in a rehearsal of it. Those have an address below the account's
+  # workers.dev name.
   subdomain=$(cloudflare GET subdomain | jq -r '.result.subdomain // empty' 2> /dev/null)
-  [[ -z $subdomain ]] || origins="$app_origin https://*.$subdomain.workers.dev"
+  [[ -n $subdomain ]] || { say "Cloudflare did not say the account's workers.dev name; nothing changed"; finish 1; }
+  origins="$app_origin https://*.$subdomain.workers.dev"
 fi
 short=${sha:0:12}-$(printf '%s\n' "$secret" "$bucket" "$origins" | sha256sum | cut -c1-6)
 bundle=(--var "APP_ORIGINS:$origins")
@@ -169,6 +171,11 @@ if [[ $mode == dry-run ]]; then
 fi
 
 stop_if_live
+if ((!first)); then
+  # The check needs an address for each version. A Worker that was made by hand can have those turned off.
+  addresses=$(cloudflare GET "scripts/$name/subdomain" | jq -c '.result | select(.previews_enabled == false) | .previews_enabled = true')
+  [[ -z $addresses ]] || cloudflare POST "scripts/$name/subdomain" "$addresses" > /dev/null
+fi
 SECRET=$secret jq -n '{PLAY_TOKEN_SECRET: env.SECRET}' > "$work/secrets.json"
 # Without the last option wrangler creates a bucket whose name it does not find.
 upload_version "${bundle[@]}" --secrets-file "$work/secrets.json" --no-experimental-provision
