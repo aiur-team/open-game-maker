@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 
 import type { AgreedScope } from '@ogm/contracts';
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
 import { DRAFT_TTL_MS, gameDrafts } from '../../src/new-game/drafts.js';
+import { migratedDb } from '../migrated-db.js';
 
 const at = new Date('2026-11-20T12:00:00.000Z');
 const creatorId = 'u_87000000-0000-4000-8000-000000000001';
@@ -13,8 +14,7 @@ const agreedFixture = JSON.parse(
 ) as AgreedScope;
 
 function setup() {
-  const { sqlite, db } = openDb(':memory:');
-  migrate({ sqlite });
+  const { sqlite, db } = migratedDb();
   return { sqlite, db };
 }
 
