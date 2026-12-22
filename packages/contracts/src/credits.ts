@@ -133,6 +133,82 @@ export function creditsFromLock(lock: Pick<AssetsLock, 'assets'>, code: readonly
   ]);
 }
 
+/** SPDX ids that read as a code. Any other id is shown as it is written, so no licence can drop out. */
+const LICENSE_NAMES: Record<string, string> = {
+  '0BSD': 'BSD Zero Clause License',
+  'Apache-2.0': 'Apache License 2.0',
+  'CC0-1.0': 'CC0',
+  'GPL-2.0-only': 'GNU GPL 2.0',
+  'GPL-3.0-only': 'GNU GPL 3.0',
+  ISC: 'ISC License',
+  'MPL-2.0': 'Mozilla Public License 2.0',
+  'OFL-1.1': 'SIL Open Font License',
+  'OGA-BY-3.0': 'OGA-BY 3.0',
+  Zlib: 'zlib License',
+};
+
+/** The public licences of an SPDX expression in words. Our own `LicenseRef-` ids tell a player nothing: no name. */
+function licenseName(expression: string): string | undefined {
+  const names = expression
+    .replace(/[()]/g, '')
+    .split(/ (?:AND|OR) /)
+    .filter((id) => !id.startsWith('LicenseRef-'))
+    .map((id) => LICENSE_NAMES[id] ?? id.replace(/^CC-([A-Z-]+)-([\d.]+)$/, 'CC $1 $2'));
+  return names.join(', ') || undefined;
+}
+
+/**
+ * `gm assets variant` credits a derivative as `<game>:derived:<pack>+<pack>`, and one made from a derivative repeats the
+ * prefix. These are the packs it all came from.
+ */
+const derivedFrom = ({ pack }: CreditPack) =>
+  pack.includes(':derived:') ? pack.split('+').map((id) => id.replace(/^.*:derived:/, '')) : [];
+
+const packName = (id: string) =>
+  id
+    .split('-')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+
+/** One entry on a game's credits page. */
+export interface CreditRow {
+  pack: string;
+  title: string;
+  /** What the pack gave the game, such as "3D models" or "music". */
+  role: string;
+  url?: string;
+  maker?: string;
+  license?: string;
+}
+
+/**
+ * The packs as a player reads them, by role and title. A changed pack is left out when every pack it came from has its
+ * own entry with the same maker, licence and source, so no credit a licence asks for is lost.
+ */
+export function creditRows(packs: readonly CreditPack[]): CreditRow[] {
+  const listed = new Map(packs.map((pack) => [pack.pack, pack]));
+  const roles = new Map(packs.map((pack) => [pack.pack, new Set(pack.contributes)]));
+  for (const pack of packs) {
+    const originals = derivedFrom(pack).map((id) => listed.get(id));
+    const repeats = (original: CreditPack | undefined) =>
+      original?.attribution === pack.attribution &&
+      original.license === pack.license &&
+      (pack.source.url ?? original.source.url) === original.source.url;
+    if (originals.length === 0 || !originals.every(repeats)) continue;
+    for (const original of originals) pack.contributes?.forEach((role) => roles.get(original!.pack)?.add(role));
+    roles.delete(pack.pack);
+  }
+  return packs
+    .filter((pack) => roles.has(pack.pack))
+    .map((pack) => {
+      const title = derivedFrom(pack).map(packName).join(', ') || pack.title;
+      const maker = pack.attribution === 'none required' || pack.attribution === title ? undefined : pack.attribution;
+      const role = [...roles.get(pack.pack)!].sort().join(' · ');
+      return { pack: pack.pack, title, role, url: pack.source.url, maker, license: licenseName(pack.license) };
+    })
+    .sort((left, right) => left.role.localeCompare(right.role) || left.title.localeCompare(right.title));
+}
+
 /** Markdown checked into game repos and refreshed from the lock on every build. */
 export function renderCredits(lock: Pick<AssetsLock, 'assets'>, code: readonly CodeCredit[] = []): string {
   const markdownText = (value: string): string =>

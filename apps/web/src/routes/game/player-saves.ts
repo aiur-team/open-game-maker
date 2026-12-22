@@ -20,6 +20,7 @@ import {
   boundedRead,
   IMPORTED_SAVE_READ_TIMEOUT_MS,
   listImportedSaveSlots,
+  readCloudRevision,
   readImportedCloudRevision,
   type SaveManifest,
 } from './save-read';
@@ -40,6 +41,9 @@ function saveOrder(save: SaveData<unknown>): SaveOrder | undefined {
     : undefined;
 }
 
+/** Said at every start and failed upload until the player chooses. */
+export const SAVE_CONFLICT = 'Device and cloud saves differ. Choose one: Menu > More > Saves';
+
 /** The player's account-bound outbox. Each upload reacquires the ordinary play lease before replay. */
 export class PlayerSaves {
   readonly localFirst = true;
@@ -58,6 +62,7 @@ export class PlayerSaves {
   private checkpointBarrier: Promise<void> = Promise.resolve();
   private notifiedOffline = false;
   private manifest?: SaveManifest;
+  private keepsCopies = false;
   private releaseId?: string;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
@@ -80,19 +85,31 @@ export class PlayerSaves {
         return recovery ? listImportedSaveSlots(this.scope, query) : this.cloudList(query);
       },
       readCloud: (revision) => readImportedCloudRevision(this.scope, this.requireRecoveryManifest(), revision),
+      replaceCloud: () =>
+        this.manifest?.importedSave
+          ? undefined
+          : { read: (revision) => readCloudRevision(this.scope, revision), write: this.replaceCloud },
     });
   }
 
+  /** Imported games always offer their copies. Others do while two saves need a choice or a copy of one is kept. */
   get recovery(): SaveRecoveryApi | undefined {
-    return this.manifest?.importedSave === undefined ? undefined : this.recoveryState;
+    return this.manifest && (this.manifest.importedSave || this.keepsCopies) ? this.recoveryState : undefined;
   }
+
+  private readonly replaceCloud = (save: SaveData<unknown>, headRevision: number) =>
+    this.write(this.scope.gameId, 'auto', save, headRevision, {
+      branch: this.scope.branch,
+      buildId: this.scope.buildId,
+      releaseId: this.releaseId,
+    });
 
   resetRecoverySession(): void {
     this.recoveryState.resetSession();
   }
 
   private requireRecoveryManifest(): SaveManifest {
-    if (this.closed || this.suspended || !this.manifest?.importedSave) throw new Error('save recovery unavailable');
+    if (this.closed || this.suspended || !this.manifest) throw new Error('save recovery unavailable');
     return this.manifest;
   }
 
@@ -118,7 +135,10 @@ export class PlayerSaves {
             pushToast('Saved on this device; waiting to sync');
           } else if (state === 'saved_cloud') this.notifiedOffline = false;
           else if (state === 'quota') pushToast('Save storage is full');
-          else if (state === 'conflict') pushToast('A local save conflicts with the cloud copy');
+          else if (state === 'conflict') {
+            this.keepsCopies = true;
+            pushToast(SAVE_CONFLICT);
+          }
         },
       });
     });
@@ -155,7 +175,9 @@ export class PlayerSaves {
   }
 
   async local(slotId: SaveSlotId) {
-    const local = await (await this.client()).loadLocal(slotId, undefined, false);
+    const client = await this.client();
+    const local = await client.loadLocal(slotId, undefined, false);
+    if (!this.manifest?.importedSave && (await client.recoveryCopies('auto')).length > 0) this.keepsCopies = true;
     if (local) this.prepared.set(slotId, { save: local.save, revision: local.headRevision, local: true });
     else this.prepared.delete(slotId);
     return local;

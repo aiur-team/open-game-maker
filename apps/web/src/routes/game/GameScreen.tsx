@@ -115,6 +115,7 @@ import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
 import { useLoadingAudio } from './use-loading-audio';
 import { useGamePreferenceActions } from './game-preferences';
+import { useFreshStartAfterEditor, useLastEdit } from './after-editor';
 import { useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { PlayFailure } from './PlayFailure';
@@ -364,7 +365,6 @@ export function GameScreen({
   const frameCapture = useRef<
     { frame: GameFrameController; permit?: string; scenario?: { name: string; seed?: number } } | undefined
   >(undefined);
-  const frameMountedInEditor = useRef<GameFrameController | undefined>(undefined);
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
     [gameId],
@@ -582,6 +582,7 @@ export function GameScreen({
     canRestart: verified && mode === 'play' && !wantsEdit && !scenePreviewActive && !freshStart,
     onRestart: () => setFrameAttempt((attempt) => attempt + 1),
     onRestored: () => {
+      resetAway();
       if (document.visibilityState === 'hidden') return;
       suppressMenuStart.current = true;
       awayHold.current = menuOpenRef.current = false;
@@ -589,19 +590,12 @@ export function GameScreen({
       setMenuOpen(false);
     },
   });
-  const needsImportedSaveRestore =
-    mode === 'play' &&
-    roomId === undefined &&
-    !freshStart &&
-    frameScope.saves !== undefined &&
-    frameController !== undefined &&
-    frameMountedInEditor.current === frameController &&
-    frameState.manifest?.saves === true &&
-    frameState.manifest.importedSave !== undefined;
-  useLayoutEffect(() => {
-    // An editor frame booted without a player save. Restore it on a fresh play frame before attaching the HUD.
-    if (needsImportedSaveRestore) setFrameAttempt((attempt) => attempt + 1);
-  }, [needsImportedSaveRestore]);
+  const { frameUsedInEditor, needsSaveRestore } = useFreshStartAfterEditor({
+    mode,
+    frame: frameController,
+    keepsSaves: !isolatedPlay && !roomId && !!frameScope.saves && frameState.manifest?.saves === true,
+    setFrameAttempt,
+  });
   const shippedDesign = useQuery({
     queryKey: ['build-design', gameId, runningBuildId],
     queryFn: () => getBuildDesign(gameId, runningBuildId!),
@@ -1142,7 +1136,7 @@ export function GameScreen({
       return;
     }
     if (otherBuild && linkedSnapshot === undefined) return;
-    const snapshot = linkedSnapshot ?? restartSnapshot(frameSnapshot, editorShell && sessionStore?.getState());
+    const snapshot = linkedSnapshot ?? restartSnapshot(frameSnapshot, (mode === 'play' || editorShell) && lastEdit());
     if (snapshot === undefined) return;
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
@@ -1265,7 +1259,7 @@ export function GameScreen({
     cancelRecovery?: () => void,
   ) => {
     if (mode === 'edit') {
-      frameMountedInEditor.current = controller;
+      frameUsedInEditor.current = controller;
       controller.setEditorMusicMuted?.(true, loadGameSettings(gameId));
     }
     frameRef.current = controller;
@@ -1297,7 +1291,7 @@ export function GameScreen({
       setSceneFrame((current) => (current?.frame === controller ? undefined : current));
       if (frameCapture.current?.frame === controller) frameCapture.current = undefined;
       setMountedFrame((current) => (current?.controller === controller ? undefined : current));
-      if (frameMountedInEditor.current === controller) frameMountedInEditor.current = undefined;
+      if (frameUsedInEditor.current === controller) frameUsedInEditor.current = undefined;
     };
   };
 
@@ -1508,6 +1502,7 @@ export function GameScreen({
     frameRef,
     setAdopted,
   });
+  const lastEdit = useLastEdit(sessionStore, gameId, branch);
 
   const propertyBaseline = useEditorBaseline(
     gameId,
@@ -1977,7 +1972,7 @@ export function GameScreen({
 
   const hudShown =
     mode === 'play' &&
-    !needsImportedSaveRestore &&
+    !needsSaveRestore &&
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     frameSnapshot !== undefined;
