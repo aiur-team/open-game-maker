@@ -52,7 +52,7 @@ function workspaceDirs(root) {
   return dirs;
 }
 
-function workspacePackages(root) {
+export function workspacePackages(root) {
   const packages = new Map();
   for (const dir of workspaceDirs(root)) {
     const manifest = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8'));

@@ -5279,6 +5279,7 @@
                         "additionalProperties": {}
                       }
                     },
+                    "editorCategories": {},
                     "id": {
                       "type": "string",
                       "minLength": 1,
@@ -5664,21 +5665,21 @@
                                   "properties": {
                                     "touchEvents": {
                                       "const": true
-                                    }
+                                    },
+                                    "pointer": {}
                                   },
                                   "required": [
-                                    "touchEvents"
+                                    "touchEvents",
+                                    "pointer"
                                   ]
                                 },
                                 "then": {
                                   "properties": {
-                                    "pointer": {},
                                     "kind": {
                                       "const": "pointer"
                                     }
                                   },
                                   "required": [
-                                    "pointer",
                                     "kind"
                                   ]
                                 }
