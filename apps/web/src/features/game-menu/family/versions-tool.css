@@ -3,7 +3,9 @@
 .mf.mf-panel:has(.mf-versions-list) {
   min-height: min(492px, calc(100svh - 20px - var(--safe-b)));
   max-height: min(492px, calc(100svh - 20px - var(--safe-b)));
-  margin-top: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
+}
+.mf-shade:has(.mf-versions-list) > .mf-lead {
+  flex-basis: max(10px, calc((100svh - 492px - var(--safe-b)) / 2));
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .mf .mf-vis {

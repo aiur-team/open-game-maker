@@ -17,6 +17,7 @@ import { ReReviewCheckbox } from '../../features/worker-builds/ReReviewCheckbox'
 import { commandChoice } from '../../features/worker-builds/decision-choice';
 import { TicketConversation } from '../../features/worker-builds/TicketConversation';
 import { TicketScenes } from '../../features/worker-builds/TicketScenes';
+import { apiMediaProps } from '../../lib/api/origin';
 import { useSession } from '../../lib/api/session';
 import { rememberScopedAnswer } from '../../features/worker-builds/useAnsweredReviews';
 import { reviewTitle } from './title';
@@ -185,7 +186,7 @@ export function PictureReview({
                 disabled={editingDisabled}
                 onClick={() => select(option.id)}
               >
-                <img src={option.media.url} alt="" />
+                <img {...apiMediaProps(option.media.url)} alt="" />
               </GlassChoice>
             );
           })}
