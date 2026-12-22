@@ -28,12 +28,9 @@ export function onOtherAccount(tell: () => void): void {
 }
 
 export function readDraft(scene: string, schemaVersion: number): SceneDraft | undefined {
-  const key = keyOf(scene);
   try {
-    const draft = JSON.parse(localStorage.getItem(key) ?? 'null') as SceneDraft | null;
-    if (draft?.saved.schemaVersion !== schemaVersion) return undefined;
-    own.add(key);
-    return draft;
+    const draft = JSON.parse(localStorage.getItem(keyOf(scene)) ?? 'null') as SceneDraft | null;
+    return draft?.saved.schemaVersion === schemaVersion ? draft : undefined;
   } catch {
     return undefined;
   }
@@ -44,8 +41,8 @@ export function keepDraft(scene: string, draft: SceneDraft | undefined): void {
   const key = keyOf(scene);
   try {
     if (draft && account) {
-      localStorage.setItem(key, JSON.stringify(draft));
       own.add(key);
+      localStorage.setItem(key, JSON.stringify(draft));
     } else if (own.delete(key)) {
       localStorage.removeItem(key);
     }

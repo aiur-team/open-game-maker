@@ -25,6 +25,12 @@ const doc = (torches: number, schemaVersion = 1) =>
 let account: string;
 let head: { rev: number; torches: number };
 
+const refuse = (): never => {
+  throw new DOMException('No storage', 'QuotaExceededError');
+};
+/** The browser takes nothing more, and still has what it took before. */
+const full = (): void => void vi.spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
+
 /** The editor in a new page: its modules start again, and the browser's storage is still there. */
 async function openPage(game = 'game', scene = 'hall') {
   vi.resetModules();
@@ -76,9 +82,15 @@ it('opens the unsaved steps in the next page, on the revision they started from'
   expect(api.saveEditorScene.mock.calls).toEqual([['game', 'hall', { baseRev: 1, doc: doc(3), label: 'Map maker' }]]);
 });
 
-it.each(['save', 'undo'] as const)('ends the draft after %s', async (end) => {
+it.each([
+  ['save', () => undefined],
+  ['undo', () => undefined],
+  ['save', full],
+] as const)('ends the draft after %s', async (end, storage) => {
   (await openPage()).draw(3);
+  storage();
   const next = await openPage();
+  expect(next.torches()).toBe(3);
   await next[end]();
   expect(next.saved()).toBe(true);
   expect(localStorage).toHaveLength(0);
@@ -116,12 +128,10 @@ it('leaves the draft of another tab alone', async () => {
 });
 
 it.each([
-  ['full', () => vi.spyOn(Storage.prototype, 'setItem')],
-  ['blocked', () => vi.spyOn(window, 'localStorage', 'get')],
+  ['full', full],
+  ['blocked', (): void => void vi.spyOn(window, 'localStorage', 'get').mockImplementation(refuse)],
 ])('paints and saves with a %s storage', async (_, storage) => {
-  storage().mockImplementation(() => {
-    throw new DOMException('No storage', 'QuotaExceededError');
-  });
+  storage();
   const page = await openPage();
   page.draw(2);
   expect([page.torches(), page.saved()]).toEqual([2, false]);
