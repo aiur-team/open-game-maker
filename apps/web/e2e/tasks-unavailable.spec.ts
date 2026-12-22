@@ -20,7 +20,7 @@ for (const [when, answer, messages] of [
     await page.route('**/api/v1/me/tasks', answer);
     await page.goto('/all?test&menu=reviews');
     const panel = page.getByRole('dialog', { name: 'Tasks' });
-    await expect(panel).toBeVisible();
-    await expect(panel.getByText('Loading tasks…')).toBeHidden();
+    // The panel is finished: it says that something failed, or that there are no tasks.
+    await expect(panel.locator('.task-message').first()).toBeVisible();
     await expect(panel.getByText('Could not load tasks')).toHaveCount(messages);
   });
