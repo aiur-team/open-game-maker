@@ -26,12 +26,6 @@ import { configureOwnedDataFrame, ownedDataFrameAllowed, type OwnedDataFrameLaun
 import { navigateFrameAssets, type FrameCdnOptions } from './owned-data-authenticated.js';
 import { liveEditFrameControls, type LiveEditFrame } from './live-edit.js';
 
-/**
- * The browser downloads the frame's runtime by itself, so nobody sees whether its bytes still arrive. Its 902 KB take
- * 36 s at 200 kbit/s, and 72 s while the loading music shares the connection.
- */
-const RUNTIME_TIMEOUT_MS = 90_000;
-
 type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
@@ -94,7 +88,7 @@ export type GameFrameOptions = GameFrameSource & { [K in keyof FrameCdnOptions]:
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
-  /** Bytes of the game's files arrived: the connection is alive, however slow it is. */
+  /** Bytes of the runtime or of the game's files arrived: the connection is alive, however slow it is. */
   onAssetProgress?: () => void;
   onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
@@ -314,8 +308,6 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       return;
     }
     if (observedInput(event, overlay)) return;
-    if (authenticated && event.data?.type === 'ogm.frame.page')
-      return bridge.noteAuthenticatedBootProgress(RUNTIME_TIMEOUT_MS);
     if (typeof event.data !== 'object' || event.data === null || event.data.type !== 'ogm.frame.ready.v2') return;
     if (sdkSignalsFrame === undefined) pendingObservedFrame = true;
     else if (!sdkSignalsFrame) firstFrame();

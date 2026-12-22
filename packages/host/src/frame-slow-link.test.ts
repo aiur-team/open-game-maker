@@ -41,31 +41,15 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const pageArrives = (source: MessageEventSource | null = frame.iframe.contentWindow, origin = 'null') =>
-  window.dispatchEvent(new MessageEvent('message', { data: { type: 'ogm.frame.page' }, origin, source }));
-
-it('gives up after thirty seconds when the frame page never arrives', async () => {
-  // Only this frame can say so: another window with the same message changes nothing.
-  pageArrives(window);
-  pageArrives(frame.iframe.contentWindow, 'https://games.test');
+it('gives up after thirty seconds in which nothing arrives', async () => {
   await vi.advanceTimersByTimeAsync(29_999);
   expect(onError).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(onError).toHaveBeenCalledWith(gaveUp);
 });
 
-// The browser downloads the runtime out of sight: 902 KB took 36 s at 200 kbit/s, and no game ever opened (#3767).
-it('gives a runtime that nobody can watch ninety seconds, then gives up', async () => {
-  await vi.advanceTimersByTimeAsync(2_000);
-  pageArrives();
-  await vi.advanceTimersByTimeAsync(89_999);
-  expect(onError).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(1);
-  expect(onError).toHaveBeenCalledWith(gaveUp);
-});
-
+// On a slow phone a game takes minutes to arrive, and no game ever opened there (#3767).
 it('tells the app about every sign of life and gives up thirty seconds after the last one', async () => {
-  pageArrives();
   for (let seconds = 0; seconds < 100; seconds += 20) {
     await vi.advanceTimersByTimeAsync(20_000);
     bytesArrive();

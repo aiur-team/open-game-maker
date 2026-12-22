@@ -135,6 +135,27 @@ test('Space held is Hand on desktop', async ({ page }, { project }) => {
   expect(await selected()).toEqual([brute]);
 });
 
+test('what is typed in the chat stays in the chat, with a thing selected', async ({ page }, { project }) => {
+  test.skip(project.name === 'phone', 'a phone has no keys');
+  const hand = await creator(page, false);
+  const { brute, layout, selected } = await placed(page, hand);
+  await hand.tap(await cell(page, 2, 4));
+  await expect.poll(selected).toEqual([brute]);
+  const box = page.locator('aiur-composer textarea').filter({ visible: true });
+  await box.click();
+  await page.keyboard.type('Paint the brute red');
+  await page.keyboard.press('Backspace');
+  await expect(box).toHaveValue('Paint the brute re');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(box).toHaveValue('Paint the brute red');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('Delete');
+  await expect(box).toHaveValue('aint the brute red');
+  await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true');
+  expect(await layout()).toEqual(BOTH);
+  expect(await selected()).toEqual([brute]);
+});
+
 test('a keyboard and a controller reach all four tools', async ({ page }, { project }) => {
   test.skip(project.name === 'phone', 'the same on both');
   await page.addInitScript(() => {

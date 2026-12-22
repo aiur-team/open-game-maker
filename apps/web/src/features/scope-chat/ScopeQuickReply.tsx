@@ -87,9 +87,7 @@ export function ScopeQuickReply({
 
   return (
     <>
-      <GlassChatMessage className="talk-message msg a" tone="agent" id={label}>
-        {command.question}
-      </GlassChatMessage>
+      <GlassChatMessage className="talk-message msg a" tone="agent" id={label} text={command.question} />
       {canAnswer && command.status === 'open' && command.decision_id ? (
         <div className="talk-replies" role="group" aria-labelledby={label}>
           {command.options.map((option) => (
