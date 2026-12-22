@@ -53,7 +53,6 @@ for (const { name, path, header } of [
       await page.route('**/api/catalog/assets?kind=font&*', (route) =>
         route.fulfill({
           json: {
-            // Enough to scroll the list's columns on the widest screen.
             assets: Array.from({ length: 120 }, (_, index) => ({
               id: `font-${index}`,
               title: `Font ${index}`,

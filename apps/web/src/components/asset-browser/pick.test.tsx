@@ -4,6 +4,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { AssetBrowser } from './AssetBrowser';
+import { resetLocalReviewDrafts } from './local-reviews';
 
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'creator' } }, isPending: false }),
@@ -28,17 +29,27 @@ type Request = { allowed?: { ids: string[] }; editorKind?: string; editorRig?: s
 
 afterEach(() => {
   cleanup();
+  resetLocalReviewDrafts();
   vi.unstubAllGlobals();
 });
 
-/** A game that approved the first three tracks, and the catalogue behind it. */
-function open(props: Partial<ComponentProps<typeof AssetBrowser>>, assets = catalogue) {
+/** A game that approved the first three tracks, and the catalogue behind it. `save` runs before a thumb is saved. */
+function open(
+  props: Partial<ComponentProps<typeof AssetBrowser>>,
+  assets = catalogue,
+  save: () => Promise<void> = async () => {},
+) {
   const approved = new Set(assets.slice(0, 3).map(({ id }) => id));
   const browsed: Request[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const body = init?.body ? (JSON.parse(String(init.body)) as Request & { ids?: string[] }) : {};
+      if (body.ids) await save();
+      if (input.endsWith('/allowlist/dislikes')) {
+        for (const id of body.ids ?? []) approved.delete(id);
+        return Response.json({ ok: true });
+      }
       if (input.endsWith('/allowlist')) {
         for (const id of body.ids ?? []) approved.add(id);
         return Response.json({ assets: [...approved].map((id) => ({ id })) });
@@ -142,11 +153,11 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
 
 it('browses all assets by genre, and picks one only after the game allows it', async () => {
   const { browsed, names } = open({});
-  await screen.findByRole('group', { name: 'dungeon album' });
-  fireEvent.click(button('All assets'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Fantasy, 4 assets' }));
+  await browseAll();
   expect(browsed.find(({ allowed }) => !allowed)?.results).toBeUndefined();
-  fireEvent.click(await screen.findByRole('button', { name: /Select not-approved/u }));
+  fireEvent.click(await screen.findByRole('button', { name: /Select enemy-ahead/u }));
+  expect(button('Add to Floors')).toBeEnabled();
+  fireEvent.click(button('Select not-approved'));
   expect(button('Add to Floors')).toBeDisabled();
   // The bar has one check: it applies a thumb that was just chosen, and then fills the slot.
   fireEvent.click(button('Thumbs up on the selection'));
@@ -155,6 +166,96 @@ it('browses all assets by genre, and picks one only after the game allows it', a
   await waitFor(() => expect(button('Add to Floors')).toBeEnabled());
   expect(screen.queryByRole('button', { name: 'Apply to the selection' })).toBeNull();
   expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(button('Add to Floors'));
+  expect(names()).toEqual([['enemy-ahead', 'not-approved']]);
+});
+
+it('drops an asset it dislikes, so that asset cannot go in the slot', async () => {
+  const { names } = open({});
+  fireEvent.click(await screen.findByRole('button', { name: 'Select enemy-ahead' }));
+  fireEvent.click(button('Thumbs down on the selection'));
+  fireEvent.click(button('Apply to the selection'));
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Asset selection' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select enemy-ahead' })).toBeNull());
+  expect(names()).toEqual([]);
+});
+
+/** Opens the genre folder that also holds the track this game has not approved. */
+async function browseAll() {
+  await screen.findByRole('group', { name: 'dungeon album' });
+  fireEvent.click(button('All assets'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Fantasy, 4 assets' }));
+}
+
+it('keeps a thumb that changed while the one before it was being saved', async () => {
+  let saved = () => {};
+  const { names } = open({}, catalogue, () => new Promise((resolve) => (saved = resolve)));
+  await browseAll();
+  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  fireEvent.click(button('Thumbs up on the selection'));
+  fireEvent.click(button('Apply to the selection'));
+  await waitFor(() => expect(button('Apply to the selection')).toBeDisabled());
+  fireEvent.click(button('Thumbs down on the selection'));
+  saved();
+  // The check still applies the thumb that shows; it must not turn into the one that fills the slot.
+  await waitFor(() => expect(button('Apply to the selection')).toBeEnabled());
+  expect(button('Thumbs down on the selection')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
+  expect(names()).toEqual([]);
+});
+
+it('keeps the selection and its thumb when saving fails, so the check works again', async () => {
+  const save = vi.fn(async () => {}).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  open({}, catalogue, save);
+  await browseAll();
+  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  fireEvent.click(button('Thumbs up on the selection'));
+  fireEvent.click(button('Apply to the selection'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not update the game assets. Try again.');
+  expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(button('Apply to the selection'));
+  await waitFor(() => expect(button('Add to Floors')).toBeEnabled());
+});
+
+it('gives the check back to the slot when a thumb returns to what the game already has', async () => {
+  const { names } = open({});
+  fireEvent.click(await screen.findByRole('button', { name: 'Select enemy-ahead' }));
+  fireEvent.click(button('Thumbs down on the selection'));
+  expect(screen.queryByRole('button', { name: 'Add to Floors' })).toBeNull();
+  fireEvent.click(button('Thumbs up on the selection'));
+  fireEvent.click(button('Add to Floors'));
+  expect(names()).toEqual([['enemy-ahead']]);
+});
+
+it('does not carry a thumb over to the asset that takes the place of another', async () => {
+  const onPick = vi.fn();
+  open({ pick: { label: 'Use for Boss floor', single: true, onPick } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Select dark-whispers' }));
+  fireEvent.click(button('Thumbs down on the selection'));
+  fireEvent.click(button('Select enemy-ahead'));
+  expect(button('Thumbs down on the selection')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('Use for Boss floor'));
+  expect(onPick.mock.calls).toEqual([[[expect.objectContaining({ id: 'enemy-ahead' })]]]);
+});
+
+it('ignores the thumbs that wait in the same game to be sent to the chat', async () => {
+  open({ pick: undefined, onAttach: vi.fn() });
+  await browseAll();
+  fireEvent.click(await screen.findByRole('button', { name: 'Review not-approved' }));
+  const dialog = screen.getByRole('dialog', { name: 'not-approved' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Thumbs up' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+  expect(await screen.findByRole('button', { name: 'Send 1 review to the agent' })).toBeVisible();
+  cleanup();
+
+  const { names } = open({});
+  await browseAll();
+  fireEvent.click(await screen.findByRole('button', { name: 'Select not-approved' }));
+  // The game has not allowed it yet, so the slot must still offer that.
+  expect(button('Thumbs up on the selection')).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(button('Thumbs up on the selection'));
+  fireEvent.click(button('Apply to the selection'));
+  await waitFor(() => expect(button('Add to Floors')).toBeEnabled());
   fireEvent.click(button('Add to Floors'));
   expect(names()).toEqual([['not-approved']]);
 });

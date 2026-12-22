@@ -181,9 +181,9 @@ export function AssetBrowser({
       setCamera(undefined);
     }
   }
-  // The editor's picks sheet unmounts on close; its unsent reviews wait for it under the game.
+  // The editor's picks sheet unmounts on close; its unsent reviews wait for it under the game. A slot can't send them.
   const local = useLocalReviews(
-    reviewDraftKey ?? (surface === 'picks' && game ? `picks:${game.id}` : undefined),
+    reviewDraftKey ?? (surface === 'picks' && game && !pick ? `picks:${game.id}` : undefined),
     reviewLimit,
   );
   const { reviews, sending: sendingReviews } = local;
@@ -364,7 +364,8 @@ export function AssetBrowser({
       ]);
       // What was just allowed for a slot still has to go in it.
       if (!pick || action === 'dislike') selection.drop(items);
-      selection.setVote(undefined);
+      // A thumb that changed while this one was being saved still has to be applied.
+      selection.setVote((vote) => (vote === (action === 'allow' ? 'want' : 'avoid') ? undefined : vote));
       setNotice(action === 'allow' ? 'Allowed for this game' : 'Marked as disliked');
       if (action === 'allow') onApproved?.();
     },
@@ -736,8 +737,8 @@ export function AssetBrowser({
       onRestore={canRate ? (items) => rating.mutate({ action: 'allow', items }) : undefined}
       onAttach={attachPicks && ((items) => void attachPicks(items))}
       pick={
-        // A thumb that was just chosen comes first: the bar has one check, and it applies that.
-        pick && selection.vote === undefined
+        // A new thumb comes first: the bar has one check, and it applies that.
+        pick && selectionVote === selectionReview?.vote
           ? { ...pick, disabled: !canPick, onPick: (items) => setNotice(pick.onPick(items) ?? '') }
           : undefined
       }
