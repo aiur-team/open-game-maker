@@ -32,12 +32,31 @@ describe('publish rights check', () => {
   it('runs the documented gm command in the artifact directory', async () => {
     const run = vi.fn<RightsRunner>(async () => ({ code: 0, stdout: '', stderr: '' }));
 
-    await expect(checkPublishRights('/artifacts/build', 'public', run)).resolves.toEqual([]);
+    await expect(checkPublishRights('/artifacts/build', 'public', 'games/castle-game', run)).resolves.toEqual([]);
     expect(run).toHaveBeenCalledWith({
       cwd: '/artifacts/build',
-      args: ['check', 'assets', '--publish', '--artifact', '--repo-visibility', 'public', '--json'],
+      args: [
+        'check',
+        'assets',
+        '--publish',
+        '--artifact',
+        '--repo-visibility',
+        'public',
+        '--game',
+        'castle-game',
+        '--json',
+      ],
     });
   });
+
+  it.each([null, undefined, '', 'castle-game', 'games/a/b', 'games/--artifact'])(
+    'names no game for path %j',
+    async (path) => {
+      const run = vi.fn<RightsRunner>(async () => ({ code: 0, stdout: '', stderr: '' }));
+      await checkPublishRights('/artifacts/build', 'private', path, run);
+      expect(run.mock.calls[0]![0].args).not.toContain('--game');
+    },
+  );
 
   it('maps an exit-one verdict to rights reasons', async () => {
     const run: RightsRunner = async () => ({
@@ -46,7 +65,7 @@ describe('publish rights check', () => {
       stderr: '',
     });
 
-    await expect(checkPublishRights('/artifacts/build', 'private', run)).resolves.toEqual([
+    await expect(checkPublishRights('/artifacts/build', 'private', null, run)).resolves.toEqual([
       { code: 'rights', detail: 'not redistributable' },
     ]);
   });
@@ -55,8 +74,8 @@ describe('publish rights check', () => {
     [{ code: 1, stdout: 'not-json', stderr: '' }, /invalid gm rights result/],
     [{ code: 2, stdout: '', stderr: 'gm failed' }, /gm failed/],
   ] as const)('rejects unusable checker output', async (result, message) => {
-    await expect(checkPublishRights('/artifacts/build', 'public', async () => result)).rejects.toThrow(message);
-    await expect(checkPublishRights('/artifacts/build', 'public', async () => result)).rejects.toBeInstanceOf(
+    await expect(checkPublishRights('/artifacts/build', 'public', null, async () => result)).rejects.toThrow(message);
+    await expect(checkPublishRights('/artifacts/build', 'public', null, async () => result)).rejects.toBeInstanceOf(
       RightsCheckUnavailable,
     );
   });

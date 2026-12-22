@@ -10,7 +10,7 @@ import { profileChecks } from '../../look/profile-check.js';
 import { parityCheck } from '../../look/parity-check.js';
 import { removedProfileKeys } from '../../look/profile-history.js';
 import { SCOPE, sha256, trackedTargetMatches, visualInputs, type Scope } from '../../look/scope.js';
-import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
+import { gameDir, gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { STILL } from '../shot/index.js';
 
 /** One line of `.gm-mock/looks.jsonl`, appended by gm-image-mock's `request-mock.py --kind look`. */
@@ -588,7 +588,7 @@ export const command: GmCommand = {
             selectedPaths.add(evidence.path);
             try {
               const candidate = resolve(root, evidence.path);
-              if (relative(game, candidate).startsWith('..') || !STILL.test(basename(candidate)))
+              if (relative(gameDir(ctx.cwd, root), candidate).startsWith('..') || !STILL.test(basename(candidate)))
                 throw new Error('invalid still path');
               const image = Buffer.from(evidence.image, 'base64');
               const last = evidence.answer.trimEnd().split('\n').at(-1) ?? '';

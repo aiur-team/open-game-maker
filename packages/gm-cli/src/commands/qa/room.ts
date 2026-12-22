@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
-import { gameDir, workspaceRoot } from '../../outbox.js';
+import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { buildUrl, outDir, outFlag, readJourneyFlag, urlFlag, withBrowser } from '../../qa.js';
 import { hostedBuild } from '../../qa-hosted.js';
 
@@ -78,7 +78,7 @@ export const command: GmCommand = {
       const script = scenarioScript();
       const blocker = localRoomBlocker(script);
       if (blocker) throw new UsageError(blocker, 'gm qa room --url <build> --journey <room.json>');
-      const game = gameDir(ctx.cwd, workspaceRoot(ctx.cwd));
+      const game = gameMetadataDir(ctx.cwd, workspaceRoot(ctx.cwd));
       const out = resolve(dir, 'room-local');
       const child = spawnSync(
         process.execPath,

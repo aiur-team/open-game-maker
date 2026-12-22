@@ -1,0 +1,308 @@
+/* Editor v2's drawer, right panel and cards (ticket 3013), from docs/design/ux-canvas/project/: editor-v2.css (layout),
+   glass.css 49 (.strong), catalogue.css 9 (.gb.on) and 23-30 (.tiles .tile), asset-browser.css 10-17 (.ab-crumbs
+   .ab-facets), 98-101 (.ab-navrow .ab-tools) and 181-182 (.ab-cell). The root is glass-editor-board.css. */
+
+/* Bottom drawer (portrait), over the pinned chat */
+.ev .pane.strong {
+  background: var(--glass-fill-strong);
+}
+.ev .stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0 12px calc(var(--safe-b) + 24px + var(--edit-chat-height, 52px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 6;
+}
+.ev .drawer {
+  border-radius: 26px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px;
+  overflow: hidden;
+  /* On a short phone it ends under the bar's two rows and the folded tools' orb. */
+  max-height: min(560px, calc(100cqh - var(--safe-t) - 190px - var(--safe-b) - 24px - var(--edit-chat-height, 52px)));
+}
+/* An open tool nav is never under the drawer: the drawer scrolls instead. */
+.ev[data-size='portrait'][data-tools='open'] .drawer {
+  max-height: calc(100cqh - var(--safe-t) - 374px - var(--safe-b) - 24px - var(--edit-chat-height, 52px));
+}
+/* A swipe up or down on these folds the drawer; sideways still scrolls the chips. */
+.ev .drawer :is(.grab, .ab-navrow, .chiprow) {
+  touch-action: pan-x;
+}
+.ev .grab {
+  align-self: center;
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--catalogue-flag-handle);
+  margin: 2px 0 4px;
+  flex: none;
+}
+.ev .ab-navrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+  flex: none;
+}
+.ev .ab-navrow .ab-crumbs {
+  flex: 1;
+  min-width: 0;
+}
+.ev .ab-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px 0 8px;
+  min-height: 44px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.ev .ab-crumbs::-webkit-scrollbar {
+  display: none;
+}
+.ev .ab-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  white-space: nowrap;
+  flex: none;
+}
+.ev .ab-crumb[aria-current='page'] {
+  background: var(--editor-art-3);
+}
+.ev .ab-crumbs .sep {
+  color: var(--editor-art-4);
+  flex: none;
+}
+.ev .ab-tools {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.ev .ab-tools .gb {
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+}
+.ev .ab-facets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.ev .ab-facets .gb {
+  height: 36px;
+  padding: 0 12px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+  flex: none;
+}
+.ev :is(.ab-facets, .chiprow, .ab-tools) .gb[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--acc) 26%, var(--catalogue-control-fill));
+  color: var(--ogm-component-white);
+  box-shadow:
+    var(--soft),
+    inset 0 0 0 2px var(--acc);
+}
+.ev .chiprow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 10px 0;
+  flex: none;
+}
+.ev .chiprow .ab-facets {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 0;
+  padding-right: 4px;
+}
+.ev .scr {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ev .scr.fade {
+  padding-bottom: 44px;
+  -webkit-mask-image: var(--editor-art-12);
+  mask-image: var(--editor-art-12);
+}
+
+/* Right panel (landscape, desktop) and its strip */
+.ev .rp {
+  position: absolute;
+  z-index: 5;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0 12px;
+  overflow: hidden;
+}
+.ev[data-size='landscape'] .rp {
+  right: max(8px, var(--safe-r));
+  top: calc(var(--safe-t) + 62px);
+  bottom: calc(var(--safe-b) + 20px + var(--edit-chat-height, 52px));
+  width: 300px;
+}
+.ev[data-size='desktop'] .rp {
+  right: max(16px, var(--safe-r));
+  top: calc(var(--safe-t) + 84px);
+  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+  width: 400px;
+}
+/* The *Landscape boards: 340px for rows of controls or tracks, 360px for what a test tries. */
+.ev[data-size='landscape']:is([data-shows='settings'], [data-shows='properties'], [data-shows='sound']) .rp {
+  width: 340px;
+}
+.ev[data-size='landscape'][data-shows='test'] .rp {
+  width: 360px;
+}
+.ev .rp .sect {
+  border-top: 1px solid var(--rule);
+  margin-top: 4px;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ev .rp .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 0 16px;
+}
+.ev .rp .hd .h3 {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ev .strip {
+  position: absolute;
+  z-index: 5;
+  right: max(8px, var(--safe-r));
+  top: calc(var(--safe-t) + 62px);
+  width: 56px;
+  padding: 6px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-height: calc(100cqh - var(--safe-t) - 62px - var(--safe-b) - 20px - var(--edit-chat-height, 52px));
+}
+.ev[data-size='desktop'] .strip {
+  right: max(16px, var(--safe-r));
+  top: calc(var(--safe-t) + 84px);
+  max-height: calc(100cqh - var(--safe-t) - 100px - var(--safe-b) - 16px - var(--edit-chat-height, 52px));
+}
+.ev .strip .pick {
+  width: 40px;
+  height: 38px;
+}
+.ev .strip .navx {
+  height: 30px;
+}
+
+/* Cards and rows a slot lays out */
+.ev .tiles {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px;
+}
+.ev .tiles.tray {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ev .tiles.grid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ev .ab-cell {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ev .ab-cell > .tile {
+  width: 100%;
+}
+.ev .tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  min-width: 0;
+}
+.ev .tile .im {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--night-2);
+  border: 1px solid;
+  border-color: var(--editor-art-8);
+  box-shadow: var(--editor-art-5);
+}
+.ev .tile .im img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ev .tile .im img.mdl {
+  object-fit: contain;
+  transform: scale(1.1);
+}
+.ev .tile .im .more {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--acc);
+}
+.ev .tile[aria-pressed='true'] .im {
+  box-shadow:
+    0 0 0 3px var(--acc),
+    var(--editor-art-5);
+  background: color-mix(in srgb, var(--acc) 20%, var(--night-2));
+}
+.ev .tile .nm {
+  font: 700 calc(13px * var(--ogm-text-scale, 1))/1.2 var(--body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+.ev .tray .tile .nm {
+  white-space: normal;
+  line-height: 1.15;
+  min-height: 30px;
+}
+.ev .set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+}
