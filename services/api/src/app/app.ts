@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 import { browserCors } from './browser-cors.js';
 import { notFound, onError } from './errors.js';
 import { maintenanceGate } from './maintenance.js';
-import { principalMiddleware } from './principal.js';
+import { makersOnly, principalMiddleware } from './principal.js';
 import type { ApiBindings, AppDeps } from './types.js';
 
 export { HttpError } from './errors.js';
@@ -60,6 +60,8 @@ export function createApp(deps: AppDeps): Hono<ApiBindings> {
     });
   });
   app.use(browserCors(), maintenanceGate(deps.sqlite), principalMiddleware());
+  // Here and not in each route, so a new catalogue route follows the same rule.
+  app.use('/api/catalog/*', makersOnly());
   app.onError(onError);
   app.notFound(notFound);
 
