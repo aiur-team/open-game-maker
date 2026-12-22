@@ -1248,10 +1248,7 @@ describe('GameScreen', () => {
 
       const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
       const body = JSON.parse(String(report?.body));
-      expect(body).toMatchObject({
-        buildHash: 'build',
-        captures: [{ label: 'Now', image }, {}, {}, { label: '−15 s' }],
-      });
+      expect(body).toMatchObject({ buildHash: 'build', captures: [{ label: 'Now', image }, {}, {}, { image }] });
       expect(body.text).toContain('\nbuild build\n');
       expect(replacement.captureSave).not.toHaveBeenCalled();
     } finally {
