@@ -35,6 +35,8 @@ import {
   type ChatRow,
 } from './store.js';
 import { createChatHub, formatChatFrame, type ChatHub } from './stream.js';
+import { answerTask } from '../game-conversation/task-turns.js';
+import { requireMeteredDispatch } from '../gameplay/policy.js';
 import { getNarrationRenderer } from '../narration/render.js';
 import { acceptDraftMessage } from '../new-game/draft-turns.js';
 import { authorizeChatJobAccess } from './authorization.js';
@@ -286,6 +288,7 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     const runtime = getChatRuntime(deps);
     if (!allow(runtime.posts, job.jobId, POSTS_PER_MINUTE)) throw new HttpError(429, 'rate_limited');
+    requireMeteredDispatch(c);
 
     const { row, attachments } = deps.sqlite.transaction(() => {
       requireDraftChatOpen(deps.db, job.jobId);
@@ -327,7 +330,10 @@ export default new Hono<ApiBindings>()
       .catch((error: unknown) => {
         deps.log({ event: 'chat-mirror-error', jobId: job.jobId, error: (error as Error).name });
       });
-    return c.json(await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment)), 201);
+    const answering = answerTask(deps, requirePrincipal(c, ['user']).userId, row);
+    const message = await toMessage(row, resourceOrigin(deps.config, c.req.raw), attachments.map(toChatAttachment));
+    // `answering` is the id of the reply on its way, so the chat can show one is coming.
+    return c.json({ ...message, ...(answering ? { answering } : {}) }, 201);
   });
 
 /**

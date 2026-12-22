@@ -1,0 +1,108 @@
+import { schema } from '@ogm/db';
+import { and, eq, gt, isNull, like } from 'drizzle-orm';
+
+import type { AppDeps } from '../app/types.js';
+import { messageAttachments, readBlob } from '../build-chat/attachments.js';
+import { getChatRuntime } from '../build-chat/routes.js';
+import { insertChatRow, type ChatRow } from '../build-chat/store.js';
+import { findJobRow } from '../jobs/repo.js';
+import { isTerminal } from '../jobs/state.js';
+import { stopFor } from '../jobs/work-routes.js';
+import { workTarget } from '../jobs/work-target.js';
+import type { GameConversationAdapter, TurnImage } from './adapter.js';
+import { APOLOGY } from './headless.js';
+import { beginTurn, claimAnswer, claimedSince, recentTurns, saveAnswer, threadKey, type Turn } from './store.js';
+import { taskFacts } from './task-context.js';
+
+const turns = schema.gameConversationTurns;
+const SCOPE = 'task:';
+// The same limits as a game chat turn (#3429).
+const TURN_TIMEOUT_MS = 60_000;
+const RECENT_TURNS = 10;
+const DAY_MS = 24 * 60 * 60_000;
+const RESUME_MS = 10 * 60_000;
+export const TASK_LIMIT_TEXT = "I can't answer any more today. Your message is saved for the agent on this task.";
+export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
+
+const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
+const replyId = (turn: Turn) => `m_${turn.id}`;
+
+/**
+ * Answers a message in the chat of a task that is not finished (#3257), from the task's own facts. The message still
+ * goes to the worker, which may start hours later and reads its messages only between steps. As in the game's other
+ * chats, only its owner gets an answer. Returns the message id the reply will have in the same chat.
+ */
+export function answerTask(deps: AppDeps, userId: string, message: ChatRow): string | undefined {
+  const { id, jobId, text } = message;
+  if (!deps.config.gameConversationEnabled || !deps.gameConversation || jobId.startsWith('draft:')) return undefined;
+  const job = findJobRow(deps.db, jobId);
+  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, job.gameId)).get();
+  if (isTerminal(job.state) || game?.ownerId !== userId) return undefined;
+  const turn = beginTurn(deps.db, { gameId: job.gameId, userId, scope: `${SCOPE}${jobId}` }, id, text ?? '');
+  reply(deps, deps.gameConversation, turn);
+  return replyId(turn);
+}
+
+/** A restart drops the answers in progress: at boot, give the questions of the last minutes theirs. */
+export function resumeTaskAnswers(deps: AppDeps): void {
+  if (!deps.gameConversation) return;
+  const since = new Date(Date.now() - RESUME_MS).toISOString();
+  const waiting = deps.db
+    .select()
+    .from(turns)
+    .where(and(like(turns.scope, `${SCOPE}%`), isNull(turns.reply), gt(turns.sentAt, since)))
+    .all();
+  for (const turn of waiting) reply(deps, deps.gameConversation, turn);
+}
+
+/** Runs on after the request. Every failure ends here: one that nobody catches would stop the API. */
+function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): void {
+  const jobId = jobOf(turn);
+  const failed = (error: unknown) => deps.log({ event: 'task-answer-failed', jobId, error: (error as Error).name });
+  answer(deps, adapter, turn)
+    .catch((error: unknown) => {
+      failed(error);
+      return APOLOGY;
+    })
+    .then((text) => {
+      saveAnswer(deps.db, turn, turn.id, { reply: text }, false);
+      insertChatRow(deps.sqlite, { id: replyId(turn), jobId, actor: 'agent', kind: 'text', text });
+      getChatRuntime(deps).hub.publish(jobId);
+    })
+    .catch(failed);
+}
+
+async function answer(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): Promise<string> {
+  const cap = deps.config.gameConversationDailyTurns;
+  const since = new Date(Date.now() - DAY_MS).toISOString();
+  if (cap && claimedSince(deps.db, turn.userId, since, turn.id) >= cap) return TASK_LIMIT_TEXT;
+  // Counts the turn toward the cap. Only this process answers task chats, so an older claim is a crash's leftover.
+  claimAnswer(deps.db, turn, turn.id, 0);
+  const images: TurnImage[] = [];
+  const files = messageAttachments(deps.sqlite, turn.requestId);
+  for (const { kind, name, mime, blobHash } of files) {
+    const bytes = kind === 'image' ? await readBlob(deps.blobStore, blobHash) : null;
+    if (bytes) images.push({ name, mime, bytes });
+  }
+  const job = findJobRow(deps.db, jobOf(turn));
+  const work = workTarget(deps, job.aiurRepo, job.aiurIssueNumber);
+  const facts = taskFacts(deps, job, await work?.runner.history?.(work.ref).catch(() => undefined));
+  const result = await adapter.answer({
+    threadKey: threadKey(turn),
+    turnId: turn.id,
+    gameId: turn.gameId,
+    scope: { kind: 'edit', branch: job.branchId },
+    message: turn.message || (images.length ? '' : '(sent a file you cannot see)'),
+    sentAt: turn.sentAt,
+    recent: recentTurns(deps.db, turn, turn.seq, RECENT_TURNS),
+    task: facts,
+    ...(images.length ? { images } : {}),
+    ...(stopFor(deps, job) ? { running: facts.title } : {}),
+    signal: AbortSignal.timeout(TURN_TIMEOUT_MS),
+  });
+  if (!result.stop) return result.reply;
+  // The reply says the task is being stopped, so it is kept only when that came true. The task may have been filed
+  // while the model answered, and a second "stop" finds it already stopped.
+  await stopFor(deps, findJobRow(deps.db, job.id))?.().catch(() => undefined);
+  return findJobRow(deps.db, job.id).state === 'cancelled' ? result.reply : STOP_FAILED_TEXT;
+}

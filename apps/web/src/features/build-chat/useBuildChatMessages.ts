@@ -10,6 +10,7 @@ export function useBuildChatMessages(
   scopedGameId: string | undefined,
 ) {
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
+  const [awaitedReply, setAwaitedReply] = useState<string>();
   const since = useRef(0);
   useEffect(() => {
     if (streamId === undefined) return;
@@ -22,12 +23,16 @@ export function useBuildChatMessages(
   useEffect(() => {
     if (streamId !== undefined) onMessages?.(streamId, messages);
   }, [streamId, messages, onMessages]);
-  const addMessage = (message: StreamedChatMessage) => setMessages((current) => reduceMessages(current, message));
+  const addMessage = (message: StreamedChatMessage) => {
+    if (message.answering) setAwaitedReply(message.answering);
+    setMessages((current) => reduceMessages(current, message));
+  };
   const removeMessage = (messageId: string) => {
     setMessages((current) => current.filter(({ id }) => id !== messageId));
     if (scopedGameId) void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(scopedGameId) });
   };
-  return { messages, addMessage, removeMessage };
+  const thinking = awaitedReply !== undefined && !messages.some(({ id }) => id === awaitedReply);
+  return { messages, thinking, addMessage, removeMessage };
 }
 
 export async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {

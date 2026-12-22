@@ -40,10 +40,14 @@ import {
 } from './store.js';
 import { claimUploads, storeUpload, toAttachment, turnUploads, uploadBytes } from './uploads.js';
 import { canonicalBranch, conversationTask, taskFacts } from './task-context.js';
+import { resumeTaskAnswers } from './task-turns.js';
 
 export const prefix = '/api/v1';
 // The API's route scan calls this once at boot: `OGM_GAME_CONVERSATION=on` installs the headless answer path.
-export const setup = (deps: AppDeps) => configureGameConversation(deps);
+export const setup = (deps: AppDeps) => {
+  configureGameConversation(deps);
+  resumeTaskAnswers(deps);
+};
 
 const path = '/games/:gameId/conversation/messages';
 const uploadsPath = '/games/:gameId/conversation/uploads';

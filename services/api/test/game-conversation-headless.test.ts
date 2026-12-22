@@ -124,6 +124,27 @@ describe('createHeadlessConversation', () => {
     expect(prompt).not.toContain('/home/worker/file');
   });
 
+  it('tells an unfinished task who does the work, and offers stop only when it can be stopped', async () => {
+    const transport = replying('{"reply":"Nobody is on it yet."}', '{"reply":"Stopping it.","stop":true}');
+    const { conversation } = adapter([transport]);
+    const task = { title: 'Trail', summary: 'Add a trail', state: 'queued', failureReasons: [], history: [] } as const;
+    await conversation.answer(input({ message: 'is anyone on this?', task }));
+    await conversation.answer(
+      input({ turnId: 'turn-2', message: 'stop it', task: { ...task, state: 'running' }, running: 'Trail' }),
+    );
+    const [waiting, running] = transport.run.mock.calls.map(([prompt]) => prompt as string);
+    expect(waiting).toContain('no agent has started on it yet');
+    expect(waiting).toContain('You cannot stop this task from here');
+    // The message reaches the task's own worker, so a proposal here would file the same change twice. The model uses
+    // any answer shape it is shown, whatever the rules say.
+    expect(waiting).toContain('never include a "proposal"');
+    expect(waiting).not.toContain('"proposal": {');
+    expect(waiting).not.toContain('"stop": true');
+    expect(running).toContain('an agent has started on it');
+    expect(running).not.toContain('"proposal": {');
+    expect(running).toContain('{"reply": "...", "stop": true}');
+  });
+
   it('grounds the prompt in the game, the thread so far and the view, and charges the turn', async () => {
     const transport = replying(JSON.stringify({ reply: 'I can make it red.', proposal }));
     const { conversation, charge } = adapter([transport]);

@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 
 import { withJobDispatchLock } from '@ogm/builder';
-import { JOB_STAGE_WORDS, type WorkRef } from '@ogm/contracts';
+import { JOB_STAGE_WORDS, type Job, type WorkRef, type WorkRunner } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { and, eq, isNull } from 'drizzle-orm';
 
@@ -13,6 +13,7 @@ import { loadAuthorized } from './authorize.js';
 import { active, messageBody } from './controls.js';
 import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
+import { cancelBeforeFiling } from './unfiled-cancellation.js';
 
 const CANCEL_REASON = 'The creator stopped this request from the app.';
 
@@ -26,6 +27,68 @@ function liveTickets(deps: AppDeps, row: JobRow): WorkRef[] {
 const filedAndLive = (deps: AppDeps, row: JobRow) =>
   ['filed', 'running', 'paused_budget'].includes(row.state) && isWorkBacked(deps.db, row);
 
+const lifecycle = (deps: AppDeps) => ({
+  db: deps.db,
+  sqlite: deps.sqlite,
+  events: deps.events,
+  defaults: {
+    dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
+    defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
+    resetZone: deps.config.resetZoneDefault,
+  },
+});
+
+/** Stops a filed job: closes its live tickets, then ends the job. */
+function cancelWork(deps: AppDeps, runner: WorkRunner, jobId: string): Promise<Job> {
+  return withJobDispatchLock(jobId, async () => {
+    const current = findJobRow(deps.db, jobId);
+    if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+    let closedFirst = false;
+    for (const ref of liveTickets(deps, current)) {
+      let applied: boolean;
+      try {
+        ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${jobId}`));
+      } catch (error) {
+        deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId, error: (error as Error).name });
+        throw new HttpError(503, 'cancel_unconfirmed');
+      }
+      // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
+      if (!applied) {
+        closedFirst = true;
+        continue;
+      }
+      deps.db
+        .update(schema.jobTickets)
+        .set({ terminalState: 'cancelled' })
+        .where(
+          and(
+            eq(schema.jobTickets.jobId, jobId),
+            eq(schema.jobTickets.issueNumber, ref.issue),
+            isNull(schema.jobTickets.terminalState),
+          ),
+        )
+        .run();
+    }
+    if (closedFirst) throw new HttpError(409, 'job_not_active');
+    // No aiur usage will settle a deferred release, so the reservation is released now.
+    return markTerminal(lifecycle(deps), jobId, 'cancelled');
+  });
+}
+
+/**
+ * What "stop" in a job's own chat does (#3257): stops a filed job, or drops one that is not filed yet. Undefined when
+ * the chat cannot stop it, such as a New Game build parked behind another ticket.
+ */
+export function stopFor(deps: AppDeps, row: JobRow): (() => Promise<Job>) | undefined {
+  const runner = deps.registry.workRunner;
+  if (runner && filedAndLive(deps, row)) return () => cancelWork(deps, runner, row.id);
+  if (row.aiurIssueNumber !== null || !['queued', 'admitted'].includes(row.state)) return undefined;
+  return () =>
+    withJobDispatchLock(row.id, async () =>
+      cancelBeforeFiling(deps, row.id, ({ id }) => markTerminal(lifecycle(deps), id, 'cancelled')),
+    );
+}
+
 /**
  * Cancel and message a filed job through the work runner (#3428) instead of its aiur daemon. Mounted ahead of the
  * aiur controls; anything else (no runner, a job aiur dispatched, not yet filed or already finished) falls through.
@@ -38,50 +101,8 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.cancel');
       if (!filedAndLive(deps, row)) return next();
-      return withJobDispatchLock(row.id, async () => {
-        const current = findJobRow(deps.db, row.id);
-        if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
-        let closedFirst = false;
-        for (const ref of liveTickets(deps, current)) {
-          let applied: boolean;
-          try {
-            ({ applied } = await runner.cancel(ref, CANCEL_REASON, `cancel-${row.id}`));
-          } catch (error) {
-            deps.log({ event: 'admin-alert', code: 'cancel_unconfirmed', jobId: row.id, error: (error as Error).name });
-            throw new HttpError(503, 'cancel_unconfirmed');
-          }
-          // A ticket that closed on its own (merged, say) keeps its real outcome; the poller records it.
-          if (!applied) {
-            closedFirst = true;
-            continue;
-          }
-          deps.db
-            .update(schema.jobTickets)
-            .set({ terminalState: 'cancelled' })
-            .where(
-              and(
-                eq(schema.jobTickets.jobId, row.id),
-                eq(schema.jobTickets.issueNumber, ref.issue),
-                isNull(schema.jobTickets.terminalState),
-              ),
-            )
-            .run();
-        }
-        if (closedFirst) throw new HttpError(409, 'job_not_active');
-        const lifecycle = {
-          db: deps.db,
-          sqlite: deps.sqlite,
-          events: deps.events,
-          defaults: {
-            dailyAllowanceMicroUsd: deps.config.defaultDailyAllowanceMicroUsd,
-            defaultAllowanceConfigured: deps.config.defaultDailyAllowanceConfigured,
-            resetZone: deps.config.resetZoneDefault,
-          },
-        };
-        // No aiur usage will settle a deferred release, so the reservation is released now.
-        const job = markTerminal(lifecycle, row.id, 'cancelled');
-        return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
-      });
+      const job = await cancelWork(deps, runner, row.id);
+      return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
     })
     .post('/:id/message', async (c, next) => {
       const deps = c.get('deps');
