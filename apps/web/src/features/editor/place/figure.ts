@@ -30,7 +30,7 @@ export function useFigure(
   studio: RefObject<HTMLCanvasElement | null>,
 ): Figure | undefined {
   // Without a picture there is nothing of it in the catalogue.
-  const id = card?.attachment.image ? card.art : undefined;
+  const id = card?.attachment.image ? card.look : undefined;
   const { data: asset } = useQuery({
     queryKey: ['catalogue-asset', id],
     queryFn: ({ signal }) => catalogueAsset(id!, signal),
