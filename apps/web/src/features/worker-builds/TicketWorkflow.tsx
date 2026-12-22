@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { GlassButton, GlassTaskSection } from '../../components/glass';
-import type { TicketDetailView } from './TicketDetail';
-import { TicketTask } from './TicketTask';
 import type { useTaskWorkflow } from './useTaskReads';
 import { hasWorkflow, WorkflowProgress } from './WorkflowProgress';
 
@@ -45,25 +43,17 @@ function TimelineLabel({ text }: { text: string }) {
   );
 }
 
-/**
- * The task's workflow stages, or what its plan asks for while it has no workflow, then what happened to it, newest first,
- * with its pictures.
- */
+/** The task's workflow stages when it has any, then what happened to it, newest first, with its pictures. */
 export function TicketWorkflow({
   stages,
   timeline,
   failed,
   retry,
-  task,
   children,
-}: ReturnType<typeof useTaskWorkflow> & { task?: TicketDetailView; children?: ReactNode }) {
+}: ReturnType<typeof useTaskWorkflow> & { children?: ReactNode }) {
   return (
     <div className="ticket-workflow">
-      {hasWorkflow(stages) ? (
-        <WorkflowProgress stages={stages!} />
-      ) : (
-        stages && task?.plan && <TicketTask plan={task.plan} title={task.title} />
-      )}
+      {hasWorkflow(stages) && <WorkflowProgress stages={stages!} />}
       {failed.workflow && (
         <div className="ogm-glass-pane pane state-message" role="alert">
           <p>Could not load workflow progress.</p>

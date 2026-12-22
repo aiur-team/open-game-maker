@@ -228,64 +228,21 @@ it('says it is loading, not nothing, until the task is read', async () => {
   expect(screen.queryByText('Loading task…')).toBeNull();
 });
 
-/* #3661: with aiur off a new game's task has no workflow, so its own plan says what it asks for. */
-const parked = (asks: TicketDetailView['plan'], title = 'First playable: light five fireflies'): TicketDetailView => ({
-  ...view,
-  title,
-  status: 'parked',
-  phase: null,
-  summary: null,
-  pr: null,
-  media: [],
-  timeline: [],
-  plan: asks,
-});
-
-it('shows what a planned task asks for and where it stands', async () => {
-  const asks = {
-    included: ['One forest clearing', 'Five fireflies to light'],
+/* With aiur off the API also sends what a planned task asks for (#3661). The approved window has no place for it, and
+ * Kevin wants nothing beside that design (2026-12-22, #3913). */
+it('shows where a planned task stands, without its plan', async () => {
+  const plan = {
+    included: ['One forest clearing'],
     excluded: ['A second level'],
     acceptance: ['All five fireflies light up'],
   };
-  answers.detail = () => Response.json(parked(asks));
+  const parked = { ...view, status: 'parked', phase: null, summary: null, pr: null, media: [], timeline: [], plan };
+  answers.detail = () => Response.json(parked);
+  answers.timeline = () => Response.json({ timeline: [] });
   const context = await show();
   expect(await within(context).findByText('Parked')).toBeVisible();
-  const lines = async (name: string) =>
-    within(await screen.findByRole('region', { name }))
-      .getAllByRole('listitem')
-      .map((item) => item.textContent);
-  expect(await lines('Scope')).toEqual(asks.included);
-  expect(await lines('Not included')).toEqual(asks.excluded);
-  expect(await lines('Done when')).toEqual(asks.acceptance);
+  // The empty timeline goes once it is read, and the workflow is read with it: nothing more comes after that.
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Task timeline' })).toBeNull());
+  for (const line of Object.values(plan).flat()) expect(screen.queryByText(line)).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
-});
-
-// A request typed in chat is its own title, scope and acceptance; the window's header already shows the title.
-it.each([
-  { title: 'Make the fireflies brighter', times: 0 },
-  { title: 'Brighter fireflies', times: 1 },
-])('does not repeat a typed request under the title “$title”', async ({ title, times }) => {
-  const text = 'Make the fireflies brighter';
-  answers.detail = () => Response.json(parked({ included: [text], excluded: [], acceptance: [text] }, title));
-  const context = await show();
-  expect(await within(context).findByText('Parked')).toBeVisible();
-  await waitFor(() => expect(screen.queryAllByText(text)).toHaveLength(times));
-  expect(screen.queryByRole('region', { name: 'Done when' })).toBeNull();
-});
-
-it('leaves the plan to the stages when the task has a workflow', async () => {
-  answers.detail = () => Response.json(parked({ included: ['One clearing'], excluded: [], acceptance: [] }));
-  const stages = ['mock', 'prototype'].map((id) => ({
-    id,
-    lane: 'request',
-    needs: [],
-    kind: 'work',
-    status: 'running',
-    round: 1,
-  }));
-  answers.workflow = () => Response.json({ workflow: { title: 'Forest', interpretation: null, stages } });
-  await show();
-  expect(await screen.findByRole('region', { name: 'Workflow stages' })).toBeVisible();
-  expect(await screen.findByText('Parked')).toBeVisible();
-  expect(screen.queryByRole('region', { name: 'Scope' })).toBeNull();
 });

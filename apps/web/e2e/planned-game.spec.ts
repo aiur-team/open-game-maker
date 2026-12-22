@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 
 // #3661: aiur is switched off on purpose. After "Make the plan" a new game has one parked task, and its Task tab and
-// Build order are where the creator reads that plan, so neither may answer with an error there.
+// Build order are where the creator looks for it, so neither may answer with an error there.
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 const step = 'First playable: light five fireflies';
@@ -68,7 +68,7 @@ const answers: Record<string, unknown> = {
   '/games/blobs/build-order': { features: [], source: 'off' },
 };
 
-test('a new game’s parked task shows its plan, and Build order lists it', async ({ page }, info) => {
+test('a new game’s parked task shows where it stands, and Build order lists it', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'this case reads the phone screens');
   await page.route('**/api/v1/**', (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
@@ -89,12 +89,9 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
   const tabs = (await dialog.getByRole('group', { name: 'Conversation' }).boundingBox())!;
   expect(Math.round((await details.boundingBox())!.y - (tabs.y + tabs.height))).toBe(15);
   await expect(details.getByText('Parked', { exact: true })).toBeInViewport();
-  for (const [name, lines] of [
-    ['Scope', scope.included],
-    ['Not included', scope.excluded],
-    ['Done when', acceptance],
-  ] as const)
-    await expect(details.getByRole('region', { name }).getByRole('listitem')).toHaveText([...lines]);
+  // The approved window has no place for what the task asks for (Kevin 2026-12-22, #3913).
+  for (const line of [...scope.included, ...scope.excluded, ...acceptance])
+    await expect(dialog.getByText(line)).toHaveCount(0);
   await expect(details.getByRole('alert')).toHaveCount(0);
   await expect(details.getByRole('button', { name: /Retry/ })).toHaveCount(0);
   await expect(details.getByRole('region', { name: 'Task timeline' })).toHaveCount(0);

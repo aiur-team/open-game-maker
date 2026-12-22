@@ -79,7 +79,7 @@ export function TaskDetails({
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow} task={data}>
+      <TicketWorkflow {...workflow}>
         {creatorId && <VisualUpdates path={read.path('stills')} scope={read.key} />}
       </TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
