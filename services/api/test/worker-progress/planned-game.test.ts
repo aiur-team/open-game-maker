@@ -5,7 +5,6 @@ import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseBuildOrder } from '../../../../apps/web/vendor/aiur-build-order/src/index.js';
-import { QA_TICKET, writeQaState } from '../../src/qa/state.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
 // #3661: aiur is switched off on purpose, so a planned game's Ticket tab and Build order read OGM's own record of the
@@ -214,7 +213,7 @@ describe('the Ticket tab while aiur is off', () => {
     const [workflow, timeline, detail] = await Promise.all(TAB.map((read) => get(`/tickets/62/${read}`)));
     // The tab reads the ticket's own detail only when this says why there is no workflow.
     expect(workflow).toEqual({ status: 200, body: { workflow: null, source: 'off' } });
-    expect(timeline).toMatchObject({ status: 200, body: { timeline: [], source: 'off' } });
+    expect(timeline).toEqual({ status: 200, body: { timeline: [] } });
     expect(detail.status).toBe(200);
     expect(detail.body).toMatchObject({
       title: 'First playable: light five fireflies',
@@ -259,22 +258,6 @@ describe('the Ticket tab while aiur is off', () => {
       status: 'unknown',
       plan: { excluded: ['A second level'] },
     });
-  });
-
-  it('reads a timeline for the QA game only, which has its own stand-in for aiur', async () => {
-    const { get, deps } = await setup(PLANNED);
-    expect((await get('/tickets/62/timeline')).body).toEqual({ timeline: [], source: 'off' });
-    const event = { at: AT, kind: 'round_started', label: null };
-    const ticketDetail = async () => ({ identifier: QA_TICKET, url: null, timeline: [{ ...event, detail: null }] });
-    deps.aiurClientForGame = async () => ({ ticketDetail }) as unknown as AiurClient;
-    writeQaState(deps.db, {
-      userId: ids.owner,
-      email: 'qa@example.test',
-      gameId: ids.game,
-      decisions: [],
-      received: [],
-    });
-    expect((await get(`/tickets/${QA_TICKET}/timeline`)).body).toEqual({ timeline: [{ ...event, quote: null }] });
   });
 
   it("shows a finished planner its request's scope, without the acceptance of tickets it did not file", async () => {

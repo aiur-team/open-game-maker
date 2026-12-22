@@ -19,7 +19,7 @@ export function TicketTask({ task, request }: { task: TicketDetailView; request?
     <div className="workflow-state">
       <section className="ogm-glass-pane pane request" aria-label="Request progress">
         <div className="ask">{ask}</div>
-        <div className="estimate">{statusText(task.status)}</div>
+        <div className="workflow-status">{statusText(task.status)}</div>
       </section>
       {sections.map(
         ([title, lines]) =>

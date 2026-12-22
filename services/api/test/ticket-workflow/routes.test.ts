@@ -164,7 +164,8 @@ it('reads scoped structured workflow and lifecycle timeline with aiur off', asyn
 it('does not invent a workflow or timeline when the runner lacks structured reads', async () => {
   for (const runner of [undefined, fakeRunner(), fakeRunner({ workflow: async () => null })]) {
     const off = await setupOff(runner);
-    expect(await (await off.get('12')).json()).toEqual({ workflow: null });
+    // The tab shows what the task is in place of a workflow only when told that aiur is off (#3661).
+    expect(await (await off.get('12')).json()).toEqual({ workflow: null, source: 'off' });
     expect(await (await off.timeline('12')).json()).toEqual({ timeline: [] });
     expect(off.deps.aiurClientForGame).not.toHaveBeenCalled();
   }

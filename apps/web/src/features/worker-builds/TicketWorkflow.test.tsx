@@ -76,7 +76,7 @@ it('keeps the timeline available when workflow fails, then retries it', async ()
   expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/detail'))).toEqual([]);
 });
 
-// #3661: aiur is switched off on purpose, so both of its reads answer empty and the ticket's own detail names the task.
+// #3661: aiur is switched off on purpose and the label queue has no workflow, so the ticket's own detail names the task.
 const ownDetail = (plan: object, title = 'First playable: light five fireflies') => ({
   ticket: 12,
   title,
@@ -89,7 +89,7 @@ const ownDetail = (plan: object, title = 'First playable: light five fireflies')
 const whileOff = (detail: () => Response | Promise<Response>) =>
   vi.fn(async (url: RequestInfo | URL) => {
     if (String(url).includes('/workflow')) return Response.json({ workflow: null, source: 'off' });
-    if (String(url).includes('/timeline')) return Response.json({ timeline: [], source: 'off' });
+    if (String(url).includes('/timeline')) return Response.json({ timeline: [] });
     return detail();
   });
 
@@ -116,9 +116,6 @@ it('shows what a task asks for and where it stands while aiur is off, with no er
   expect(screen.queryByText('Loading workflow…')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
-  // No history is recorded while aiur is off, so the tab must not claim the task had no activity.
-  expect(screen.getByText('Ticket timeline')).not.toBeVisible();
-  expect(screen.getByText('No activity yet.')).not.toBeVisible();
 });
 
 it('says a typed request once, though it is also its own scope and acceptance', async () => {

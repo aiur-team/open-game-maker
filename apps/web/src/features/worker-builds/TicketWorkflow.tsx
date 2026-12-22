@@ -75,12 +75,12 @@ export function TicketWorkflow({
   const detail = useQuery({
     ...options,
     queryKey: ['ticket-workflow-timeline', creatorId, gameId, ticket, activity, viewId],
-    queryFn: ({ signal }) => api<{ timeline: Timeline; source?: 'off' }>(`${base}/timeline${query}`, { signal }),
+    queryFn: ({ signal }) => api<{ timeline: Timeline }>(`${base}/timeline${query}`, { signal }),
     refetchInterval: 30_000,
   });
   const loaded = workflow.isFetchedAfterMount && workflow.isSuccess;
   const failed = workflow.isFetchedAfterMount && workflow.isError;
-  // With aiur off no workflow is recorded, so the ticket's own detail says what it asks for and where it stands (#3661).
+  // With aiur off and no workflow recorded, the ticket's own detail says what it asks for and where it stands (#3661).
   const off = loaded && workflow.data.source === 'off' && !workflow.data.workflow;
   const taskRead = useQuery({
     ...options,
@@ -92,8 +92,6 @@ export function TicketWorkflow({
   const task = off && taskRead.isFetchedAfterMount && taskRead.isSuccess ? taskRead.data : undefined;
   const taskFailed = off && taskRead.isFetchedAfterMount && taskRead.isError;
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
-  // aiur records the timeline: while it is off there is none to show, which is not the same as no activity.
-  const timelineOff = history?.length === 0 && detail.data?.source === 'off';
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
@@ -131,7 +129,7 @@ export function TicketWorkflow({
           </div>
         ))}
       {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline" hidden={timelineOff}>
+      <section className="ticket-section" aria-label="Ticket timeline">
         <h3 className="section-title">Ticket timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
         {detail.isFetchedAfterMount && detail.isError && (
