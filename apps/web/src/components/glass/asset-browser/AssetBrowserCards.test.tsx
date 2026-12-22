@@ -1,6 +1,29 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { BrowserCategoryCard } from './AssetBrowserCards';
+import { GlassAssetBrowser } from './GlassAssetBrowser';
+
+// Kevin 2026-12-11 (#2538): "I want there to always be the sound wave."
+it('loads the wave of an audio category that came without one', async () => {
+  const loadWaveform = vi.fn().mockResolvedValue({ peaks: [0.2, 0.7, 0.5] });
+  render(
+    <GlassAssetBrowser
+      breadcrumbs={[{ id: 'audio', label: 'Audio', onClick: vi.fn() }]}
+      categories={[
+        { id: 'jazz', label: 'Jazz', count: 46, audio: { waveformUrl: '/jazz-peaks.json' }, onClick: vi.fn() },
+      ]}
+      selected={[]}
+      onToggle={vi.fn()}
+      onClear={vi.fn()}
+      loadWaveform={loadWaveform}
+    />,
+  );
+  const wave = screen.getByRole('button', { name: 'Jazz, 46 assets' }).querySelector('.asset-browser-category-wave')!;
+  const flat = 'M0 25H100';
+  expect(wave.querySelector('path')).toHaveAttribute('d', flat);
+  await waitFor(() => expect(wave.querySelector('.catalogue-waveform-base')).not.toHaveAttribute('d', flat));
+  expect(loadWaveform).toHaveBeenCalledWith('/jazz-peaks.json', expect.anything());
+});
 
 it('retries the next pack image when a scene or sample cannot load', () => {
   render(

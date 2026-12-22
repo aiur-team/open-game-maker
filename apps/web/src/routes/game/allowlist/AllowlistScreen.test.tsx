@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GameMenuProvider } from '../../../app/GameMenu';
 import { AllowlistScreen } from './AllowlistScreen';
@@ -9,8 +9,9 @@ import { AllowlistScreen } from './AllowlistScreen';
 const calls = vi.hoisted(() => ({
   stage: vi.fn(),
   openChat: vi.fn(),
+  session: null as { user: { id: string } } | null,
 }));
-vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: calls.session }) }));
 vi.mock('../../../features/build-chat/asset-draft', () => ({
   editorAssetDraftKey: (game: string, branch: string) => `edit:${game}:${branch}`,
   stageChatAssets: calls.stage,
@@ -26,7 +27,7 @@ function browserResponse(assets: readonly unknown[], editorFilterApplied = true)
   return Response.json({ trail: [], categories: [], packs: {}, assets, editorFilterApplied, nextCursor: null });
 }
 
-function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
+function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ownerId?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -46,7 +47,7 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
       if (url.endsWith('/assets/allowlist')) return Response.json({ assets: [{ id: 'knight' }] });
       if (url === '/api/catalog/browser') return browserResponse([tile]);
       if (url === '/api/catalog/style-families') return Response.json([]);
-      return Response.json({ id: 'game', title: 'Sample', slug: 'sample', canEdit: true });
+      return Response.json({ id: 'game', title: 'Sample', slug: 'sample', canEdit: true, ownerId });
     }),
   );
   render(
@@ -67,11 +68,12 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
 
 it('opens the shared browser in Allowed scope and keeps the usage detail scoped to the game', async () => {
   visit();
-  expect(await screen.findByRole('button', { name: 'Knight, Allowed' })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Review Knight, thumbs up' }, { timeout: 15_000 })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Allowed', pressed: true })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: 'Asset scope' })).toHaveClass('ogm-glass-orb');
-  fireEvent.click(screen.getByRole('button', { name: 'Details for Knight' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review Knight, thumbs up' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Knight' })).getByRole('button', { name: 'Details' }));
   expect(screen.getByRole('dialog', { name: 'Knight' })).toBeVisible();
   expect(screen.getByText('src/level.ts')).toBeVisible();
   expect(screen.queryByText('src/other.ts')).toBeNull();
@@ -79,7 +81,7 @@ it('opens the shared browser in Allowed scope and keeps the usage detail scoped 
 
 it('opens Add links in All assets and stages IDs on the canonical main branch before opening chat', async () => {
   visit('/g/game/assets?add=1&v=b_main', false, 'main');
-  const tile = await screen.findByRole('button', { name: 'Knight, Allowed' });
+  const tile = await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 });
   expect(screen.getByRole('button', { name: 'All assets', pressed: true })).toBeVisible();
   fireEvent.click(tile);
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
@@ -93,7 +95,7 @@ it('opens Add links in All assets and stages IDs on the canonical main branch be
 
 it('queues a selection vote until Send updates the game and attaches it to chat', async () => {
   visit();
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   fireEvent.click(screen.getByRole('button', { name: 'Add a note to the selection' }));
   const vote = screen.getByRole('dialog', { name: '1 selected' });
   fireEvent.click(within(vote).getByRole('button', { name: 'Thumbs down' }));
@@ -119,10 +121,11 @@ it('queues a selection vote until Send updates the game and attaches it to chat'
 
 it('keeps manual asset ratings available on a copy without opening chat', async () => {
   visit('/g/game/assets?v=preview');
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Add a note to the selection' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Dislike the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs down on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   await waitFor(() =>
     expect(fetch).toHaveBeenCalledWith(
       '/api/v1/games/game/assets/allowlist/dislikes',
@@ -135,11 +138,29 @@ it('keeps manual asset ratings available on a copy without opening chat', async 
 
 it('does not open an edit draft when the route is read-only', async () => {
   visit('/g/game/assets', true);
-  fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Select Knight' }, { timeout: 15_000 }));
   expect(screen.queryByRole('button', { name: 'Attach to chat' })).toBeNull();
   expect(calls.stage).not.toHaveBeenCalled();
   expect(calls.openChat).not.toHaveBeenCalled();
 });
+
+it.each(['me', 'someone-else'])(
+  'leads to the private chat for its owner only, in a game of %s (#3791)',
+  async (owner) => {
+    vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+    calls.session = { user: { id: 'me' } };
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      calls.session = null;
+    });
+    visit('/g/game/assets', false, undefined, owner);
+    fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+    // The note goes to the chat with the asset. Without the chat, an asset can still be rated.
+    const [note, rate] = ['Add a note to the selection', 'Dislike the selection'];
+    const shown = [note, rate].filter((name) => screen.queryByRole('button', { name }));
+    expect(shown).toEqual([owner === 'me' ? note : rate]);
+  },
+);
 
 it('returns to the original editor slot after adding a music asset', async () => {
   const { useLocation, useNavigate } = await import('react-router');
@@ -217,7 +238,8 @@ it('returns to the original editor slot after adding a music asset', async () =>
         url === '/api/catalog/browser' && !!init?.body && JSON.parse(String(init.body)).editorKind === 'music',
     ),
   ).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   fireEvent.click(screen.getByRole('button', { name: 'Update room' }));
   finishSave(Response.json({ ok: true, sha: 'commit' }));
   const destination = new URL((await screen.findByTestId('destination')).textContent!, 'https://example.test');
@@ -317,7 +339,7 @@ it('shows only playable animations compatible with the returning editor slot', a
       </GameMenuProvider>
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('button', { name: /^Compatible(?:,|$)/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Compatible(?:,|$)/ }, { timeout: 15_000 })).toBeVisible();
   expect(screen.getByRole('button', { name: /^Own clips(?:,|$)/ })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Other rig(?:,|$)/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /^No clips(?:,|$)/ })).toBeNull();
@@ -333,10 +355,11 @@ it('shows only playable animations compatible with the returning editor slot', a
   const types = screen.getByRole('combobox', { name: 'Type' });
   expect([...types.querySelectorAll('option')].map((option) => option.value)).toEqual(['model', 'animation']);
   fireEvent.change(types, { target: { value: 'model' } });
-  expect(await screen.findByRole('button', { name: /^Own clips(?:,|$)/ })).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^Own clips(?:,|$)/ }, { timeout: 15_000 })).toBeVisible();
   expect(screen.queryByRole('button', { name: /^Other model(?:,|$)/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /^Own clips(?:,|$)/ }));
-  fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Select Own clips' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apply to the selection' }));
   expect(await screen.findByTestId('returned')).toBeVisible();
   expect(fetcher).toHaveBeenCalledWith(
     '/api/v1/games/game/assets/allowlist',

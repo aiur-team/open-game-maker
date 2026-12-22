@@ -1,0 +1,15 @@
+{
+  "id": "asset-audio-art",
+  "date": "2026-12-21",
+  "quote": "if audio doesnt have album art, we use a selection of different randomized color gradients and designs as fallback",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/3366#issuecomment-7931662745",
+  "scope": "role:ui",
+  "topic": "asset-audio-art",
+  "value": "varied-gradient-designs",
+  "owner_ticket": 3366,
+  "check": {
+    "kind": "review-only",
+    "reason": "The shared browser tests cover the fallback for albums, tracks, categories and the filter. Review new audio lists for blank or repeated art."
+  },
+  "status": "active"
+}

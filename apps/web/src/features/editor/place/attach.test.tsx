@@ -4,6 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useCanvasView } from '../canvas-view';
 import { arenaCategories, asset, openEditor, stubAssets } from './place.testing';
 
+const navigation = vi.hoisted(() => ({ chatDisabledReason: undefined as string | undefined }));
+vi.mock('../panel-navigation', async (original) => ({
+  ...(await original<typeof import('../panel-navigation')>()),
+  usePanelNavigation: () => navigation,
+}));
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 vi.mock('../../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'creator' } }, isPending: false }),
@@ -15,6 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  navigation.chatDisabledReason = undefined;
   vi.unstubAllGlobals();
   useCanvasView.setState({ places: new Map() });
 });
@@ -70,5 +76,10 @@ it('goes there as its approved asset, and not at all while the chat cannot chang
 
   const locked = openEditor({ onAttachAssets, agentEditDisabledReason: 'Sign in to edit.' });
   inView(await place(locked, 'Chief'));
+  expect(message()).toBeNull();
+  cleanup();
+
+  navigation.chatDisabledReason = 'Only the owner can chat.';
+  inView(await place(openEditor({ onAttachAssets }), 'Chief'));
   expect(message()).toBeNull();
 });

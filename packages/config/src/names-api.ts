@@ -60,7 +60,7 @@ export const OGM_API_ENV_NAMES: readonly EnvName[] = [
     name: 'OGM_RUN_LOGS_DIR',
     unit: 'api',
     kind: 'path',
-    doc: "the worker launcher's per-ticket folder: task chat history, worker stills and stopping a cancelled task's worker (unset: none)",
+    doc: "the worker launcher's per-ticket folder: task chat history, worker stills, stopping a cancelled task's worker, starting new work at once and worker start times (unset: none)",
   },
   {
     name: 'OGM_IDENTITY_SOURCE',

@@ -5,7 +5,8 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import type { VoiceClientOptions } from '@ogm/voice-client';
 import type { ReactElement } from 'react';
 
-import type { ApiInit } from '../../lib/api/client';
+import { ApiError, type ApiInit } from '../../lib/api/client';
+import { agentsStartText } from '../energy/LimitReached';
 import { GameConversation } from './GameConversation';
 import { chatWorkQueryKey } from './chat-work';
 import { buildChatJob } from './test-fixtures';
@@ -191,6 +192,21 @@ it('keeps listening until work passes preflight and speaks the actual refusal wh
   const refusal = "I couldn't start that change because the studio couldn't get a worker ready. Try again later.";
   await waitFor(() => expect(live.querySelector('[data-speaker="assistant"]')).toHaveTextContent(refusal));
   expect(fake.speech).toHaveBeenCalledWith(refusal, expect.anything());
+});
+
+it('says a reached limit in the call, and keeps the spoken words in the chat to send again (#3791)', async () => {
+  prepareReply(() => Promise.reject(new ApiError(429, { error: 'rate_limited', details: { resetsAt: at } })));
+  render(renderChat(<GameConversation {...owner} />));
+  const live = await startCall();
+  utter('Add a door');
+  const limit = `Message limit reached. You can write again ${agentsStartText(at)}.`;
+  await waitFor(() => expect(live.querySelector('[data-speaker="assistant"]')).toHaveTextContent(limit));
+  expect(fake.speech).toHaveBeenCalledExactlyOnceWith(limit, expect.anything());
+  fireEvent.click(within(live).getByRole('button', { name: 'End' }));
+  expect(screen.getByText('Add a door')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Retry message' })).toBeVisible();
+  // The box says nothing about a message that "may have arrived".
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
 });
 
 it('ends a hidden call and never speaks its late saved response when another view is open', async () => {

@@ -91,7 +91,7 @@ it('keeps faces from different packs separate and filters family, pack and measu
   expect(filterFontGroups(groups, 'missing', undefined)).toEqual([]);
 });
 
-it('orders each picker as the boards do, with name matches first in search', () => {
+it('orders the game text picker as the board does, with name matches first in search', () => {
   const face = (family: string) =>
     ({
       id: family,
@@ -103,20 +103,20 @@ it('orders each picker as the boards do, with name matches first in search', () 
       face,
     ),
   );
-  const names = (query: string, category: string | undefined, slot: 'title' | 'gameText') =>
-    filterFontGroups(groups, query, category, slot).map(({ family }) => family);
-  expect(names('', undefined, 'title')).toEqual([
-    'Cinzel',
-    'Pirata One',
-    'MedievalSharp',
-    'Grenze Gotisch',
+  const names = (query: string, category?: string) =>
+    filterFontGroups(groups, query, category).map(({ family }) => family);
+  expect(names('', undefined)).toEqual([
+    'Alegreya',
+    'Spectral',
+    'Nunito',
     'Abel',
-    'Alegreya',
-    'Nunito',
-    'Spectral',
+    'Cinzel',
+    'Grenze Gotisch',
+    'MedievalSharp',
+    'Pirata One',
     'Zilla',
   ]);
-  expect(names('', 'serif', 'gameText')).toEqual([
+  expect(names('', 'serif')).toEqual([
     'Alegreya',
     'Spectral',
     'Nunito',
@@ -126,14 +126,14 @@ it('orders each picker as the boards do, with name matches first in search', () 
     'Pirata One',
     'Zilla',
   ]);
-  expect(names('medi', undefined, 'title')).toEqual([
+  expect(names('medi')).toEqual([
     'MedievalSharp',
+    'Alegreya',
+    'Spectral',
+    'Nunito',
+    'Cinzel',
     'Grenze Gotisch',
     'Pirata One',
-    'Alegreya',
-    'Cinzel',
-    'Nunito',
-    'Spectral',
     'Zilla',
   ]);
 });
@@ -144,13 +144,23 @@ it('keeps a font choice within its owned pack and refuses unavailable styles', a
     ({ id, pack: { id: 'one', title: 'One' }, font: { family: 'Atlas', style: id, weight, italic } }) as FontAsset;
   const group = groupFontAssets([face('regular', 400), face('bold', 700), face('italic', 400, true)])[0]!;
   const selected = selectFontGroup(group);
-  expect(selected).toEqual({ assetId: 'regular', bold: false, italic: false });
-  expect(changeFontStyle(group, selected!, { bold: true })).toEqual({ assetId: 'bold', bold: true, italic: false });
-  expect(changeFontStyle(group, selected!, { italic: true })).toEqual({ assetId: 'italic', bold: false, italic: true });
+  expect(selected).toEqual({ assetId: 'regular', family: 'Atlas', bold: false, italic: false });
+  expect(changeFontStyle(group, selected!, { bold: true })).toEqual({
+    assetId: 'bold',
+    family: 'Atlas',
+    bold: true,
+    italic: false,
+  });
+  expect(changeFontStyle(group, selected!, { italic: true })).toEqual({
+    assetId: 'italic',
+    family: 'Atlas',
+    bold: false,
+    italic: true,
+  });
   expect(changeFontStyle(group, selected!, { bold: true, italic: true })).toBeUndefined();
   expect(changeFontStyle(group, { ...selected!, assetId: 'another-pack' }, { bold: true })).toBeUndefined();
   const boldOnly = groupFontAssets([face('bold-only', 700)])[0]!;
-  expect(selectFontGroup(boldOnly)).toEqual({ assetId: 'bold-only', bold: true, italic: false });
+  expect(selectFontGroup(boldOnly)).toEqual({ assetId: 'bold-only', family: 'Atlas', bold: true, italic: false });
   expect(changeFontStyle(boldOnly, selectFontGroup(boldOnly)!, { bold: false })).toBeUndefined();
 });
 
@@ -162,14 +172,12 @@ it('defaults to the board fonts, and to other fonts only once the catalogue is c
       font: { family, style: 'Regular', weight: 400, categories: [category] },
     }) as FontAsset;
   const partial = groupFontAssets([face('a', 'Abel', 'sans'), face('s', 'Spectral', 'serif')]);
-  expect(defaultFontSelection(partial, 'title', false)).toBeUndefined();
-  expect(defaultFontSelection(partial, 'title', true)?.assetId).toBe('a');
-  expect(defaultFontSelection(partial, 'gameText', true)?.assetId).toBe('s');
+  expect(defaultFontSelection(partial, false)).toBeUndefined();
+  expect(defaultFontSelection(partial, true)?.assetId).toBe('s');
   const full = groupFontAssets([
     ...partial.flatMap((g) => g.faces),
     face('c', 'Cinzel', 'display'),
     face('g', 'Alegreya', 'serif'),
   ]);
-  expect(defaultFontSelection(full, 'title', false)?.assetId).toBe('c');
-  expect(defaultFontSelection(full, 'gameText', false)?.assetId).toBe('g');
+  expect(defaultFontSelection(full, false)?.assetId).toBe('g');
 });
