@@ -98,7 +98,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function visitAssets(page: Page, shot: (name: string) => Promise<void>) {
   await button(page, 'Assets').click();
   await expect(page.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
-  await expect(page.getByText(game.title, { exact: true })).toBeVisible();
+  await expect(page.locator('.allowlist-screen').getByText(game.title, { exact: true })).toBeVisible();
   await expect(page.getByText('Knight').first()).toBeVisible();
   await shot('assets');
   await button(page, 'Asset scope').click();
