@@ -23,13 +23,12 @@ export function LicenceBadge({ kind, className = 'catalogue-licence' }: { kind: 
   );
 }
 
-export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' | 'pack' }) {
-  if (count <= 0 && unit !== 'pack') return null;
-  const label = `${count} ${unit}${count === 1 ? '' : 's'}`;
+export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'game' | 'place' }) {
+  if (count <= 0) return null;
   return (
     <span
       className={`catalogue-used${unit === 'place' ? ' is-place' : ''}`}
-      aria-label={unit === 'pack' ? label : `Used in ${label}`}
+      aria-label={`Used in ${count} ${unit}${count === 1 ? '' : 's'}`}
     >
       {unit === 'place' && <CatalogueIcon name="layers" size={12} />}
       {count}
