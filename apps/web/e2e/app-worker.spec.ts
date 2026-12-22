@@ -14,7 +14,8 @@ import {
   type Page,
 } from '@playwright/test';
 
-import { startDirectOriginSystem } from './support/direct-origin-system';
+import { checkApp } from '../tools/check-app.mjs';
+import { BUILD_SHA, startDirectOriginSystem } from './support/direct-origin-system';
 import { launchArgs } from './support/gpu';
 
 // #3644: the app's Cloudflare Worker, run by the local Workers runtime in front of the real API. It carries the app shell
@@ -99,7 +100,7 @@ test.afterAll(async () => {
 });
 
 test('an emailed code, a passkey and Google each sign in on the app host', async () => {
-  test.setTimeout(30_000);
+  test.setTimeout(120_000);
   const browser = await chromium.launch({ args: launchArgs(), proxy: viaEdge() });
   try {
     const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block' });
@@ -168,6 +169,24 @@ test('an emailed code, a passkey and Google each sign in on the app host', async
       await page.goto(`${stack.appOrigin}/all`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('button', { name: 'Continue with Google' }).click();
       await signedIn();
+    });
+    // ogm-app-deploy runs this against a new version's own address, before the app's host points at that version.
+    await test.step('the check before a switch', async () => {
+      const [cookie] = await sessionCookies(context, stack);
+      const passed: string[] = [];
+      const check = (sha: string, markerMs?: number) =>
+        checkApp({
+          origin: stack.staticOrigin,
+          sha,
+          markerMs,
+          cookie: { name: cookie!.name, value: cookie!.value },
+          launch: { args: launchArgs() },
+          context: { ignoreHTTPSErrors: true },
+          say: (line: string) => passed.push(line),
+        });
+      await check(BUILD_SHA);
+      expect(passed).toEqual([`PASS build ${BUILD_SHA.slice(0, 12)}`, 'PASS sign-in page', 'PASS games list']);
+      await expect(check('f'.repeat(40), 0)).rejects.toThrow(`the build is ${BUILD_SHA}, not ffff`);
     });
   } finally {
     await browser.close();

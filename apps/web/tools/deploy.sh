@@ -202,7 +202,7 @@ fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
 WEB_PREVIEW=0
 PRIVATE_GAME_CONVERSATION=0
-if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then
+if [[ -n $STAGE_DIR && $WORKER == false && ${VITE_WEB_PREVIEW:-} == 1 ]]; then
   WEB_PREVIEW=1
   # The private game chat (#2973) is opted in per host in web.env, and only ever on the tailnet preview.
   PRIVATE_GAME_CONVERSATION="$(node "$ROOT/apps/web/tools/games-origin.mjs" --private-game-conversation)"

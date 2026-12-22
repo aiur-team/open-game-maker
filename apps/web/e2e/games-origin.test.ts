@@ -305,7 +305,7 @@ describe('private game chat', () => {
   it('reaches only the preview stage build, so the public site never turns it on', () => {
     const script = readFileSync(fileURLToPath(new URL('../tools/deploy.sh', import.meta.url)), 'utf8');
     const stage = script.slice(script.indexOf('PRIVATE_GAME_CONVERSATION=0'), script.indexOf('if timed web-build'));
-    expect(stage).toContain('if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
+    expect(stage).toContain('if [[ -n $STAGE_DIR && $WORKER == false && ${VITE_WEB_PREVIEW:-} == 1 ]]; then');
     expect(stage).toContain('--private-game-conversation');
     expect(script).toContain('VITE_PRIVATE_GAME_CONVERSATION="$PRIVATE_GAME_CONVERSATION"');
   });

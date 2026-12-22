@@ -122,12 +122,6 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
   },
   { name: 'VITE_API_ORIGIN', unit: 'web', kind: 'url', doc: 'leave empty: the app reaches the API via its /api proxy' },
   { name: 'OGM_API_PROXY_ORIGIN', unit: 'web', kind: 'url', doc: 'API origin the /api and /auth proxy forwards to' },
-  {
-    name: 'OGM_CLOUDFLARE_ACCOUNT_ID',
-    unit: 'web',
-    kind: 'string',
-    doc: 'Cloudflare account that ogm-app-deploy uploads the public app to',
-  },
   { name: 'VITE_ASSET_ORIGIN', unit: 'web', kind: 'url', doc: 'non-Netlify origin for game bytes, media and blobs' },
   {
     name: 'VITE_ICE_URLS',

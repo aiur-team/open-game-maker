@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -8,6 +6,7 @@ import { bearer } from 'better-auth/plugins';
 import { schema, type Db } from '@ogm/db';
 
 import { normalizeEmail } from './access.js';
+import { advancedOptions } from './advanced.js';
 import { parsePreviewOrigins, type AuthEnv } from './env.js';
 import type { MailSender } from './mail.js';
 import { clientIp, createRateLimiter } from './rate-limit.js';
@@ -157,12 +156,7 @@ function createAuthInstance(
       }),
     },
     databaseHooks: databaseHooks(deps),
-    advanced: {
-      ...(publicApi && { useSecureCookies: true, crossSubDomainCookies: { enabled: true, domain: publicApi.domain } }),
-      database: { generateId: ({ model }) => (model === 'user' ? `u_${randomUUID()}` : randomUUID()) },
-      // Its own sign-in limit counts by the address clientIp() reads, not by a proxy's.
-      ipAddress: { ipAddressHeaders: ['x-nf-client-connection-ip', 'x-forwarded-for'] },
-    },
+    advanced: advancedOptions(publicApi),
     telemetry: { enabled: false },
     // Better Auth interpolates request values into messages, so only retain the stable severity.
     logger: createAuthLogger(log),

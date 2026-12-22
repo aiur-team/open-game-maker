@@ -242,6 +242,36 @@ describe('the /api and /auth proxy', () => {
     });
   });
 
+  it('streams an answer while the API is still writing it', async () => {
+    let finish = () => {};
+    answer = (_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+      res.write('data: first\n\n');
+      finish = () => res.end('data: last\n\n');
+    };
+    const { req, response } = open(worker.origin, '/api/v1/notifications/stream');
+    req.end();
+    const chunks = (await response)[Symbol.asyncIterator]();
+    expect(String((await chunks.next()).value)).toBe('data: first\n\n');
+    finish();
+    expect(String((await chunks.next()).value)).toBe('data: last\n\n');
+  });
+
+  it('streams an upload while the client is still sending it', async () => {
+    const arrived = Promise.withResolvers<string>();
+    answer = (req, res) => {
+      req.once('data', (chunk) => arrived.resolve(String(chunk)));
+      req.on('end', () => res.writeHead(201).end());
+    };
+    const { req, response } = open(worker.origin, '/api/v1/upload', { method: 'POST' });
+    req.write('first part');
+    expect(await arrived.promise).toBe('first part');
+    req.end('second part');
+    expect((await response).resume().statusCode).toBe(201);
+  });
+});
+
+describe('what the proxy answers by itself', () => {
   it('refuses game and asset bytes, however the path is written', async () => {
     for (const target of [
       '/blobs/sha256/0',
@@ -284,34 +314,6 @@ describe('the /api and /auth proxy', () => {
     await get('/api//evil.example/x');
     await get('/api/@evil.example/x');
     expect(seen.map(({ url }) => url)).toEqual(['/api//evil.example/x', '/api/@evil.example/x']);
-  });
-
-  it('streams an answer while the API is still writing it', async () => {
-    let finish = () => {};
-    answer = (_req, res) => {
-      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-      res.write('data: first\n\n');
-      finish = () => res.end('data: last\n\n');
-    };
-    const { req, response } = open(worker.origin, '/api/v1/notifications/stream');
-    req.end();
-    const chunks = (await response)[Symbol.asyncIterator]();
-    expect(String((await chunks.next()).value)).toBe('data: first\n\n');
-    finish();
-    expect(String((await chunks.next()).value)).toBe('data: last\n\n');
-  });
-
-  it('streams an upload while the client is still sending it', async () => {
-    const arrived = Promise.withResolvers<string>();
-    answer = (req, res) => {
-      req.once('data', (chunk) => arrived.resolve(String(chunk)));
-      req.on('end', () => res.writeHead(201).end());
-    };
-    const { req, response } = open(worker.origin, '/api/v1/upload', { method: 'POST' });
-    req.write('first part');
-    expect(await arrived.promise).toBe('first part');
-    req.end('second part');
-    expect((await response).resume().statusCode).toBe(201);
   });
 
   it('answers 502 when the API is unreachable', async () => {

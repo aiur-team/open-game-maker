@@ -27,6 +27,8 @@ const stagingGamesHost = 'games-staging.tunnel.test';
 const assetHost = 'assets.other.test';
 const fixture = fileURLToPath(new URL('../fixtures/bridge-game/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../../', import.meta.url));
+/** The commit the Worker's build says it is. */
+export const BUILD_SHA = 'c0ffee'.padEnd(40, '0');
 const workerPages = fileURLToPath(new URL('../../../../services/app-worker/_redirects', import.meta.url));
 const pixelPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPofTHjPwAHIAMNWT+8hgAAAABJRU5ErkJggg==',
@@ -101,6 +103,7 @@ async function buildFixture(directory: string): Promise<string> {
 async function startApp(outDir: string, api: string, usePreviewProxy: boolean, appWorker: boolean) {
   if (appWorker) {
     await copyFile(workerPages, join(outDir, '_redirects'));
+    await writeFile(join(outDir, 'ogm-build.json'), JSON.stringify({ sha: BUILD_SHA }));
     return startLocalWorker({ assets: outDir, apiOrigin: api });
   }
   let server: Server;
@@ -211,7 +214,8 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       if (input instanceof URL && input.origin === gamesOrigin && upstream) {
         return originalFetch(new URL(input.pathname + input.search, upstream), init);
       }
-      if (appWorker && String(input).startsWith('https://oauth2.googleapis.com/token')) {
+      const url = input instanceof Request ? input.url : String(input);
+      if (appWorker && url.startsWith('https://oauth2.googleapis.com/token')) {
         return Promise.resolve(googleToken('player@example.test'));
       }
       return originalFetch(input, init);
@@ -224,6 +228,8 @@ export async function startDirectOriginSystem(usePreviewProxy = false, appWorker
       apiOrigin,
       assetOrigin,
       edgePort: port,
+      /** Where the app itself answers. For the Worker this is its own address, like an uploaded version's. */
+      staticOrigin: staticApp.origin,
       backendOrigin: usePreviewProxy || appWorker ? appOrigin : apiOrigin,
       gamesOrigin,
       system,

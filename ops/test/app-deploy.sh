@@ -136,6 +136,10 @@ expect 64 'a wrong pair of arguments'
 run "$sha1"
 expect 65 'no token'
 printf 'token-abc\n' > "$OGM_WORKERS_TOKEN_FILE"
+chmod 644 "$OGM_WORKERS_TOKEN_FILE"
+run "$sha1"
+expect 65 'a token others can read'
+chmod 600 "$OGM_WORKERS_TOKEN_FILE"
 run "$sha1"
 expect 65 'no account'
 printf 'OGM_CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef\n' >> "$OGM_ENV_DIR/web.env"
