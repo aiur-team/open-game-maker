@@ -205,7 +205,7 @@ async function deployCheck(openMs?: number): Promise<string[]> {
   }
   const { gameId } = await stack.publishGame();
   const said: string[] = [];
-  await checkGame({
+  const check = checkGame({
     origin: stack.appOrigin,
     game: gameId,
     cookie: { name: session.name, value: session.value },
@@ -213,14 +213,18 @@ async function deployCheck(openMs?: number): Promise<string[]> {
     launch: { args: launchArgs(), proxy: viaEdge() },
     context: { ignoreHTTPSErrors: true },
     openMs,
+    limitMs: 100_000,
     say: (line: string) => said.push(line),
+  });
+  await check.catch((error: Error) => {
+    throw new Error([...said, error.message].join('\n'));
   });
   return said;
 }
 
 // Runs before anything uploads the game: until then its files come through the API.
 test('the deploy check plays a game, and refuses one that comes through the API or does not open', async () => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await expect(deployCheck()).rejects.toThrow('a game file came through the API');
   await stack.uploadGame();
   const plays = [
