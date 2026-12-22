@@ -37,12 +37,15 @@ export function useBuildChatMessages(
   return { messages, thinking, addMessage, removeMessage };
 }
 
-/** The message that got no answer. It keeps its key, so sending it again never makes it a second message (#3890). */
-let unsent: { message: string; key: string } | undefined;
+/** For this long, the same message counts as the one that got no answer. */
+const SAME_MESSAGE_MS = 10 * 60_000;
+let unsent: { message: string; key: string; at: number } | undefined;
 
+/** A message whose answer got lost may be stored. Sent again it has the same key, so it stays one message (#3890). */
 export async function postChatText(jobId: string, text: string, attachments?: string[]): Promise<StreamedChatMessage> {
   const message = JSON.stringify([jobId, text, attachments]);
-  const attempt = unsent?.message === message ? unsent : { message, key: crypto.randomUUID() };
+  const again = unsent?.message === message && Date.now() - unsent.at < SAME_MESSAGE_MS;
+  const attempt = again ? unsent! : { message, key: crypto.randomUUID(), at: Date.now() };
   unsent = attempt;
   const sent = await api<StreamedChatMessage>(`/jobs/${encodeURIComponent(jobId)}/chat`, {
     method: 'POST',
