@@ -21,7 +21,7 @@ const TURN_TIMEOUT_MS = 60_000;
 const RECENT_TURNS = 10;
 const DAY_MS = 24 * 60 * 60_000;
 const RESUME_MS = 10 * 60_000;
-export const TASK_LIMIT_TEXT = "I can't answer any more today. Your message is saved for the agent on this task.";
+export const TASK_LIMIT_TEXT = "I can't answer any more today. Your message is saved with this task.";
 export const STOP_FAILED_TEXT = "I couldn't stop this task just now.";
 
 const jobOf = (turn: Turn) => turn.scope.slice(SCOPE.length);
@@ -57,7 +57,7 @@ export function resumeTaskAnswers(deps: AppDeps): void {
     .where(and(like(turns.scope, `${SCOPE}%`), isNull(turns.reply), gt(turns.sentAt, since)))
     .orderBy(turns.seq)
     .all();
-  for (const turn of waiting) if (ownsGame(deps, turn)) reply(deps, deps.gameConversation, turn);
+  for (const turn of waiting) reply(deps, deps.gameConversation, turn);
 }
 
 /** Runs on after the request. Every failure ends here: one that nobody catches would stop the API. */
@@ -65,6 +65,7 @@ function reply(deps: AppDeps, adapter: GameConversationAdapter, turn: Turn): voi
   const jobId = jobOf(turn);
   const failed = (error: unknown) => deps.log({ event: 'task-answer-failed', jobId, error: (error as Error).name });
   inTurn(deps, threadKey(turn), async () => {
+    if (!ownsGame(deps, turn)) return;
     const text = await answer(deps, adapter, turn).catch((error: unknown) => {
       failed(error);
       return APOLOGY;
