@@ -100,6 +100,12 @@
   z-index: 52;
 }
 
+/* The mode switch and Replay under it are gone until it closes, so nothing shows above or through it. */
+.app-chrome:has(.edit-workspace-chat:not([hidden]) .ticket-chat-header)
+  :is(.editor-play-zone:not(.editor-top), .replay-viewer-toggle) {
+  visibility: hidden;
+}
+
 @media (max-width: 699px) {
   .ogm-glass-sheet.edit-workspace-chat:has(.ticket-chat-header) {
     inset: 0;

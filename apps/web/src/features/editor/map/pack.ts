@@ -11,7 +11,7 @@ import {
 import { SCENE_MODEL_PACK_ADAPTER, type SceneDoc, type ScenePackAdapter } from '@ogm/contracts/browser';
 import { modelPack } from './model-pack';
 
-import type { Cell } from './edit';
+import type { Cell, TileRef } from './edit';
 
 export type Point = { x: number; y: number };
 export type Sprites = Record<string, { facings: Record<string, string>; model?: string }>;
@@ -36,7 +36,8 @@ export type MapPack = {
   groups: readonly string[];
 };
 
-const FACING_ORDER = ['E', 'N', 'W', 'S'];
+/** One quarter turn after the other. */
+export const FACING_ORDER = ['E', 'N', 'W', 'S'];
 
 function smallScaleInt(sprites: Sprites): MapPack {
   const rules = smallScaleIntSceneAdapter();
@@ -63,6 +64,45 @@ function smallScaleInt(sprites: Sprites): MapPack {
 export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
   if (doc.packAdapter === SMALLSCALEINT_SCENE_ADAPTER) return smallScaleInt(sprites);
   return doc.packAdapter === SCENE_MODEL_PACK_ADAPTER ? modelPack(doc) : undefined;
+}
+
+/** Whether a scene of this pack can show an asset: one of models needs its model, the others a drawn side. */
+export const canDraw = ({ adapter }: MapPack, sprite: Sprites[string] | undefined): boolean =>
+  sprite !== undefined &&
+  (adapter.id === SCENE_MODEL_PACK_ADAPTER ? sprite.model !== undefined : Object.keys(sprite.facings).length > 0);
+
+/** A cell's corners, from the pack's own cell centres there (a diamond on an iso grid). */
+export const cellCorners = (pack: MapPack, doc: SceneDoc, { x, y }: Cell): Point[] =>
+  (
+    [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [0.5, 0.5],
+      [-0.5, 0.5],
+    ] as const
+  ).map(([dx, dy]) => pack.cellCenter(doc, { x: x + dx, y: y + dy }));
+
+/** How wide a cell is on the map. */
+export function cellWidth(pack: MapPack, doc: SceneDoc): number {
+  const xs = cellCorners(pack, doc, { x: 0, y: 0 }).map(({ x }) => x);
+  return Math.max(...xs) - Math.min(...xs);
+}
+
+/** One piece as it is drawn. Nothing around it changes that, so the rest of the scene is not drawn for it. */
+export function drawPiece(
+  pack: MapPack,
+  doc: SceneDoc,
+  { layer, cell, objectId }: TileRef,
+): SceneDrawPiece | undefined {
+  const { tiles, ...on } = doc.layers[layer] ?? { kind: 'objects', order: 0 };
+  const tile = objectId === undefined ? tiles?.[cell] : undefined;
+  const object = objectId === undefined ? undefined : doc.objects[objectId];
+  const [piece] = pack.draw({
+    ...doc,
+    layers: { [layer]: tile ? { ...on, tiles: { [cell]: tile } } : on },
+    objects: object ? { [objectId!]: object } : {},
+  });
+  return piece;
 }
 
 /** `t1:pack/tiles/environment/chest-a1@2026-11-01` → `Chest a1`, for labels a screen reader reads. */

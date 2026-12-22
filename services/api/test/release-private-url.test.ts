@@ -9,10 +9,11 @@ import { asUser, makeApp } from './helpers.js';
 import { ids, insertBuild, now, setup } from './release-fixtures.js';
 
 it.each([
-  { visibility: 'private' as const, releaseState: 'released' as const, gate: false },
-  { visibility: 'listed' as const, releaseState: 'coming_soon' as const, gate: false },
-  { visibility: 'private' as const, releaseState: 'released' as const, gate: true },
-])('returns an app play URL for a $visibility $releaseState release (gate=$gate)', async ({ gate, ...settings }) => {
+  { visibility: 'private' as const, releaseState: 'released' as const, gate: false, withoutMainBuild: 404 },
+  { visibility: 'listed' as const, releaseState: 'coming_soon' as const, gate: false, withoutMainBuild: 200 },
+  { visibility: 'private' as const, releaseState: 'released' as const, gate: true, withoutMainBuild: 200 },
+])('returns an app play URL for a $visibility $releaseState release (gate=$gate)', async (row) => {
+  const { gate, withoutMainBuild, ...settings } = row;
   const { deps, source, runtime } = setup();
   deps.config.artifactReleaseGate = gate;
   const buildId = insertBuild(deps, source);
@@ -43,7 +44,7 @@ it.each([
   const unavailable = await app.request(`/api/v1/games/${ids.game}/published`, {
     headers: { cookie: 'session=owner' },
   });
-  expect(unavailable.status).toBe(gate ? 200 : 404);
+  expect(unavailable.status).toBe(withoutMainBuild);
 });
 
 it('checks access to a private release for an invited player', async () => {

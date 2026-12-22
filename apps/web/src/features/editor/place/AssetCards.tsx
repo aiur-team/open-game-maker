@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 
 import { CatalogueIcon, CatalogueSearch, GlassBoardButton } from '../../../components/glass';
 import { CatalogueTileImage } from '../../../components/glass/Catalogue';
 import '../../../components/glass/glass-editor-place.css';
-import { EditorIcon, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
+import { useOpenMap } from '../map/open-map';
+import { EditorIcon, PanelChips, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import { useApprovedAssets, useItemPictures } from './approved-assets';
 import { useAttach } from './attach';
 import { usePlaceCards, type PlaceCard } from './cards';
 import { MoreAssets } from './MoreAssets';
+import { usePlacing } from './placing';
 import { usePlaceTarget } from './target';
 import { useCardDrag } from './use-card-drag';
 
@@ -48,6 +50,7 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
           <EditorIcon name="search" size={18} />
         </GlassBoardButton>
       </PanelTools>
+      {subcategory.brush ? <Brush /> : null}
       {search === undefined ? null : (
         <SearchField value={search} onChange={setSearch} onClose={() => setSearch(undefined)} />
       )}
@@ -93,6 +96,25 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
         </div>
       ) : null}
     </>
+  );
+}
+
+/** V2SceneFloors' brush. Only an open scene has cells to paint. */
+function Brush() {
+  const brush = usePlacing((placing) => placing.brush);
+  const onMap = useOpenMap((open) => open.map !== undefined);
+  return (
+    <PanelChips>
+      <GlassBoardButton
+        className="gb round brush"
+        aria-label="Brush"
+        aria-pressed={onMap && brush === true}
+        disabled={!onMap}
+        onClick={() => usePlacing.setState({ brush: !brush })}
+      >
+        <EditorIcon name="brush" size={18} />
+      </GlassBoardButton>
+    </PanelChips>
   );
 }
 
