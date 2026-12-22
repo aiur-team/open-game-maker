@@ -39,6 +39,14 @@ const map: EditorCategory = {
   settings: undefined,
 };
 
+/* No canvas: nothing is placed, one card is picked and tested. */
+const duels: EditorCategory = {
+  id: 'duels',
+  label: 'Arena',
+  icon: 'swords-crossed',
+  subcategories: [{ id: 'enemies', label: 'Enemies', kind: 'test', items: [{ id: 'goblin', label: 'Goblin' }] }],
+};
+
 async function start(editorCategories: EditorCategory[]) {
   bridge.send.mockReset();
   const { module } = createCounterGame();
@@ -82,6 +90,29 @@ it('has no arena without an arena category', async () => {
   const { runtime, editorArena } = await start([map]);
   place();
   expect(editorArena).not.toHaveBeenCalled();
+  expect(errors()).toBe(1);
+  runtime.dispose();
+});
+
+it('tests a picked card with its values, nothing placed, and gives the game back on close', async () => {
+  const { runtime, editorArena } = await start([map, duels]);
+  const position: [number, number, number] = [0, 0, 0];
+  const layout = [{ id: 'goblin', enemy: 'goblin', position, data: { health: 40, count: 2 } }];
+  send('editor.arena', { phase: 'play', layout });
+  send('mode.set', { mode: 'play' });
+  expect(editorArena).toHaveBeenLastCalledWith({ phase: 'play', layout });
+  send('input.frame', { playerIndex: 0, tick: 0, source: 'touch', actions: { go: true } });
+  runtime.hooks.advanceTime(17);
+  expect(runtime.hooks.probes()).toMatchObject({ counter: 1 });
+
+  send('mode.set', { mode: 'edit' });
+  send('editor.arena', { phase: 'close', layout: [], operationId: 'edit' });
+  expect(editorArena).toHaveBeenLastCalledWith({ phase: 'close', layout });
+  expect(runtime.hooks.probes()).toMatchObject({ counter: 0 });
+  expect(errors()).toBe(0);
+
+  place('tree');
+  expect(editorArena).toHaveBeenCalledTimes(2);
   expect(errors()).toBe(1);
   runtime.dispose();
 });
