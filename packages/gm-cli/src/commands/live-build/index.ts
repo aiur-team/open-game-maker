@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { overlayDirectory } from '@ogm/contracts/overlay-layout';
+
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { buildLiveSnapshot } from '../../live-build.js';
 import { gameDir, gameMetadataDir, workspaceRoot } from '../../outbox.js';
@@ -14,7 +16,8 @@ export const command: GmCommand = {
   async run(ctx, args) {
     if (args.length) throw new UsageError('gm live-build takes no arguments', 'gm help live-build');
     const root = workspaceRoot(ctx.cwd, ctx.env ?? {});
-    const rootRecipe = forkBuildRecipe(root, root);
+    const recipeDir = overlayDirectory(root) ?? root;
+    const rootRecipe = forkBuildRecipe(recipeDir, recipeDir);
     const game = gameDir(ctx.cwd, root);
     const metadata = gameMetadataDir(ctx.cwd, root);
     if (

@@ -161,3 +161,15 @@ it('validates already pinned vendored upstream bytes and records them without re
     }),
   ).toThrow(/pin/);
 });
+
+it.each([
+  ['root', ''],
+  ['overlay', 'ogm/'],
+])('ignores captures and lets gm run build test mode with the %s layout', (layout, prefix) => {
+  const { layout: _layout, upstream: _upstream, ...root } = ctx;
+  const { files } = renderStandaloneTemplate(layout === 'overlay' ? ctx : root);
+  const text = (name: string) => String(files.find((file) => file.path === `${prefix}${name}`)?.content);
+  expect(text('.gitignore').split('\n')).toContain('shots/');
+  /* gm run builds with --mode test and opens ?build=test, which a published build refuses. */
+  expect(text('src/main.ts')).toContain("import.meta.env.MODE === 'test' ? 'test'");
+});

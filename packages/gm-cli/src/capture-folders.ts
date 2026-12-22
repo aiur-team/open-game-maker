@@ -4,7 +4,8 @@ import { overlayFolder } from './outbox.js';
 
 /**
  * Where a command that serves `./dist` works. An overlay fork has one game, in `ogm/`, wherever the command starts. Its
- * default output goes there too, where our ignore file covers it; a path the caller names stays relative to the caller.
+ * default output goes there too, typed or not, because our ignore file covers it there; any other path stays relative to
+ * the caller.
  * The host reads queued captures at the workspace root only, so an overlay leaves them at the fork root.
  */
 export function captureFolders(
@@ -16,6 +17,6 @@ export function captureFolders(
   return {
     folder: overlay ?? cwd,
     workspace: overlay ? dirname(overlay) : cwd,
-    out: resolve(overlay && out === defaultOut ? overlay : cwd, out),
+    out: resolve(overlay && resolve(cwd, out) === resolve(cwd, defaultOut) ? overlay : cwd, out),
   };
 }

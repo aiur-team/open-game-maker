@@ -105,9 +105,14 @@ export function gameMetadataDir(cwd: string, root: string): string {
 export function overlayFolder(cwd: string): string | null {
   let root: string;
   try {
-    root = workspaceRoot(cwd, {});
+    /* As workspaceRoot(cwd), but silent: such a command also runs outside a git workspace. */
+    root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
   } catch {
-    return null; // Not a git workspace, which such a command allows.
+    return null;
   }
   return overlayDirectory(root);
 }

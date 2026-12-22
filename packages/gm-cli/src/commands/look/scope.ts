@@ -7,7 +7,7 @@ import { printJson } from '../../context.js';
 import { reviewScreens, SCREEN, sheetPath } from '../../look/screens.js';
 import { captureMetadataPath } from '../../look/run-provenance.js';
 import { SCOPE, sha256, visualInputs, type Scope, type StillEvidence, type LookProof } from '../../look/scope.js';
-import { gameMetadataDir, workspaceRoot } from '../../outbox.js';
+import { gameDir, gameMetadataDir, workspaceRoot } from '../../outbox.js';
 import { blobId, judge, newestLook, readLooks } from './check.js';
 import { STILL } from '../shot/index.js';
 
@@ -82,7 +82,7 @@ export const command: GmCommand = {
       const path = relative(root, absolute).split(sep).join('/');
       if (
         path.startsWith('../') ||
-        relative(game, absolute).startsWith('..') ||
+        relative(gameDir(ctx.cwd, root), absolute).startsWith('..') ||
         !STILL.test(basename(absolute)) ||
         !existsSync(absolute)
       )
