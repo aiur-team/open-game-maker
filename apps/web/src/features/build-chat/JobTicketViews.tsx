@@ -6,6 +6,7 @@ import { GlassPinnedNav, GlassSegmented } from '../../components/glass';
 import { useSession } from '../../lib/api/session';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
+import { untilAnswered, useCheckStands } from '../../routes/admin/last-answer';
 import type { StreamedChatMessage } from './stream';
 import { usePanelNavigation } from '../editor/panel-navigation';
 import { TicketChatHeader, TicketChatTabs } from '../worker-builds/TicketChatHeader';
@@ -50,8 +51,11 @@ export function useJobTicketViews(
       }),
     retry: false,
     refetchOnMount: 'always',
+    refetchInterval: untilAnswered,
   });
-  const issueUrl = (detail.isFetchedAfterMount && detail.isSuccess && detail.data.issueUrl) || undefined;
+  // The chat stays open when a refresh gets no answer, and so does its link (#3825).
+  const linkStands = useCheckStands(scopeKey, detail, detail.isFetchedAfterMount && detail.isSuccess);
+  const issueUrl = (linkStands && detail.data?.issueUrl) || undefined;
   useEffect(() => setTab('chat'), [scopeKey]);
   const opening = job?.plan.scope?.included;
   const request = opening?.length === 1 && opening[0]?.slice(0, 4000) === job?.plan.summary ? opening[0] : undefined;
