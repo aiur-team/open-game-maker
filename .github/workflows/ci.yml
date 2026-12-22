@@ -324,10 +324,11 @@ jobs:
       # Nothing writes shared output without the pre-scripts, so packages can run side by side.
       - name: Typecheck
         run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=4 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
+      # Two packages of two workers fill the four cores. A third pushed 2-second tests past their 5-second limit.
       - name: Test the smaller packages
         env:
           VITEST_MAX_WORKERS: '2'
-        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=3 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
+        run: pnpm --config.enable-pre-post-scripts=false --workspace-concurrency=2 --no-sort --aggregate-output --filter '!ogm' --filter '!@ogm/voice-host' --filter '!@ogm/gm-cli' --filter '!@ogm/api' --filter '!@ogm/web' -r --if-present run test
       - name: Test gm-cli
         env:
           VITEST_MAX_WORKERS: '4'
