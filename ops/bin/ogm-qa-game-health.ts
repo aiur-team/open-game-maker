@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { runHealthBrowser } from './game-health-browser.ts';
 import { frameStarved, healthInfrastructure } from './game-health-infrastructure.ts';
-import { currentBuild, healthRows, validHealthRow, withoutHeldGames } from './game-health-inventory.ts';
+import { currentBuild, gamesToOpen, healthRows, validHealthRow } from './game-health-inventory.ts';
 import { playerReleaseFailures } from './game-health-release.ts';
 import { recoverReleaseFailure } from './game-health-release-run.ts';
 import {
@@ -18,7 +18,7 @@ import {
   reportUnavailableBuild,
   retryPendingRepairs,
 } from './game-health-report.ts';
-import { devices, HealthState, healthHolds, healthIdentity, roles } from './game-health-state.ts';
+import { devices, HealthState, healthHolds, healthIdentity } from './game-health-state.ts';
 import { readApiEnv, ReleaseCheckHost, releaseChecksEnabled } from './release-check-host.ts';
 
 function attentionPath(): string | undefined {
@@ -147,7 +147,7 @@ async function main(): Promise<number> {
       );
       return 2;
     }
-    rows = withoutHeldGames(rows, holds);
+    rows = gamesToOpen(rows, holds);
     if (!rows.length) return repairPending ? 2 : 0;
     const state = new HealthState(await healthIdentity());
     const gm = (process.env.OGM_QA_GM || `node ${join(repo, 'packages/gm-cli/dist/index.js')}`).trim().split(/\s+/u);
@@ -179,7 +179,7 @@ async function main(): Promise<number> {
         failed = true;
         continue;
       }
-      for (const role of roles)
+      for (const role of row.roles)
         for (const device of devices) {
           const key = { game: row.id, build: build!, release: row.releaseId || '', role, device };
           const cached = state.result(key);
@@ -278,8 +278,8 @@ async function main(): Promise<number> {
             transportFailed,
             gameFault,
           } = readHealthReport({ path: join(out, 'health-check.json'), status: result.status, key, identities, state });
-          // Maker and admin sessions exist only once an operator provisions them; the player leg is always on.
-          if (role !== 'player' && failures.length === 1 && failures[0] === `missing ${role} session`) {
+          // An operator provisions the maker's and admin's sessions. A game's first role must run, or nothing opens it.
+          if (role !== row.roles[0] && failures.length === 1 && failures[0] === `missing ${role} session`) {
             if (!(await state.saveCurrent(key, { status: 'skipped' }, sessionVersion))) return 75;
             process.stdout.write(`${slug} ${role}/${device}: skipped (${role} QA session is not provisioned)\n`);
             continue;

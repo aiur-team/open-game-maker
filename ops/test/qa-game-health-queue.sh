@@ -337,6 +337,7 @@ db = sqlite3.connect(sys.argv[1])
 db.executescript("""
 alter table games add column visibility text default 'listed';
 alter table games add column published_release_id text;
+alter table games add column test integer not null default 0;
 alter table builds add column status text default 'tested';
 alter table builds add column artifact text default 'present';
 create table releases (id text, game_id text, build_id text, snapshot_id text);

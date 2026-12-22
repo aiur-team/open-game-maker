@@ -19,13 +19,18 @@ const { HealthState } = await import(pathToFileURL(`${repo}/ops/bin/game-health-
 const path = `${scratch}/full.sqlite`;
 const db = new DatabaseSync(path);
 db.exec(`
-  create table games (id text, slug text, visibility text, delisted_at text, release_state text, published_release_id text);
+  create table games (id text, slug text, visibility text, delisted_at text, release_state text,
+    published_release_id text, test integer not null default 0);
   create table branches (game_id text, name text, latest_build_id text);
   create table builds (id text, game_id text, status text, artifact text);
   create table releases (id text, game_id text, build_id text, snapshot_id text);
   create table override_snapshots (id text, game_id text, build_id text);
   create table app_meta (key text, value text);
-  insert into games values
+  create table user (id text, email text);
+  create table game_access (game_id text, email text, access text);
+  create table game_grants (game_id text, user_id text);
+  create table game_early_access (game_id text, user_id text);
+  insert into games (id, slug, visibility, delisted_at, release_state, published_release_id) values
     ('listed', 'listed', 'listed', null, 'released', 'r1'),
     ('private', 'private', 'private', null, 'released', 'rp'),
     ('legacy', 'legacy', 'private', null, 'released', null),
@@ -51,7 +56,10 @@ db.exec(`
     ('rf', 'failed', 'fold', 'sf'), ('rs', 'bad-snapshot', 'sold', 'ss');
   insert into app_meta values ('game-failed-release:rf', 'failed');
 `);
-const row = (game, gate = false) => ({ ...healthRows(path, gate, game).rows[0] });
+const row = (game, gate = false) => {
+  const { roles, ...rest } = healthRows(path, gate, game).rows[0];
+  return rest;
+};
 assert.deepEqual(row('listed'), { id: 'listed', slug: 'listed', build: 'old', releaseId: 'r1' },
   'a listed player follows the rolled-back release when both gates are off');
 assert.deepEqual(row('private'), { id: 'private', slug: 'private', build: 'pnew', releaseId: null },
@@ -114,7 +122,8 @@ legacy.exec(`
   insert into builds values ('b', 'g');
 `);
 legacy.close();
-assert.deepEqual({ ...healthRows(legacyPath, false).rows[0] }, { id: 'g', slug: 'legacy', build: 'b', releaseId: null },
+const roles = ['player', 'maker', 'admin'];
+assert.deepEqual({ ...healthRows(legacyPath, false).rows[0] }, { id: 'g', slug: 'legacy', build: 'b', releaseId: null, roles },
   'a minimal pre-release schema continues to work');
 
 const gatedPath = `${scratch}/gated.sqlite`;
@@ -128,7 +137,7 @@ gated.exec(`
   insert into builds values ('b', 'g');
 `);
 gated.close();
-assert.deepEqual({ ...healthRows(gatedPath, true).rows[0] }, { id: 'g', slug: 'gated', build: 'b', releaseId: 'r' },
+assert.deepEqual({ ...healthRows(gatedPath, true).rows[0] }, { id: 'g', slug: 'gated', build: 'b', releaseId: 'r', roles },
   'the minimal gated test schema continues to work');
 process.stdout.write('qa-game-health-inventory: ok\n');
 JS

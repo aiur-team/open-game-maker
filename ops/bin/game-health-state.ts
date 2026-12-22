@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseEnv } from 'node:util';
@@ -8,6 +8,7 @@ import { parseEnv } from 'node:util';
 import { qaAppOrigin } from './qa-app-origin.ts';
 
 export const roles = ['player', 'maker', 'admin'] as const;
+export type HealthRole = (typeof roles)[number];
 export const devices = ['iphone', 'android'] as const;
 export type HealthKey = { game: string; build: string; release: string; role: string; device: string };
 export type HealthDeployment = { identity: string; generation: string };
@@ -22,13 +23,21 @@ export type HealthResult = {
   releaseEvidence?: string[];
 };
 
+const envDir = () => process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
+
 function readEnv(name: string): NodeJS.Dict<string> {
-  const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
   try {
-    return parseEnv(readFileSync(join(dir, name), 'utf8'));
+    return parseEnv(readFileSync(join(envDir(), name), 'utf8'));
   } catch {
     return {};
   }
+}
+
+/** The account that opens a game in this role. `gm qa health-check` reads a game's own session before the shared one. */
+export function sessionEmail(game: string, role: HealthRole): string | undefined {
+  const own = `qa-health-${role}-${game}.env`;
+  const file = existsSync(join(envDir(), own)) ? own : `qa-health-${role}.env`;
+  return readEnv(file).OGM_QA_SESSION_EMAIL?.toLowerCase();
 }
 
 export function healthHolds(): string[] {
@@ -100,8 +109,7 @@ export async function healthDeploymentCurrent(expected: HealthDeployment): Promi
 }
 
 function sessionFiles(game: string, role: string, includeRevision = false): string {
-  const dir = process.env.OGM_ENV_DIR || join(homedir(), '.config/ogm/env');
-  const paths = [join(dir, `qa-health-${role}-${game}.env`), join(dir, `qa-health-${role}.env`)];
+  const paths = [join(envDir(), `qa-health-${role}-${game}.env`), join(envDir(), `qa-health-${role}.env`)];
   return paths
     .map((path) => {
       const stat = statSync(path, { throwIfNoEntry: false });
