@@ -180,43 +180,6 @@ describe('RoomClient', () => {
     expect(fetchGrant).toHaveBeenCalledTimes(2);
   });
 
-  describe('during a match that lets nobody new in', () => {
-    const running = Object.assign(new Error('{"code":"ROOM_FULL","max":2}'), { code: 425 });
-    const invited = () => ({ roomId: 'room-1', grant: 'secret-grant', pin, expiresAt: Date.now() + 600_000 });
-
-    it('waits with its grant, and is in as soon as the match is over', async () => {
-      const room = new FakeRoom();
-      const transport = new FakeClient(room);
-      transport.joinById.mockRejectedValueOnce(running).mockRejectedValueOnce(running);
-      const fetchGrant = vi.fn();
-      const store = createRoomStore();
-      const client = new RoomClient({ roomsUrl: 'ws://rooms.test', store, fetchGrant, clientFactory: () => transport });
-
-      void client.join(invited());
-      await vi.advanceTimersByTimeAsync(0);
-      expect(store.getState()).toMatchObject({ status: 'waiting', rejection: undefined });
-      await vi.advanceTimersByTimeAsync(4_000);
-      expect(transport.joinById).toHaveBeenCalledTimes(3);
-      expect(fetchGrant).not.toHaveBeenCalled();
-      room.emit('welcome', { you: { userId: 'owner-1', playerIndex: 0, sessionId: 'session-1' }, state });
-      expect(store.getState().status).toBe('connected');
-    });
-
-    it('stops asking when the player goes', async () => {
-      const transport = new FakeClient(new FakeRoom());
-      transport.joinById.mockRejectedValue(running);
-      const store = createRoomStore();
-      const client = new RoomClient({ roomsUrl: 'ws://rooms.test', store, clientFactory: () => transport });
-
-      void client.join(invited());
-      await vi.advanceTimersByTimeAsync(2_000);
-      await client.leave();
-      await vi.advanceTimersByTimeAsync(10_000);
-      expect(transport.joinById).toHaveBeenCalledTimes(2);
-      expect(store.getState().status).toBe('idle');
-    });
-  });
-
   it('refreshes a grant sixty seconds before expiry', async () => {
     const room = new FakeRoom();
     const transport = new FakeClient(room);

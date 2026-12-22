@@ -102,6 +102,7 @@ import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { isDirectRoomEntry, RoomLayer } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
+import { useMatchWait } from '../../features/room/useMatchWait';
 import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant, useJoinGrant } from '../join/grant-store';
@@ -360,6 +361,7 @@ export function GameScreen({
     [gameId],
   );
   const awayHold = useRef(false);
+  const requestEarlyRoomPause = useRef<() => void>(() => {});
   const [mountedFrame, setMountedFrame] = useState<{ controller: GameFrameController; recordsPlayEvents: boolean }>();
   const frameController = mountedFrame?.controller;
   const [sceneFrame, setSceneFrame] = useState<{
@@ -1061,14 +1063,17 @@ export function GameScreen({
   const returnToRootRef = useRef(returnToRoot);
   returnToRootRef.current = returnToRoot;
   const wasMatchPaused = useRef(false);
-  /* He is in no match that he could pause, and the pause menu would cover what he waits for (#3875). */
-  const waits = room.snapshot?.status === 'waiting';
   useEffect(() => {
     const paused = room.snapshot?.matchPause !== undefined;
-    if (waits || (wasMatchPaused.current && !paused && !awayHold.current)) setMenuOpen(false);
+    if (wasMatchPaused.current && !paused && !awayHold.current) setMenuOpen(false);
     wasMatchPaused.current = paused;
-  }, [room.snapshot?.matchPause, setMenuOpen, waits]);
+  }, [room.snapshot?.matchPause, setMenuOpen]);
   const requestRoomPause = useMenuRoomPause({ menuOpen: menuOpen || globalOpen, mode, roomId, room, location });
+  requestEarlyRoomPause.current = () => requestRoomPause(true);
+  useEffect(() => {
+    if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
+  }, [frameController, frameState.bridgeState, roomId]);
+  const waits = useMatchWait(room.snapshot, setMenuOpen);
   useEarlyAwayHold(
     mode === 'play' && !isSlice && !waits,
     !awaySaveIsolated && roomId === undefined ? gameId : '',
@@ -1077,15 +1082,12 @@ export function GameScreen({
       if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
       setMenuOpen(true);
       if (roomId !== undefined) {
-        requestRoomPause(true);
+        requestEarlyRoomPause.current();
         setCloseLocked(true);
       }
     },
     playerId,
   );
-  useEffect(() => {
-    if (roomId !== undefined && awayHold.current && frameState.bridgeState === 'ready') frameController?.pause();
-  }, [frameController, frameState.bridgeState, roomId]);
   const reportGameLoad = useCallback(
     (measurement: GameLoadMeasurement, result: 'ok' | 'fail') => {
       void postAnalyticsEvent(gameLoadActivity(gameId, measurement, result)).catch(() => undefined);
@@ -1901,9 +1903,7 @@ export function GameScreen({
                       icon: 'edit',
                       onPausePanel: true,
                       disabled: room.snapshot?.role === 'peer' || !canEdit,
-                      onSelect: (): void => {
-                        void requestMode('edit');
-                      },
+                      onSelect: (): void => void requestMode('edit'),
                     },
                   ]
                 : []),
