@@ -142,11 +142,15 @@ async function expectGame(page: Page, place: Page | Locator | FrameLocator, stac
 const UNREACHABLE = 'This only works on the private preview.';
 const previewCard = (page: Page) => page.getByRole('region', { name: 'Preview for ticket 77' });
 const publishedCard = (page: Page) => page.getByRole('region', { name: 'Review for ticket publish' });
-const play = (place: Page | FrameLocator) => place.getByRole('button', { name: 'Play', exact: true }).click();
+const play = (place: Page | FrameLocator, timeout?: number) =>
+  place.getByRole('button', { name: 'Play', exact: true }).click({ timeout });
 async function playPublished(page: Page) {
   const slice = publishedCard(page).locator('iframe.review-slice');
-  await slice.scrollIntoViewIfNeeded();
-  await play(slice.contentFrame());
+  /* The cards above can still grow and push this one out of view, and a click inside a frame doesn't scroll the page. */
+  await expect(async () => {
+    await slice.scrollIntoViewIfNeeded();
+    await play(slice.contentFrame(), 2_000);
+  }).toPass();
   return slice.contentFrame();
 }
 const naturalWidth = (image: Element) => (image as HTMLImageElement).naturalWidth;
