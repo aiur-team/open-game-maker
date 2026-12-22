@@ -857,8 +857,9 @@ New Railway services ignore `railway.json`, so scripts make the settings. Each o
    both) and adds the ports, the private addresses and the Dockerfile path. It prints names only. What must differ on
    Railway goes in `railway-api.env` and `railway-rooms.env`; a blank value there leaves the name out:
    - `OGM_GAMES_ORIGIN`: the games Worker's address, in both files;
-   - `OGM_PUBLIC_ASSET_ORIGIN=` and `SMTP_URL=`: blank. The first is this host's address, and Railway blocks SMTP below the
-     Pro plan;
+   - `OGM_PUBLIC_ASSET_ORIGIN=`: blank, it is this host's address;
+   - `RESEND_API_KEY`, with `SMTP_URL=` blank: Railway blocks SMTP below the Pro plan, so mail goes to Resend over HTTPS.
+     The key is the password inside this host's `SMTP_URL` when that already uses Resend. `SMTP_FROM` stays the same;
    - `OGM_PREVIEW_ORIGINS`: a test address of the app, while one is in use.
 4. First deploy, by hand from a clean checkout: `railway up --service rooms --ci`, then `railway up --service api --ci`.
    `.railwayignore` keeps the upload near 20 MB; Railway refuses large ones.

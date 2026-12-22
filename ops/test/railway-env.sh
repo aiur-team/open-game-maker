@@ -49,6 +49,7 @@ cat > "$OGM_ENV_DIR/railway-api.env" << 'ENV'
 OGM_GAMES_ORIGIN=https://games.example
 OGM_PREVIEW_ORIGINS=https://rehearsal.example
 SMTP_URL=
+RESEND_API_KEY=secret-resend-0123456789
 ENV
 
 # No public address yet: refuse, and say where it comes from.
@@ -92,7 +93,8 @@ assert_grep 'token=project-token-abc' "$scratch/tokens"
 for line in RAILWAY_DOCKERFILE_PATH=services/api/Dockerfile RAILWAY_DOCKERFILE_PATH=services/rooms/Dockerfile \
   PORT=8080 OGM_API_PORT=4300 OGM_PUBLIC_ORIGIN=https://api.up.example OGM_ROOMS_PUBLIC_URL=https://rooms.up.example \
   OGM_ROOMS_INTERNAL_URL=http://rooms.railway.internal:8080 OGM_API_INTERNAL_URL=http://api.railway.internal:4300 \
-  OGM_GAMES_ORIGIN=https://games.example OGM_PREVIEW_ORIGINS=https://rehearsal.example; do
+  OGM_GAMES_ORIGIN=https://games.example OGM_PREVIEW_ORIGINS=https://rehearsal.example \
+  RESEND_API_KEY=secret-resend-0123456789; do
   assert_grep "$line" "$scratch/stdin"
 done
 for left in nuc.example 3100 secret-smtp; do assert_not_grep "$left" "$scratch/stdin"; done

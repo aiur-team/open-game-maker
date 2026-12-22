@@ -17,6 +17,7 @@ export default defineConfig({
       GOOGLE_CLIENT_SECRET: '',
       SMTP_URL: '',
       SMTP_FROM: '',
+      RESEND_API_KEY: '',
     },
     // The first Better Auth import in a worker takes several seconds.
     testTimeout: 20_000,

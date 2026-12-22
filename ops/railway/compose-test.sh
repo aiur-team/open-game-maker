@@ -19,7 +19,7 @@ while [[ $# -gt 0 ]]; do
     --env:set) extra=$2 ;;
     --database:set) database=$2 ;;
     --then:set) then_run=$2 ;;
-    *) sed -n '8,11p' "${BASH_SOURCE[0]}" | sed 's/^# //' >&2; exit 64 ;;
+    *) sed -n '/^# usage:/,/^#$/s/^# //p' "${BASH_SOURCE[0]}" >&2; exit 64 ;;
   esac
   shift 2
 done
@@ -58,10 +58,12 @@ OGM_SESSION_SECRET=$(secret session)
 OGM_INSTANCE_REPO=example/ogm-games
 OGM_VAPID_SUBJECT=ops@example.com
 SMTP_URL=smtp://nuc.example
+SMTP_FROM=ops@example.com
 $(cat -- "$extra")
 ENV
 grep -E '^OGM_(WS_TOKEN|ROOMS_INTERNAL)_SECRET=' "$OGM_ENV_DIR/api.env" > "$OGM_ENV_DIR/rooms.env"
-printf 'OGM_GAMES_ORIGIN=https://games.example\nOGM_PUBLIC_ASSET_ORIGIN=\nSMTP_URL=\n' > "$OGM_ENV_DIR/railway-api.env"
+printf 'OGM_GAMES_ORIGIN=https://games.example\nOGM_PUBLIC_ASSET_ORIGIN=\nSMTP_URL=\nRESEND_API_KEY=fixture\n' \
+  > "$OGM_ENV_DIR/railway-api.env"
 printf 'OGM_GAMES_ORIGIN=https://games.example\n' > "$OGM_ENV_DIR/railway-rooms.env"
 printf 'OGM_RAILWAY_API_ORIGIN=https://api.up.example\nOGM_RAILWAY_ROOMS_ORIGIN=http://127.0.0.1:18302\n' \
   > "$OGM_ENV_DIR/railway.env"

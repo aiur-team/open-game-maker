@@ -20,6 +20,7 @@ export function setBrowserSystemEnv(scratch: string, appOrigin: string, directAp
     GOOGLE_CLIENT_SECRET: directApi?.google ? 'client-secret' : '',
     SMTP_URL: '',
     SMTP_FROM: '',
+    RESEND_API_KEY: '',
     OGM_PUBLIC_API_ORIGIN: directApi?.origin ?? '',
     OGM_AUTH_COOKIE_DOMAIN: directApi?.cookieDomain ?? '',
     OGM_PREVIEW_ORIGINS: directApi?.previewOrigin ?? '',
