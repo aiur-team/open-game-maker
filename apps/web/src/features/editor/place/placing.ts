@@ -1,9 +1,7 @@
 import { create } from 'zustand';
 
+import type { PagePoint } from '../canvas-view';
 import type { PlaceCard } from './cards';
-
-/** In page pixels, as pointer events give it. */
-export type PagePoint = { x: number; y: number };
 
 type Placing = {
   /** The card under a finger that has not lifted it yet, so what it holds loads already. */

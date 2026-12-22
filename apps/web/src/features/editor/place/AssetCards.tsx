@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 
-import { CatalogueIcon, CatalogueSearch, GlassBoardButton, type AssetBrowserItem } from '../../../components/glass';
+import { CatalogueIcon, CatalogueSearch, GlassBoardButton } from '../../../components/glass';
 import { CatalogueTileImage } from '../../../components/glass/Catalogue';
 import '../../../components/glass/glass-editor-place.css';
-import { usePanelNavigation } from '../panel-navigation';
 import { EditorIcon, PanelTools, useEditorShell, type EditorPanelProps } from '../shell';
 import { useApprovedAssets, useItemPictures } from './approved-assets';
+import { useAttach } from './attach';
 import { usePlaceCards, type PlaceCard } from './cards';
 import { MoreAssets } from './MoreAssets';
 import { usePlaceTarget } from './target';
@@ -16,8 +16,8 @@ import { useCardDrag } from './use-card-drag';
  * of the catalogue. Tap one to pick it, or carry it onto the canvas.
  */
 export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>) {
-  const { gameId, size, editor } = useEditorShell();
-  const { openChat } = usePanelNavigation();
+  const { gameId, size } = useEditorShell();
+  const attach = useAttach();
   const target = usePlaceTarget();
   const drag = useCardDrag(target);
   const [search, setSearch] = useState<string>();
@@ -26,14 +26,6 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
   const pictures = useItemPictures(subcategory.items);
   const cards = usePlaceCards(category, subcategory, pictures, approved.assets, words);
   const picked = target?.card;
-  const { onAttachAssets, agentEditDisabledReason } = editor;
-  const attach =
-    onAttachAssets && !agentEditDisabledReason
-      ? (assets: readonly AssetBrowserItem[]) => {
-          onAttachAssets(assets);
-          openChat?.();
-        }
-      : undefined;
 
   // A card picked under another chip is out of sight now, so a tap on the canvas must not place it.
   const latest = useRef(target);

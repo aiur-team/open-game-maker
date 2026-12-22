@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { CatalogueTileImage } from '../../../components/glass/Catalogue';
+import '../../../components/glass/glass-editor-canvas.css';
 import '../../../components/glass/glass-editor-place.css';
 import { FocusZone, useFocusable } from '../../../lib/input';
 import { stepCursor, type NormalizedPoint } from '../canvas';
+import type { PagePoint } from '../canvas-view';
 import { EDITOR_FOCUS_ZONES } from '../focus';
 import { EditorIcon, EditorOverlay, useEditorShell } from '../shell';
+import { AttachThing } from './attach';
 import type { PlaceCard } from './cards';
 import { useFigure, type Figure } from './figure';
-import { usePlacing, type PagePoint } from './placing';
+import { usePlacing } from './placing';
 import { usePlaceTarget, type PlaceTarget } from './target';
 
 /** The bridge takes 120 messages a second from a game, and a drag is not all it reports. */
@@ -30,8 +33,9 @@ export function PlaceLayer() {
   useSelectionInLayout();
   const focusable = !editor.arena?.focusSuspended;
   return (
-    <div className="ogm-board cat ev-place">
+    <div className="ogm-board cat ev-canvas">
       <canvas ref={studio} className="studio" aria-hidden="true" />
+      <AttachThing />
       {card && target ? (
         <FocusZone id={EDITOR_FOCUS_ZONES.canvas} focusable={focusable}>
           {dragging ? null : <Surface card={card} target={target} focusable={focusable} />}
@@ -48,6 +52,7 @@ export function PlaceLayer() {
 }
 
 function Surface({ card, target, focusable }: { card: PlaceCard; target: PlaceTarget; focusable: boolean }) {
+  const { tool } = useEditorShell();
   const { ref } = useFocusable({ focusable });
   const [cursor, setCursor] = useState<NormalizedPoint>({ x: 0.5, y: 0.5 });
   const aim = (point?: PagePoint) => usePlacing.setState({ aim: point });
@@ -58,7 +63,9 @@ function Surface({ card, target, focusable }: { card: PlaceCard; target: PlaceTa
   return (
     <div
       ref={ref}
-      className="editor-canvas-surface"
+      className="surface"
+      // Hand moves the picture with a card in hand.
+      style={tool === 'hand' ? { pointerEvents: 'none' } : undefined}
       role="application"
       aria-label={`Place ${card.label}`}
       tabIndex={focusable ? 0 : -1}
@@ -76,7 +83,7 @@ function Surface({ card, target, focusable }: { card: PlaceCard; target: PlaceTa
         if (moved) {
           setCursor(moved);
           aim(onPage(moved));
-        } else if (event.key === 'Enter' || event.key === ' ') void target.land(onPage(cursor));
+        } else if (event.key === 'Enter') void target.land(onPage(cursor));
         else return;
         event.preventDefault();
         event.stopPropagation();

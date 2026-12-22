@@ -23,6 +23,18 @@ export type PlaceCard = {
   attachment: AssetBrowserItem;
 };
 
+type Item = NonNullable<AssetsChip['items']>[number];
+
+/** The game's own thing in the chat: by the catalogue card that pictures it, else by where the game declares it. */
+export function itemAttachment(
+  category: string,
+  chip: string,
+  { id, label, asset }: Item,
+  pictures: Readonly<Record<string, AssetBrowserItem>>,
+): AssetBrowserItem {
+  return { ...(asset === undefined ? {} : pictures[asset]), id: asset ?? `${category}/${chip}/${id}`, name: label };
+}
+
 /** A chip's cards: the game's own items, then the approved assets that picture none of them. */
 export function usePlaceCards(
   category: EditorCategory,
@@ -33,10 +45,16 @@ export function usePlaceCards(
 ): readonly PlaceCard[] {
   const icon = chipIcon ?? category.icon;
   return useMemo(() => {
-    const own = (items ?? []).map(({ id, label, asset, data }): PlaceCard => {
-      const picture = asset === undefined ? undefined : pictures[asset];
-      const attachment = { ...picture, id: asset ?? `${category.id}/${chip}/${id}`, name: label };
-      return { id, label, chip, icon, item: { id, label, data }, attachment };
+    const own = (items ?? []).map((item): PlaceCard => {
+      const { id, label, data } = item;
+      return {
+        id,
+        label,
+        chip,
+        icon,
+        item: { id, label, data },
+        attachment: itemAttachment(category.id, chip, item, pictures),
+      };
     });
     const pictured = new Set(items?.map(({ asset }) => asset));
     const search = words.toLowerCase();

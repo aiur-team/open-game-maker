@@ -1,8 +1,16 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
 
+import type { PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
 import type { PlaceCard } from './cards';
-import { usePlacing, type PagePoint } from './placing';
+import { usePlacing } from './placing';
 import type { PlaceTarget } from './target';
 
 /** A finger rests on a card this long to lift it; before that it scrolls the cards. */
@@ -33,6 +41,28 @@ function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PageP
   return () => events.abort();
 }
 
+/** The element the cards are in. The browser does not scroll it under a finger that carries a card, nor open its menu. */
+function useStillCards(pressed: RefObject<(() => void) | undefined>, carried: RefObject<boolean>) {
+  const cards = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = cards.current;
+    // Safari only asks listeners that were there before the finger.
+    const scroll = (event: Event) => {
+      if (pressed.current && carried.current) event.preventDefault();
+    };
+    const menu = (event: Event) => {
+      if (pressed.current) event.preventDefault();
+    };
+    element?.addEventListener('touchmove', scroll, { passive: false });
+    element?.addEventListener('contextmenu', menu);
+    return () => {
+      element?.removeEventListener('touchmove', scroll);
+      element?.removeEventListener('contextmenu', menu);
+    };
+  }, [pressed, carried]);
+  return cards;
+}
+
 /**
  * Carries a card onto the canvas: a finger rests on it first, a mouse just drags it. A finger covers what it holds, so
  * the spot is above it; a mouse points at the spot.
@@ -40,30 +70,13 @@ function follow(pointerId: number, on: { move(at: PagePoint): void; up(at: PageP
 export function useCardDrag(target: PlaceTarget | undefined) {
   const { editor, setDragging } = useEditorShell();
   const [lifted, setLifted] = useState<string>();
-  const cards = useRef<HTMLDivElement>(null);
   /** Ends the press that is going on, and puts down what it lifted. */
   const stop = useRef<() => void>(undefined);
   const dragged = useRef(false);
   const latest = useRef({ target, stage: editor.compareRoot });
   latest.current = { target, stage: editor.compareRoot };
-  useEffect(() => {
-    const element = cards.current;
-    // A finger that carries a card must not scroll the cards. Safari only asks listeners that were there before it.
-    const keep = (event: Event) => {
-      if (dragged.current && stop.current) event.preventDefault();
-    };
-    // A long press is no request for the browser's own menu.
-    const noMenu = (event: Event) => {
-      if (stop.current) event.preventDefault();
-    };
-    element?.addEventListener('touchmove', keep, { passive: false });
-    element?.addEventListener('contextmenu', noMenu);
-    return () => {
-      element?.removeEventListener('touchmove', keep);
-      element?.removeEventListener('contextmenu', noMenu);
-      stop.current?.();
-    };
-  }, []);
+  const cards = useStillCards(stop, dragged);
+  useEffect(() => () => stop.current?.(), []);
 
   const press = (card: PlaceCard, event: ReactPointerEvent) => {
     stop.current?.();
@@ -129,7 +142,6 @@ export function useCardDrag(target: PlaceTarget | undefined) {
     });
   };
   return {
-    /** The element the cards are in. */
     cards,
     /** The id of the card that is off its place. */
     lifted,

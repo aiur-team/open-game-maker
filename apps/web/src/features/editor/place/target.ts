@@ -1,7 +1,7 @@
+import { framePoint, type PagePoint } from '../canvas-view';
 import { useEditorShell } from '../shell';
 import type { PlaceCard } from './cards';
-import { framePoint } from './frame-point';
-import { usePlacing, type PagePoint } from './placing';
+import { usePlacing } from './placing';
 
 /** Where the open category puts its cards. */
 export type PlaceTarget = {
@@ -29,8 +29,8 @@ export function usePlaceTarget(): PlaceTarget | undefined {
     arena.disarm();
   };
   const takes = async (card: PlaceCard, point: PagePoint) => {
-    const { x, y } = framePoint(compareRoot, point);
-    const position = await frame?.project(x, y, card.asset ?? card.item.id).catch(() => null);
+    const spot = framePoint(compareRoot, point);
+    const position = spot && (await frame?.project(spot.x, spot.y, card.asset ?? card.item.id).catch(() => null));
     return position != null;
   };
   return {
@@ -52,7 +52,8 @@ export function usePlaceTarget(): PlaceTarget | undefined {
       const known = spot?.x === point.x && spot.y === point.y;
       const refused = known ? spot.refused : !(await takes(card, point));
       if (!inHand()) return false;
-      const id = refused ? undefined : await arena.place(framePoint(compareRoot, point));
+      const at = refused ? undefined : framePoint(compareRoot, point);
+      const id = at && (await arena.place(at));
       if (id) {
         if (inHand()) putDown();
         sessionStore.getState().setSelection([id]);

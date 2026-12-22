@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useCanvasView } from '../canvas-view';
 import { asset, openEditor, pointer, stubAssets } from './place.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
@@ -32,6 +33,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  useCanvasView.setState({ places: new Map() });
 });
 
 const scout = () => screen.getByRole('button', { name: 'Scout' });
@@ -245,6 +247,28 @@ describe('a picked card', () => {
     expect(editor.arena().layout).toHaveLength(1);
   });
 
+  it('lets Hand move the picture under it, and cannot land beside the picture', async () => {
+    const editor = openEditor();
+    fireEvent.click(scout());
+    expect(surface()).not.toHaveStyle({ pointerEvents: 'none' });
+    act(() => editor.sessionStore.getState().setTool('hand'));
+    expect(surface()).toHaveStyle({ pointerEvents: 'none' });
+    act(() => editor.sessionStore.getState().setTool('select'));
+
+    const picture = document.createElement('div');
+    picture.className = 'game-frame';
+    picture.getBoundingClientRect = () => new DOMRect(200, 44, 400, 800);
+    editor.stage.append(picture);
+    fireEvent.click(surface(), { clientX: 199, clientY: 244 });
+    await wait(50);
+    expect(ghost()).toHaveAttribute('data-refused');
+    expect(editor.project).not.toHaveBeenCalled();
+    fireEvent.click(surface(), { clientX: 300, clientY: 244 });
+    await wait(50);
+    expect(editor.project).toHaveBeenLastCalledWith(0.25, 0.25, 'scout');
+    expect(editor.arena().layout).toHaveLength(1);
+  });
+
   it('is put down by Escape', () => {
     const editor = openEditor();
     fireEvent.click(scout());
@@ -345,5 +369,47 @@ describe('what is in hand', () => {
     await lift();
     expect(held()!.querySelector('svg')).not.toBeNull();
     expect(held()!.querySelector('img, canvas')).toBeNull();
+  });
+});
+
+describe('the selected thing', () => {
+  const inView = (id: string) => act(() => useCanvasView.setState({ places: new Map([[id, { x: 0.5, y: 0.25 }]]) }));
+  const place = async (editor: Editor, name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole('application'), { clientX: 200, clientY: 244 });
+    await wait(50);
+    return editor.arena().layout.at(-1)!.id;
+  };
+  const message = () => document.querySelector('.ev-canvas .ent .hdl.msg');
+
+  it('has a button that takes it to the chat, by what the game calls it', async () => {
+    const onAttachAssets = vi.fn();
+    const editor = openEditor({ onAttachAssets });
+    const id = await place(editor, 'Chief');
+    expect(message()).toBeNull();
+    inView(id);
+    expect(message()).toHaveAccessibleName('Attach to the chat');
+    fireEvent.click(message()!);
+    expect(onAttachAssets).toHaveBeenCalledWith([{ id: 'arena/monsters/chief', name: 'Chief' }]);
+    act(() => editor.sessionStore.getState().setSelection([]));
+    expect(message()).toBeNull();
+  });
+
+  it('goes there as its approved asset, and not at all while the chat cannot change the game', async () => {
+    const orc = asset('t1:dungeon/orc@1', 'Orc');
+    stubAssets({ assets: [orc], approved: [orc.id] });
+    const onAttachAssets = vi.fn();
+    const editor = openEditor({ onAttachAssets });
+    await screen.findByRole('button', { name: 'Orc' });
+    inView(await place(editor, 'Orc'));
+    expect(editor.arena().layout).toMatchObject([{ enemy: 'monsters', asset: orc.id }]);
+    await waitFor(() => expect(message()).not.toBeNull());
+    fireEvent.click(message()!);
+    expect(onAttachAssets).toHaveBeenCalledWith([expect.objectContaining({ id: orc.id, name: 'Orc' })]);
+    cleanup();
+
+    const locked = openEditor({ onAttachAssets, agentEditDisabledReason: 'Sign in to edit.' });
+    inView(await place(locked, 'Chief'));
+    expect(message()).toBeNull();
   });
 });

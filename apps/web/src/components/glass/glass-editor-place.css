@@ -1,5 +1,5 @@
 /* Editor v2's cards in hand (ticket 3016), from docs/design/ux-canvas/project/: editor-v2.css 42 (.tile.lift) and 62-66
-   (.gst .held), and catalogue.css 18-20 (.search) and 28 (img.px). glass-editor-panel.css has the cards at rest. */
+   (.gst .held) and 73 (.hdl.msg), and catalogue.css 18-20 (.search) and 28 (img.px). glass-editor-panel.css has the cards at rest. */
 
 /* The cards. A finger resting on one lifts it, so the browser's own long press stays out of the way. */
 .ev .tiles .ab-asset {
@@ -66,53 +66,54 @@
   object-fit: contain;
 }
 
-/* Over the game: the layer's own root, and the mark on the spot. */
-.ogm-board.ev-place {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  overflow: visible;
-  background: none;
-  pointer-events: none;
-}
-/* Models are drawn here and copied; it has a size, and nobody sees it. */
-.ev-place .studio {
+/* Over the game, under the root of glass-editor-canvas.css: the mark on the spot, and the message button of a placed
+   thing. Models are drawn on .studio and copied; it has a size, and nobody sees it. */
+.ev-canvas .studio {
   position: absolute;
   width: 78px;
   height: 78px;
   visibility: hidden;
 }
-.ev-place .gst {
+.ev-canvas .gst {
   position: absolute;
+  z-index: 3;
   width: 100px;
   height: 100px;
   translate: -50% -75%;
   color: var(--acc);
   pointer-events: none;
 }
-.ev-place .gst[data-refused] {
+.ev-canvas .gst[data-refused] {
   --acc: var(--red);
 }
-.ev-place .gst > svg:first-child {
+.ev-canvas .gst > svg:first-child {
   position: absolute;
   left: 0;
   bottom: 0;
   width: 100%;
   height: auto;
 }
-.ev-place .gst > :not(:first-child) {
+.ev-canvas .gst > :not(:first-child) {
   position: absolute;
   left: 50%;
   bottom: 22%;
   translate: -50% 0;
   opacity: 0.5;
 }
-.ev-place .gst :is(img, canvas) {
+.ev-canvas .gst :is(img, canvas) {
   width: 70%;
   aspect-ratio: 1;
   object-fit: contain;
 }
-.ev-place .gst .px,
-.ev .held .px {
+:is(.ev .held, .ev-canvas .gst) .px {
   image-rendering: pixelated;
+}
+.ev-canvas .hdl.msg {
+  right: -30px;
+  top: -6px;
+  background: var(--place-art-2);
+  color: var(--acc);
+  box-shadow:
+    inset 0 0 0 2px var(--acc),
+    var(--canvas-art-1);
 }
