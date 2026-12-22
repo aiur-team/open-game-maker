@@ -1,7 +1,8 @@
 import { act, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { cleanUp, openTools, settle, type OpenEditor } from './tools.testing';
+import { deleteEntityIntent } from '../transactions';
+import { cleanUp, crates, openTools, settle, type OpenEditor } from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
@@ -73,6 +74,40 @@ it('goes back to the arena’s category to undo there', async () => {
   await editor.press('Undo');
   expect(screen.getByRole('button', { name: 'Arena', pressed: true })).toBeVisible();
   expect(editor.arena()).toMatchObject({ active: true, layout: [] });
+});
+
+it('goes back to the very chip it was made in, and keeps the arena open there', async () => {
+  const editor = await openTools();
+  await place(editor, 0.1, 0.1);
+  await editor.press('Stage');
+  await editor.press('Bosses');
+  await act(async () => editor.game.closed());
+  expect(editor.arena().active).toBe(false);
+  /* Leaving a test chip closes the arena, also when Undo is what leaves it. */
+  await editor.press('Undo');
+  expect(screen.getByRole('button', { name: 'Arena', pressed: true })).toBeVisible();
+  expect(editor.arena()).toMatchObject({ active: true, layout: [] });
+
+  /* It is still at its test chip. */
+  await editor.press('Stage');
+  await act(async () => editor.game.closed());
+  await place(editor, 0.2, 0.1);
+  await editor.press('Props');
+  await act(async () => editor.game.closed());
+  await editor.press('Undo');
+  expect(screen.getByRole('button', { name: 'Bosses', pressed: true })).toBeVisible();
+  expect(editor.arena()).toMatchObject({ active: true, layout: [] });
+});
+
+it('does not hold up the design’s steps in a room, which has no arena', async () => {
+  const editor = await openTools({ at: 'stage', doc: crates({ one: [0.25, 0.25] }) });
+  act(() => void editor.session().submit(deleteEntityIntent(editor.session().doc, 'one', 'Removed')));
+  await settle();
+  await editor.press('Arena');
+  await place(editor, 0.1, 0.1);
+  await editor.joinRoom();
+  await editor.press('Undo');
+  expect(Object.keys(editor.session().doc.entities)).toEqual(['one']);
 });
 
 it('starts over with a new game', async () => {

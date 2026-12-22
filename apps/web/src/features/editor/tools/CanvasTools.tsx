@@ -56,7 +56,7 @@ export function CanvasTools() {
   const { editor, tool } = useEditorShell();
   const things = usePlacedThings();
   const { arena, frame, session } = editor;
-  useFollowed(frame, things.ids);
+  useFollowed(frame, things.ids, arena?.watch);
   useSpaceHand();
   const selected = session.selection.flatMap((id) => things.thing(id) ?? []);
   /* A card in hand has the canvas. A test's has no surface of its own. */

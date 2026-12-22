@@ -5,7 +5,8 @@ import type { EditorCategory } from '@ogm/contracts/browser';
 
 import { pagePoint, useOpenMap } from '../map/open-map';
 import { sceneWork } from '../scenes/scene-work';
-import { openEditor, pointer, stubAssets } from './place.testing';
+import { pointer } from '../tools/tools.testing';
+import { openEditor, stubAssets } from './place.testing';
 import { usePlacing } from './placing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));

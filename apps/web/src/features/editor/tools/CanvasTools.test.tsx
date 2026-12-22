@@ -2,8 +2,19 @@ import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useCanvasView } from '../canvas-view';
-import { pointer } from '../place/place.testing';
-import { cleanUp, creator, keys, KINDS, on, openTools, properties, rings, settle, TRASH } from './tools.testing';
+import {
+  cleanUp,
+  creator,
+  keys,
+  KINDS,
+  on,
+  openTools,
+  pointer,
+  properties,
+  rings,
+  settle,
+  TRASH,
+} from './tools.testing';
 
 vi.mock('../../energy/api', () => ({ useEnergy: () => ({ data: undefined }) }));
 
@@ -166,6 +177,16 @@ describe.each(KINDS)('Edit by %s', (kind) => {
     editor.choose('Edit');
     expect(properties()).toBe('Brute here');
   });
+});
+
+it('goes back to the thing with its ring when the game refuses a move', async () => {
+  const editor = await openTools({ placed: { one: [0.25, 0.25] } });
+  editor.game.throwOnNext();
+  await creator('touch').drag(editor, on(0.25, 0.25), on(0.25, 0.5));
+  expect(boxTop()).toBe('calc(50% - 74.7px)');
+  await editor.refuse();
+  expect(editor.positions().one).toEqual([2.5, 0, 5]);
+  expect(boxTop()).toBe('calc(25% - 74.7px)');
 });
 
 it('shows the properties of whatever is selected on desktop', async () => {

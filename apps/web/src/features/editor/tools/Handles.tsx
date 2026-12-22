@@ -78,6 +78,8 @@ export function MoveHandle({ carry }: { carry(from: PagePoint): Drag }) {
         fill="none"
         stroke="currentColor"
         strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
       >
         <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
@@ -139,6 +141,8 @@ export function TurnHandle({ turn }: { turn(): Held<number> }) {
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
           aria-hidden="true"
         >
           <path d="M20 12a8 8 0 1 1-2.3-5.7" />

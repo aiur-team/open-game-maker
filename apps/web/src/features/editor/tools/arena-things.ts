@@ -1,27 +1,23 @@
-import { editorSubcategories, type ArenaPlacement, type EditorCategory } from '@ogm/contracts/browser';
+import { editorSubcategories, type ArenaPlacement } from '@ogm/contracts/browser';
 
 import { framePoint, movedPlace, useCanvasView, type PagePoint } from '../canvas-view';
 import type { EditorShell } from '../shell';
-import { turned, type PlacedThings } from './placed-things';
+import { cardLabel, turned, type PlacedThings } from './placed-things';
 
 type Position = ArenaPlacement['position'];
 
-/** The name of the card a thing came from: the game's own item, or for an approved asset its chip. */
-function cardLabel(categories: readonly EditorCategory[], { enemy, asset }: ArenaPlacement): string {
-  for (const chip of categories.flatMap(editorSubcategories)) {
-    const items = chip.kind === 'assets' || chip.kind === 'test' ? chip.items : undefined;
-    const card = asset === undefined ? items?.find(({ id }) => id === enemy) : chip.id === enemy ? chip : undefined;
-    if (card) return card.label;
-  }
-  return enemy;
-}
+/** What a thing is called: its card, or for an approved asset the chip it came from. */
+const labelOf = (shell: EditorShell, { enemy, asset }: ArenaPlacement) =>
+  (asset === undefined
+    ? cardLabel(shell, enemy)
+    : shell.categories.flatMap(editorSubcategories).find(({ id }) => id === enemy)?.label) ?? enemy;
 
 /**
  * The arena's things. The game shows a layout, not a drag, so a held thing's ring goes with the finger and the thing
  * follows when it is let go. The spot is the game's own answer, as when it was placed: the grid is not laid over it.
  */
-export function arenaThings({ categories, editor }: EditorShell): PlacedThings {
-  const { arena, compareRoot, frame, manifest, session } = editor;
+export function arenaThings(shell: EditorShell): PlacedThings {
+  const { arena, compareRoot, frame, manifest, session } = shell.editor;
   const layout = arena?.layout ?? [];
   const free = !arena?.playing && !arena?.recoveryRequired && !session.readOnly;
   const placed = (id: string | undefined) => layout.find((entry) => entry.id === id);
@@ -33,7 +29,7 @@ export function arenaThings({ categories, editor }: EditorShell): PlacedThings {
       const entry = placed(id);
       if (!entry) return undefined;
       const turns = manifest.gizmos?.[entry.enemy]?.includes('rotateYaw') ?? false;
-      return { id: entry.id, label: cardLabel(categories, entry), moves: free, turns: free && turns };
+      return { id: entry.id, label: labelOf(shell, entry), moves: free, turns: free && turns };
     },
     remove: (ids) => void arena?.edit((now) => now.filter(({ id }) => !ids.includes(id))),
     move(ids, at) {
