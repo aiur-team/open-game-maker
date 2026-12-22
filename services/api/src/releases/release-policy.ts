@@ -24,7 +24,7 @@ export async function requireReleasePolicy(
   deps: AppDeps,
   runtime: ReleaseRuntime,
   { id, artifactPath }: Pick<typeof schema.builds.$inferSelect, 'id' | 'artifactPath'>,
-  game: ReleasePolicy,
+  game: ReleasePolicy & Pick<typeof schema.games.$inferSelect, 'githubPath'>,
   paidApisAllowed?: boolean,
 ): Promise<void> {
   if (closedByFileGrants(deps.db, id)) {
@@ -45,7 +45,11 @@ export async function requireReleasePolicy(
     }));
     throw new ReleaseError('rights', 422, { rights });
   }
-  const rights = await runtime.checkRights(artifactPath, privateDelivery ? 'private' : game.repoVisibility);
+  const rights = await runtime.checkRights(
+    artifactPath,
+    privateDelivery ? 'private' : game.repoVisibility,
+    game.githubPath,
+  );
   if (rights.length) throw new ReleaseError('rights', 422, { rights });
 }
 
