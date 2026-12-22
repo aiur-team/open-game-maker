@@ -7,6 +7,7 @@ import { GlassButton } from '../../components/glass/Glass';
 import { useSession } from '../../lib/api/session';
 import { FocusZone, useFocusable, useInitialFocus } from '../../lib/input';
 import { onChange, set, status } from '../../lib/sound';
+import { markTitleShown } from '../../lib/title-start';
 import { TitleTown } from './TitleTown';
 import { preloadGames } from '../games/gamesCache';
 import './title.css';
@@ -31,7 +32,14 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
     <div className="title-screen">
       <TitleTown active src={townSrc} />
       <h1 className="title-logo">
-        <InstanceLogo defaultSource="/brand/logo.webp" alt="Open Game Maker" width="1388" height="554" />
+        <InstanceLogo
+          defaultSource="/brand/logo.webp"
+          alt="Open Game Maker"
+          width="1388"
+          height="554"
+          onLoad={markTitleShown}
+          onError={markTitleShown}
+        />
       </h1>
       {sound === 'tap' && (
         <p className="title-sound">

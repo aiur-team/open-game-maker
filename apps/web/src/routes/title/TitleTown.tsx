@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { registerTestApi } from '../../app/testHook';
 import { ext, extLoop, extSilence, titleReady } from '../../lib/sound';
+import { appLoaded } from '../../lib/title-start';
 
 // The title scene (a port of prototypes/studio-v0/title-town.js): the castle town (public/town, built by tools/town.sh)
 // in a full-bleed frame behind the title. It exists only while the title shows; leaving removes it and silences its
@@ -27,14 +28,18 @@ export function TitleTown({ active, src = TOWN_SRC }: { active: boolean; src?: s
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
-    // the town shares this page's thread: let the title music finish decoding first (at most 2.5 s)
-    void Promise.race([titleReady, new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]).then(() => {
-      if (!cancelled) setFrameSrc(src);
-    });
+    // the town shares this page's connection and thread: the app loads first, then the title music decodes (at most 2.5 s)
+    void appLoaded
+      .then(() => Promise.race([titleReady, new Promise((r) => setTimeout(r, DECODE_WAIT_MS))]))
+      .then(() => {
+        if (cancelled) return;
+        setFrameSrc(src);
+        watchdog = setTimeout(() => {
+          if (!ready) console.warn('title town: no town-ready after 20 s; keeping the poster');
+        }, WATCHDOG_MS);
+      });
     let ready = false;
-    const watchdog = setTimeout(() => {
-      if (!ready) console.warn('title town: no town-ready after 20 s; keeping the poster');
-    }, WATCHDOG_MS);
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
     let fade: ReturnType<typeof setTimeout> | undefined;
 
     const onMessage = (e: MessageEvent<TownMessage>) => {
