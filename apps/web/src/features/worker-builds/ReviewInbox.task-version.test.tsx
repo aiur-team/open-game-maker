@@ -73,9 +73,10 @@ it.each([
   { label: 'another review comes first', error: false, before: ['first'] },
 ])('gives a task opened before its review had loaded its own preview when $label', ({ error, before }) => {
   const props = { creatorId: 'creator', error, onClose: () => {} };
+  const question = { ...command, text_only: true };
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <ReviewInbox {...props} reviews={[]} commands={[command]} initialCommand={command} />
+      <ReviewInbox {...props} reviews={[]} commands={[question]} initialCommand={question} />
     </QueryClientProvider>,
   );
   expect(screen.getByRole('region', { name: 'Round' })).toBeInTheDocument();
@@ -85,7 +86,7 @@ it.each([
     gameId: 'g',
     round: { ...round, buildId: 'build' },
     preview: { ticket: '42', buildId: 'build', createdAt: '2026-12-16T00:00:00Z' },
-    taskCommand: command,
+    taskCommand: question,
   };
   view.rerender(
     <QueryClientProvider client={queryClient}>
