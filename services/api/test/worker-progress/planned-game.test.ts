@@ -5,20 +5,30 @@ import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { parseBuildOrder } from '../../../../apps/web/vendor/aiur-build-order/src/index.js';
+import { QA_TICKET, writeQaState } from '../../src/qa/state.js';
 import { asUser, installUsers, makeApp, makeDeps } from '../helpers.js';
 
 // #3661: aiur is switched off on purpose, so a planned game's Ticket tab and Build order read OGM's own record of the
 // work: each ticket's job plan, and its state from the work runner. A QA maker's new game is the case that failed: its
 // request (59) and finished planner (60) plan the game, and its one step (62) is parked and blocked by the open request.
+// Another creator's game shares the repository, as every game of an instance does.
 const ids = {
   owner: 'u_36610000-0000-4000-8000-000000000001',
   other: 'u_36610000-0000-4000-8000-000000000002',
   game: 'g_36610000-0000-4000-8000-000000000001',
+  dusk: 'g_36610000-0000-4000-8000-000000000002',
 };
 const AT = '2026-12-21T21:00:00.000Z';
 
 type Issue = { title: string; labels: string[]; state?: 'closed'; reason?: string; blockers?: number };
-type Filed = { id: string; kind: 'new_game' | 'feature'; key: string | null; plan: object; issues: [string, number][] };
+type Filed = {
+  id: string;
+  game?: string;
+  kind: 'new_game' | 'feature';
+  key: string | null;
+  plan: object;
+  issues: [string, number][];
+};
 
 const ticket = (key: string, acceptanceCriteria: string[]) => ({
   key,
@@ -57,6 +67,7 @@ const STEP: Filed = {
   issues: [['build', 62]],
 };
 const NEXT: Filed = { ...STEP, id: 'j_next', key: 'planner:j_request:next', issues: [['build', 63]] };
+const DUSK: Filed = { ...STEP, id: 'j_dusk', game: ids.dusk, key: 'planner:j_other:first', issues: [['build', 71]] };
 const EDIT: Filed = {
   id: 'j_edit',
   kind: 'feature',
@@ -92,26 +103,27 @@ async function setup(jobs: Filed[], issues = ISSUES) {
       email: `${userId}@example.test`,
     })),
   );
-  deps.db
-    .insert(schema.games)
-    .values({
-      id: ids.game,
-      ownerId: ids.owner,
-      title: 'Firefly Night',
-      slug: 'firefly',
-      githubOwner: 'fixture',
-      githubRepo: 'shared',
-      visibility: 'private',
-      repoVisibility: 'private',
-      createdAt: AT,
-    })
-    .run();
+  for (const game of [
+    { id: ids.game, ownerId: ids.owner, title: 'Firefly Night', slug: 'firefly' },
+    { id: ids.dusk, ownerId: ids.other, title: 'Dusk', slug: 'dusk' },
+  ])
+    deps.db
+      .insert(schema.games)
+      .values({
+        ...game,
+        githubOwner: 'fixture',
+        githubRepo: 'shared',
+        visibility: 'private',
+        repoVisibility: 'private',
+        createdAt: AT,
+      })
+      .run();
   for (const job of jobs) {
     deps.db
       .insert(schema.jobs)
       .values({
         id: job.id,
-        gameId: ids.game,
+        gameId: job.game ?? ids.game,
         branchId: 'main',
         creatorId: ids.owner,
         kind: job.kind,
@@ -164,18 +176,30 @@ async function setup(jobs: Filed[], issues = ISSUES) {
     throw new Error('aiur called');
   });
   const { app } = await makeApp(deps);
-  const get = async (path: string, as = ids.owner) => {
-    const response = await app.request(`/api/v1/games/${ids.game}${path}`, { headers: asUser(as) });
+  const get = async (path: string, as = ids.owner, game = ids.game) => {
+    const response = await app.request(`/api/v1/games/${game}${path}`, { headers: asUser(as) });
     return { status: response.status, body: await response.json() };
   };
   return { deps, get, read };
+}
+
+/** Runs a read on fake time, letting `ms` pass before it must have answered. */
+async function after<T>(ms: number, read: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers();
+  try {
+    const answer = read();
+    await vi.advanceTimersByTimeAsync(ms);
+    return await answer;
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 const PLANNED = [REQUEST, STEP, EDIT];
 const TAB = ['workflow', 'timeline', 'detail'];
 
 describe('the Ticket tab while aiur is off', () => {
-  it("shows a parked step's scope, acceptance and state, with no read failing", async () => {
+  it("shows its owner a parked step's scope, acceptance and state, with no read failing", async () => {
     const { get, deps } = await setup(PLANNED);
     const [workflow, timeline, detail] = await Promise.all(TAB.map((read) => get(`/tickets/62/${read}`)));
     // The tab reads the ticket's own detail only when this says why there is no workflow.
@@ -195,6 +219,54 @@ describe('the Ticket tab while aiur is off', () => {
     // The planner writes the summary for the worker, so the creator never gets it.
     expect(JSON.stringify(detail.body)).not.toContain('docs/decisions.json');
     expect(deps.aiurClientForGame).not.toHaveBeenCalled();
+    for (const read of TAB) {
+      expect((await get(`/tickets/62/${read}`, ids.other)).status).toBe(404);
+      expect((await get(`/tickets/71/${read}`)).status).toBe(404);
+    }
+  });
+
+  it('calls a step queued while only its own request holds it back', async () => {
+    // Every step of a real game starts so: queued, and blocked by its request's issue until a build slot is free.
+    const { get } = await setup(PLANNED, {
+      ...ISSUES,
+      62: { title: 'First playable', labels: ['game:firefly', 'agent:todo'], blockers: 1 },
+    });
+    expect((await get('/tickets/62/detail')).body.status).toBe('queued');
+    expect((await get('/build-order/plan')).body.tickets[0].status).toBe('queued');
+  });
+
+  it('shows the scope without guessing a state when the labels cannot be read', async () => {
+    const { get, deps } = await setup(PLANNED);
+    deps.registry.trackerTickets = async () => {
+      throw new Error('GitHub 502');
+    };
+    // Parked, queued and stopped differ only by label.
+    expect((await get('/tickets/62/detail')).body).toMatchObject({
+      status: 'unknown',
+      plan: { excluded: ['A second level'] },
+    });
+  });
+
+  it('gives up on a read that never answers, so the tab can offer Retry', async () => {
+    const { get, read } = await setup(PLANNED);
+    read.mockImplementation(() => new Promise<never>(() => undefined));
+    expect((await after(10_000, () => get('/tickets/62/detail'))).status).toBe(503);
+  });
+
+  it('reads a timeline for the QA game only, which has its own stand-in for aiur', async () => {
+    const { get, deps } = await setup(PLANNED);
+    expect((await get('/tickets/62/timeline')).body).toEqual({ timeline: [], source: 'off' });
+    const event = { at: AT, kind: 'round_started', label: null };
+    const ticketDetail = async () => ({ identifier: QA_TICKET, url: null, timeline: [{ ...event, detail: null }] });
+    deps.aiurClientForGame = async () => ({ ticketDetail }) as unknown as AiurClient;
+    writeQaState(deps.db, {
+      userId: ids.owner,
+      email: 'qa@example.test',
+      gameId: ids.game,
+      decisions: [],
+      received: [],
+    });
+    expect((await get(`/tickets/${QA_TICKET}/timeline`)).body).toEqual({ timeline: [{ ...event, quote: null }] });
   });
 
   it("shows a finished planner its request's scope, without the acceptance of tickets it did not file", async () => {
@@ -215,20 +287,13 @@ describe('the Ticket tab while aiur is off', () => {
       plan: { included: [], excluded: [], acceptance: [] },
     });
   });
-
-  it("refuses another game's ticket and another creator on every read", async () => {
-    const { get } = await setup(PLANNED);
-    for (const read of TAB) {
-      expect((await get(`/tickets/71/${read}`)).status).toBe(404);
-      expect((await get(`/tickets/62/${read}`, ids.other)).status).toBe(404);
-    }
-  });
 });
 
 describe('Build order while aiur is off', () => {
   it('lists the parked first playable as the one step of a new plan', async () => {
     const { get, deps } = await setup([REQUEST, STEP]);
-    expect(await get('/build-order')).toEqual({ status: 200, body: { features: ['plan'], source: 'off' } });
+    // The published app heads Activity's List with the totals of `features`, so a plan must never be one of them.
+    expect(await get('/build-order')).toEqual({ status: 200, body: { features: [], plan: 'plan', source: 'off' } });
     const { status, body } = await get('/build-order/plan');
     expect(status).toBe(200);
     // Read it as the web does: a document its parser rejects or calls incomplete would not draw the plan.
@@ -273,6 +338,21 @@ describe('Build order while aiur is off', () => {
     expect((await get('/build-order/plan')).body.tickets[0].status).toBe(expected);
   });
 
+  it("shows each creator only their own game's plan", async () => {
+    const { get } = await setup([REQUEST, STEP, DUSK]);
+    const steps = async (as: string, game: string) =>
+      (await get('/build-order/plan', as, game)).body.tickets.map((step: { number: number }) => step.number);
+    expect(await steps(ids.owner, ids.game)).toEqual([62]);
+    expect(await steps(ids.other, ids.dusk)).toEqual([71]);
+    for (const path of ['/build-order', '/build-order/plan']) expect((await get(path, ids.other)).status).toBe(404);
+    // A game whose planner filed nothing has no plan, whatever else its repository holds.
+    const unplanned = await setup([REQUEST, EDIT, DUSK]);
+    expect((await unplanned.get('/build-order')).body).toEqual({ features: [], source: 'off' });
+    expect((await unplanned.get('/build-order/plan')).status).toBe(404);
+  });
+});
+
+describe('Build order while aiur is off and GitHub is slow or failing', () => {
   it('keeps a step it cannot read, and counts nothing it does not know', async () => {
     const { get, read } = await setup([...PLANNED, NEXT]);
     const facts = read.getMockImplementation()!;
@@ -291,21 +371,43 @@ describe('Build order while aiur is off', () => {
     expect(parsed.document.progress).toMatchObject({ total: 2, done: null, open: null, percent: null });
   });
 
+  it('knows a step that has just finished, though neither ticket list has it yet', async () => {
+    const { get, deps } = await setup([REQUEST, STEP], {
+      62: { title: 'First playable', labels: ['game:firefly'], state: 'closed', reason: 'completed' },
+    });
+    const [finished] = (await deps.registry.trackerTickets!({ owner: '', name: '' }, 'closed')).tickets;
+    // The open list dropped it, and the closed one is up to a minute old.
+    deps.registry.trackerTickets = async () => ({ stale: false, tickets: [] });
+    // Like the real lookup, this answers with a closed ticket only when asked to.
+    deps.registry.trackerTicket = async (_repo, _id, options) => (options?.includeClosed ? finished! : null);
+    expect((await get('/build-order/plan')).body).toMatchObject({
+      progress: { total: 1, done: 1, percent: 100 },
+      tickets: [{ title: 'First playable', status: 'done' }],
+    });
+    // Its labels no longer matter, so losing the lookup too costs the title and not the state.
+    deps.registry.trackerTicket = async () => {
+      throw new Error('GitHub 502');
+    };
+    expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ title: 'Ticket #62', status: 'done' }]);
+  });
+
+  it('waits for a slow ticket list instead of losing a step', async () => {
+    const { get, deps } = await setup([REQUEST, STEP]);
+    const lists = deps.registry.trackerTickets!;
+    // A cold list pages through the whole repository, which can take longer than any one step's read may.
+    deps.registry.trackerTickets = async (repo, state) => {
+      await new Promise((resolve) => setTimeout(resolve, 12_000));
+      return lists(repo, state);
+    };
+    const { body } = await after(12_000, () => get('/build-order/plan'));
+    expect(body.tickets).toMatchObject([{ title: 'First playable: light five fireflies', status: 'planned' }]);
+  });
+
   it('does not call a step planned when its labels could not be read', async () => {
     const { get, deps } = await setup([REQUEST, STEP], { 62: { title: 'First playable', labels: ['agent:error'] } });
     deps.registry.trackerTickets = async () => {
       throw new Error('GitHub 502');
     };
     expect((await get('/build-order/plan')).body.tickets).toMatchObject([{ number: 62, status: 'unknown' }]);
-  });
-
-  it('has none for a game without a plan, and none for anyone but its owner', async () => {
-    const unplanned = await setup([REQUEST, EDIT]);
-    expect((await unplanned.get('/build-order')).body).toEqual({ features: [], source: 'off' });
-    expect((await unplanned.get('/build-order/plan')).status).toBe(404);
-    const planned = await setup(PLANNED);
-    for (const path of ['/build-order', '/build-order/plan'])
-      expect((await planned.get(path, ids.other)).status).toBe(404);
-    expect((await planned.get('/build-order/other')).status).toBe(404);
   });
 });

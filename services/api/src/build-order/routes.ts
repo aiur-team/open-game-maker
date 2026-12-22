@@ -21,7 +21,10 @@ routes.get('/games/:gameId/build-order', async (c) => {
   if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
   if (aiurOff(deps)) {
     c.header('Cache-Control', 'no-store');
-    return c.json({ features: plannedIssues(deps.db, game).length > 0 ? [PLAN_FEATURE] : [], ...AIUR_OFF });
+    // Kept out of `features`: a published app heads its List and Timeline with those totals, and a plan is only part of
+    // a game's work.
+    const planned = plannedIssues(deps.db, game).length > 0;
+    return c.json({ features: [], ...(planned && { plan: PLAN_FEATURE }), ...AIUR_OFF });
   }
   if (!game.githubOwner && !game.githubRepo) {
     c.header('Cache-Control', 'no-store');

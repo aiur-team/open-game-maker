@@ -3,9 +3,9 @@ import { api } from '../../lib/api/client';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 
 /**
- * A game's published build orders and the selected one. `plan` adds the one OGM publishes itself while aiur is off
- * (#3661), which only Build order shows: the other views count every task, and the plan is just its own steps. `live`
- * keeps that plan current while the view stays open, as the other Activity views are.
+ * A game's published build orders and the selected one. While aiur is off none are published, and `plan` reads the steps
+ * the game's planner filed instead (#3661). Only Build order asks for them: the other views count every task of a game.
+ * `live` keeps that plan current while the view stays open, as the other Activity views are.
  */
 export function useBuildOrder(
   gameId: string | undefined,
@@ -17,13 +17,14 @@ export function useBuildOrder(
   const enabled = Boolean(creatorId && gameId);
   const features = useQuery({
     queryKey: ['build-order-features', creatorId, gameId],
-    queryFn: ({ signal }) => api<{ features: string[]; source?: 'off' }>(path, { signal }),
+    queryFn: ({ signal }) => api<{ features: string[]; plan?: string; source?: 'off' }>(path, { signal }),
     enabled,
     staleTime: 60_000,
     refetchInterval: ({ state }) => (live && state.data?.source === 'off' ? 30_000 : false),
   });
   const off = features.data?.source === 'off';
-  const available = features.isError || (off && !plan) ? [] : (features.data?.features ?? []);
+  const listed = plan && features.data?.plan ? [features.data.plan] : (features.data?.features ?? []);
+  const available = features.isError ? [] : listed;
   const feature = selected && available.includes(selected) ? selected : available[0];
   const order = useQuery({
     queryKey: ['build-order', creatorId, gameId, feature],

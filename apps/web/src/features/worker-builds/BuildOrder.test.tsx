@@ -136,7 +136,8 @@ it.each([false, true])(
   },
 );
 
-// #3661: with aiur off, OGM publishes a new game's plan itself. It starts as one task that waits for the creator.
+// #3661: with aiur off no build order is published, and OGM lists a new game's plan itself. It starts as one parked task.
+const listed = { features: [], plan: 'plan', source: 'off' };
 const plan = (status: string) => ({
   contract: 'aiur.build_order',
   contract_version: 1,
@@ -173,9 +174,7 @@ it('says a game without a plan has no build order yet, once it knows that', asyn
 });
 
 it('shows the one parked task of a plan, without an empty path', async () => {
-  vi.mocked(api)
-    .mockResolvedValueOnce({ features: ['plan'], source: 'off' })
-    .mockResolvedValueOnce(plan('planned'));
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('planned'));
   // The plan's own status has no "parked", so the live state says it.
   const media = new Map([['game:62', { worker: { ticket: '62', state: 'parked' } }]]) as unknown as Parameters<
     typeof BuildOrder
@@ -191,11 +190,9 @@ it('shows the one parked task of a plan, without an empty path', async () => {
 
 it('follows a plan in Activity, from the first filed task to its next state', async () => {
   const mocked = vi.mocked(api).getMockImplementation()!;
-  let features: string[] = [];
+  let builds: object = { features: [], source: 'off' };
   let status = 'queued';
-  vi.mocked(api).mockImplementation(async (path) =>
-    path.endsWith('/build-order') ? { features, source: 'off' } : plan(status),
-  );
+  vi.mocked(api).mockImplementation(async (path) => (path.endsWith('/build-order') ? builds : plan(status)));
   vi.useFakeTimers();
   const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   try {
@@ -208,7 +205,7 @@ it('follows a plan in Activity, from the first filed task to its next state', as
     const { unmount } = view('activity');
     await wait(100);
     expect(screen.getByText('No build order yet')).toBeVisible();
-    features = ['plan'];
+    builds = listed;
     await wait(30_000);
     expect(screen.getByRole('button', { name: /First playable/ })).toHaveTextContent('Queued');
     status = 'running';
@@ -228,19 +225,23 @@ it('follows a plan in Activity, from the first filed task to its next state', as
   }
 });
 
-it('keeps the plan out of the views that count every task', async () => {
-  vi.mocked(api).mockClear();
-  vi.mocked(api).mockResolvedValueOnce({ features: ['plan'], source: 'off' });
+it('gives the plan to Build order only, not to the views that count every task', async () => {
+  vi.mocked(api).mockResolvedValueOnce(listed).mockResolvedValueOnce(plan('planned'));
   const client = new QueryClient();
-  const { result } = renderHook(() => useBuildOrder('game', 'owner', undefined), {
-    wrapper: ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
-  await waitFor(() => expect(result.current.loading).toBe(false));
+  const { result } = renderHook(
+    () => ({
+      buildOrder: useBuildOrder('game', 'owner', undefined, { plan: true }),
+      list: useBuildOrder('game', 'owner', undefined),
+    }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  await waitFor(() => expect(result.current.buildOrder.document?.title).toBe('Firefly Night'));
   // Activity's List and Timeline head a game with its build order's totals, and the plan leaves other requests out.
-  expect(result.current).toMatchObject({ available: [], document: undefined, error: false });
-  expect(api).toHaveBeenCalledOnce();
+  expect(result.current.list).toMatchObject({ available: [], document: undefined, loading: false, error: false });
 });
 
 it('opens desktop ticket details before chat', async () => {

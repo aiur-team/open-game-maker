@@ -97,7 +97,7 @@ export function TicketWorkflow({
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
       {/* WorkflowProgress.dc.html line 102: this ticket's model sits above the workflow. */}
       <TicketModel gameId={gameId} ticket={ticket} title={title} activity={activity} />
-      {(!workflow.isFetchedAfterMount || own.isLoading) && (
+      {(!workflow.isFetchedAfterMount || (off && !own.isFetchedAfterMount)) && (
         <div className="workflow-state state-loading ogm-glass-pane pane state-message" role="status">
           Loading workflow…
         </div>

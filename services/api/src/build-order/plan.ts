@@ -6,6 +6,7 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import type { GameRow } from '../games/games.js';
 import { ticketScope } from '../worker-progress/scope.js';
+import type { TrackerTicket } from '../worker-progress/tracker.js';
 import { boardState, settled, trackerRow, workReader, workRef } from '../worker-progress/work-view.js';
 
 /** The one build order OGM publishes itself: a planned game's, while aiur is off (#3661). */
@@ -41,10 +42,12 @@ const STATUS: Record<string, string> = {
   done: 'done',
 };
 
-function taskStatus(facts: WorkFacts, labels: string[], slugs: ReadonlySet<string>): string {
+function stepStatus(facts: WorkFacts, row: TrackerTicket | null, slugs: ReadonlySet<string>): string {
   if (facts.outcome === 'cancelled') return 'not_planned';
-  const state = boardState(facts, labels, slugs);
-  return state === null ? 'planned' : (STATUS[state] ?? 'running');
+  const state = boardState(facts, row?.labels ?? [], slugs);
+  // Only its labels say whether a step that has not started is queued, parked or stopped: without them, nothing does.
+  if (state === null) return row ? 'planned' : 'unknown';
+  return STATUS[state] ?? 'running';
 }
 
 /**
@@ -61,15 +64,14 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
   const repo = { owner: game.githubOwner, name: game.githubRepo };
   const repository = `${repo.owner}/${repo.name}`;
   const { slugs } = ticketScope(deps.db, game.id, game.slug, repository);
-  const reads = await settled(issues, async (issue) => {
-    const row = await trackerRow(deps, repo, String(issue));
-    const facts = await runner.read(workRef(repo, String(issue))).catch(() => null);
-    // Only the labels say that an open step is queued or stopped, so without them its state is not known either.
-    return { row, status: facts && row ? taskStatus(facts, row.labels, slugs) : 'unknown' };
-  });
+  const [rows, reads] = await Promise.all([
+    // These share one list of the whole repository, which has its own limits and may outlast a single step's read.
+    Promise.all(issues.map((issue) => trackerRow(deps, repo, String(issue)))),
+    settled(issues, (issue) => runner.read(workRef(repo, String(issue)))),
+  ]);
   const tickets = issues.map((issue, index) => {
+    const row = rows[index] ?? null;
     const read = reads[index]!;
-    const { row, status } = read.status === 'fulfilled' ? read.value : { row: null, status: 'unknown' };
     return {
       id: String(issue),
       number: issue,
@@ -80,7 +82,7 @@ export async function plannedBuildOrder(deps: AppDeps, game: GameRow) {
       lane: PLAN_FEATURE,
       phase: 1,
       wave: 1,
-      status,
+      status: read.status === 'fulfilled' ? stepStatus(read.value, row, slugs) : 'unknown',
     };
   });
   const count = (...statuses: string[]) => tickets.filter(({ status }) => statuses.includes(status)).length;

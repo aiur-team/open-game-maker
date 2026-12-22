@@ -60,7 +60,7 @@ const answers: Record<string, unknown> = {
     timeline: [],
     plan: { ...scope, acceptance },
   },
-  '/games/firefly/build-order': { features: ['plan'], source: 'off' },
+  '/games/firefly/build-order': { features: [], plan: 'plan', source: 'off' },
   '/games/firefly/build-order/plan': buildOrder,
   '/games/blobs/workers': { workers: [] },
   '/games/blobs/build-order': { features: [], source: 'off' },

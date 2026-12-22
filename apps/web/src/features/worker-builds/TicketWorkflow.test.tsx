@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { TicketWorkflow } from './TicketWorkflow';
@@ -127,14 +127,39 @@ it('reports a task it could not read, then retries it', async () => {
     whileOff(() =>
       ++attempts === 1
         ? Response.json({ error: 'ticket_detail_unavailable' }, { status: 503 })
-        : Response.json(ownDetail({ included: [], excluded: [], acceptance: [] })),
+        : Response.json({ ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'unknown' }),
     ),
   );
   view(new QueryClient());
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this ticket.');
   fireEvent.click(screen.getByRole('button', { name: 'Retry ticket' }));
   expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
+  // The API sends this rather than guess when it reads the ticket and not its labels; Build order says the same.
+  expect(screen.getByText('Status unknown')).toBeVisible();
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('says it is loading, not nothing, while the connection is lost before the task is read', async () => {
+  const answer = whileOff(() => Response.json(ownDetail({ included: [], excluded: [], acceptance: [] })));
+  let drops = 1;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      // The workflow is read again on reconnecting, and that one gets through.
+      if (String(url).includes('/workflow') && drops-- > 0) onlineManager.setOnline(false);
+      return answer(url);
+    }),
+  );
+  const client = new QueryClient();
+  try {
+    view(client);
+    const task = () => client.getQueryCache().find({ queryKey: ['ticket-workflow-task'], exact: false });
+    await waitFor(() => expect(task()?.state.fetchStatus).toBe('paused'));
+    expect(screen.getByText('Loading workflow…')).toBeVisible();
+  } finally {
+    act(() => onlineManager.setOnline(true));
+  }
+  expect(await screen.findByText('First playable: light five fireflies')).toBeVisible();
 });
 
 it('bolds the stage a timeline event names, as the board does, in a flat well', async () => {

@@ -42,6 +42,7 @@ const STATUS: Record<string, string> = {
   blocked: 'Blocked',
   error: 'Stopped',
   done: 'Done',
+  unknown: 'Status unknown',
 };
 const CI: Record<string, string> = { passed: 'Checks passed', failed: 'Checks failed', pending: 'Checks running' };
 const EVENT: Record<string, string> = {

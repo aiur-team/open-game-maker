@@ -163,14 +163,18 @@ const DETAIL_STATUS: Record<string, string> = {
   'human-review': 'waiting_on_creator',
 };
 
-/** Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup. */
+/**
+ * Finds a game-scoped ticket's tracker row for its title and link: a fresh snapshot first, then a single lookup, which
+ * also finds a ticket that closed too recently to be in either list.
+ */
 export async function trackerRow(deps: AppDeps, repo: Repository, ticket: string): Promise<TrackerTicket | null> {
   for (const state of ['open', 'closed'] as const) {
     const snapshot = await deps.registry.trackerTickets!(repo, state).catch(() => null);
     const found = snapshot?.tickets.find((item) => item.ticket === ticket);
     if (found) return found;
   }
-  return deps.registry.trackerTicket ? deps.registry.trackerTicket(repo, ticket).catch(() => null) : null;
+  const lookup = deps.registry.trackerTicket;
+  return lookup ? lookup(repo, ticket, { includeClosed: true }).catch(() => null) : null;
 }
 
 /**
@@ -186,11 +190,16 @@ export async function workDetail(
   scope: Scope,
   ticket: string,
 ): Promise<TicketDetailView> {
-  const [facts, row] = await Promise.all([runner.read(workRef(repo, ticket)), trackerRow(deps, repo, ticket)]);
-  const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? 'queued';
-  // Parked outranks both flags, as in the Activity list: a parked first step is also blocked by its request's issue.
-  const flagged = facts.state !== 'closed' && board !== 'parked';
-  const status = flagged && facts.blocked ? 'blocked' : flagged && facts.held ? 'held' : board;
+  const [facts, row] = await Promise.all([
+    withTimeout(runner.read(workRef(repo, ticket))),
+    trackerRow(deps, repo, ticket),
+  ]);
+  // Only its labels say whether a ticket that has not started is queued, parked or stopped, so it is never guessed.
+  const board = boardState(facts, row?.labels ?? [], scope.slugs) ?? (row ? 'queued' : 'unknown');
+  // Until a planned step starts, its request's own issue blocks it, so it reads as queued or parked, as in Build order.
+  const blocked = facts.blocked && facts.state === 'in_progress';
+  const held = facts.held && facts.state !== 'closed' && board !== 'parked';
+  const status = blocked ? 'blocked' : held ? 'held' : board;
   const home = `https://github.com/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.name)}`;
   return {
     ticket,
