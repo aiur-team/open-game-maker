@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild an OGM data directory from a backup set.
 # usage: restore.sh <stamp> --to <empty dir> [--target <OGM_BACKUP_TARGET>]
-# Writes <dir>/data/ogm.db and <dir>/blobs/blobs/...; every fetched file is checked against its manifest first.
+# Writes <dir>/data/ogm.sqlite3 and <dir>/blobs/blobs/...; every fetched file is checked against its manifest first.
 
 set -euo pipefail
 
@@ -81,8 +81,8 @@ for t in "${tars[@]}"; do
 done
 db_bytes=0
 if [[ -n $db ]]; then
-  cp -- "$db" "$to/data/ogm.db"
-  db_bytes=$(stat -c %s "$to/data/ogm.db")
+  cp -- "$db" "$to/data/ogm.sqlite3"
+  db_bytes=$(stat -c %s "$to/data/ogm.sqlite3")
 fi
 
 # Content addressing doubles as the final check: every blob's sha256 is its file name.
