@@ -41,6 +41,7 @@ it('preserves existing offers and records both pinned builds without cascading o
       '20261220182749_draft_turn_charges.sql',
       '20261221021119_new_game_backgrounds.sql',
       '20261221045427_game_promotions.sql',
+      '20261222065720_published_designs.sql',
     ]);
     expect(sqlite.prepare('SELECT title, source_build_id, source_base_build_id FROM fork_offers').get()).toEqual({
       title: 'Change',
