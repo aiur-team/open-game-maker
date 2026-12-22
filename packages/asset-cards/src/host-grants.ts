@@ -9,11 +9,15 @@ import { z } from 'zod';
 export type PublishBlobGrant = { license: string; rights: LockEntry['rights'] };
 
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/u);
-const fileGrantSchema = z.strictObject({
-  path: z.string().min(1),
-  sha256: sha256Schema,
-  allow: z.enum(['private-rights', 'street-address', 'library-copy']),
-});
+/** `basis` is the host's own note of why it may allow the file. It ends here: no check, refusal or build gets it. */
+const fileGrantSchema = z
+  .strictObject({
+    path: z.string().min(1),
+    sha256: sha256Schema,
+    allow: z.enum(['private-rights', 'street-address', 'library-copy']),
+    basis: z.string().trim().min(1),
+  })
+  .transform(({ path, sha256, allow }) => ({ path, sha256, allow }));
 
 /** Lets one exact file of a private game past one kind of refusal in the publish checks (#3660). */
 export type HostFileGrant = z.infer<typeof fileGrantSchema>;

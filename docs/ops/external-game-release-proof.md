@@ -75,8 +75,8 @@ Standalone preview and daemon hook builds still reject shared blobs without thei
 ### Files that keep a game private
 
 The same grant file can name single `files` that only a private standalone game may carry, each with its `path`,
-`sha256` and what the host allows (`allow`: `private-rights`, `street-address` or `library-copy`). No check accepts a
-file because of such a grant yet. Granted files must not leave the game, so the host already refuses to:
+`sha256`, what the host allows (`allow`: `private-rights`, `street-address` or `library-copy`) and why (`basis`). No
+check accepts a file because of such a grant yet. Granted files must not leave the game, so the host already refuses to:
 
 - list the game, or publish, restore or serve a build that may hold granted files while it is listed;
 - export it with `gm export`, `gm export html` or `gm check assets --export`, or add a Mini export in `gm publish`;

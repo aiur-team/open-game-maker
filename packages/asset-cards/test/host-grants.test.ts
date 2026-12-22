@@ -73,7 +73,7 @@ describe('standalone host blob grants', () => {
     ).rejects.toThrow('registered checkout and repository origin');
     const blobs = await standaloneBlobGrants(home, game);
     await expect(standalonePublishGrants(home, registered, env, checkout, origin)).resolves.toEqual({ blobs });
-    save({ ...document, blobs: [], files: [file] });
+    save({ ...document, blobs: [], files: [{ ...file, basis: 'made-up game' }] });
     await expect(standalonePublishGrants(home, registered, env, otherCheckout, origin)).rejects.toThrow(
       'registered checkout and repository origin',
     );
@@ -131,6 +131,10 @@ describe('host file grants', () => {
     expect(check).toThrow('invalid standalone grant file');
     writeHostGrants(home, identity, [{ ...file, sha256: 'a' }]);
     expect(check).toThrow('invalid standalone grant file');
+    for (const basis of [undefined, ' ']) {
+      writeHostGrants(home, identity, [{ ...file, basis }]);
+      expect(check).toThrow('invalid standalone grant file');
+    }
     writeFileSync(path, '{');
     expect(check).toThrow('invalid standalone grant file');
     writeHostGrants(home, identity, [file]);
