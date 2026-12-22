@@ -33,22 +33,14 @@ test('opens a build conversation through the voice check path', async ({ page, b
   );
   await openChat(page, baseURL!, 'Forest backdrop');
   const conversation = page.getByRole('dialog', { name: 'Forest backdrop' });
-  const header = conversation.locator('.conversation-dialog-head');
-  await expect(header).toHaveClass(/ogm-pinned-nav/);
   await expect(conversation.getByText('Build message 19')).toBeVisible();
-  const log = conversation.getByRole('log');
+  // Nothing scrolls behind the header and the switch.
+  const [log, tabs] = [conversation.getByRole('log'), conversation.getByRole('group', { name: 'Conversation' })];
   await log.evaluate((el) => (el.scrollTop = 150));
-  expect(
-    await log.evaluate((el) => {
-      const nav = document.querySelector('.job-conversation-models .conversation-dialog-head')!.getBoundingClientRect();
-      return [...el.querySelectorAll('.build-chat-row')].some((message) => {
-        const row = message.getBoundingClientRect();
-        return row.top < nav.bottom && row.bottom > nav.top;
-      });
-    }),
-  ).toBe(true);
-  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toBeVisible();
-  await expect(conversation.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+  const [top, switchBox] = [(await log.boundingBox())!.y, (await tabs.boundingBox())!];
+  expect(top).toBeGreaterThanOrEqual(switchBox.y + switchBox.height);
+  await expect(conversation.getByRole('button', { name: 'Model and effort settings' })).toHaveCount(0);
+  await expect(conversation.getByRole('button', { name: 'Back', exact: true })).toBeVisible();
   await expect(page.locator('.ticket-detail-dialog')).toHaveCount(0);
 });
 
@@ -194,8 +186,8 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
     );
   }
   await expect(conversation.getByText('The first forest still is ready.')).toBeVisible();
-  if (isMobile) await conversation.getByRole('button', { name: 'Ticket' }).click();
-  await expect(conversation.getByRole('region', { name: 'Ticket timeline' })).toBeVisible();
+  if (isMobile) await conversation.getByRole('button', { name: 'Task' }).click();
+  await expect(conversation.getByRole('region', { name: 'Task timeline' })).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Reviews' })).toHaveCount(0);
   await conversation.getByRole('button', { name: isMobile ? 'Back' : 'Close', exact: true }).click();
   await expect(timeline).toHaveAttribute('aria-pressed', 'true');

@@ -9,7 +9,6 @@ import { GlassButton, GlassPane } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { AIUR_CONVERSATION_TAG, AiurConversation, aiurElementRegistered, jobScope } from '../aiur/embed';
-import { useAgentModelSettings } from './AgentModelSettings';
 import { Bar } from './Bar';
 import { Chat } from './Chat';
 import { ChatHead } from './ChatHead';
@@ -72,9 +71,6 @@ export function BuildChatDock() {
   const waitingForJob = privateConversation && viewerId && openJobId && !selected;
   const confirmation = useChatConfirmation(viewerId, openJobId ?? '');
   const reopen = () => void (needsChatConfirmation(opened.error) ? confirmation.ask() : opened.refetch());
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
-    dock.view === 'chat' ? selected : undefined,
-  );
 
   testState.dockState = dock.view;
   testState.jobs = jobs;
@@ -120,8 +116,6 @@ export function BuildChatDock() {
       onBack={() => dock.back(jobs)}
       onAdmitted={dock.admitted}
       onMessages={recordMessages}
-      headerActions={settingsButton}
-      suspendLimitSheet={settingsOpen}
       showEditEstimate
     />
   );
@@ -155,7 +149,7 @@ export function BuildChatDock() {
   );
   return (
     <ChatCovered value={covered}>
-      <aside className="build-chat-dock" data-state={dock.view} inert={settingsOpen}>
+      <aside className="build-chat-dock" data-state={dock.view}>
         <GlassPane className="build-chat-panel" strong>
           {dock.view === 'chat' && (selected || draft || waitingForJob) ? (
             <div className="build-chat-chat-layout">
@@ -178,11 +172,8 @@ export function BuildChatDock() {
                     <p role="status">Loading build conversation…</p>
                   )}
                 </section>
-              ) : nativeChat && settingsButton ? (
-                <div className="build-chat-native-conversation">
-                  <div className="build-chat-chat-head build-chat-native-actions">{settingsButton}</div>
-                  {conversation}
-                </div>
+              ) : nativeChat ? (
+                <div className="build-chat-native-conversation">{conversation}</div>
               ) : (
                 conversation
               )}
@@ -201,7 +192,6 @@ export function BuildChatDock() {
           )}
         </GlassPane>
       </aside>
-      {settingsSheet}
     </ChatCovered>
   );
 }
