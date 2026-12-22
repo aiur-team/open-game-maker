@@ -92,6 +92,8 @@ export function TicketWorkflow({
   const task = off && taskRead.isFetchedAfterMount && taskRead.isSuccess ? taskRead.data : undefined;
   const taskFailed = off && taskRead.isFetchedAfterMount && taskRead.isError;
   const history = detail.isFetchedAfterMount && detail.isSuccess ? detail.data.timeline : undefined;
+  // With aiur off a start or a finish is noted only when OGM reads the ticket, so no history is not "no activity".
+  const unrecorded = off && history?.length === 0;
   if (!creatorId) return <p role="status">Waiting for your session…</p>;
   return (
     <div className="ticket-workflow ticket-scroll" aria-label="Ticket details">
@@ -129,7 +131,7 @@ export function TicketWorkflow({
           </div>
         ))}
       {/* WorkflowProgress.dc.html line 121: `.ticket-section` with the `.well.timeline` of `.event` rows. */}
-      <section className="ticket-section" aria-label="Ticket timeline">
+      <section className="ticket-section" aria-label="Ticket timeline" hidden={unrecorded}>
         <h3 className="section-title">Ticket timeline</h3>
         {!detail.isFetchedAfterMount && <p role="status">Loading timeline…</p>}
         {detail.isFetchedAfterMount && detail.isError && (

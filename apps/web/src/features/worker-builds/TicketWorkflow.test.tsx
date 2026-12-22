@@ -118,6 +118,26 @@ it('shows what a task asks for and where it stands while aiur is off, with no er
   expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
 });
 
+it('leaves the timeline out while aiur is off until something is recorded', async () => {
+  // OGM notes a start or a finish when it reads the ticket, so this one ran and stopped with no history.
+  const stopped = { ...ownDetail({ included: [], excluded: [], acceptance: [] }), status: 'error' };
+  const answer = whileOff(() => Response.json(stopped));
+  let timeline: object[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) =>
+      String(url).includes('/timeline') ? Response.json({ timeline }) : answer(url),
+    ),
+  );
+  const client = new QueryClient();
+  view(client);
+  expect(await screen.findByText('Stopped')).toBeVisible();
+  expect(await screen.findByText('No activity yet.')).not.toBeVisible();
+  timeline = [{ at: '2026-12-22T02:30:00Z', kind: 'closed', label: 'Closed', quote: null }];
+  await act(() => client.refetchQueries({ queryKey: ['ticket-workflow-timeline'] }));
+  expect(await screen.findByText('Closed')).toBeVisible();
+});
+
 it('says a typed request once, though it is also its own scope and acceptance', async () => {
   const text = 'Make the fireflies brighter';
   vi.stubGlobal(

@@ -95,6 +95,7 @@ test('a new game’s parked task shows its plan, and Build order lists it', asyn
     await expect(details.getByRole('region', { name }).getByRole('listitem')).toHaveText([...lines]);
   await expect(details.getByRole('alert')).toHaveCount(0);
   await expect(details.getByRole('button', { name: /Retry/ })).toHaveCount(0);
+  await expect(details.getByText('Ticket timeline')).toBeHidden();
   await page.screenshot({ path: info.outputPath('ticket.png') });
 
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
