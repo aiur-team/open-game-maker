@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 
 import { type EditorCommand, type DesignDoc, type GameManifest, type PlacementResult } from '@ogm/contracts/browser';
 
-import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
+import { GlassButton, type AssetBrowserItem } from '../../components/glass';
+import { AssetPicksSheet } from './AssetPicksSheet';
 import type { EditorSessionState } from './session';
 import { DevPanelHost } from './DevPanelHost';
 import { manifestControls } from './manifest-controls';
@@ -258,43 +258,21 @@ export function EditorChrome({
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
         addingAssets ? (
-          createPortal(
-            <div
-              className="editor-asset-browser-overlay"
-              data-editor-asset-overlay
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || event.defaultPrevented) return;
-                event.stopPropagation();
-                setAddingAssets(false);
-              }}
-            >
-              <GlassOrb
-                className="editor-asset-browser-back"
-                aria-label="Back to the editor"
-                autoFocus
-                onClick={() => setAddingAssets(false)}
-              >
-                <CatalogueIcon name="back" size={18} />
-              </GlassOrb>
-              <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
-                <AssetBrowser
-                  surface="picks"
-                  game={{ id: gameId, name: game?.title ?? 'Game', image: game?.coverUrl }}
-                  use="in-game"
-                  onAttach={
-                    onAttachAssets && !agentEditDisabledReason
-                      ? (items) => {
-                          onAttachAssets(items);
-                          closeAssetPicker();
-                          openChat?.();
-                        }
-                      : undefined
+          <AssetPicksSheet
+            gameId={gameId}
+            game={game}
+            host={assetOverlayHost ?? document.body}
+            onClose={() => setAddingAssets(false)}
+            onAttach={
+              onAttachAssets && !agentEditDisabledReason
+                ? (items) => {
+                    onAttachAssets(items);
+                    closeAssetPicker();
+                    openChat?.();
                   }
-                />
-              </GlassSheet>
-            </div>,
-            assetOverlayHost ?? document.body,
-          )
+                : undefined
+            }
+          />
         ) : (
           <EditorAssetPickerOverlay
             key={JSON.stringify([
