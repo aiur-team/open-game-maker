@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
+
 import { GlassButton } from '../../components/glass';
+import { useLocalNetworkWords } from '../../features/live-preview/local-network';
 import { PlayLinkMessage } from '../play/PlayScreen';
 import { playLinkDenial } from '../play/api';
 import './play-failure.css';
@@ -27,16 +30,24 @@ export function PlayFailure({
   onRetry(): void;
 }) {
   const denial = playLinkDenial(accessError);
+  const reason = code in REASONS ? REASONS[code] : 'The game could not load.';
+  /* What only the player can change. Once he has, the game starts by itself. */
+  const note = useLocalNetworkWords(denial === 'unavailable' && !FINAL.has(code), 0);
+  const held = useRef(note);
+  useEffect(() => {
+    if (held.current && !note) onRetry();
+    held.current = note;
+  }, [note, onRetry]);
   if (denial !== 'unavailable')
     return (
       <div className="screen-error">
         <PlayLinkMessage denial={denial} />
       </div>
     );
-  const reason = code in REASONS ? REASONS[code] : 'The game could not load.';
   return (
     <div className="screen-error" role="alert">
       {reason ? <p>{reason}</p> : null}
+      {note ? <p>{note}</p> : null}
       {FINAL.has(code) ? null : (
         <GlassButton tone="go" onClick={onRetry}>
           Try again

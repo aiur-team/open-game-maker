@@ -1,0 +1,6 @@
+.ogm-glass-toast.game-loading-note {
+  max-width: min(440px, 100%);
+  margin-top: 16px;
+  border-radius: var(--ogm-radius-md);
+  text-align: center;
+}

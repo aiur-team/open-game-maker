@@ -219,7 +219,7 @@ describe('screen route collection', () => {
   });
 
   it.each(routeTable)('resolves %s through a screen module', (path) => {
-    expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
+    expect(matchRoutes(screenRouteObjects, path)![0]!.route.path).not.toBe('/*');
   });
 
   it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
@@ -250,7 +250,7 @@ describe('screen route collection', () => {
   it('reserves every screen’s first path segment as a game slug', () => {
     const segments = screenRouteObjects
       .map((route) => route.path!.split('/')[1]!)
-      .filter((segment) => segment !== '' && !segment.startsWith(':'));
+      .filter((segment) => !['', '*'].includes(segment) && !segment.startsWith(':'));
     expect(segments.length).toBeGreaterThan(5);
     expect(segments.filter((segment) => !RESERVED_GAME_SLUGS.has(segment))).toEqual([]);
   });

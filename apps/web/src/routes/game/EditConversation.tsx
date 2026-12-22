@@ -125,7 +125,6 @@ export function EditConversation({
     );
   }
   return (
-    // Kevin (#2954 r3): the in-game chat has no model-settings (sun) orb in its header.
     <Chat
       key={`${gameId}:${branchId}`}
       draft={{ gameId, branchId, title }}

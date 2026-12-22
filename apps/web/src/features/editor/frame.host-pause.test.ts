@@ -15,7 +15,10 @@ function mount(
   onPauseRequest: (() => void) | null = vi.fn(),
   onRootRequest = vi.fn(),
   container = document.createElement('div'),
-  menu: Pick<MountGameFrameOptions, 'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack' | 'allowGamepadBack'> = {},
+  menu: Pick<
+    MountGameFrameOptions,
+    'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack' | 'allowGamepadBack' | 'restart'
+  > = {},
   { manualAutoSave }: { manualAutoSave?: boolean } = {},
 ) {
   const listeners = new Map<string, (payload: never) => void>();
@@ -55,6 +58,7 @@ function mount(
   expect(options?.capabilities.includes('host.back')).toBe(menu.hostBack !== false);
   expect(options?.capabilities.includes('host.pause')).toBe(onPauseRequest !== null);
   expect(options?.capabilities.includes('host.menuResume')).toBe(onPauseRequest !== null);
+  expect(options?.capabilities.includes('host.restart')).toBe(menu.restart === true);
   options?.onReady?.(
     { id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest,
     [],
@@ -364,4 +368,10 @@ it('relays a Back nobody handled only while the frame is mounted', () => {
   controller.dispose();
   requestRoot();
   expect(onRootRequest).toHaveBeenCalledOnce();
+});
+
+it('tells the game when the player restarted it', () => {
+  // The mount helper compares the capabilities with these options, here and, without a restart, in every other test.
+  const { controller } = mount(undefined, undefined, undefined, { restart: true });
+  expect(controller.state().bridgeState).toBe('ready');
 });
