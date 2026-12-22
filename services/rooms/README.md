@@ -92,7 +92,7 @@ Every seat has a window, the creator's included: 60 s in a running match, 30 s i
 | a seat's last session drops | `connected: false`, `net.seat`/`net.seat.offline`, window armed; a running epoch pauses for everyone (`pauseOnDisconnect`, default on) |
 | the drop happens before `startAt` | the start is cancelled: `net.start.cancel { reason: 'seat-offline' }` |
 | the same user joins again inside the window | seat re-bound, a unicast `net.start` + `net.tick`, and the match resumes when no seat is still offline: `net.resume` carries the shifted `startAt` |
-| the window expires during a match | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat |
+| the window expires during a match | `forfeited: true`, `net.seat`/`net.seat.forfeit`, primary re-elected when it was that seat. If nobody else is connected then, the first one who comes back becomes the primary |
 | the window expires without a match | the seat is emptied and kept for its account |
 | a session leaves with `CloseCode.CONSENTED` | the same immediately, no window; an emptied seat is not kept |
 | every window of a match expires | the match ends, and the room is a lobby again for those who come back |
