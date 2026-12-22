@@ -13,6 +13,9 @@ import { usePlacing } from './placing';
 import { usePlaceTarget } from './target';
 import { useCardDrag } from './use-card-drag';
 
+/** The list may be scrolled down, and stays where it is when something comes in above. */
+const show = (notice: HTMLElement | null) => notice?.scrollIntoView?.({ block: 'nearest' });
+
 /**
  * The cards of one chip (V2CellarArena, V2PlaceDrag): the game's own items, its approved assets, and the way to the rest
  * of the catalogue. Tap one to pick it, or carry it onto the canvas.
@@ -57,6 +60,16 @@ export function AssetCards({ category, subcategory }: EditorPanelProps<'assets'>
       {target?.error ? (
         <div className="set">
           <p role="alert">{target.error}</p>
+        </div>
+      ) : null}
+      {target?.openScenes ? (
+        <div ref={show} className="set">
+          <p role="alert">
+            Open a scene first.{' '}
+            <GlassBoardButton className="gb" onClick={target.openScenes}>
+              Open scenes
+            </GlassBoardButton>
+          </p>
         </div>
       ) : null}
       <div ref={drag.cards} className={size === 'desktop' ? 'tiles grid3' : 'tiles tray'}>
