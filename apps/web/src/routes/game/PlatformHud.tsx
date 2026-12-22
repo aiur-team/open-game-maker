@@ -27,7 +27,7 @@ import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet'
 import { AccessibilityPage, GameOptionsPage, RunOptionsPage } from '../../features/game-menu/family/SettingsPages';
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
+import type { BugCapture, BugReplay, FileBug, UnsentSlot } from '../../features/game-menu/bug-capture';
 import { BugReportSheet } from '../../features/game-menu/BugReportSheet';
 import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
@@ -84,6 +84,7 @@ type PlatformHudProps = {
   onFileBug?: FileBug;
   captureBugStills?(): Promise<BugCapture[]>;
   captureBugReplay?(): Promise<BugReplay | undefined>;
+  unsentBug?: UnsentSlot;
   /** The host's log that rides along with a bug. */
   bugLog?(): string;
   bugVersion?: string;
@@ -138,6 +139,7 @@ export function PlatformHud({
   onFileBug,
   captureBugStills,
   captureBugReplay,
+  unsentBug,
   bugLog,
   bugVersion,
   bugPrivateIssue,
@@ -447,6 +449,7 @@ export function PlatformHud({
           fileBug={onFileBug}
           captureStills={captureBugStills}
           captureReplay={captureBugReplay}
+          unsent={unsentBug}
           onBack={back}
         />
       ) : visible && page === 'saves' && savesShown ? (

@@ -4,9 +4,16 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { ReportCaptureRejected } from '../bug-report/send';
-import { openConversation } from '../build-chat/conversation';
-import { keptCaptures, type BugCapture, type BugReplay, type FileBug } from './bug-capture';
+import {
+  keptCaptures,
+  type BugCapture,
+  type BugReplay,
+  type FileBug,
+  type UnsentBug,
+  type UnsentSlot,
+} from './bug-capture';
 import { useBugDictation } from './use-bug-dictation';
+import { BugDelivery, BugSentActions, PrivateIssueTag } from './BugDelivery';
 import './game-menu.css';
 import './bug-report-sheet.css';
 
@@ -32,6 +39,7 @@ export function PlayBugReportForm({
   captureReplay,
   onBack,
   dismissedRef,
+  unsent,
 }: {
   gameTitle?: string;
   version?: string;
@@ -45,14 +53,17 @@ export function PlayBugReportForm({
   onBack(): void;
   /** When given, the sheet leaving stops a report in flight only after an explicit dismissal, not a remount. */
   dismissedRef?: { current: boolean };
+  /** Where an unconfirmed report waits while the sheet is closed; the next sheet offers it again. */
+  unsent?: UnsentSlot;
 }) {
+  const [kept] = useState(() => unsent?.current);
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
-  const [state, setState] = useState<'compose' | 'sending' | 'failed' | 'sent'>('compose');
-  const [sent, setSent] = useState<Report>();
+  const [state, setState] = useState<'compose' | 'sending' | 'failed' | 'sent'>(kept ? 'failed' : 'compose');
+  const [sent, setSent] = useState<Report | undefined>(kept && { text: kept.text, submittedCaptures: kept.captures });
   const submission = useRef<AbortController | null>(null);
   const sendingStatus = useRef<HTMLParagraphElement>(null);
-  const [bugId] = useState(() => crypto.randomUUID());
+  const [bugId] = useState(() => kept?.attempt ?? crypto.randomUUID());
   const [captures, setCaptures] = useState<BugCapture[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [capturePending, setCapturePending] = useState(Boolean(captureStills));
@@ -86,7 +97,7 @@ export function PlayBugReportForm({
   );
 
   useEffect(() => {
-    replayRequest.current = captureReplay?.().catch(() => undefined);
+    replayRequest.current = kept ? kept.replay : captureReplay?.().catch(() => undefined);
     if (!captureStills) {
       setCaptures([]);
       setSelected(new Set());
@@ -107,7 +118,7 @@ export function PlayBugReportForm({
     return () => {
       current = false;
     };
-  }, [captureReplay, captureStills]);
+  }, [captureReplay, captureStills, kept]);
 
   useEffect(() => {
     if (state === 'sending') sendingStatus.current?.closest<HTMLElement>('.play-bug-sheet')?.focus();
@@ -123,20 +134,29 @@ export function PlayBugReportForm({
     submission.current = request;
     setSent({ text, submittedCaptures: included });
     setState('sending');
+    const sentLog = kept?.log ?? log;
+    const pending: UnsentBug = {
+      attempt: bugId,
+      text,
+      log: sentLog,
+      captures: included,
+      replay: replayRequest.current,
+    };
+    if (unsent) unsent.current = pending;
     try {
       const replay = await replayRequest.current;
       if (request.signal.aborted) return;
-      const result = await fileBug(text, log, bugId, included, replay, { signal: request.signal });
+      const result = await fileBug(text, sentLog, bugId, included, replay, { signal: request.signal });
+      if (unsent?.current === pending) unsent.current = undefined;
       if (request.signal.aborted) return;
       setSent({ text, jobId: result.jobId, submittedCaptures: included });
       setState('sent');
     } catch (error) {
+      // The API refused these pictures, so the same ones can't be sent again.
+      if (error instanceof ReportCaptureRejected) pending.captures = undefined;
       if (!request.signal.aborted) {
         // If a request may have been stored, retry its original payload. The same key cannot change its captures.
-        setSent({
-          text,
-          submittedCaptures: retryCaptures ?? (error instanceof ReportCaptureRejected ? undefined : included),
-        });
+        setSent({ text, submittedCaptures: pending.captures });
         setState('failed');
       }
     } finally {
@@ -200,24 +220,7 @@ export function PlayBugReportForm({
             </GlassTag>
           )}
           {log && <GlassTag title="game.log">Logs</GlassTag>}
-          {privateIssue && (
-            <GlassTag>
-              <svg
-                viewBox="0 0 24 24"
-                width="14"
-                height="14"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                aria-hidden="true"
-              >
-                <rect x="5" y="11" width="14" height="10" rx="2" />
-                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-              </svg>
-              Private issue
-            </GlassTag>
-          )}
+          {privateIssue && <PrivateIssueTag />}
         </div>
       </div>
       <div className="play-bug-thread" aria-live="polite">
@@ -231,25 +234,20 @@ export function PlayBugReportForm({
             {[draft.trim(), voice.partial].filter(Boolean).join(' ')}
           </GlassChatMessage>
         )}
-        {state === 'failed' && sent && (
-          <div className="game-menu-stat">
-            {submittedCaptures ? 'Delivery unconfirmed' : 'Not sent'}
-            <GlassButton
-              tone="ghost"
-              size="sm"
-              autoFocus
-              aria-disabled={waitingForCaptures || (!captureStills && Boolean(submittedCaptures?.length))}
-              onClick={() => void send(sent.text, submittedCaptures)}
-            >
-              Retry
-            </GlassButton>
-          </div>
-        )}
-        {state === 'sending' && (
-          <p ref={sendingStatus} className="play-bug-status" role="status">
-            Sending…
-          </p>
-        )}
+        <BugDelivery
+          state={state}
+          unconfirmed={Boolean(submittedCaptures)}
+          retryDisabled={waitingForCaptures || (!captureStills && Boolean(submittedCaptures?.length))}
+          sendingStatus={sendingStatus}
+          onRetry={() => sent && void send(sent.text, submittedCaptures)}
+          onDiscard={
+            unsent &&
+            (() => {
+              unsent.current = undefined;
+              onBack();
+            })
+          }
+        />
         {voice.state === 'listening' && (
           <p className="play-bug-status" role="status">
             Listening…
@@ -266,24 +264,7 @@ export function PlayBugReportForm({
           </p>
         )}
       </div>
-      {state === 'sent' && (
-        <div className="game-menu-choice">
-          {sent?.jobId && (
-            <GlassButton
-              block
-              onClick={() => {
-                openConversation(sent.jobId!);
-                onBack();
-              }}
-            >
-              Keep talking to the agent
-            </GlassButton>
-          )}
-          <GlassButton tone="go" block autoFocus onClick={onBack}>
-            Close
-          </GlassButton>
-        </div>
-      )}
+      {state === 'sent' && <BugSentActions jobId={sent?.jobId} onBack={onBack} />}
       {state === 'compose' &&
         (voice.state === 'idle' && (typing || !voice.available) ? (
           <form className="play-bug-entry" onFocus={() => setTyping(true)} onSubmit={submit}>

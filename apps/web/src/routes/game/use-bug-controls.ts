@@ -12,19 +12,21 @@ export function useBugControls(input: Omit<BugControls, 'errorCount'> & { errorC
   // The error count is read when the sheet opens; a fresh getter each render must not rebuild the menu controls.
   const errorCount = useRef(input.errorCount);
   errorCount.current = input.errorCount;
-  const { file, readLog, captureStills, captureReplay, gameTitle, version, privateIssue, dictationOwner } = input;
+  const { file, readLog, captureStills, captureReplay, unsent, gameTitle, version, privateIssue, dictationOwner } =
+    input;
   return useMemo(
     () => ({
       file,
       readLog,
       captureStills,
       captureReplay,
+      unsent,
       gameTitle,
       version,
       privateIssue,
       dictationOwner,
       errorCount: () => errorCount.current(),
     }),
-    [file, readLog, captureStills, captureReplay, gameTitle, version, privateIssue, dictationOwner],
+    [file, readLog, captureStills, captureReplay, unsent, gameTitle, version, privateIssue, dictationOwner],
   );
 }

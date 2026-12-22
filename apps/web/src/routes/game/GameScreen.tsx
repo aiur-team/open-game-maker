@@ -81,7 +81,7 @@ import {
   sendReport,
   setBugContext,
 } from '../../features/bug-report';
-import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/bug-capture';
+import type { BugCapture, BugReplay, FileBug, UnsentSlot } from '../../features/game-menu/bug-capture';
 import { useBugControls } from './use-bug-controls';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -1789,11 +1789,14 @@ export function GameScreen({
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],
   );
+  /* One per game and session, so another account never sees a report it did not write. */
+  const unsentBug = useMemo<UnsentSlot>(() => ({ scope: bugScope, current: undefined }), [bugScope]);
   const bugControls = useBugControls({
     file: fileBug,
     readLog: readBugLog,
     captureStills: capturePlayBugStills,
     captureReplay: captureBugReplay,
+    unsent: unsentBug,
     gameTitle: game.data?.title,
     version: bugVersion,
     privateIssue: !filesBugAsOwner || game.data?.repoVisibility === 'private',
@@ -2325,6 +2328,7 @@ export function GameScreen({
             onFileBug={fileBug}
             captureBugStills={capturePlayBugStills}
             captureBugReplay={captureBugReplay}
+            unsentBug={unsentBug}
             bugLog={readBugLog}
             bugVersion={bugVersion}
             bugPrivateIssue={bugControls.privateIssue}
