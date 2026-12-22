@@ -2,11 +2,13 @@ import { useState } from 'react';
 
 import {
   CatalogueChip,
-  CatalogueScopeTile,
+  CatalogueScopePacks,
+  CatalogueScopeTiles,
   GlassAssetBrowser,
   LicenceBadge,
   UsedInBadge,
   type AssetBrowserItem,
+  type CatalogueScopeState,
 } from '../../../../components/glass';
 import type { AssetBrowserVote } from '../../../../components/glass/asset-browser/types';
 import { EDITOR_ALBUM_ENTRY } from '../editor-album-entry';
@@ -132,19 +134,26 @@ function AudioBrowserDemo() {
   );
 }
 
-function ScopeTileDemo() {
-  const [state, setState] = useState<'included' | 'excluded'>();
+function ScopeDemo() {
+  const [states, setStates] = useState<Record<string, CatalogueScopeState | undefined>>({});
+  const toggle = (id: string) =>
+    setStates((before) => ({
+      ...before,
+      [id]: before[id] === undefined ? 'included' : before[id] === 'included' ? 'excluded' : undefined,
+    }));
+  const art = '/proto/art/dungeon.png';
+  const artist = { id: 'kenney', title: 'Kenney', subtitle: '1 pack', description: '1 pack', images: [{ src: art }] };
+  const walls = { id: 'walls', label: 'Walls', assets: 4, state: states.walls };
+  const pack = { id: 'castle', title: 'Castle Kit', assets: 20, image: art, inScope: states.kenney === 'included' };
   return (
-    <div className="ui-demo-tile">
-      <CatalogueScopeTile
-        title="Kenney"
-        subtitle="1 pack"
-        description="1 pack"
-        images={[{ src: '/proto/art/dungeon.png' }]}
-        state={state}
-        onClick={() => setState(state === undefined ? 'included' : state === 'included' ? 'excluded' : undefined)}
+    <>
+      <CatalogueScopeTiles tiles={[{ ...artist, state: states.kenney }]} onToggle={toggle} />
+      <CatalogueScopePacks
+        packs={[{ ...pack, state: states.castle, parts: [walls] }]}
+        onToggle={toggle}
+        onTogglePart={toggle}
       />
-    </div>
+    </>
   );
 }
 
@@ -193,14 +202,14 @@ export const ASSETS_COLLECTION: Collection = {
       ),
     },
     {
-      id: 'catalogue-scope-tile',
-      name: 'CatalogueScopeTile',
+      id: 'catalogue-scope',
+      name: 'CatalogueScopeTiles, CatalogueScopePacks',
       status: 'use',
-      rule: 'Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice.',
-      importLine: lib('CatalogueScopeTile'),
-      exports: ['CatalogueScopeTile'],
-      material: 'flat',
-      demo: () => <ScopeTileDemo />,
+      rule: 'Choose what a game may use: artists and styles as artwork cards, packs and their parts as rows. A tap includes, the next one excludes, and the third clears the choice.',
+      importLine: lib('CatalogueScopeTiles', 'CatalogueScopePacks'),
+      exports: ['CatalogueScopeTiles', 'CatalogueScopePacks'],
+      material: 'glass',
+      demo: () => <ScopeDemo />,
     },
     {
       id: 'catalogue-tools',

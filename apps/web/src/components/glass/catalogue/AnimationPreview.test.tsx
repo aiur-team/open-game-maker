@@ -68,8 +68,9 @@ it.each(['default', 'compare', 'hero'])('uses the decoded stage to fill missing 
   if (mode === 'compare') fireEvent.click(screen.getByRole('button', { name: 'Compare two' }));
   const target = window as typeof window & { __frame: (seconds: number) => Promise<void> };
   await act(async () => target.__frame(0.75));
-  const stage = stages.instances[mode === 'hero' ? 1 : 0];
-  expect(stages.instances).toHaveLength(mode === 'default' ? 1 : 2);
+  // A change of mode loads the stage again, and to compare takes two.
+  const [stage, ...others] = stages.instances.slice(mode === 'default' ? 0 : 1);
+  expect(others).toHaveLength(mode === 'compare' ? 1 : 0);
   expect(stage!.capturePose.mock.calls.map(([name]) => name)).toEqual(['Roll', 'Attack']);
   for (const [name, src] of [
     ['Idle', '/idle.webp'],

@@ -146,12 +146,8 @@
   width: 140px;
   height: 96px;
 }
-.ui-demo-cover,
-.ui-demo-tile {
+.ui-demo-cover {
   width: min(100%, 320px);
-}
-.ui-demo-tile {
-  width: 160px;
 }
 .ui-demo-frame {
   position: relative;

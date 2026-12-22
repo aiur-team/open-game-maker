@@ -108,7 +108,7 @@ describe('a thing placed in the arena', () => {
     expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Enemy level' }).value).toBe('3');
   });
 
-  it('swaps its animation from the catalogue, and takes the swap away', () => {
+  it('swaps its animation from the catalogue, and takes the swap away', async () => {
     const attack = { id: 'pack/old', clip: 'Swing' };
     const { controls } = place({ layout: [{ ...placement, data: { ...data, attack } }] });
     fireEvent.click(screen.getByRole('button', { name: 'Attack: Swing' }));
@@ -116,7 +116,7 @@ describe('a thing placed in the arena', () => {
     expect(controls.update).toHaveBeenLastCalledWith('one', {
       data: { level: 3, hp: 9, patrol: false, attack: { id: 'pack/slam', clip: 'Slam' } },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Swing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Swing' }));
     expect(vi.mocked(controls.update).mock.lastCall).toStrictEqual([
       'one',
       { data: { level: 3, hp: 9, patrol: false } },

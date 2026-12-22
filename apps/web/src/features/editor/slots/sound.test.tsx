@@ -157,6 +157,9 @@ describe('the cards', () => {
     expect(names('Hurt')).toEqual(['Hurt']);
     expect(card('Hurt').queryByRole('button', { name: /^Play/u })).toBeNull();
     expect(card('Hurt').getByRole('button', { name: 'Remove Hurt' })).toBeEnabled();
+    // It has no album art, so it gets the same kind as in the asset browser.
+    expect(region('Hurt').querySelector('.asset-browser-audio-art')).toBeVisible();
+    expect(region('Sword').querySelector('.asset-browser-audio-art')).toBeNull();
   });
 });
 

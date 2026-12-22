@@ -52,60 +52,19 @@ export function BrowserImage({
   );
 }
 
-function BrowserMosaic({ images, onError }: { images: readonly AssetBrowserImage[]; onError?(source: string): void }) {
+export function BrowserMosaic({
+  images,
+  onError,
+}: {
+  images: readonly AssetBrowserImage[];
+  onError?(source: string): void;
+}) {
   return (
     <span className="asset-browser-mosaic" data-size={Math.min(images.length, 4)}>
       {images.slice(0, 4).map((image, index) => (
         <BrowserImage key={index} image={image} onError={onError && (() => onError(image.src))} />
       ))}
     </span>
-  );
-}
-
-export function CatalogueScopeTile({
-  title,
-  subtitle,
-  description,
-  images,
-  state,
-  onClick,
-}: {
-  title: string;
-  subtitle: string;
-  description: string;
-  images: readonly AssetBrowserImage[];
-  state?: 'included' | 'excluded';
-  onClick(): void;
-}) {
-  const [failed, setFailed] = useState<ReadonlySet<string>>();
-  const valid = images.filter((image) => !failed?.has(image.src));
-  const image = valid[0];
-  const missing = (source: string) => setFailed((existing) => new Set(existing).add(source));
-  return (
-    <CatalogueTileFrame
-      className="catalogue-scope-tile"
-      title={title}
-      subtitle={subtitle}
-      aria-label={[title, description, state].filter(Boolean).join(', ')}
-      aria-pressed={state === 'included'}
-      data-scope-state={state}
-      onClick={onClick}
-      media={
-        <>
-          {valid.length > 1 ? (
-            <BrowserMosaic images={valid} onError={missing} />
-          ) : (
-            <BrowserImage image={image} icon="pack" onError={image && (() => missing(image.src))} />
-          )}
-          <span
-            className={`asset-browser-marker${state === 'included' ? ' is-selected' : state === 'excluded' ? ' is-disliked' : ''}`}
-            aria-hidden="true"
-          >
-            <CatalogueIcon name={state === 'excluded' ? 'minus' : 'check'} size={16} />
-          </span>
-        </>
-      }
-    />
   );
 }
 

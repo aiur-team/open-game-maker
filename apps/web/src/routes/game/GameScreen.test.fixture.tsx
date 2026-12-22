@@ -291,6 +291,7 @@ import { GameScreen } from './GameScreen';
 export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
   const navigate = useNavigate();
+  const { search } = useLocation();
   return (
     <aside data-testid="game-menu-probe">
       {controls ? <span data-testid="menu-controls">{Object.keys(controls).join(',')}</span> : null}
@@ -301,7 +302,11 @@ export function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }
       {showBugComposer && globalOpen && controls?.bug ? (
         <MenuBugReportSheet bug={controls.bug} onBack={() => setGlobalOpen(false)} />
       ) : null}
-      <button type="button" aria-label="Open catalogue" onClick={() => navigate('/g/game/assets?mode=edit')} />
+      <button
+        type="button"
+        aria-label="Open catalogue"
+        onClick={() => navigate({ pathname: '/g/game/assets', search })}
+      />
       {open && controls ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (

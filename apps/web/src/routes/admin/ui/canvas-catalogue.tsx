@@ -334,11 +334,16 @@ export const NEW_GAME_COLLECTION: Collection = {
   title: 'New Game',
   rule: 'Choices, progress and previews for the New Game setup.',
   entries: [
+    entry(
+      'glass-step-dots',
+      ['GlassStepDots'],
+      'Show the current and completed steps in a sequence.',
+      'flat',
+      () => <GlassStepDots step={6} total={11} />,
+      'preferred',
+    ),
     entry('glass-pick-capacity', ['GlassPickCapacity'], 'Show how many choices the reader can pick.', 'flat', () => (
       <GlassPickCapacity count={2} capacity={3} />
-    )),
-    entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
-      <GlassStepDots step={6} total={11} />
     )),
     entry(
       'glass-font-preview',

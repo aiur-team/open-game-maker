@@ -62,7 +62,7 @@ export {
   FontsBoardStyles,
   FontsBoardTabs,
 } from './GlassFontsBoard';
-export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
+export { CatalogueScopePacks, CatalogueScopeTiles, type CatalogueScopeState } from './asset-browser/AssetBrowserScope';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
 export { AudioPreview } from './catalogue/AudioPreview';
