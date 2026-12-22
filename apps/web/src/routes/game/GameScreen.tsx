@@ -214,6 +214,7 @@ export function GameScreen({
     !!frameState.manifest?.palette?.categories.length ||
     !!frameState.manifest?.tools?.length ||
     !!declaredControls?.length ||
+    !!frameState.manifest?.editorCategories ||
     declaresPanels;
   const externalEmptyEditor = externalGame && !hasDeclaredEditor;
   // The game's own first frame; a scene playtest also waits for its scene below (`gameShown`).
