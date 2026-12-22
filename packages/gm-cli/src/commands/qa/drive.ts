@@ -4,6 +4,7 @@ import type { ViewportName } from '@ogm/gm-verify';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
+import { overlayFolder } from '../../outbox.js';
 import { buildUrl, outDir, outFlag, readJourneyFlag, urlFlag, withBrowser } from '../../qa.js';
 import { appFrame } from '../run/index.js';
 import { hostedBuild } from '../../qa-hosted.js';
@@ -53,7 +54,9 @@ export const command: GmCommand = {
     const hostedApp = url ? hostedBuild(ctx, url) : undefined;
     const { driveJourney } = await import('@ogm/gm-verify');
     const verify = await import('@ogm/gm-verify');
-    const server = app ? await verify.serveStatic(`${ctx.cwd}/dist`, { game: true }) : undefined;
+    const server = app
+      ? await verify.serveStatic(`${overlayFolder(ctx.cwd) ?? ctx.cwd}/dist`, { game: true })
+      : undefined;
     let result: Awaited<ReturnType<typeof driveJourney>>;
     try {
       result = await withBrowser(ctx, (browser) =>

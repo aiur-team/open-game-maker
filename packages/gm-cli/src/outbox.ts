@@ -101,6 +101,22 @@ export function gameMetadataDir(cwd: string, root: string): string {
   return overlayDirectory(root) ?? gameDir(cwd, root);
 }
 
+/** The overlay folder of the fork `cwd` is in, for a command that works in `./`; null in any other layout. */
+export function overlayFolder(cwd: string): string | null {
+  let root: string;
+  try {
+    /* As workspaceRoot(cwd), but silent: such a command also runs outside a git workspace. */
+    root = execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+  return overlayDirectory(root);
+}
+
 export function jobContext(options: { cwd: string; job?: string; environmentJob?: string | null }): {
   root: string;
   jobId: string;
