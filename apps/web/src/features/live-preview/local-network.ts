@@ -23,7 +23,7 @@ type LocalNetwork = keyof typeof LOCAL_NETWORK_WORDS;
  * first one. A server that is off refuses the second one too, so only an open question lets it wait. After Block, a
  * server that is off looks the same, but the words are still true.
  *
- * `onAnswer` runs when the user has answered or changed his mind.
+ * `onAnswer` runs once the user has answered such a question or changed his mind.
  */
 export async function localNetworkQuestion(onAnswer?: () => void): Promise<LocalNetwork | undefined> {
   const games = import.meta.env.VITE_GAMES_ORIGIN as string | undefined;
@@ -34,9 +34,9 @@ export async function localNetworkQuestion(onAnswer?: () => void): Promise<Local
   /* Never `local-network-access`: older versions crash on that name. This one they only refuse. */
   const name = 'local-network' as PermissionName;
   const permission = await navigator.permissions?.query({ name }).catch(() => undefined);
-  if (onAnswer) permission?.addEventListener('change', onAnswer, { once: true });
-  const state = permission?.state;
-  if (state !== 'prompt' && state !== 'denied') return undefined;
+  /* Read again each time: he can answer at any moment. */
+  const state = () => permission?.state;
+  if (!permission || state() === 'granted') return undefined;
   const expect = (targetAddressSpace: 'public' | 'local', ms: number) =>
     fetch(new URL('/healthz', games), {
       mode: 'no-cors',
@@ -49,8 +49,11 @@ export async function localNetworkQuestion(onAnswer?: () => void): Promise<Local
       (error: unknown) => (error instanceof TypeError ? 'refused' : 'waiting'),
     );
   if ((await expect('public', TIMEOUT_MS)) !== 'refused') return undefined;
-  if (state === 'denied') return 'denied';
-  return (await expect('local', ANSWER_MS)) === 'waiting' ? 'prompt' : undefined;
+  const asks = state() === 'prompt' && (await expect('local', ANSWER_MS)) === 'waiting';
+  const question = state();
+  if (question !== 'denied' && !(question === 'prompt' && asks)) return undefined;
+  if (onAnswer) permission.addEventListener('change', onAnswer, { once: true });
+  return question;
 }
 
 /** The sentence for a player whose game has kept him waiting for some time, for as long as it is true. */
@@ -58,16 +61,14 @@ export function useLocalNetworkWords(waiting: boolean, patienceMs = 3_000): stri
   const [question, setQuestion] = useState<LocalNetwork>();
   useEffect(() => {
     if (!waiting) return;
-    let newest: object | undefined;
+    let current = true;
     const look = async () => {
-      const own = (newest = {});
-      const next = await localNetworkQuestion(() => void (newest && look()));
-      /* An answer in the meantime has started a newer look. */
-      if (newest === own) setQuestion(next);
+      const next = await localNetworkQuestion(() => void (current && look()));
+      if (current) setQuestion(next);
     };
     const timer = setTimeout(() => void look(), patienceMs);
     return () => {
-      newest = undefined;
+      current = false;
       clearTimeout(timer);
       setQuestion(undefined);
     };

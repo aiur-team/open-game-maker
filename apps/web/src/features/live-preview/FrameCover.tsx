@@ -13,11 +13,11 @@ const UNREACHABLE = 'This only works on the private preview.';
 const useServerWords = (enabled: boolean): string | undefined => {
   const servers = useQuery({
     queryKey: ['preview-servers'],
-    queryFn: reachPreviewServers,
+    queryFn: ({ client, queryKey }) => reachPreviewServers(() => void client.invalidateQueries({ queryKey })),
     enabled,
     staleTime: 30_000,
     /* After a restart of the servers, or once the phone is back on the private network, the line goes by itself. */
-    refetchInterval: ({ state }) => (state.data === undefined || state.data === true ? false : 15_000),
+    refetchInterval: ({ state }) => (state.data === false ? 15_000 : false),
   });
   if (!enabled || servers.data === undefined || servers.data === true) return undefined;
   return servers.data === false ? UNREACHABLE : LOCAL_NETWORK_WORDS[servers.data];

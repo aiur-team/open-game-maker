@@ -141,14 +141,16 @@ describe('the loading screen', () => {
     expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.denied);
   });
 
-  it('stays quiet when the answer comes while it still checks', async () => {
+  it.each<[string, PermissionState, string | undefined]>([
+    ['Allow', 'granted', undefined],
+    ['Block', 'denied', LOCAL_NETWORK_WORDS.denied],
+  ])('knows an answer that comes while it still checks: %s', async (_button, state, words) => {
     render(<LoadingLayer game={art} />);
     await pass(3_999);
-    /* The first check is about to end without an answer; the one after the click knows better. */
-    world.state = 'granted';
-    for (const permission of permissions) permission.dispatchEvent(new Event('change'));
+    /* The waiting request is about to be given up, and has not heard of the click yet. */
+    world.state = state;
     await pass(10_000);
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('status')?.textContent).toBe(words);
   });
 
   it.each<[string, World]>([
@@ -204,15 +206,21 @@ describe('the screen with Try again', () => {
   });
 });
 
-it('gives a preview card the true reason, not “only on the private preview”', async () => {
-  world.state = 'denied';
+it('gives a preview card the true reason, not “only on the private preview”, and asks nobody twice', async () => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <FrameCover gameId="g1" state="connecting" />
     </QueryClientProvider>,
   );
-  await pass(100);
+  await pass(1_100);
+  expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.prompt);
+  /* Somebody closes the question without an answer. Each new request would bring it back. */
+  const asked = request.mock.calls.length;
+  await pass(60_000);
+  expect(request).toHaveBeenCalledTimes(asked);
+  await answer('denied');
   expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.denied);
-  await pass(20_000);
-  expect(screen.getByRole('status')).toHaveTextContent(LOCAL_NETWORK_WORDS.denied);
+  await answer('granted');
+  await pass(10);
+  expect(screen.queryByRole('status')).toBeNull();
 });
