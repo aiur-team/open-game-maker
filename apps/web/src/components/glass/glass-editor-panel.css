@@ -447,10 +447,16 @@
   inset: 0;
 }
 .game-screen:has(.ogm-board.ev[data-size='portrait']) > .screen-error {
-  place-items: start center;
+  align-content: start;
   padding-top: calc(var(--safe-t) + 138px);
 }
-/* On a short phone the drawer makes room for it: its 52px button and a 12px gap. */
+/* On a short phone the drawer makes room for it: its 52px button and a 12px gap, and a line of words with its gap. */
+.game-screen:has(> .screen-error > p) {
+  --error-words: calc(16px + 24px * var(--ogm-text-scale, 1));
+}
 .game-screen:has(> .screen-error) .ev[data-size='portrait']:not([data-tools]) .drawer {
-  max-height: min(560px, calc(100cqh - var(--safe-t) - 226px - var(--safe-b) - var(--edit-chat-height, 52px)));
+  max-height: min(
+    560px,
+    calc(100cqh - var(--safe-t) - 226px - var(--error-words, 0px) - var(--safe-b) - var(--edit-chat-height, 52px))
+  );
 }

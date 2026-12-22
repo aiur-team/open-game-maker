@@ -1080,8 +1080,9 @@ conversation from Activity. The check replaces the microphone with recorded spee
 2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
 3. Tap Voice, then Talk live, which opens Live voice. Play "Hello, can you hear me?" once the call is listening. The
    check looks for the final transcript and the reply's audio on the live socket and matches it to the audio the app
-   played. It checks both captions in Live voice, mutes and unmutes, returns to chat, reopens Live voice and ends the
-   call. Both captions remain in chat.
+   played. It waits for the reply to end. It fails if the app played less of it than arrived, if far too little arrived
+   for its caption, or if the call dropped. It checks both captions in Live voice, mutes and unmutes, returns to chat,
+   reopens Live voice and ends the call. Both captions remain in chat.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, and saves stills, a silent `voice-e2e.webm` clip, and `voice-e2e.json` (SHA, browser,
@@ -1177,7 +1178,6 @@ session is reported as unchecked, as is a game conversation whose answerer is ex
 
 ```sh
 gm qa chat-e2e editor --sha <deployed-sha> --game <qa-game-id>
-gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
 gm qa chat-e2e game --sha <deployed-sha> --game <published-qa-game-id>
 gm qa chat-e2e executor --sha <deployed-sha>
 gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --ticket <running-issue-number>
@@ -1185,6 +1185,9 @@ gm qa chat-e2e ticket --sha <deployed-sha> --game <qa-game-id> --terminal-job <j
 gm qa chat-e2e ticket --sha <deployed-sha> --open-job <job-id|latest>
 gm qa chat-e2e new-game --sha <deployed-sha>
 gm qa chat-e2e editor --slow-reply --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e editor --voice --sha <deployed-sha> --game <qa-game-id>
+gm qa chat-e2e game --voice --sha <deployed-sha> --game <published-qa-game-id>
+gm qa chat-e2e ticket --voice --sha <deployed-sha> --game <qa-game-id> --terminal-job <job-id|latest>
 ```
 
 The checks open the editor's Chat drawer, the published game's Menu → Ask for a change (without switching to edit),
@@ -1207,11 +1210,12 @@ the same conversation. It compares the QA maker's games, jobs and tickets, then 
 or a second after a busy API has stored it, as the public app's proxy does to a slow answer. The reply must still reach
 the same turn, and the app must not call the message lost while the agent is answering.
 
-The editor `--voice` check uses the same signed-in QA maker and work audit at 390×844 in WebKit. Open Chat, tap Voice
-and Talk live, and play the prerecorded question into the microphone. The check waits for the private conversation's
-saved reply and the browser to finish speaking that reply, ends the call, and reloads to verify the spoken turn persists.
-Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require the
-owner's iPhone check in the editor chat.
+`--voice` checks a live call in the editor's chat, the chat opened while playing, or a finished task's chat, with the
+same signed-in QA maker and work audit at 390×844 in WebKit. It opens that chat, taps Voice and Talk live, and plays the
+prerecorded question into the microphone. The check waits for the private conversation's saved reply and the browser to
+finish speaking that reply, ends the call, and reloads to verify the spoken turn persists. Each run spends ElevenLabs
+credits. Run with aiur stopped on the deployed preview SHA. Physical microphone input and audible playback still require
+the owner's iPhone check in the editor chat.
 
 Each run writes `chat-e2e.json`, reply and history stills, and an MP4 under
 `assets-local/review/app/chat-e2e/<sha>/<run>/`.

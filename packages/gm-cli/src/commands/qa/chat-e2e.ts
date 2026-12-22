@@ -50,12 +50,13 @@ function targetFrom(args: string[], flags: Record<string, unknown>): ChatSelecti
       surface !== 'ticket')
   )
     throw new UsageError('choose one surface: editor, game, executor, new-game or ticket', HELP);
-  if (flags.voice && surface !== 'editor') throw new UsageError('--voice requires the editor surface', HELP);
   // The other chats answer after the send returns, so no proxy limit applies to them.
   if (flags['slow-reply'] && (flags.voice || (surface !== 'editor' && surface !== 'game')))
     throw new UsageError('--slow-reply is only for typed editor or game chat', HELP);
   const terminalJobId = flags['terminal-job'];
   const openJobId = flags['open-job'];
+  if (flags.voice && surface !== 'editor' && surface !== 'game' && terminalJobId === undefined)
+    throw new UsageError('--voice requires the editor, the game or --terminal-job', HELP);
   if ((terminalJobId !== undefined || openJobId !== undefined) && surface !== 'ticket')
     throw new UsageError('--terminal-job and --open-job are only for ticket chat', HELP);
   if (surface === 'executor' || surface === 'new-game') return { surface };
@@ -131,7 +132,7 @@ export const command: GmCommand = {
       type: 'string',
       help: 'unfinished job of the QA maker in any of its games, or latest for the newest one; opens its Activity card',
     },
-    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback on the private editor' },
+    voice: { type: 'boolean', help: 'check a spoken question and completed reply playback in a private game chat' },
     'slow-reply': {
       type: 'boolean',
       help: "cut the send at 26 s like the public app's proxy; the reply must still come",
