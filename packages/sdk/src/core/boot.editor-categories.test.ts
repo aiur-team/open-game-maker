@@ -78,6 +78,36 @@ it('places the items of an arena category and refuses any other', async () => {
   runtime.dispose();
 });
 
+it('places a catalogue asset only from a subcategory that has a catalogue', async () => {
+  const asset = 't1:kenney-graveyard-kit/models/coffin.glb@1.0';
+  const crypt = { ...rocks, id: 'crypt', label: 'Crypt', catalogue: { path: ['environment'] } };
+  const { runtime, editorArena } = await start([
+    {
+      ...arena,
+      subcategories: [
+        ...arena.subcategories,
+        { id: 'dressing', label: 'Dressing', kind: 'group', subcategories: [crypt] },
+      ],
+    },
+    { ...map, subcategories: [{ ...crypt, id: 'trees' }] },
+  ]);
+  const placeAsset = (enemy: string) => {
+    const placement = { id: `${enemy}-1`, enemy, asset, position: [1, 0, 2] as [number, number, number] };
+    send('editor.arena', { phase: 'edit', layout: [placement] });
+    return placement;
+  };
+  const placed = placeAsset('crypt');
+  expect(editorArena).toHaveBeenLastCalledWith({ phase: 'edit', layout: [placed] });
+  expect(errors()).toBe(0);
+
+  /* No catalogue; an item rather than a subcategory; another canvas; not declared; and the subcategory alone. */
+  for (const enemy of ['monsters', 'slime', 'trees', 'unknown']) placeAsset(enemy);
+  place('crypt');
+  expect(editorArena).toHaveBeenCalledOnce();
+  expect(errors()).toBe(5);
+  runtime.dispose();
+});
+
 it('has no arena without an arena category', async () => {
   const { runtime, editorArena } = await start([map]);
   place();

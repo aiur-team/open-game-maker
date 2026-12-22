@@ -17,6 +17,7 @@ import {
   targetRefSchema,
   wasmRuntimeSchema,
 } from './game.js';
+import { screenReportSchema, screenTrackSchema } from './game-editor.js';
 import { SceneHeadSchema, SceneRefSchema } from './scene.js';
 import { actionFrameSchema, controlsLayoutSchema, insetsSchema, MAX_PLAYERS } from './input.js';
 import {
@@ -173,6 +174,7 @@ export const hostToGameSchema = z
       z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), prefab: z.string().min(1).optional() }),
     ),
     envelope('editor.validatePlacement', z.looseObject({ prefab: z.string(), pose: poseSchema })),
+    envelope('editor.track', screenTrackSchema),
     /**
      * Presence, not design state: any role may send it. `follow` tracks `target` (an entity id; the game's
      * default player when absent); `free` is the editor pan/zoom. Edit mode only; play mode keeps the play rig.
@@ -367,6 +369,8 @@ export const gameToHostSchema = z
         manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
         sceneLoading: z.boolean().optional(),
+        /** The build answers `editor.track`. */
+        screenTracking: z.boolean().optional(),
       }),
     ),
     envelope('load.frame', z.looseObject({})),
@@ -422,13 +426,7 @@ export const gameToHostSchema = z
     envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', editorOperationResult),
-    envelope(
-      'editor.screen',
-      z.union([
-        z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
-        z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
-      ]),
-    ),
+    envelope('editor.screen', screenReportSchema),
     /**
      * The running scene's HD-2D document (`Hd2dSceneConfig`) and the biome and weather it is shown in; `doc: null`
      * when the scene has none. Sent when the game creates or drops its HD-2D and after each `hd2d.apply`.
