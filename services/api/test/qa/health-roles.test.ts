@@ -99,6 +99,7 @@ async function host() {
     const script = `import { healthRows } from ${JSON.stringify(inventory)};
       const { rows } = healthRows(process.argv[1], false);
       process.stdout.write(JSON.stringify(Object.fromEntries(rows.map(({ id, roles }) => [id, roles]))));`;
+    // eslint-disable-next-line no-restricted-properties -- the host's script inherits the test's PATH and temp root.
     const env = { ...process.env, OGM_ENV_DIR: dir };
     const args = ['--input-type=module', '-e', script, path];
     return JSON.parse(execFileSync(process.execPath, args, { env, encoding: 'utf8' })) as Record<string, string[]>;
