@@ -25,7 +25,12 @@ const music = {
   widget: { kind: 'asset', assetKind: 'music' },
   default: { id: 'original' },
 };
-const manifest = { controls: [music], editorPanels: [{ id: 'map', controls: [] }] } as unknown as GameManifest;
+const manifest = {
+  palette: { categories: [{ id: 'actors', label: 'Actors', kind: 'items' }], items: [] },
+  tools: ['select'],
+  controls: [music],
+  editorPanels: [{ id: 'map', controls: [] }],
+} as unknown as GameManifest;
 const session = { doc, selection: [], tool: 'select' } as unknown as EditorSessionState;
 
 afterEach(cleanup);

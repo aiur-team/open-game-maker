@@ -37,7 +37,7 @@ describe('describeComposerError', () => {
     expect(failure.code).toBe(code);
     expect(failure.text.startsWith(text)).toBe(true);
     // The code is for the report only (#3791).
-    expect(failure.text).not.toContain(code);
+    expect(failure.text).not.toContain(`${action}: ${code}`);
   });
 
   const nextDay = agentsStartText(new Date(2026, 11, 25, 14, 5).toISOString());

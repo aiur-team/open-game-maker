@@ -1464,7 +1464,7 @@ it.each([voiceTarget, executorTarget])('shows a blocked microphone for $kind and
   fireEvent.click(micButton(composer));
   await waitFor(() => expect(fake.listeners.get('error')).toBeDefined());
   fake.listeners.get('error')!({ code: 'mic_denied', message: 'Microphone permission denied.' });
-  expect((await findByRole('alert')).textContent).toMatch(/^Microphone blocked\..*\(dictation: mic_denied\)$/);
+  expect((await findByRole('alert')).textContent).toMatch(/^Microphone blocked\..*Safari, Microphone\.$/);
   await waitFor(() =>
     expect(reports(fetch)).toEqual([
       { action: 'dictation', code: 'mic_denied', message: 'Microphone permission denied.', target_kind: target.kind },
