@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { DesignDoc, Entity, OverrideEntry } from '@ogm/contracts';
+import type { DesignDoc, Entity, OverrideEntry, OverrideKey } from '@ogm/contracts';
 
 import { fold, type Edits } from './fold.js';
 import { sceneryOf } from './reapply-things.js';
@@ -19,6 +19,29 @@ function valueIn(doc: DesignDoc, { controlId, targetId }: OverrideEntry): unknow
 
 function asPlaced({ id: entityId, level: parent, prefab, props }: Entity, txId: string) {
   return { kind: 'create' as const, entityId, parent, prefab, props, txId };
+}
+
+/** Whether the edit of a whole thing sets this value of it, or takes it away. */
+function setsValue({ entityOps }: Edits, { entities }: DesignDoc, id: string, controlId: string): boolean {
+  const [op, own] = [entityOps[id], entities[id]];
+  return op?.kind === 'create' && !(own && isDeepStrictEqual(op.props[controlId], own.props[controlId]));
+}
+
+/** Each value that these edits change on a build, by itself or in the edit of a whole thing. */
+function valuesOf(edits: Edits, build: DesignDoc, defaults: (controlId: string) => unknown): OverrideEntry[] {
+  const values = Object.values(edits.entries);
+  for (const op of Object.values(edits.entityOps)) {
+    const own = build.entities[op.entityId];
+    if (op.kind !== 'create' || !own) continue;
+    const { entityId: targetId, props, txId } = op;
+    for (const controlId of Object.keys({ ...own.props, ...props })) {
+      if (defaults(controlId) === undefined || !setsValue(edits, build, targetId, controlId)) continue;
+      const key = `${controlId}@${targetId}` as OverrideKey;
+      const value = props[controlId];
+      values.push({ key, controlId, targetId, value, baseValueAtEdit: null, txId, rev: 0, status: 'carried' });
+    }
+  }
+  return values;
 }
 
 /** The things that these edits change, each with one of the changes. */
@@ -60,13 +83,15 @@ export function keepTakenBack(
   const now = fold(known, edits).doc;
 
   for (const [index, had] of since.entries())
-    for (const entry of Object.values(had.entries)) {
-      const { key, targetId } = entry;
-      // A thing that only one of the builds has is placed again, or gone, with the values it has now.
-      if (entries[key] || (targetId !== 'global' && !(from.entities[targetId] && to.entities[targetId]))) continue;
+    for (const entry of valuesOf(had, from, defaults)) {
+      const { key, controlId, targetId } = entry;
+      // A thing that is gone has no values, and one that the new build does not have is placed again with those it has.
+      if (entries[key] || (targetId !== 'global' && !(now.entities[targetId] && to.entities[targetId]))) continue;
       const [shown, then, next] = [now, designs[index]!, to].map((doc) => valueIn(doc, entry));
+      // The edit of the whole thing keeps it, but a value that the build has too would pass for the build's later on.
+      if (setsValue(edits, from, targetId, controlId) && !isDeepStrictEqual(next, shown)) continue;
       const returns = isDeepStrictEqual(next, then) || (source !== 0 && isDeepStrictEqual(next, shown));
-      const value = shown ?? defaults(entry.controlId);
+      const value = shown ?? defaults(controlId);
       // An undo that ends where such an edit left it takes the edit away, but it still holds.
       const holds = source === undefined && isDeepStrictEqual(entry.value, shown);
       if ((holds || (returns && !isDeepStrictEqual(then, shown))) && value !== undefined)

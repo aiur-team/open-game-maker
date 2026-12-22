@@ -23,12 +23,20 @@ const steps = (kinds: Record<string, number>) =>
     { minLength: 1, maxLength: 30, size: 'max' },
   );
 
+const noEdits: Edits = { entries: {}, entityOps: {} };
+
 type Step = { kind: string; n: number; x: number };
 type Pose = { position: number[] };
-function take(edit: ReturnType<typeof editor>, { kind, n, x }: Step, count: number) {
+/** Returns the name of the value that it set, if it did, because that one may be as it was. */
+function take(edit: ReturnType<typeof editor>, { kind, n, x }: Step, count: number): string | undefined {
   const pick = (prefab: string) => {
     const things = Object.values(edit.shown().entities).filter((entity) => entity.prefab.startsWith(prefab));
     return things[n % things.length]?.id;
+  };
+  const set = (control: string, id?: string, saved?: 'before inverse commands') => {
+    edit.set(control, x, id, saved);
+    if (!id) return control;
+    return `${edit.shown().entities[id]!.props.sceneryItemId ?? id} ${control === 'scenery.depth' ? 'depth' : control}`;
   };
   const [any, monster, scenery] = [pick(''), pick('goblin'), pick('scenery:')];
   const id = `e_01BX5ZZKBKACTAV9WEVGEMMX${String(count).padStart(2, '0')}`;
@@ -36,17 +44,20 @@ function take(edit: ReturnType<typeof editor>, { kind, n, x }: Step, count: numb
   const to = any && (edit.shown().entities[any]!.props.pose as Pose).position[0] === x ? x + 0.5 : x;
   if (kind === 'undo') edit.undo();
   if (kind === 'redo') edit.redo();
-  if (kind === 'monster') edit.place(thing(id, 'goblin', { pose: at(x), 'enemy.speed': 1 }, 'creator'));
+  // One from the catalogue has no values of its own, but a copy has.
+  if (kind === 'monster')
+    edit.place(thing(id, 'goblin', { pose: at(x), ...(n % 2 ? { 'enemy.speed': 1 } : {}) }, 'creator'));
   if (kind === 'tree') edit.place(thing(id, 'scenery:tree', { pose: at(x) }, 'creator'));
   if (kind === 'remove' && any) edit.remove(any);
   if (kind === 'move' && any) edit.move(any, to);
   if (kind === 'grow' && any) edit.move(any, to, { scale: [2, 2, 2] });
   if (kind === 'turn' && any) edit.move(any, to, { turn: 90 });
-  if (kind === 'gravity') edit.set('world.gravity', x, undefined, n % 2 ? 'now' : 'before inverse commands');
-  if (kind === 'floor') edit.set('tuning.floor', x);
-  if (kind === 'speed' && monster) edit.set('enemy.speed', x, monster);
-  if (kind === 'depth' && scenery) edit.set('scenery.depth', x, scenery);
-  if (kind === 'parallax' && scenery) edit.set('scenery.parallax', x, scenery);
+  if (kind === 'gravity') return set('world.gravity', undefined, n % 2 ? undefined : 'before inverse commands');
+  if (kind === 'floor') return set('tuning.floor');
+  if (kind === 'speed' && monster) return set('enemy.speed', monster);
+  if (kind === 'depth' && scenery) return set('scenery.depth', scenery);
+  if (kind === 'parallax' && scenery) return set('scenery.parallax', scenery);
+  return undefined;
 }
 
 /** Everything the editor shows, by name: a value of the game, a thing, its place, its depth, and each value it has. */
@@ -54,7 +65,9 @@ function shownIn(doc: DesignDoc): Map<string, unknown> {
   const { globals, things } = design(doc);
   const shown = new Map(Object.entries(globals));
   for (const { id, prefab, level, props } of things) {
-    const { pose, scale, ...values } = props as Entity['props'];
+    // A thing without a value of its own has the default.
+    const defaults = prefab === 'goblin' ? { 'enemy.speed': 1 } : { 'scenery.parallax': 1 };
+    const { pose, scale, ...values }: Entity['props'] = { ...defaults, ...props };
     const { position, ...turn } = pose as Pose;
     shown
       .set(id, [prefab, level])
@@ -71,6 +84,8 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
   const shown = () => shownIn(world.edit().shown());
   /** When he last changed something, where the editor still shows it that way. */
   const his = new Map<string, number>();
+  /** Values that he once set to what they were. Nobody sees whether that made them his. */
+  const either = new Set<string>();
   /** When the present build came, and when the newest files that he had in any build were written. */
   let present = { arrived: 0, step: 0 };
   /** What the editor showed when the present build came and at each of its releases, the newest first. */
@@ -94,13 +109,13 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
       const allowed = [was, inFiles];
       // The files have it as he left it, or as the chat changed it since. What he moved and put back by hand is his, and
       // where the build does not say what it was made from, so is everything he ever changed.
-      if (touched.every((other) => changed(other) <= from.step)) {
+      if (!either.has(name) && touched.every((other) => changed(other) <= from.step)) {
         const leftAlone = known && touched.every((other) => his.get(other)! <= from.step);
         if (leftAlone || !touched.length || !from.chat.has(thing)) allowed.shift();
       }
       // They do not have his change, so it stays. Files that are older than those of a build he had may take away what
       // that build had already. A thing that they do not have stays if he placed it, or moved it on this build.
-      else if (changed(name) > from.step && (newer || onThis(name))) {
+      else if (!either.has(name) && changed(name) > from.step && (newer || onThis(name))) {
         const placed = newer ? changed(thing) > from.step : onThis(thing) || onThis(`${thing} place`);
         if (files.has(thing) || (placed && (known || !levelGone))) allowed.pop();
       }
@@ -119,8 +134,9 @@ function play(all: Step[], sceneryFile: boolean, saysItsRelease = true) {
     const count = index + 1;
     const before = shown();
     // Only the things of a scenery file have these to set.
-    if (sceneryFile || !['depth', 'parallax'].includes(step.kind)) take(world.edit(), step, count);
+    const set = sceneryFile || !['depth', 'parallax'].includes(step.kind) ? take(world.edit(), step, count) : undefined;
     const after = shown();
+    if (set && isDeepStrictEqual(before.get(set), after.get(set))) either.add(set);
     for (const name of new Set([...before.keys(), ...after.keys()]))
       if (!isDeepStrictEqual(before.get(name), after.get(name))) his.set(name, count);
 
@@ -190,6 +206,11 @@ it.each([
   ['a thing turned back, and once more on an older build', 'start turn release undo arrive move undo build'],
   ['a value taken back, and once more on an older build', 'start gravity release undo arrive gravity undo build'],
   ['a value taken back and published, on an older build', 'speed start release undo release arrive rollback build'],
+  ['a value of a thing he placed, on a build from before', 'monster release start speed:1 release undo arrive build'],
+  [
+    'the same, on a build with it, one from before, and one with it',
+    'monster release start speed:1 release undo build arrive build',
+  ],
   ['a parallax taken back before an older build came', 'start parallax release start undo arrive arrive build'],
   ['a parallax taken back, and two builds with it', 'parallax release undo build start arrive build'],
   ['a parallax set to what it was, and undone', 'depth build parallax:0:5 build parallax:0:5 release undo build'],
@@ -231,7 +252,8 @@ describe('an undo', () => {
     edit.undo();
     edit.undo();
 
-    expect(edit.edits()).toMatchObject({ entries: {}, entityOps: {} });
+    const { entries, entityOps } = edit.edits();
+    expect({ entries, entityOps }).toEqual(noEdits);
   });
 });
 
@@ -273,9 +295,10 @@ const move = (x: number) => ({
   ...{ kind: 'create' as const, entityId: goblin, parent: 'main', prefab: 'goblin', txId: ids.tx },
   props: { pose: at(x), 'enemy.speed': 1 },
 });
-type More = { from?: DesignDoc; releases?: Edits[]; targetControls?: string[] };
-const into = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}) => {
-  const { from: baseDoc = base, releases = [], targetControls = [] } = more;
+/** The edits that the build came with, unless there were none, and those at its releases. */
+type More = { from?: DesignDoc; arrived?: Edits; releases?: Edits[]; targetControls?: string[] };
+const reapplied = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}) => {
+  const { from: baseDoc = base, arrived = noEdits, releases = [], targetControls = [] } = more;
   const from = { buildId: ids.build, baseDoc, manifest };
   return reapply({
     from,
@@ -284,20 +307,43 @@ const into = (to: DesignDoc, entityOps: Edits['entityOps'], more: More = {}) => 
       ...{ gameId: ids.game, branchId: ids.branch, buildId: ids.build, headRev: 1 },
       ...{ entries: {}, entityOps },
     },
-    // The build came without edits of his.
-    earlier: { edits: [...releases, { entries: {}, entityOps: {} }], source: releases.length ? 0 : undefined },
+    earlier: { edits: [...releases, arrived], source: releases.length ? 0 : undefined },
     targetControls,
-  }).rebased;
+  });
 };
+const into = (...args: Parameters<typeof reapplied>) => reapplied(...args).rebased;
 
 describe('on a new build', () => {
   it('a moved thing stays where he put it, with the values the build gave it', () => {
     const props = { pose: at(2), 'enemy.speed': 3, 'enemy.health': 9 };
     const next = { ...base, entities: { ...base.entities, [goblin]: thing(goblin, 'goblin', props) } };
 
-    expect(into(next, { [goblin]: move(5) }).entityOps).toEqual({
-      [goblin]: { ...move(5), props: { ...props, pose: at(5) } },
-    });
+    // Also where he had moved it on an earlier build.
+    for (const arrived of [noEdits, { ...noEdits, entityOps: { [goblin]: move(5) } }]) {
+      const { entries, entityOps } = into(next, { [goblin]: move(5) }, { arrived });
+      expect(entries).toEqual({});
+      expect(entityOps).toEqual({ [goblin]: { ...move(5), props: { ...props, pose: at(5) } } });
+    }
+  });
+
+  it('a thing that the build has where he put it takes no edit but that of its place', () => {
+    const entityOps = { [goblin]: move(5) };
+    const arrived = { ...noEdits, entityOps };
+    const next = { ...base, entities: { ...base.entities, [goblin]: thing(goblin, 'goblin', move(5).props) } };
+
+    expect(reapplied(next, entityOps, { arrived })).toMatchObject({ report: { carried: [], dropped: [] } });
+  });
+
+  it('a value taken back on a thing that he placed is gone, and not set to the default', () => {
+    const id = 'e_01BX5ZZKBKACTAV9WEVGEMMX01';
+    const edit = editor();
+    edit.place(thing(id, 'goblin', { pose: at(5) }, 'creator'));
+    const placed = edit.edits();
+    edit.set('enemy.speed', 4, id);
+
+    const { entries, entityOps } = into(edit.shipped(), placed.entityOps, { releases: [edit.edits()] });
+    expect(entries).toEqual({});
+    expect(entityOps).toEqual(placed.entityOps);
   });
 
   it('a thing that is as he published it follows a build that changed it, and one he changed since does not', () => {
@@ -363,6 +409,15 @@ describe('on a new build', () => {
     expect(next.shipped().globals['world.gravity']).toBe(7);
     next.undo();
     expect(next.shipped()).toEqual(next.shown());
+  });
+
+  it('a value of a thing that he removed since is not reported as dropped', () => {
+    const edit = editor();
+    edit.set('enemy.speed', 4, goblin);
+    const [releases, next] = [[edit.edits()], edit.shipped()];
+    edit.remove(goblin);
+
+    expect(reapplied(next, edit.edits().entityOps, { releases }).report.dropped).toEqual([]);
   });
 
   it('a value taken back after a release stays taken back, unless the chat has changed it', () => {
