@@ -37,8 +37,6 @@ export function MediaRow({ message }: { message: StreamedChatMessage }) {
 
 function TextFallback({ message }: { message: StreamedChatMessage }) {
   return message.text ? (
-    <GlassChatMessage tone="agent" className="build-chat-row text agent">
-      {message.text}
-    </GlassChatMessage>
+    <GlassChatMessage tone="agent" className="build-chat-row text agent" text={message.text} />
   ) : null;
 }

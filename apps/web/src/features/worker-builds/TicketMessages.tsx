@@ -31,8 +31,8 @@ export function TicketMessages({
         key={message.id ?? index}
         tone={message.actor === 'creator' ? 'self' : 'agent'}
         className={`build-chat-row text msg ${message.actor === 'creator' ? 'me' : 'a'}`}
+        text={message.text}
       >
-        {message.text}
         {message.images?.map((image) => (
           <img key={image.id} className="ticket-conversation-image" src={blobUrl(image.id)} alt={image.name} />
         ))}
