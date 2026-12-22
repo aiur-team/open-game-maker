@@ -1,14 +1,8 @@
-import { mkdtempSync } from 'node:fs';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { encodeMp4, hasFfmpeg, launchWebkit } from '@ogm/gm-verify';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { chatE2e } from '../src/qa-chat-e2e.js';
-import type { ChatTarget } from '../src/qa-chat-surfaces.js';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
-const sha = 'a'.repeat(40);
+export type Serve = (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+
+export const sha = 'a'.repeat(40);
 const json = `{ 'content-type': 'application/json', 'x-ogm-web-build': '${sha}' }`;
 const style = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>
   textarea, button, [role=log] { display: block; min-height: 44px; font-size: 16px; touch-action: manipulation; }
@@ -24,7 +18,7 @@ const line = `function line(name, text, role) {
 }`;
 
 /** The editor chat: the turn stays on screen and polls when its request is cut. */
-const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
+export const editorPage = (callsItLost: boolean) => `<!doctype html>${style}
   <button aria-controls="edit-chat">Chat</button>
   <section id="edit-chat"><div role="log"></div>${composer}</section>
   <script>
@@ -61,7 +55,7 @@ const thread = `
   });`;
 
 /** New Game Talk: a draft, a greeting and a stream. `keeps` remembers the draft for this tab, as the wizard must. */
-const talkPage = (keeps: boolean) => `<!doctype html>${style}
+export const talkPage = (keeps: boolean) => `<!doctype html>${style}
   <section aria-label="Scope conversation"><div role="log"></div>${composer}</section>
   <script>
     ${line}${thread}
@@ -79,7 +73,7 @@ const talkPage = (keeps: boolean) => `<!doctype html>${style}
   </script>`;
 
 /** The browser draws a frame every six seconds, and the chat has faded in by the second one. */
-const slowFade = `section { opacity: 0; } .faded-in section { opacity: 1; }</style><script>
+export const slowFade = `section { opacity: 0; } .faded-in section { opacity: 1; }</style><script>
   const draw = window.requestAnimationFrame;
   const now = performance.now.bind(performance);
   let drawn = 0;
@@ -92,7 +86,7 @@ const slowFade = `section { opacity: 0; } .faded-in section { opacity: 1; }</sty
 </script><style>`;
 
 /** Activity: the cards of a finished and an unfinished task with the same title. Only the second one opens a chat. */
-const activityPage = `<!doctype html>${style}
+export const activityPage = `<!doctype html>${style}
   <section aria-label="Next"><button><b>Light the trail</b></button></section>
   <section aria-label="Done today"><button><b>Light the trail</b></button></section>
   <div class="job-conversation-models"><section class="build-chat-chat" hidden><div role="log"></div>${composer}</section></div>
@@ -115,7 +109,7 @@ const answer = (prompt: string) => `Yes. ${prompt.match(/QA-[a-f0-9-]+/u)![0]}`;
 const design = (said: string) => `What will ${/calling this game (QA-[a-f0-9-]+)/u.exec(said)?.[1] ?? 'it'} play like?`;
 
 /** Answers `answerMs` after the question arrives, whether or not the caller is still connected. */
-function editorApi(page: string, answerMs: number) {
+export function editorApi(page: string, answerMs: number) {
   let turn: { prompt: string; reply?: string } | null = null;
   const seen = { cut: 0 };
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
@@ -134,7 +128,7 @@ function editorApi(page: string, answerMs: number) {
   return { serve, seen };
 }
 
-function talkApi(page: string) {
+export function talkApi(page: string) {
   const drafts = new Map<string, { actor: string; text: string }[]>();
   const streams = new Set<() => void>();
   const serve = async (request: IncomingMessage, response: ServerResponse) => {
@@ -167,101 +161,3 @@ function talkApi(page: string) {
   };
   return { serve, drafts };
 }
-
-describe.skipIf(!hasFfmpeg())('slow answers and New Game Talk (ffmpeg required for MP4 evidence)', () => {
-  let browser: Awaited<ReturnType<typeof launchWebkit>>;
-  beforeAll(async () => {
-    browser = await launchWebkit();
-  }, 60_000);
-  afterAll(async () => {
-    await browser?.close();
-  });
-
-  async function check(
-    target: ChatTarget,
-    serve: (request: IncomingMessage, response: ServerResponse) => Promise<void>,
-    config: Partial<Parameters<typeof chatE2e>[1]>,
-  ) {
-    const server = createServer((request, response) => void serve(request, response));
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    try {
-      return await chatE2e(browser, {
-        origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
-        sha,
-        target,
-        cookie: { name: 'session', value: 'fixture-cookie' },
-        out: mkdtempSync(join(tmpdir(), 'chat-slow-talk-')),
-        snapshot: async () => ({ jobs: [], tickets: [] }),
-        checkDeployment: async () => {},
-        encode: encodeMp4,
-        ...config,
-      });
-    } finally {
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
-    }
-  }
-  const editor = { surface: 'editor', gameId: 'g_qa' } as const;
-  const talk = { surface: 'new-game' } as const;
-
-  it('gets the answer that finishes after the proxy cuts the request', async () => {
-    const { serve, seen } = editorApi(editorPage(false), 1_800);
-    const result = await check(editor, serve, { proxyLimitMs: 2_000 });
-    expect(result).toMatchObject({ ok: true, cutAtMs: 2_000, failures: [] });
-    expect(result.replyMs).toBeGreaterThan(2_000);
-    expect(seen.cut).toBe(1);
-  });
-
-  it('cuts a send even if the answer beats the proxy limit', async () => {
-    const { serve } = editorApi(editorPage(false), 0);
-    const result = await check(editor, serve, { proxyLimitMs: 2_000 });
-    expect(result.ok).toBe(true);
-    expect(result.replyMs).toBeGreaterThan(2_000);
-  });
-
-  it('fails an app that calls the message lost while the agent is still answering', async () => {
-    const { serve } = editorApi(editorPage(true), 1_800);
-    const result = await check(editor, serve, { proxyLimitMs: 2_000 });
-    expect(result.failures).toEqual(['the app called the message lost while the agent was still answering']);
-  });
-
-  it('keeps New Game Talk on one draft through a refresh, then closes the draft', async () => {
-    const { serve, drafts } = talkApi(talkPage(true));
-    const closeDraft = vi.fn(async () => {});
-    const result = await check(talk, serve, { closeDraft });
-    expect(result).toMatchObject({ ok: true, surface: 'new-game', failures: [] });
-    expect([...drafts.keys()]).toEqual(['draft:d_1']);
-    expect(closeDraft).toHaveBeenCalledExactlyOnceWith('d_1');
-  });
-
-  it.each([
-    ['fails', 'leaves the reply below its last visible line', '[role=log] { height: 60px; overflow: auto; }'],
-    ['fails', 'never fades in', 'section { opacity: 0; }'],
-    ['waits for', 'fades in while frames come slowly', slowFade],
-  ])('%s a thread that %s', async (verdict, _, css) => {
-    const { serve } = talkApi(talkPage(true).replace('</style>', `${css}</style>`));
-    const result = await check(talk, serve, { closeDraft: async () => {} });
-    expect(result.failures).toEqual(verdict === 'fails' ? ['the reply cannot be seen in the thread'] : []);
-  });
-
-  it('gets an answer in the chat of a task that is not finished, before and after a refresh', async () => {
-    const { serve, drafts } = talkApi(activityPage);
-    drafts.set('j_1', [{ actor: 'creator', text: 'An older question nobody answered' }]);
-    const target = { surface: 'ticket', gameId: 'g_qa', openJob: { id: 'j_1', title: 'Light the trail' } } as const;
-    const result = await check(target, serve, {});
-    expect(result).toMatchObject({ ok: true, openJobId: 'j_1', failures: [] });
-    expect(drafts.get('j_1')).toHaveLength(3);
-  });
-
-  it('fails New Game Talk when a refresh starts a new conversation', async () => {
-    const { serve, drafts } = talkApi(talkPage(false));
-    const closeDraft = vi.fn(async () => {});
-    const result = await check(talk, serve, { closeDraft, historyTimeoutMs: 1_000 });
-    expect(result.failures).toEqual([
-      'the refreshed page did not read the thread',
-      'browser requests blocked: POST /api/v1/game-drafts',
-    ]);
-    expect([...drafts.keys()]).toEqual(['draft:d_1']);
-    expect(closeDraft).toHaveBeenCalledExactlyOnceWith('d_1');
-  });
-});
