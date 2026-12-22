@@ -3,3 +3,8 @@ export function privateGameConversationEnabled(): boolean {
 }
 
 export const OWNER_ONLY_CHAT = "Only the game's owner can chat with its agent.";
+
+/** Whether this viewer may write in the game's chat. */
+export function mayChat(game: { ownerId: string }, viewerId: string | undefined): boolean {
+  return !privateGameConversationEnabled() || game.ownerId === viewerId;
+}

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
 import { GameMenuProvider } from '../../../app/GameMenu';
 import { AllowlistScreen } from './AllowlistScreen';
@@ -9,8 +9,9 @@ import { AllowlistScreen } from './AllowlistScreen';
 const calls = vi.hoisted(() => ({
   stage: vi.fn(),
   openChat: vi.fn(),
+  session: null as { user: { id: string } } | null,
 }));
-vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: calls.session }) }));
 vi.mock('../../../features/build-chat/asset-draft', () => ({
   editorAssetDraftKey: (game: string, branch: string) => `edit:${game}:${branch}`,
   stageChatAssets: calls.stage,
@@ -26,7 +27,7 @@ function browserResponse(assets: readonly unknown[], editorFilterApplied = true)
   return Response.json({ trail: [], categories: [], packs: {}, assets, editorFilterApplied, nextCursor: null });
 }
 
-function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
+function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string, ownerId?: string) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -46,7 +47,7 @@ function visit(path = '/g/game/assets', readOnly = false, jobBranch?: string) {
       if (url.endsWith('/assets/allowlist')) return Response.json({ assets: [{ id: 'knight' }] });
       if (url === '/api/catalog/browser') return browserResponse([tile]);
       if (url === '/api/catalog/style-families') return Response.json([]);
-      return Response.json({ id: 'game', title: 'Sample', slug: 'sample', canEdit: true });
+      return Response.json({ id: 'game', title: 'Sample', slug: 'sample', canEdit: true, ownerId });
     }),
   );
   render(
@@ -140,6 +141,24 @@ it('does not open an edit draft when the route is read-only', async () => {
   expect(calls.stage).not.toHaveBeenCalled();
   expect(calls.openChat).not.toHaveBeenCalled();
 });
+
+it.each(['me', 'someone-else'])(
+  'leads to the private chat for its owner only, in a game of %s (#3791)',
+  async (owner) => {
+    vi.stubEnv('VITE_PRIVATE_GAME_CONVERSATION', '1');
+    calls.session = { user: { id: 'me' } };
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+      calls.session = null;
+    });
+    visit('/g/game/assets', false, undefined, owner);
+    fireEvent.click(await screen.findByRole('button', { name: 'Knight, Allowed' }));
+    // The note goes to the chat with the asset. Without the chat, an asset can still be rated.
+    const [note, rate] = ['Add a note to the selection', 'Dislike the selection'];
+    const shown = [note, rate].filter((name) => screen.queryByRole('button', { name }));
+    expect(shown).toEqual([owner === 'me' ? note : rate]);
+  },
+);
 
 it('returns to the original editor slot after adding a music asset', async () => {
   const { useLocation, useNavigate } = await import('react-router');

@@ -1,6 +1,7 @@
 import { VoiceClientError } from '@ogm/voice-client';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
+import { agentsStartText } from '../energy/LimitReached';
 import { codedError, describeComposerError } from './composer-errors';
 
 describe('describeComposerError', () => {
@@ -35,7 +36,31 @@ describe('describeComposerError', () => {
     const failure = describeComposerError({ action, error });
     expect(failure.code).toBe(code);
     expect(failure.text.startsWith(text)).toBe(true);
-    expect(failure.text.endsWith(`(${action}: ${code})`)).toBe(true);
+    // The code is for the report only (#3791).
+    expect(failure.text).not.toContain(`${action}: ${code}`);
+  });
+
+  const nextDay = agentsStartText(new Date(2026, 11, 25, 14, 5).toISOString());
+  it.each([
+    ['rate_limited', [24, 14, 5, 0, 0], 'Message limit reached. You can write again at 14:05.'],
+    ['conversation_upload_limit', [24, 14, 4, 0, 1], 'Picture limit reached. You can send pictures again at 14:05.'],
+    ['conversation_daily_limit', [25, 14, 4, 59, 0], `Message limit reached. You can write again ${nextDay}.`],
+  ] as const)('says that %s is a limit, and from which full minute on it is over (#3791)', (code, reset, text) => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24, 13, 50), toFake: ['Date'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const resetsAt = new Date(2026, 11, ...reset).toISOString();
+    const error = new ApiError(429, { error: code, details: { resetsAt } });
+    expect(describeComposerError({ action: 'send', error }).text).toBe(text);
+  });
+
+  it('says that a limit without a time is a limit', () => {
+    for (const body of [{ error: 'rate_limited' }, undefined])
+      expect(describeComposerError({ action: 'send', error: new ApiError(429, body) }).text).toBe(
+        'Message limit reached. Try again later.',
+      );
+    const refusal = { error: new ApiError(429, { error: 'rate_limited' }) };
+    expect(describeComposerError({ action: 'voice', ...refusal }).text).toBe('Voice could not start.');
+    expect(describeComposerError({ action: 'upload', ...refusal }).text).toBe('Attachment not added.');
   });
 
   it('tells the creator how to allow the microphone in Safari', () => {

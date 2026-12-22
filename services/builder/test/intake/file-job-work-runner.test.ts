@@ -55,16 +55,18 @@ function seeded(tickets = [T1]) {
     .run();
   const github = fakeGitHub();
   const blockBy = vi.fn(async () => undefined);
-  const issues = { ...github.client, hasDesignLoopSkill: vi.fn(async () => true), blockBy };
+  const steps: string[] = [];
+  const unblockBy = vi.fn(async () => void steps.push('unblock'));
+  const issues = { ...github.client, hasDesignLoopSkill: vi.fn(async () => true), blockBy, unblockBy };
   const runner = createGitHubWorkRunner({ issues, request: github.request });
   const intake = createIntake({
     db,
-    ...workRunnerIntake(runner, issues, github.request, 'owner/game'),
+    ...workRunnerIntake(runner, issues, github.request, 'owner/game', async () => void steps.push('wake')),
     skillPack: skillPack(),
     failJob: () => undefined,
     now: () => new Date(NOW),
   });
-  return { sqlite, db, github, runner, intake, blockBy };
+  return { sqlite, db, github, runner, intake, blockBy, steps };
 }
 
 it('files an admitted job as one issue queued for the fleet tick, with no daemon or aiur spend cap', async () => {
@@ -114,10 +116,10 @@ it('links a dependent ticket to its blocker before queueing it', async () => {
   sqlite.close();
 });
 
-it('files even a lost-ack QA planner child as parked without queueing a build', async () => {
-  const { sqlite, db, github, intake } = seeded([{ ...T1, skills: ['gm-core', 'role:gameplay'] }]);
+function plannerChild() {
+  const seed = seeded([{ ...T1, skills: ['gm-core', 'role:gameplay'] }]);
+  const { db } = seed;
   const child = db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()!;
-  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
   db.insert(schema.jobs)
     .values({ ...child, id: 'j_parent', kind: 'new_game', state: 'running', slot: 'new_game' })
     .run();
@@ -128,6 +130,25 @@ it('files even a lost-ack QA planner child as parked without queueing a build', 
     .set({ state: 'queued', idempotencyKey: 'planner:j_parent:starter' })
     .where(eq(schema.jobs.id, 'j_1'))
     .run();
+  return seed;
+}
+
+// The launcher skips a blocked child, so a wake before the link is gone leaves it for the ten-minute tick (#3313).
+it("wakes the launcher once a planner child's job slot has unblocked it", async () => {
+  const { sqlite, db, intake, steps } = plannerChild();
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  steps.length = 0;
+
+  db.update(schema.jobs).set({ state: 'admitted' }).where(eq(schema.jobs.id, 'j_1')).run();
+  expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
+  expect(steps).toEqual(['unblock', 'wake']);
+  intake.stop();
+  sqlite.close();
+});
+
+it('files even a lost-ack QA planner child as parked without queueing a build', async () => {
+  const { sqlite, db, github, intake } = plannerChild();
+  db.update(schema.games).set({ test: true }).where(eq(schema.games.id, 'g_1')).run();
   github.loseCreateAcks(1);
 
   expect(await intake.fileJob('j_1')).toEqual({ filed: true, issues: [1] });
