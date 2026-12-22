@@ -2,10 +2,22 @@ import { gameFrame } from './blobs.mjs';
 
 export { install, play, rematch } from './blobs.mjs';
 
+/** The game at its title. An account that left a solo game comes back to it paused, and Restart leads to the title. */
+async function toTitle(page) {
+  const restart = page.getByRole('button', { name: 'Restart', exact: true });
+  for (const until = Date.now() + 90_000; Date.now() < until; await page.waitForTimeout(250)) {
+    const frame = await gameFrame(page).catch(() => undefined);
+    const play = frame?.locator('#blobs-flow').getByRole('button', { name: 'Play', exact: true });
+    if (await play?.isVisible().catch(() => false)) return frame;
+    if (await restart.isVisible()) await restart.click({ timeout: 2000 }).catch(() => undefined);
+  }
+  throw new Error('the title never showed');
+}
+
 /** From the title to the room screen through Play, Online, Blobs and the character. Only this path offers Blobs mode. */
 async function toRoomScreen(page, url, character) {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  const frame = await gameFrame(page);
+  const frame = await toTitle(page);
   const flow = frame.locator('#blobs-flow');
   const button = (name) => flow.getByRole('button', { name, exact: true });
   await button('Play').click();

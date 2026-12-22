@@ -142,21 +142,32 @@ async function press({ page, touch }, key, times = 1) {
     await (touch ? tap(page, BUTTONS[key]) : page.keyboard.press(key, { delay: 45 }));
 }
 
+/** Turn and move the falling piece, and drop it once it is seen where the bot wants it. */
+async function steer(hands, bot, turns, steps) {
+  if ((turns === 0 && steps === 0) || bot.tries > 3) {
+    await press(hands, 'Space');
+    bot.dropped = true;
+    return;
+  }
+  bot.tries += 1;
+  if (turns === 3) await press(hands, 'KeyZ');
+  else await press(hands, 'ArrowUp', turns);
+  await press(hands, steps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(steps));
+  /* The board is published ten times a second. Wait to see where the piece ended up. */
+  await hands.page.waitForTimeout(170);
+}
+
 async function playBlocks(hands, board, bot, weak) {
   const { piece, queue } = board.engine;
   const signature = `${board.cells}:${piece.id}:${JSON.stringify(queue)}`;
-  if (signature !== bot.signature)
-    Object.assign(bot, { signature, target: blocksTarget(board), last: '', stalls: 0, dropped: false });
+  if (signature !== bot.signature) {
+    Object.assign(bot, { signature, target: blocksTarget(board), tries: 0, dropped: false });
+    if (weak === 'slow') await hands.page.waitForTimeout(900);
+  }
   if (!bot.target || bot.dropped) return;
-  const current = `${piece.orientation}:${piece.x}`;
-  bot.stalls = bot.last === current ? bot.stalls + 1 : 0;
-  bot.last = current;
-  const placed = piece.orientation === bot.target.orientation && piece.x === bot.target.x;
-  if (weak || placed || bot.stalls > 6) {
-    await press(hands, 'Space');
-    bot.dropped = true;
-  } else if (piece.orientation !== bot.target.orientation) await press(hands, 'ArrowUp');
-  else await press(hands, piece.x < bot.target.x ? 'ArrowRight' : 'ArrowLeft', Math.abs(piece.x - bot.target.x));
+  /* A loser drops every piece where it is, which ends the round in seconds. */
+  const target = weak === true ? piece : bot.target;
+  await steer(hands, bot, (target.orientation - piece.orientation + 4) % 4, target.x - piece.x);
 }
 
 async function playPairs(hands, board, bot, weak) {
@@ -173,18 +184,7 @@ async function playPairs(hands, board, bot, weak) {
   }
   if (!bot.target || bot.dropped) return;
   const turns = (bot.target.orientation - pair.orientation + 4) % 4;
-  const steps = bot.target.column - pair.pivot.column;
-  if ((turns === 0 && steps === 0) || bot.tries > 3) {
-    await press(hands, 'Space');
-    bot.dropped = true;
-    return;
-  }
-  bot.tries += 1;
-  if (turns === 3) await press(hands, 'KeyZ');
-  else await press(hands, 'ArrowUp', turns);
-  await press(hands, steps < 0 ? 'ArrowLeft' : 'ArrowRight', Math.abs(steps));
-  /* The board is published ten times a second. Wait to see where the pair ended up. */
-  await hands.page.waitForTimeout(170);
+  await steer(hands, bot, turns, bot.target.column - pair.pivot.column);
 }
 
 /** Rows filled by a Blobs board's tallest stack. One long chain can end a Blobs round, so its loser must ease off early. */
@@ -289,8 +289,8 @@ export async function play(
     roundAt: pages.map(() => started),
     height: pages.map(() => 0),
     fades(me, round) {
-      /* The last player here without garbage eases off, so that an attack can reach them too. */
-      if (pages.length > 1 && !crossed[me] && crossed.every((hit, other) => hit || other === me)) return true;
+      /* The last player here without garbage slows down, so that an attack can reach them too. */
+      if (pages.length > 1 && !crossed[me] && crossed.every((hit, other) => hit || other === me)) return 'slow';
       const best = (winner + Number(round === 2)) % players;
       const turn = (first + me - best + players) % players;
       if (turn === 0) return false;
