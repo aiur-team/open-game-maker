@@ -84,57 +84,58 @@ describe('service worker shell', () => {
   });
 });
 
-describe('a storage that never answers', () => {
-  const origin = 'https://app.example.test';
-  const never = () => new Promise<never>(() => undefined);
-  const page = { method: 'GET', mode: 'navigate', url: `${origin}/all` };
-  const script = { method: 'GET', mode: 'cors', url: `${origin}/assets/app.js` };
-  const picture = { method: 'GET', mode: 'no-cors', url: `${origin}/art/town.webp` };
-  type Call = 'open' | 'match' | 'put' | 'keys';
+const origin = 'https://app.example.test';
+const never = () => new Promise<never>(() => undefined);
+const page = { method: 'GET', mode: 'navigate', url: `${origin}/all` };
+const script = { method: 'GET', mode: 'cors', url: `${origin}/assets/app.js` };
+const picture = { method: 'GET', mode: 'no-cors', url: `${origin}/art/town.webp` };
+type Call = 'open' | 'match' | 'put' | 'keys';
 
-  function start(answers: Partial<Record<Call, () => Promise<unknown>>> = {}) {
-    vi.useFakeTimers();
-    const handlers = new Map<string, (event: unknown) => void>();
-    const kept = new Map<string, Response>();
-    const asked: Call[] = [];
-    const answer = async (call: Call) => {
-      asked.push(call);
-      await answers[call]?.();
-    };
-    const put = async ({ url }: { url: string }, response: Response) => {
-      await answer('put');
-      kept.set(url, response);
-    };
-    const claim = vi.fn();
-    const fetched = vi.fn(async () =>
-      Object.defineProperty(new Response('from the network'), 'type', { value: 'basic' }),
-    );
-    runInNewContext(worker, {
-      URL,
-      location: { origin },
-      setTimeout,
-      fetch: fetched,
-      caches: {
-        open: async () => (await answer('open'), { put, match: async () => (await answer('match'), undefined) }),
-        match: async ({ url }: { url: string }) => (await answer('match'), kept.get(url)?.clone()),
-        keys: async () => (await answer('keys'), []),
-      },
-      self: {
-        addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler),
-        clients: { claim },
-      },
-    });
-    /** The body the app gets within `limit` ms, or undefined. */
-    const ask = async (request: object, limit = 2_100, waitUntil: () => void = () => undefined) => {
-      let body: string | undefined;
-      const respondWith = (response: Promise<Response>) =>
-        void response.then(async (found) => (body = await found.text()));
-      handlers.get('fetch')!({ request, respondWith, waitUntil });
-      await vi.advanceTimersByTimeAsync(limit);
-      return body;
-    };
-    return { answers, asked, ask, claim, fetched, handlers };
-  }
+function start(answers: Partial<Record<Call, () => Promise<unknown>>> = {}) {
+  vi.useFakeTimers();
+  const handlers = new Map<string, (event: unknown) => void>();
+  const kept = new Map<string, Response>();
+  const asked: Call[] = [];
+  const answer = async (call: Call) => {
+    asked.push(call);
+    await answers[call]?.();
+  };
+  const put = async ({ url }: { url: string }, response: Response) => {
+    await answer('put');
+    kept.set(url, response);
+  };
+  const claim = vi.fn();
+  const fetched = vi.fn(async () =>
+    Object.defineProperty(new Response('from the network'), 'type', { value: 'basic' }),
+  );
+  runInNewContext(worker, {
+    URL,
+    location: { origin },
+    setTimeout,
+    fetch: fetched,
+    caches: {
+      open: async () => (await answer('open'), { put, match: async () => (await answer('match'), undefined) }),
+      match: async ({ url }: { url: string }) => (await answer('match'), kept.get(url)?.clone()),
+      keys: async () => (await answer('keys'), []),
+    },
+    self: {
+      addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler),
+      clients: { claim },
+    },
+  });
+  /** The body the app gets within `limit` ms, or undefined. */
+  const ask = async (request: object, limit = 2_100, waitUntil: () => void = () => undefined) => {
+    let body: string | undefined;
+    const respondWith = (response: Promise<Response>) =>
+      void response.then(async (found) => (body = await found.text()));
+    handlers.get('fetch')!({ request, respondWith, waitUntil });
+    await vi.advanceTimersByTimeAsync(limit);
+    return body;
+  };
+  return { answers, asked, ask, claim, fetched, handlers };
+}
+
+describe('a storage that never answers', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
