@@ -1,5 +1,5 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { useLocation } from 'react-router';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useLocation, useNavigate, type NavigateFunction } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { SceneRefusedError } from '@gm/host';
@@ -96,8 +96,10 @@ async function answer(url: string, { method = 'GET', json }: { method?: string; 
 }
 
 let search: string;
+let navigate: NavigateFunction;
 function Panel(props: Parameters<typeof ScenesPanel>[0]) {
   search = useLocation().search;
+  navigate = useNavigate();
   return <ScenesPanel {...props} />;
 }
 const play = vi.fn();
@@ -159,8 +161,9 @@ describe('the list', () => {
   it('opens a scene, without the revision or scenario another one was opened at', async () => {
     renderScenes({ open: 'attic' });
     expect(await screen.findByRole('button', { name: /^Attic/u })).toHaveAttribute('aria-current', 'true');
+    act(() => void navigate('?mode=edit&v=b_side&scene=attic&rev=3&scenario=boss'));
     await press(/^Crypt hall/u);
-    expect(search).toBe('?scene=crypt-hall');
+    expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall');
   });
 
   it('reads the open scene again when its row is pressed', async () => {
@@ -178,7 +181,7 @@ describe('the list', () => {
     const scenarios = within(await album('Scenarios'));
     expect(scenarios.getAllByRole('button').map((row) => row.textContent)).toEqual(['Boss king']);
     fireEvent.click(scenarios.getByRole('button'));
-    expect(search).toBe('?scenario=boss%2Fking');
+    expect(search).toBe('?mode=edit&v=b_side&scenario=boss%2Fking');
   });
 
   it('says when it could not be read, and makes no scene meanwhile', async () => {
@@ -195,7 +198,7 @@ describe('a new scene', () => {
     const view = renderScenes();
     await waitFor(() => expect(button('New scene')).toBeEnabled());
     await press('New scene');
-    await waitFor(() => expect(search).toBe('?scene=scene-9'));
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=scene-9'));
     view.update({ editorSearch: 'scene=scene-9' });
     const input = await screen.findByRole('textbox', { name: 'Scene name' });
     expect(input).toHaveFocus();
@@ -211,7 +214,7 @@ describe('a new scene', () => {
   it('can be a copy of the open one', async () => {
     renderScenes({ open: 'crypt-hall' });
     await press('Duplicate Crypt hall');
-    await waitFor(() => expect(search).toBe('?scene=scene-9'));
+    await waitFor(() => expect(search).toBe('?mode=edit&v=b_side&scene=scene-9'));
     expect(sent).toEqual([{ method: 'POST', path: '', json: { from: 'crypt-hall', name: 'Crypt hall copy' } }]);
   });
 
@@ -221,7 +224,7 @@ describe('a new scene', () => {
     await waitFor(() => expect(button('New scene')).toBeEnabled());
     await press('New scene');
     await waitFor(() => expect(pushToast).toHaveBeenCalledWith('Scene not created'));
-    expect(search).toBe('');
+    expect(search).toBe('?mode=edit&v=b_side');
   });
 
   it('is only for a 3D game whose build opens scenes, outside a room', async () => {
@@ -251,7 +254,7 @@ describe('taking a scene away', () => {
     renderScenes({ open: 'attic' });
     await press('Delete Attic draft');
     await screen.findByText('Deleted');
-    expect(search).toBe('?scene=crypt-hall');
+    expect(search).toBe('?mode=edit&v=b_side&scene=crypt-hall');
     expect(screen.queryByRole('button', { name: /^Attic/u })).toBeNull();
     await press('Bring Attic back');
     expect(await screen.findByRole('button', { name: /^Attic/u })).toBeVisible();
@@ -263,7 +266,7 @@ describe('taking a scene away', () => {
     renderScenes({ open: 'attic' });
     await press('Delete Attic draft');
     await screen.findByText('Deleted');
-    expect(search).toBe('');
+    expect(search).toBe('?mode=edit&v=b_side');
   });
 
   it('changes nothing when the choice could not be saved', async () => {
