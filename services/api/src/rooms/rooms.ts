@@ -1,5 +1,4 @@
-import type { Principal } from '@ogm/contracts';
-import { LIMITS } from '@ogm/contracts';
+import { LIMITS, type Principal } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
@@ -83,10 +82,9 @@ export async function createRoom(
   requirePlayAccess(deps, principal, game);
 
   const initialPhase = input.initialPhase ?? 'editing';
-  const publishedBuild = initialPhase === 'playing' ? currentPublishedBuild(deps, game.id) : undefined;
-  if (publishedBuild && !canPlayBuild(deps, game, principal, input.buildId))
-    throw new HttpError(409, 'room_build_unavailable');
   const playBuild = initialPhase === 'playing' ? input.buildId : undefined;
+  if (playBuild && currentPublishedBuild(deps, game.id) && !canPlayBuild(deps, game, principal, playBuild))
+    throw new HttpError(409, 'room_build_unavailable');
   const maxPlayers = Math.min(
     Math.max(Math.floor(input.maxPlayers ?? LIMITS.maxPlayersDefault), 1),
     LIMITS.maxPlayersCeiling,
