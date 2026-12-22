@@ -1,4 +1,5 @@
-import type { MultiplayerJourney, Pair, QaPage } from './qa-multiplayer-types.js';
+import type { QaRole } from './qa-multiplayer-config.js';
+import type { MultiplayerJourney, QaPage, Seating } from './qa-multiplayer-types.js';
 
 export type Game = { id: string; title: string };
 const TIMEOUT = 90_000;
@@ -6,11 +7,11 @@ const TIMEOUT = 90_000;
 /** Only these fixed messages may be included in a report. */
 export class RoomFailure extends Error {}
 
-export function fixedQaEmail(email: string | undefined, role: 'maker' | 'player', domain: string): boolean {
+export function fixedQaEmail(email: string | undefined, role: QaRole, domain: string): boolean {
   return email?.toLowerCase() === `qa-health-${role}@${domain}`;
 }
 
-async function identity(page: QaPage, origin: string, slug: string, role: 'maker' | 'player', domain: string) {
+async function identity(page: QaPage, origin: string, slug: string, role: QaRole, domain: string) {
   const me = await page.request.get(new URL('/api/v1/me', origin).href, { maxRedirects: 0, timeout: TIMEOUT });
   const result = me.ok() ? ((await me.json()) as { user?: { id?: string; email?: string } }) : undefined;
   if (!result?.user?.id || !fixedQaEmail(result.user.email, role, domain))
@@ -80,9 +81,14 @@ async function createRoom(host: QaPage, origin: string, game: Game) {
   return { room, link: inviteOnOrigin(body.url, origin) };
 }
 
-/** Ready both players and press Start once, in whichever lobby they wait in. */
-export async function startMatch(pages: Pair<QaPage>, game: Game, journey: MultiplayerJourney): Promise<void> {
-  if (journey.start) return journey.start(pages);
+/** Ready these players and let the host press Start once, in whichever lobby they wait in. */
+export async function startMatch(
+  pages: QaPage[],
+  game: Game,
+  journey: MultiplayerJourney,
+  { players, first }: Seating,
+): Promise<void> {
+  if (journey.start) return journey.start(pages, { players, host: first === 0 });
   await Promise.all(
     pages.map(async (page) => {
       const button = lobby(page, game).getByRole('button', { name: 'Ready', exact: true });
@@ -90,41 +96,50 @@ export async function startMatch(pages: Pair<QaPage>, game: Game, journey: Multi
       await button.and(page.locator('[aria-pressed="true"]')).waitFor();
     }),
   );
-  await lobby(pages[0], game).getByRole('button', { name: 'Start', exact: true }).click();
+  await lobby(pages[0]!, game).getByRole('button', { name: 'Start', exact: true }).click();
   await Promise.all(pages.map((page) => lobby(page, game).waitFor({ state: 'hidden' })));
 }
 
-export async function joinMultiplayerRoom(
-  pages: Pair<QaPage>,
-  origin: string,
-  slug: string,
-  domain: string,
-  journey: MultiplayerJourney,
-): Promise<Game> {
-  const [host, peer] = pages;
-  const [maker, player] = await Promise.all([
-    identity(host, origin, slug, 'maker', domain),
-    identity(peer, origin, slug, 'player', domain),
-  ]);
-  if (maker.user === player.user || maker.game.id !== player.game.id)
-    throw new RoomFailure('distinct QA accounts and one game are required');
-  if (journey.enter) {
-    await journey.enter(pages, { url: playUrl(origin, maker.game) });
-    await host.waitForURL((url) => url.searchParams.has('room'));
-    const joined = new URL(host.url()).searchParams.get('room');
-    await peer.waitForURL((url) => url.searchParams.get('room') === joined);
-    await startMatch(pages, maker.game, journey);
-    return maker.game;
-  }
-  const { room, link } = await createRoom(host, origin, maker.game);
-  const response = await peer.goto(link, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
+export type RoomOptions = Seating & {
+  origin: string;
+  slug: string;
+  accountDomain: string;
+  journey: MultiplayerJourney;
+  roles: readonly QaRole[];
+  /** The code of a room that another machine created. */
+  code?: string;
+  /** Hand the code of the room created here to the players on another machine. */
+  share?(code: string): void;
+};
+
+/** The host creates a room in the app and the other player opens its invite. The game then deals both its default mode. */
+async function joinByInvite([host, peer]: QaPage[], origin: string, game: Game): Promise<void> {
+  const { room, link } = await createRoom(host!, origin, game);
+  const response = await peer!.goto(link, { waitUntil: 'domcontentloaded', timeout: TIMEOUT });
   if (!response?.ok()) throw new RoomFailure('room invite did not open');
-  await Promise.all(pages.map((page) => seated(page, maker.game, room)));
+  await Promise.all([host!, peer!].map((page) => seated(page, game, room)));
   // Entering the room can dismiss the Invite dialog before either player is seated.
-  const closeInvite = host
+  const closeInvite = host!
     .getByRole('dialog', { name: 'Invite', exact: true })
     .getByRole('button', { name: 'Close', exact: true });
   if (await closeInvite.isVisible()) await closeInvite.click();
-  await startMatch(pages, maker.game, journey);
-  return maker.game;
+}
+
+export async function joinMultiplayerRoom(pages: QaPage[], options: RoomOptions): Promise<Game> {
+  const { origin, slug, accountDomain, journey, roles, players, first, code, share = () => {} } = options;
+  const found = await Promise.all(
+    pages.map((page, index) => identity(page, origin, slug, roles[index]!, accountDomain)),
+  );
+  const game = found[0]!.game;
+  if (new Set(found.map(({ user }) => user)).size !== pages.length || found.some((one) => one.game.id !== game.id))
+    throw new RoomFailure('distinct QA accounts and one game are required');
+  if (journey.enter) {
+    await journey.enter(pages, { url: playUrl(origin, game), first, share, ...(code ? { code } : {}) });
+    await pages[0]!.waitForURL((url) => url.searchParams.has('room'));
+    const room = new URL(pages[0]!.url()).searchParams.get('room');
+    await Promise.all(pages.map((page) => page.waitForURL((url) => url.searchParams.get('room') === room)));
+  } else if (players === 2 && pages.length === 2) await joinByInvite(pages, origin, game);
+  else throw new RoomFailure('this journey seats only two players on one machine');
+  await startMatch(pages, game, journey, options);
+  return game;
 }

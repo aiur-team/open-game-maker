@@ -93,6 +93,8 @@ export function createLiveEditBridge(options: LiveEditBridgeOptions) {
 }
 
 export interface LiveEditFrame {
+  /** Ask for `editor.screen` about these things from now on, instead of the last ones. False if the build cannot. */
+  track(ids: readonly string[]): boolean;
   changeLiveMode(mode: 'play' | 'edit'): Promise<void>;
   applyScene(doc: SceneDoc): Promise<void>;
   applyLiveDesign(payload: DesignUpdate): Promise<'live' | 'restart-scene'>;
@@ -103,7 +105,12 @@ export function liveEditFrameControls(
   changed: () => void,
   setMode: (mode: 'play' | 'edit') => void,
 ): LiveEditFrame & Pick<HostBridge, 'loadScene'> {
+  let canTrack = false;
+  bridge.on('ready', ({ screenTracking }) => {
+    canTrack = screenTracking === true;
+  });
   return {
+    track: (ids) => canTrack && bridge.send('editor.track', { ids: [...ids] }),
     loadScene: (opening) => {
       changed();
       return bridge.liveEdit.loadScene(opening);

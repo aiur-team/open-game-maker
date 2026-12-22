@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { lockAssetIdSchema } from './assets.js';
 import { manifestLabelSchema as label } from './game-manifest-fields.js';
 
 const help = z.string().max(200);
@@ -114,11 +115,25 @@ export const arenaEnemySchema = z.looseObject({
 export const arenaPlacementSchema = z.looseObject({
   id: z.string().min(1).max(64),
   enemy: z.string().min(1).max(64),
+  /** The approved asset to show when the card came from the catalogue; `enemy` is then the subcategory it came from. */
+  asset: lockAssetIdSchema.optional(),
   position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
   data: z.unknown().optional(),
 });
 export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
 export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
+
+/** The placed things to answer for with `editor.screen`. Each list replaces the last; an empty one stops. */
+export const screenTrackSchema = z.looseObject({ ids: z.array(z.string().min(1).max(200)).max(500) });
+/** Where the tracked things that moved are now, as 0..1 of the frame. One message holds them all (#3015). */
+export const screenReportSchema = z.looseObject({
+  things: z.array(
+    z.union([
+      z.looseObject({ id: z.string(), x: z.number(), y: z.number() }),
+      z.looseObject({ id: z.string(), offscreen: z.literal(true) }),
+    ]),
+  ),
+});
 
 export const editorPanelSchema = z.looseObject({
   id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),

@@ -174,7 +174,8 @@
             "type": "string",
             "enum": [
               "arena",
-              "scene"
+              "scene",
+              "level"
             ]
           },
           "subcategories": {
@@ -2399,21 +2400,21 @@
                   "properties": {
                     "touchEvents": {
                       "const": true
-                    }
+                    },
+                    "pointer": {}
                   },
                   "required": [
-                    "touchEvents"
+                    "touchEvents",
+                    "pointer"
                   ]
                 },
                 "then": {
                   "properties": {
-                    "pointer": {},
                     "kind": {
                       "const": "pointer"
                     }
                   },
                   "required": [
-                    "pointer",
                     "kind"
                   ]
                 }

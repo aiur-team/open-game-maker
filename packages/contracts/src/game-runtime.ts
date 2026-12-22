@@ -60,8 +60,9 @@ export interface GameInstance<D, S> {
   /**
    * Open the map maker's saved scene in edit mode, synchronously. Show a scene that is unfinished and say what it lacks
    * (`refused`); throw, before changing the current scene, only for one that can't be shown.
+   * The host always sends `fields`; they are optional for callers from before scenes had any.
    */
-  loadScene?(head: SceneHead, fields: SceneFields): SceneVerdict;
+  loadScene?(head: SceneHead, fields?: SceneFields): SceneVerdict;
   /**
    * Try it: start a fresh run that holds this scene for certain, whatever its own odds and floors say, with the player
    * in it or at its door. Called in edit mode; play follows, unless the scene is `refused`. Back in edit mode the scene
@@ -93,6 +94,10 @@ export interface GameInstance<D, S> {
   pick?(nx: number, ny: number): TargetRef[];
   /** Project a normalized frame point onto the editable surface, or return null when it misses. */
   screenToWorld?(nx: number, ny: number, prefab?: string): Vec3 | null;
+  /**
+   * Where a placed thing is on screen, as 0..1 of the frame, or null when it is gone or out of view. `id` names a design
+   * entity or an arena placement. The editor selects, moves and deletes placed things by it.
+   */
   worldToScreen?(id: string): { x: number; y: number } | null;
   validatePlacement?(prefab: string, pose: Pose): PlacementResult;
   setSelection?(ids: string[]): void;

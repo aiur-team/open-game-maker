@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 
 import { AgentOutboxLine } from '@ogm/contracts';
-import { migrate, openDb, schema } from '@ogm/db';
+import { schema } from '@ogm/db';
 import { describe, expect, it, vi } from 'vitest';
 
 import { handle } from '../../src/scope/outbox.js';
+import { migratedDb } from '../migrated-db.js';
 
 const at = '2026-11-01T18:00:00.000Z';
 const ids = {
@@ -18,8 +19,7 @@ const agreed = JSON.parse(
 ) as Record<string, unknown>;
 
 function setup() {
-  const { sqlite, db } = openDb(':memory:');
-  migrate({ sqlite });
+  const { sqlite, db } = migratedDb();
   db.insert(schema.games)
     .values({
       id: ids.game,
