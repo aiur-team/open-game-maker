@@ -113,7 +113,6 @@ describe('room codes and links', () => {
 
   it('leads a link made on a preview to that preview, and any other to the public app', async () => {
     const deps = setup();
-    deps.config.previewOrigins = ['https://preview.example.test'];
     deps.db
       .insert(schema.rooms)
       .values({
@@ -126,6 +125,7 @@ describe('room codes and links', () => {
       })
       .run();
     const { app } = await makeApp(deps);
+    deps.config.previewOrigins = ['https://preview.example.test'];
     for (const [host, origin] of [
       ['preview.example.test', 'https://preview.example.test'],
       ['elsewhere.example.test', new URL(deps.config.appOrigin).origin],
