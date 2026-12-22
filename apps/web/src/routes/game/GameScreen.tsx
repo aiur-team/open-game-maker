@@ -2380,7 +2380,7 @@ export function GameScreen({
     onPlay: playFromEditor,
     playing: previewPlaying,
     onEdit: () => [arena.stop(editorShell), setEditorPlaying(false)],
-    saved: savedLabel(editStartup ?? sessionView?.saved),
+    saved: savedLabel(editStartup === 'retrying' ? sessionView?.saved : (editStartup ?? sessionView?.saved)),
     /* Without a session there is no shell, and the plain bar's Back would cover the Scenes button. */
     onBack: (editorShell ? sessionView : panelEditor) ? () => void navigate('/all') : undefined,
     title: game.data?.title,
@@ -2654,7 +2654,7 @@ function savedLabel(saved: EditorSessionState['saved'] | undefined): string {
     case 'saving':
       return 'Saving…';
     case 'retrying':
-      return 'Not saved, retrying…';
+      return 'Not saved yet';
     case 'not-saved':
       return 'Not saved';
     case 'read-only':

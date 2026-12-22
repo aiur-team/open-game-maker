@@ -22,7 +22,7 @@ export class LeaseController {
   private lease: Lease | undefined;
   private stopTimer: (() => void) | undefined;
   private stopped = true;
-  private heartbeatInFlight = false;
+  private beating: Promise<LeaseResult | undefined> | undefined;
   private generation = 0;
 
   constructor(private readonly options: LeaseControllerOptions) {}
@@ -71,7 +71,7 @@ export class LeaseController {
 
   /* No heartbeats while the tab sleeps; one at once on wake takes the lease back if nobody else has it. */
   private startHeartbeats(): () => void {
-    const beat = () => void this.heartbeat();
+    const beat = () => void this.renew();
     const stopInterval = awakeInterval(beat, this.options.heartbeatMs ?? 15_000);
     const stopWake = onAwakeChange((awake) => {
       if (awake) beat();
@@ -87,26 +87,28 @@ export class LeaseController {
     this.stopTimer = undefined;
   }
 
-  private async heartbeat(): Promise<void> {
+  /** Asks for the lease again now. Nothing when it has ended. */
+  renew(): Promise<LeaseResult | undefined> {
+    this.beating ??= this.heartbeat().finally(() => (this.beating = undefined));
+    return this.beating;
+  }
+
+  private async heartbeat(): Promise<LeaseResult | undefined> {
     const token = this.lease?.token;
-    if (this.stopped || token === undefined || this.heartbeatInFlight) return;
-    this.heartbeatInFlight = true;
-    try {
-      const result = await this.options.api.heartbeat(token);
-      if (result.ok) {
-        this.lease = result.lease;
-        this.options.onRecovered?.();
-        return;
-      }
-      this.report(result);
-      if (result.kind === 'lease-lost') {
-        this.stopped = true;
-        this.lease = undefined;
-        this.clearHeartbeats();
-      }
-    } finally {
-      this.heartbeatInFlight = false;
+    if (this.stopped || token === undefined) return;
+    const result = await this.options.api.heartbeat(token);
+    if (result.ok) {
+      this.lease = result.lease;
+      this.options.onRecovered?.();
+      return result;
     }
+    this.report(result);
+    if (result.kind === 'lease-lost') {
+      this.stopped = true;
+      this.lease = undefined;
+      this.clearHeartbeats();
+    }
+    return result;
   }
 
   private report(result: Exclude<LeaseResult, { ok: true }>): void {

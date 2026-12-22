@@ -6,12 +6,13 @@ import {
   heartbeatLease,
   NO_BUILD_ID,
   postTransaction,
-  resetInstanceCount,
   releaseLease,
   type DesignSnapshot,
   type ScenerySource,
 } from './api';
+import { designApi } from './design-api';
 import type { GameFrameController } from './frame';
+import { showDesign } from './frame-designs';
 import { LeaseController } from './lease';
 import { bootstrapScenery } from './scenery-bootstrap';
 import { editorSfx } from './sfx';
@@ -57,7 +58,7 @@ export function useEditorSession({
         if (!active) return;
         const initial = intent ? { ...requestOnlySnapshot, doc: intent.doc } : requestOnlySnapshot;
         if (source) frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        const editor = createSession(gameId, branch, 'preview', 0, initial, frameRef, previewOnly, () => active);
+        const editor = createSession(gameId, branch, 'preview', null, initial, frameRef, previewOnly, () => active);
         if (!previewOnly) editor.setState({ readOnly: true });
         setSessionStore(editor);
       })().catch(() => {
@@ -140,7 +141,7 @@ export function useEditorSession({
         }
         if (!active) return;
         frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        editor = createSession(gameId, branch, sessionId, result.lease.token, initial, frameRef, false, () => active);
+        editor = createSession(gameId, branch, sessionId, lease, initial, frameRef, false, () => active);
         setSessionStore(editor);
         setEditStartup(undefined);
         stream = connectTransactionStream({
@@ -179,7 +180,7 @@ function createSession(
   gameId: string,
   branch: string,
   sessionId: string,
-  leaseToken: number,
+  lease: LeaseController | null,
   snapshot: DesignSnapshot,
   frameRef: RefObject<GameFrameController | undefined>,
   previewOnly = false,
@@ -188,20 +189,18 @@ function createSession(
   let previewRev = snapshot.rev;
   return createEditorSession({
     sessionId,
-    leaseToken,
+    leaseToken: lease?.token ?? 0,
     snapshot,
     ephemeral: previewOnly,
     isActive,
-    api: {
-      postTransaction: (body, signal) =>
-        previewOnly
-          ? Promise.resolve({ ok: true as const, rev: ++previewRev })
-          : postTransaction(gameId, branch, body, signal),
-      getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
-      resetInstances: previewOnly ? undefined : (body) => resetInstanceCount(gameId, branch, body),
-    },
+    api: lease
+      ? designApi(gameId, branch, lease)
+      : {
+          postTransaction: async () => ({ ok: true, rev: ++previewRev }),
+          getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
+        },
     applyDesign: (doc, patches, rev, refused) => {
-      if (isActive?.() !== false) frameRef.current?.applyDesign(rev, doc, patches, refused);
+      if (isActive?.() !== false) showDesign(frameRef.current, rev, doc, patches, refused);
     },
     sound: editorSfx,
   });

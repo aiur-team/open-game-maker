@@ -5,6 +5,8 @@ export type Toast = {
   id: number;
   text: string;
   play?: { gameId: string; title: string };
+  /** It leaves with what it says, not by itself. */
+  stays?: boolean;
 };
 export type AssetUpdate = { noticeId: string; text: string; storeUrl: string };
 export const ASSET_UPDATES_READ = 'ogm:asset-updates-read';
@@ -40,6 +42,12 @@ export function pushToast(text: string, play?: Toast['play']): void {
   const { toasts } = read();
   if (play && toasts.some((toast) => toast.play?.gameId === play.gameId)) return;
   write({ toasts: [...toasts, { id: nextId++, text, ...(play && { play }) }] });
+}
+/** Shows a toast for as long as it is true. Call the result to take it away. */
+export function holdToast(text: string): () => void {
+  const id = nextId++;
+  write({ toasts: [...read().toasts, { id, text, stays: true }] });
+  return () => dismissToast(id);
 }
 export function dismissToast(id: number): void {
   write({ toasts: read().toasts.filter((t) => t.id !== id) });

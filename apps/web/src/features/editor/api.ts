@@ -269,8 +269,8 @@ export async function postTransaction(
       if (!validation.ok) return { ok: false, kind: 'invalid', reason: 'invalid_patches' };
     }
   } catch (error) {
-    if (error instanceof PatchTooLargeError) return { ok: false, kind: 'invalid', reason: 'patch_too_large' };
-    throw error;
+    const reason = error instanceof PatchTooLargeError ? 'patch_too_large' : 'invalid_patches';
+    return { ok: false, kind: 'invalid', reason };
   }
 
   try {
