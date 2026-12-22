@@ -61,7 +61,8 @@ async function requestEmail(page: Page, stack: Stack): Promise<string> {
 /** After the link or the code the app offers a passkey, then asks a new account for its name. */
 async function finishSignIn(page: Page, stack: Stack, answer: 'Add a passkey' | 'Not now') {
   await page.getByRole('button', { name: answer }).click();
-  await expect(page).toHaveURL(`${stack.appOrigin}/all`);
+  // The games list may already have added its selected game to the address.
+  await expect(page).toHaveURL((url) => url.origin === stack.appOrigin && url.pathname === '/all');
   const name = page.getByRole('heading', { name: 'Your name' });
   const signedIn = page.getByRole('button', { name: 'Menu', exact: true });
   await expect(name.or(signedIn).first()).toBeVisible();
