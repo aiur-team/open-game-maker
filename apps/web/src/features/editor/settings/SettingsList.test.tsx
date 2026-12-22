@@ -173,11 +173,11 @@ describe('the settings of a category', () => {
   });
 
   it('goes back when the change is refused while others wait for the server', async () => {
-    const { sessionStore, update } = openSettings();
-    act(() => sessionStore.setState({ saved: 'retrying' }));
-    update();
+    const { sessionStore, update } = openSettings({ onCommand: vi.fn(), session: { saved: 'retrying' } });
     move('Speed', 3);
     fireEvent.blur(slider('Speed'));
+    await wait(100);
+    expect(slider('Speed').value).toBe('3');
     act(() => sessionStore.setState({ error: 'Could not apply this change. Please try again.' }));
     update();
     await wait(100);

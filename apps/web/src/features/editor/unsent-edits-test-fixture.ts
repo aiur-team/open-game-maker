@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { EditorCommand, Transaction } from '@ogm/contracts/browser';
 import { apply } from '@ogm/design-log/browser';

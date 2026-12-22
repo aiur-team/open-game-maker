@@ -386,7 +386,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       const answer = post(intent, selectsAsset);
       const waitWithAnswer = () => {
         const logged = pending?.logged;
-        const changedMeanwhile = logged === undefined && store.getState().headRev !== baseRev;
+        const changedMeanwhile = store.getState().headRev !== (logged ?? baseRev);
         pending = undefined;
         wait(intent, mode, beforeDoc, { answer, logged }, changedMeanwhile);
       };

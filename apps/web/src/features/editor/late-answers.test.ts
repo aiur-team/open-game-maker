@@ -75,16 +75,18 @@ describe('an answer that takes long', () => {
     expect(store.getState()).toMatchObject({ saved: 'saved', doc: server.doc, headRev: 6 });
   });
 
-  it('does not set the revision back when newer changes came before it', async () => {
-    const { server, store, edit, another, postTransaction } = open();
+  it.each(['comes', 'gets lost'])('leaves the newest revision when it %s after a newer change', async (answer) => {
+    const { server, store, edit, another, postTransaction, allSaved } = open();
     const save = postTransaction.getMockImplementation()!;
     postTransaction.mockImplementationOnce(async (body) => {
-      const answer = await save(body);
+      const result = await save(body);
       store.getState().receive(server.log.at(-1)!);
       store.getState().receive(another('music', 'calm'));
-      return answer;
+      if (answer === 'gets lost') throw new Error('offline');
+      return result;
     });
     await edit('light', 'night');
+    await allSaved();
     store.getState().receive(another('fog', true));
     expect(store.getState()).toMatchObject({ headRev: 7, saved: 'saved', doc: server.doc });
   });
