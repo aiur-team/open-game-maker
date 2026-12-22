@@ -21,9 +21,9 @@ import {
   type ListedScene,
   type SceneDecision,
 } from './scene-api';
-import { draftNote, settingsNote } from './scene-note';
+import { draftNote, refusedNow, settingsNote } from './scene-note';
 import { canCreateScene, sceneTitle } from './scene-source';
-import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes } from './scene-work';
+import { readScene, reopenScene, saveScene, setSceneDeleted, useDeletedScenes, useSceneWork } from './scene-work';
 import { TryScene } from './TryScene';
 
 const newestFirst = (left: ListedScene, right: ListedScene) =>
@@ -128,25 +128,17 @@ export function SceneList({
       <EditorIcon name={subcategory.icon ?? category.icon} />
     </span>
   );
-  const row = (scene: ListedScene, note: ReactNode, action: ReactNode) => {
-    const gone = deleted.includes(scene);
-    const refused = !gone && scene.refused !== undefined;
-    return (
-      <GlassEditorTrack
-        key={scene.id}
-        name={sceneName(scene)}
-        current={scene === opened}
-        dimmed={gone || refused}
-        art={<span className="ab-art">{refused ? <Refused /> : picture}</span>}
-        action={action}
-        onOpen={gone ? undefined : () => open(scene)}
-      >
-        <span className="ab-tsub">
-          <span className={refused ? 'scene-refused' : undefined}>{note}</span>
-        </span>
-      </GlassEditorTrack>
-    );
-  };
+  const row = (scene: ListedScene, note: string | undefined, action: ReactNode) => (
+    <SceneRow
+      key={scene.id}
+      scene={scene}
+      note={note}
+      current={scene === opened}
+      picture={picture}
+      action={action}
+      onOpen={deleted.includes(scene) ? undefined : () => open(scene)}
+    />
+  );
   const button = (label: string, icon: 'minus' | 'undo', onClick: () => void) => (
     <GlassBoardButton className="gb round" aria-label={label} disabled={decision.isPending} onClick={onClick}>
       <EditorIcon name={icon} size={18} stroke={icon === 'minus' ? 2.4 : 2} />
@@ -205,7 +197,7 @@ export function SceneList({
                   )
                 : row(
                     scene,
-                    draftNote(scene.refused),
+                    undefined,
                     button(`Delete ${sceneName(scene)} draft`, 'minus', () => remove(scene)),
                   ),
             )}
@@ -250,6 +242,39 @@ export function SceneList({
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A scene of the pool or a deleted one with its note, or a draft with what keeps it one. A deleted one doesn't open. */
+function SceneRow({
+  scene,
+  note,
+  picture,
+  onOpen,
+  ...track
+}: {
+  scene: ListedScene;
+  note?: string;
+  current: boolean;
+  picture: ReactNode;
+  action: ReactNode;
+  onOpen?(): void;
+}) {
+  const work = useSceneWork(useEditorShell().gameId, scene.id);
+  const why = refusedNow(scene.refused, scene, work);
+  const refused = onOpen !== undefined && why !== undefined && why === scene.refused;
+  return (
+    <GlassEditorTrack
+      {...track}
+      name={sceneName(scene)}
+      dimmed={!onOpen || refused}
+      art={<span className="ab-art">{refused ? <Refused /> : picture}</span>}
+      onOpen={onOpen}
+    >
+      <span className="ab-tsub">
+        <span className={refused ? 'scene-refused' : undefined}>{note ?? draftNote(why)}</span>
+      </span>
+    </GlassEditorTrack>
   );
 }
 

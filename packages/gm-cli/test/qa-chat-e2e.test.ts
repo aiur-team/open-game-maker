@@ -134,9 +134,16 @@ it('keeps New Game Talk to one draft and one message in it', () => {
 });
 
 describe('preview private conversation voice guard', () => {
+  const session_id = '7f6a45b8-d91d-4d54-9a78-11675a33a8dd';
+  const privateChats = [
+    { target: { surface: 'editor', gameId: 'qa-game' }, branch: 'main', query: '?branch=main' },
+    { target: { surface: 'game', gameId: 'qa-game' }, branch: 'main', query: '?branch=main' },
+    { target: terminal, branch: 'branch-old', query: '?branch=branch-old&job=j_closed' },
+  ] satisfies { target: ChatTarget; branch: string; query: string }[];
+
   // The chat of a task without a ticket probes as an edit bound to its job, one with a ticket as its build.
   it.each([
-    { kind: 'edit', session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd' },
+    { kind: 'edit', session_id },
     { kind: 'build', ticket: '12' },
   ])('allows the token probe of only the selected unfinished task: %o', (probe) => {
     const url = new URL('/api/v1/voice/token', origin);
@@ -146,28 +153,25 @@ describe('preview private conversation voice guard', () => {
     expect(guard.allow('POST', url, { target: { ...target, job_id: 'j_other' } }, sha)).toBe(false);
   });
 
-  it.each(['editor', 'game'] as const)(
-    'allows a private %s voice probe only for the selected game and branch',
-    (surface) => {
-      const guard = chatWriteGuard(origin, { surface, gameId: 'qa-game' }, prompt, sha);
-      const url = new URL('/api/v1/voice/token', origin);
-      const target = {
-        kind: 'game_conversation',
-        game_id: 'qa-game',
-        branch_id: 'main',
-        creator_id: 'qa-owner',
-        session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
-      };
-      expect(guard.allow('POST', url, { target }, sha)).toBe(true);
-      expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
-      expect(guard.allow('POST', url, { target: { ...target, branch_id: 'other' } }, sha)).toBe(false);
-      expect(guard.allow('POST', url, { target: { ...target, kind: 'edit' } }, sha)).toBe(false);
-    },
-  );
+  it.each(privateChats)('allows a voice probe only for the game and branch of $target', ({ target: chat, branch }) => {
+    const guard = chatWriteGuard(origin, chat, prompt, sha);
+    const url = new URL('/api/v1/voice/token', origin);
+    const target = {
+      kind: 'game_conversation',
+      game_id: 'qa-game',
+      branch_id: branch,
+      creator_id: 'qa-owner',
+      session_id,
+    };
+    expect(guard.allow('POST', url, { target }, sha)).toBe(true);
+    expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...target, branch_id: 'other' } }, sha)).toBe(false);
+    expect(guard.allow('POST', url, { target: { ...target, kind: 'edit' } }, sha)).toBe(false);
+  });
 
-  it('allows only the fixture question for the editor voice audit', () => {
-    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
-    const url = new URL(chatSendPath({ surface: 'editor', gameId: 'qa-game' }) + '?branch=main', origin);
+  it.each(privateChats)('allows only the fixture question in the voice audit of $target', ({ target, query }) => {
+    const guard = chatWriteGuard(origin, target, prompt, sha, true);
+    const url = new URL(chatSendPath(target) + query, origin);
     guard.arm();
     expect(guard.allow('POST', url, { message: 'Make the sky blue.' }, sha)).toBe(false);
     expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, 'b'.repeat(40))).toBe(false);
@@ -175,18 +179,24 @@ describe('preview private conversation voice guard', () => {
     expect(guard.allow('POST', url, { message: 'Hello? Can you hear me?' }, sha)).toBe(false);
   });
 
-  it('permits only the selected editor dictation target before the call', () => {
-    const guard = chatWriteGuard(origin, { surface: 'editor', gameId: 'qa-game' }, prompt, sha, true);
+  it.each(privateChats)('permits only the selected dictation target before a call in $target', ({ target: chat }) => {
+    const guard = chatWriteGuard(origin, chat, prompt, sha, true);
     const url = new URL('/api/v1/voice/dictation-token', origin);
-    const target = {
-      kind: 'edit',
-      game_id: 'qa-game',
-      creator_id: 'qa-owner',
-      session_id: '7f6a45b8-d91d-4d54-9a78-11675a33a8dd',
-    };
+    const target = { kind: 'edit', game_id: 'qa-game', creator_id: 'qa-owner', session_id };
     expect(guard.allow('POST', url, { target }, sha)).toBe(true);
     expect(guard.allow('POST', url, { target: { ...target, game_id: 'other-game' } }, sha)).toBe(false);
     expect(guard.allow('POST', url, { target: { ...target, job_id: 'job' } }, sha)).toBe(false);
+  });
+
+  it.each<ChatTarget>([
+    { surface: 'executor' },
+    { surface: 'new-game' },
+    { surface: 'ticket', gameId: 'qa-game', ticket: '12' },
+    open,
+  ])('refuses dictation in %o, which has no voice audit', (chat) => {
+    const guard = chatWriteGuard(origin, chat, prompt, sha, true);
+    const target = { kind: 'edit', game_id: 'qa-game', creator_id: 'qa-owner', session_id };
+    expect(guard.allow('POST', new URL('/api/v1/voice/dictation-token', origin), { target }, sha)).toBe(false);
   });
 });
 
