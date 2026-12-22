@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router';
 
 import { useGameMenu } from '../../../app/GameMenu';
 import { AssetBrowser } from '../../../components/asset-browser/AssetBrowser';
@@ -30,6 +30,7 @@ export function AllowlistScreen() {
   const { gameId = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { search, state } = useLocation();
   const outlet = useOutletContext<{ readOnly?: boolean; jobBranch?: string } | null>();
   const session = useSession().data;
   const { setOpen } = useGameMenu();
@@ -72,7 +73,13 @@ export function AllowlistScreen() {
       : undefined;
   const readOnly = Boolean(outlet?.readOnly || game.data?.canEdit === false);
   const places = detail?.usedIn.filter((place) => place.game === game.data?.slug) ?? [];
-  const back = () => navigate(adding ? (returnToEditor ?? `${gamePath}/assets`) : gamePath);
+  const from = (state as { from?: string } | null)?.from;
+  const back = () => {
+    if (adding) navigate(returnToEditor ?? `${gamePath}/assets`);
+    // The settings grid this page was opened from opens again.
+    else if (from) navigate(from, { state: { restoreCog: gameId } });
+    else navigate(gamePath);
+  };
 
   return (
     <section className="cat allowlist-screen">
@@ -89,7 +96,7 @@ export function AllowlistScreen() {
         <h1>{returnToEditor ? `Add to ${game.data?.title ?? 'game'}` : 'Allowed assets'}</h1>
         {!returnToEditor && (
           <>
-            <GlassOrb aria-label="Asset scope" onClick={() => navigate(`${gamePath}/assets/scope`)}>
+            <GlassOrb aria-label="Asset scope" onClick={() => navigate(`${gamePath}/assets/scope${search}`, { state })}>
               <CatalogueIcon size={20} name="layers" />
             </GlassOrb>
             <GlassOrb aria-label="Menu" onClick={() => setOpen(true)}>

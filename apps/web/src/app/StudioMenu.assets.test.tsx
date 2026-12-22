@@ -1,0 +1,133 @@
+import { useMemo } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter, Outlet, Route, Routes, useLocation, type InitialEntry } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { AllowlistScreen } from '../routes/game/allowlist/AllowlistScreen';
+import { AssetScopeScreen } from '../routes/game/asset-scope/AssetScopeScreen';
+import { GameMenuProvider, useGameMenuControls } from './GameMenu';
+import { StudioMenu } from './StudioMenu';
+
+const listed = vi.hoisted(() => ({ canEdit: true }));
+vi.mock('../components/asset-browser/AssetBrowser', () => ({ AssetBrowser: () => null }));
+vi.mock('../routes/games/useGames', () => ({
+  useGames: () => ({ data: [{ id: 'g1', title: 'Castle', ownerId: 'me', canManageAccess: true, ...listed }] }),
+}));
+vi.mock('../features/build-chat/jobs', () => ({
+  isTerminal: () => false,
+  useMyJobs: () => ({ jobs: [], active: [], games: [{ id: 'g1', title: 'Castle', ownerId: 'me' }] }),
+  setJobPaused: vi.fn(),
+}));
+vi.mock('../features/worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [], feeds: [] }) }));
+vi.mock('../features/worker-builds/useAdminReviewGames', () => ({ useAdminReviewGames: () => ({}) }));
+vi.mock('../features/worker-builds/useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [] }) }));
+vi.mock('../features/worker-builds/usePastTickets', () => ({ usePastTickets: () => ({ tickets: [] }) }));
+vi.mock('../features/game-menu/family/useActivity', () => ({ useActivity: () => ({ rows: [] }) }));
+vi.mock('../features/game-menu/useTasks', () => ({ useTasks: () => ({ tasks: [], denied: false }) }));
+vi.mock('../features/commands-inbox/commands', () => ({
+  useCreatorCommands: () => ({ commands: [], sessions: [] }),
+}));
+vi.mock('../features/executor-thread/thread', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../features/executor-thread/thread')>()),
+  useThreadAccess: () => false,
+}));
+vi.mock('../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'me' } } }) }));
+vi.mock('../routes/admin/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../routes/admin/api')>()),
+  useAdminMe: () => ({ data: { platformRole: 'none', capability: 'creator' }, attested: true }),
+}));
+
+const nothing = { artists: [], styles: [], packs: [], subpacks: [] };
+const answers: Record<string, unknown> = {
+  '/access': { users: [] },
+  '/assets/scope': { scope: { version: 1, include: nothing, exclude: nothing }, artists: [], styles: [], packs: [] },
+  '/games/g1': { id: 'g1', title: 'Castle', canEdit: true },
+};
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      Response.json(Object.entries(answers).find(([path]) => url.endsWith(path))?.[1] ?? {}),
+    ),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  listed.canEdit = true;
+});
+
+/** The editor keeps running behind the assets pages, which render inside it. */
+function Editor() {
+  const { pathname, search } = useLocation();
+  useGameMenuControls(useMemo(() => ({ actions: [], extras: [], editorGameId: 'g1' }), []));
+  return (
+    <>
+      <output>{pathname + search}</output>
+      <Outlet />
+    </>
+  );
+}
+
+function openEditor(entry: InitialEntry) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <GameMenuProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <StudioMenu />
+          <Routes>
+            <Route path="/g/:gameId" element={<Editor />}>
+              <Route path="assets" element={<AllowlistScreen />} />
+              <Route path="assets/scope" element={<AssetScopeScreen />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </GameMenuProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const editor = '/g/g1?mode=edit&v=b_boss';
+const grid = () => within(screen.getByRole('dialog', { name: 'Menu' }));
+/** The studio's own Menu button; the assets pages have one too. */
+const openMenu = () => fireEvent.click(document.querySelector('.studio-menu-button')!);
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+it('opens the allowed assets from the editor menu, and Back opens that menu again after a look at the scope', async () => {
+  openEditor(editor);
+  openMenu();
+  fireEvent.click(grid().getByRole('button', { name: 'Assets' }));
+  expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+  // The branch and edit mode stay on the address, or the editor behind the page would restart as a play session.
+  expect(screen.getByText('/g/g1/assets?mode=edit&v=b_boss')).toBeVisible();
+  press('Asset scope');
+  expect(await screen.findByRole('button', { name: 'Save asset scope' })).toBeVisible();
+  expect(screen.getByText('/g/g1/assets/scope?mode=edit&v=b_boss')).toBeVisible();
+  press('Back');
+  expect(screen.getByRole('heading', { name: 'Allowed assets' })).toBeVisible();
+  press('Back');
+  expect(screen.getByText(editor)).toBeVisible();
+  expect(grid().getByRole('button', { name: 'Assets' })).toBeVisible();
+  fireEvent.click(grid().getByRole('button', { name: 'Close menu' }));
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+}, 15_000);
+
+it('leaves the menu closed when the page Back landed on is reloaded', () => {
+  openEditor({ pathname: '/g/g1', search: '?mode=edit', state: { restoreCog: 'g1' } });
+  expect(screen.queryByRole('dialog', { name: 'Menu' })).toBeNull();
+});
+
+it('shows Assets after Access, and not for a game that can no longer be edited', () => {
+  const tiles = () => [...document.querySelectorAll('.mf-tile')].map((tile) => tile.textContent);
+  openEditor(editor);
+  openMenu();
+  expect(tiles()).toEqual(['Activity', 'Versions', 'Forks', 'Access', 'Assets']);
+  cleanup();
+  listed.canEdit = false;
+  openEditor(editor);
+  openMenu();
+  expect(tiles()).toEqual(['Activity', 'Versions', 'Forks', 'Access']);
+});
