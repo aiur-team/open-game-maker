@@ -1,9 +1,10 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { editorFieldSchema, type EditorField } from '@ogm/contracts/browser';
 
+import { stubAudio } from '../../../components/glass/asset-browser/audio.testing';
 import { api } from '../../../lib/api/client';
 import { renderEditor } from '../shell/shell.testing';
 import { EditorFields, fieldDefaults } from './EditorFields';
@@ -15,6 +16,7 @@ vi.mock('../../../lib/api/session', () => ({ useSession: () => ({ data: { user: 
 beforeEach(() => localStorage.clear());
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -122,25 +124,24 @@ describe('the inputs', () => {
 describe('a catalogue pick', () => {
   const sound = (id: string, title: string) => ({
     id,
-    asset: {
-      id,
-      title,
-      kind: 'sfx',
-      pack: { title: 'Pack' },
-      license: 'CC0',
-      previews: { source: `/api/catalog/media/${title}` },
-    },
+    title,
+    kind: 'sfx',
+    pack: { id: 'pack', title: 'Pack' },
+    license: 'CC0',
+    rights: { uses: ['in-game'], attribution: null },
+    previews: { source: `/api/catalog/media/${title}` },
   });
   const show = (declared: EditorField, values?: object) => {
-    vi.mocked(api).mockResolvedValue({ assets: [sound('t1:pack/slash', 'Slash'), sound('t1:pack/roar', 'Roar')] });
-    /* The picker previews what it lists; there is nothing to hear here. */
-    vi.stubGlobal(
-      'AudioContext',
-      class {
-        close = async () => {};
-      },
+    const assets = [sound('t1:pack/slash', 'Slash'), sound('t1:pack/roar', 'Roar')];
+    vi.mocked(api).mockResolvedValue({ assets: assets.map((asset) => ({ id: asset.id, asset })) });
+    stubAudio();
+    vi.stubGlobal('fetch', async (url: string) =>
+      Response.json(
+        url === '/api/catalog/browser'
+          ? { assets, categories: [], trail: [], packs: { pack: 2 }, nextCursor: null, editorFilterApplied: true }
+          : { packs: [], nodes: [] },
+      ),
     );
-    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }));
     const onChange = vi.fn();
     const Panel = () => <Owner fields={[declared]} values={values} onChange={onChange} />;
     renderEditor({ slots: { assets: Panel } });
@@ -150,25 +151,18 @@ describe('a catalogue pick', () => {
     fireEvent.click(await screen.findByRole('button', { name }));
     await act(async () => {});
   };
-  /** Opens the picker from its button, then presses one of the picker's own. */
-  const choose = async (label: string, from: string, name: string | RegExp) => {
-    await press(`${label}: ${from}`);
-    const picker = within(await screen.findByRole('group', { name: label }));
-    fireEvent.click(picker.getByRole('button', { name }));
-    await act(async () => {});
-    return picker;
-  };
 
-  it('opens the editor’s asset picker, and Undo there gives the game back its own', async () => {
+  it('comes from the shared browser, and gives way to the game’s own when it is removed', async () => {
     const onChange = show(attack);
-    const picker = await choose('Attack', 'choose', /Roar/);
-    fireEvent.click(picker.getByRole('button', { name: 'Swap to Roar' }));
+    await press('Attack: choose');
+    await press('Select Roar');
+    await press('Use for Attack');
     expect(onChange).toHaveBeenLastCalledWith('attack', { id: 't1:pack/roar' });
+    expect(screen.queryByRole('region', { name: 'Use for Attack' })).toBeNull();
 
-    await choose('Attack', 'Roar', 'Undo');
+    await press('Remove Roar');
     expect(onChange).toHaveBeenLastCalledWith('attack', undefined);
-    expect(screen.getByRole('button', { name: 'Attack: choose' })).toBeVisible();
-    expect(screen.queryByRole('group', { name: 'Attack' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Attack: choose' })).toHaveFocus();
   });
 
   it('has a name in words where only its id or a clip is known', async () => {
@@ -180,15 +174,16 @@ describe('a catalogue pick', () => {
     expect(await screen.findByRole('button', { name: 'Attack: Cluster b' })).toHaveTextContent('Cluster b');
   });
 
-  it('keeps a list for a field that takes several', async () => {
+  it('joins the others in a field that takes several', async () => {
     const onChange = show(cries, { cries: [{ id: 't1:pack/slash' }] });
-    const picker = await choose('Cries', 'choose', /Roar/);
-    fireEvent.click(picker.getByRole('button', { name: 'Swap to Roar' }));
+    await press('Cries: choose');
+    await press('Select Roar');
+    await press('Add to Cries');
     expect(onChange).toHaveBeenLastCalledWith('cries', [{ id: 't1:pack/slash' }, { id: 't1:pack/roar' }]);
 
-    await choose('Cries', 'Slash', 'Undo');
+    await press('Remove Slash');
     expect(onChange).toHaveBeenLastCalledWith('cries', [{ id: 't1:pack/roar' }]);
-    await choose('Cries', 'Roar', 'Undo');
+    await press('Remove Roar');
     expect(onChange).toHaveBeenLastCalledWith('cries', undefined);
   });
 });

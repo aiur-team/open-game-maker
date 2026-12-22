@@ -38,6 +38,7 @@ function open(
   props: Partial<ComponentProps<typeof AssetBrowser>>,
   assets = catalogue,
   save: () => Promise<void> = async () => {},
+  editorFilterApplied = true,
 ) {
   const approved = new Set(assets.slice(0, 3).map(({ id }) => id));
   const browsed: Request[] = [];
@@ -67,7 +68,7 @@ function open(
         trail: [],
         generation: 'one',
         nextCursor: null,
-        editorFilterApplied: true,
+        editorFilterApplied,
       });
     }),
   );
@@ -149,6 +150,13 @@ it('takes one asset for a slot that holds one, for music as for an animation', a
   fireEvent.click(button('Use for Attack'));
   expect(browsed[0]).toMatchObject({ editorKind: 'animation', editorRig: 'humanoid', results: true });
   expect(animation.mock.calls).toEqual([[[expect.objectContaining({ id: 'thrust' })]]]);
+});
+
+it('offers nothing for a slot when an older API did not keep what does not fit out of the list', async () => {
+  open({}, catalogue, undefined, false);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the catalogue.');
+  expect(button('Retry')).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Select/u })).toBeNull();
 });
 
 it('browses all assets by genre, and picks one only after the game allows it', async () => {

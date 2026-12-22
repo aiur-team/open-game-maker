@@ -8,13 +8,10 @@ import { useEditorShell } from '../shell';
 import { renderEditor } from '../shell/shell.testing';
 import Properties from '../slots/properties';
 
-vi.mock('../EditorAssetPicker', () => ({
-  useEditorAssets: () => ({ data: undefined }),
-  EditorAssetPicker: ({ onSwap, onUndo }: { onSwap(pick: unknown): void; onUndo(): void }) => (
-    <>
-      <button onClick={() => onSwap({ id: 'pack/slam', clip: 'Slam' })}>Use Slam</button>
-      <button onClick={onUndo}>Undo pick</button>
-    </>
+vi.mock('../../../components/asset-browser/use-allowlist', () => ({ useAllowlist: () => ({ data: undefined }) }));
+vi.mock('../SlotBrowser', () => ({
+  SlotBrowser: ({ onPick }: { onPick(items: [], value: unknown): void }) => (
+    <button onClick={() => onPick([], { id: 'pack/slam', clip: 'Slam' })}>Use Slam</button>
   ),
 }));
 
@@ -111,7 +108,7 @@ describe('a thing placed in the arena', () => {
     expect(screen.getByRole<HTMLInputElement>('slider', { name: 'Enemy level' }).value).toBe('3');
   });
 
-  it('swaps its animation from the catalogue, and takes the swap away', async () => {
+  it('swaps its animation from the catalogue, and takes the swap away', () => {
     const attack = { id: 'pack/old', clip: 'Swing' };
     const { controls } = place({ layout: [{ ...placement, data: { ...data, attack } }] });
     fireEvent.click(screen.getByRole('button', { name: 'Attack: Swing' }));
@@ -119,8 +116,7 @@ describe('a thing placed in the arena', () => {
     expect(controls.update).toHaveBeenLastCalledWith('one', {
       data: { level: 3, hp: 9, patrol: false, attack: { id: 'pack/slam', clip: 'Slam' } },
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Attack: Swing' }));
-    fireEvent.click(screen.getByText('Undo pick'));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Swing' }));
     expect(vi.mocked(controls.update).mock.lastCall).toStrictEqual([
       'one',
       { data: { level: 3, hp: 9, patrol: false } },
