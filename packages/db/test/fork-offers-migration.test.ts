@@ -55,6 +55,7 @@ it.each([false, true])('renames offers and preserves existing foreign key violat
       '20261220182749_draft_turn_charges.sql',
       '20261221021119_new_game_backgrounds.sql',
       '20261221045427_game_promotions.sql',
+      '20261221234341_job_backend.sql',
     ]);
     expect(sqlite.prepare('SELECT * FROM fork_offers').all()).toEqual(
       oldRows.map((row) => ({

@@ -41,8 +41,8 @@ it('carries budget settings, allowances, ledger and draft charges over to per-ac
         ('big', 'u1', 500000), ('small', 'u1', 900000), ('big', 'u2', 300000);
       INSERT INTO jobs
         (id, game_id, branch_id, family_id, creator_id, kind, complexity, state, start, slot, plan, reservation,
-         hard_cap_micro_usd, usage_micro_usd, created_at, updated_at) VALUES
-        ('j1', 'g1', 'main', 'big', 'u1', 'feature', 3, 'done', 'now', 'edit', '{}', '{}', 9000000, 0, 't', 't');
+         hard_cap_micro_usd, usage_micro_usd, created_at, updated_at, released_at) VALUES
+        ('j1', 'g1', 'main', 'big', 'u1', 'feature', 3, 'done', 'now', 'edit', '{}', '{}', 9000000, 0, 't', 't', 't');
       INSERT INTO budget_ledger (id, family_id, user_id, job_id, kind, amount_micro_usd, at, day_key) VALUES
         ('l1', 'big', 'u1', 'j1', 'reservation', 700, 't', '2026-12-09'),
         ('l2', 'big', 'u1', 'j1', 'usage', 300, 't', '2026-12-09');
@@ -78,6 +78,7 @@ it('carries budget settings, allowances, ledger and draft charges over to per-ac
       '20261220182749_draft_turn_charges.sql',
       '20261221021119_new_game_backgrounds.sql',
       '20261221045427_game_promotions.sql',
+      '20261221234341_job_backend.sql',
     ]);
 
     // The family holding the most games gives the instance its settings.

@@ -4,7 +4,6 @@ import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
 
 import type { ChatJob, ChatJobDirectory } from '../app/registry.js';
 import { daemonRowForGame, daemonRowForRepo } from '../jobs/daemons.js';
-import { isWorkBacked } from '../jobs/repo.js';
 
 const ACTIVE_CHAT_STATES: JobState[] = ['filed', 'running', 'paused_budget'];
 
@@ -42,6 +41,7 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
     ownerId: schema.jobs.creatorId,
     kind: schema.jobs.kind,
     state: schema.jobs.state,
+    backend: schema.jobs.backend,
     issueNumber: schema.jobs.aiurIssueNumber,
     repo: schema.jobs.aiurRepo,
   };
@@ -56,9 +56,7 @@ export function createChatJobDirectory(db: Db): ChatJobDirectory {
       const row = db.select(selection).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get();
       if (row) {
         const job = toChatJob(withDaemon(row));
-        return row.repo &&
-          row.issueNumber !== null &&
-          isWorkBacked(db, { aiurRepo: row.repo, aiurIssueNumber: row.issueNumber })
+        return row.backend === 'github' && row.repo && row.issueNumber !== null
           ? { ...job, work: { repo: row.repo, issue: row.issueNumber } }
           : job;
       }

@@ -1,9 +1,8 @@
 import { withJobDispatchLock } from '@ogm/builder';
 import type { WorkFacts, WorkRunner } from '@ogm/contracts';
 import { schema, type Db } from '@ogm/db';
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
-import { isWorkBacked } from './repo.js';
 import { servedAfterMerge } from './served-proof.js';
 import { recordedTicketAggregate, recordTerminalSnapshot } from './ticket-lifecycle.js';
 
@@ -37,11 +36,10 @@ export async function pollWork(deps: WorkPollerDeps): Promise<void> {
     })
     .from(schema.jobs)
     .innerJoin(schema.games, eq(schema.games.id, schema.jobs.gameId))
-    .where(and(inArray(schema.jobs.state, [...LIVE]), isNotNull(schema.jobs.aiurIssueNumber)))
+    // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
+    .where(and(inArray(schema.jobs.state, [...LIVE]), eq(schema.jobs.backend, 'github')))
     .all();
   for (const job of jobs) {
-    // A job aiur dispatched before the switch stays with aiur: its feed, controls and usage settle it.
-    if (!isWorkBacked(deps.db, { aiurRepo: job.repo, aiurIssueNumber: job.issue })) continue;
     try {
       if (job.kind === 'new_game' && job.testGame) await pollQaPlanner(deps, job.id);
       else await pollJob(deps, job);

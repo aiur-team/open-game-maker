@@ -103,7 +103,7 @@ function fakeRunner(deps: ReturnType<typeof makeDeps>) {
   return { runner, set };
 }
 
-function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: 'work' | 'aiur' = 'work') {
+function setup(state: 'admitted' | 'filed' | 'running', tickets = [142], backend: 'github' | 'aiur' = 'github') {
   const deps = makeDeps();
   deps.config.instanceOwnerId = 'u_1';
   deps.db
@@ -140,6 +140,7 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
       }),
       reservation: '{"amountMicroUsd":1000000,"sizeClass":"small","confidence":"low"}',
       hardCapMicroUsd: 1_000_000,
+      backend,
       aiurRepo: 'owner/games',
       aiurIssueNumber: tickets[0]!,
       createdAt: at,
@@ -152,8 +153,8 @@ function setup(state: 'filed' | 'running', tickets: number[] = [142], backend: '
       tickets.map((issue, i) => ({ jobId: 'j_1', key: `t${i}`, issueNumber: issue, repo: 'owner/games', sig: 's' })),
     )
     .run();
-  // The runner queued these tickets; an aiur-dispatched job has no such row.
-  if (backend === 'work')
+  // What the runner leaves behind when it queues a ticket; an aiur-dispatched job has no such row.
+  if (backend === 'github')
     deps.db
       .insert(schema.workEvents)
       .values(tickets.map((issue) => ({ repo: 'owner/games', issue, kind: 'ticket.queued', at, detail: '{}' })))
@@ -290,13 +291,13 @@ describe('work poller', () => {
   });
 });
 
-function app(deps: ReturnType<typeof makeDeps>, client: Partial<AiurClient> = {}) {
+function app(deps: ReturnType<typeof makeDeps>, client: Partial<AiurClient> | null = null) {
   const instance = createApp(deps);
   instance.route('/api/v1/jobs', createWorkRoutes());
   instance.route(
     '/api/v1/jobs',
     createControlsRoutes({
-      daemonFor: async () => client as AiurClient,
+      daemonFor: async () => client as AiurClient | null,
       issues: () => null,
       sleep: async () => undefined,
     }),
@@ -343,6 +344,16 @@ describe('work runner job controls', () => {
 });
 
 describe('work runner cancel edge cases', () => {
+  // A New Game child is queued before its job is admitted, so stopping it then must close that ticket too (#3444).
+  it('cancels an admitted planner child through the runner and releases its reservation', async () => {
+    const { deps, runner, job } = setup('admitted');
+    deps.db.update(schema.jobs).set({ idempotencyKey: 'planner:j_parent:starter' }).run();
+    deps.registry.workRunner = runner;
+    expect((await post(app(deps), 'cancel')).status).toBe(200);
+    expect(runner.cancel.mock.calls.map(([ref]) => ref.issue)).toEqual([142]);
+    expect(job()).toMatchObject({ state: 'cancelled', releasedAt: expect.any(String) });
+  });
+
   // A cancel GitHub did not confirm must not settle the job; the retry finishes only what is left.
   it('reports an unconfirmed cancel and cancels only the remaining ticket on retry', async () => {
     const { deps, runner, job } = setup('running', [142, 143]);
@@ -441,4 +452,14 @@ it('settles the test-game planner when the plan completes without publishing a b
   expect(
     deps.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.issueNumber, 142)).get()?.terminalState,
   ).toBeNull();
+});
+
+// The ticket was queued on GitHub but the API stopped before it recorded that (#3444).
+it('still follows and settles a job whose queueing was never recorded', async () => {
+  const { deps, set, poll, job } = setup('filed');
+  deps.db.delete(schema.workEvents).run();
+  set(142, { state: 'closed', outcome: 'delivered' });
+  serve(deps, MERGED_AT, 'branch');
+  await poll();
+  expect(job()).toMatchObject({ state: 'done', releasedAt: expect.any(String) });
 });

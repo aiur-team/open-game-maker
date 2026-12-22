@@ -11,7 +11,7 @@ import { parseBody } from '../app/validate.js';
 import { budgetAudience, jobView } from '../budget/audience.js';
 import { loadAuthorized } from './authorize.js';
 import { active, messageBody } from './controls.js';
-import { findJobRow, isWorkBacked, type JobRow } from './repo.js';
+import { findJobRow, type JobRow } from './repo.js';
 import { markTerminal } from './spend-cap.js';
 
 const CANCEL_REASON = 'The creator stopped this request from the app.';
@@ -23,8 +23,9 @@ function liveTickets(deps: AppDeps, row: JobRow): WorkRef[] {
   return recorded.filter((t) => t.terminalState === null).map((t) => ({ repo: t.repo, issue: t.issueNumber }));
 }
 
-const filedAndLive = (deps: AppDeps, row: JobRow) =>
-  ['filed', 'running', 'paused_budget'].includes(row.state) && isWorkBacked(deps.db, row);
+// Admitted counts for a planner child: its ticket is filed while its job still waits for a slot.
+const filedAndLive = (row: JobRow) =>
+  row.backend === 'github' && ['admitted', 'filed', 'running', 'paused_budget'].includes(row.state);
 
 /**
  * Cancel and message a filed job through the work runner (#3428) instead of its aiur daemon. Mounted ahead of the
@@ -37,10 +38,10 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.cancel');
-      if (!filedAndLive(deps, row)) return next();
+      if (!filedAndLive(row)) return next();
       return withJobDispatchLock(row.id, async () => {
         const current = findJobRow(deps.db, row.id);
-        if (!filedAndLive(deps, current)) throw new HttpError(409, 'job_not_active');
+        if (!filedAndLive(current)) throw new HttpError(409, 'job_not_active');
         let closedFirst = false;
         for (const ref of liveTickets(deps, current)) {
           let applied: boolean;
@@ -78,7 +79,6 @@ export function createWorkRoutes(): Hono<ApiBindings> {
             resetZone: deps.config.resetZoneDefault,
           },
         };
-        // No aiur usage will settle a deferred release, so the reservation is released now.
         const job = markTerminal(lifecycle, row.id, 'cancelled');
         return c.json(jobView(budgetAudience(c), { ...job, stage: 'cancelled', stageText: JOB_STAGE_WORDS.cancelled }));
       });
@@ -88,7 +88,7 @@ export function createWorkRoutes(): Hono<ApiBindings> {
       const runner = deps.registry.workRunner;
       if (!runner) return next();
       const { row } = loadAuthorized(c, 'job.edit');
-      if (!isWorkBacked(deps.db, row)) return next();
+      if (row.backend !== 'github') return next();
       active(row);
       const body = await parseBody(c, messageBody);
       const ref = { repo: row.aiurRepo!, issue: row.aiurIssueNumber! };

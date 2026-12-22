@@ -16,7 +16,7 @@ export function workRunnerIntake(
   issues: IssuesClient,
   request: GitHubRequest,
   queueRepo: string,
-): Pick<IntakeDeps, 'fleet' | 'aiurForGame' | 'issues'> {
+): Pick<IntakeDeps, 'backend' | 'fleet' | 'aiurForGame' | 'issues'> {
   // The plan's order reaches the launcher only as GitHub dependencies: it holds a ticket with an open blocker.
   async function linkBlockers(repo: string, issue: number): Promise<void> {
     const read = async (number: number) =>
@@ -40,6 +40,7 @@ export function workRunnerIntake(
     await runner.start({ repo, issue }, `intake-${issue}`);
   }
   return {
+    backend: 'github',
     fleet: {
       async ensureDaemon(key) {
         // The launcher reads the label queue of the instance repository only; a game elsewhere would wait forever.

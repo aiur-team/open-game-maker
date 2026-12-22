@@ -486,7 +486,7 @@ export function finishRun(deps: AppDeps, jobId: string, state: 'done' | 'failed'
     publishStaged(deps, jobId).catch((error: unknown) =>
       deps.log({ event: 'build_publish_failed', jobId, reason: errorName(error) }),
     );
-  } else markTerminal(lifecycle(deps), jobId, state, { deferRelease: true });
+  } else markTerminal(lifecycle(deps), jobId, state);
 }
 
 // Fails build jobs whose run completed `graceMs` ago without a build arriving, and drops staging left by jobs that
@@ -520,7 +520,7 @@ export async function sweepBuilds(deps: AppDeps, graceMs: number, now = new Date
         continue;
       }
       if (now.getTime() - seen < graceMs) continue;
-      markTerminal(lifecycle(deps), job.jobId, 'failed', { deferRelease: true });
+      markTerminal(lifecycle(deps), job.jobId, 'failed');
       deps.log({ event: 'build_publish_failed', jobId: job.jobId, gameId: job.gameId, reason: 'build_not_received' });
     } catch (error) {
       deps.log({ event: 'build_sweep_failed', jobId: job.jobId, reason: errorName(error) });
@@ -559,7 +559,7 @@ function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureR
         .set({ failureReasons: JSON.stringify(failureReasons) })
         .where(eq(schema.jobs.id, jobId))
         .run();
-    markTerminal(lifecycle(deps), jobId, state, { deferRelease: true });
+    markTerminal(lifecycle(deps), jobId, state);
   } catch (error) {
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });
   }
