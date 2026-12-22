@@ -4,6 +4,7 @@ import { browserMatches, catalogBrowserPath } from '../src/catalog-browser.js';
 import { catalogBrowserAggregate } from '../src/catalog-browser-aggregate.js';
 import { rememberRecoveredTaxonomy } from '../src/catalog-taxonomy.js';
 import { searchCatalogPage, type CatalogAsset, type CatalogIndex } from '../src/catalog.js';
+import { loadFamilies } from '../src/families.js';
 
 const model = (pack: string, fields: Partial<CatalogAsset> = {}) =>
   ({
@@ -43,6 +44,20 @@ it('puts bundled animations in the same style family as its models', () => {
   });
   expect(catalogBrowserPath(rig).map(({ id }) => id)).toEqual(['visual', 'lowpoly', 'kaykit', 'characters']);
   expect(catalogBrowserPath(movement).map(({ id }) => id)).toEqual(['animation', 'lowpoly', 'kaykit', 'movement']);
+});
+
+it('files every Stylized 3D set a new game can start from under HD, where New Game opens it', () => {
+  const offered = loadFamilies()
+    .find(({ id }) => id === 'stylized-3d')!
+    .sets.filter((set) => set.creation_choice !== false);
+  expect(offered.length).toBeGreaterThan(0);
+  for (const set of offered)
+    for (const { id } of set.packs)
+      expect(
+        catalogBrowserPath(model(id, { style: 'stylized-3d' }))
+          .map((node) => node.id)
+          .slice(0, 3),
+      ).toEqual(['visual', 'hd', set.id]);
 });
 
 it('keeps saved pack breadcrumbs scoped to that pack after it joins a style set', () => {

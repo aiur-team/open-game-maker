@@ -227,6 +227,26 @@ it('opens a pack by reading that pack, not the whole library', async () => {
     );
 });
 
+it('stops reading a page that needs no counts once the page is full', async () => {
+  const { root, cards, catalogue, model } = await fixture();
+  const pack = { ...model.pack, id: 'large-pack', title: 'Large pack' };
+  catalogue.packs.push({ ...catalogue.packs.find((item) => item.id === model.pack.id)!, ...pack });
+  const ids = Array.from({ length: 200 }, (_, i) => `large-${String(i).padStart(3, '0')}`);
+  for (const id of ids) catalogue.assets.push({ ...model, pack, id });
+  await writeCatalogSnapshot(root, catalogue, cards, Date.now());
+  const { snapshot } = openPublishedCatalog(root)!;
+  // Two pages and the match that shows there is a third stay readable; reading any further will throw.
+  const db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH));
+  db.prepare("UPDATE rows SET lean = 'invalid' WHERE id >= 'large-097' AND id LIKE 'large-%'").run();
+  db.close();
+  const query: CatalogQuery = { browse: { path: ['visual'], mode: 'results' }, packs: [pack.id] };
+  const first = await snapshot.search(query, 48, undefined, false);
+  expect(first.assets.map(({ id }) => id)).toEqual(ids.slice(0, 48));
+  const second = await snapshot.search(query, 48, first.nextCursor!, false);
+  expect(second.assets.map(({ id }) => id)).toEqual(ids.slice(48, 96));
+  expect(second.nextCursor).toBeTruthy();
+});
+
 it('opens a large visual set from saved counts and samples without reading its other assets', async () => {
   const { root, cards, catalogue, model } = await fixture();
   const packIds = ['smallscaleint-2d-character-pack-1', 'smallscaleint-2d-character-pack-2'];
@@ -272,6 +292,8 @@ it('opens a large visual set from saved counts and samples without reading its o
     { browse: { path, mode: 'categories' }, use: 'in-game' },
     { browse: { path, mode: 'categories', sort: 'az' } },
     { browse: { path, mode: 'facets' }, use: 'in-game' },
+    // New Game hides kinds this set does not hold, so its first page must stay as fast as the unfiltered one.
+    { browse: { path, mode: 'categories' }, use: 'in-game', kinds: ['sprite', 'tile', 'model'] },
   ];
   const expected = await Promise.all(queries.map((query) => legacy.search(query, 48)));
   expect(expected[0]!.facets.pack).toEqual({ [packIds[0]!]: 66, [packIds[1]!]: 66 });

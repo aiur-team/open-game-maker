@@ -60,7 +60,9 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
       for (const item of items) {
         const editedVote = vote === undefined ? next[item.id]?.vote : vote;
         const editedNote = note === undefined ? next[item.id]?.note : note;
-        next[item.id] = { item, vote: editedVote, note: editedNote, pending: !!(editedVote || editedNote) };
+        if (editedVote || editedNote) next[item.id] = { item, vote: editedVote, note: editedNote, pending: true };
+        // An empty review would hide the rating the game already has.
+        else delete next[item.id];
       }
       return next;
     });
@@ -69,11 +71,8 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
 
   const withReview = (item: AssetBrowserItem): AssetBrowserItem => {
     const review = reviews[item.id];
-    if (!review) return item;
     // A sent review already reached the agent; a later pick of the same asset goes without it.
-    return review.pending
-      ? { ...item, review: review.vote, note: review.note }
-      : { ...item, review: undefined, note: undefined };
+    return review?.pending ? { ...item, review: review.vote, note: review.note } : item;
   };
 
   /** Save the unsent reviews to the game, then attach them with any picks as one message. */
@@ -89,7 +88,7 @@ export function useLocalReviews(draftKey: string | undefined, limit: number) {
         ...batch.map(({ item, vote, note }) => ({ ...item, review: vote, note })),
         ...picks.filter(({ id }) => !reviewed.has(id)).map(withReview),
       ]);
-      // Sent reviews stay for display and totals, but only pending ones ride along with later picks.
+      // Sent reviews stay for display, but only pending ones count and ride along with later picks.
       update((current) => {
         const next = { ...current };
         for (const review of batch) {
