@@ -55,7 +55,8 @@ export class ViewportTracker {
   /** The host's own field is open. A phone's keyboard then covers the game, which keeps its size until that is gone. */
   hold(held: boolean): void {
     this.held = held;
-    if (held) this.uncovered = this.visualViewport?.height;
+    // The keyboard of the last field can still be there when the next one opens.
+    if (held) this.uncovered ??= this.visualViewport?.height;
     else if (!this.covered()) this.uncovered = undefined;
   }
 

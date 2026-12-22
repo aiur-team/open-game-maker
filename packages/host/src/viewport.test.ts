@@ -124,7 +124,9 @@ it("keeps the game's size while a phone's keyboard serves the host's own field (
   expect(turn(844, 390)).toEqual([844, 390]);
   expect(turn(390, 844)).toEqual([844, 390, 844]);
 
-  /* The keyboard is still there when the host's field closes, and goes in steps. */
+  /* The keyboard is still there when the host's field closes and the next one opens, and goes in steps. */
+  tracker.hold(false);
+  tracker.hold(true);
   tracker.hold(false);
   expect(show(700)).toEqual([844, 390, 844]);
   expect(show(844)).toEqual([844, 390, 844, 844]);
