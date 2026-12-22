@@ -44,7 +44,18 @@ beforeEach(() => {
       return Response.json(
         path.endsWith('/conversation')
           ? { messages: [] }
-          : { games: [], features: [], workers: [], scenes: [], rounds: [], reviews: [], workflow: null, timeline: [] },
+          : {
+              games: [],
+              features: [],
+              workers: [],
+              scenes: [],
+              rounds: [],
+              reviews: [],
+              workflow: null,
+              timeline: [],
+              stills: [],
+              pending: 0,
+            },
       );
     }),
   );

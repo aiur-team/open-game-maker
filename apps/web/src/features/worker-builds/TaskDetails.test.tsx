@@ -64,6 +64,7 @@ beforeEach(() => {
     detail: () => Response.json(view),
     workflow: () => Response.json({ workflow: null }),
     timeline: () => Response.json({ timeline: view.timeline }),
+    stills: () => Response.json({ stills: [], pending: 0 }),
     features: () => Response.json({ features: [] }),
     workers: () => Response.json({ workers: [] }),
     scenes: () => Response.json({ scenes: [] }),
@@ -88,18 +89,18 @@ afterEach(() => {
 });
 
 const onOpen = vi.fn();
-function Details() {
-  const read = useTaskRead(task, 'owner');
+function Details({ activity }: { activity?: boolean }) {
+  const read = useTaskRead(task, 'owner', activity);
   return (
     <TaskDetails task={task} creatorId="owner" read={read} detail={useTaskDetail(read)} refused={false} onOpen={onOpen}>
       <a href="/g/g%201">Play</a>
     </TaskDetails>
   );
 }
-function show() {
+function show(activity?: boolean) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Details />
+      <Details activity={activity} />
     </QueryClientProvider>,
   );
   return screen.findByRole('region', { name: 'Task' });
@@ -141,6 +142,20 @@ it('keeps the requests right under the task’s own card', async () => {
   const waitsOn = await screen.findByRole('region', { name: 'Waits on' });
   const parts = [...waitsOn.parentElement!.children].map((part) => part.getAttribute('aria-label') ?? part.className);
   expect(parts.slice(0, 4)).toEqual(['Task', 'task-details-requests', 'Waits on', 'ticket-workflow']);
+});
+
+// #2955: the pictures a worker saves on the way, where the approved board has them.
+it('shows the worker’s pictures under the timeline, read with the scope of the window', async () => {
+  const at = new Date(Date.now() - 185_000).toISOString();
+  const lane = 'Tree clusters';
+  answers.stills = () =>
+    Response.json({ stills: [{ id: 's', at, lane, blobId: `sha256:${'d'.repeat(64)}` }], pending: 0 });
+  await show(true);
+  const picture = await screen.findByRole('img', { name: 'Tree clusters still' });
+  expect(picture.closest('figure')).toHaveTextContent('3 min agoTree clusters');
+  const pictures = screen.getByRole('region', { name: 'Visual updates' });
+  expect(screen.getByRole('region', { name: 'Task timeline' }).nextElementSibling).toBe(pictures);
+  expect(calls).toContainEqual(expect.stringContaining('/games/g%201/tickets/644/stills?activity=1'));
 });
 
 // Kevin 2026-12-22: "waits on" is only needed if the task "is blocked by a ticket"; finished work goes.

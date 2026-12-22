@@ -35,6 +35,13 @@ unchecked unless they were actually checked.
 
 Use `gm look shell --dist <dist> --out <shots> --scenario <name> --input 'key:ArrowLeft,wait:200,key:Space,wait:600' --mp4` to capture gameplay after input. Steps run once per viewport after the game is ready and any `--tap` menu journey. `tap:<x>:<y>` uses game-frame CSS coordinates; `wait:<ms>` waits in milliseconds. The play still (or ingame still after a menu journey) shows the resulting state, and the MP4 includes the sequence.
 
+## Progress stills
+
+When `OGM_STILLS_DIR` is set, save a still there after each visible step, with its real capture time and the lane it
+shows. The creator sees them in the task's window, newest first. Save only pictures of this ticket's own work,
+never a secret or another game. The files and the save command are in
+[worker-stills.md](https://github.com/its-everdred/open-game-maker/blob/main/docs/ops/worker-stills.md). These are not a review round.
+
 ## Verify
 
 Copy and answer every line of the binary visual checklist in `verification-gates.md` from the inspected sheet.

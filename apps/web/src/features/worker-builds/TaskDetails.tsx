@@ -21,6 +21,7 @@ import { eventLabel, TicketWorkflow } from './TicketWorkflow';
 import { useTaskOrder } from './useBuildOrder';
 import { useTaskWorkflow, type useTaskDetail, type TaskRead } from './useTaskReads';
 import { useWorkers } from './useWorkers';
+import { VisualUpdates } from './VisualUpdates';
 import './task-details.css';
 
 /**
@@ -71,7 +72,9 @@ export function TaskDetails({
       {refused && <p role="alert">Could not load requests.</p>}
       <div ref={layout?.setList} className="task-details-requests" />
       <RelatedTasks label="Waits on" tasks={waitsOn} {...related} />
-      <TicketWorkflow {...workflow} />
+      <TicketWorkflow {...workflow}>
+        {creatorId && <VisualUpdates path={read.path('stills')} scope={read.key} />}
+      </TicketWorkflow>
       <RelatedTasks label="Unblocks" tasks={unblocks} {...related} />
       {data && <TicketScenes gameId={gameId} ticket={ticket} />}
       {data && <TicketMedia media={data.media} />}

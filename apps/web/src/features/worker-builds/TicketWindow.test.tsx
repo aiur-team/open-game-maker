@@ -134,7 +134,7 @@ function show(wide: boolean, reviewVoice?: ReactNode, jobs?: ReturnType<typeof b
                                 },
                               ],
                             }
-                          : { reviews: [] };
+                          : { reviews: [], stills: [], pending: 0 };
       return Response.json(body, { headers: { 'x-ogm-user-id': 'owner' } });
     }),
   );

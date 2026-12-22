@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { GlassButton, GlassTaskSection } from '../../components/glass';
 import type { useTaskWorkflow } from './useTaskReads';
 import { hasWorkflow, WorkflowProgress } from './WorkflowProgress';
@@ -42,8 +43,14 @@ function TimelineLabel({ text }: { text: string }) {
   );
 }
 
-/** The task's workflow stages, when it has a workflow, then what happened to it, newest first. */
-export function TicketWorkflow({ stages, timeline, failed, retry }: ReturnType<typeof useTaskWorkflow>) {
+/** The task's workflow stages, when it has a workflow, then what happened to it, newest first, with its pictures. */
+export function TicketWorkflow({
+  stages,
+  timeline,
+  failed,
+  retry,
+  children,
+}: ReturnType<typeof useTaskWorkflow> & { children?: ReactNode }) {
   return (
     <div className="ticket-workflow">
       {hasWorkflow(stages) && <WorkflowProgress stages={stages!} />}
@@ -81,6 +88,7 @@ export function TicketWorkflow({ stages, timeline, failed, retry }: ReturnType<t
           </ol>
         )}
       </GlassTaskSection>
+      {children}
     </div>
   );
 }

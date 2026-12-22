@@ -73,7 +73,7 @@ it('opens the Task view outside messages with the board header and no Reviews co
                       },
                     ],
                   }
-                : { rounds: [], reviews: [], previews: [] };
+                : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -137,7 +137,7 @@ it('shows the task’s model and the default beside its messages on desktop', as
         });
       if (path.includes('/detail'))
         return Response.json({ title: 'Forest road', status: 'working', media: [], timeline: [] });
-      return Response.json({ messages: [], tasks: [], commands: [], rounds: [], reviews: [], previews: [] });
+      return Response.json({ tasks: [], commands: [], rounds: [], reviews: [], messages: [], stills: [], pending: 0 });
     }),
   );
   render(

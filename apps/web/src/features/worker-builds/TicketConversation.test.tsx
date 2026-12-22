@@ -227,7 +227,7 @@ it.each([undefined, 'ticket'] as const)('switches conversation tabs from %s', as
               ? { commands: [] }
               : path.includes('/previews')
                 ? { previews: [] }
-                : { rounds: [] };
+                : { rounds: [], stills: [], pending: 0 };
       return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
     }),
   );
@@ -273,7 +273,7 @@ it('opens a task’s past requests in line under its open ones', async () => {
             ? { reviews: [pastReview] }
             : path.includes('/commands')
               ? { commands: [] }
-              : { rounds: [], previews: [] };
+              : { rounds: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -309,7 +309,7 @@ it('still lists a task’s requests when the conversation service is unavailable
         ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
         : path.includes('/detail')
           ? detail
-          : { rounds: [], reviews: [], previews: [] };
+          : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 };
       return Response.json(body);
     }),
   );
@@ -356,7 +356,7 @@ it.each([
             ? { title: 'Build', status: 'working', media: [still], timeline: [] }
             : path.includes('/commands')
               ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
-              : { rounds: [], reviews: [], previews: [] },
+              : { rounds: [], reviews: [], previews: [], stills: [], pending: 0 },
       );
     }),
   );
@@ -440,7 +440,7 @@ it('keeps an unsent message when switching to Task and back', async () => {
           ? { messages: [] }
           : String(url).includes('/detail')
             ? detail
-            : { workflow: null, timeline: [] },
+            : { workflow: null, timeline: [], stills: [], pending: 0 },
       ),
     ),
   );
