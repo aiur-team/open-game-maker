@@ -115,18 +115,18 @@ describe('pack discovery', () => {
     const zeroPacks = await gm(['packs', 'search', '--setting', 'tavern', '--limit', '0', '--json'], { env });
     expect(zeroPacks.code, zeroPacks.err.join('\n')).toBe(0);
     expect(zeroPacks.out).toEqual([]);
-    const styleHit = await gm(['packs', 'search', '--style', 'isometric-2d', '--json'], { env });
+    const styleHit = await gm(['packs', 'search', '--style', 'chunky-low-poly', '--json'], { env });
     expect(styleHit.code, styleHit.err.join('\n')).toBe(0);
     expect(styleHit.out.map((line) => JSON.parse(line).id)).toContain(card.id);
     for (const [flag, value] of [
-      ['--style', 'pixel-art'],
+      ['--style', 'isometric-2d'],
       ['--setting', 'castle'],
     ] as const) {
       const result = await gm(['packs', 'search', flag, value, '--json'], { env });
       expect(result.code, result.err.join('\n')).toBe(0);
       expect(result.out.map((line) => JSON.parse(line).id)).not.toContain(card.id);
     }
-    const missed = await gm(['packs', 'search', '--camera', 'first-person', '--style', 'isometric-2d', '--json'], {
+    const missed = await gm(['packs', 'search', '--camera', 'first-person', '--style', 'chunky-low-poly', '--json'], {
       env,
     });
     expect(missed.out).toEqual([]);
@@ -210,7 +210,7 @@ describe('pack discovery', () => {
     const first = await gm(args, options);
     expect(first.code, first.err.join('\n')).toBe(0);
     const card = JSON.parse(await readFile(join(root, 'packs/test-view/collection.card.json'), 'utf8'));
-    expect(card.style_family).toBeUndefined();
+    expect(card.style_family).toBe('isometric-2d');
     expect(card.collection_info.drawn_view).toBe('iso');
     expect(
       JSON.parse(await readFile(join(root, 'packs/test-view/cards/sprite.card.json'), 'utf8')).sprite.drawn_view,
