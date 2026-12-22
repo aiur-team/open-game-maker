@@ -1,10 +1,10 @@
 import { expect, test, type Locator } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
+import { openReadyGame } from './support/ready-game';
 import { installFrameAssetApi, installGameApi } from './support/mock-game-api';
 import { artifactShot } from './support/artifact-shot';
 import { installMenuData } from './support/game-menu-data';
-import { openReadyGame } from './support/ready-game';
 
 test.use({ serviceWorkers: 'block' });
 
