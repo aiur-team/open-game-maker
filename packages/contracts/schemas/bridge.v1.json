@@ -793,6 +793,15 @@
                           "hash": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{64}$"
+                          },
+                          "fields": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 64
+                            },
+                            "additionalProperties": {}
                           }
                         },
                         "required": [
@@ -1480,6 +1489,19 @@
                     "hd2d"
                   ],
                   "additionalProperties": false
+                },
+                "fields": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "additionalProperties": {}
+                },
+                "try": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -5026,6 +5048,10 @@
                     "kind": {
                       "type": "string",
                       "const": "list"
+                    },
+                    "fields": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -6421,6 +6447,12 @@
                 },
                 "sceneLoading": {
                   "type": "boolean"
+                },
+                "sceneFields": {
+                  "type": "boolean"
+                },
+                "sceneTry": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -7084,6 +7116,11 @@
                     "ok": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "refused": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
                     }
                   },
                   "required": [

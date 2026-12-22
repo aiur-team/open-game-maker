@@ -23,7 +23,7 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
-  SceneHead,
+  SceneOpening,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
@@ -109,8 +109,8 @@ export type GameFrameController = FrameControls & {
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
-  /** Loads a saved scene in a game that implements the scene-loading hook. */
-  loadScene?(head: SceneHead): Promise<void>;
+  /** Opens a saved scene in a game with the hook. Resolves to why the game keeps it out of its pool, if it does. */
+  loadScene?(opening: SceneOpening): Promise<string | undefined>;
   editorArena?(update: ArenaUpdate): string | undefined;
   onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
   onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
