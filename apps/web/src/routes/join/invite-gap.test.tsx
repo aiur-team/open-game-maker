@@ -1,0 +1,126 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { api, ApiError } from '../../lib/api/client';
+import { WelcomeScreen } from '../welcome/route';
+import { JoinScreen } from './route';
+
+const session = vi.hoisted(() => ({ data: { user: { id: 'u-player' } }, isPending: false }));
+vi.mock('../../lib/api/session', () => ({ useSession: () => session }));
+vi.mock('../../lib/api/client', async (original) => ({
+  ...(await original<typeof import('../../lib/api/client')>()),
+  api: vi.fn(),
+}));
+
+const request = vi.mocked(api);
+const lost = new TypeError('Load failed');
+const away = new ApiError(502, '<html>');
+
+function Reopen() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  return (
+    <button type="button" onClick={() => void navigate(`${pathname}${search}`)}>
+      reopen
+    </button>
+  );
+}
+
+function open(address: string) {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[address]}>
+        <Routes>
+          <Route path="/welcome" element={<WelcomeScreen />} />
+          <Route path="/join/:inviteToken" element={<JoinScreen />} />
+          <Route path="/g/game-1" element={<h1>The game</h1>} />
+        </Routes>
+        <Reopen />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+const inTheGame = () => screen.queryByRole('heading', { name: 'The game' }) !== null;
+const letsIn = () => request.mockResolvedValue({ kind: 'play', gameId: 'game-1' });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  request.mockReset();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+// #3912: the invite is fine, so nobody may be sent away to ask for a new one.
+it.each([
+  ['an emailed invite', '/welcome?invite=token', lost],
+  ['an emailed invite, with the server away,', '/welcome?invite=token', away],
+  ['a room link', '/join/token', lost],
+  ['a room link, with the server away,', '/join/token', away],
+  ['a room code', '/join/1234', lost],
+])('opens %s by itself after a gap', async (_, address, failure) => {
+  request.mockRejectedValue(failure);
+  open(address);
+  // Nothing is said about a single lost request.
+  await wait(900);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  await wait(200);
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not open your invite.');
+  expect(document.body).not.toHaveTextContent('Ask for a new invite');
+
+  letsIn();
+  await wait(2_000);
+  expect(inTheGame()).toBe(true);
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('asks soon, then more slowly', async () => {
+  request.mockRejectedValue(lost);
+  open('/join/token');
+  await wait(46_000);
+  // At 0, 1, 3, 7, 15, 30 and 45 seconds.
+  expect(request).toHaveBeenCalledTimes(7);
+});
+
+it.each([
+  ['the person taps Try again', () => fireEvent.click(screen.getByRole('button', { name: 'Try again' }))],
+  ['the connection is back', () => ['offline', 'online'].forEach((name) => window.dispatchEvent(new Event(name)))],
+  ['the person is back at the page', () => window.dispatchEvent(new Event('visibilitychange'))],
+])('asks at once when %s', async (_, happens) => {
+  request.mockRejectedValue(lost);
+  open('/join/token');
+  await wait(20_000);
+  letsIn();
+  act(() => void happens());
+  await wait(10);
+  expect(inTheGame()).toBe(true);
+});
+
+it('asks again when the person opens a refused invite once more', async () => {
+  request.mockRejectedValue(new ApiError(410, { error: 'invite_gone' }));
+  open('/join/token');
+  await wait(60_000);
+  expect(screen.getByRole('status')).toHaveTextContent('Link expired or already used');
+  expect(request).toHaveBeenCalledTimes(1);
+
+  letsIn();
+  fireEvent.click(screen.getByRole('button', { name: 'reopen' }));
+  await wait(10);
+  expect(inTheGame()).toBe(true);
+});
+
+it('asks again when the person opens an invite once more that never got an answer', async () => {
+  request.mockReturnValue(new Promise(() => undefined));
+  open('/join/token');
+  await wait(10);
+  letsIn();
+  fireEvent.click(screen.getByRole('button', { name: 'reopen' }));
+  await wait(10);
+  expect(inTheGame()).toBe(true);
+  expect(request).toHaveBeenCalledTimes(2);
+});
