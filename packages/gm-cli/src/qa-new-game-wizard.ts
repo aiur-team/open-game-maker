@@ -82,7 +82,8 @@ export async function chooseGame(page: Page, origin: string, still: (name: strin
   const tracks = page.locator('.asset-browser-track');
   const firstTrack = tracks.getByRole('button', { name: /^Select /u, pressed: false }).first();
   await firstTrack.click(timeout);
-  await button('Allow the selection').click(timeout);
+  await button('Thumbs up on the selection').click(timeout);
+  await button('Apply to the selection').click(timeout);
   await tracks
     .getByRole('button', { name: /^Review .+, thumbs up$/u })
     .first()

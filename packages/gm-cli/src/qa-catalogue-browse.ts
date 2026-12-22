@@ -153,9 +153,9 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   await crumbs.getByRole('button', { name: 'Low Poly', exact: true }).waitFor({ timeout });
   await card(goblin).waitFor({ timeout });
   const before = await cards.evaluateAll(visibleAssetCount);
-  const filter = page.getByRole('button', { name: /^Filter by pack/ });
+  const filter = page.getByRole('button', { name: /^Filter/ });
   await filter.tap({ timeout });
-  const sheet = page.getByRole('dialog', { name: 'Filter by pack' });
+  const sheet = page.getByRole('dialog', { name: 'Filter' });
   await sheet.getByRole('checkbox', { name: goblin }).check({ timeout });
   const apply = sheet.getByRole('button', { name: 'Apply filters' });
   const filtered = await browse(lowPolyPath, () => apply.tap({ timeout }), { packs: [goblinId] });

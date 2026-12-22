@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
 
-test('loads font previews as their tiles enter view', async ({ page }) => {
+test('loads font previews as their rows enter view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
@@ -73,15 +73,15 @@ test('loads font previews as their tiles enter view', async ({ page }) => {
   await page.waitForTimeout(1_000);
   expect(requested.size).toBeLessThan(100);
   expect(requested.has('/api/catalog/assets/font-0120/media/source')).toBe(false);
-  const grid = picker.locator('.tiles');
+  const list = picker.locator('.fonts');
   expect(await page.locator('.ngf-body').evaluate((body) => body.scrollHeight > body.clientHeight)).toBe(true);
-  expect(await picker.locator('.ftile').count()).toBeLessThan(100);
-  await grid.scrollIntoViewIfNeeded();
+  expect(await picker.locator('.frow').count()).toBeLessThan(100);
+  await list.scrollIntoViewIfNeeded();
   for (let pageNumber = 0; pageNumber < 4; pageNumber++) {
     if (await picker.getByRole('button', { name: 'Font 0120', exact: true }).count()) break;
-    const prior = await picker.locator('.ftile').count();
+    const prior = await picker.locator('.frow').count();
     await picker.locator('[data-font-more]').scrollIntoViewIfNeeded();
-    await expect.poll(() => picker.locator('.ftile').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
+    await expect.poll(() => picker.locator('.frow').count(), { timeout: 20_000 }).toBeGreaterThan(prior);
   }
   await picker.getByRole('button', { name: 'Font 0120', exact: true }).scrollIntoViewIfNeeded();
   await expect.poll(() => requested.has('/api/catalog/assets/font-0120/media/source'), { timeout: 20_000 }).toBe(true);

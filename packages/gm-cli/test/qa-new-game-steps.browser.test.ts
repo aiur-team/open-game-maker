@@ -89,16 +89,19 @@ function sound() {
       track.className = 'asset-browser-track';
       const select = button('Select QA track', () => {
         select.setAttribute('aria-pressed', 'true');
-        allow.disabled = false;
+        thumb.disabled = false;
       });
       select.setAttribute('aria-pressed', 'false');
       track.append(select);
       root.append(track);
-      const allow = button('Allow the selection', () => {
+      const thumb = button('Thumbs up on the selection', () => {
+        apply.disabled = false;
+      });
+      const apply = button('Apply to the selection', () => {
         track.append(button('Review QA track, thumbs up', () => {}));
         next.disabled = false;
       });
-      allow.disabled = true;
+      thumb.disabled = apply.disabled = true;
       const next = button('Next', fonts);
       next.disabled = true;
     });
