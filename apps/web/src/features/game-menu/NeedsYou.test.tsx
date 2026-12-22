@@ -52,7 +52,6 @@ it('shows the age of a round beside its question', () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -91,13 +90,6 @@ it('keeps requests and past verdicts scoped to this conversation', () => {
       directCommands={[]}
       sessions={[]}
       scopeContext={{ gameId: 'g1', ticket: '1', title: 'Road' }}
-      sections={
-        new Map([
-          ['g1:1', { part: 'World', section: 'Looks' }],
-          ['g1:2', { part: 'Characters', section: 'Looks' }],
-          ['g2:1', { part: 'World', section: 'Looks' }],
-        ])
-      }
       history={[
         { id: 'old', title: 'Earlier road', choice: 'Picked Golden path', summary: 'Approved · Round 1', at: '' },
       ]}
@@ -110,7 +102,6 @@ it('keeps requests and past verdicts scoped to this conversation', () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -151,7 +142,6 @@ it('dismisses and restores a voice session', async () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -186,7 +176,6 @@ it('shows a new voice session when its question snapshot changes', async () => {
     readOnlyReviewGames: [],
     error: false,
     incomplete: false,
-    onDecision: vi.fn(),
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} />);
@@ -225,7 +214,6 @@ it('dismisses and restores a standalone command', async () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -250,7 +238,6 @@ it('dismisses a round by swiping and restores it on undo', async () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -281,7 +268,6 @@ it('opens grouped reviews from the counted menu entry', async () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );
@@ -317,7 +303,6 @@ it('returns focus to Back if the selected review disappears', () => {
     readOnlyReviewGames: [],
     error: false,
     incomplete: false,
-    onDecision: vi.fn(),
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} targets={[{ source: 'core', ticket: '42', title: 'Menu prototype' }]} />);
@@ -337,7 +322,6 @@ it('opens audio-only choices in the review player', () => {
     ticket: null,
     options: [{ id: 'a', label: 'A', audio: { url: '/voice.mp3' } }],
   } as unknown as CreatorCommand;
-  const onDecision = vi.fn();
   render(
     <NeedsYou
       workers={[]}
@@ -351,14 +335,12 @@ it('opens audio-only choices in the review player', () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={onDecision}
       onQuestions={vi.fn()}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Voice choices/ }));
   expect(screen.getByText('Opened Voice choices')).toBeVisible();
-  expect(onDecision).not.toHaveBeenCalled();
 });
 
 it('opens ordinary creator questions using the shared review inset', () => {
@@ -371,7 +353,6 @@ it('opens ordinary creator questions using the shared review inset', () => {
     ticket: null,
     options: [{ id: 'a', label: 'A' }],
   } as unknown as CreatorCommand;
-  const onDecision = vi.fn();
   render(
     <NeedsYou
       workers={[]}
@@ -385,13 +366,11 @@ it('opens ordinary creator questions using the shared review inset', () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={onDecision}
       onQuestions={vi.fn()}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: /Requests, 1 open/ }));
   fireEvent.click(screen.getByRole('button', { name: /^Question/ }));
-  expect(onDecision).not.toHaveBeenCalled();
   expect(screen.getByText('Opened Question')).toBeVisible();
 });
 
@@ -406,7 +385,6 @@ it('opens a text question omitted from the direct feed while keeping other games
     text_only: true,
     options: [{ id: 'a', label: 'A' }],
   } as unknown as CreatorCommand;
-  const onDecision = vi.fn();
   const props = {
     workers: [],
     reviews: [],
@@ -418,7 +396,6 @@ it('opens a text question omitted from the direct feed while keeping other games
     gameTitles: new Map([['g1', 'Blobs']]),
     error: false,
     incomplete: false,
-    onDecision,
     onQuestions: vi.fn(),
   };
   const view = render(<NeedsYou {...props} readOnlyReviewGames={[]} />);
@@ -427,16 +404,13 @@ it('opens a text question omitted from the direct feed while keeping other games
     'data-decision-pending',
   );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
-  expect(onDecision).not.toHaveBeenCalled();
   expect(screen.getByText('Opened Queued question')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
-  onDecision.mockClear();
   view.rerender(<NeedsYou {...props} readOnlyReviewGames={['g1']} />);
   expect(screen.getByRole('button', { name: /^Queued question/ }).closest('.task-card')).not.toHaveAttribute(
     'data-decision-pending',
   );
   fireEvent.click(screen.getByRole('button', { name: /^Queued question/ }));
-  expect(onDecision).not.toHaveBeenCalled();
 });
 
 // #3365 (Kevin 2026-12-20): Tasks shows the list only; the Executor chat is no longer folded under it.
@@ -454,7 +428,6 @@ it('shows the tasks list without any Executor bar', () => {
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
     />,
   );

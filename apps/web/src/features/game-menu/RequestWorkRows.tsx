@@ -11,6 +11,7 @@ import { useNearViewport } from '../../lib/useNearViewport';
 import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { PastTicket } from '../worker-builds/usePastTickets';
+import { workerStatus } from '../worker-builds/worker-status';
 import type { TaskScope, TaskContext } from './taskScopes';
 import type { ReviewCard } from './model';
 import { reviewAge } from './review-age';
@@ -20,6 +21,8 @@ import { useTaskImages } from './useTaskImages';
 
 type Task = { key: string; gameId: string; ticket: string; title: string };
 type PastTask = Task & { outcome: string; note?: string };
+type TaskStatus = ReturnType<typeof workerStatus>;
+const DONE: TaskStatus = { tone: 'done', label: 'Done' };
 
 function workerTask({ ticket: key, title }: WorkerBuild): Task {
   const split = key.lastIndexOf(':');
@@ -103,7 +106,7 @@ export function RequestWorkRows({
         image={images[index]}
         look={looks[index]}
         percent={worker.percent}
-        state={worker.percent === 100 ? 'Done' : 'Working'}
+        status={worker.percent === 100 ? DONE : workerStatus(worker.state)}
         detail={detail(task, worker.last)}
         waiting={scope === 'all' ? 0 : requests.length}
         onOpen={setConversation}
@@ -151,7 +154,7 @@ function TaskRow({
   image,
   look,
   percent,
-  state,
+  status,
   detail,
   waiting = 0,
   rowRef,
@@ -161,14 +164,12 @@ function TaskRow({
   image?: string | null;
   look?: PlaceholderLook;
   percent?: number | null;
-  /** Done, Working, or how it closed. */
-  state: string;
+  status: TaskStatus;
   detail?: string;
   waiting?: number;
   rowRef?: Ref<HTMLSpanElement>;
   onOpen(target: ConversationTarget): void;
 }) {
-  const tone = state === 'Done' ? 'done' : state === 'Working' ? 'work' : 'wait';
   return (
     <GlassWorkCard
       variant="activity"
@@ -180,8 +181,8 @@ function TaskRow({
       progress={percent}
       progressTone={percent === 100 ? 'done' : 'work'}
       status={
-        <GlassStatus ref={rowRef} tone={tone}>
-          {state}
+        <GlassStatus ref={rowRef} tone={status.tone}>
+          {status.label}
         </GlassStatus>
       }
       detail={detail}
@@ -219,7 +220,7 @@ function PastTaskRow({
       image={(image && !image.clip ? image.url : undefined) ?? cover}
       look={look}
       percent={done ? 100 : undefined}
-      state={done ? 'Done' : task.outcome}
+      status={done ? DONE : { tone: 'wait', label: task.outcome }}
       detail={detail}
       onOpen={onOpen}
     />

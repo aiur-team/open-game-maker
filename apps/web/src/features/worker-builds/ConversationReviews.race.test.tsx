@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError } from '../../lib/api/client';
 import { ConversationReviews } from './ConversationReviews';
 import { command } from './command-review-fixture';
+import { ReviewLayoutContext, useTicketReviewLayout } from './TicketReviewLayout';
 import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey } from './useAnsweredReviews';
 import { clearHistorySending, historySendScope, useHistorySending } from './useHistorySending';
 
@@ -164,6 +165,37 @@ it('keeps the draft open and sends the refreshed decision version', async () => 
       { command: { version: 3 }, review: { notes: 'Keep this note' } },
     ]),
   );
+});
+
+// The requests are read again every 30 seconds. A newer version must not swap or fold the one the creator is looking at.
+it.each(['chat', 'ticket'] as const)('keeps the opened request open at its newer version (%s)', async (tab) => {
+  const doors = { ...command, command_id: 'c2', decision_id: 'd2', question: 'Which doors?' };
+  let commands = [command, doors];
+  api.mockImplementation((path: string) =>
+    path.includes('/commands') ? { commands } : path.includes('/reviews') ? { reviews: [] } : { rounds: [] },
+  );
+  function Window() {
+    const layout = useTicketReviewLayout(tab, () => {});
+    return (
+      <ReviewLayoutContext.Provider value={layout}>
+        <ConversationReviews gameId="g" ticket="12" creatorId="owner" />
+        <div ref={layout.setList} />
+        <div ref={layout.setDock} />
+      </ReviewLayoutContext.Provider>
+    );
+  }
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <Window />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Open request: Which doors?' }));
+  expect(screen.getByRole('article', { name: 'Which doors?' })).toBeVisible();
+  commands = [command, { ...doors, version: 3 }];
+  await act(() => client.refetchQueries({ queryKey: ['conversation-commands', 'owner', 'g'] }));
+  await waitFor(() => expect(client.getQueryData(['conversation-commands', 'owner', 'g'])).toEqual({ commands }));
+  expect(screen.getByRole('article', { name: 'Which doors?' })).toBeVisible();
 });
 
 it('releases both send locks when a history review fails and can be retried', async () => {

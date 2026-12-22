@@ -14,7 +14,7 @@ vi.mock('../worker-builds/usePastTickets', () => ({
 }));
 vi.mock('../worker-builds/useWorkerReviews', () => ({ useWorkerReviews: () => ({ reviews: [] }) }));
 vi.mock('../worker-builds/useWorkers', () => ({ useWorkers: () => ({ workers: [] }) }));
-vi.mock('./useTaskScopeData', () => ({ useTaskScopeData: () => ({ history: [], retryOrders: vi.fn() }) }));
+vi.mock('./useTaskScopeData', () => ({ useTaskScopeData: () => ({ history: [] }) }));
 vi.mock('./useTaskImages', () => ({ useTaskImages: () => new Map() }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 

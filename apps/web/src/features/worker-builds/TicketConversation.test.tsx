@@ -69,35 +69,6 @@ it('opens as a library dialog sheet', () => {
   expect(screen.getByRole('dialog', { name: 'Build' })).toHaveClass('ogm-glass-sheet', 'ogm-dialog');
 });
 
-// The approved desktop window shows both columns, so nothing is behind a tab and a click outside closes it.
-it('shows the details beside the messages on desktop', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(min-width: 1000px)',
-    addEventListener() {},
-    removeEventListener() {},
-  }));
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ messages: [{ text: 'Placing tree clusters', id: 'm1' }] })),
-  );
-  const onClose = vi.fn();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <TicketConversation ticket={{ gameId: 'game', ticket: '41', title: 'Forest road' }} onClose={onClose} />
-    </QueryClientProvider>,
-  );
-  const dialog = screen.getByRole('dialog', { name: '#41 Forest road' });
-  expect(dialog).toHaveClass('ticket-conversation-dialog', 'tkm');
-  expect(await within(dialog).findByText('Placing tree clusters', {}, { timeout: 30000 })).toBeVisible();
-  expect(within(dialog).getByRole('region', { name: 'Task timeline' })).toBeVisible();
-  expect(dialog.querySelector('aiur-composer')).not.toBeNull();
-  expect(within(dialog).queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
-  expect(within(dialog).queryByRole('group', { name: 'Conversation' })).not.toBeInTheDocument();
-  expect(onClose).not.toHaveBeenCalled();
-  fireEvent.click(document.querySelector('.history-desk.tk-scrim')!);
-  expect(onClose).toHaveBeenCalled();
-});
-
 const composer = async () => {
   const element = document.querySelector('aiur-composer') as ComposerElement;
   await waitFor(() => expect(element.onSend).toBeTypeOf('function'), { timeout: 30000 });

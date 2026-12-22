@@ -5,7 +5,7 @@ import { isOriginal } from './review-matrix-rows';
 import { reviewAge } from '../game-menu/review-age';
 import { TaskThumbnail } from '../game-menu/ReviewThumbnail';
 import { ConversationReviewRows } from './ConversationReviewRows';
-import { isOpenReview, reviewRowKey } from './review-row-key';
+import { isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
 import type { ComponentProps } from 'react';
 
@@ -79,9 +79,18 @@ export function TicketRequestList(rows: Rows) {
           attention
           rows={open.map((entry) => {
             const key = reviewRowKey(entry);
-            return !chatting && layout.expandedList === key
+            return !chatting && sameRequestKey(layout.expandedList, key)
               ? { key, open: true, node: listRow(entry) }
-              : { key, node: <RequestRow entry={entry} rounds={rows.rounds} active={chatting && key === activeKey} /> };
+              : {
+                  key,
+                  node: (
+                    <RequestRow
+                      entry={entry}
+                      rounds={rows.rounds}
+                      active={chatting && sameRequestKey(activeKey, key)}
+                    />
+                  ),
+                };
           })}
         />
       </GlassTaskSection>

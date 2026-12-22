@@ -8,6 +8,7 @@ import { afterAll, expect, it, vi } from 'vitest';
 import { ReportReview } from '../../features/commands-inbox/ReportReview';
 import { ResourceGames } from '../../features/energy/ResourceGames';
 import { EditMenuTaskRows } from '../../features/game-menu/EditMenuTaskRows';
+import { reviewCards } from '../../features/game-menu/model';
 import { ReviewCommandCard } from '../../features/worker-builds/ReviewCommandCard';
 
 /* Where production differs from a test: the app host answers 404 for every picture, the asset host has them (#3724). */
@@ -94,4 +95,9 @@ it.each<[string, number, () => ReactNode]>([
     expect(new URL(image.src).origin).toBe('https://assets.example.test');
     expect(image.crossOrigin).toBe('anonymous');
   }
+});
+
+it('gives a task’s row the picture of its request on the asset host', () => {
+  const [card] = reviewCards([], [command as CreatorCommand], []);
+  expect(new URL(card!.image!).origin).toBe('https://assets.example.test');
 });

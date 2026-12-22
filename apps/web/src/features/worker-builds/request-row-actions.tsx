@@ -38,7 +38,7 @@ export function requestRowActions({
   current,
   busy,
   onClose,
-  setConversation,
+  onShowInChat,
 }: {
   inline?: boolean;
   allGames?: boolean;
@@ -46,18 +46,18 @@ export function requestRowActions({
   current?: WorkerReview;
   busy: boolean;
   onClose(): void;
-  setConversation(value: ConversationTarget): void;
+  onShowInChat?(target: ConversationTarget): void;
 }) {
   const showConversation = () => {
     if (command?.ticket) {
-      setConversation({
+      onShowInChat?.({
         ...('source' in command ? { source: 'core' as const, daemon: command.daemon } : { gameId: command.game_id }),
         ticket: command.ticket,
         title: command.title,
         reviewKey: `command:${command.command_id}:${command.decision_id}:${command.version}`,
       });
     } else if (current) {
-      setConversation({
+      onShowInChat?.({
         ...reviewConversation(current),
         reviewKey: workerReviewKey(current),
       });

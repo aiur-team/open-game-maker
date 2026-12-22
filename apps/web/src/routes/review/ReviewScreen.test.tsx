@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { markSent } from '../../features/commands-inbox/drafts';
+import { rememberScopedAnswer } from '../../features/worker-builds/useAnsweredReviews';
 import { command, state, voice, renderScreen, screenRoute } from './ReviewScreen.test.fixture';
 
 describe('the decision screen with voice', () => {
@@ -72,4 +73,76 @@ describe('the decision screen with voice', () => {
     expect(screen.getByRole('heading', { name: 'Saved' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
   });
+});
+
+describe('the chat opened from the decision screen', () => {
+  const creatorCommand = { ...command, game_id: 'g_1', game_title: 'Blobs' };
+  afterEach(() => sessionStorage.clear());
+  async function openChat() {
+    voice.availability = 'unavailable';
+    const view = renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: 'Show in chat' }));
+    const chat = await screen.findByRole('dialog', { name: 'Pick a hero' });
+    return {
+      chat,
+      close: () => fireEvent.click(within(chat).getByRole('button', { name: 'Back' })),
+      leaveTheOpenList() {
+        state.commands = [];
+        view.rerender(screenRoute());
+      },
+    };
+  }
+
+  // The creator may still be reading the thread or writing there when the answer lands.
+  it('stays open after the decision is answered in it, then the screen says Saved', async () => {
+    const { chat, close, leaveTheOpenList } = await openChat();
+    act(() =>
+      rememberScopedAnswer('u_1', undefined, creatorCommand, {
+        likes: ['theme'],
+        dislikes: [],
+        choice: 'Picked Theme',
+      }),
+    );
+    leaveTheOpenList();
+    expect(chat).toBeInTheDocument();
+    close();
+    expect(screen.getByRole('heading', { name: 'Saved' })).toBeVisible();
+    expect(screen.getByText('Theme', { selector: '.ogm-status-done' })).toBeVisible();
+  });
+
+  it('goes back to the change being made when nothing was answered in the chat', async () => {
+    rememberScopedAnswer('u_1', undefined, creatorCommand, { likes: ['theme'], dislikes: [], choice: 'Picked Theme' });
+    markSent(command);
+    voice.availability = 'unavailable';
+    renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    fireEvent.click(screen.getByRole('button', { name: 'Show in chat' }));
+    const chat = await screen.findByRole('dialog', { name: 'Pick a hero' });
+    fireEvent.click(within(chat).getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('button', { name: 'Choose' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Saved' })).toBeNull();
+  });
+
+  it('does not call a decision saved that was only withdrawn', async () => {
+    const { chat, close, leaveTheOpenList } = await openChat();
+    leaveTheOpenList();
+    expect(chat).toBeInTheDocument();
+    close();
+    expect(screen.queryByRole('heading', { name: 'Saved' })).toBeNull();
+    expect(screen.getByText('Nothing to review here.')).toBeVisible();
+  });
+});
+
+// "Skip" on picture questions led to the next one; the arrows do that on every question now.
+it('leads to the other questions without an answer', () => {
+  state.commands = [
+    command,
+    { ...command, command_id: 'cp_2', decision_id: 'd_2', title: 'Pick a sky', review_number: 2 },
+  ];
+  renderScreen();
+  fireEvent.click(screen.getByRole('link', { name: 'Next question' }));
+  expect(screen.getByRole('heading', { name: 'Pick a sky' })).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'Previous question' }));
+  expect(screen.getByRole('heading', { name: 'Pick a hero' })).toBeVisible();
 });

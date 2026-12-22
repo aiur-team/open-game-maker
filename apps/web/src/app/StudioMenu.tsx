@@ -701,10 +701,6 @@ export function StudioMenu() {
       menuBadge={badge}
       directCommands={taskFeedRows(taskFeed.tasks).decisions}
       readOnlyReviewGames={readOnlyReviewGames}
-      onDecision={(command, scopedKeys) => {
-        closeTaskMenuOnPhone(trigger, close);
-        if (creatorId) setDeck(taskDecisionDeck(creatorId, session?.session?.id, command, gameId, scopedKeys));
-      }}
       onQuestions={(session) => {
         closeTaskMenuOnPhone(trigger, close);
         if (creatorId) setQuestions({ creatorId, session });

@@ -56,7 +56,7 @@ function reviewMedia(
     const poster = command?.options.find(
       (option) => option.media?.poster && (candidates.length === 1 || apiResourceUrl(option.media.url) === image),
     )?.media?.poster;
-    if (poster) return { image: poster, ...(at ? { imageAt: at } : {}) };
+    if (poster) return { image: apiResourceUrl(poster), ...(at ? { imageAt: at } : {}) };
   }
   return {
     image,
@@ -84,9 +84,9 @@ function commandImage(command: ReviewCommand): { image?: string; imageKind?: 'cl
   const media = option?.media;
   if (!media) return {};
   const at = option?.meta?.created_at ?? command.opened_at;
-  if (media.poster) return { image: media.poster, ...(at ? { imageAt: at } : {}) };
+  if (media.poster) return { image: apiResourceUrl(media.poster), ...(at ? { imageAt: at } : {}) };
   return {
-    image: media.url,
+    image: apiResourceUrl(media.url),
     ...(media.kind === 'video' ? { imageKind: 'clip' as const } : {}),
     ...(at ? { imageAt: at } : {}),
   };

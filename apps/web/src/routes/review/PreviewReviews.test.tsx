@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
@@ -48,6 +48,29 @@ it('sends checked re-review with a standalone approval without a note', async ()
       json: { buildId, verdict: 'looks right', reReview: true },
     }),
   );
+});
+
+it('sends a thumbs down on a build in words, since its answer has no such verdict', async () => {
+  frame.mount.mockImplementation(() => ({ dispose: frame.dispose }));
+  const buildId = 'preview-00000000-0000-0000-0000-000000000000';
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreviewCard gameId="g" preview={{ ticket: '12', buildId, createdAt: '2026-01-01' }} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Playable build' }));
+  fireEvent.click(screen.getByRole('button', { name: 'A, thumbs down' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith('/games/g/previews/12/answer', {
+      method: 'POST',
+      reauthenticate: true,
+      json: { buildId, verdict: 'needs work', note: 'Playable build: Thumbs down', reReview: false },
+    }),
+  );
+  // The creator reads back their own answer, not the word it travelled as.
+  expect(within(await screen.findByText(/Saved ·/u)).getByRole('img', { name: 'Thumbs down' })).toBeVisible();
 });
 
 it('remounts the playable preview when a pending delivery changes the controls', async () => {

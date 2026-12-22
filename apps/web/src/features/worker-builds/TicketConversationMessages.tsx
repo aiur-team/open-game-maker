@@ -18,7 +18,7 @@ import { readSessionCommands, rememberScopedAnswer, scopedAnswerKey, type SentRe
 import { GlassReplyButton, GlassReplyMessage, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
 import { decodeReply, plainWords } from './ticket-reply';
-import { commandReviewKey } from './review-row-key';
+import { commandReviewKey, sameRequestKey } from './review-row-key';
 import { decisionIdentity, historySendScope, sameDecision, useHistorySending, withSending } from './useHistorySending';
 
 export type TicketMessage = {
@@ -85,7 +85,7 @@ export function CoreMessages({
     (command) => sending.some((held) => sameDecision(held, command)) || !isAnswered(command),
   );
   const visible = pending.filter((command) => !isAnswered(command));
-  const active = visible.find((command) => commandReviewKey(command) === layout?.activeKey) ?? visible[0];
+  const active = visible.find((command) => sameRequestKey(layout?.activeKey, commandReviewKey(command))) ?? visible[0];
   const setCount = layout?.setRequestCount;
   useEffect(() => {
     setCount?.(visible.length);

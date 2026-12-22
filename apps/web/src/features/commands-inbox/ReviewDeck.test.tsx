@@ -83,3 +83,14 @@ it('opens the picture viewer, steps to the next option, and retains the draft af
   expect(within(viewer).getByRole('button', { name: 'B, thumbs down' })).toHaveAttribute('aria-pressed', 'true');
   expect(within(viewer).getByRole('textbox', { name: 'Note on B' })).toHaveValue('Too tight');
 });
+
+// The server keeps a note only with its option's vote, so this one must wait in the tab.
+it('keeps a picture’s note without a vote when the creator comes back to the question', () => {
+  const { unmount } = renderDeck();
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Wide bend' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note on A' }), { target: { value: 'Moss on the wall' } });
+  unmount();
+  renderDeck();
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Wide bend' }));
+  expect(screen.getByRole('textbox', { name: 'Note on A' })).toHaveValue('Moss on the wall');
+});

@@ -69,9 +69,6 @@ export function useTaskListData(input: Input) {
   const past = usePastTickets(listOpen ? pastGames(activeScope, input.ownedGames, context) : [], input.creatorId);
   const canReadLedger = Boolean(input.commandPrincipal && !input.taskFeed.denied);
   const scope = useTaskScopeData(
-    activeScope === 'chat'
-      ? []
-      : [...new Set(visibleTickets.map((ticket) => ticket.gameId).filter((gameId) => permitted.has(gameId)))],
     activeScope === 'chat' ? context : undefined,
     input.creatorId,
     listOpen,
@@ -101,7 +98,6 @@ export function useTaskListData(input: Input) {
       sessions: [],
       entryGameId: input.gameId,
       scopeContext: context,
-      sections: scope.sections,
       taskImages,
       history: scope.history,
       historyLoading: scope.historyLoading,
@@ -113,10 +109,9 @@ export function useTaskListData(input: Input) {
       canReadLedger,
       onScopeChange: setActiveScope,
       onVisibleTicketsChange: setVisibleTickets,
-      error: input.error || scope.orderError || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
+      error: input.error || Boolean(needsOther && (otherWorkers.error || otherReviews.error)),
       incomplete: input.incomplete || Boolean(needsOther && (otherWorkers.loading || otherReviews.loading)),
       onRetry: () => {
-        scope.retryOrders();
         for (const key of [
           'tasks',
           'game-workers',

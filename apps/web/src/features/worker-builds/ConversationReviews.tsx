@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { TicketRequestList } from './TicketRequestList';
-import { commandReviewKey, isOpenReview, reviewRowKey } from './review-row-key';
+import { commandReviewKey, isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
 import { useReviewLayout } from './TicketReviewLayout';
 import { useQuery } from '@tanstack/react-query';
 import type { CommandReviewEntry, GameCommand, GameCommandsPage } from '@ogm/contracts';
@@ -299,7 +299,7 @@ function ReviewRowsDisplay({
   const layout = useReviewLayout();
   const entries = rows.entries.filter((entry) => entry.kind !== 'command' || !entry.hidden);
   const visibleOpen = entries.filter(isOpenReview);
-  const active = visibleOpen.find((entry) => reviewRowKey(entry) === layout?.activeKey) ?? visibleOpen[0];
+  const active = visibleOpen.find((entry) => sameRequestKey(layout?.activeKey, reviewRowKey(entry))) ?? visibleOpen[0];
   const setCount = layout?.setRequestCount;
   useEffect(() => {
     setCount?.(visibleOpen.length);

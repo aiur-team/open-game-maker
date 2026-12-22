@@ -5,7 +5,7 @@ import { GlassReviewOutcome, ReviewGlyph } from '../../components/glass/GlassRev
 import { RequestChatButton } from './request-row-actions';
 import { GlassReplyButton } from '../../components/glass/GlassReviewThread';
 import { useReviewLayout } from './TicketReviewLayout';
-import { reviewRowKey } from './review-row-key';
+import { isOpenReview, reviewRowKey, sameRequestKey } from './review-row-key';
 import { RoundCard, type Round } from '../../routes/review/RoundReviews';
 import { PreviewCard } from '../../routes/review/PreviewReviews';
 import type { PreviewChange, TaskHistoryItem } from '../game-menu/taskHistory';
@@ -211,7 +211,8 @@ function ConversationReviewRow({
     decisionId ? rounds.find((round) => round.decisionIds?.includes(decisionId)) : undefined;
   const rowKey = reviewRowKey(entry);
   const inList = mode === 'list';
-  const expanded = layout && (inList ? layout.expandedList : layout.expandedPast) === rowKey;
+  const openKey = inList ? layout?.expandedList : layout?.expandedPast;
+  const expanded = isOpenReview(entry) ? sameRequestKey(openKey, rowKey) : openKey === rowKey;
   const toggle =
     layout && mode !== 'dock'
       ? () => {

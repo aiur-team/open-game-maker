@@ -14,6 +14,8 @@ type RequestListProps = {
   groups: TaskGroup[];
   scope: TaskScope;
   selected?: ReviewCard;
+  /** The key the request was opened under, which keeps its card in place when that changes. */
+  openKey?: string;
   isReport: boolean;
   detail: ReactNode;
   /** Shown when nothing waits on the creator. */
@@ -32,6 +34,7 @@ export function RequestListRows({
   groups,
   scope,
   selected,
+  openKey,
   isReport,
   detail,
   empty,
@@ -46,7 +49,7 @@ export function RequestListRows({
 }: RequestListProps & { past: NonNullable<ComponentProps<typeof GlassTaskSection>['past']> }) {
   // The opened request stands in for its row.
   const row = (key: string, node: ReactNode): GlassTaskListRow =>
-    !isReport && selected?.key === key ? { key, open: true, node: detail } : { key, node };
+    !isReport && selected?.key === key ? { key: openKey ?? key, open: true, node: detail } : { key, node };
   const waiting = (group: TaskGroup) => [
     ...groupReviews(group.cards).map((card) =>
       row(

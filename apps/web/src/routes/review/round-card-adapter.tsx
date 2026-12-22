@@ -1,5 +1,10 @@
 import { blobUrl } from '../../lib/blob-url';
-import type { ReviewCardDraft, ReviewCardItem } from '../../features/worker-builds/ReviewCard';
+import type { ReviewVerdict } from '../../components/glass/GlassReviewCard';
+import {
+  reviewOutcome,
+  type ReviewCardDraft,
+  type ReviewCardItem,
+} from '../../features/worker-builds/review-card-model';
 import type { Round } from './RoundReviews';
 import { MediaMeta } from '../../features/worker-builds/MediaMeta';
 
@@ -17,26 +22,36 @@ export function roundCardItems(media: readonly Round['media'][number][]): Review
   });
 }
 
-/** Legacy rounds store a round verdict plus the creator's notes. Keep the item feedback in that note. */
-export function legacyRoundAnswer(draft: ReviewCardDraft, items: readonly ReviewCardItem[]) {
-  const votes = Object.values(draft.votes);
-  const verdict =
-    votes.includes('changes') ||
-    (!votes.length && (draft.note.trim() || Object.values(draft.notes).some((note) => note.trim())))
-      ? 'needs_work'
-      : votes.includes('up')
-        ? 'approved'
-        : 'kill';
+const VOTE = { up: 'Thumbs up', down: 'Thumbs down', changes: 'Needs changes' } as const;
+const SAYS = { approved: 'up', kill: 'down', needs_work: 'changes' } as const;
+export const OUTCOME_CHOICE = { up: 'Approved', down: 'Thumbs down', changes: 'Needs changes' } as const;
+
+/**
+ * Legacy rounds store one verdict for all their pictures, so the note says what each picture got whenever the verdict
+ * alone doesn't. A thumbs down is never "needs changes" (Kevin 2026-12-20): that version never ships and isn't
+ * reworked. It ends the round only when it is all the creator said and the request offers that as an answer.
+ */
+export function legacyRoundAnswer(
+  draft: ReviewCardDraft,
+  items: readonly ReviewCardItem[],
+  options: readonly { id: string }[] = [],
+) {
+  const pictures = items.filter(({ original }) => !original);
+  const all = (vote: ReviewVerdict) => pictures.every(({ id }) => draft.votes[id] === vote);
+  const outcome = reviewOutcome(draft) ?? 'changes';
+  const stops = outcome === 'down' && all('down') && !draft.again && options.some(({ id }) => id === 'kill');
+  const verdict = outcome === 'up' ? 'approved' : stops ? 'kill' : 'needs_work';
+  const typed = [draft.note, ...Object.values(draft.notes)].some((note) => note.trim());
+  // The server turns an approval with a note into a change request, so a plain one must not carry words.
+  const plain = all(SAYS[verdict]) && !(verdict === 'approved' && typed);
   const itemNotes = items.flatMap((item) => {
     const vote = draft.votes[item.id];
-    const note = draft.notes[item.id]?.trim();
-    if (!note && (items.filter(({ original }) => !original).length === 1 || !vote)) return [];
-    return [
-      `${item.label}: ${[vote === 'up' ? 'Thumbs up' : vote === 'down' ? 'Thumbs down' : vote === 'changes' ? 'Needs changes' : '', note].filter(Boolean).join(' · ')}`,
-    ];
+    const words = [!plain && vote && VOTE[vote], draft.notes[item.id]?.trim()].filter(Boolean);
+    return words.length ? [`${item.label}: ${words.join(' · ')}`] : [];
   });
   return {
     verdict,
+    outcome,
     note: [draft.note.trim(), ...itemNotes].filter(Boolean).join('\n'),
     reReview: draft.again,
   } as const;

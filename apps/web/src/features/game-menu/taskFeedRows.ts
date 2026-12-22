@@ -1,6 +1,6 @@
 import type { CreatorCommand, QuestionSession, TaskIdentity, TaskItem } from '@ogm/contracts/browser';
 import { commandSource, isRoundVerdictCommand, type ReviewCommand } from '../worker-builds/review-command';
-import type { TaskContext } from './taskScopes';
+import { taskCardGame } from './taskScopes';
 import type { ReviewCard } from './model';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
 
@@ -20,12 +20,25 @@ export function taskCardMatches(card: ReviewCard, initial: string): boolean {
       card.review.kind !== 'standalone-preview' &&
       matches(`${card.review.gameId}:${card.review.kind}:${card.review.round.id}`, initial),
     ) ||
+    ('review' in card && card.review.kind !== 'round' && card.review.preview.buildId === initial) ||
     Boolean(
       'command' in card &&
       card.command.review_round_id &&
       matches(`${commandSource(card.command)}:${card.command.review_round_id}`, initial),
     )
   );
+}
+/** A request's key changes once its round, its build or its decision has loaded; what it asks about doesn't. */
+export function sameRequest(card: ReviewCard, other: ReviewCard): boolean {
+  const { review, command } = { review: undefined, command: undefined, ...other };
+  const ids = [
+    other.key,
+    review?.taskCommand?.decision_id,
+    review && review.kind !== 'standalone-preview' ? review.round.id : undefined,
+    review && review.kind !== 'round' ? review.preview.buildId : undefined,
+    command?.review_round_id,
+  ];
+  return taskCardGame(card) === taskCardGame(other) && ids.some((id) => id && taskCardMatches(card, id));
 }
 export function taskDecisionMatches(command: CreatorCommand, initial: string): boolean {
   return (
@@ -86,22 +99,4 @@ export function taskFeedRows(
 
 export function taskQuestionSession(command: CreatorCommand): QuestionSession | undefined {
   return (command as TaskQuestion).taskQuestionSession;
-}
-
-export function openTaskDecision(
-  command: CreatorCommand,
-  onQuestions: (session: QuestionSession) => void,
-  onContext: ((context: TaskContext) => void) | undefined,
-  onDecision: (command: CreatorCommand, scopedKeys?: readonly string[]) => void,
-  scopedKeys: readonly string[],
-): void {
-  const session = taskQuestionSession(command);
-  if (session) return onQuestions(session);
-  onContext?.({
-    gameId: command.game_id,
-    ...(command.ticket ? { ticket: command.ticket } : {}),
-    ...(command.job_id ? { jobId: command.job_id } : {}),
-    title: command.title,
-  });
-  onDecision(command, scopedKeys);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { GlassButton } from '../../components/glass/Glass';
 import {
   GlassReviewFrame,
@@ -8,6 +8,7 @@ import {
   ReviewGlyph,
   type ReviewVerdict,
 } from '../../components/glass/GlassReviewCard';
+import { ChatCovered } from '../build-chat/stop-composer-voice';
 import { ReviewCardGrid } from './ReviewCardMedia';
 import { ReviewCardNote } from './ReviewCardNote';
 import { ReviewCardViewer } from './ReviewCardViewer';
@@ -18,6 +19,7 @@ import {
   letter,
   reviewDraftReady,
   reviewOutcome,
+  type ReviewCardDraft,
   type ReviewCardItem,
   type ReviewCardProps,
 } from './review-card-model';
@@ -50,11 +52,19 @@ export function ReviewCard(props: ReviewCardProps) {
   useEffect(() => {
     if (!dirty.current) setDraft(initialReviewDraft(props.initialDraft));
   }, [incomingDraft]);
+  const latest = useRef(draft);
+  latest.current = draft;
   const draftChanged = useRef(props.onDraftChange);
   draftChanged.current = props.onDraftChange;
-  useEffect(() => {
-    if (dirty.current) draftChanged.current?.(draft);
-  }, [draft]);
+  // Told at once, not after a render: a dictation cut short as the card goes away still adds its words.
+  const change = (update: (current: ReviewCardDraft) => ReviewCardDraft) => {
+    dirty.current = true;
+    latest.current = update(latest.current);
+    setDraft(latest.current);
+    draftChanged.current?.(latest.current);
+  };
+  const covered = useContext(ChatCovered);
+  const [dictating, setDictating] = useState(false);
   const [viewer, setViewer] = useState<number>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -65,11 +75,10 @@ export function ReviewCard(props: ReviewCardProps) {
   useEffect(() => {
     if (previousVersion.current === version) return;
     previousVersion.current = version;
-    setDraft((current) =>
-      draftLocked
-        ? initialReviewDraft(props.initialDraft)
-        : { ...initialReviewDraft(props.initialDraft), note: current.note },
-    );
+    const fresh = initialReviewDraft(props.initialDraft);
+    const next = draftLocked ? fresh : { ...fresh, note: latest.current.note };
+    setDraft(next);
+    if (dirty.current) draftChanged.current?.(next);
     setViewer(undefined);
     setError('');
   }, [version]);
@@ -78,23 +87,19 @@ export function ReviewCard(props: ReviewCardProps) {
   const locked = sending || disabled;
   const onVote = (id: string, vote: ReviewVerdict) => {
     if (locked || draftLocked || answer) return;
-    dirty.current = true;
-    setDraft((current) => ({ ...current, votes: chooseReviewVote(current.votes, id, vote, props.pick) }));
+    change((current) => ({ ...current, votes: chooseReviewVote(current.votes, id, vote, props.pick) }));
   };
   const onAgain = () => {
     if (draftLocked) return;
-    dirty.current = true;
-    setDraft((current) => ({ ...current, again: !current.again }));
+    change((current) => ({ ...current, again: !current.again }));
   };
   const onNote = (id: string, note: string) => {
     if (draftLocked) return;
-    dirty.current = true;
-    setDraft((current) => ({ ...current, notes: { ...current.notes, [id]: note } }));
+    change((current) => ({ ...current, notes: { ...current.notes, [id]: note } }));
   };
   const onRoundNote = (note: string) => {
     if (draftLocked) return;
-    dirty.current = true;
-    setDraft((current) => ({ ...current, note }));
+    change((current) => ({ ...current, note }));
   };
   const send = async (advance = false) => {
     if (active.current || !onSubmit || disabled || answer || (!ready && !advance)) return;
@@ -126,7 +131,8 @@ export function ReviewCard(props: ReviewCardProps) {
         label="Review note"
         value={draft.note}
         onChange={onRoundNote}
-        dictationTarget={collapsed || draftLocked || viewer !== undefined ? undefined : dictationTarget}
+        dictationTarget={covered || collapsed || draftLocked || viewer !== undefined ? undefined : dictationTarget}
+        onDictating={setDictating}
         again={draft.again}
         onAgain={onAgain}
         ready={ready}
@@ -222,7 +228,7 @@ export function ReviewCard(props: ReviewCardProps) {
           </div>
         )}
         {!answer && advanceLabel && (
-          <GlassButton size="sm" disabled={locked || !canAdvance} onClick={() => void send(true)}>
+          <GlassButton size="sm" disabled={locked || dictating || !canAdvance} onClick={() => void send(true)}>
             {advanceLabel}
           </GlassButton>
         )}

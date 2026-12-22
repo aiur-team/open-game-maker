@@ -5,6 +5,10 @@ import type { ConversationReviewEntry } from './ConversationReviewRows';
 export const commandReviewKey = (command: GameCommand) =>
   `command:${command.command_id}:${command.decision_id}:${command.version}`;
 
+const unversioned = (key?: string) => key?.replace(/^(command:.*):\d+$/u, '$1');
+/** A newer version of a decision is still the request the creator opened. */
+export const sameRequestKey = (key: string | undefined, other: string) => unversioned(key) === unversioned(other);
+
 export const workerReviewKey = (review: WorkerReview) =>
   review.taskCommand
     ? commandReviewKey(review.taskCommand)

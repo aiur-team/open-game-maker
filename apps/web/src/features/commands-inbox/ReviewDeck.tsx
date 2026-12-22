@@ -70,11 +70,13 @@ function ReviewDeckCard({
         ]),
       ),
     },
-    notes: Object.fromEntries(
-      prior.deck.cards.flatMap(({ optionId, reason }) =>
-        reason ? [[optionId, reason.replace(/^Needs changes(?:: )?/, '')]] : [],
+    notes:
+      prior.notes ??
+      Object.fromEntries(
+        prior.deck.cards.flatMap(({ optionId, reason }) =>
+          reason ? [[optionId, reason.replace(/^Needs changes(?:: )?/, '')]] : [],
+        ),
       ),
-    ),
   };
   return (
     <ReviewCommandCard

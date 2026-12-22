@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { Dictation } from '@ogm/voice-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
@@ -59,6 +59,41 @@ it.each(['recording', 'transcribing'])(
   },
   15_000,
 );
+
+// Opening a picture or leaving for the chat is part of answering, so it must not cost the creator what they just said.
+it('keeps what was heard when a picture is opened or the card is left', () => {
+  vi.spyOn(Dictation.prototype, 'pressStart').mockImplementation(() => {});
+  vi.spyOn(Dictation.prototype, 'cancel').mockImplementation(() => {});
+  let hear: (text: string) => void = () => {};
+  vi.spyOn(Dictation.prototype, 'on').mockImplementation((event, listener) => {
+    if (event === 'transcript') hear = (text) => listener({ kind: 'partial', text } as never);
+    return () => {};
+  });
+  const onDraftChange = vi.fn();
+  const { unmount } = render(
+    <ReviewCard
+      title="Which door?"
+      items={[{ id: 'a', label: 'Round', image: '/a.png' }]}
+      onSubmit={vi.fn()}
+      onDraftChange={onDraftChange}
+      dictationTarget={dictationTarget}
+      advanceLabel="Approve → Build"
+    />,
+  );
+  const advance = screen.getByRole('button', { name: 'Approve → Build' });
+  expect(advance).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+  // An approval has no note, so it waits for the words that are still coming.
+  expect(advance).toBeDisabled();
+  act(() => hear('Make it red'));
+  fireEvent.click(screen.getByRole('button', { name: 'Open A: Round' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.getByLabelText('Review note')).toHaveValue('Make it red');
+  fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+  act(() => hear('and round'));
+  unmount();
+  expect(onDraftChange).toHaveBeenLastCalledWith(expect.objectContaining({ note: 'Make it red and round' }));
+});
 
 it('offers dictation in both standalone review adapters for a signed-in creator', () => {
   const { rerender } = render(

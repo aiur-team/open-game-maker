@@ -6,7 +6,7 @@ import { api } from '../../lib/api/client';
 import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
-import { roundCardItems, legacyRoundAnswer } from './round-card-adapter';
+import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
 import { usePromotionStep } from './usePromotionStep';
 import type { MediaMeta as MediaMetaValue } from '@ogm/contracts';
@@ -123,7 +123,6 @@ export function RoundCard({
   gameId: string;
   round: Round;
   onAnswered?(choice?: string): void;
-  swipe?: boolean;
   onPendingChange?(pending: boolean): void;
   onPlay?(): void;
   isNew?: boolean;
@@ -141,15 +140,7 @@ export function RoundCard({
   const [saved, setSaved] = useState<import('../../features/worker-builds/ReviewCard').ReviewCardDraft>();
   const dictationTarget = useReviewDictationTarget(gameId, creatorId);
   const answer = useMutation({
-    mutationFn: ({
-      verdict,
-      note: answerNote,
-      reReview: requested,
-    }: {
-      verdict: 'approved' | 'needs_work' | 'kill';
-      note: string;
-      reReview?: boolean;
-    }) =>
+    mutationFn: ({ verdict, note: answerNote, reReview: requested }: ReturnType<typeof legacyRoundAnswer>) =>
       taskCommand
         ? answerCommand(
             gameId,
@@ -159,9 +150,7 @@ export function RoundCard({
               likes: [verdict],
               dislikes: [],
               ...(answerNote.trim() ? { notes: answerNote } : {}),
-              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-                ? { reReview: requested ?? false }
-                : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested ? { reReview: requested } : {}),
             },
             creatorId,
           )
@@ -171,9 +160,7 @@ export function RoundCard({
             ...(creatorId ? { expectedUserId: creatorId } : {}),
             json: {
               verdict,
-              ...(verdict === 'needs_work' || answerNote.trim() || requested === true
-                ? { reReview: requested ?? false }
-                : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || requested ? { reReview: requested } : {}),
               ...(answerNote.trim() ? { note: answerNote } : {}),
             },
           }),
@@ -183,9 +170,7 @@ export function RoundCard({
         queryClient.invalidateQueries({ queryKey: ['creator-commands'] }),
       ]);
       await queryClient.invalidateQueries({ queryKey: key(gameId) });
-      onAnswered?.(
-        variables.verdict === 'approved' ? 'Approved' : variables.verdict === 'kill' ? 'Thumbs down' : 'Needs changes',
-      );
+      onAnswered?.(OUTCOME_CHOICE[variables.outcome]);
     },
   });
   const delivery = useQuery({
@@ -240,9 +225,7 @@ export function RoundCard({
         }
       : undefined;
   const submit = async (draft: import('../../features/worker-builds/ReviewCard').ReviewCardDraft) => {
-    const data = legacyRoundAnswer(draft, items);
-    if (data.verdict === 'kill' && !taskCommand?.options.some((option) => option.id === 'kill'))
-      throw new Error('This legacy review does not support rejection.');
+    const data = legacyRoundAnswer(draft, items, taskCommand?.options);
     onPendingChange?.(true);
     try {
       await answer.mutateAsync(data);
@@ -303,12 +286,8 @@ export function RoundCard({
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
-          <GlassReviewOutcome
-            verdict={
-              answer.variables.verdict === 'approved' ? 'up' : answer.variables.verdict === 'kill' ? 'down' : 'changes'
-            }
-          />{' '}
-          Saved · {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
+          <GlassReviewOutcome verdict={answer.variables.outcome} /> Saved ·{' '}
+          {delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
             ? ` · Next phase: ${delivery.data.nextPhase.phase} (task ${delivery.data.nextPhase.ticket})`
@@ -316,7 +295,6 @@ export function RoundCard({
           {promotion ? ` · ${promotion}` : ''}
         </p>
       )}
-      {answer.isError ? <p role="alert">The review may not have sent. Tap the same verdict to retry.</p> : null}
     </section>
   );
 }

@@ -28,6 +28,8 @@ import {
   commandLineageKey,
   sentSummary,
 } from './ReviewInboxAnswers';
+import { useSharedReviewDraft } from './review-drafts';
+import { commandReviewKey, workerReviewKey } from './review-row-key';
 import { shownReviewKey } from './shown-review-key';
 import { useMissingReviewMedia } from './MissingMedia';
 import { commandMediaPath, roundMediaPath } from './task-media-path';
@@ -68,6 +70,7 @@ export function ReviewInbox({
   allGames = false,
   onBusyChange,
   onCurrentChange,
+  onShowInChat,
   creatorId,
   answerScope,
   onCommandSend,
@@ -90,6 +93,8 @@ export function ReviewInbox({
   allGames?: boolean;
   onBusyChange?(busy: boolean): void;
   onCurrentChange?(review?: WorkerReview, command?: ReviewCommand, target?: ReviewTarget): void;
+  /** An inline card hands its task's window to the list, which keeps it open once the request is answered. */
+  onShowInChat?(target: ConversationTarget): void;
   creatorId?: string;
   answerScope?: AnsweredScope;
   onCommandSend?(command: ReviewCommand): ComponentProps<typeof ReviewCommandCard>['onSend'];
@@ -134,6 +139,7 @@ export function ReviewInbox({
   ];
   const answerRows = buildAnswerRows(answeredReviews, answeredCommands, savedCommands, sessionAnsweredCommands);
   const activeKey = shownReviewKey(current, command, target);
+  const draft = useSharedReviewDraft(current ? workerReviewKey(current) : command && commandReviewKey(command));
   // Inline cards mount independently; the modal queue requests all missing media once.
   const missingStatus = useMissingReviewMedia(
     inline ? queue.filter((entry) => entry.key === activeKey) : queue,
@@ -259,7 +265,7 @@ export function ReviewInbox({
     current,
     busy,
     onClose,
-    setConversation,
+    onShowInChat,
   });
   if (target) {
     return (
@@ -366,12 +372,13 @@ export function ReviewInbox({
             </p>
           ) : null}
           {error && <p role="alert">Could not load all reviews.</p>}
-          {(!commandAnswered(command) || onHistoryAnswered) && (
+          {(!commandAnswered(command) || onHistoryAnswered || inline) && (
             <InboxCommand
               onRecoveredAnswer={(answer) => rememberCommand(answer.command, answer.review, answer.awaitingLedger)}
               onLedgerPending={onHistoryAnswered ? undefined : (review) => rememberCommand(command, review, true)}
               key={commandLineageKey(command)}
               command={command}
+              {...draft}
               actions={actions}
               initialChoice={initialChoice}
               onSend={onCommandSend?.(command)}
@@ -486,10 +493,10 @@ export function ReviewInbox({
               gameId={current.gameId}
               {...linkedReviewProps(current, creatorId)}
               round={current.round}
+              {...draft}
               actions={actions}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}
-              swipe
               onPendingChange={setSending}
               onPlay={onClose}
             />
@@ -505,6 +512,7 @@ export function ReviewInbox({
               gameId={current.gameId}
               {...linkedReviewProps(current, creatorId)}
               preview={current.preview}
+              {...draft}
               actions={actions}
               readOnly={readOnlyReviewGames.includes(current.gameId)}
               onAnswered={done}

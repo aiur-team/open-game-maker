@@ -53,6 +53,8 @@ export function useReviewDictation(
     return () => {
       offTranscript();
       offError();
+      // Opening a picture, folding the card or leaving it ends the dictation: what was heard so far stays in the note.
+      finish();
       dictation.cancel();
       document.removeEventListener('visibilitychange', resetWhenHidden);
     };

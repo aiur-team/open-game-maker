@@ -17,6 +17,7 @@ export function RequestListFrame({
   busy,
   onFocusCapture,
   onClose,
+  onEscape = onClose,
   children,
 }: {
   page: RefObject<HTMLDivElement | null>;
@@ -31,6 +32,8 @@ export function RequestListFrame({
   busy: boolean;
   onFocusCapture: FocusEventHandler;
   onClose(): void;
+  /** An open card folds first. */
+  onEscape?(): void;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -48,7 +51,7 @@ export function RequestListFrame({
         if (event.key === 'Escape') {
           event.stopPropagation();
           if (busy) return;
-          onClose();
+          onEscape();
         } else if (event.key === 'Tab') {
           event.stopPropagation();
           const buttons = [

@@ -209,9 +209,11 @@ it('keeps the draft locked while sending and deduplicates a double tap', async (
   const button = screen.getByRole('button', { name: 'Send review' });
   fireEvent.click(button);
   fireEvent.click(button);
-  expect(screen.getByRole('button', { name: 'Open B: Second' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'B, thumbs up' })).toBeDisabled();
   expect(screen.getByLabelText('Review note')).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Ask for another round' })).toBeDisabled();
+  // Only voting waits: a picture can always be looked at.
+  expect(screen.getByRole('button', { name: 'Open B: Second' })).toBeEnabled();
   expect(api).toHaveBeenCalledTimes(1);
   finish({ status: 'answered' });
   await screen.findByRole('status');

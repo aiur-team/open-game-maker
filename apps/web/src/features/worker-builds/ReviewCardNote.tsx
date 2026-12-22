@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { VoiceTarget } from '@ogm/contracts';
 import { GlassBoardInput } from '../../components/glass/GlassBoard';
 import { GlassReviewOrb, ReviewGlyph } from '../../components/glass/GlassReviewCard';
@@ -14,6 +15,7 @@ export function ReviewCardNote({
   disabled,
   readOnly,
   dictationTarget,
+  onDictating,
   perItem = false,
 }: {
   label: string;
@@ -26,6 +28,7 @@ export function ReviewCardNote({
   disabled?: boolean;
   readOnly?: boolean;
   dictationTarget?: VoiceTarget;
+  onDictating?(dictating: boolean): void;
   perItem?: boolean;
 }) {
   const target = dictationTarget?.kind === 'edit' ? dictationTarget : undefined;
@@ -37,6 +40,8 @@ export function ReviewCardNote({
         .slice(0, perItem ? 1000 : 2000),
     );
   });
+  const dictating = voice.phase !== 'idle';
+  useEffect(() => onDictating?.(dictating), [dictating]);
   return (
     <>
       <div className="rv-row">
@@ -55,7 +60,7 @@ export function ReviewCardNote({
             placeholder={perItem ? label : 'Add a note'}
             maxLength={perItem ? 1000 : 2000}
             value={value}
-            disabled={disabled || voice.phase !== 'idle'}
+            disabled={disabled || dictating}
             readOnly={readOnly}
             onChange={(event) => onChange(event.target.value)}
           />
@@ -68,12 +73,7 @@ export function ReviewCardNote({
             <ReviewGlyph name="mic" />
           </GlassReviewOrb>
           {ready && (
-            <GlassReviewOrb
-              aria-label="Send review"
-              className="send"
-              disabled={disabled || voice.phase !== 'idle'}
-              onClick={onSend}
-            >
+            <GlassReviewOrb aria-label="Send review" className="send" disabled={disabled || dictating} onClick={onSend}>
               <ReviewGlyph name="send" />
             </GlassReviewOrb>
           )}

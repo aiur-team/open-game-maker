@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type TouchEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
 import { GlassMenuItem, GlassStatus, GlassTaskLoading, GlassTaskMessage, GlassTaskToast } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { openTaskDecision, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
+import { sameRequest, taskCardMatches, taskDecisionMatches, taskQuestionSession } from './taskFeedRows';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
+import { TicketConversation, type ConversationTarget } from '../worker-builds/TicketConversation';
+import { ReviewDrafts } from '../worker-builds/review-drafts';
+import type { ReviewCardDraft } from '../worker-builds/review-card-model';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { PastTicket } from '../worker-builds/usePastTickets';
 import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
@@ -20,7 +23,6 @@ import {
   taskCardTicket,
   type TaskContext,
   type TaskScope,
-  type TaskSection,
 } from './taskScopes';
 import { TaskHistoryRow } from './TaskHistoryRow';
 import type { Ticket } from './useTaskImages';
@@ -42,7 +44,6 @@ export function NeedsYou({
   readOnlyReviewGames,
   error,
   incomplete,
-  onDecision,
   onQuestions,
   gameTitles,
   gameCovers = new Map(),
@@ -83,7 +84,6 @@ export function NeedsYou({
   gameTitles: ReadonlyMap<string, string | undefined>;
   gameCovers?: ReadonlyMap<string, string | null | undefined>;
   creatorId?: string;
-  onDecision(command: CreatorCommand, scopedKeys?: readonly string[]): void;
   onQuestions(session: QuestionSession): void;
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
   initialOpen?: boolean;
@@ -92,7 +92,6 @@ export function NeedsYou({
   /** The linked card was opened, or is not in the list. */
   onCardLinked?(): void;
   scopeContext?: TaskContext;
-  sections?: ReadonlyMap<string, TaskSection>;
   taskImages?: ReadonlyMap<string, TaskImage>;
   history?: readonly TaskHistoryItem[];
   historyLoading?: boolean;
@@ -124,6 +123,9 @@ export function NeedsYou({
   }, [scope, scopeContext]);
   const [listKind, setListKind] = useState<'tasks' | 'requests'>('requests');
   const [selected, setSelected] = useState<ReviewCard>();
+  // The window outlives the request that opened it: answering there takes the request off the list.
+  const [conversation, setConversation] = useState<ConversationTarget>();
+  const drafts = useMemo(() => new Map<string, ReviewCardDraft>(), [creatorId, sessionId]);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [swipe, setSwipe] = useState<{ key: string; offset: number }>();
@@ -173,7 +175,7 @@ export function NeedsYou({
     selected &&
     (incomplete || error || busy) &&
     (authorizedGames.includes(taskCardGame(selected)) || taskCardGame(selected).startsWith('core')) &&
-    !cards.some((card) => card.key === selected.key) &&
+    !cards.some((card) => sameRequest(card, selected)) &&
     !visibleDecisions.some((command) => `${command.game_id}:${command.decision_id}` === selected.key);
   const groups = groupRequests(
     scope,
@@ -184,6 +186,11 @@ export function NeedsYou({
     gameTitles,
   );
   const scopedCards = groups.flatMap((group) => group.cards);
+  const shown =
+    selected &&
+    (scopedCards.find((card) => card.key === selected.key) ??
+      scopedCards.find((card) => sameRequest(card, selected)) ??
+      selected);
   const scopedKeys = [
     ...scopedCards.flatMap((card) =>
       'command' in card && !('source' in card.command) ? [`${card.command.game_id}:${card.command.decision_id}`] : [],
@@ -283,7 +290,7 @@ export function NeedsYou({
   };
   const openDecision = (command: CreatorCommand) => {
     const session = taskQuestionSession(command);
-    if (session) openTaskDecision(command, onQuestions, onContextChange, onDecision, scopedKeys);
+    if (session) onQuestions(session);
     else openCard(reviewCards([], [command], [])[0]!);
   };
   // A link followed while the list is already mounted opens it too.
@@ -405,13 +412,16 @@ export function NeedsYou({
     sessionId,
     includeLedger: canReadLedger,
   };
-  const selectedStillVisible =
-    selected && (scopedCards.some((card) => card.key === selected.key) || scopedKeys.includes(selected.key));
+  const selectedStillVisible = shown && (scopedCards.includes(shown) || scopedKeys.includes(shown.key));
   useEffect(() => {
     if (!selected || selectedStillVisible || busy || incomplete || error) return;
     setSelected(undefined);
-    back.current?.focus();
-  }, [selected, selectedStillVisible, busy, incomplete, error]);
+    if (!conversation) back.current?.focus();
+  }, [selected, selectedStillVisible, busy, incomplete, error, conversation]);
+  const collapse = () => {
+    setSelected(undefined);
+    restoreRequestFocus(page.current, shown?.key ?? '', back.current);
+  };
   const isReport =
     selected && 'command' in selected && !('source' in selected.command) && Boolean(selected.command.report);
   const detail = selected && (
@@ -428,6 +438,7 @@ export function NeedsYou({
         const context = taskCardContext(card, scopeContext);
         if (context) onContextChange?.(context);
       }}
+      onShowInChat={setConversation}
       key={selected.key}
       workers={workers}
       reviews={scopedCards.flatMap((card) => ('review' in card ? [card.review] : []))}
@@ -442,10 +453,7 @@ export function NeedsYou({
       initialReview={'review' in selected ? selected.review : undefined}
       initialCommand={'command' in selected ? selected.command : undefined}
       initialTarget={'target' in selected ? selected.target : undefined}
-      onClose={() => {
-        setSelected(undefined);
-        restoreRequestFocus(page.current, selected.key, back.current);
-      }}
+      onClose={collapse}
     />
   );
   const hasTasks =
@@ -454,7 +462,9 @@ export function NeedsYou({
   const requestRows = {
     groups,
     scope,
-    selected,
+    // The window has the card, with what is already chosen on it.
+    selected: conversation ? undefined : shown,
+    openKey: selected?.key,
     isReport: Boolean(isReport),
     detail,
     empty: !error && !incomplete && !hasTasks && (scope !== 'chat' || !historyLoading) && (
@@ -485,6 +495,7 @@ export function NeedsYou({
   };
   const close = () => {
     setSelected(undefined);
+    setConversation(undefined);
     setOpen(false);
     requestAnimationFrame(() => entry.current?.focus());
   };
@@ -505,93 +516,113 @@ export function NeedsYou({
       </GlassMenuItem>
       {open &&
         createPortal(
-          <RequestListFrame
-            page={page}
-            back={back}
-            scope={scope}
-            gameName={gameName}
-            count={count}
-            listKind={listKind}
-            onListKindChange={setListKind}
-            menuBadge={menuBadge}
-            menuProgress={menuProgress}
-            busy={busy}
-            onFocusCapture={onFocusCapture}
-            onClose={close}
-          >
-            <main className="task-content">
-              <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
-                {error ? (
-                  <GlassTaskMessage
-                    alert
-                    title="Could not load tasks"
-                    detail="Check your connection and try again."
-                    onRetry={onRetry}
-                  />
-                ) : incomplete ? (
-                  <GlassTaskLoading label="Loading tasks…" />
-                ) : null}
-                {scope === 'chat' && workRows}
-                {listKind === 'requests' &&
-                  (scope === 'chat' ? (
-                    <RequestListRows
-                      {...requestRows}
-                      past={{
-                        label: 'Past Requests',
-                        count: history.length,
-                        rows: history.map((item) => ({ key: item.id, node: <TaskHistoryRow item={item} now={now} /> })),
-                      }}
+          <ReviewDrafts value={drafts}>
+            <RequestListFrame
+              page={page}
+              back={back}
+              scope={scope}
+              gameName={gameName}
+              count={count}
+              listKind={listKind}
+              onListKindChange={setListKind}
+              menuBadge={menuBadge}
+              menuProgress={menuProgress}
+              busy={busy}
+              onFocusCapture={onFocusCapture}
+              onClose={close}
+              onEscape={selected ? collapse : close}
+            >
+              <main className="task-content">
+                <div className={dismissal.toast ? 'task-list with-toast' : 'task-list'} data-scope={scope}>
+                  {error ? (
+                    <GlassTaskMessage
+                      alert
+                      title="Could not load tasks"
+                      detail="Check your connection and try again."
+                      onRetry={onRetry}
                     />
-                  ) : (
-                    <ScopedRequestRows {...requestRows} answerScope={historyScope} />
-                  ))}
-                {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
-                  <>
-                    {workRows}
-                    {pastTasksError && (
-                      <GlassTaskMessage
-                        alert
-                        title="Could not load past tasks"
-                        detail="Check your connection and try again."
-                        onRetry={onRetry}
+                  ) : incomplete ? (
+                    <GlassTaskLoading label="Loading tasks…" />
+                  ) : null}
+                  {scope === 'chat' && workRows}
+                  {listKind === 'requests' &&
+                    (scope === 'chat' ? (
+                      <RequestListRows
+                        {...requestRows}
+                        past={{
+                          label: 'Past Requests',
+                          count: history.length,
+                          rows: history.map((item) => ({
+                            key: item.id,
+                            node: <TaskHistoryRow item={item} now={now} />,
+                          })),
+                        }}
                       />
-                    )}
-                  </>
-                )}
-                {scope === 'chat' && historyLoading && (
-                  <p className="sub" role="status">
-                    Loading past requests…
-                  </p>
-                )}
-                {scope === 'chat' && historyError && (
-                  <GlassTaskMessage
-                    alert
-                    title="Could not load past requests"
-                    detail="Check your connection and try again."
-                    onRetry={onRetryHistory}
-                  />
-                )}
-                {dismissal.error && (
-                  <p role="alert">
-                    {dismissal.error === 'undo'
-                      ? 'Could not undo dismissal.'
-                      : 'Could not dismiss review. Please try again.'}
-                  </p>
-                )}
-              </div>
-            </main>
-            {dismissal.toast && (
-              <GlassTaskToast
-                ref={undoButton}
-                label="Task dismissed"
-                onUndo={() => {
-                  back.current?.focus();
-                  dismissal.undo();
-                }}
-              />
-            )}
-            {isReport && detail}
-          </RequestListFrame>,
+                    ) : (
+                      <ScopedRequestRows {...requestRows} answerScope={historyScope} />
+                    ))}
+                  {(scope === 'game' || (scope === 'all' && listKind === 'tasks')) && (
+                    <>
+                      {workRows}
+                      {pastTasksError && (
+                        <GlassTaskMessage
+                          alert
+                          title="Could not load past tasks"
+                          detail="Check your connection and try again."
+                          onRetry={onRetry}
+                        />
+                      )}
+                    </>
+                  )}
+                  {scope === 'chat' && historyLoading && (
+                    <p className="sub" role="status">
+                      Loading past requests…
+                    </p>
+                  )}
+                  {scope === 'chat' && historyError && (
+                    <GlassTaskMessage
+                      alert
+                      title="Could not load past requests"
+                      detail="Check your connection and try again."
+                      onRetry={onRetryHistory}
+                    />
+                  )}
+                  {dismissal.error && (
+                    <p role="alert">
+                      {dismissal.error === 'undo'
+                        ? 'Could not undo dismissal.'
+                        : 'Could not dismiss review. Please try again.'}
+                    </p>
+                  )}
+                </div>
+              </main>
+              {dismissal.toast && (
+                <GlassTaskToast
+                  ref={undoButton}
+                  label="Task dismissed"
+                  onUndo={() => {
+                    back.current?.focus();
+                    dismissal.undo();
+                  }}
+                />
+              )}
+              {isReport && detail}
+              {conversation && (
+                <TicketConversation
+                  ticket={conversation}
+                  creatorId={creatorId}
+                  onClose={() => {
+                    setConversation(undefined);
+                    requestAnimationFrame(() =>
+                      (
+                        page.current?.querySelector<HTMLElement>('.review-request-frame button') ?? back.current
+                      )?.focus(),
+                    );
+                  }}
+                />
+              )}
+            </RequestListFrame>
+          </ReviewDrafts>,
           document.body,
         )}
     </section>

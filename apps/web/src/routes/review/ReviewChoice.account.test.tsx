@@ -81,8 +81,8 @@ it('names a rejection in the saved choice', async () => {
       <ReviewChoice gameId="g" command={multiple} creatorId="u1" />
     </QueryClientProvider>,
   );
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Open A: Blue' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Open A: Blue' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'A, thumbs down' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'A, thumbs down' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send review' }));
   await waitFor(() => expect(choice.result.current).toBe('Thumbs down'));

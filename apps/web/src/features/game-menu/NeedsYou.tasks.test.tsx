@@ -25,7 +25,6 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
     taskQuestionSession: session,
   };
   const onQuestions = vi.fn();
-  const onDecision = vi.fn();
   render(
     <NeedsYou
       workers={[]}
@@ -39,7 +38,6 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
       readOnlyReviewGames={[]}
       error={false}
       incomplete={false}
-      onDecision={onDecision}
       onQuestions={onQuestions}
     />,
   );
@@ -50,5 +48,4 @@ it('shows a question’s ticket without exposing its Command id and opens its vo
   expect(row).not.toHaveAccessibleName(new RegExp(command.decision_id));
   fireEvent.click(row);
   expect(onQuestions).toHaveBeenCalledWith(session);
-  expect(onDecision).not.toHaveBeenCalled();
 });

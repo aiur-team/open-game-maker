@@ -209,7 +209,7 @@ export function GlassReviewChoice({
   const face = verdict ? <ReviewGlyph name={verdict} /> : single ? <ReviewGlyph name="up" /> : letter;
   return (
     <div className={`cell ${verdict ?? ''}`}>
-      <GlassBoardButton className="choice" aria-label={`Open ${letter}: ${label}`} disabled={disabled} onClick={onOpen}>
+      <GlassBoardButton className="choice" aria-label={`Open ${letter}: ${label}`} onClick={onOpen}>
         {children}
       </GlassBoardButton>
       {original ? (

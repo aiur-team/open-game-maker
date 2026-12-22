@@ -120,7 +120,6 @@ function show(props: Partial<Parameters<typeof NeedsYou>[0]> = {}) {
       error={false}
       incomplete={false}
       creatorId="owner"
-      onDecision={vi.fn()}
       onQuestions={vi.fn()}
       {...props}
     />,
@@ -225,6 +224,15 @@ it('says so when nothing waits across the games, and still offers the past ones'
   show({ scopeContext: undefined });
   expect(screen.getByText('No requests across your games')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Past Requests 1' })).toBeVisible();
+});
+
+it('says what each unfinished task is doing', () => {
+  const states = { 'in-progress': 'Working', queued: 'Queued', 'ci-wait': 'Waiting for checks', error: 'Stopped' };
+  show({
+    workers: Object.keys(states).map((state, index) => ({ ...worker(`${index}`, `Task ${state}`, 20), state })),
+  });
+  for (const [state, words] of Object.entries(states))
+    expect(section('Tasks').getByRole('button', { name: new RegExp(`^Task ${state}`, 'u') })).toHaveTextContent(words);
 });
 
 it('files a task as past once it is done, and never twice', () => {

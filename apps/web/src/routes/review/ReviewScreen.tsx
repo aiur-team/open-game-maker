@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 
 import { gamePath, reviewPath, type GameCommand } from '@ogm/contracts/browser';
 
@@ -24,19 +24,21 @@ import {
   useSentChoice,
   useServerDrafts,
 } from '../../features/commands-inbox/drafts';
-import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ReviewDeck } from '../../features/commands-inbox/ReviewDeck';
 import { ReportReview, type ReportVerdict } from '../../features/commands-inbox/ReportReview';
 import { ReviewRows } from '../../features/commands-inbox/ReviewRows';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPinnedNav, GlassStatus } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassStatus } from '../../components/glass';
 import { useMyJobs } from '../../features/build-chat/jobs';
 import { reviewTitle } from './title';
 import { PreviewReviews, usePreviews } from './PreviewReviews';
 import { RoundReviews, useReviewRounds } from './RoundReviews';
 import { ReviewChoice } from './ReviewChoice';
+import { CloseButton, ReviewFrame, ReviewNotOpen, StepLink } from './ReviewFrame';
 import { TicketConversation } from '../../features/worker-builds/TicketConversation';
 import { commandReviewKey } from '../../features/worker-builds/review-row-key';
+import { readSessionCommands, scopedAnswerKey } from '../../features/worker-builds/useAnsweredReviews';
+import { sameDecision } from '../../features/worker-builds/useHistorySending';
 import { choiceLabel } from '../../features/worker-builds/decision-choice';
 import './review-screen.css';
 
@@ -92,38 +94,6 @@ function numbered(commands: readonly GameCommand[]): GameCommand[] {
   return commands
     .filter((command) => command.review_number !== undefined)
     .sort((a, b) => a.review_number! - b.review_number!);
-}
-
-// The glossy review surface: the games screen's drifting glows behind glass, with the app's own header for
-// getting around.
-function ReviewFrame({
-  head,
-  headClass,
-  glow,
-  children,
-}: {
-  head?: ReactNode;
-  headClass?: string;
-  glow?: 'studio' | 'canvas';
-  children?: ReactNode;
-}) {
-  return (
-    <div className="review-screen">
-      <GlowBackdrop presentation={glow ?? (head ? 'studio' : 'canvas')} />
-      {head && (
-        <GlassPinnedNav className={['review-screen-head', headClass].filter(Boolean).join(' ')}>{head}</GlassPinnedNav>
-      )}
-      {children}
-    </div>
-  );
-}
-
-function CloseButton({ onClose }: { onClose(): void }) {
-  return (
-    <GlassOrb className="review-screen-close" material="canvas" onClick={onClose} aria-label="Close">
-      <Icon name="canvasClose" size={18} />
-    </GlassOrb>
-  );
 }
 
 // The game's inbox on its own screen: every open question as a row. The X goes back to the game.
@@ -200,22 +170,6 @@ function ReviewList({ gameId, slug }: { gameId: string; slug: string }) {
         ) : null}
       </div>
     </ReviewFrame>
-  );
-}
-
-// Previous and next walk the game's questions without closing the deck; each keeps its own draft.
-function StepLink({ to, label, icon }: { to: string | undefined; label: string; icon: 'caretLeft' | 'caretRight' }) {
-  if (to === undefined) {
-    return (
-      <span aria-hidden="true" className="review-screen-step review-screen-step-off tap-secondary">
-        <Icon name={icon} />
-      </span>
-    );
-  }
-  return (
-    <Link aria-label={label} className="review-screen-step tap-secondary" replace to={to}>
-      <Icon name={icon} />
-    </Link>
   );
 }
 
@@ -297,19 +251,27 @@ function ReviewScreen({
   const [speaking, setSpeaking] = useState(false);
   const [reportSending, setReportSending] = useState(false);
   const [reviewSending, setReviewSending] = useState(false);
-  const [conversation, setConversation] = useState(false);
+  /** When the chat was opened from here, while it is open. */
+  const [conversation, setConversation] = useState<string>();
   const [reportSaved, setReportSaved] = useState<{ version: string; verdict: ReportVerdict }>();
   const currentReportSaved = reportSaved?.version === activeVersion.current ? reportSaved.verdict : undefined;
   useDucking(speaking);
   const shown = accessDenied
     ? undefined
-    : (command ?? (correcting > 0 || reportSending || reviewSending || currentReportSaved ? seen : undefined));
+    : (command ??
+      (conversation || correcting > 0 || reportSending || reviewSending || currentReportSaved ? seen : undefined));
 
   // A spoken choice is saved by the voice agent, not by this screen: once a call has run and the decision is no longer
   // open on a fresh read, the answer landed. Worked out during render, so the screen goes straight to Saved and the
   // voice button stays mounted (an effect would render the "not open" state first and hang up the call).
   const spokenSave =
-    !accessDenied && voiceUsed && seen !== undefined && command === undefined && !isFetching && correcting === 0;
+    !accessDenied &&
+    !conversation &&
+    voiceUsed &&
+    seen !== undefined &&
+    command === undefined &&
+    !isFetching &&
+    correcting === 0;
   // Latched, so a later refetch (each spoken turn asks for one) cannot drop the screen out of Saved mid-call.
   if (spokenSave && saved !== activeVersion.current) setSaved(activeVersion.current);
 
@@ -365,6 +327,7 @@ function ReviewScreen({
   const displayedChoice = currentChoice || storedChoice;
   // While a change is open the earlier answer is still on record, but the deck is what the creator is answering.
   if (
+    !conversation &&
     ((saved && saved === activeVersion.current) || spokenSave || (sentBefore && correcting === 0)) &&
     answered !== undefined
   ) {
@@ -404,25 +367,12 @@ function ReviewScreen({
 
   if (shown === undefined) {
     return (
-      <ReviewFrame
-        head={
-          <>
-            <h1>Review</h1>
-            <CloseButton onClose={back} />
-          </>
-        }
-      >
-        {isError && !accessDenied ? (
-          <div className="review-screen-state">
-            <p role="alert">The review could not be loaded.</p>
-            <GlassButton onClick={() => void refetch()}>Retry</GlassButton>
-          </div>
-        ) : (
-          <p className="review-screen-state" role="status">
-            {isPending ? 'Loading the review…' : 'Nothing to review here.'}
-          </p>
-        )}
-      </ReviewFrame>
+      <ReviewNotOpen
+        failed={isError && !accessDenied}
+        loading={isPending}
+        onRetry={() => void refetch()}
+        onClose={back}
+      />
     );
   }
 
@@ -431,6 +381,13 @@ function ReviewScreen({
     setSavedChoice({ version: `${shown.decision_id}:${shown.version}`, choice });
     setSaved(`${shown.decision_id}:${shown.version}`);
     setCorrecting(0);
+  };
+  const closeConversation = () => {
+    setConversation(undefined);
+    const answers = session?.user.id ? readSessionCommands(scopedAnswerKey(session.user.id, session.session?.id)) : [];
+    // An answer from before the chat is the one being changed.
+    const answer = answers.find(({ command: prior, at = '' }) => sameDecision(prior, shown) && at >= conversation!);
+    if (answer) onAnswered(answer.review?.choice);
   };
 
   return (
@@ -453,7 +410,11 @@ function ReviewScreen({
               <>
                 {voice}
                 {shown.ticket && (
-                  <GlassOrb size="sm" aria-label="Show in chat" onClick={() => setConversation(true)}>
+                  <GlassOrb
+                    size="sm"
+                    aria-label="Show in chat"
+                    onClick={() => setConversation(new Date().toISOString())}
+                  >
                     <Icon name="chat" />
                   </GlassOrb>
                 )}
@@ -464,6 +425,12 @@ function ReviewScreen({
             correcting={correcting > 0}
           />
         )}
+        {nav && (
+          <div className="review-screen-steps">
+            {nav.prev}
+            {nav.next}
+          </div>
+        )}
         <details className="review-screen-question">
           <summary>{withoutLinks(shown.question)}</summary>
         </details>
@@ -473,7 +440,7 @@ function ReviewScreen({
           creatorId={session?.user.id}
           ticket={{ gameId, ticket: shown.ticket, title: shown.title, reviewKey: commandReviewKey(shown) }}
           reviewVoice={voiceController.available || voiceController.checkingAvailability ? voice : undefined}
-          onClose={() => setConversation(false)}
+          onClose={closeConversation}
         />
       )}
     </ReviewFrame>

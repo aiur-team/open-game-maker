@@ -13,7 +13,7 @@ import { REVIEW_LIST_MS, withDeadline } from '../../lib/api/deadline';
 import { ReviewCard, type ReviewCardDraft } from '../../features/worker-builds/ReviewCard';
 import { useReviewDictationTarget } from '../../features/worker-builds/useReviewDictationTarget';
 import { GlassReviewOutcome } from '../../components/glass/GlassReviewCard';
-import { legacyRoundAnswer, roundCardItems } from './round-card-adapter';
+import { legacyRoundAnswer, OUTCOME_CHOICE, roundCardItems } from './round-card-adapter';
 import { useReviewPlayGate } from '../../features/commands-inbox/review-play-gate';
 import type { Round } from './RoundReviews';
 
@@ -142,27 +142,17 @@ export function PreviewCard({
     retry: false,
   });
   const answer = useMutation({
-    mutationFn: ({
-      verdict,
-      answerNote,
-      reReview: requested,
-    }: {
-      verdict: 'looks right' | 'needs work';
-      answerNote: string;
-      reReview?: boolean;
-    }) =>
+    mutationFn: ({ verdict, note: answerNote, reReview }: ReturnType<typeof legacyRoundAnswer>) =>
       taskCommand
         ? answerCommand(
             gameId,
             taskCommand,
-            verdict === 'looks right' ? 'approved' : 'needs_work',
+            verdict,
             {
-              likes: [verdict === 'looks right' ? 'approved' : 'needs_work'],
+              likes: [verdict],
               dislikes: [],
               ...(answerNote.trim() ? { notes: answerNote } : {}),
-              ...(verdict === 'needs work' || answerNote.trim() || requested === true || (pending && actualReReview)
-                ? { reReview: pending ? actualReReview : (requested ?? false) }
-                : {}),
+              ...(verdict === 'needs_work' || answerNote.trim() || reReview ? { reReview } : {}),
             },
             creatorId,
           )
@@ -172,10 +162,8 @@ export function PreviewCard({
             ...(creatorId ? { expectedUserId: creatorId } : {}),
             json: {
               buildId: preview.buildId,
-              verdict,
-              ...(verdict === 'needs work' || answerNote.trim() || requested === true || (pending && actualReReview)
-                ? { reReview: pending ? actualReReview : (requested ?? false) }
-                : {}),
+              verdict: verdict === 'approved' ? 'looks right' : 'needs work',
+              ...(verdict === 'needs_work' || answerNote.trim() || reReview ? { reReview } : {}),
               ...(answerNote.trim() ? { note: answerNote } : {}),
             },
           }),
@@ -188,7 +176,7 @@ export function PreviewCard({
         queryClient.invalidateQueries({ queryKey: key(gameId) }),
         queryClient.invalidateQueries({ queryKey: ['game-review-rounds', gameId] }),
       ]);
-      onAnswered?.(variables.verdict === 'looks right' ? 'Approved' : 'Needs changes');
+      onAnswered?.(OUTCOME_CHOICE[variables.outcome]);
     },
     onError: () => queryClient.invalidateQueries({ queryKey: key(gameId) }),
   });
@@ -261,20 +249,19 @@ export function PreviewCard({
       }
     : undefined;
   const submit = async (draft: ReviewCardDraft) => {
-    const data = legacyRoundAnswer(draft, items);
-    if (data.verdict === 'kill' && !pending) throw new Error('This legacy preview does not support rejection.');
-    const verdict = pending
-      ? (pending[1] as 'looks right' | 'needs work')
-      : data.verdict === 'approved'
-        ? 'looks right'
-        : 'needs work';
+    const looksRight = pending?.[1] === 'looks right';
+    // A retry repeats the stored answer word for word: the server takes no other while that one is on its way.
+    const data = pending
+      ? ({
+          verdict: looksRight ? 'approved' : 'needs_work',
+          outcome: looksRight ? 'up' : 'changes',
+          note: actualNote,
+          reReview: actualReReview,
+        } as const)
+      : legacyRoundAnswer(draft, items, taskCommand?.options);
     onPendingChange?.(true);
     try {
-      await answer.mutateAsync({
-        verdict,
-        answerNote: pending ? actualNote : data.note,
-        reReview: pending ? actualReReview : data.reReview,
-      });
+      await answer.mutateAsync(data);
       setSaved(pendingDraft ?? draft);
     } finally {
       onPendingChange?.(false);
@@ -310,7 +297,7 @@ export function PreviewCard({
       </ReviewCard>
       {answer.isSuccess && (
         <p role="status">
-          <GlassReviewOutcome verdict={answer.variables.verdict === 'looks right' ? 'up' : 'changes'} /> Saved ·{' '}
+          <GlassReviewOutcome verdict={answer.variables.outcome} /> Saved ·{' '}
           {!roundId || delivery.data?.status === 'sent' ? 'sent to agent' : 'sending to agent'}
           {delivery.data?.newRound ? ' · New round ready' : ''}
           {delivery.data?.nextPhase
@@ -318,8 +305,8 @@ export function PreviewCard({
             : ''}
         </p>
       )}
-      {answer.isError || pending ? (
-        <p role="alert">The review may not have sent. Tap the same verdict to retry.</p>
+      {pending && !answer.isError && !answer.isSuccess ? (
+        <p role="alert">The review may not have sent. Send it again.</p>
       ) : null}
     </section>
   );

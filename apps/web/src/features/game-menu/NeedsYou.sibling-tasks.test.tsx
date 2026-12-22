@@ -72,7 +72,6 @@ function showTasks() {
         readOnlyReviewGames={[]}
         error={false}
         incomplete={false}
-        onDecision={() => {}}
         onQuestions={() => {}}
       />
     </QueryClientProvider>,
@@ -97,7 +96,6 @@ function HistoryTasks({ tasks, available }: { tasks: TaskItem[]; available: Work
       readOnlyReviewGames={[]}
       error={history.error}
       incomplete={history.loading}
-      onDecision={() => {}}
       onQuestions={() => {}}
     />
   );

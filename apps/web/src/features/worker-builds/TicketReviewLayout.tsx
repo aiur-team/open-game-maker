@@ -14,19 +14,22 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { GlassReplyDraft, GlassReviewDock, type GlassReplyQuote } from '../../components/glass/GlassReviewThread';
 import { AiurComposer } from '../build-chat/AiurComposer';
 import type { ReviewCardDraft } from './ReviewCard';
+import { ReviewDrafts } from './review-drafts';
 import { encodeReply } from './ticket-reply';
 
 export type TaskTab = 'chat' | 'ticket';
 
 function useReviewDraftStore() {
   const drafts = useRef(new Map<string, ReviewCardDraft>());
+  const shared = useContext(ReviewDrafts);
   const [sendingKeys, setSendingKeys] = useState<ReadonlySet<string>>(() => new Set());
   const draftProps = (scope: string, key: string) => {
     const scoped = JSON.stringify([scope, key]);
     return {
-      initialDraft: drafts.current.get(scoped),
+      initialDraft: drafts.current.get(scoped) ?? shared?.get(key),
       onDraftChange: (draft: ReviewCardDraft) => {
         drafts.current.set(scoped, draft);
+        shared?.set(key, draft);
       },
     };
   };

@@ -18,6 +18,8 @@ export type ReviewDraft = {
   deck: DeckState;
   sent: boolean;
   picture?: string;
+  /** Every option's note as typed. The server keeps a note only with its option's vote, so the rest stay in this tab. */
+  notes?: Record<string, string>;
   sentChoice?: string;
   pendingToken?: string;
   sendFailed?: boolean;
@@ -148,7 +150,10 @@ export function reopenDraft(command: GameCommand): boolean {
     if (draft.pendingToken) return store;
     reopened = true;
     return {
-      drafts: { ...store.drafts, [key]: { ...draft, deck: initialDeck(), picture: undefined, sendFailed: false } },
+      drafts: {
+        ...store.drafts,
+        [key]: { ...draft, deck: initialDeck(), picture: undefined, notes: undefined, sendFailed: false },
+      },
     };
   });
   return reopened;
@@ -181,6 +186,7 @@ export function keepCardDraft(gameId: string, command: GameCommand, draft: Revie
     ...before,
     deck: { ...before.deck, cards, note: draft.note, reReview: draft.again, reason: null },
     picture: undefined,
+    notes: draft.notes,
   };
   if (JSON.stringify(next) === JSON.stringify(before)) return;
   useDraftStore.setState((store) => ({ drafts: { ...store.drafts, [key]: next } }));
