@@ -79,6 +79,9 @@ function useHoldToReset(playing: boolean, menuOpen: boolean, reset: RefObject<()
   }, [playing, menuOpen, reset]);
 }
 
+const sameThings = (one: ArenaPlacement[], other: ArenaPlacement[]) =>
+  one.length === other.length && one.every((entry, index) => entry === other[index]);
+
 /** Tells its listeners at once, not on the next render, so that they hear every change in order. */
 function useLayoutNews() {
   const [news] = useState(() => {
@@ -419,7 +422,7 @@ export function useArena(
       const before = current.current.layout;
       current.current.layout = next;
       setLayout(next);
-      if (next !== before) tell(next, before);
+      if (!sameThings(next, before)) tell(next, before);
       if (!current.current.recoveryRequired) setError(undefined);
       return true;
     } catch {

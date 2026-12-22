@@ -129,7 +129,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
                 options.snapshot.doc,
                 before.previewBaseline ?? options.snapshot.doc,
                 input,
-                history.filter((entry) => !isLocal(entry)),
+                history.filter((entry): entry is EditorIntent => !isLocal(entry)),
                 before.buildId,
               ),
               {

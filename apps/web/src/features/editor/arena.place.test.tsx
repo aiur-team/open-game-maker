@@ -1,5 +1,5 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
-import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
+import { BRIDGE_MAX_BYTES, type ArenaPlacement } from '@ogm/contracts/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import * as notify from '../../lib/notify/slice';
@@ -150,5 +150,59 @@ describe('a change the game refuses after it was made', () => {
     closed();
     act(() => arena().select(slime));
     expect(send).toHaveBeenLastCalledWith({ phase: 'edit', layout: [] });
+  });
+});
+
+describe('a change to the layout as one step', () => {
+  const forward = (layout: ArenaPlacement[]) =>
+    layout.map((entry): ArenaPlacement => ({ ...entry, position: [5, 0, 5] }));
+
+  it('opens a closed arena and shows the game all of it at once', async () => {
+    const { arena, closed, place, send } = openArena();
+    await place();
+    await place();
+    act(() => arena().close());
+    closed();
+    send.mockClear();
+    act(() => expect(arena().edit(forward)).toBe(true));
+    expect(arena().active).toBe(true);
+    expect(arena().layout.map(({ position }) => position)).toEqual([
+      [5, 0, 5],
+      [5, 0, 5],
+    ]);
+    expect(send.mock.calls).toEqual([[{ phase: 'edit', layout: arena().layout }]]);
+  });
+
+  it('is not made while the game plays', async () => {
+    const { arena, place, send } = openArena();
+    await place();
+    act(() => arena().play());
+    send.mockClear();
+    act(() => expect(arena().edit(forward)).toBe(false));
+    expect(arena().layout).toEqual([expect.objectContaining({ position: [1, 0, 0] })]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('is told at once with the layout before it, and one the game refused without', async () => {
+    const { arena, place, refuse } = openArena();
+    const heard = vi.fn();
+    const stop = arena().watch(heard);
+    await place();
+    const placed = arena().layout;
+    act(() => {
+      arena().edit(forward);
+      expect(heard.mock.calls).toEqual([
+        [placed, []],
+        [forward(placed), placed],
+      ]);
+    });
+    /* Nothing changed, so there is nothing to tell. */
+    act(() => void arena().edit((layout) => [...layout]));
+    expect(heard).toHaveBeenCalledTimes(2);
+    refuse();
+    expect(heard).toHaveBeenLastCalledWith(forward(placed), undefined);
+    stop();
+    await place();
+    expect(heard).toHaveBeenCalledTimes(3);
   });
 });

@@ -6,8 +6,8 @@ import type { LocalChange } from '../session-history';
 import { useEditorShell } from '../shell';
 
 /**
- * Each change to the arena's layout is one step for Undo and Redo, in line with the changes to the design. Undoing one
- * from another category first opens the category it was made in, so the creator sees what comes back.
+ * Each change to the arena's layout is one step for Undo and Redo, in line with the changes to the design. While the
+ * arena is closed, undoing one opens the category it was made in, so the creator sees what comes back.
  */
 export function useArenaUndo(): void {
   const shell = useEditorShell();
@@ -17,22 +17,25 @@ export function useArenaUndo(): void {
   const watch = shell.editor.arena?.watch;
   useEffect(() => {
     let replaying = false;
-    const step = (madeIn = ''): LocalChange<ArenaPlacement[]>['apply'] => {
-      return (layout) => {
-        const { categories, category, editor, open } = latest.current;
-        if (category?.canvas !== 'arena' && categories.some(({ id }) => id === madeIn)) open(madeIn);
-        replaying = true;
-        try {
-          return editor.arena?.edit(() => layout) ?? false;
-        } finally {
+    const step = (before: ArenaPlacement[], after: ArenaPlacement[]): LocalChange<ArenaPlacement[]> => {
+      const madeIn = latest.current.category?.id;
+      return {
+        before,
+        after,
+        apply(layout) {
+          const { category, editor, open } = latest.current;
+          replaying = true;
+          const applied = editor.arena?.edit(() => layout) ?? false;
           replaying = false;
-        }
+          if (applied && !editor.arena?.active && madeIn && madeIn !== category?.id) open(madeIn);
+          return applied;
+        },
       };
     };
     return watch?.((layout, before) => {
-      const { record, rewind } = sessionStore.getState();
       if (replaying) return;
-      if (before) void record?.({ before, after: layout, apply: step(latest.current.category?.id) } as LocalChange);
+      const { record, rewind } = sessionStore.getState();
+      if (before) void record?.(step(before, layout));
       else void rewind?.(layout);
     });
   }, [sessionStore, watch]);
